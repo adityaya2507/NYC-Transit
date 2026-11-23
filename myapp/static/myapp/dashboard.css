@@ -331,6 +331,8 @@ button { font: inherit; color: inherit; }
 .alert h4, .outage h4 { font-size: 0.95rem; font-weight: 700; }
 .alert.bad h4 { color: var(--bad); }
 .alert.planned h4 { color: var(--planned); }
+.alert.info { border-left-color: var(--rule); }
+.alert.info h4 { color: var(--muted); }
 .alert-header { margin-top: 2px; }
 .meta { margin-top: 4px; color: var(--muted); font-size: 0.85rem; }
 .alert details { margin-top: 6px; font-size: 0.9rem; }
