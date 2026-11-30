@@ -20,6 +20,9 @@ const GOOD_SERVICE = "Good Service";
 const ISSUES_ONLY_KEY = "nyc-transit-issues-only";
 const NOTIFY_KEY = "nyc-transit-notify";
 const MAX_HEADLINE_BULLETS = 6; // more than this and the headline just gives a count
+// Informational alerts (e.g. an entrance closed): shown in a line's details, never as a problem.
+// Keep in sync with INFO_ONLY_TYPES in myapp/mta.py.
+const INFO_ONLY_TYPES = ["Station Notice"];
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -51,7 +54,24 @@ const statusOf = (route) => statuses[route] || { status: GOOD_SERVICE, alerts: 0
 
 function severity(status) {
   if (status === GOOD_SERVICE) return "good";
+  if (INFO_ONLY_TYPES.includes(status)) return "info";
   return status.startsWith("Planned") ? "planned" : "bad";
+}
+
+const isProblem = (alert) => severity(alert.type || "Service Change") === "bad";
+
+// The MTA sometimes posts the same message as separate alerts for different lines
+// (one for the B, one for the Q). Show those as one row with all the lines on it.
+function groupByMessage(alerts) {
+  const groups = new Map();
+  alerts.forEach((alert) => {
+    const group = groups.get(alert.header) || { id: alert.id, header: alert.header, types: [], routes: [] };
+    const type = alert.type || "Service change";
+    if (!group.types.includes(type)) group.types.push(type);
+    alert.routes.forEach((r) => { if (!group.routes.includes(r)) group.routes.push(r); });
+    groups.set(alert.header, group);
+  });
+  return [...groups.values()];
 }
 
 // "Planned - Part Suspended" -> "Planned work", "Good Service" -> "Good service", "Delays" -> "Delays"
@@ -156,7 +176,7 @@ function renderMine() {
 
 function renderProblems() {
   if (page === "stations") { els.problems.hidden = true; return; }
-  const now = activeAlerts.filter((a) => !(a.type || "").startsWith("Planned") && a.routes.length);
+  const now = groupByMessage(activeAlerts.filter((a) => isProblem(a) && a.routes.length));
   els.problems.hidden = !now.length;
   els.problemList.replaceChildren(
     ...now.map((alert) => {
@@ -167,7 +187,7 @@ function renderProblems() {
       const lines = el("span", "problem-lines");
       alert.routes.forEach((r) => lines.append(bullet(r)));
       const text = el("span", "problem-text");
-      text.append(el("strong", null, alert.type || "Service change"), el("span", null, alert.header));
+      text.append(el("strong", null, alert.types.map(statusWord).join(" · ")), el("span", null, alert.header));
       btn.append(lines, text);
       btn.addEventListener("click", () => selectLine(alert.routes[0]));
       li.append(btn);

@@ -22,6 +22,15 @@ SUBWAY_ROUTES = [
     "GS", "FS", "H", "SI",  # 42 St shuttle, Franklin shuttle, Rockaway shuttle, Staten Island
 ]
 
+# The feed lists express runs as their own routes ("6X" = 6 express). Riders think of
+# them as the same line, so their alerts are filed under the main line.
+ROUTE_ALIASES = {"6X": "6", "7X": "7", "FX": "F"}
+
+# Alert types that are useful to know but don't mean the trains are affected
+# (e.g. "Madison Av side of station is exit only"). They show in a line's details,
+# but don't change its status or put it in the headline.
+INFO_ONLY_TYPES = {"Station Notice"}
+
 
 def fetch_alerts_payload():
     """Download the raw JSON from the MTA (network call)."""
@@ -63,7 +72,11 @@ def parse_alerts(payload):
         if not alert:
             continue
         routes = sorted(
-            {e["route_id"] for e in alert.get("informed_entity", []) if e.get("route_id")}
+            {
+                ROUTE_ALIASES.get(e["route_id"], e["route_id"])
+                for e in alert.get("informed_entity", [])
+                if e.get("route_id")
+            }
         )
         mercury = alert.get("transit_realtime.mercury_alert") or {}
 
@@ -123,20 +136,23 @@ def sync_alerts():
 def route_statuses():
     """What is happening on each line RIGHT NOW.
 
-    {'A': {'status': 'Delays', 'alerts': 2, 'upcoming': 5}, 'Z': {'status': 'Good Service', ...}}
+    {'A': {'status': 'Delays', 'alerts': 2, 'upcoming': 5, 'notices': 0}, 'Z': {...}}
     - alerts   = alerts active right now
     - upcoming = planned work that has not started yet (shown separately, not as the status)
+    - notices  = station notices (entrances closed etc.): listed, but they don't change status
     """
     now = dj_timezone.now()
-    result = {r: {"status": "Good Service", "alerts": 0, "upcoming": 0} for r in SUBWAY_ROUTES}
+    blank = {"status": "Good Service", "alerts": 0, "upcoming": 0, "notices": 0}
+    result = {r: dict(blank) for r in SUBWAY_ROUTES}
     for alert in ServiceAlert.objects.all():
         if alert.is_expired(now):
             continue
         label = alert.alert_type or "Service Change"
         for route in alert.route_list:
-            entry = result.setdefault(
-                route, {"status": "Good Service", "alerts": 0, "upcoming": 0}
-            )
+            entry = result.setdefault(route, dict(blank))
+            if label in INFO_ONLY_TYPES:
+                entry["notices"] += 1
+                continue
             if alert.is_upcoming(now):
                 entry["upcoming"] += 1
                 continue
