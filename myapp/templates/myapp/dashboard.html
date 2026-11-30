@@ -13,6 +13,14 @@
 <body data-page="{{ page|default:'lines' }}">
   <header class="sign">
     <a class="sign-name" href="/lines/">NYC Transit Hub</a>
+    <label class="lang-picker">
+      <span class="visually-hidden" data-i18n="language">Language</span>
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="es" lang="es">Español</option>
+        <option value="zh" lang="zh-Hans">中文</option>
+      </select>
+    </label>
     <div id="account" class="account" hidden>
       <button id="sign-in" class="sign-in" type="button">
         <svg viewBox="0 0 48 48" aria-hidden="true" width="16" height="16">
@@ -21,80 +29,81 @@
           <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/>
           <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
         </svg>
-        Sign in<span class="wide-only">&nbsp;with Google</span>
+        <span data-i18n="signIn">Sign in</span><span class="wide-only" data-i18n="withGoogle">&nbsp;with Google</span>
       </button>
       <div id="me" class="me" hidden>
         <span id="me-avatar" class="avatar" aria-hidden="true"></span>
         <span id="me-name" class="me-name"></span>
-        <button id="sign-out" class="text-btn on-dark" type="button">Sign out</button>
+        <button id="sign-out" class="text-btn on-dark" type="button" data-i18n="signOut">Sign out</button>
       </div>
     </div>
   </header>
 
   <nav class="page-nav" aria-label="Transit status pages">
-    <a href="/lines/" {% if page != "stations" %}aria-current="page"{% endif %}>Line Status</a>
-    <a href="/stations/" {% if page == "stations" %}aria-current="page"{% endif %}>Station Status</a>
+    <a href="/lines/" {% if page != "stations" %}aria-current="page"{% endif %} data-i18n="page.lines">Line Status</a>
+    <a href="/stations/" {% if page == "stations" %}aria-current="page"{% endif %} data-i18n="page.stations">Station Status</a>
   </nav>
   <p id="warning" class="warning" role="status" hidden></p>
 
   <main class="layout">
     <div class="board">
       <section class="now" aria-live="polite">
-        <h1 id="headline" class="headline">{% if page == "stations" %}Station Status{% else %}Checking the subway…{% endif %}</h1>
-        {% if page == "stations" %}<p class="page-description">Find your station, check accessibility, and see alerts for its lines.</p>{% endif %}
+        <h1 id="headline" class="headline" data-i18n="{% if page == "stations" %}page.stations{% else %}checking{% endif %}">{% if page == "stations" %}Station Status{% else %}Checking the subway…{% endif %}</h1>
+        {% if page == "stations" %}<p class="page-description" data-i18n="page.stationsIntro">Find your station, check accessibility, and see alerts for its lines.</p>{% endif %}
         <p class="refreshed">
           <span id="updated"></span>
-          <button id="refresh" class="text-btn" type="button">Refresh</button>
+          <button id="refresh" class="text-btn" type="button"><span data-i18n="refresh">Refresh</span></button>
         </p>
       </section>
 
       <section id="mine" class="mine" aria-labelledby="mine-title" hidden>
         <div class="section-head">
-          <h2 id="mine-title">Your lines</h2>
+          <h2 id="mine-title" data-i18n="yourLines">Your lines</h2>
           <button id="notify" class="text-btn" type="button">Get alerts</button>
         </div>
         <div id="mine-list" class="mine-list"></div>
       </section>
 
       <section id="saved-stations" aria-labelledby="saved-stations-title" hidden>
-        <h2 id="saved-stations-title">Your stations</h2>
+        <h2 id="saved-stations-title" data-i18n="yourStations">Your stations</h2>
         <div id="saved-station-list" class="station-list"></div>
       </section>
 
       <section id="problems" class="problems" aria-labelledby="problems-title" hidden>
-        <h2 id="problems-title">What's wrong right now</h2>
+        <h2 id="problems-title" data-i18n="problemsTitle">What's wrong right now</h2>
+        <p class="meta mta-note" data-i18n="mtaEnglishNote"></p>
         <ul id="problem-list" class="problem-list"></ul>
       </section>
 
       <section class="station-search" aria-labelledby="station-title" {% if page != "stations" %}hidden{% endif %}>
-        <h2 id="station-title">Find a station</h2>
+        <h2 id="station-title" data-i18n="station.title">Find a station</h2>
         <div class="station-controls">
-          <label for="station-query">Station name
-            <input id="station-query" type="search" placeholder="Try Times Sq or Atlantic" autocomplete="off">
+          <label for="station-query"><span data-i18n="station.name">Station name</span>
+            <input id="station-query" type="search" placeholder="Try Times Sq or Atlantic" data-i18n-placeholder="station.placeholder" autocomplete="off">
           </label>
-          <label for="station-line">Line
-            <select id="station-line"><option value="">All lines</option></select>
+          <label for="station-line"><span data-i18n="station.line">Line</span>
+            <select id="station-line"><option value="" data-i18n="station.allLines">All lines</option></select>
           </label>
         </div>
         <p id="station-message" class="meta" role="status">Loading stations…</p>
-        <button id="station-retry" type="button" class="text-btn" hidden>Retry station catalog</button>
+        <button id="station-retry" type="button" class="text-btn" hidden data-i18n="station.retry">Retry station catalog</button>
         <div id="station-results" class="station-list"></div>
       </section>
 
     </div>
     <aside id="details" class="details" aria-live="polite">
-      <p class="details-hint">{% if page == "stations" %}Find a station to see its accessibility and service highlights.{% else %}Pick a line to see service alerts and equipment reports.{% endif %}</p>
+      <p class="details-hint" data-i18n="{% if page == "stations" %}stationsHint{% else %}linesHint{% endif %}">{% if page == "stations" %}Find a station to see its accessibility and service highlights.{% else %}Pick a line to see service alerts and equipment reports.{% endif %}</p>
     </aside>
       <section class="line-grid" aria-labelledby="all-title" {% if page == "stations" %}hidden{% endif %}>
         <div class="section-head">
-          <h2 id="all-title">Every line</h2>
-          <label class="filter"><input type="checkbox" id="issues-only"> Only lines with problems</label>
+          <h2 id="all-title" data-i18n="everyLine">Every line</h2>
+          <label class="filter"><input type="checkbox" id="issues-only"> <span data-i18n="onlyProblems">Only lines with problems</span></label>
         </div>
         <div id="tiles" class="tiles"></div>
       </section>
   </main>
 
-  <footer class="footer">
+  <footer class="footer" data-i18n="footer">
     Service alerts and elevator outages come from the MTA's live feeds. Status refreshes every minute.
   </footer>
 

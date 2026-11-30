@@ -492,3 +492,30 @@ body[data-page="stations"] .layout { grid-template-areas:"overview details"; gri
 }
 
 .inline-symbol { display:inline-flex; align-items:center; gap:.3em; vertical-align:baseline; font-weight:600; }
+
+/* ---------- language picker (Task 7) ---------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lang-picker { margin-left: auto; }
+.lang-picker select {
+  appearance: none;
+  padding: 7px 30px 7px 12px;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 999px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23fff' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-picker select:hover { border-color: #fff; }
+.lang-picker option { color: #000; }
+.mta-note { margin: -8px 0 12px; }
+.mta-note:empty { display: none; }
