@@ -1,5 +1,6 @@
 """Express routes fold into their main line; station notices don't change a line's status."""
 import time
+from unittest.mock import patch
 
 from django.test import TestCase
 
@@ -46,7 +47,10 @@ class AlertPolishTests(TestCase):
         self.assertEqual(statuses["F"]["status"], "Delays")
         self.assertEqual(statuses["F"]["notices"], 1)
 
-    def test_station_notices_still_listed_for_the_line(self):
+    # The alerts API normally refreshes from the live MTA feed first; switch that off so the
+    # test only sees the alert it created (on GitHub's runner the real feed is reachable).
+    @patch("myapp.views.sync_alerts", side_effect=OSError("offline in tests"))
+    def test_station_notices_still_listed_for_the_line(self, _):
         self.load(entity("n1", ["E"], "Station Notice", "Entrance closed"))
         alerts = self.client.get("/api/alerts/?route=E").json()["alerts"]
         self.assertEqual([a["type"] for a in alerts], ["Station Notice"])
