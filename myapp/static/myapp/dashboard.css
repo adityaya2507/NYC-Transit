@@ -270,6 +270,7 @@ button { font: inherit; color: inherit; }
 .tile.planned { box-shadow: inset 0 -4px 0 var(--planned-mark); }
 .tile.bad { box-shadow: inset 0 -4px 0 var(--bad); }
 .tile-status { font-size: 0.85rem; font-weight: 650; line-height: 1.2; text-align: center; }
+.tile-sub { margin-top: -4px; font-size: 0.75rem; font-weight: 600; color: var(--ink); line-height: 1.1; text-align: center; }
 .tile.good .tile-status { color: var(--muted); }
 .tile.planned .tile-status { color: var(--planned); }
 .tile.bad .tile-status { color: var(--bad); }

@@ -14,7 +14,7 @@ test('a rider who picked Spanish gets a Spanish page and headline', async () => 
   globalThis.setInterval = () => 0;
   globalThis.fetch = async (url) => {
     let body;
-    if (String(url).startsWith('/api/status/')) body = {routes: {A: {status: 'Delays'}, L: {status: 'Planned - Part Suspended'}, G: {status: 'Good Service'}}};
+    if (String(url).startsWith('/api/status/')) body = {routes: {A: {status: 'Delays'}, L: {status: 'Planned - Part Suspended'}, G: {status: 'Good Service'}, GS: {status: 'Good Service'}, H: {status: 'Good Service'}}};
     else if (String(url).startsWith('/api/alerts/')) body = {alerts: [{id: '1', routes: ['A'], active: true, header: 'A trains are delayed.', type: 'Delays'}]};
     else if (String(url).startsWith('/api/elevators/')) body = {outages: []};
     else throw new Error(`Unexpected URL ${url}`);
@@ -30,6 +30,8 @@ test('a rider who picked Spanish gets a Spanish page and headline', async () => 
   assert.match(headline, /Obras programadas en/);
   assert.match(headline, /Buen servicio en el resto/);
   assert.match(document.querySelector('.problem').textContent, /A trains are delayed/); // MTA text stays English
+  const subs = [...document.querySelectorAll('.tile-sub')].map((n) => n.textContent);
+  assert.deepEqual(subs, ['Calle 42', 'Rockaway']); // shuttles can be told apart
   // (which option the picker shows is checked in a real browser; linkedom doesn't track <select> state)
 
   // switching back to English updates the page without a reload

@@ -24,6 +24,8 @@ const MAX_HEADLINE_BULLETS = 6; // more than this and the headline just gives a 
 // Informational alerts (e.g. an entrance closed): shown in a line's details, never as a problem.
 // Keep in sync with INFO_ONLY_TYPES in myapp/mta.py.
 const INFO_ONLY_TYPES = ["Station Notice"];
+// All three shuttles use the same grey "S" bullet, so their tiles get a short name underneath.
+const SHUTTLES = ["GS", "FS", "H"];
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -215,7 +217,9 @@ function renderTiles() {
       tile.type = "button";
       tile.dataset.key = `tile-${route}`;
       if (selected && selected.route === route) tile.classList.add("selected");
-      tile.append(bullet(route, "big"), el("span", "tile-status", statusWord(info.status)));
+      tile.append(bullet(route, "big"));
+      if (SHUTTLES.includes(route)) tile.append(el("span", "tile-sub", t(`tile.${route}`)));
+      tile.append(el("span", "tile-status", statusWord(info.status)));
       if (isFavorite(route)) { const saved = el("span", "tile-saved"); saved.append(icon("star")); tile.append(saved); }
       tile.setAttribute("aria-label", `${longName(route)}: ${statusWord(info.status)}${isFavorite(route) ? t("line.saved") : ""}`);
       tile.addEventListener("click", () => selectLine(route));
