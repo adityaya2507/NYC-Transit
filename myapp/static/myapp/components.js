@@ -1,4 +1,6 @@
 // Small DOM components shared across the existing vanilla JavaScript frontend.
+import { t } from "./i18n.js";
+
 export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -25,7 +27,9 @@ export const LINE_NAMES = { GS: "42 St Shuttle", FS: "Franklin Av Shuttle", H: "
 
 
 export const shortName = (route) => DISPLAY_NAMES[route] || route;
-export const longName = (route) => route === "6X" || route === "7X" ? `${route[0]} express` : LINE_NAMES[route] || `${route} line`;
+export const longName = (route) =>
+  route === "6X" || route === "7X" ? t("line.express", { route: route[0] })
+  : Object.hasOwn(LINE_NAMES, route) ? t(`line.${route}`) : t("line.name", { route });
 export function icon(name) {
   const node = el("span", `icon icon-${name}`);
   node.setAttribute("aria-hidden", "true");
@@ -41,7 +45,7 @@ export function bullet(route, size = "") {
   if (shortName(base).length > 1) node.classList.add("wide");
   node.append(el("span", "bullet-label", shortName(base)));
   node.setAttribute("role", "img");
-  node.setAttribute("aria-label", express ? `${base} express` : longName(route));
+  node.setAttribute("aria-label", express ? t("line.express", { route: base }) : longName(route));
   return node;
 }
 export function routeText(text) {
@@ -49,7 +53,7 @@ export function routeText(text) {
   for (const part of String(text).split(/(\[[^\]\r\n]+\])/g)) {
     const token = part.slice(1, -1).trim();
     const route = token.toUpperCase();
-    const symbol = new Map([["shuttle bus icon", ["bus", "Shuttle bus"]], ["accessibility icon", ["accessibility", "Accessibility"]]]).get(token.toLowerCase().replace(/\s+/g, " "));
+    const symbol = new Map([["shuttle bus icon", ["bus", t("symbol.shuttleBus")]], ["accessibility icon", ["accessibility", t("access.title")]]]).get(token.toLowerCase().replace(/\s+/g, " "));
     if (part.startsWith("[") && symbol) {
       const label = el("span", "inline-symbol");
       label.append(icon(symbol[0]), document.createTextNode(symbol[1]));
@@ -61,12 +65,12 @@ export function routeText(text) {
   return fragment;
 }
 export function accessibilityText(status) {
-  const descriptions = {
-    "ADA accessible": "Step-free access is available at this station.",
-    "Partially ADA accessible": "Step-free access is available only for some platforms or directions.",
-    "Not ADA accessible": "This station is not listed as having a step-free route to its platforms.",
+  const keys = {
+    "ADA accessible": "access.full",
+    "Partially ADA accessible": "access.partial",
+    "Not ADA accessible": "access.no",
   };
-  return Object.hasOwn(descriptions, status) ? descriptions[status] : "Step-free access information is not available for this station.";
+  return t(Object.hasOwn(keys, status) ? keys[status] : "access.unknown");
 }
 export function saveControl({saved, pending, label, key, onClick}) {
   const button = el("button", `save${saved ? " on" : ""}`);
@@ -74,7 +78,7 @@ export function saveControl({saved, pending, label, key, onClick}) {
   button.disabled = pending;
   button.setAttribute("aria-pressed", String(saved));
   button.setAttribute("aria-busy", String(pending));
-  button.append(icon("star"), document.createTextNode(saved ? `Saved ${label}` : `Save ${label}`));
+  button.append(icon("star"), document.createTextNode(t(saved ? `saved.${label}` : `save.${label}`)));
   button.addEventListener("click", onClick);
   return button;
 }
@@ -94,7 +98,7 @@ export function alertPreview(title, alerts, key, renderItem, empty) {
     const update = () => {
       const open = expansion.get(key) || false;
       button.setAttribute("aria-expanded", String(open));
-      button.replaceChildren(icon(open ? "minus" : "plus"), document.createTextNode(open ? "See less" : `See more (${alerts.length - 2})`));
+      button.replaceChildren(icon(open ? "minus" : "plus"), document.createTextNode(open ? t("seeLess") : t("seeMore", { n: alerts.length - 2 })));
       list.replaceChildren(...alerts.slice(0, open ? alerts.length : 2).map(renderItem));
     };
     button.addEventListener("click", () => { expansion.set(key, !expansion.get(key)); update(); });
@@ -105,14 +109,16 @@ export function alertPreview(title, alerts, key, renderItem, empty) {
 export function equipmentReport(o, when) {
   const item = el("article", `outage${o.accessible_route ? " accessible" : ""}`);
   const heading = el("h4");
-  heading.append(icon(o.type === "Elevator" ? "arrow-up-down" : "move-up-right"), document.createTextNode(`${o.type}${o.equipment ? ` · ${o.equipment}` : ""}`));
+  const type = ["Elevator", "Escalator"].includes(o.type) ? t(`equip.${o.type}`) : o.type;
+  heading.append(icon(o.type === "Elevator" ? "arrow-up-down" : "move-up-right"), document.createTextNode(`${type}${o.equipment ? ` · ${o.equipment}` : ""}`));
   item.append(heading, el("p", null, o.station));
-  if (o.serving) item.append(el("p", null, `Location: ${o.serving}`));
-  if (o.reason) item.append(el("p", null, `Reason: ${o.reason}`));
+  if (o.serving) item.append(el("p", null, t("equip.location", { text: o.serving })));
+  if (o.reason) item.append(el("p", null, t("equip.reason", { text: o.reason })));
   const notes = [];
-  if (o.accessible_route) notes.push("Serves a step-free route");
-  if (o.since) notes.push(`${o.upcoming ? "Scheduled start" : "Out since"}: ${when(o.since)}`);
-  notes.push(o.back ? `${new Date(o.back) < new Date() ? "Was due back" : "Estimated return"}: ${when(o.back)}` : "Return time unknown");
-  item.append(el("p", "meta", notes.join(". ")));
+  if (o.accessible_route) notes.push(t("equip.stepFree"));
+  if (o.since) notes.push(t(o.upcoming ? "equip.scheduledStart" : "equip.outSince", { when: when(o.since) }));
+  notes.push(o.back ? t(new Date(o.back) < new Date() ? "equip.wasDue" : "equip.estimatedReturn", { when: when(o.back) }) : t("equip.returnUnknown"));
+  // Spanish times end in "p.m.", so joining with ". " could leave "p.m.."
+  item.append(el("p", "meta", notes.join(". ").replace(/\.\.(?=\s|$)/g, ".")));
   return item;
 }

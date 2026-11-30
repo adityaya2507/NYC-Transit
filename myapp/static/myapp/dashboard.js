@@ -8,6 +8,7 @@ import {accessibilityText, LINE_COLORS, el, bullet, icon, longName, shortName, r
 import { savedStations, isStationSaved, stationPending, toggleStation } from "./favorites.js";
 import { searchStations, stationAlerts, stationOutages } from "./stations.js";
 import { signIn, signOut, startAuth } from "./auth.js";
+import { applyStaticText, getLang, locale, setLang, t, tn, tStatus } from "./i18n.js";
 import { favoriteRoutes, isFavorite, isPending, loadFavorites, onFavoritesChange, toggleFavorite } from "./favorites.js";
 
 const page = document.body.dataset.page || "lines";
@@ -47,6 +48,7 @@ let user = null;
 let saveAfterSignIn = null; // line the rider tried to save while signed out
 let lastStatuses = null; // to notice when a saved line changes
 let toastTimer = null;
+let lastUpdated = null; // when the board last loaded, re-shown when the language changes
 
 // ---------- small helpers ----------
 
@@ -76,8 +78,8 @@ function groupByMessage(alerts) {
 
 // "Planned - Part Suspended" -> "Planned work", "Good Service" -> "Good service", "Delays" -> "Delays"
 function statusWord(status) {
-  if (severity(status) === "planned") return "Planned work";
-  return status.charAt(0) + status.slice(1).toLowerCase();
+  if (severity(status) === "planned") return tStatus("Planned work");
+  return tStatus(status.charAt(0) + status.slice(1).toLowerCase());
 }
 
 function elevatorsOut(route) {
@@ -86,7 +88,7 @@ function elevatorsOut(route) {
 
 function when(iso, withWeekday = true) {
   if (!iso) return null;
-  return new Date(iso).toLocaleString([], {
+  return new Date(iso).toLocaleString(locale(), {
     ...(withWeekday ? { weekday: "short" } : {}), month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
 }
@@ -126,18 +128,18 @@ function renderHeadline() {
   });
 
   const clause = (text, lines, kind) => {
-    const span = el("span", `clause ${kind}`, `${text} `);
-    if (lines.length > MAX_HEADLINE_BULLETS) span.append(`${lines.length} lines`);
+    const span = el("span", `clause ${kind}`, text);
+    if (lines.length > MAX_HEADLINE_BULLETS) span.append(t("headline.count", { n: lines.length }));
     else lines.forEach((r) => span.append(bullet(r, "inline")));
-    span.append(". ");
+    span.append(t("headline.end"));
     return span;
   };
   const parts = [];
-  problems.forEach((lines, status) => parts.push(clause(`${statusWord(status)} on`, lines, "bad")));
-  if (planned.length) parts.push(clause("Planned work on", planned, "planned"));
+  problems.forEach((lines, status) => parts.push(clause(t("headline.on", { status: statusWord(status) }), lines, "bad")));
+  if (planned.length) parts.push(clause(t("headline.on", { status: tStatus("Planned work") }), planned, "planned"));
   const good = routes.length - planned.length - [...problems.values()].flat().length;
-  if (!parts.length) parts.push(el("span", "clause good", "Good service on every line."));
-  else if (good) parts.push(el("span", "clause good", "Good service on the rest."));
+  if (!parts.length) parts.push(el("span", "clause good", t("headline.allGood")));
+  else if (good) parts.push(el("span", "clause good", t("headline.restGood")));
   els.headline.replaceChildren(...parts);
 }
 
@@ -152,9 +154,9 @@ function lineRow(route) {
   const text = el("span", "line-row-text");
   text.append(el("span", "line-row-status", statusWord(info.status)));
   const out = elevatorsOut(route);
-  if (out) text.append(el("span", "line-row-note", `${out} elevator${out > 1 ? "s" : ""} out`));
+  if (out) text.append(el("span", "line-row-note", tn("elevatorsOut", out)));
   row.append(text);
-  row.setAttribute("aria-label", `${longName(route)}: ${statusWord(info.status)}. Show details.`);
+  row.setAttribute("aria-label", t("line.showDetails", { name: longName(route), status: statusWord(info.status) }));
   row.addEventListener("click", () => selectLine(route));
   return row;
 }
@@ -166,9 +168,9 @@ function renderMine() {
   els.mineList.replaceChildren(
     ...(routes.length
       ? routes.map(lineRow)
-      : [el("p", "empty", "Open any line and press Save line to keep it here.")]),
+      : [el("p", "empty", t("mineEmpty"))]),
   );
-  els.notify.textContent = notifyOn() ? "Alerts on" : "Get alerts";
+  els.notify.textContent = notifyOn() ? t("alertsOn") : t("getAlerts");
   els.notify.setAttribute("aria-pressed", String(notifyOn()));
 }
 
@@ -203,7 +205,7 @@ function renderTiles() {
   const issuesOnly = els.issuesOnly.checked;
   const routes = Object.keys(statuses).filter((r) => !issuesOnly || statuses[r].status !== GOOD_SERVICE);
   if (!routes.length && Object.keys(statuses).length) {
-    els.tiles.replaceChildren(el("p", "empty", "Every line has good service right now."));
+    els.tiles.replaceChildren(el("p", "empty", t("allGood")));
     return;
   }
   els.tiles.replaceChildren(
@@ -215,7 +217,7 @@ function renderTiles() {
       if (selected && selected.route === route) tile.classList.add("selected");
       tile.append(bullet(route, "big"), el("span", "tile-status", statusWord(info.status)));
       if (isFavorite(route)) { const saved = el("span", "tile-saved"); saved.append(icon("star")); tile.append(saved); }
-      tile.setAttribute("aria-label", `${longName(route)}: ${statusWord(info.status)}${isFavorite(route) ? ", saved" : ""}`);
+      tile.setAttribute("aria-label", `${longName(route)}: ${statusWord(info.status)}${isFavorite(route) ? t("line.saved") : ""}`);
       tile.addEventListener("click", () => selectLine(route));
       return tile;
     }),
@@ -226,15 +228,15 @@ function renderTiles() {
 
 function alertItem(alert) {
   const item = el("article", `alert ${severity(alert.type || "Delays")}`);
-  const heading = el("h4"); heading.append(icon("triangle-alert"), document.createTextNode(alert.type || "Service change")); item.append(heading);
+  const heading = el("h4"); heading.append(icon("triangle-alert"), document.createTextNode(!alert.type ? t("alert.fallbackType") : getLang() === "en" ? alert.type : statusWord(alert.type))); item.append(heading);
   const header = el("p", "alert-header"); header.append(routeText(alert.header)); item.append(header);
   const start = when(alert.start);
   const end = when(alert.end);
-  if (start || end) item.append(el("p", "meta", `${start || "Now"} to ${end || "further notice"}`));
+  if (start || end) item.append(el("p", "meta", t("alert.window", { start: start || t("alert.now"), end: end || t("alert.furtherNotice") })));
   if (alert.description) {
     const more = el("details");
     const description = el("p", "alert-more"); description.append(routeText(alert.description));
-    more.append(el("summary", null, "More details"), description);
+    more.append(el("summary", null, t("alert.moreDetails")), description);
     item.append(more);
   }
   return item;
@@ -250,18 +252,18 @@ function scrollToDetails() {
 }
 function accessibilityCard(station, route) {
   const card = el("section", "accessibility-card");
-  const heading = el("h3"); heading.append(icon("accessibility"), document.createTextNode("Accessibility")); card.append(heading);
+  const heading = el("h3"); heading.append(icon("accessibility"), document.createTextNode(t("access.title"))); card.append(heading);
   if (station) {
-    card.append(el("h4", null, "Published station accessibility"), el("p", null, accessibilityText(station.accessibility)));
+    card.append(el("h4", null, t("access.published")), el("p", null, accessibilityText(station.accessibility)));
     if (station.accessibility_notes) card.append(el("p", "meta", station.accessibility_notes));
-  } else card.append(el("p", "meta", "Equipment reports across this line."));
+  } else card.append(el("p", "meta", t("access.lineReports")));
   if (equipmentWarning) card.append(el("p", "data-warning", equipmentWarning));
   const reports = station ? stationOutages(outages, station) : outages.filter((o) => o.lines.includes(route));
-  for (const [upcoming, title] of [[false,"Current equipment outages"], [true,"Scheduled equipment outages"]]) {
+  for (const [upcoming, title] of [[false, t("access.current")], [true, t("access.scheduled")]]) {
     const items = reports.filter((o) => Boolean(o.upcoming) === upcoming);
-    card.append(el("h4", null, title), ...(items.length ? items.map(outageItem) : [el("p", "empty", "No matching outages reported.")]));
+    card.append(el("h4", null, title), ...(items.length ? items.map(outageItem) : [el("p", "empty", t("access.none"))]));
   }
-  card.append(el("p", "meta", "Live equipment reports are separate from published accessibility. No matching report does not guarantee step-free access."));
+  card.append(el("p", "meta", t("access.disclaimer")));
   return card;
 }
 function renderDetails() {
@@ -275,13 +277,13 @@ function renderDetails() {
   const body = [];
   const overview = el("div","detail-overview"); overview.append(head,accessibilityCard(null,route)); body.push(overview);
   if (warning) body.push(el("p","data-warning",warning));
-  if (!alerts) body.push(el("p","empty",selected.error ? "Alert information is unavailable." : "Loading alerts…"));
+  if (!alerts) body.push(el("p","empty",selected.error ? t("alertsUnavailable") : t("loadingAlerts")));
   else body.push(alertColumns(alerts,`line-${route}`));
   els.details.replaceChildren(...body);
 }
 function alertColumns(alerts,key) {
   const columns = el("div","alert-columns");
-  columns.append(alertPreview("Happening now",alerts.filter((a)=>a.active),`${key}-now`,alertItem,"No current alerts reported."),alertPreview("Coming up",alerts.filter((a)=>!a.active),`${key}-upcoming`,alertItem,"No upcoming alerts reported."));
+  columns.append(alertPreview(t("happeningNow"),alerts.filter((a)=>a.active),`${key}-now`,alertItem,t("noCurrentAlerts")),alertPreview(t("comingUp"),alerts.filter((a)=>!a.active),`${key}-upcoming`,alertItem,t("noUpcomingAlerts")));
   return columns;
 }
 
@@ -296,7 +298,7 @@ async function loadLineAlerts(route) {
     }
   } catch (err) {
     if (selected?.route === route) {
-      selected.warning = `Couldn't refresh alerts (${err.message}).`;
+      selected.warning = t("warn.alertsFailed", { error: err.message });
       selected.error = true;
       keepFocus(renderDetails);
     }
@@ -321,7 +323,7 @@ function onSave(route) {
       .catch((err) => { saveAfterSignIn = null; toast(err.message); });
     return;
   }
-  toggleFavorite(route).catch((err) => toast(`Couldn't update your lines: ${err.message}`));
+  toggleFavorite(route).catch((err) => toast(t("toast.saveFailed", { error: err.message })));
 }
 
 function notifyOn() {
@@ -338,11 +340,11 @@ async function onNotifyClick() {
   if ("Notification" in window && Notification.permission !== "granted") {
     const answer = await Notification.requestPermission();
     if (answer !== "granted") {
-      toast("Notifications are blocked, so changes will only show on this page while it's open.");
+      toast(t("toast.notifyBlocked"));
     }
   }
   setNotify(true);
-  toast("You'll get an alert when one of your lines changes.");
+  toast(t("toast.notifyOn"));
 }
 
 function announceChanges() {
@@ -354,7 +356,7 @@ function announceChanges() {
   const message = changed.map((r) => `${longName(r)}: ${statusWord(lastStatuses[r])}`).join(" · ");
   toast(message);
   if (notifyOn() && "Notification" in window && Notification.permission === "granted") {
-    new Notification("Your subway lines changed", { body: message });
+    new Notification(t("toast.linesChanged"), { body: message });
   }
 }
 
@@ -379,7 +381,7 @@ async function loadEverything() {
     const status = await getJSON(STATUS_URL);
     const [alerts, elevators] = await Promise.all([
       getJSON(`${ALERTS_URL}?active=1`),
-      getJSON(ELEVATORS_URL).catch(() => ({ outages, warning: "Elevator outages are unavailable right now." })),
+      getJSON(ELEVATORS_URL).catch(() => ({ outages, warning: t("warn.elevatorsUnavailable") })),
     ]);
     statuses = status.routes || {};
     activeAlerts = alerts.alerts || [];
@@ -388,14 +390,15 @@ async function loadEverything() {
     const warning = status.warning || elevators.warning;
     els.warning.hidden = !warning;
     els.warning.textContent = warning || "";
-    els.updated.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
+    lastUpdated = new Date();
+    renderUpdated();
     announceChanges();
     renderAll();
     if (selected?.station) loadStationAlerts(selected.station);
     else if (selected) loadLineAlerts(selected.route);
   } catch (err) {
     els.warning.hidden = false;
-    els.warning.textContent = `Couldn't load service status (${err.message}). Trying again in a minute.`;
+    els.warning.textContent = t("warn.statusFailed", { error: err.message });
   } finally {
     els.refresh.disabled = false;
   }
@@ -416,7 +419,7 @@ async function onUserChange(newUser) {
   try {
     await loadFavorites(Boolean(user));
   } catch (err) {
-    toast(`Couldn't load your saved lines: ${err.message}`);
+    toast(t("toast.loadSavedFailed", { error: err.message }));
   }
   if (current !== authGeneration) return;
   if (user && saveAfterSignIn) {
@@ -425,6 +428,36 @@ async function onUserChange(newUser) {
     else if (!isFavorite(target)) onSave(target);
   }
   saveAfterSignIn = null;
+  renderAll();
+}
+
+// ---------- language (Task 7) ----------
+
+function renderUpdated() {
+  if (!lastUpdated) return;
+  els.updated.textContent = t("updated", { time: lastUpdated.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }) });
+}
+
+// Select the option with this value (works in every browser and in the test DOM).
+function selectOption(select, value) {
+  select.querySelectorAll("option").forEach((o) => { o.selected = o.value === value; });
+}
+
+function fillLineFilter() {
+  const select = $("station-line");
+  const chosen = select.value;
+  const routes = [...new Set(stations.flatMap((s) => s.lines))].sort();
+  select.replaceChildren(new Option(t("station.allLines"), ""), ...routes.map((r) => new Option(longName(r), r)));
+  if (chosen) selectOption(select, chosen); // keep the chosen line after rebuilding in a new language
+}
+
+function applyLanguage() {
+  applyStaticText();
+  document.title = `${t(page === "stations" ? "page.stations" : "page.lines")} · NYC Transit Hub`;
+  const picker = $("lang");
+  if (picker) selectOption(picker, getLang());
+  renderUpdated();
+  if (catalogReady) { fillLineFilter(); renderStationSearch(); }
   renderAll();
 }
 
@@ -441,6 +474,8 @@ els.notify.addEventListener("click", onNotifyClick);
 els.signInBtn.addEventListener("click", () => signIn().catch((err) => toast(err.message)));
 els.signOutBtn.addEventListener("click", () => signOut());
 onFavoritesChange(renderAll);
+$("lang")?.addEventListener("change", (event) => { setLang(event.target.value); applyLanguage(); });
+if (getLang() !== "en") applyLanguage();
 
 loadEverything();
 setInterval(loadEverything, REFRESH_MS);
@@ -460,22 +495,21 @@ function stationRow(station, keyPrefix) {
 }
 function renderStationSearch() {
   const results = searchStations(stations, $("station-query").value, $("station-line").value);
-  $("station-message").textContent = results.length ? `${results.length} station${results.length === 1 ? "" : "s"}.${results.length > 20 ? " Showing 20; refine your search for more." : ""}` : "No stations match your search.";
+  $("station-message").textContent = results.length ? `${tn("station.count", results.length)}${results.length > 20 ? t("station.showing20") : ""}` : t("station.none");
   $("station-results").replaceChildren(...results.slice(0, 20).map((s) => stationRow(s, "search")));
 }
 async function loadStations() {
   $("station-retry").hidden = true;
-  $("station-message").textContent = "Loading stations…";
+  $("station-message").textContent = t("station.loading");
   try {
     const data = await getJSON("/api/stations/");
     stations = data.stations;
     catalogReady = true;
-    const routes = [...new Set(stations.flatMap((s) => s.lines))].sort();
-    $("station-line").replaceChildren(new Option("All lines", ""), ...routes.map((r) => new Option(longName(r), r)));
+    fillLineFilter();
     renderStationSearch();
     renderSavedStations();
   } catch (err) {
-    $("station-message").textContent = `Couldn't load stations (${err.message}).`;
+    $("station-message").textContent = t("station.loadFailed", { error: err.message });
     $("station-retry").hidden = false;
   }
 }
@@ -485,16 +519,16 @@ function renderSavedStations() {
     const station = stations.find((s) => s.id === favorite.station_id);
     const row = el("div", "saved-station-row");
     row.append(station ? stationRow(station, "saved") : el("span", null, favorite.name));
-    const remove = el("button", "text-btn", "Remove");
+    const remove = el("button", "text-btn", t("remove"));
     remove.type = "button";
     remove.dataset.key = `remove-station-${favorite.id}`;
-    remove.setAttribute("aria-label", `Remove ${favorite.name} from saved stations`);
+    remove.setAttribute("aria-label", t("removeStation", { name: favorite.name }));
     remove.disabled = stationPending(favorite.station_id || favorite.id);
     remove.addEventListener("click", () => toggleStation(favorite.station_id, favorite.id).catch((err) => toast(err.message)));
     row.append(remove);
     return row;
   });
-  $("saved-station-list").replaceChildren(...(rows.length ? rows : [el("p", "empty", "Find a station and press Save station to keep it here.")]));
+  $("saved-station-list").replaceChildren(...(rows.length ? rows : [el("p", "empty", t("stationsEmpty"))]));
 }
 function onSaveStation(station) {
   if (!user) {
@@ -502,13 +536,13 @@ function onSaveStation(station) {
     signIn().then((ok) => { if (!ok) saveAfterSignIn = null; }).catch((err) => { saveAfterSignIn = null; toast(err.message); });
     return;
   }
-  toggleStation(station.id).catch((err) => toast(`Couldn't update your stations: ${err.message}`));
+  toggleStation(station.id).catch((err) => toast(t("toast.stationSaveFailed", { error: err.message })));
 }
 function stationOverview(station) {
   const head = el("section", "station-detail-head");
   head.append(el("h2", null, station.name), el("p", "meta", station.borough));
   const lines = el("div", "station-lines");
-  station.lines.forEach((r) => { const link = el("a", "text-btn line-link"); link.href=`/lines/?route=${encodeURIComponent(r)}`; link.dataset.key=`station-line-${r}`; link.append(bullet(r)); link.setAttribute("aria-label",`View ${longName(r)} status`); lines.append(link); });
+  station.lines.forEach((r) => { const link = el("a", "text-btn line-link"); link.href=`/lines/?route=${encodeURIComponent(r)}`; link.dataset.key=`station-line-${r}`; link.append(bullet(r)); link.setAttribute("aria-label",t("station.viewLine",{name:longName(r)})); lines.append(link); });
   head.append(lines);
   if (authOn) head.append(saveControl({saved:isStationSaved(station.id),pending:stationPending(station.id),label:"station",key:`save-station-${station.id}`,onClick:()=>onSaveStation(station)}));
   return head;
@@ -516,9 +550,9 @@ function stationOverview(station) {
 function renderStationDetails() {
   const {station,alerts,warning} = selected;
   const overview = el("div","detail-overview"); overview.append(stationOverview(station),accessibilityCard(station));
-  const body = [overview,el("h3",null,"Alerts affecting this station’s lines"),el("p","meta","These are line-wide alerts and may not affect this specific station.")];
+  const body = [overview,el("h3",null,t("station.alertsTitle")),el("p","meta",t("station.alertsNote"))];
   if (warning) body.push(el("p","data-warning",warning));
-  if (!alerts) body.push(el("p","empty",selected.error ? "Alert information is unavailable." : "Loading alerts…"));
+  if (!alerts) body.push(el("p","empty",selected.error ? t("alertsUnavailable") : t("loadingAlerts")));
   else body.push(alertColumns(alerts,`station-${station.id}`));
   els.details.replaceChildren(...body);
 }
@@ -532,7 +566,7 @@ async function loadStationAlerts(station) {
     selected.error = false;
   } catch (err) {
     if (selected !== target) return;
-    selected.warning = `Couldn't refresh alerts (${err.message}). ${selected.alerts ? "Showing previously loaded alerts." : "Alert information is unavailable."}`;
+    selected.warning = `${t("warn.alertsFailed", { error: err.message })} ${selected.alerts ? "" : t("alertsUnavailable")}`.trim();
     selected.error = true;
   }
   keepFocus(renderDetails);
