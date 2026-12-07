@@ -99,6 +99,13 @@ if os.environ.get('DATABASE_URL'):
     import dj_database_url
 
     DATABASES['default'] = dj_database_url.parse(os.environ['DATABASE_URL'], conn_max_age=600, conn_health_checks=True)  # Neon closes idle connections
+# Moving databases (Render Postgres -> Neon): set OLD_DATABASE_URL to the old address and
+# DATABASE_URL to the new one. The next deploy's migrate copies everyone's saved data
+# across once (migration 0005), and never changes the old database. See docs/neon-migration.md.
+if os.environ.get('OLD_DATABASE_URL'):
+    import dj_database_url
+
+    DATABASES['old'] = dj_database_url.parse(os.environ['OLD_DATABASE_URL'], conn_max_age=0)
 
 
 # Password validation
