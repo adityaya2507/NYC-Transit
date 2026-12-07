@@ -14,7 +14,11 @@ from google.protobuf.message import DecodeError
 from google.transit import gtfs_realtime_pb2
 
 from .mta import ROUTE_ALIASES
-from .stations import catalog, station_by_id
+from .stations import catalog
+from .transit import direction_between, lirr_stations
+from .transit import station as find_station
+
+LIRR_STATION = "L"  # LIRR station ids are "L" + the feed's stop id
 
 FEED_BASE = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/"
 FEEDS = {
@@ -26,7 +30,10 @@ FEEDS = {
     "nyct%2Fgtfs-l": ["L"],
     "nyct%2Fgtfs-nqrw": ["N", "Q", "R", "W"],
     "nyct%2Fgtfs-si": ["SI"],
+    "lirr%2Fgtfs-lirr": [f"LIRR-{n}" for n in range(1, 13)],
 }
+LIRR_FEED = "lirr%2Fgtfs-lirr"
+LIRR_ROUTE_PREFIX = "LIRR-"  # the LIRR feed numbers its branches 1-12, which would clash with the 1 train
 FEED_FOR_ROUTE = {route: feed for feed, routes in FEEDS.items() for route in routes}
 FEED_TTL_SECONDS = 30
 FEED_TIMEOUT_SECONDS = 10
@@ -48,8 +55,12 @@ def fetch_feed(feed):
         return response.read()
 
 
-def parse_feed(raw):
-    """{stop_id ("127N"): [(epoch seconds, route, last stop id), ...]} for every trip in the feed."""
+def parse_feed(raw, route_prefix=""):
+    """{stop_id ("127N"): [(epoch seconds, route, last stop id), ...]} for every trip in the feed.
+
+    LIRR stop ids have no N/S on the end, so for those the direction is worked out
+    from the line's stop order (N = away from the city).
+    """
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(raw)
     index = {}
@@ -58,15 +69,22 @@ def parse_feed(raw):
             continue
         update = entity.trip_update
         route = update.trip.route_id
-        route = FEED_ROUTE_NAMES.get(route, route)
+        route = route_prefix + route if route_prefix else FEED_ROUTE_NAMES.get(route, route)
         stops = update.stop_time_update
         if not stops:
             continue
         last_stop = stops[-1].stop_id[:-1] if stops[-1].stop_id[-1:] in (NORTH, SOUTH) else stops[-1].stop_id
         for stop in stops:
             when = stop.arrival.time or stop.departure.time
-            if when:
-                index.setdefault(stop.stop_id, []).append((when, route, last_stop))
+            if not when:
+                continue
+            stop_id = stop.stop_id
+            if route_prefix:
+                direction = direction_between(route, LIRR_STATION + stop_id, LIRR_STATION + last_stop)
+                if direction is None:
+                    continue
+                stop_id += direction
+            index.setdefault(stop_id, []).append((when, route, last_stop))
     return index
 
 
@@ -77,14 +95,15 @@ def feed_index(feed):
         cached = _cache.get(feed)
         if cached and now - cached[0] < FEED_TTL_SECONDS:
             return cached[1]
-    index = parse_feed(fetch_feed(feed))
+    index = parse_feed(fetch_feed(feed), LIRR_ROUTE_PREFIX if feed == LIRR_FEED else "")
     with _lock:
         _cache[feed] = (time.time(), index)
     return index
 
 
-def _names():
-    return {g: s["name"] for s in catalog()["stations"] for g in s["gtfs_stop_ids"]}
+def _names(lirr=False):
+    stations = lirr_stations().values() if lirr else catalog()["stations"]
+    return {g: s["name"] for s in stations for g in s["gtfs_stop_ids"]}
 
 
 def station_arrivals(station, now=None):
@@ -99,7 +118,7 @@ def station_arrivals(station, now=None):
                 errors += 1
             else:
                 indexes.append(result)
-    names = _names()
+    names = _names(lirr=station["id"] in lirr_stations())
     found = {NORTH: [], SOUTH: []}
     for index in indexes:
         for stop in station["gtfs_stop_ids"]:
@@ -128,7 +147,7 @@ def _safe_index(feed):
 @require_GET
 def arrivals_api(request):
     """GET /api/arrivals/?station=ID -> next trains each way, from the live feeds."""
-    station = station_by_id(request.GET.get("station", ""))
+    station = find_station(request.GET.get("station", ""))
     if station is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     data = station_arrivals(station)

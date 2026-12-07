@@ -7,6 +7,7 @@ urlpatterns = [
     path("lines/", views.dashboard, {"page": "lines"}, name="line-status"),
     path("stations/", views.dashboard, {"page": "stations"}, name="station-status"),
     path("map/", views.map_page, name="map"),
+    path("stops/", views.stops_page, name="stops"),
     path("station/<str:station_id>/", views.station_page, name="station"),
     path("sw.js", views.service_worker, name="service-worker"),
     path("manifest.webmanifest", views.manifest, name="manifest"),

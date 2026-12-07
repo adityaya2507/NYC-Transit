@@ -21,6 +21,7 @@ TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 NORTH, SOUTH = "N", "S"
 FARE_DOLLARS = 3.00  # one subway ride, with free transfers inside the system
 TRANSFER_MIN = 4.0  # changing trains: walk to the other platform + wait
+CHANGE_PENALTY_MIN = 5.0  # riders would rather stay on one train: each change counts as this much slower
 MIN_HOP_MIN = 0.5  # no hop between stations is quicker than this
 WALK_KM_PER_MIN = 0.08  # about 4.8 km/h
 WALK_DETOUR = 1.25  # streets and corridors aren't straight lines
@@ -44,14 +45,46 @@ def load_transit():
     return json.loads(TRANSIT_PATH.read_text())
 
 
+LIRR_PREFIX = "LIRR-"  # LIRR branches are "LIRR-1" ... (see build_transit_data)
+LIRR_LINK_KM = 0.35  # an LIRR station and a subway station this close count as one place to change
+
+
+def is_lirr(route):
+    return route.startswith(LIRR_PREFIX)
+
+
+@lru_cache(maxsize=1)
 def lines():
-    """{route: [pattern, ...]}; a pattern is {"stops", "mins", "shape", "at"}."""
-    return load_transit()["lines"]
+    """{route: [pattern, ...]} for subway lines and LIRR branches; a pattern is {"stops", "mins", "shape", "at"}."""
+    data = load_transit()
+    return {**data["lines"], **data.get("lirr", {}).get("lines", {})}
+
+
+def lirr_stations():
+    return load_transit().get("lirr", {}).get("stations", {})
+
+
+def lirr_names():
+    return load_transit().get("lirr", {}).get("names", {})
 
 
 @lru_cache(maxsize=1)
 def _stations():
-    return {s["id"]: s for s in catalog()["stations"]}
+    return {**{s["id"]: s for s in catalog()["stations"]}, **lirr_stations()}
+
+
+def station(station_id):
+    """A subway or LIRR station by id, or None."""
+    return _stations().get(station_id)
+
+
+def direction_between(route, a, b):
+    """N if a train on `route` going from station a reaches b going forward, S if backward, else None."""
+    for pattern in lines().get(route, []):
+        found = _ordered(pattern, a, b)
+        if found:
+            return found
+    return None
 
 
 def station_name(station_id):
@@ -114,6 +147,18 @@ def _stop_list(ids):
     return [{"id": sid, "name": stations[sid]["name"], "lines": stations[sid]["lines"]} for sid in ids if sid in stations]
 
 
+@lru_cache(maxsize=1)
+def lirr_with_transfers():
+    """LIRR stations, each with the subway lines you can change to nearby (for the map and search)."""
+    subway = [s for s in catalog()["stations"] if "lat" in s]
+    found = []
+    for st in lirr_stations().values():
+        near = sorted({r for s in subway if distance_km((st["lat"], st["lon"]), (s["lat"], s["lon"])) <= LIRR_LINK_KM for r in s["lines"]})
+        found.append({**st, "borough": "LIRR", "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
+                      "subway": near, "kind": "lirr"})
+    return found
+
+
 # ---------- trip planner ----------
 
 
@@ -135,19 +180,21 @@ def _graph():
     served = {}
     for route, direction, station in hops:
         served.setdefault(station, set()).add((route, direction))
-    located = [s for s in catalog()["stations"] if "lat" in s and s["id"] in served]
+    located = [s for s in _stations().values() if "lat" in s and s["id"] in served]
+    lirr = set(lirr_stations())
     walks = {}
     for i, a in enumerate(located):
         for b in located[i + 1:]:
             km = distance_km((a["lat"], a["lon"]), (b["lat"], b["lon"]))
-            if km <= WALK_LINK_KM or (km <= SAME_NAME_LINK_KM and a["name"] == b["name"]):
+            mixed = (a["id"] in lirr) != (b["id"] in lirr)  # LIRR <-> subway (Penn Station, Jamaica...)
+            if km <= WALK_LINK_KM or (km <= SAME_NAME_LINK_KM and a["name"] == b["name"]) or (mixed and km <= LIRR_LINK_KM):
                 minutes = walk_minutes(km)
                 walks.setdefault(a["id"], []).append((b["id"], minutes))
                 walks.setdefault(b["id"], []).append((a["id"], minutes))
     return hops, {k: sorted(v) for k, v in served.items()}, walks
 
 
-def _search(starts, goal, extra_board_cost):
+def _search(starts, goals, extra_board_cost):
     """Dijkstra. Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train.
 
     `fresh` means no train yet: the first boarding is free, later ones cost a transfer.
@@ -162,19 +209,22 @@ def _search(starts, goal, extra_board_cost):
             best[node] = (minutes, minutes)
             parent[node] = (None, minutes)
             heapq.heappush(queue, (minutes, minutes, node))
-    target = ("at", goal, False)
+    targets = {("at", goal, False) for goal in goals}
+    target = None
     while queue:
         cost, real, node = heapq.heappop(queue)
         if best.get(node, (float("inf"),))[0] < cost:
             continue
-        if node == target:
+        if node in targets:
+            target = node
             break
         steps = []
         if node[0] == "at":
             _, station, fresh = node
             for route, direction in served.get(station, []):
                 wait = 0.0 if fresh else TRANSFER_MIN
-                steps.append((("ride", station, route, direction), wait, wait + extra_board_cost(route)))
+                penalty = 0.0 if fresh else CHANGE_PENALTY_MIN
+                steps.append((("ride", station, route, direction), wait, wait + penalty + extra_board_cost(route)))
             for other, minutes in walks.get(station, []):
                 steps.append((("at", other, fresh), minutes, minutes))
         else:
@@ -188,7 +238,7 @@ def _search(starts, goal, extra_board_cost):
                 best[nxt] = (new_cost, real + minutes)
                 parent[nxt] = (node, minutes)
                 heapq.heappush(queue, (new_cost, real + minutes, nxt))
-    if target not in parent:
+    if target is None:
         return None
     path, node = [], target
     while node is not None:
@@ -268,6 +318,19 @@ def _legs(path, start_label):
     return legs
 
 
+def _siblings(station_id):
+    """The station plus same-named ones next to it: Times Sq-42 St is four ids, one place."""
+    stations = _stations()
+    me = stations[station_id]
+    if "lat" not in me:
+        return [station_id]
+    return [station_id] + [
+        sid for sid, s in stations.items()
+        if sid != station_id and s["name"] == me["name"] and "lat" in s
+        and distance_km((me["lat"], me["lon"]), (s["lat"], s["lon"])) <= SAME_NAME_LINK_KM
+    ]
+
+
 def _place(station_id):
     """{id, name, lat, lon} for a station: enough to point a walking map at it."""
     station = _stations()[station_id]
@@ -280,7 +343,7 @@ def plan_trip(goal, start=None, location=None, prefer=None):
     if goal not in stations or (start is not None and start not in stations):
         return None
     if start is not None:
-        starts = [(start, 0.0)]
+        starts = [(sid, 0.0) for sid in _siblings(start)]
         start_label = {"id": start, "name": stations[start]["name"]}
     else:
         nearby = sorted(
@@ -297,7 +360,7 @@ def plan_trip(goal, start=None, location=None, prefer=None):
     for _ in range(MAX_OPTIONS + 2):  # a couple of extra tries in case one repeats
         def board_cost(route):
             return avoided.get(route, 0.0) + (PREFER_PENALTY_MIN if prefer and route != prefer else 0.0)
-        path = _search(starts, goal, board_cost)
+        path = _search(starts, _siblings(goal), board_cost)
         if path is None:
             break
         legs = _legs(path, start_label)
@@ -314,6 +377,7 @@ def plan_trip(goal, start=None, location=None, prefer=None):
             break
         options.append({
             "minutes": minutes,
+            "lirr": any(is_lirr(route) for route in rides),
             "transfers": max(0, len(rides) - 1),
             "routes": list(rides),
             "legs": legs,
@@ -321,10 +385,15 @@ def plan_trip(goal, start=None, location=None, prefer=None):
         if len(options) == MAX_OPTIONS:
             break
     if prefer:  # the preferred line's option first, even if a little slower
-        options.sort(key=lambda o: (prefer not in o["routes"], o["minutes"]))
+        options.sort(key=lambda o: (prefer not in o["routes"], _effort(o)))
     else:
-        options.sort(key=lambda o: o["minutes"])
+        options.sort(key=_effort)
     return {"options": options}
+
+
+def _effort(option):
+    """How good an option feels: its minutes, plus a bit for every change of train."""
+    return option["minutes"] + CHANGE_PENALTY_MIN * option["transfers"]
 
 
 def _float(value):

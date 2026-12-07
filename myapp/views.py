@@ -100,6 +100,11 @@ def map_page(request):
     return render(request, "myapp/map.html", _page_context("map"))
 
 
+def stops_page(request):
+    """GET /stops/ -> pick a train, see every stop it makes. Data loads from /api/line/<route>/."""
+    return render(request, "myapp/stops.html", _page_context("stops"))
+
+
 def station_page(request, station_id):
     """GET /station/<id>/ -> everything about one station: its lines, elevators, alerts, neighbours."""
     station = station_by_id(station_id)

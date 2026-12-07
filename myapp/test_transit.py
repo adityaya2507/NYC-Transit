@@ -10,7 +10,7 @@ from . import arrivals, push
 from .management.commands.build_transit_data import simplify
 from .models import ServiceAlert
 from .stations import catalog
-from .transit import NORTH, SOUTH, line_stops, lines, plan_trip
+from .transit import NORTH, SOUTH, direction_between, line_stops, lines, lirr_stations, plan_trip
 
 CLARK_ST = "334"  # 2 3
 STATION_191 = "300"  # 1
@@ -24,7 +24,7 @@ class TransitDataTests(SimpleTestCase):
             self.assertIn(route, lines(), route)
 
     def test_patterns_are_consistent(self):
-        stations = {s["id"] for s in catalog()["stations"]}
+        stations = {s["id"] for s in catalog()["stations"]} | set(lirr_stations())
         for route, patterns in lines().items():
             for p in patterns:
                 self.assertEqual(len(p["stops"]), len(p["mins"]), route)
@@ -39,6 +39,43 @@ class TransitDataTests(SimpleTestCase):
         kept, at = simplify(straight, always=[0, 17, 49])
         self.assertEqual(kept, [straight[0], straight[17], straight[49]])
         self.assertEqual(at, [0, 1, 2])
+
+
+def lirr_id(name):
+    return next(sid for sid, s in lirr_stations().items() if s["name"] == name)
+
+
+class LirrTests(SimpleTestCase):
+    def test_branches_and_stations(self):
+        self.assertIn("LIRR-9", lines())  # Port Washington Branch
+        self.assertGreater(len(lirr_stations()), 100)
+        self.assertEqual(line_stops("LIRR-9")["north"], "Port Washington")
+
+    def test_subway_to_lirr_changes_at_penn_station(self):
+        best = plan_trip(lirr_id("Port Washington"), start=CLARK_ST)["options"][0]
+        rides = [leg for leg in best["legs"] if leg["kind"] == "ride"]
+        self.assertTrue(best["lirr"])
+        self.assertEqual(rides[-1]["route"], "LIRR-9")
+        self.assertEqual(rides[-1]["from"]["name"], "Penn Station")
+
+    def test_direct_train_beats_changing(self):
+        best = plan_trip(lirr_id("Long Beach"), start=lirr_id("Penn Station"))["options"][0]
+        self.assertEqual(best["routes"], ["LIRR-6"])
+
+    def test_direction(self):
+        self.assertEqual(direction_between("LIRR-9", lirr_id("Penn Station"), lirr_id("Port Washington")), NORTH)
+        self.assertEqual(direction_between("LIRR-9", lirr_id("Port Washington"), lirr_id("Penn Station")), SOUTH)
+
+    def test_live_lirr_trains(self):
+        now = time.time()
+        penn = lirr_stations()[lirr_id("Penn Station")]
+        pw_stop = lirr_stations()[lirr_id("Port Washington")]["gtfs_stop_ids"][0]
+        penn_stop = penn["gtfs_stop_ids"][0]
+        feed = fake_feed([("9", [(penn_stop, 300), (pw_stop, 3000)])], now)
+        arrivals._cache.clear()
+        with patch.object(arrivals, "fetch_feed", return_value=feed):
+            data = arrivals.station_arrivals(penn, now=now)
+        self.assertEqual(data["arrivals"]["N"], [{"route": "LIRR-9", "toward": "Port Washington", "minutes": 5, "at": int(now + 300)}])
 
 
 class LineStopsTests(SimpleTestCase):
@@ -92,7 +129,8 @@ class TripPlannerTests(SimpleTestCase):
         options = plan_trip(TIMES_SQ_1, start=JAY_ST)["options"]
         self.assertGreaterEqual(len(options), 2)
         self.assertEqual(len({tuple(o["routes"]) for o in options}), len(options))
-        self.assertEqual([o["minutes"] for o in options], sorted(o["minutes"] for o in options))
+        effort = [o["minutes"] + 5 * o["transfers"] for o in options]
+        self.assertEqual(effort, sorted(effort))
 
     def test_prefer_puts_that_line_first(self):
         options = plan_trip(TIMES_SQ_1, start=JAY_ST, prefer="A")["options"]
@@ -212,3 +250,11 @@ class SmarterAlertTests(TestCase):
         for lang in ("bn", "ht", "ru"):
             message = push.build_message(["A"], {"A": "Delays"}, lang)
             self.assertNotEqual(message["title"], push.TEXT["en"]["title"], lang)
+
+
+class StopsPageTests(SimpleTestCase):
+    def test_page_and_menu_link(self):
+        response = self.client.get("/stops/", HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="stops-line"')
+        self.assertContains(response, 'href="/stops/"')
