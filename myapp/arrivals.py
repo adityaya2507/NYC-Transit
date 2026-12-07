@@ -61,10 +61,30 @@ def parse_feed(raw, route_prefix=""):
     LIRR stop ids have no N/S on the end, so for those the direction is worked out
     from the line's stop order (N = away from the city).
     """
+    return parse_feed_full(raw, route_prefix)["index"]
+
+
+def _origin_seconds(trip_id):
+    """MTA trip ids start with the scheduled origin time in hundredths of a minute: "043700_2..S26R" = 7:17."""
+    head = trip_id.split("_", 1)[0]
+    return int(head) * 60 // 100 if head.isdigit() else None
+
+
+def parse_feed_full(raw, route_prefix=""):
+    """Everything we use from one feed:
+
+    index:    {stop_id: [(epoch, route, last stop id)]} (station boards)
+    trips:    [{"id", "route", "dir", "origin", "stops": [(gtfs stop id, epoch)]}] (trip planner, trains)
+    vehicles: {trip id: {"stop", "status", "at"}} (where the train last reported)
+    timestamp: when the MTA made the feed
+    """
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(raw)
-    index = {}
+    index, trips, vehicles = {}, [], {}
     for entity in message.entity:
+        if entity.HasField("vehicle"):
+            v = entity.vehicle
+            vehicles[v.trip.trip_id] = {"stop": v.stop_id, "status": int(v.current_status), "at": int(v.timestamp)}
         if not entity.HasField("trip_update"):
             continue
         update = entity.trip_update
@@ -74,6 +94,7 @@ def parse_feed(raw, route_prefix=""):
         if not stops:
             continue
         last_stop = stops[-1].stop_id[:-1] if stops[-1].stop_id[-1:] in (NORTH, SOUTH) else stops[-1].stop_id
+        timeline = []
         for stop in stops:
             when = stop.arrival.time or stop.departure.time
             if not when:
@@ -85,20 +106,79 @@ def parse_feed(raw, route_prefix=""):
                     continue
                 stop_id += direction
             index.setdefault(stop_id, []).append((when, route, last_stop))
-    return index
+            timeline.append((stop_id, int(stop.departure.time or when), int(stop.arrival.time or when)))
+        if timeline and not route_prefix:
+            trips.append({
+                "id": update.trip.trip_id, "route": route, "dir": timeline[0][0][-1:],
+                "origin": _origin_seconds(update.trip.trip_id), "date": update.trip.start_date,
+                "stops": timeline, "last": last_stop,
+            })
+    return {"index": index, "trips": trips, "vehicles": vehicles, "timestamp": int(message.header.timestamp)}
+
+
+STALE_SERVE_SECONDS = 120  # a feed this old is still shown (marked stale) while a fresh copy downloads
+_fetching = {}  # feed -> threading.Event while a download is running
+
+
+def feed_data(feed, now=None):
+    """The parsed feed. Fresh copies are shared: many requests at once cause one download,
+    and a slightly old copy is served right away while a new one downloads in the background."""
+    now = now or time.time()
+    with _lock:
+        cached = _cache.get(feed)
+        age = now - cached[0] if cached else None
+        if cached and age < FEED_TTL_SECONDS:
+            return cached[1]
+        running = _fetching.get(feed)
+        if running is None:
+            running = _fetching[feed] = threading.Event()
+            starter = True
+        else:
+            starter = False
+    if starter:
+        if cached and age < STALE_SERVE_SECONDS:
+            threading.Thread(target=_refresh, args=(feed, running), daemon=True).start()
+            return cached[1]
+        _refresh(feed, running)
+    elif cached and age < STALE_SERVE_SECONDS:
+        return cached[1]
+    else:
+        running.wait(FEED_TIMEOUT_SECONDS + 2)
+    with _lock:
+        cached = _cache.get(feed)
+    if cached is None or (_failed.get(feed, 0) > cached[0] and now - cached[0] > STALE_SERVE_SECONDS):
+        raise OSError(f"feed {feed} unavailable")
+    return cached[1]
+
+
+_failed = {}  # feed -> when the last download failed
+
+
+def _refresh(feed, event):
+    try:
+        data = parse_feed_full(fetch_feed(feed), LIRR_ROUTE_PREFIX if feed == LIRR_FEED else "")
+        with _lock:
+            _cache[feed] = (time.time(), data)
+    except (OSError, DecodeError, ValueError):
+        _failed[feed] = time.time()
+    finally:
+        with _lock:
+            _fetching.pop(feed, None)
+        event.set()
 
 
 def feed_index(feed):
-    """The parsed feed, downloaded again only when the cached copy is older than the TTL."""
-    now = time.time()
-    with _lock:
-        cached = _cache.get(feed)
-        if cached and now - cached[0] < FEED_TTL_SECONDS:
-            return cached[1]
-    index = parse_feed(fetch_feed(feed), LIRR_ROUTE_PREFIX if feed == LIRR_FEED else "")
-    with _lock:
-        _cache[feed] = (time.time(), index)
-    return index
+    """The station-board index of a feed (see feed_data)."""
+    return feed_data(feed)["index"]
+
+
+def feed_age(feed, now=None):
+    """Seconds since the MTA produced the cached copy of this feed, or None."""
+    cached = _cache.get(feed)
+    if not cached:
+        return None
+    stamp = cached[1].get("timestamp") or cached[0]
+    return (now or time.time()) - stamp
 
 
 def _names(lirr=False):

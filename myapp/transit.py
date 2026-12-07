@@ -593,6 +593,15 @@ def _effort(option):
     return option["minutes"] + CHANGE_PENALTY_MIN * option["transfers"]
 
 
+def _when(value):
+    """An epoch-seconds query value -> aware datetime, or None."""
+    number = _float(value)
+    if number is None:
+        return None
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(number, tz=timezone.utc)
+
+
 def _float(value):
     try:
         return float(value)
@@ -623,6 +632,32 @@ def trip_api(request):
         problems = {route: entry["status"] for route, entry in route_statuses().items()}
     except Exception:  # live alerts are a bonus here; plan without them if the database is unhappy
         problems = {}
+    depart, arrive_by = _when(get.get("depart")), _when(get.get("arrive_by"))
+    common = dict(
+        goal=goal, start=start, location=location, prefer=get.get("prefer") or None,
+        step_free=get.get("step_free") in ("1", "true"), goal_point=goal_point,
+        start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
+        exclude=exclude, problems=problems,
+    )
+    result = None
+    if LIRR not in modes:
+        from . import planner, timetable
+        try:
+            result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by)
+        except Exception:  # never let the new engine take trip planning down
+            import logging
+            logging.getLogger(__name__).exception("timed planner failed; using typical times")
+            result = None
+        if result is not None:
+            result["basis"] = "timetable"
+            if not result["options"] and not result.get("no_service"):
+                result = None
+    if result is not None:
+        stations = _stations()
+        result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
+        result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
+        result["fare"] = FARE_DOLLARS
+        return JsonResponse(result)
     result = plan_trip(
         goal, start=start, location=location, prefer=get.get("prefer") or None,
         step_free=get.get("step_free") in ("1", "true"), modes=modes, goal_point=goal_point,
@@ -635,7 +670,8 @@ def trip_api(request):
     result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
     result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
     result["fare"] = FARE_DOLLARS
-    result["basis"] = "Scheduled travel times from MTA GTFS; departures are live where available."
+    result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
+    result["timed"] = False
     return JsonResponse(result)
 
 

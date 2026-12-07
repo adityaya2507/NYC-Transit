@@ -1,0 +1,200 @@
+"""Time-aware trip planning over the real timetable (RAPTOR).
+
+RAPTOR works in rounds: round 1 finds everywhere you can reach with one train, round 2
+with one change, and so on. Each round scans every train pattern that stops somewhere
+reached in the round before, hops on the earliest train you could actually catch, and
+rides it along. That gives, for each number of changes, the earliest you can arrive,
+which is exactly the trade-off riders care about ("fastest" vs "fewest changes").
+
+Waiting is real here: a train that left a minute before you got to the platform is
+gone, the 5 runs local at night, the B doesn't run on weekends. Trains in the live
+feeds replace their scheduled versions, so delays and cancellations count too.
+"""
+from bisect import bisect_left
+from dataclasses import dataclass, field
+
+INF = float("inf")
+MAX_ROUNDS = 5  # four changes is plenty for anywhere in the city
+CHANGE_SECONDS = 120  # getting from one train to another in the same station
+STREET_WALK_TOLL_SECONDS = 600  # walking out of the system mid-trip means paying again
+
+
+@dataclass
+class Route:
+    """One stop pattern with its trains (start times in seconds since the query day's midnight)."""
+    route: str
+    direction: str
+    stops: list
+    offsets: list
+    starts: list
+    headsign: str = ""
+    live: bool = False
+    index: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        if not self.index:
+            self.index = {sid: i for i, sid in enumerate(self.stops)}
+
+
+@dataclass
+class Options:
+    allowed: object = None  # route -> bool
+    boardable: object = None  # station -> bool (step-free: elevators working)
+    street_walks: bool = True
+    max_rounds: int = MAX_ROUNDS
+
+
+def build_routes(timetable, day, live_trips=(), live_until=None):
+    """Routes for one service day: the scheduled patterns plus any live trains.
+
+    `live_trips`: [{"route", "dir", "stops": [station], "times": [seconds since midnight], "headsign"}].
+    `live_until`: {(route, dir): seconds}: scheduled trains that start before this are
+    covered by the live feed (or cancelled), so they're dropped.
+    """
+    live_until = live_until or {}
+    routes = []
+    for pattern, starts in zip(timetable.patterns, timetable.starts_for(day)):
+        cutoff = live_until.get((pattern["route"], pattern["dir"]))
+        if cutoff is not None:
+            starts = starts[bisect_left(starts, cutoff):]
+        if starts:
+            routes.append(Route(pattern["route"], pattern["dir"], pattern["stops"], pattern["offsets"], starts,
+                                pattern.get("headsign", ""), index=pattern["index"]))
+    for trip in live_trips:
+        if len(trip["stops"]) >= 2:
+            first = trip["times"][0]
+            routes.append(Route(trip["route"], trip["dir"], trip["stops"], [t - first for t in trip["times"]], [first],
+                                trip.get("headsign", ""), live=True))
+    return routes
+
+
+def index_routes(routes):
+    """{station: [(route index, stop index)]}"""
+    serving = {}
+    for ri, r in enumerate(routes):
+        for i, sid in enumerate(r.stops):
+            serving.setdefault(sid, []).append((ri, i))
+    return serving
+
+
+def raptor(routes, serving, walks, starts, goals, depart, options=None):
+    """Earliest arrivals by number of rides.
+
+    starts: [(station, seconds on foot to reach it)]; goals: {station: seconds on foot after it};
+    walks: {station: [(other, minutes, inside)]}; depart: seconds since midnight.
+    Returns [journey, ...] (fewest rides first), each strictly earlier than the one before.
+    A journey is {"arrive", "rides", "parts": [("walk", from, to, dep, arr, inside) | ("ride", Route, trip, i, j)]}.
+    """
+    options = options or Options()
+    allowed = options.allowed or (lambda route: True)
+    boardable = options.boardable or (lambda station: True)
+    labels = [{}]  # per round: station -> (time, parent)
+    best = {}
+    for sid, secs in starts:
+        t = depart + secs
+        if t < best.get(sid, INF):
+            best[sid] = t
+            labels[0][sid] = (t, ("start", secs))
+    marked = set(labels[0])
+    journeys = []
+    best_goal = INF
+
+    def goal_time(label_round):
+        found = None
+        for sid, walk in goals.items():
+            label = label_round.get(sid)
+            if label is not None and label[1][0] in ("ride", "walk") and label[0] + walk < (found[0] if found else INF):
+                found = (label[0] + walk, sid)
+        return found
+
+    for k in range(1, options.max_rounds + 1):
+        previous, current = labels[k - 1], {}
+        labels.append(current)
+        queue = {}
+        for sid in marked:
+            for ri, i in serving.get(sid, ()):
+                if i < queue.get(ri, INF):
+                    queue[ri] = i
+        improved = set()
+        for ri, first in queue.items():
+            r = routes[ri]
+            if not allowed(r.route):
+                continue
+            trip, board = None, None
+            starts_, offsets = r.starts, r.offsets
+            for i in range(first, len(r.stops)):
+                sid = r.stops[i]
+                if trip is not None:
+                    arrive = starts_[trip] + offsets[i]
+                    if arrive < best.get(sid, INF) and arrive < best_goal and boardable(sid):
+                        best[sid] = arrive
+                        current[sid] = (arrive, ("ride", ri, trip, board, i))
+                        improved.add(sid)
+                label = previous.get(sid)
+                if label is not None and boardable(sid):
+                    ready = label[0] + (CHANGE_SECONDS if label[1][0] == "ride" else 0)
+                    if trip is None or ready <= starts_[trip] + offsets[i]:
+                        j = bisect_left(starts_, ready - offsets[i])
+                        if j < len(starts_) and (trip is None or j < trip):
+                            trip, board = j, i
+        # Walk on from wherever a train got us.
+        walked = set()
+        for sid in improved:
+            t = current[sid][0]
+            for other, minutes, inside in walks.get(sid, ()):
+                if not inside and not options.street_walks:
+                    continue
+                if not (boardable(sid) and boardable(other)) and options.boardable:
+                    continue
+                arrive = t + minutes * 60 + (0 if inside else STREET_WALK_TOLL_SECONDS)
+                if arrive < best.get(other, INF) and arrive < best_goal:
+                    best[other] = arrive
+                    current[other] = (arrive - (0 if inside else STREET_WALK_TOLL_SECONDS),
+                                      ("walk", sid, inside))
+                    walked.add(other)
+        marked = improved | walked
+        found = goal_time(current)
+        if found and found[0] < best_goal:
+            best_goal = found[0]
+            journeys.append(_reconstruct(labels, k, found[1], routes, goals[found[1]]))
+        if not marked:
+            break
+    return journeys
+
+
+def _reconstruct(labels, k, goal, routes, final_walk):
+    parts = []
+    sid = goal
+    while True:
+        t, parent = labels[k][sid]
+        kind = parent[0]
+        if kind == "ride":
+            _, ri, trip, i, j = parent
+            r = routes[ri]
+            parts.append(("ride", r, trip, i, j))
+            sid = r.stops[i]
+            k -= 1
+            # the boarding label lives in round k (after decrement)
+            continue
+        if kind == "walk":
+            _, from_sid, inside = parent
+            dep = labels[k][from_sid][0]
+            parts.append(("walk", from_sid, sid, dep, t, inside))
+            sid = from_sid
+            continue
+        # start
+        parts.append(("start", sid, parent[1], t))
+        break
+    parts.reverse()
+    return {"goal": goal, "final_walk": final_walk, "parts": parts,
+            "arrive": _arrival(parts) + final_walk, "rides": sum(1 for p in parts if p[0] == "ride")}
+
+
+def _arrival(parts):
+    for p in reversed(parts):
+        if p[0] == "ride":
+            _, r, trip, i, j = p
+            return r.starts[trip] + r.offsets[j]
+        if p[0] == "walk":
+            return p[4]
+    return parts[-1][3]

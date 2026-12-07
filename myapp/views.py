@@ -73,6 +73,14 @@ def status_api(request):
     return JsonResponse({"warning": warning, "routes": route_statuses()})
 
 
+def health_api(request):
+    """GET /api/health/ -> is the timetable loaded, how old are the live feeds (for checking a deploy)."""
+    from . import arrivals, timetable
+
+    feeds = {feed: (None if arrivals.feed_age(feed) is None else int(arrivals.feed_age(feed))) for feed in arrivals.FEEDS}
+    return JsonResponse({"timetable": timetable.status(), "feed_ages": feeds})
+
+
 def elevators_api(request):
     """GET /api/elevators/   /api/elevators/?route=A  -> elevator/escalator outages (accessibility)."""
     outages, warning = elevators.get_outages()

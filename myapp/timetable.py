@@ -1,0 +1,326 @@
+"""The subway timetable: every scheduled train, squeezed small enough to keep in memory.
+
+Trains that stop at the same stations with the same gaps between stops share a "pattern";
+a pattern stores its stops, how many seconds after its first stop it reaches each one,
+and the start times of all its trains per service (Weekday, Saturday, Sunday, holiday...).
+The whole MTA subway timetable fits in a few MB this way.
+
+Where it comes from: the MTA's official static GTFS (no key needed). `compile_gtfs` turns
+the zip into data/timetable.json.gz. On Render that happens in the background shortly after
+start-up (see `ensure_loaded`), so the timetable is never more than a restart old. Until it
+is ready, the trip planner falls back to typical travel times and says so.
+"""
+import csv
+import gzip
+import io
+import json
+import logging
+import os
+import tempfile
+import threading
+import time
+import urllib.request
+import zipfile
+from bisect import bisect_left
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .mta import SUBWAY_ROUTES
+from .stations import catalog
+
+log = logging.getLogger(__name__)
+
+NEW_YORK = ZoneInfo("America/New_York")
+SOURCES = [  # the supplemented feed includes the next week's planned service changes
+    "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_supplemented.zip",
+    "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+]
+BUNDLED_PATH = Path(__file__).with_name("data") / "timetable.json.gz"
+RUNTIME_PATH = Path(os.environ.get("TIMETABLE_PATH", Path(tempfile.gettempdir()) / "nyc-transit-timetable.json.gz"))
+DOWNLOAD_TIMEOUT_SECONDS = 60
+MAX_AGE_SECONDS = 2 * 24 * 3600  # older than this: fetch a fresh copy in the background
+OFFSET_ROUND_SECONDS = 30  # round stop times to 30 s so near-identical trains share a pattern
+DAY_SECONDS = 24 * 3600
+# Express variants run as their own route ids in GTFS; riders see the same bullet.
+ROUTE_NAMES = {"6X": "6", "7X": "7", "FX": "F", "5X": "5", "SS": "SI", "S": "GS"}
+
+
+# ---------- building it ----------
+
+
+def _seconds(clock):
+    h, m, s = (int(x) for x in clock.split(":"))
+    return h * 3600 + m * 60 + s
+
+
+def _csv(zf_or_dir, name):
+    if isinstance(zf_or_dir, zipfile.ZipFile):
+        return csv.DictReader(io.TextIOWrapper(zf_or_dir.open(name), encoding="utf-8-sig", newline=""))
+    return csv.DictReader(open(Path(zf_or_dir) / name, newline="", encoding="utf-8-sig"))
+
+
+def _has(zf_or_dir, name):
+    if isinstance(zf_or_dir, zipfile.ZipFile):
+        return name in zf_or_dir.namelist()
+    return (Path(zf_or_dir) / name).exists()
+
+
+def compile_gtfs(source, label=""):
+    """GTFS (a ZipFile or an unzipped folder) -> the compact timetable dict."""
+    stations = catalog()["stations"]
+    by_gtfs = {g: s["id"] for s in stations for g in s["gtfs_stop_ids"]}
+    known = set(SUBWAY_ROUTES)
+    trips = {}
+    for row in _csv(source, "trips.txt"):
+        route = ROUTE_NAMES.get(row["route_id"], row["route_id"])
+        if route in known:
+            trips[row["trip_id"]] = (route, row["service_id"], row.get("trip_headsign", ""))
+
+    services = {}
+    if _has(source, "calendar.txt"):
+        for row in _csv(source, "calendar.txt"):
+            days = "".join(row[d] for d in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"))
+            services[row["service_id"]] = {"days": days, "start": row["start_date"], "end": row["end_date"], "add": [], "remove": []}
+    if _has(source, "calendar_dates.txt"):
+        for row in _csv(source, "calendar_dates.txt"):
+            entry = services.setdefault(row["service_id"], {"days": "0000000", "start": "", "end": "", "add": [], "remove": []})
+            entry["add" if row["exception_type"] == "1" else "remove"].append(row["date"])
+
+    patterns = {}  # key -> {"route", "dir", "stops", "offsets", "headsign", "trips": {service: [starts]}}
+
+    def finish(trip_id, rows):
+        info = trips.get(trip_id)
+        if info is None or len(rows) < 2:
+            return
+        route, service, sign = info
+        rows.sort()
+        stops, offsets = [], []
+        start = rows[0][1]
+        direction = rows[0][2][-1:] if rows[0][2][-1:] in ("N", "S") else ""
+        for _, secs, stop_id in rows:
+            sid = by_gtfs.get(stop_id.rstrip("NS"))
+            if sid is None or (stops and stops[-1] == sid):
+                continue
+            stops.append(sid)
+            offsets.append(round((secs - start) / OFFSET_ROUND_SECONDS) * OFFSET_ROUND_SECONDS)
+        if len(stops) < 2:
+            return
+        start += offsets[0]
+        offsets = [o - offsets[0] for o in offsets]
+        key = (route, direction, tuple(stops), tuple(offsets))
+        entry = patterns.get(key)
+        if entry is None:
+            entry = patterns[key] = {"route": route, "dir": direction, "stops": stops, "offsets": offsets,
+                                     "headsign": sign, "trips": {}}
+        entry["trips"].setdefault(service, []).append(start)
+
+    current, rows = None, []
+    for row in _csv(source, "stop_times.txt"):
+        trip_id = row["trip_id"]
+        if trip_id != current:
+            if current is not None:
+                finish(current, rows)
+            current, rows = trip_id, []
+        if trip_id in trips:
+            clock = row["departure_time"] or row["arrival_time"]
+            if clock:
+                rows.append((int(row["stop_sequence"]), _seconds(clock), row["stop_id"]))
+    if current is not None:
+        finish(current, rows)
+
+    for entry in patterns.values():
+        for service in entry["trips"]:
+            entry["trips"][service].sort()
+    return {
+        "built": datetime.now(NEW_YORK).isoformat(timespec="seconds"),
+        "source": label,
+        "services": services,
+        "patterns": list(patterns.values()),
+    }
+
+
+def save(table, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with gzip.open(tmp, "wt", encoding="utf-8") as f:
+        json.dump(table, f, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def download_and_compile(path=RUNTIME_PATH):
+    """Fetch the MTA's GTFS (first source that works), compile it and save it. Returns the table."""
+    last_error = None
+    for url in SOURCES:
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "nyc-transit-class-project"})
+            with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
+                raw = response.read()
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                table = compile_gtfs(zf, label=url)
+            if table["patterns"]:
+                save(table, path)
+                return table
+        except Exception as error:  # try the next source
+            last_error = error
+            log.warning("timetable: %s failed: %s", url, error)
+    raise RuntimeError(f"No timetable source worked: {last_error}")
+
+
+# ---------- using it ----------
+
+_state = {"table": None, "loading": False, "error": None, "loaded_at": None}
+_lock = threading.Lock()
+
+
+def _read(path):
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _install(table):
+    _state["table"] = Timetable(table)
+    _state["loaded_at"] = time.time()
+
+
+def ensure_loaded(background=True):
+    """Load the timetable from disk if there is one; fetch a fresh one in the background if it's old or missing."""
+    with _lock:
+        if _state["table"] is None:
+            for path in (RUNTIME_PATH, BUNDLED_PATH):
+                if Path(path).exists():
+                    try:
+                        _install(_read(path))
+                        break
+                    except Exception as error:  # a half-written file: ignore it
+                        log.warning("timetable: could not read %s: %s", path, error)
+        fresh = RUNTIME_PATH.exists() and time.time() - RUNTIME_PATH.stat().st_mtime < MAX_AGE_SECONDS
+        if fresh or _state["loading"] or not downloads_allowed():
+            return _state["table"]
+        _state["loading"] = True
+
+    def work():
+        try:
+            _install(_with_file_lock(download_and_compile))
+            _state["error"] = None
+        except Exception as error:
+            _state["error"] = str(error)
+        finally:
+            _state["loading"] = False
+
+    if background:
+        threading.Thread(target=work, name="timetable", daemon=True).start()
+    else:
+        work()
+    return _state["table"]
+
+
+def downloads_allowed():
+    """No downloads in tests or when TIMETABLE_DOWNLOAD=0."""
+    import sys
+
+    return os.environ.get("TIMETABLE_DOWNLOAD", "1") != "0" and "test" not in sys.argv[1:2]
+
+
+def _with_file_lock(build):
+    """Several worker processes share one download: whoever gets the lock builds, the rest read its file."""
+    lock_path = Path(str(RUNTIME_PATH) + ".lock")
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        if time.time() - lock_path.stat().st_mtime > 10 * 60:  # a crashed builder
+            lock_path.unlink(missing_ok=True)
+            return _with_file_lock(build)
+        for _ in range(180):  # wait for the other process
+            time.sleep(1)
+            if not lock_path.exists() and RUNTIME_PATH.exists():
+                return _read(RUNTIME_PATH)
+        raise RuntimeError("timed out waiting for another process to build the timetable")
+    try:
+        os.close(fd)
+        return build()
+    finally:
+        lock_path.unlink(missing_ok=True)
+
+
+def current():
+    """The loaded Timetable, or None (and start loading it)."""
+    return ensure_loaded()
+
+
+def status():
+    table = _state["table"]
+    return {
+        "ready": table is not None,
+        "built": table.built if table else None,
+        "loading": _state["loading"],
+        "error": _state["error"],
+        "patterns": len(table.patterns) if table else 0,
+    }
+
+
+def _active_services(services, day):
+    """Service ids running on `day` (a date)."""
+    stamp = day.strftime("%Y%m%d")
+    weekday = day.weekday()
+    active = set()
+    for sid, s in services.items():
+        if stamp in s["remove"]:
+            continue
+        if stamp in s["add"] or (s["days"][weekday] == "1" and (not s["start"] or s["start"] <= stamp <= s["end"])):
+            active.add(sid)
+    return active
+
+
+class Timetable:
+    def __init__(self, table):
+        self.built = table["built"]
+        self.source = table.get("source", "")
+        self.services = table["services"]
+        self.patterns = table["patterns"]
+        self.by_route = {}
+        for i, p in enumerate(self.patterns):
+            p["index"] = {sid: j for j, sid in enumerate(p["stops"])}
+            self.by_route.setdefault((p["route"], p["dir"]), []).append(i)
+        self._days = {}
+
+    def covers(self, day):
+        """True if the timetable has any service on that date (it might be out of date otherwise)."""
+        return bool(_active_services(self.services, day))
+
+    def starts_for(self, day):
+        """[sorted start seconds since `day`'s midnight, per pattern], counting trains still out from the night before."""
+        key = day.isoformat()
+        cached = self._days.get(key)
+        if cached is not None:
+            return cached
+        today = _active_services(self.services, day)
+        yesterday = _active_services(self.services, day - timedelta(days=1))
+        result = []
+        for p in self.patterns:
+            starts = [s for sid in today for s in p["trips"].get(sid, ())]
+            starts += [s - DAY_SECONDS for sid in yesterday for s in p["trips"].get(sid, ()) if s + p["offsets"][-1] >= DAY_SECONDS]
+            starts.sort()
+            result.append(starts)
+        if len(self._days) > 4:
+            self._days.clear()
+        self._days[key] = result
+        return result
+
+
+def service_day(moment):
+    """(date, seconds since that date's midnight) for a datetime, in New York time."""
+    local = moment.astimezone(NEW_YORK)
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return local.date(), int((local - midnight).total_seconds())
+
+
+def midnight_epoch(day):
+    return int(datetime(day.year, day.month, day.day, tzinfo=NEW_YORK).timestamp())
+
+
+def next_departure(starts, offset, earliest):
+    """Index of the first train in `starts` reaching a stop `offset` s in at or after `earliest`."""
+    return bisect_left(starts, earliest - offset)
