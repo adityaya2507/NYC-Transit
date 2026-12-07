@@ -1,9 +1,7 @@
 # One-click hosting on Render (free plan). Render → New → Blueprint → pick this repo.
 # It creates the website and fills in every secret itself.
-# Render allows one free Postgres database per account, so this shares the one that
-# already exists (binwise-db). The two apps use different table names, so they don't
-# clash. To give this app its own database, add a `databases:` entry and point
-# DATABASE_URL at it.
+# The database lives on Neon (free, and unlike Render's free Postgres it never expires).
+# Paste Neon's connection string as DATABASE_URL in Render (Environment tab).
 services:
   - type: web
     name: nyc-transit-hub
@@ -21,7 +19,5 @@ services:
         generateValue: true
       - key: PUSH_VAPID_SECRET  # the push alert key pair is derived from this
         generateValue: true
-      - key: DATABASE_URL
-        fromDatabase:
-          name: binwise-db
-          property: connectionString
+      - key: DATABASE_URL  # postgresql://...neon.tech/neondb?sslmode=require
+        sync: false
