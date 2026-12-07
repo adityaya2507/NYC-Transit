@@ -67,6 +67,8 @@ class PageTests(TestCase):
         response = self.client.get("/map/")
         self.assertContains(response, 'id="map"')
         self.assertContains(response, 'data-page="map"')
+        # OpenStreetMap blocks tiles requested without a Referer.
+        self.assertEqual(response["Referrer-Policy"], "strict-origin-when-cross-origin")
 
     def test_station_page(self):
         station = catalog()["stations"][0]
