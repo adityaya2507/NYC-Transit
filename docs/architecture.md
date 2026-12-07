@@ -7,10 +7,12 @@ How NYC Transit Hub is put together, and why.
 ```
 Browser (vanilla ES modules, Leaflet)            Django app on Render (gunicorn + whitenoise)
 ──────────────────────────────────────           ───────────────────────────────────────────────
-map.js / trip.js / station-page.js   ──HTTP──▶   /api/trip      transit.py ─▶ planner.py ─▶ router.py (RAPTOR)
-journey.js / live-trains.js                                     (falls back to transit.py typical times)
-dashboard.js / stops.js                          /api/trains    trains.py    (estimated train positions)
-                                                 /api/health    views.py     (timetable + feed ages)
+home.js / profile.js / places.js     ──HTTP──▶   /api/trip      transit.py ─▶ planner.py ─▶ router.py (RAPTOR)
+map.js / trip.js / station-page.js                              (falls back to transit.py typical times)
+journey.js / live-trains.js                      /api/trains    trains.py    (estimated train positions)
+dashboard.js / stops.js / reliability-card.js    /api/health    views.py     (timetable, feeds, database, version)
+                                                 /api/reliability reliability.py (status history ─▶ Postgres)
+                                                 /api/csp-report  middleware.py  (security-policy reports)
                                                  /api/line      transit.py
 sw.js (offline cache, push)                      /api/exits     transit.py
                                                  /api/arrivals  arrivals.py  ──▶ MTA GTFS-realtime (protobuf)
@@ -25,6 +27,21 @@ Static data, built offline and committed:
 
 There is no build step for the frontend; each page loads a few small ES modules. The
 backend is a single Django app with plain JSON endpoints.
+
+## Pages
+
+| URL | Template / script | Job |
+| --- | --- | --- |
+| `/` | `home.html`, `home.js` | The hub: "Where to?" search from your location, shortcuts, live network meter, disruptions, stations near you with live departures, your commute and saved stations, recent trips, a visitor guide. |
+| `/plan/` | `map.html` (plan mode), `map.js` | Journey planner: saved places and recent trips one tap away, options, steps, journey mode. |
+| `/map/` | `map.html` (explore mode), `map.js` | Explore: every line, live trains, stations, step-free highlights; directions one tap away. |
+| `/lines/` | `dashboard.html`, `dashboard.js`, `reliability-card.js` | Service status: headline, problems, every line by trunk, line details, reliability history. |
+| `/stops/` | `stops.html`, `stops.js` | Every stop a line makes (a tab of Status). |
+| `/stations/`, `/station/<id>/` | `dashboard.html`, `station.html` | Find a station; a station's departure board, elevators, alerts, exits, neighbours. |
+| `/profile/` | `profile.html`, `profile.js` | Saved places, commute, your lines, saved stations, trip history, alerts and preferences, clear-my-data. |
+
+`/plan/` and `/map/` are one template and one script in two modes (`body[data-page]`), so
+the planner and the explorer can't drift apart.
 
 ## Data pipeline
 
@@ -95,6 +112,25 @@ missing (`live_missing`), and each ride says whether its times are live or sched
   Least walking only considers stations within 3 minutes of the closest one.
 - Step-free, avoided lines and disrupted lines are applied as in the typical-times engine.
 
+### Step-free trips
+
+Both engines only board, change or get off at stations listed as ADA accessible whose
+accessible elevator isn't reported out of service right now (`planner._blocked_stations`).
+A station you pick that has several platforms (14 St-Union Sq is three station ids, only
+two with elevators) is narrowed to its accessible platforms (`transit.step_free_ends`), so
+a step-free trip can't start or end on a platform without an elevator. If none of a
+station's platforms is accessible, the trip still runs and carries a warning.
+
+### How routes are checked
+
+`test_phase2.RouteRealismSweep` plans 40 seeded random trips at rush hour, on a Saturday
+afternoon and at 2:30 a.m. on the bundled 2017 timetable, and step-free trips between random
+accessible stations. Every option must: have rides that take time and stop at least twice,
+never board before the previous train arrives (plus change time at the same station), walk
+between stations when changing between them, never travel faster than 90 km/h between two
+stops, and, when step-free, only use accessible stations. This sweep found the Union Sq
+platform bug above.
+
 ### Typical travel times (`myapp/transit.py`)
 
 **Graph.** States are `("at", station, fresh)` on foot and `("ride", station, line, direction)`
@@ -162,6 +198,16 @@ Nothing simulated is ever shown as live: if a feed can't be reached, the page sa
   zoom. Faded lines go in their own pane whose opacity is set once, so overlapping faded
   lines don't add up. Line bullets mark each line's ends from zoom 11.
 - Phones get a draggable bottom sheet (peek / half / full) instead of a side panel.
+- `home.js`: the hub. Each card loads on its own with a timeout and its own error/retry
+  state, so a slow feed never holds up the page.
+- `places.js`: what stays on the device: saved places (Home, Work, others), recent trips,
+  lines you ride most, preferences (step-free by default). `planUrl()` builds `/plan/` links.
+- `profile.js`: the profile page.
+- `reliability-card.js`: the Status page's history card.
+- `shell.js` `getJSON()`: every request has a timeout (15 s; 35 s for trip planning), one
+  retry after a dropped connection, timeout or 5xx, and a plain-language error. Pages set
+  `<body data-ready>` once their main data has arrived (or failed), which the browser
+  tests wait for, and nothing shows "Loading…" forever.
 - `trip.js`: option cards with clock times (depart / arrive, live or scheduled),
   step-by-step directions, exits, live departures.
 - `live-trains.js`: the trains layer on the map. Polls `/api/trains/` every 20 s and
@@ -174,7 +220,8 @@ Nothing simulated is ever shown as live: if a feed can't be reached, the page sa
   device). It re-checks the lines still to ride every minute and arrivals every 30 s,
   and offers to re-plan from where you are if one of them gets a problem. A journey is
   kept on the device for up to 4 hours.
-- `sw.js`: the service worker. App pages and rarely-changing data (`/api/map/`, line and exit
+- `sw.js`: the service worker. On a slow connection it waits 8 s for the network, then
+  answers with the saved copy marked `X-From-Cache`, which pages show as a "saved copy" note. App pages and rarely-changing data (`/api/map/`, line and exit
   lists, static files) are cached so the map opens offline; live endpoints are network-first
   and the page shows an "offline" banner when the connection drops.
 - `i18n.js`: every visible string in English, Spanish, Chinese, Bengali, Haitian Creole and
@@ -184,6 +231,8 @@ Nothing simulated is ever shown as live: if a feed can't be reached, the page sa
 ## Performance and hosting
 
 - Render's free plan sleeps after 15 minutes without traffic and takes ~30–50 s to wake.
+  For returning visitors the service worker shows the saved app after 8 s instead of a
+  blank screen; the 10-minute push cron keeps the instance awake most of the time.
   The 10-minute push cron keeps it awake most of the time. A paid instance removes this.
 - Static files are compressed and cached by whitenoise; `/api/map/` and line lists are
   cacheable and also kept by the service worker.
@@ -194,6 +243,16 @@ Nothing simulated is ever shown as live: if a feed can't be reached, the page sa
   other worker's `/api/trains/` can still be fresh.
 - `/api/trains/` returns every train in one response (~480 KB at a busy time), every
   20 s per open map. Smaller payloads or server-sent events are on the roadmap.
+
+## Reliability history (`myapp/reliability.py`)
+
+The MTA alerts feed only says what's wrong *now*, and alerts are deleted when they end. So
+after each successful sync the app saves a snapshot of every line's status (at most every
+5 minutes, kept 90 days; table `StatusSnapshot`, migration `0006`). `/api/reliability/?days=30`
+reports, per line, the share of snapshots with delays/service changes and with planned
+work, plus how many snapshots that rests on; the Status page waits for at least an hour of
+data before showing numbers. This is our own sampling of the MTA's status feed, not the
+MTA's official on-time performance, and both the API and the page say so.
 
 ## Database
 
@@ -208,6 +267,14 @@ id sequences; it only reads the old database and is safe to re-run. See
   visitor is limited to 30 searches a minute, which keeps us within Photon's fair-use policy.
 
 ## Security
+
+- Security headers (`myapp/middleware.py`): HSTS and secure cookies in production,
+  `Permissions-Policy` (location only for this site), `Cross-Origin-Opener-Policy:
+  same-origin-allow-popups` (the Google sign-in popup must report back), and a
+  Content-Security-Policy sent as **report-only**: browsers report anything it would block
+  to `/api/csp-report/` (rate-limited log; the last few show in `/api/health/`). Set
+  `CSP_ENFORCE=1` to enforce it once a real Google sign-in has been checked with it on.
+- Responses are gzip-compressed (`GZipMiddleware`); static files are pre-compressed by whitenoise.
 
 - Secrets (`DJANGO_SECRET_KEY`, `PUSH_VAPID_SECRET`, `DATABASE_URL`) are environment
   variables on Render; nothing secret is in the repository.

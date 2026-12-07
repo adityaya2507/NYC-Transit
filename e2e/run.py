@@ -46,6 +46,11 @@ APIS = ["/api/health/", "/api/status/", "/api/map/", "/api/stations/", "/api/arr
         "/api/trains/", "/api/trip/?from=317&to=338", "/api/trip/?from=11&to=40&step_free=1"]
 READY_TIMEOUT_MS = 25_000
 LOADING_WORDS = ("Loading", "Checking the subway", "Finding")
+# The site clips stray sideways overflow on phones as a safety net; measure without it.
+UNCLIPPED_OVERFLOW = """() => {
+  for (const n of [document.documentElement, document.body]) n.style.overflowX = 'visible';
+  return document.documentElement.scrollWidth - window.innerWidth;
+}"""
 AXE_PATH = os.environ.get("AXE_PATH", "/tmp/axe/node_modules/axe-core/axe.min.js")
 
 
@@ -139,8 +144,12 @@ def visit(context, base, name, path, shot, label, axe=False):
              "ready_ms": ready_ms, "timing": nav_timing(page), "stuck": stuck_loading(page),
              "console_errors": errors[:10], "failed_requests": failed[:10]}
     entry["h1"] = page.evaluate("() => (document.querySelector('h1')||{}).textContent || null")
-    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    overflow = page.evaluate(UNCLIPPED_OVERFLOW)
     entry["horizontal_overflow_px"] = max(0, overflow)
+    if overflow > 1:
+        entry["overflow_by"] = page.evaluate("""() => [...document.querySelectorAll('body *')]
+          .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && e.getBoundingClientRect().width > 0)
+          .slice(-4).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]} ${Math.round(e.getBoundingClientRect().right)}`)""")
     if axe:
         entry["axe"] = run_axe(page)
     page.screenshot(path=shot, full_page=name not in ("explore", "plan"))
@@ -219,8 +228,12 @@ def scenarios(browser, base, out):
         page.evaluate("() => localStorage.setItem('nyc-transit-a11y', JSON.stringify({text: 'larger', contrast: true}))")
         page.reload(wait_until="load")
         page.wait_for_timeout(2500)
-        overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
-        assert overflow <= 1, f"horizontal overflow {overflow}px at larger text"
+        overflow = page.evaluate(UNCLIPPED_OVERFLOW)
+        if overflow > 1:
+            culprits = page.evaluate("""() => [...document.querySelectorAll('body *')]
+              .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && e.getBoundingClientRect().width > 0)
+              .slice(-4).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]} ${Math.round(e.getBoundingClientRect().right)}`)""")
+            raise AssertionError(f"horizontal overflow {overflow}px at larger text: {culprits}")
         return "no horizontal overflow at larger text + high contrast"
 
     def slow(page):
@@ -338,6 +351,9 @@ def summarize(r):
     axe = sorted({(p["page"], v["id"], v["impact"], v.get("sample") or "", v["help"]) for p in r["pages"] for v in (p.get("axe") or [])})
     if axe:
         lines += ["", "Accessibility (axe) findings:", *[f"- {pg}: **{i}** ({imp}) {h} — `{sm}`" for pg, i, imp, sm, h in axe]]
+    over = [(p["page"], p["engine"], p["viewport"], p["horizontal_overflow_px"], p.get("overflow_by")) for p in r["pages"] if p["horizontal_overflow_px"] > 1]
+    if over:
+        lines += ["", "Horizontal overflow:", *[f"- {a} {b} {c}: {d}px — {e}" for a, b, c, d, e in over]]
     errs = sorted({e for p in r["pages"] for e in p["console_errors"]})
     if errs:
         lines += ["", "Console errors seen:", *[f"- `{e}`" for e in errs[:25]]]

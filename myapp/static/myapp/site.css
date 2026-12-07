@@ -1525,3 +1525,12 @@ details.legend[open] { display: grid; gap: 8px; }
 .hub-sight > span:first-child { display: grid; min-width: 0; }
 .hub-sight .meta { margin: 0; font-size: .8rem; }
 .hub-tips { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; color: var(--ink); font-size: .94rem; }
+
+/* Reserve room for cards that fill in after load, so nothing below them jumps (CLS). */
+#hub-status-body { min-height: 172px; }
+#hub-alerts-body { min-height: 150px; }
+#hub-nearby-body { min-height: 120px; }
+#hub-commute-body { min-height: 96px; }
+@media (max-width: 760px) { #hub-status-body { min-height: 190px; } }
+/* Never let a stray element make the whole page scroll sideways on a phone. */
+@media (max-width: 760px) { html, body { overflow-x: clip; } }

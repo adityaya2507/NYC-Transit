@@ -1,6 +1,6 @@
 # NYC Transit Hub
 
-A Django app for live NYC subway service information. Riders get a status board grouped by trunk line, a live subway map with real track shapes and estimated train positions, a trip planner that routes over the MTA's real timetable with live trains, a journey mode to follow a trip as you ride, a page for every station with its next trains, and push alerts for their saved lines. They can sign in with Google, save lines and stations, read current/upcoming alerts, and check published station accessibility alongside elevator/escalator outage reports. Works in English, Spanish, Chinese, Bengali, Haitian Creole and Russian, and installs on a phone's home screen.
+A Django app for getting around New York by subway. The home page is a hub: say where you're going (it leaves from your location), see how the subway is running, the next trains at stations near you, your commute and any disruptions. Riders get a trip planner that routes over the MTA's real timetable with live trains, a live map with estimated train positions, a journey mode that follows a trip as a step-by-step timeline, a status board grouped by trunk line with reliability history, a page for every station with its next trains, and push alerts for their saved lines. They can sign in with Google, save lines and stations, read current/upcoming alerts, and check published station accessibility alongside elevator/escalator outage reports. Works in English, Spanish, Chinese, Bengali, Haitian Creole and Russian, and installs on a phone's home screen.
 
 **Live:** https://nyc-transit-hub-bwtw.onrender.com
 
@@ -16,8 +16,12 @@ A Django app for live NYC subway service information. Riders get a status board 
 
 ## Pages
 
+- **Home** (`/`): "Where to?" from your location (or anywhere), shortcuts to Home/Work and saved places, a live meter of how the network is running, disruptions, stations near you with live departures, your commute, your saved stations, recent trips, and a guide for visitors.
+- **Plan** (`/plan/`): the journey planner on its own page, with your places and recent trips one tap away.
+- **Profile** (`/profile/`): saved places, commute, lines you ride most, saved stations, trip history, alerts and step-free preferences, and clearing your data. Places and history stay on your device; saved lines, stations and alerts go to your account when you sign in.
+
 - **Status** (`/lines/`): one-sentence summary, counts at a glance, what's wrong right now, and every line grouped by trunk.
-- **Map** (`/map/`): every line on its real track, side by side where lines share tracks, glowing red or amber where there's a problem; stations colored by their worst line. Tap a line to see every stop it makes (with branches), highlight step-free stations, or find the stations nearest you. Tick **Show trains** to see every train's estimated position, moving along the track and refreshed every 20 seconds; tap one for its next stops. Tap a station for its next trains each way with live countdowns.
+- **Explore** (`/map/`): every line on its real track, side by side where lines share tracks, glowing red or amber where there's a problem; stations colored by their worst line. Tap a line to see every stop it makes (with branches), highlight step-free stations, or find the stations nearest you. Tick **Show trains** to see every train's estimated position, moving along the track and refreshed every 20 seconds; tap one for its next stops. Tap a station for its next trains each way with live countdowns.
 - **Directions** (on the map, or `/map/?from=<id>&to=<id>`): up to four labelled ways (fastest, fewest transfers, least walking, avoids delays) between stations, addresses, landmarks or your location; avoid lines, step-free trips, leave now / depart at / arrive by, which exit to take and how to change trains, each with when you leave and arrive (from the real timetable, with live times where the MTA is tracking the train), fare, transfers and a warning badge on lines with problems. Open one for the steps: which train to board and toward where, where to get off, every stop on the way with minutes, and where to transfer. Pick a line to prefer, and save a trip as your commute to see it on the Status page. Press **Start journey** on an option to follow it step by step (optionally with your location, which stays on your device); if a line you still have to ride gets a problem, it offers another way from where you are.
 - **Stations** (`/stations/`) and **station pages** (`/station/<id>/`): each station's lines and how they're running, the next trains each way (live from the MTA), elevators and escalators, alerts, directions to and from it, and nearby stations (plus the closest step-free one).
 - **Alerts**: press *Get alerts* under *Your lines* to get a phone/desktop notification when a saved line changes, even with the site closed. When one line gets worse, the notification also says why, in the MTA's words. On iPhone, add the site to the Home Screen first.
@@ -48,6 +52,14 @@ python manage.py makemigrations --check --dry-run
 
 After a deploy, `curl https://nyc-transit-hub-bwtw.onrender.com/api/health/` should show `"timetable": {"ready": true, ...}` within a minute or two.
 
+Real-browser tests (Chromium, WebKit, Firefox; phone, tablet and desktop; light and dark; offline, slow 3G and large text; axe accessibility scans) run in CI on every branch push (`.github/workflows/browser.yml`). To run them yourself against any site:
+
+```sh
+pip install playwright && python -m playwright install chromium webkit firefox
+npm install --prefix /tmp/axe axe-core
+python e2e/run.py --base http://127.0.0.1:8000 --out e2e-out/local --strict
+```
+
 For frontend tests, use Node.js 20 or newer:
 
 ```sh
@@ -73,6 +85,8 @@ Node dependencies are test-only. There is no production frontend build step. The
 
 - [Architecture](docs/architecture.md): data pipeline, routing algorithm, live data, caching, security.
 - [Audit and roadmap](docs/roadmap.md): what works, known gaps, what comes next.
+- [Design system](docs/design-system.md): brand, colour and type tokens, icons, components, live vs estimated.
+- [Quality audit, December 2026](docs/audit-2026-12.md): performance, accessibility, security and browser test results.
 - [Moving the database to Neon](docs/neon-migration.md): the one-time copy (migration 0005) and how to roll back.
 
 - [Firebase setup and APIs](docs/task-6-setup.md)

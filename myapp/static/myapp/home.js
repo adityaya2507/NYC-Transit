@@ -422,24 +422,29 @@ function renderRecent() {
 
 // Sights and the subway station that serves each (ids from the bundled MTA station list).
 const SIGHTS = [
-  ["Statue of Liberty ferry", "330"], ["9/11 Memorial", "328"], ["Brooklyn Bridge", "411"],
-  ["Times Square", "317"], ["Central Park", "161"], ["The Met", "397"], ["Rockefeller Center", "225"],
-  ["Hudson Yards", "471"], ["Coney Island", "58"], ["Yankee Stadium", "389"],
+  ["Statue of Liberty ferry", "330", "South Ferry", ["1"]],
+  ["9/11 Memorial", "328", "WTC Cortlandt", ["1"]],
+  ["Brooklyn Bridge", "411", "Brooklyn Bridge-City Hall", ["4", "5", "6"]],
+  ["Times Square", "317", "Times Sq-42 St", ["1", "2", "3"]],
+  ["Central Park", "161", "59 St-Columbus Circle", ["A", "C", "B", "D"]],
+  ["The Met", "397", "86 St", ["4", "5", "6"]],
+  ["Rockefeller Center", "225", "47-50 Sts-Rockefeller Ctr", ["B", "D", "F", "M"]],
+  ["Hudson Yards", "471", "34 St-Hudson Yards", ["7"]],
+  ["Coney Island", "58", "Coney Island-Stillwell Av", ["D", "F", "N", "Q"]],
+  ["Yankee Stadium", "389", "161 St-Yankee Stadium", ["4"]],
 ];
 
 function renderVisit() {
   const box = $("hub-visit-places");
-  if (!box) return;
-  const byId = new Map(stations.map((s) => [s.id, s]));
-  box.replaceChildren(...SIGHTS.map(([name, id]) => {
-    const station = byId.get(id);
+  if (!box || box.childElementCount) return; // static content: drawn once
+  box.replaceChildren(...SIGHTS.map(([name, id, station, lines]) => {
     const a = el("a", "hub-sight");
-    a.href = planUrl(null, { id, name: station?.name || name });
+    a.href = planUrl(null, { id, name: station });
     const text = el("span");
-    text.append(el("strong", null, name));
-    if (station) text.append(el("span", "meta", station.name));
-    a.append(text);
-    if (station) { const lines = el("span", "hub-bullets small"); station.lines.slice(0, 4).forEach((r) => lines.append(bullet(r))); a.append(lines); }
+    text.append(el("strong", null, name), el("span", "meta", station));
+    const bullets = el("span", "hub-bullets small");
+    lines.forEach((r) => bullets.append(bullet(r)));
+    a.append(text, bullets);
     return a;
   }));
 }

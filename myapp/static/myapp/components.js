@@ -38,7 +38,7 @@ export const LIRR_LINES = {
 };
 export const isLirr = (route) => Object.hasOwn(LIRR_LINES, route);
 for (const [route, [, color]] of Object.entries(LIRR_LINES)) LINE_COLORS[route] = color;
-export const DARK_TEXT_LINES = ["N", "Q", "R", "W", "LIRR-2", "LIRR-5", "LIRR-8"]; // light bullets need black letters
+export const DARK_TEXT_LINES = ["N", "Q", "R", "W", "LIRR-1", "LIRR-2", "LIRR-3", "LIRR-5", "LIRR-6", "LIRR-8"]; // light bullets need black letters
 export const DISPLAY_NAMES = { GS: "S", FS: "S", H: "S", SI: "SIR" }; // the feed's ids vs what riders call them
 export const LINE_NAMES = { GS: "42 St Shuttle", FS: "Franklin Av Shuttle", H: "Rockaway Park Shuttle", SI: "Staten Island Railway" };
 

@@ -6,6 +6,15 @@ Last reviewed: December 2026.
 
 **Works today (live at https://nyc-transit-hub-bwtw.onrender.com):**
 
+- A home hub: "Where to?" from your location, shortcuts to Home/Work, a live network meter,
+  disruptions, stations near you with live departures, your commute, saved stations, recent
+  trips and a visitor guide. Separate Plan, Explore, Status, Stations and Profile pages,
+  with a bottom tab bar on phones; new brand, light/dark themes and design system.
+- Profile: saved places, commute, lines you ride most, saved stations, trip history,
+  alert and step-free preferences, clear-my-data (personal data stays on the device).
+- Line reliability history (how often each line had problems over 30 days), collected from
+  the moment it was deployed.
+
 - Live line status from MTA alerts, with planned work kept separate from current problems.
 - Map with real GTFS track shapes, lines side by side on shared track, problem outlines,
   map styles (automatic, street, dark, lines only), full screen, bottom sheet on phones.
@@ -38,7 +47,10 @@ Last reviewed: December 2026.
 | Routing | LIRR trips still use typical times | Add LIRR to the timetable |
 | Data | Exit street names come from an older MTA release | Refresh with the current dataset when Chrome can fetch it |
 | Hosting | Free Render instance sleeps | Cron keeps it mostly awake; paid plan fixes it |
-| Database | Old Render Postgres still referenced as `OLD_DATABASE_URL` | Neon copy is migration 0005; remove the variable after a week ([steps](neon-migration.md)) |
+| Database | Old Render Postgres may still be set as `OLD_DATABASE_URL` | `/api/health/` shows `database.provider` and `old_database_configured`; remove the variable once Neon is confirmed ([steps](neon-migration.md)) |
+| Security | Content-Security-Policy is report-only | Switch on with `CSP_ENFORCE=1` after checking Google sign-in with it enforced |
+| Personal | Saved places and trip history live on one device | Sync them to the account (needs a small model + API) |
+| Reliability | History starts at deployment; our sampling, not MTA on-time data | Grows automatically; MTA's official metrics could be added from data.ny.gov |
 
 ## Roadmap
 
@@ -55,6 +67,15 @@ controls, exits and transfers, bottom sheet, map styles, offline caching, docs.
 - Database moved from Render Postgres to Neon (one-time copy, migration 0005).
 - Not done, carried forward: server-sent events instead of polling, and a smaller
   trains payload.
+
+**Phase 2.5: product redesign and hardening (done, December 2026)**
+- Home hub, Plan/Explore split, Profile, mobile tab bar, brand and design system, dark mode.
+- Timeouts, retries, error states with retry, saved-copy notices, gzip, security headers,
+  fuller health check, CSP reporting.
+- Map: direction arrows, express trains, collapsible key; journey timeline.
+- Routing: step-free platform fix, random-route realism tests.
+- Real-browser test suite (Chromium, WebKit, Firefox; phone/tablet/desktop; light/dark;
+  offline, slow 3G, large text) with axe accessibility scans and Lighthouse, in CI.
 
 **Phase 3: personal and multimodal**
 - Saved places (home, work, school) and commutes in the account, with alerts for
