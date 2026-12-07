@@ -1,0 +1,98 @@
+// Accessibility: read aloud, bigger text, high contrast. Settings are kept in this
+// browser; _head.html applies them before the page draws so nothing jumps.
+
+import { el, icon } from "./components.js";
+import { locale, t } from "./i18n.js";
+
+const SETTINGS_KEY = "nyc-transit-a11y";
+export const TEXT_SIZES = ["normal", "large", "larger"];
+const MAX_SPOKEN_CHARS = 4000; // long pages: read the start, not everything
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (_) { return {}; }
+}
+
+function save(settings) {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {}
+}
+
+export function applySettings(settings = load()) {
+  const root = document.documentElement;
+  TEXT_SIZES.forEach((size) => root.classList.toggle(`a11y-${size}`, settings.text === size && size !== "normal"));
+  root.classList.toggle("a11y-contrast", Boolean(settings.contrast));
+}
+
+// ---------- read aloud ----------
+
+export const canSpeak = () => "speechSynthesis" in window;
+let speakingButton = null;
+
+function resetButton(button) {
+  if (!button) return;
+  button.setAttribute("aria-pressed", "false");
+  button.replaceChildren(icon("volume-2"), document.createTextNode(t("a11y.readAloud")));
+}
+
+/** Read text out loud in the page's language. Calling it again while reading stops. */
+export function speak(text, button = null) {
+  if (!canSpeak()) return false;
+  const wasThis = speakingButton && speakingButton === button && window.speechSynthesis.speaking;
+  window.speechSynthesis.cancel();
+  resetButton(speakingButton);
+  speakingButton = null;
+  if (wasThis || !text) return true;
+  const utterance = new SpeechSynthesisUtterance(text.replace(/\s+/g, " ").trim().slice(0, MAX_SPOKEN_CHARS));
+  utterance.lang = locale();
+  utterance.onend = utterance.onerror = () => { if (speakingButton === button) { resetButton(button); speakingButton = null; } };
+  if (button) {
+    speakingButton = button;
+    button.setAttribute("aria-pressed", "true");
+    button.replaceChildren(icon("square"), document.createTextNode(t("a11y.stop")));
+  }
+  window.speechSynthesis.speak(utterance);
+  return true;
+}
+
+/** A "Read aloud" button that reads whatever getText() returns when pressed. */
+export function readAloudButton(getText, className = "btn small") {
+  const button = el("button", `${className} read-aloud`);
+  button.type = "button";
+  resetButton(button);
+  button.hidden = !canSpeak();
+  button.addEventListener("click", () => speak(getText(), button));
+  return button;
+}
+
+/** The text a screen reader would say for a part of the page (line bullets read as their names). */
+export function spokenText(node) {
+  if (!node) return "";
+  const copy = node.cloneNode(true);
+  copy.querySelectorAll("[role=img][aria-label]").forEach((n) => n.replaceWith(` ${n.getAttribute("aria-label")} `));
+  copy.querySelectorAll("[hidden], button, select, .visually-hidden").forEach((n) => n.remove());
+  return copy.textContent;
+}
+
+// ---------- the menu in the header ----------
+
+function initMenu() {
+  const menu = document.getElementById("a11y-menu");
+  if (!menu) return;
+  const settings = load();
+  menu.querySelectorAll("input[name=a11y-text]").forEach((input) => {
+    input.checked = (settings.text || "normal") === input.value;
+    input.addEventListener("change", () => { settings.text = input.value; save(settings); applySettings(settings); });
+  });
+  const contrast = document.getElementById("a11y-contrast");
+  contrast.checked = Boolean(settings.contrast);
+  contrast.addEventListener("change", () => { settings.contrast = contrast.checked; save(settings); applySettings(settings); });
+  const read = document.getElementById("a11y-read-page");
+  read.hidden = !canSpeak();
+  read.addEventListener("click", () => speak(spokenText(document.getElementById("main"))));
+  // Close the menu when you click elsewhere or press Escape.
+  document.addEventListener("click", (event) => { if (!menu.contains(event.target)) menu.open = false; });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") menu.open = false; });
+}
+
+applySettings();
+initMenu();
+window.addEventListener("pagehide", () => { if (canSpeak()) window.speechSynthesis.cancel(); });

@@ -9,6 +9,7 @@ import { getLang, locale, t } from "./i18n.js";
 import { getJSON, initShell, toast, when as formatWhen } from "./shell.js";
 import { stationAlerts, stationOutages } from "./stations.js";
 import { arrivalsBoard, getArrivals } from "./trip.js";
+import { readAloudButton, spokenText } from "./a11y.js";
 
 const L = window.L;
 const REFRESH_MS = 60 * 1000;
@@ -184,7 +185,10 @@ function drawMiniMap(neighbours) {
 
 function renderArrivals() {
   if (!arrivals && !arrivalsFailed) return;
-  $("arrivals").replaceChildren(arrivalsFailed ? el("p", "empty", t("arrivals.unavailable")) : arrivalsBoard(arrivals, statuses));
+  $("arrivals").replaceChildren(
+    arrivalsFailed ? el("p", "empty", t("arrivals.unavailable")) : arrivalsBoard(arrivals, statuses),
+    readAloudButton(() => `${station.name}. ${t("arrivals.title")}. ${spokenText($("arrivals"))}`),
+  );
   $("arrivals-updated").textContent = arrivals && !arrivalsFailed
     ? t("arrivals.updated", { time: new Date(arrivals.updated * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", second: "2-digit" }) })
     : "";

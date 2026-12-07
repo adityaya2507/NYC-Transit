@@ -12,6 +12,7 @@ import { applyStaticText, getLang, locale, setLang, t, tn, tStatus } from "./i18
 import { favoriteRoutes, isFavorite, isPending, loadFavorites, onFavoritesChange, toggleFavorite } from "./favorites.js";
 import { disablePush, enablePush, pushSupport, registerServiceWorker, updatePushLanguage } from "./push.js";
 import { departuresFor, firstRide, getArrivals, loadCommute, optionCard, planTrip } from "./trip.js";
+import { readAloudButton, spokenText } from "./a11y.js";
 
 const page = document.body.dataset.page || "lines";
 const STATUS_URL = "/api/status/";
@@ -624,6 +625,8 @@ els.issuesOnly.addEventListener("change", () => {
   keepFocus(renderTiles);
 });
 els.refresh.prepend(icon("refresh-cw"));
+// Read the headline and the counts aloud (the speaker button under the headline).
+document.getElementById("summary")?.after(readAloudButton(() => `${spokenText(document.getElementById("headline"))}. ${spokenText(document.getElementById("summary"))}`, "btn small headline-read"));
 els.refresh.addEventListener("click", loadEverything);
 els.notify.addEventListener("click", onNotifyClick);
 els.signInBtn.addEventListener("click", () => signIn().catch((err) => toast(err.message)));

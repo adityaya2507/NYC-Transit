@@ -19,8 +19,9 @@ export const NORTH = "N";
 
 // ---------- data ----------
 
-export function planTrip({ from, to, lat, lon, prefer }) {
+export function planTrip({ from, to, lat, lon, prefer, stepFree }) {
   const params = new URLSearchParams({ to });
+  if (stepFree) params.set("step_free", "1");
   if (from) params.set("from", from);
   else { params.set("lat", lat); params.set("lon", lon); }
   if (prefer) params.set("prefer", prefer);

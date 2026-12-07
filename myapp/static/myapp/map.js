@@ -11,6 +11,7 @@ import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from 
 import { t, tn } from "./i18n.js";
 import { getJSON, initShell, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
+import { readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, planTrip, saveCommute,
@@ -479,9 +480,10 @@ async function maybePlan() {
   if (!tripFrom || !tripTo) { $("trip-results").replaceChildren(); return; }
   $("trip-results").replaceChildren(el("p", "meta", t("trip.finding")));
   const prefer = $("trip-prefer").value;
+  const stepFree = $("trip-step-free").checked;
   const request = tripFrom.here
-    ? { to: tripTo.id, lat: tripFrom.here.lat, lon: tripFrom.here.lon, prefer }
-    : { from: tripFrom.id, to: tripTo.id, prefer };
+    ? { to: tripTo.id, lat: tripFrom.here.lat, lon: tripFrom.here.lon, prefer, stepFree }
+    : { from: tripFrom.id, to: tripTo.id, prefer, stepFree };
   try {
     tripResult = await planTrip(request);
   } catch (err) {
@@ -508,7 +510,8 @@ function renderTripOptions() {
     return;
   }
   const fastest = Math.min(...tripResult.options.map((o) => o.minutes));
-  box.replaceChildren(...tripResult.options.map((option) => optionCard(option, {
+  const warnings = (tripResult.not_step_free || []).map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
+  box.replaceChildren(...warnings,...tripResult.options.map((option) => optionCard(option, {
     statuses, alerts, departures: option.departures, fare: tripResult.fare,
     best: tripResult.options.length > 1 && option === tripResult.options[0] && option.minutes === fastest,
     onOpen: () => openTripDetail(option),
@@ -533,7 +536,10 @@ async function openTripDetail(option) {
 
 function renderTripDetail() {
   if (!tripOption) return;
-  $("trip-detail-body").replaceChildren(optionSteps(tripOption, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare }));
+  $("trip-detail-body").replaceChildren(
+    readAloudButton(() => `${$("trip-detail-title").textContent}. ${spokenText($("trip-detail-body"))}`),
+    optionSteps(tripOption, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare }),
+  );
   const saved = loadCommute();
   const isCommute = saved && tripFrom?.id && saved.from.id === tripFrom.id && saved.to.id === tripTo.id;
   $("trip-commute").hidden = !tripFrom?.id;
@@ -728,6 +734,7 @@ $("trip-swap").addEventListener("click", () => {
   maybePlan();
 });
 $("trip-prefer").addEventListener("change", maybePlan);
+$("trip-step-free").addEventListener("change", maybePlan);
 $("line-pick").addEventListener("change", (event) => setFocus(event.target.value || null));
 $("trip-back").addEventListener("click", closeTripDetail);
 $("trip-commute").addEventListener("click", toggleCommute);
