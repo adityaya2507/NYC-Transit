@@ -1,4 +1,4 @@
-// Accessibility: read aloud, bigger text, high contrast. Settings are kept in this
+// Display and accessibility: light/dark theme, read aloud, bigger text, high contrast. Settings are kept in this
 // browser; _head.html applies them before the page draws so nothing jumps.
 
 import { el, icon } from "./components.js";
@@ -6,6 +6,8 @@ import { locale, t } from "./i18n.js";
 
 const SETTINGS_KEY = "nyc-transit-a11y";
 export const TEXT_SIZES = ["normal", "large", "larger"];
+export const THEMES = ["auto", "light", "dark"];
+const darkQuery = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 const MAX_SPOKEN_CHARS = 4000; // long pages: read the start, not everything
 
 function load() {
@@ -20,6 +22,23 @@ export function applySettings(settings = load()) {
   const root = document.documentElement;
   TEXT_SIZES.forEach((size) => root.classList.toggle(`a11y-${size}`, settings.text === size && size !== "normal"));
   root.classList.toggle("a11y-contrast", Boolean(settings.contrast));
+  if (settings.theme === "light" || settings.theme === "dark") root.dataset.theme = settings.theme;
+  else delete root.dataset.theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = isDark() ? "#070B14" : "#0B1220";
+}
+
+/** Is the page drawn dark right now (the rider's choice, else the device's)? */
+export function isDark() {
+  const theme = document.documentElement.dataset.theme;
+  if (theme) return theme === "dark";
+  return Boolean(darkQuery?.matches);
+}
+
+/** Run fn whenever the page switches between light and dark. */
+export function onThemeChange(fn) {
+  darkQuery?.addEventListener?.("change", fn);
+  document.addEventListener("themechange", fn);
 }
 
 // ---------- read aloud ----------
@@ -81,6 +100,13 @@ function initMenu() {
   menu.querySelectorAll("input[name=a11y-text]").forEach((input) => {
     input.checked = (settings.text || "normal") === input.value;
     input.addEventListener("change", () => { settings.text = input.value; save(settings); applySettings(settings); });
+  });
+  menu.querySelectorAll("input[name=theme]").forEach((input) => {
+    input.checked = (settings.theme || "auto") === input.value;
+    input.addEventListener("change", () => {
+      settings.theme = input.value; save(settings); applySettings(settings);
+      document.dispatchEvent(new Event("themechange"));
+    });
   });
   const contrast = document.getElementById("a11y-contrast");
   contrast.checked = Boolean(settings.contrast);

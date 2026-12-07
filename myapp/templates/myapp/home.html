@@ -1,0 +1,119 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  {% include "myapp/_head.html" %}
+  <title>NYC Transit Hub · Plan, track and ride the subway</title>
+</head>
+<body data-page="home">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="hub">
+    <section class="hub-hero" aria-labelledby="hub-title">
+      <div class="hub-hero-bg" aria-hidden="true">
+      <svg class="hub-art" viewBox="0 0 800 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="10" opacity=".9">
+          <path id="art-red" d="M-20 120 H250 Q300 120 330 160 L420 280 Q450 320 500 320 H820" stroke="#FF4B3E"/>
+          <path id="art-green" d="M-20 340 H180 Q230 340 260 300 L360 170 Q390 130 440 130 H820" stroke="#16C172"/>
+          <path id="art-blue" d="M-20 230 H820" stroke="#5B7CFF"/>
+          <path id="art-amber" d="M560 -20 V120 Q560 160 600 180 L700 230 Q740 250 740 290 V440" stroke="#FCCC0A" opacity=".75"/>
+        </g>
+        <g fill="#fff" stroke="#0B1220" stroke-width="5">
+          <circle cx="395" cy="230" r="14"/><circle cx="560" cy="130" r="10"/><circle cx="250" cy="120" r="10"/><circle cx="680" cy="220" r="10"/>
+        </g>
+        <g class="art-trains">
+          <circle r="7" fill="#fff"><animateMotion dur="11s" repeatCount="indefinite"><mpath href="#art-red"/></animateMotion></circle>
+          <circle r="7" fill="#fff"><animateMotion dur="14s" begin="-6s" repeatCount="indefinite"><mpath href="#art-green"/></animateMotion></circle>
+          <circle r="7" fill="#fff"><animateMotion dur="9s" begin="-3s" repeatCount="indefinite"><mpath href="#art-blue"/></animateMotion></circle>
+          <circle r="7" fill="#fff"><animateMotion dur="10s" begin="-2s" repeatCount="indefinite"><mpath href="#art-amber"/></animateMotion></circle>
+        </g>
+      </svg>
+      </div>
+      <div class="hub-hero-inner">
+        <p id="hub-greeting" class="hub-greeting" data-i18n="home.hello">Hello</p>
+        <h1 id="hub-title" class="hub-title" data-i18n="home.title">Where to?</h1>
+        <form id="hub-form" class="hub-search" role="search" aria-label="Plan a trip" data-i18n-aria="plan.title" autocomplete="off">
+          <div class="hub-fields">
+            <div class="hub-field">
+              <span class="hub-pin from" aria-hidden="true"></span>
+              <label for="hub-from" class="visually-hidden" data-i18n="trip.from">From</label>
+              <input id="hub-from" class="hub-input" type="search" placeholder="Current location" data-i18n-placeholder="home.fromHere" enterkeyhint="next">
+              <div id="hub-from-results" class="map-results hub-results"></div>
+            </div>
+            <div class="hub-field">
+              <span class="hub-pin to" aria-hidden="true"></span>
+              <label for="hub-to" class="visually-hidden" data-i18n="trip.toLabel">To</label>
+              <input id="hub-to" class="hub-input" type="search" placeholder="Station, address or place" data-i18n-placeholder="home.toPlaceholder" enterkeyhint="go">
+              <div id="hub-to-results" class="map-results hub-results"></div>
+            </div>
+            <button id="hub-swap" class="hub-swap" type="button" aria-label="Swap start and destination" data-i18n-aria="trip.swap"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-down-up.svg' %}')" aria-hidden="true"></span></button>
+          </div>
+          <div class="hub-search-foot">
+            <label class="hub-toggle"><input type="checkbox" id="hub-step-free"> <span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/accessibility.svg' %}')" aria-hidden="true"></span><span data-i18n="home.stepFree">Step-free</span></label>
+            <button class="btn primary hub-go" type="submit"><span data-i18n="home.go">Get directions</span><span class="icon" style="--icon:url('{% static 'myapp/brand/icons/arrow-right.svg' %}')" aria-hidden="true"></span></button>
+          </div>
+        </form>
+        <div id="hub-shortcuts" class="hub-shortcuts" aria-label="Shortcuts" data-i18n-aria="home.shortcuts"></div>
+      </div>
+    </section>
+
+    <div class="hub-grid">
+      <section id="hub-status" class="hub-card hub-status" aria-labelledby="hub-status-title" aria-busy="true">
+        <div class="hub-card-head">
+          <h2 id="hub-status-title"><span class="live-dot" aria-hidden="true"></span><span data-i18n="home.network">The subway right now</span></h2>
+          <a class="hub-more" href="/lines/"><span data-i18n="home.allLines">All lines</span><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/chevron-right.svg' %}')" aria-hidden="true"></span></a>
+        </div>
+        <div id="hub-status-body" class="hub-status-body"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line short"></div></div>
+      </section>
+
+      <section id="hub-commute" class="hub-card hub-commute" aria-labelledby="hub-commute-title">
+        <div class="hub-card-head">
+          <h2 id="hub-commute-title" data-i18n="commute.title">Your commute</h2>
+          <span id="hub-commute-route" class="meta"></span>
+        </div>
+        <div id="hub-commute-body" aria-live="polite"></div>
+      </section>
+
+      <section id="hub-nearby" class="hub-card hub-nearby" aria-labelledby="hub-nearby-title">
+        <div class="hub-card-head">
+          <h2 id="hub-nearby-title" data-i18n="home.nearby">Near you</h2>
+          <a class="hub-more" href="/map/"><span data-i18n="nav.explore">Explore</span><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/chevron-right.svg' %}')" aria-hidden="true"></span></a>
+        </div>
+        <div id="hub-nearby-body" aria-live="polite"></div>
+      </section>
+
+      <section id="hub-alerts" class="hub-card hub-alerts" aria-labelledby="hub-alerts-title">
+        <div class="hub-card-head">
+          <h2 id="hub-alerts-title" data-i18n="home.disruptions">Disruptions</h2>
+          <a class="hub-more" href="/lines/"><span data-i18n="home.details">Details</span><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/chevron-right.svg' %}')" aria-hidden="true"></span></a>
+        </div>
+        <div id="hub-alerts-body" aria-live="polite"><div class="skeleton skeleton-line"></div></div>
+      </section>
+
+      <section id="hub-saved" class="hub-card hub-saved" aria-labelledby="hub-saved-title" hidden>
+        <div class="hub-card-head">
+          <h2 id="hub-saved-title" data-i18n="yourStations">Your stations</h2>
+          <a class="hub-more" href="/profile/"><span data-i18n="nav.profile">Profile</span><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/chevron-right.svg' %}')" aria-hidden="true"></span></a>
+        </div>
+        <div id="hub-saved-body" aria-live="polite"></div>
+      </section>
+
+      <section id="hub-recent" class="hub-card hub-recent" aria-labelledby="hub-recent-title" hidden>
+        <div class="hub-card-head">
+          <h2 id="hub-recent-title" data-i18n="places.recent">Recent trips</h2>
+        </div>
+        <div id="hub-recent-body"></div>
+      </section>
+    </div>
+
+    <section class="hub-features" aria-labelledby="hub-features-title">
+      <h2 id="hub-features-title" class="visually-hidden" data-i18n="home.features">What you can do here</h2>
+      <a class="hub-feature" href="/plan/"><span class="hub-feature-icon" style="--c:var(--brand-blue)"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/route.svg' %}')" aria-hidden="true"></span></span><strong data-i18n="home.f.plan">Real timetable routing</strong><span data-i18n="home.f.planText">Trips use the MTA's actual schedule and live train predictions, with real waits and transfers.</span></a>
+      <a class="hub-feature" href="/map/"><span class="hub-feature-icon" style="--c:var(--brand-green)"><span class="icon" style="--icon:url('{% static 'myapp/brand/icons/signal.svg' %}')" aria-hidden="true"></span></span><strong data-i18n="home.f.map">Every train, live</strong><span data-i18n="home.f.mapText">See estimated train positions on the real track, refreshed every 20 seconds.</span></a>
+      <a class="hub-feature" href="/stations/"><span class="hub-feature-icon" style="--c:var(--brand-red)"><span class="icon" style="--icon:url('{% static 'myapp/brand/icons/elevator.svg' %}')" aria-hidden="true"></span></span><strong data-i18n="home.f.access">Step-free when you need it</strong><span data-i18n="home.f.accessText">Accessible stations, elevator outages and routes that avoid stairs.</span></a>
+    </section>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script type="module" src="{% static 'myapp/home.js' %}"></script>
+</body>
+</html>

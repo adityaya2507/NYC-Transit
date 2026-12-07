@@ -6,7 +6,7 @@ import { LINE_COLORS, accessibilityText, alertPreview, bullet, el, equipmentRepo
 import { isStationSaved, loadFavorites, onFavoritesChange, stationPending, toggleStation } from "./favorites.js";
 import { nearest, severity, walkMinutes } from "./geo.js";
 import { getLang, locale, t } from "./i18n.js";
-import { getJSON, initShell, toast, when as formatWhen } from "./shell.js";
+import { getJSON, initShell, markReady, toast, when as formatWhen } from "./shell.js";
 import { stationAlerts, stationOutages } from "./stations.js";
 import { arrivalsBoard, exitList, getArrivals } from "./trip.js";
 import { readAloudButton, spokenText } from "./a11y.js";
@@ -305,6 +305,7 @@ async function load() {
   outages = elevators.outages || [];
   equipmentWarning = elevators.warning || "";
   renderAll();
+  markReady();
 }
 
 initShell({
@@ -322,8 +323,9 @@ onFavoritesChange(renderActions);
 renderAll();
 load();
 setInterval(load, REFRESH_MS);
-loadArrivals();
+loadArrivals().then(markReady);
 setInterval(loadArrivals, ARRIVALS_REFRESH_MS);
+setTimeout(markReady, 20000);
 loadTrainStops();
 loadExits();
 getJSON("/api/map/").then((data) => { allStations = data.stations; renderNearby(); }).catch(() => {});

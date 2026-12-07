@@ -1,0 +1,89 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  {% include "myapp/_head.html" %}
+  <title>Your profile · NYC Transit Hub</title>
+</head>
+<body data-page="profile">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="profile">
+    <section class="profile-hero" aria-labelledby="profile-title">
+      <div id="profile-avatar" class="profile-avatar" aria-hidden="true"><span class="icon" style="--icon:url('{% static 'myapp/brand/icons/user-round.svg' %}')"></span></div>
+      <div class="profile-hero-text">
+        <h1 id="profile-title" data-i18n="profile.title">Your profile</h1>
+        <p id="profile-sub" class="meta" data-i18n="profile.signedOut">Places, trips and settings are kept on this device. Sign in to save lines, stations and alerts to your account.</p>
+      </div>
+      <div class="profile-account">
+        <button id="profile-sign-in" class="btn primary" type="button" hidden data-i18n="profile.signIn">Sign in with Google</button>
+        <button id="profile-sign-out" class="btn" type="button" hidden><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/log-out.svg' %}')" aria-hidden="true"></span><span data-i18n="signOut">Sign out</span></button>
+      </div>
+    </section>
+
+    <div class="profile-grid">
+      <section id="places" class="hub-card" aria-labelledby="places-title">
+        <div class="hub-card-head"><h2 id="places-title" data-i18n="profile.places">Saved places</h2></div>
+        <p class="meta" data-i18n="profile.placesHint">One tap trips from anywhere. Kept on this device.</p>
+        <div id="places-list" class="places-list"></div>
+        <form id="place-form" class="place-form" hidden autocomplete="off">
+          <label for="place-query" id="place-form-label" class="place-form-label"></label>
+          <div class="place-search">
+            <input id="place-query" class="field" type="search" placeholder="Station, address or place" data-i18n-placeholder="home.toPlaceholder">
+            <div id="place-results" class="map-results"></div>
+          </div>
+          <div class="place-form-foot">
+            <input id="place-label" class="field" type="text" maxlength="40" placeholder="Name (e.g. Gym)" data-i18n-placeholder="profile.placeName" hidden>
+            <button id="place-cancel" class="text-btn" type="button" data-i18n="profile.cancel">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="commute-card" class="hub-card" aria-labelledby="commute-card-title">
+        <div class="hub-card-head"><h2 id="commute-card-title" data-i18n="commute.title">Your commute</h2></div>
+        <div id="commute-card-body"></div>
+      </section>
+
+      <section id="lines-card" class="hub-card" aria-labelledby="lines-card-title">
+        <div class="hub-card-head"><h2 id="lines-card-title" data-i18n="profile.lines">Your lines</h2></div>
+        <div id="lines-card-body"></div>
+      </section>
+
+      <section id="stations-card" class="hub-card" aria-labelledby="stations-card-title">
+        <div class="hub-card-head"><h2 id="stations-card-title" data-i18n="yourStations">Your stations</h2></div>
+        <div id="stations-card-body"></div>
+      </section>
+
+      <section id="history-card" class="hub-card" aria-labelledby="history-card-title">
+        <div class="hub-card-head">
+          <h2 id="history-card-title" data-i18n="profile.history">Trip history</h2>
+          <button id="history-clear" class="text-btn" type="button" data-i18n="profile.clearHistory">Clear</button>
+        </div>
+        <div id="history-card-body"></div>
+      </section>
+
+      <section id="alerts-card" class="hub-card" aria-labelledby="alerts-card-title">
+        <div class="hub-card-head"><h2 id="alerts-card-title" data-i18n="profile.alerts">Alerts and preferences</h2></div>
+        <div class="pref-list">
+          <div class="pref">
+            <div><strong data-i18n="profile.pushTitle">Alerts for your lines</strong><p id="push-state" class="meta"></p></div>
+            <button id="push-toggle" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="push-label"><span id="push-label" class="visually-hidden" data-i18n="profile.pushTitle">Alerts for your lines</span></button>
+          </div>
+          <div class="pref">
+            <div><strong data-i18n="profile.stepFree">Plan step-free trips by default</strong><p class="meta" data-i18n="profile.stepFreeHint">Only stations with elevators, and changes that avoid stairs.</p></div>
+            <button id="pref-step-free" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="pref-step-free-label"><span id="pref-step-free-label" class="visually-hidden" data-i18n="profile.stepFree">Plan step-free trips by default</span></button>
+          </div>
+        </div>
+      </section>
+
+      <section id="data-card" class="hub-card" aria-labelledby="data-card-title">
+        <div class="hub-card-head"><h2 id="data-card-title" data-i18n="profile.privacy">Your data</h2></div>
+        <p class="meta" data-i18n="profile.privacyText">Saved places, trip history and preferences never leave this device. Your location is only used while a page is open and is never stored on our server.</p>
+        <button id="data-clear" class="btn small" type="button" data-i18n="profile.clearAll">Clear everything on this device</button>
+      </section>
+    </div>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script type="module" src="{% static 'myapp/profile.js' %}"></script>
+</body>
+</html>

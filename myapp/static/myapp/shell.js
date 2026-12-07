@@ -2,7 +2,7 @@
 // (The status page wires these up itself in dashboard.js; the map and station pages use this.)
 
 import { signIn, signOut, startAuth } from "./auth.js";
-import { applyStaticText, getLang, setLang } from "./i18n.js";
+import { applyStaticText, getLang, setLang, t } from "./i18n.js";
 import { registerServiceWorker } from "./push.js";
 
 const TOAST_MS = 5000;
@@ -44,10 +44,45 @@ export function initShell({ onLanguage = () => {}, onUser = () => {} } = {}) {
   registerServiceWorker();
 }
 
-export async function getJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`server returned ${res.status}`);
-  return res.json();
+export const DEFAULT_TIMEOUT_MS = 15000;
+const RETRY_DELAY_MS = 900;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * GET some JSON, never hanging: gives up after `timeout` ms and retries once (after a short
+ * pause) on a timeout, a dropped connection or a 5xx. Errors carry a rider-friendly message.
+ * A copy served by the service worker while offline comes back with `stale: true`.
+ */
+export async function getJSON(url, { timeout = DEFAULT_TIMEOUT_MS, retries = 1 } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+    try {
+      const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (!res.ok) {
+        const error = new Error(t("net.serverError", { status: res.status }));
+        error.status = res.status;
+        throw error;
+      }
+      const data = await res.json();
+      if (data && typeof data === "object" && res.headers?.get?.("X-From-Cache")) data.stale = true;
+      return data;
+    } catch (err) {
+      const timedOut = err?.name === "AbortError";
+      const retriable = timedOut || err instanceof TypeError || (err?.status >= 500);
+      if (attempt < retries && retriable) { await sleep(RETRY_DELAY_MS * (attempt + 1)); continue; }
+      if (timedOut) { const e = new Error(t("net.timeout")); e.timeout = true; throw e; }
+      if (err instanceof TypeError && !navigator.onLine) throw new Error(t("net.offline"));
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+}
+
+/** Mark the page as ready (used by the browser tests, and to drop the loading shimmer). */
+export function markReady() {
+  if (!document.body.dataset.ready) document.body.dataset.ready = "1";
 }
 
 export function when(iso, locale, withWeekday = true) {

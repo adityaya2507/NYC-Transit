@@ -9,15 +9,16 @@
 import { LINE_COLORS, LINE_ORDER, LIRR_LINES, accessibilityText, bullet, el, icon, isLirr, longName, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { t, tn } from "./i18n.js";
-import { getJSON, initShell, toast } from "./shell.js";
+import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
-import { readAloudButton, spokenText } from "./a11y.js";
+import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
+import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 
 const L = window.L;
 const NYC_CENTER = [40.73, -73.94];
@@ -47,7 +48,13 @@ const STEP_FREE = "ADA accessible";
 const MOBILE = "(max-width: 760px)";
 
 const $ = (id) => document.getElementById(id);
-const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+// One page, two jobs: /map/ ("map") explores the network, /plan/ ("plan") plans a trip.
+const MODE = document.body.dataset.page === "plan" ? "plan" : "map";
+/** Show the trip planner (always on /plan/; on /map/ once a trip is under way). */
+function setTripping(on) {
+  if (on || MODE === "plan") document.body.dataset.tripping = "1";
+  else delete document.body.dataset.tripping;
+}
 
 let stations = [];
 let byId = new Map();
@@ -605,6 +612,7 @@ const isPoint = (p) => p && !p.id && Number.isFinite(p.lat);
 
 function setTripFrom(value) {
   tripFrom = value;
+  setTripping(true);
   $("trip-from").value = placeName(value);
   $("trip-from-results").replaceChildren();
   maybePlan();
@@ -612,9 +620,56 @@ function setTripFrom(value) {
 
 function setTripTo(value) {
   tripTo = value;
+  setTripping(true);
   $("trip-to").value = placeName(value);
   $("trip-to-results").replaceChildren();
   maybePlan();
+}
+
+// Saved places and recent trips, one tap away while the trip isn't complete yet.
+function renderQuickPicks() {
+  const box = $("plan-quick");
+  if (!box) return;
+  const show = !(tripFrom && tripTo);
+  box.hidden = !show;
+  if (!show) return;
+  const places = getPlaces();
+  const chips = el("div", "quick-chips");
+  const placeChip = (iconName, label, place) => {
+    const button = el("button", "quick-chip");
+    button.type = "button";
+    button.append(icon(iconName), el("span", null, label));
+    button.addEventListener("click", () => {
+      if (!tripFrom && !tripTo) useMyLocation();
+      if (tripTo && !tripFrom) setTripFrom(place); else setTripTo(place);
+    });
+    return button;
+  };
+  if (places.home) chips.append(placeChip("house", t("places.home"), places.home));
+  if (places.work) chips.append(placeChip("briefcase", t("places.work"), places.work));
+  places.other.slice(0, 4).forEach((p) => chips.append(placeChip("star", p.label || p.name, p)));
+  if (!places.home || !places.work) {
+    const add = el("a", "quick-chip ghost");
+    add.href = "/profile/#places";
+    add.append(icon("plus"), el("span", null, t("places.add")));
+    chips.append(add);
+  }
+  const recent = recentTrips().slice(0, 4);
+  const list = el("div", "quick-recent");
+  if (recent.length) list.append(el("p", "result-group", t("places.recent")));
+  recent.forEach((trip) => {
+    const button = el("button", "station-result recent-trip");
+    button.type = "button";
+    const text = el("span");
+    text.append(el("strong", null, trip.to.name), el("span", "meta", t("places.fromPlace", { place: trip.from ? trip.from.name : t("trip.myLocation") })));
+    button.append(icon("history"), text);
+    button.addEventListener("click", () => {
+      if (trip.from) { tripFrom = trip.from; $("trip-from").value = placeName(trip.from); setTripTo(trip.to); }
+      else { setTripTo(trip.to); useMyLocation(); }
+    });
+    list.append(button);
+  });
+  box.replaceChildren(chips, list);
 }
 
 function renderTripSearch(which) {
@@ -749,6 +804,7 @@ async function shareTrip() {
 
 async function maybePlan() {
   updateTripUrl();
+  renderQuickPicks();
   closeTripDetail();
   if (!tripFrom || !tripTo) { $("trip-results").replaceChildren(); return; }
   // Placeholder cards while the trip is worked out (screen readers hear "Finding the best way").
@@ -776,6 +832,8 @@ async function maybePlan() {
   // Only the newest request counts: an older answer arriving late must not replace it.
   if (seq !== planSeq || asked.from !== tripFrom || asked.to !== tripTo) return;
   tripResult = result;
+  if (result.options?.length) addRecentTrip(tripFrom, tripTo);
+  renderQuickPicks();
   renderTripOptions();
   if (tripResult.timed) return; // the timetable already has the times
   // Live "departs in" for each option's first train.
@@ -810,6 +868,7 @@ function renderTripOptions() {
 
 async function openTripDetail(option) {
   tripOption = option;
+  recordLines(option.legs.filter((l) => l.kind === "ride").map((l) => l.route));
   tripDepartures = {};
   closeStationPanel();
   showPanelSection();
@@ -1151,7 +1210,7 @@ async function start() {
   map.getPane("dimmed").style.zIndex = "390"; // under the normal lines (400)
   dimRenderer = L.canvas({ pane: "dimmed" });
   setTiles();
-  darkQuery.addEventListener?.("change", redraw);
+  onThemeChange(() => { setTiles(); redraw(); });
   linesLayer.addTo(map);
   tripLayer.addTo(map);
   trainLayer = createTrainLayer(map, {
@@ -1172,6 +1231,7 @@ async function start() {
     byId = new Map(stations.map((s) => [s.id, s]));
   } catch (err) {
     $("map-message").textContent = t("map.loadFailed", { error: err.message });
+    markReady();
     return;
   }
   fitAll();
@@ -1187,11 +1247,15 @@ async function start() {
   const from = placeFromUrl(params, "from");
   const to = placeFromUrl(params, "to");
   renderExcludeChips();
-  if (from || to) {
+  if (params.get("step_free") === "1" || (MODE === "plan" && getPrefs().stepFree)) $("trip-step-free").checked = true;
+  setTripping(Boolean(from || to));
+  renderQuickPicks();
+  if (from || to || MODE === "plan") {
     setPanel(true);
     if (from) { tripFrom = from; $("trip-from").value = placeName(from); }
     if (to) setTripTo(to);
-    else $("trip-to").focus();
+    else if (MODE === "plan" && !isPhone()) $(from ? "trip-to" : "trip-from").focus();
+    if (params.get("from") === "here") useMyLocation();
   }
   let showTrains = true;
   try { showTrains = localStorage.getItem(TRAINS_KEY) !== "0"; } catch (_) {}
@@ -1204,6 +1268,7 @@ async function start() {
     startJourney(saved.option, saved);
   }
   setInterval(loadStatus, REFRESH_MS);
+  markReady();
 }
 
 $("map-query").addEventListener("input", renderResults);
@@ -1253,6 +1318,7 @@ initShell({ onLanguage: () => {
   renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); renderExcludeChips(); redraw();
   if (tripResult && !tripOption) renderTripOptions();
   if (tripFrom?.here) $("trip-from").value = t("trip.myLocation");
+  renderQuickPicks();
   setPanel(!$("map-panel").classList.contains("collapsed"));
 } });
 start();

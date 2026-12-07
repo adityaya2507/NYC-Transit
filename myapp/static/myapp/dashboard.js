@@ -13,6 +13,7 @@ import { favoriteRoutes, isFavorite, isPending, loadFavorites, onFavoritesChange
 import { disablePush, enablePush, pushSupport, registerServiceWorker, updatePushLanguage } from "./push.js";
 import { departuresFor, firstRide, getArrivals, loadCommute, optionCard, planTrip } from "./trip.js";
 import { readAloudButton, spokenText } from "./a11y.js";
+import { markReady } from "./shell.js";
 
 const page = document.body.dataset.page || "lines";
 const STATUS_URL = "/api/status/";
@@ -555,6 +556,7 @@ async function loadEverything() {
     els.warning.textContent = t("warn.statusFailed", { error: err.message });
   } finally {
     els.refresh.disabled = false;
+    markReady();
   }
 }
 

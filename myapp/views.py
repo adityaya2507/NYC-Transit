@@ -98,6 +98,21 @@ def _page_context(page, **extra):
     }
 
 
+def home(request):
+    """GET / -> the hub: plan a trip, live service, nearby stations, your commute."""
+    return render(request, "myapp/home.html", _page_context("home"))
+
+
+def plan_page(request):
+    """GET /plan/ -> the journey planner (the map page opened on directions)."""
+    return render(request, "myapp/map.html", _page_context("plan"))
+
+
+def profile_page(request):
+    """GET /profile/ -> saved places, favourites, recent trips, alerts and settings."""
+    return render(request, "myapp/profile.html", _page_context("profile"))
+
+
 def dashboard(request, page="lines"):
     """GET /  -> the service status dashboard page (Task 5). Data loads from the APIs above."""
     return render(request, "myapp/dashboard.html", _page_context(page))
@@ -139,16 +154,22 @@ def manifest(request):
     data = {
         "name": "NYC Transit Hub",
         "short_name": "Transit Hub",
-        "description": "Live NYC subway status, a live map, station pages and alerts for your lines.",
-        "start_url": "/lines/",
+        "description": "Plan NYC subway trips on the real timetable with live trains, and check service, stations and elevators.",
+        "shortcuts": [
+            {"name": "Plan a trip", "url": "/plan/"},
+            {"name": "Service status", "url": "/lines/"},
+            {"name": "Live map", "url": "/map/"},
+        ],
+        "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#0b0c0e",
-        "theme_color": "#0b0c0e",
+        "background_color": "#0B1220",
+        "theme_color": "#0B1220",
         "icons": [
             {"src": static("myapp/icons/icon-192.png"), "sizes": "192x192", "type": "image/png"},
             {"src": static("myapp/icons/icon-512.png"), "sizes": "512x512", "type": "image/png"},
             {"src": static("myapp/icons/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            {"src": static("myapp/brand/logo-mark.svg"), "sizes": "any", "type": "image/svg+xml"},
         ],
     }
     return JsonResponse(data, content_type="application/manifest+json")

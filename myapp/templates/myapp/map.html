@@ -3,9 +3,9 @@
 <head>
   <link rel="stylesheet" href="{% static 'myapp/vendor/leaflet/leaflet.css' %}">
   {% include "myapp/_head.html" %}
-  <title>Live Map · NYC Transit Hub</title>
+  <title>{% if page == "plan" %}Plan a trip{% else %}Explore the live map{% endif %} · NYC Transit Hub</title>
 </head>
-<body data-page="map">
+<body data-page="{{ page|default:"map" }}"{% if page == "plan" %} data-tripping="1"{% endif %}>
   {% include "myapp/_header.html" %}
 
   <main id="main" class="map-shell">
@@ -15,7 +15,7 @@
       <button id="sheet-handle" class="sheet-handle" type="button" aria-label="Resize the panel" data-i18n-aria="map.resize"><span></span></button>
       <div class="map-panel-head">
         <div class="map-panel-title">
-          <h1 id="map-title" data-i18n="map.title">Live subway map</h1>
+          {% if page == "plan" %}<h1 id="map-title" data-i18n="plan.title">Plan a trip</h1>{% else %}<h1 id="map-title" data-i18n="map.title">Live subway map</h1>{% endif %}
           <button id="panel-toggle" class="text-btn map-panel-toggle" type="button" aria-expanded="true" aria-controls="map-panel-body" data-i18n="map.hide">Hide</button>
         </div>
         <label class="map-search" for="map-query">
@@ -24,6 +24,7 @@
           <input id="map-query" class="field" type="search" placeholder="Find a station" data-i18n-placeholder="map.search" autocomplete="off">
         </label>
         <div id="map-results" class="map-results"></div>
+        <a class="btn small directions-link" href="/plan/"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/route.svg' %}')" aria-hidden="true"></span><span data-i18n="plan.directions">Directions</span></a>
       </div>
       <div id="map-panel-body" class="map-panel-body">
         <section id="trip-planner" class="trip-planner" aria-labelledby="trip-title">
@@ -56,6 +57,7 @@
             <div id="trip-exclude" class="line-chips avoid-chips"></div>
           </details>
           <label class="filter"><input type="checkbox" id="trip-step-free"> <span data-i18n="trip.stepFree">Step-free stations only (elevators, no stairs)</span></label>
+          <div id="plan-quick" class="plan-quick" hidden></div>
           <div id="trip-results" class="trip-results" aria-live="polite"></div>
         </section>
 

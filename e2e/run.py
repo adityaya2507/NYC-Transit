@@ -196,8 +196,8 @@ def scenarios(browser, base, out):
 
     def board(page):
         page.goto(base + "/station/317/", wait_until="load")
-        page.wait_for_selector(".arrival, .departure, [data-departure]", timeout=30_000)
-        return " ".join(page.locator(".arrival, .departure, [data-departure]").first.inner_text().split())[:120]
+        page.wait_for_selector(".arrivals-dir li, .departure", timeout=30_000)
+        return " ".join(page.locator(".arrivals-dir li, .departure").first.inner_text().split())[:120]
 
     def offline(page):
         page.goto(base + "/", wait_until="load")

@@ -84,7 +84,8 @@ class LegacyMigrationTests(TestCase):
 
 class StatusPagesTests(TestCase):
     def test_separate_destinations(self):
-        for url, page in [("/", "lines"), ("/lines/", "lines"), ("/stations/", "stations")]:
+        for url, page in [("/", "home"), ("/lines/", "lines"), ("/stations/", "stations"), ("/plan/", "plan"),
+                          ("/map/", "map"), ("/profile/", "profile")]:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.context["page"], page)

@@ -1,7 +1,7 @@
 // Service worker: shows alerts about saved lines, even when the site isn't open.
 // Served from /sw.js (see views.service_worker) so it covers the whole site.
 
-const DEFAULT_URL = "/lines/";
+const DEFAULT_URL = "/lines/"; // alerts are about lines, so they open the status page
 const ICON = "/static/myapp/icons/icon-192.png";
 const BADGE = "/static/myapp/icons/badge-96.png";
 
@@ -10,20 +10,23 @@ const BADGE = "/static/myapp/icons/badge-96.png";
 // Live things (train times, alerts, trips) always come from the network; if it's down we show
 // the last copy we have and the page says how old it is. Nothing cached is shown as live.
 
-const CACHE = "nyc-transit-v4"; // bump to drop old copies after a big change
+const CACHE = "nyc-transit-v5"; // bump to drop old copies after a big change
 const PRECACHE = [
-  "/map/", "/lines/", "/stops/", "/stations/",
-  "/api/map/",
+  "/", "/plan/", "/map/", "/lines/", "/stops/", "/stations/", "/profile/",
+  "/api/map/", "/api/stations/",
   "/static/myapp/site.css", "/static/myapp/map.js", "/static/myapp/trip.js", "/static/myapp/components.js",
   "/static/myapp/i18n.js", "/static/myapp/shell.js", "/static/myapp/geo.js", "/static/myapp/stations.js",
   "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js", "/static/myapp/journey.js",
+  "/static/myapp/home.js", "/static/myapp/profile.js", "/static/myapp/places.js", "/static/myapp/brand/logo-mark.svg",
   "/static/myapp/vendor/leaflet/leaflet.js", "/static/myapp/vendor/leaflet/leaflet.css",
 ];
 // Data that changes rarely: show the cached copy at once, refresh it in the background.
 const STALE_OK = [/^\/api\/map\/$/, /^\/api\/line\//, /^\/api\/exits\//];
 // Network first, the last copy only when offline. Code is here too: the JS files import each
 // other, so serving an old copy of one next to a new copy of another could break the page.
-const FRESH_FIRST = [/^\/static\//, /^\/api\/status\/$/, /^\/api\/alerts\//, /^\/api\/elevators\//];
+const FRESH_FIRST = [/^\/static\//, /^\/api\/status\/$/, /^\/api\/alerts\//, /^\/api\/elevators\//, /^\/api\/stations\/$/];
+// On a very slow connection, give the network this long before showing the saved copy.
+const SLOW_NETWORK_MS = 8000;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => {}).then(() => self.skipWaiting()));
@@ -47,16 +50,32 @@ async function staleWhileRevalidate(request) {
   return cached || network;
 }
 
+/** A saved copy, marked so the page can say it isn't live (shell.getJSON reads the header). */
+function fromCache(response) {
+  const headers = new Headers(response.headers);
+  headers.set("X-From-Cache", "1");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
-  try {
-    const response = await fetch(request);
+  const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
+  const network = fetch(request).then((response) => {
     if (response.ok) cache.put(request, response.clone());
     return response;
+  });
+  try {
+    network.catch(() => {}); // a late failure after we've answered from the cache is fine
+    if (!cached) return await network;
+    // With a copy in hand, don't leave the rider waiting on a crawling connection.
+    let timer;
+    const slow = new Promise((resolve) => { timer = setTimeout(() => resolve(null), SLOW_NETWORK_MS); });
+    const response = await Promise.race([network, slow]);
+    clearTimeout(timer);
+    return response || fromCache(cached);
   } catch (err) {
-    const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
-    if (cached) return cached;
-    if (request.mode === "navigate") return (await cache.match("/map/")) || Response.error();
+    if (cached) return fromCache(cached);
+    if (request.mode === "navigate") return (await cache.match("/")) || (await cache.match("/map/")) || Response.error();
     throw err;
   }
 }

@@ -198,7 +198,23 @@ class ApiTests(TestCase):
 
 class DashboardPageTests(TestCase):
     def test_dashboard_page_loads(self):
-        response = self.client.get("/")
+        response = self.client.get("/lines/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "NYC Transit Hub")
         self.assertContains(response, "myapp/dashboard.js")
+
+    def test_home_page_loads(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "myapp/home.js")
+        self.assertContains(response, 'id="hub-to"')
+        self.assertContains(response, 'data-page="home"')
+
+    def test_plan_and_profile_pages(self):
+        plan = self.client.get("/plan/")
+        self.assertContains(plan, 'data-page="plan"')
+        self.assertContains(plan, 'id="trip-planner"')
+        self.assertContains(plan, 'aria-current="page"')
+        profile = self.client.get("/profile/")
+        self.assertContains(profile, 'data-page="profile"')
+        self.assertContains(profile, "myapp/profile.js")

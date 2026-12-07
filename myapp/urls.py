@@ -3,7 +3,9 @@ from django.urls import path
 from . import arrivals, favorites, geocode, map_data, push, stations, trains, transit, views
 
 urlpatterns = [
-    path("", views.dashboard, name="dashboard"),
+    path("", views.home, name="home"),
+    path("plan/", views.plan_page, name="plan"),
+    path("profile/", views.profile_page, name="profile"),
     path("lines/", views.dashboard, {"page": "lines"}, name="line-status"),
     path("stations/", views.dashboard, {"page": "stations"}, name="station-status"),
     path("map/", views.map_page, name="map"),

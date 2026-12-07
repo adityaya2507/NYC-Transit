@@ -6,7 +6,7 @@
 import { LINE_COLORS, LINE_ORDER, LIRR_LINES, bullet, el, icon, isLirr, longName, statusWord } from "./components.js";
 import { severity } from "./geo.js";
 import { t } from "./i18n.js";
-import { getJSON, initShell } from "./shell.js";
+import { getJSON, initShell, markReady } from "./shell.js";
 
 const LIRR_ORDER = Object.keys(LIRR_LINES);
 const $ = (id) => document.getElementById(id);
@@ -106,5 +106,5 @@ async function choose_(route) {
 
 $("stops-line").addEventListener("change", (event) => choose_(event.target.value));
 initShell({ onLanguage: () => { fillPicker(); render(); } });
-getJSON("/api/status/").then((data) => { statuses = data.routes || {}; render(); }).catch(() => {});
+getJSON("/api/status/").then((data) => { statuses = data.routes || {}; render(); }).catch(() => {}).finally(markReady);
 choose_(new URLSearchParams(window.location.search).get("line"));

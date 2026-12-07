@@ -1,15 +1,16 @@
 {% load static %}<meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Live NYC subway service status, a live map, station pages, elevator outages and alerts for your lines.">
-  <meta name="theme-color" content="#0b0c0e">
+  <meta name="description" content="Plan subway trips on the real MTA timetable with live trains, see where every train is, and check service, stations and elevators across New York City.">
+  <meta name="theme-color" content="#0B1220">
   <meta name="color-scheme" content="light dark">
-  <script>/* Bigger text / high contrast before the page draws (a11y.js keeps them in sync). */try{var a=JSON.parse(localStorage.getItem("nyc-transit-a11y"))||{};if(a.text&&a.text!=="normal")document.documentElement.classList.add("a11y-"+a.text);if(a.contrast)document.documentElement.classList.add("a11y-contrast");}catch(e){}</script>
+  <script>/* Theme, bigger text and high contrast before the page draws (a11y.js keeps them in sync). */try{var a=JSON.parse(localStorage.getItem("nyc-transit-a11y"))||{},d=document.documentElement;if(a.text&&a.text!=="normal")d.classList.add("a11y-"+a.text);if(a.contrast)d.classList.add("a11y-contrast");if(a.theme==="light"||a.theme==="dark")d.dataset.theme=a.theme;}catch(e){}</script>
   <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="{% static 'myapp/brand/favicon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'myapp/icons/favicon-64.png' %}" sizes="64x64">
   <link rel="apple-touch-icon" href="{% static 'myapp/icons/apple-touch-icon.png' %}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Transit Hub">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="{% static 'myapp/site.css' %}">

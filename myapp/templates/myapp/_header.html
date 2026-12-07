@@ -5,15 +5,15 @@
       <span class="brand-name"><span class="brand-nyc">NYC</span> Transit Hub</span>
     </a>
     <nav class="main-nav" aria-label="Main" data-i18n-aria="nav.label">
-      <a href="/" {% if page == "home" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/vendor/lucide/house.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.home">Home</span></a>
+      <a href="/" {% if page == "home" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/brand/icons/house.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.home">Home</span></a>
       <a href="/plan/" {% if page == "plan" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/vendor/lucide/route.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.plan">Plan</span></a>
       <a href="/map/" {% if page == "map" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/vendor/lucide/map.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.explore">Explore</span></a>
-      <a href="/lines/" {% if page == "lines" or page == "stops" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/vendor/lucide/activity.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.status">Status</span></a>
+      <a href="/lines/" {% if page == "lines" or page == "stops" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/brand/icons/activity.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.status">Status</span></a>
       <a href="/stations/" {% if page == "stations" or page == "station" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/vendor/lucide/map-pin.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.stations">Stations</span></a>
     </nav>
     <div class="sign-tools">
       <details id="a11y-menu" class="a11y-menu">
-        <summary class="a11y-toggle" aria-label="Display and accessibility" data-i18n-aria="access.title"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/settings-2.svg' %}')" aria-hidden="true"></span></summary>
+        <summary class="a11y-toggle" aria-label="Display and accessibility" data-i18n-aria="access.title"><span class="icon" style="--icon:url('{% static 'myapp/brand/icons/settings-2.svg' %}')" aria-hidden="true"></span></summary>
         <div class="a11y-panel">
           <h2 class="section-title" data-i18n="access.title">Display and accessibility</h2>
           <fieldset class="theme-pick">
@@ -59,7 +59,7 @@
           <span id="me-name" class="me-name"></span>
         </a>
       </div>
-      <a class="profile-link" href="/profile/" aria-label="Profile" data-i18n-aria="nav.profile" {% if page == "profile" %}aria-current="page"{% endif %}><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/user-round.svg' %}')" aria-hidden="true"></span></a>
+      <a class="profile-link" href="/profile/" aria-label="Profile" data-i18n-aria="nav.profile" {% if page == "profile" %}aria-current="page"{% endif %}><span class="icon" style="--icon:url('{% static 'myapp/brand/icons/user-round.svg' %}')" aria-hidden="true"></span></a>
     </div>
   </header>
   <p id="warning" class="warning" role="status" hidden></p>
