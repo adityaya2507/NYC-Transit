@@ -418,6 +418,32 @@ function renderRecent() {
   $("hub-recent-body").replaceChildren(list);
 }
 
+// ---------- visiting ----------
+
+// Sights and the subway station that serves each (ids from the bundled MTA station list).
+const SIGHTS = [
+  ["Statue of Liberty ferry", "330"], ["9/11 Memorial", "328"], ["Brooklyn Bridge", "411"],
+  ["Times Square", "317"], ["Central Park", "161"], ["The Met", "397"], ["Rockefeller Center", "225"],
+  ["Hudson Yards", "471"], ["Coney Island", "58"], ["Yankee Stadium", "389"],
+];
+
+function renderVisit() {
+  const box = $("hub-visit-places");
+  if (!box) return;
+  const byId = new Map(stations.map((s) => [s.id, s]));
+  box.replaceChildren(...SIGHTS.map(([name, id]) => {
+    const station = byId.get(id);
+    const a = el("a", "hub-sight");
+    a.href = planUrl(null, { id, name: station?.name || name });
+    const text = el("span");
+    text.append(el("strong", null, name));
+    if (station) text.append(el("span", "meta", station.name));
+    a.append(text);
+    if (station) { const lines = el("span", "hub-bullets small"); station.lines.slice(0, 4).forEach((r) => lines.append(bullet(r))); a.append(lines); }
+    return a;
+  }));
+}
+
 // ---------- language and start ----------
 
 function renderGreeting() {
@@ -444,6 +470,7 @@ async function loadStations() {
   }
   if (here) renderNearby(); else renderNearbyPrompt();
   renderSaved();
+  renderVisit();
 }
 
 async function maybeLocate() {
@@ -487,6 +514,7 @@ initShell({
 renderGreeting();
 renderShortcuts();
 renderRecent();
+renderVisit();
 renderCommute();
 loadStatus();
 loadAlerts();
