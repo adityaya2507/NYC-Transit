@@ -787,3 +787,4 @@ body[data-page="map"] .footer { display: none; }
 .line-stops-detail .line-stop { text-decoration: none; }
 .trip-planner[hidden], .explore[hidden] { display: none; }
 .commute.card { padding: 18px 20px; }
+.trip-stops li[hidden] { display: none; }
