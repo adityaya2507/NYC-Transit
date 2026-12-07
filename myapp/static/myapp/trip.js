@@ -1,0 +1,314 @@
+// Trip planner pieces shared by the map and the home page (commute card):
+// option cards ("42 min · departs in 2, 6 min"), the step-by-step view
+// ("Board the 2 or 3 train … Exit at 96 St"), live departures and the arrivals board.
+//   /api/trip/?from=&to=   ways to get there (see transit.py)
+//   /api/arrivals/?station= next trains each way (see arrivals.py)
+
+import { bullet, el, icon, routeText } from "./components.js";
+import { severity } from "./geo.js";
+import { locale, t, tn } from "./i18n.js";
+import { getJSON } from "./shell.js";
+
+const COMMUTE_KEY = "nyc-transit-commute";
+const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
+const ARRIVALS_SHOWN = 4; // per direction on a station page
+const MS_PER_MIN = 60 * 1000;
+
+export const NORTH = "N";
+
+// ---------- data ----------
+
+export function planTrip({ from, to, lat, lon, prefer }) {
+  const params = new URLSearchParams({ to });
+  if (from) params.set("from", from);
+  else { params.set("lat", lat); params.set("lon", lon); }
+  if (prefer) params.set("prefer", prefer);
+  return getJSON(`/api/trip/?${params}`);
+}
+
+export const getArrivals = (stationId) => getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}`);
+
+/** Minutes until each train that can make this ride (its line or an "or" line, right direction). */
+export function departuresFor(leg, arrivals) {
+  const routes = [leg.route, ...(leg.also || [])];
+  return (arrivals?.arrivals?.[leg.direction] || []).filter((a) => routes.includes(a.route)).map((a) => a.minutes);
+}
+
+/** Lines in this option that have a problem right now, and the active alerts about them. */
+export function advisories(routes, alerts) {
+  return (alerts || []).filter((a) => a.active && a.type !== "Station Notice" && a.routes.some((r) => routes.includes(r)));
+}
+
+const rideRoutes = (leg) => [leg.route, ...(leg.also || [])];
+const optionRoutes = (option) => option.legs.filter((l) => l.kind === "ride").flatMap(rideRoutes);
+export const firstRide = (option) => option.legs.find((l) => l.kind === "ride");
+
+/** Minutes from leaving until boarding the first train (walking there, if any). */
+function minutesToFirstRide(option) {
+  let total = 0;
+  for (const leg of option.legs) {
+    if (leg.kind === "ride") break;
+    total += leg.minutes;
+  }
+  return total;
+}
+
+/** The wait for the first train you can actually catch, or 0 when we don't know. */
+export function firstWait(option, departures) {
+  const reach = minutesToFirstRide(option);
+  const catchable = (departures || []).filter((m) => m >= reach);
+  return catchable.length ? catchable[0] - reach : 0;
+}
+
+export function etaText(option, departures, now = new Date()) {
+  const minutes = option.minutes + firstWait(option, departures);
+  return new Date(now.getTime() + minutes * MS_PER_MIN).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+}
+
+export const fareText = (dollars) => new Intl.NumberFormat(locale(), { style: "currency", currency: "USD" }).format(dollars);
+
+export function departText(departures, reach = 0) {
+  const catchable = (departures || []).filter((m) => m >= reach).slice(0, SHOWN_DEPARTURES);
+  if (!catchable.length) return "";
+  return catchable[0] === 0 && catchable.length === 1 ? t("trip.departsNow") : t("trip.departsIn", { min: catchable.join(", ") });
+}
+
+// ---------- saved commute (this browser only) ----------
+
+export function loadCommute() {
+  try { return JSON.parse(localStorage.getItem(COMMUTE_KEY)) || null; } catch (_) { return null; }
+}
+
+export function saveCommute(from, to) {
+  try { localStorage.setItem(COMMUTE_KEY, JSON.stringify({ from, to })); return true; } catch (_) { return false; }
+}
+
+export function clearCommute() {
+  try { localStorage.removeItem(COMMUTE_KEY); } catch (_) {}
+}
+
+// ---------- pieces ----------
+
+/** Fill a sentence like "Board the {line} train" with the line bullets where {line} is. */
+function withLines(key, routes, statuses, tag = "span", className = null) {
+  const node = el(tag, className);
+  const [before, after = ""] = t(key).split("{line}");
+  node.append(document.createTextNode(before));
+  routes.forEach((r, i) => {
+    if (i) node.append(` ${t("trip.or")} `);
+    node.append(lineBadge(r, statuses));
+  });
+  node.append(document.createTextNode(after));
+  return node;
+}
+
+/** A line bullet with a warning badge when the line has a problem. */
+export function lineBadge(route, statuses) {
+  const wrap = el("span", "trip-bullet");
+  wrap.append(bullet(route));
+  const kind = severity(statuses?.[route]?.status);
+  if (kind !== "good" && kind !== "info") {
+    const badge = el("span", `trip-warn ${kind}`);
+    badge.append(icon("triangle-alert"));
+    wrap.append(badge);
+  }
+  return wrap;
+}
+
+function walkChip(minutes) {
+  const chip = el("span", "walk-chip");
+  chip.append(icon("footprints"), document.createTextNode(t("trip.min", { min: Math.round(minutes) })));
+  return chip;
+}
+
+/** 🚶 2 min ▸ (2)(3) ▸ (1) ▸ 🚶 6 min */
+export function legChips(option, statuses) {
+  const row = el("div", "trip-chips");
+  const parts = [];
+  for (const leg of option.legs) {
+    if (leg.kind === "walk" && !leg.transfer && leg.minutes >= 1) parts.push(walkChip(leg.minutes));
+    if (leg.kind === "ride") {
+      const group = el("span", "trip-ride-chip");
+      rideRoutes(leg).forEach((r) => group.append(lineBadge(r, statuses)));
+      parts.push(group);
+    }
+  }
+  parts.forEach((part, i) => {
+    if (i) row.append(el("span", "trip-arrow", "▸"));
+    row.append(part);
+  });
+  return row;
+}
+
+/** One way to get there, as a tappable card. */
+export function optionCard(option, { statuses, alerts, departures, fare, onOpen, best }) {
+  const card = el("button", `trip-option${best ? " best" : ""}`);
+  card.type = "button";
+  const top = el("div", "trip-option-top");
+  top.append(el("strong", "trip-minutes", t("trip.min", { min: option.minutes + firstWait(option, departures) })));
+  if (best) top.append(el("span", "trip-tag", t("trip.fastest")));
+  card.append(top);
+  const facts = [];
+  const leaving = departText(departures, minutesToFirstRide(option));
+  if (leaving) facts.push(leaving);
+  facts.push(t("trip.eta", { time: etaText(option, departures) }));
+  facts.push(fareText(fare));
+  if (option.transfers) facts.push(tn("trip.transfers", option.transfers));
+  card.append(el("p", "meta", facts.join(" · ")), legChips(option, statuses));
+  const notes = advisories(optionRoutes(option), alerts);
+  if (notes.length) {
+    const line = el("p", "trip-advisory");
+    line.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", notes.length)));
+    card.append(line);
+  }
+  card.addEventListener("click", onOpen);
+  return card;
+}
+
+function advisoryBox(routes, alerts) {
+  const notes = advisories(routes, alerts);
+  if (!notes.length) return null;
+  const box = el("details", "trip-advisories");
+  const summary = el("summary");
+  summary.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", notes.length)));
+  box.append(summary);
+  notes.forEach((a) => {
+    const p = el("p");
+    p.append(routeText(a.header));
+    box.append(p);
+  });
+  return box;
+}
+
+function stopsTimeline(leg, nextRide, statuses) {
+  const list = el("ol", "trip-stops");
+  const middle = leg.stops.slice(1, -1);
+  const row = (stop, cls) => {
+    const li = el("li", cls);
+    const link = el("a", null, stop.name);
+    link.href = `/station/${encodeURIComponent(stop.id)}/`;
+    li.append(link);
+    if (stop.min) li.append(el("span", "meta", t("trip.min", { min: Math.round(stop.min) })));
+    return li;
+  };
+  list.style.setProperty("--line", getComputedStyle(document.documentElement).getPropertyValue("--ink"));
+  list.append(row(leg.stops[0], "end"));
+  const hidden = middle.map((s) => row(s, "mid"));
+  if (middle.length) {
+    const toggle = el("li", "toggle");
+    const button = el("button", "text-btn", tn("trip.showStops", middle.length));
+    button.type = "button";
+    button.setAttribute("aria-expanded", "false");
+    button.addEventListener("click", () => {
+      const open = button.getAttribute("aria-expanded") !== "true";
+      button.setAttribute("aria-expanded", String(open));
+      button.textContent = open ? t("trip.hideStops") : tn("trip.showStops", middle.length);
+      hidden.forEach((li) => { li.hidden = !open; });
+    });
+    toggle.append(button);
+    list.append(toggle);
+    hidden.forEach((li) => { li.hidden = true; list.append(li); });
+  }
+  const last = row(leg.stops[leg.stops.length - 1], "end");
+  if (nextRide) last.append(withLines("trip.transferTo", rideRoutes(nextRide), statuses, "p", "meta"));
+  list.append(last);
+  return list;
+}
+
+const boardTitle = (leg, statuses) => withLines("trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title");
+
+/** The full step-by-step view for one option. `departures` = {legIndex: [minutes]}. */
+export function optionSteps(option, { statuses, alerts, departures = {}, fare }) {
+  const steps = el("ol", "trip-steps");
+  let elapsed = 0;
+  let rides = 0;
+  let pendingTransfer = 0;
+  const firstLeaving = departures[option.legs.indexOf(firstRide(option))];
+  const wait = firstWait(option, firstLeaving);
+  option.legs.forEach((leg, i) => {
+    if (leg.kind === "transfer") { pendingTransfer = leg.minutes; elapsed += leg.minutes; return; }
+    const step = el("li", `trip-step ${leg.kind}`);
+    const mark = el("span", "trip-step-icon");
+    const body = el("div", "trip-step-body");
+    if (leg.kind === "walk") {
+      mark.append(icon("footprints"));
+      body.append(el("h3", "trip-step-title", t("trip.walkTo", { place: leg.to.name })));
+      body.append(el("p", "meta", leg.transfer ? t("trip.walkTransfer", { min: Math.round(leg.minutes) }) : t("map.walk", { min: Math.round(leg.minutes) })));
+      elapsed += leg.minutes;
+    } else {
+      const next = option.legs.slice(i + 1).find((l) => l.kind === "ride");
+      mark.append(bullet(leg.route));
+      body.append(boardTitle(leg, statuses));
+      body.append(el("p", "meta", t("trip.toward", { place: leg.toward.join(` ${t("trip.or")} `) })));
+      body.append(el("p", "meta", rides ? t("trip.freeTransfer") : t("trip.fare", { fare: fareText(fare) })));
+      const box = advisoryBox(rideRoutes(leg), alerts);
+      if (box) body.append(box);
+      const leaving = departText(departures[i], rides ? elapsed + wait : elapsed);
+      if (leaving) {
+        const live = el("p", "trip-live");
+        live.append(icon("clock"), document.createTextNode(rides ? t("trip.nextThere", { text: leaving }) : leaving));
+        body.append(live);
+      }
+      const exit = el("div", "trip-exit");
+      const exitTitle = el("h3", "trip-step-title");
+      exitTitle.append(icon("log-out"), document.createTextNode(t("trip.exitAt", { place: leg.to.name })));
+      exit.append(exitTitle);
+      if (leg.stops.length > 2) exit.append(el("p", "meta", t("trip.after", { place: leg.stops[leg.stops.length - 2].name })));
+      exit.append(stopsTimeline(leg, next, statuses));
+      body.append(exit);
+      if (pendingTransfer) step.dataset.transfer = String(pendingTransfer);
+      pendingTransfer = 0;
+      elapsed += leg.minutes;
+      rides += 1;
+    }
+    step.append(mark, body);
+    steps.append(step);
+  });
+  const arrive = el("li", "trip-step arrive");
+  const mark = el("span", "trip-step-icon");
+  mark.append(icon("map-pin"));
+  const body = el("div", "trip-step-body");
+  const lastLeg = option.legs[option.legs.length - 1];
+  body.append(el("h3", "trip-step-title", t("trip.arrive", { place: lastLeg.to?.name || "" })));
+  body.append(el("p", "meta", t("trip.eta", { time: etaText(option, firstLeaving) })));
+  arrive.append(mark, body);
+  steps.append(arrive);
+  return steps;
+}
+
+/** Live departures for every ride in an option: {legIndex: [minutes]}. Failures just leave gaps. */
+export async function loadDepartures(option) {
+  const result = {};
+  await Promise.all(option.legs.map(async (leg, i) => {
+    if (leg.kind !== "ride") return;
+    try { result[i] = departuresFor(leg, await getArrivals(leg.from.id)); } catch (_) { /* no live data */ }
+  }));
+  return result;
+}
+
+// ---------- station page: arrivals board ----------
+
+/** Next trains each way: "(A) Inwood-207 St · 3 min". */
+export function arrivalsBoard(data, statuses) {
+  const box = el("div", "arrivals");
+  if (!data.available) {
+    box.append(el("p", "empty", t("arrivals.unavailable")));
+    return box;
+  }
+  for (const direction of ["N", "S"]) {
+    const trains = (data.arrivals[direction] || []).slice(0, ARRIVALS_SHOWN);
+    const column = el("section", "arrivals-dir");
+    const toward = [...new Set(trains.map((a) => a.toward))].slice(0, 2).join(" / ");
+    column.append(el("h3", null, toward ? t("arrivals.toward", { place: toward }) : t(direction === "N" ? "arrivals.north" : "arrivals.south")));
+    if (!trains.length) column.append(el("p", "empty", t("arrivals.none")));
+    const list = el("ul");
+    trains.forEach((a) => {
+      const li = el("li");
+      li.append(lineBadge(a.route, statuses), el("span", "arrivals-to", a.toward), el("strong", null, a.minutes === 0 ? t("arrivals.now") : t("trip.min", { min: a.minutes })));
+      list.append(li);
+    });
+    column.append(list);
+    box.append(column);
+  }
+  return box;
+}

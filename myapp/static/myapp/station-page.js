@@ -8,15 +8,16 @@ import { nearest, severity, walkMinutes } from "./geo.js";
 import { getLang, locale, t } from "./i18n.js";
 import { getJSON, initShell, toast, when as formatWhen } from "./shell.js";
 import { stationAlerts, stationOutages } from "./stations.js";
+import { arrivalsBoard, getArrivals } from "./trip.js";
 
 const L = window.L;
 const REFRESH_MS = 60 * 1000;
+const ARRIVALS_REFRESH_MS = 30 * 1000; // the MTA updates train positions about this often
 const NEARBY_COUNT = 5;
 const MINI_MAP_ZOOM = 15;
 const STEP_FREE_RANK = { "ADA accessible": 0, "Partially ADA accessible": 1 };
 const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"; // free, no key; darkened in dark mode by site.css
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const DIRECTIONS_URL = "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=";
 
 const $ = (id) => document.getElementById(id);
 const station = JSON.parse($("station-data").textContent);
@@ -31,6 +32,8 @@ let allStations = [];
 let authOn = false;
 let user = null;
 let saveAfterSignIn = false;
+let arrivals = null;
+let arrivalsFailed = false;
 
 // ---------- sign + actions ----------
 
@@ -61,8 +64,9 @@ function renderActions() {
     actions.push(saveControl({ saved: isStationSaved(station.id), pending: stationPending(station.id), label: "station", key: "save-station", onClick: onSave }));
   }
   actions.push(
+    linkButton(`/map/?to=${encodeURIComponent(station.id)}`, "route", t("trip.toHere")),
+    linkButton(`/map/?from=${encodeURIComponent(station.id)}`, "navigation", t("trip.fromHere")),
     linkButton(`/map/?station=${encodeURIComponent(station.id)}`, "map", t("stationPage.onMap")),
-    linkButton(`${DIRECTIONS_URL}${station.lat},${station.lon}`, "map-pin", t("stationPage.directions"), true),
   );
   $("station-actions").replaceChildren(...actions);
 }
@@ -178,8 +182,27 @@ function drawMiniMap(neighbours) {
 
 // ---------- loading ----------
 
+function renderArrivals() {
+  if (!arrivals && !arrivalsFailed) return;
+  $("arrivals").replaceChildren(arrivalsFailed ? el("p", "empty", t("arrivals.unavailable")) : arrivalsBoard(arrivals, statuses));
+  $("arrivals-updated").textContent = arrivals && !arrivalsFailed
+    ? t("arrivals.updated", { time: new Date(arrivals.updated * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", second: "2-digit" }) })
+    : "";
+}
+
+async function loadArrivals() {
+  try {
+    arrivals = await getArrivals(station.id);
+    arrivalsFailed = false;
+  } catch (_) {
+    arrivalsFailed = true;
+  }
+  renderArrivals();
+}
+
 function renderAll() {
   renderSign();
+  renderArrivals();
   renderActions();
   renderLines();
   renderAlerts();
@@ -223,4 +246,6 @@ onFavoritesChange(renderActions);
 renderAll();
 load();
 setInterval(load, REFRESH_MS);
+loadArrivals();
+setInterval(loadArrivals, ARRIVALS_REFRESH_MS);
 getJSON("/api/map/").then((data) => { allStations = data.stations; renderNearby(); }).catch(() => {});

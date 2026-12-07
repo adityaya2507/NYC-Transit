@@ -3,12 +3,18 @@
 //   /api/map/        stations with coordinates + line shapes (from the bundled catalog)
 //   /api/status/     one status per line
 //   /api/elevators/  elevator/escalator outages
+//   /api/line/<r>/   every stop on a line, in order (when you tap a line)
+//   /api/trip/       directions between two stations (trip.js)
 
 import { LINE_COLORS, LINE_ORDER, accessibilityText, bullet, el, icon, longName, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { t, tn } from "./i18n.js";
 import { getJSON, initShell, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
+import {
+  clearCommute, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
+  optionCard, optionSteps, planTrip, saveCommute,
+} from "./trip.js";
 
 const L = window.L;
 const NYC_CENTER = [40.73, -73.94];
@@ -22,6 +28,13 @@ const NEAR_COUNT = 5;
 const LINE_WEIGHT = 4;
 const GLOW_WEIGHT = 13;
 const DIM_OPACITY = 0.12;
+const TRIP_WEIGHT = 7;
+const SMALL_ZOOM_WEIGHT = 3;
+// Lines that share tracks are drawn side by side instead of on top of each other:
+// each line in a group gets its own lane, this many pixels apart.
+const TRUNK_GROUPS = [["1", "2", "3"], ["4", "5", "6"], ["A", "C", "E"], ["B", "D", "F", "M"], ["N", "Q", "R", "W"], ["J", "Z"]];
+const LANE = Object.fromEntries(TRUNK_GROUPS.flatMap((g) => g.map((r, i) => [r, i - (g.length - 1) / 2])));
+const laneGapPx = (zoom) => (zoom >= 14 ? 4 : zoom >= 12 ? 3 : 1.5);
 // OpenStreetMap's own tiles: free, no key. Dark mode darkens them with a CSS filter (site.css).
 const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -34,6 +47,15 @@ const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 let stations = [];
 let byId = new Map();
 let paths = {};
+let shapes = {}; // route -> [[[lat, lon], ...], ...] real track shapes
+const lineCache = new Map(); // route -> /api/line/ data
+let alerts = [];
+let tripFrom = null; // {id, name} or {here: {lat, lon}}
+let tripTo = null;
+let tripResult = null;
+let tripOption = null; // the option being shown step by step
+let tripDepartures = {};
+const tripLayer = L.layerGroup();
 let statuses = {};
 let outages = [];
 let focusLine = null;
@@ -57,27 +79,54 @@ function lineVisible(route) {
   return true;
 }
 
+/** Shift a line sideways by `px` screen pixels (so lines sharing a track sit side by side). */
+function offsetLine(points, px) {
+  if (!px || points.length < 2) return points;
+  const xy = points.map((p) => map.latLngToLayerPoint(p));
+  return xy.map((p, i) => {
+    const a = xy[Math.max(0, i - 1)];
+    const b = xy[Math.min(xy.length - 1, i + 1)];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy) || 1;
+    return map.layerPointToLatLng(L.point(p.x - (dy / length) * px, p.y + (dx / length) * px));
+  });
+}
+
+function stretchesFor(route) {
+  if (shapes[route]) return shapes[route];
+  return (paths[route] || []).map((stretch) => stretch.map((id) => byId.get(id)).filter(Boolean).map((s) => [s.lat, s.lon]));
+}
+
 function drawLines() {
   linesLayer.clearLayers();
   const glow = { bad: cssVar("--bad"), planned: cssVar("--planned-mark") };
+  const zoom = map.getZoom();
+  const weight = zoom >= 13 ? LINE_WEIGHT : SMALL_ZOOM_WEIGHT;
+  const routes = [...new Set([...Object.keys(paths), ...Object.keys(shapes)])];
   // Good lines first, so problem lines (and their glow) sit on top.
-  const order = Object.keys(paths).sort((a, b) => (lineSeverity(b) === "good") - (lineSeverity(a) === "good"));
+  const order = routes.sort((a, b) => (lineSeverity(b) === "good") - (lineSeverity(a) === "good"));
   for (const route of order) {
-    const visible = lineVisible(route);
+    const visible = lineVisible(route) && !tripOption;
     const kind = lineSeverity(route);
-    for (const stretch of paths[route]) {
-      const points = stretch.map((id) => byId.get(id)).filter(Boolean).map((s) => [s.lat, s.lon]);
+    for (const stretch of stretchesFor(route)) {
+      const points = offsetLine(stretch, (LANE[route] || 0) * laneGapPx(zoom));
       if (visible && glow[kind]) {
         L.polyline(points, { color: glow[kind], weight: GLOW_WEIGHT, opacity: 0.38, interactive: false, lineCap: "round" }).addTo(linesLayer);
       }
-      L.polyline(points, {
+      const line = L.polyline(points, {
         color: LINE_COLORS[route] || "#808183",
-        weight: LINE_WEIGHT,
+        weight,
         opacity: visible ? 0.95 : DIM_OPACITY,
-        interactive: false,
+        interactive: !tripOption,
         lineCap: "round",
         lineJoin: "round",
-      }).addTo(linesLayer);
+      });
+      if (!tripOption) {
+        line.bindTooltip(`${longName(route)}: ${statusWord(statuses[route]?.status)}`, { sticky: true });
+        line.on("click", () => setFocus(focusLine === route ? null : route));
+      }
+      line.addTo(linesLayer);
     }
   }
 }
@@ -90,7 +139,7 @@ function stationRadius() {
 function stationStyle(station) {
   const kind = stationSeverity(station, statuses);
   const stepFree = $("step-free").checked && station.accessibility === STEP_FREE;
-  const onFocus = !focusLine || station.lines.includes(focusLine);
+  const onFocus = tripOption ? tripStations().has(station.id) : !focusLine || station.lines.includes(focusLine);
   const onVisible = station.lines.some(lineVisible);
   const shown = onFocus && onVisible;
   const stroke = kind === "bad" ? cssVar("--bad") : kind === "planned" ? cssVar("--planned-mark") : stepFree ? cssVar("--accent") : cssVar("--ink");
@@ -124,6 +173,7 @@ function redraw() {
   drawLines();
   drawStations();
   if (openStationId) markers.get(openStationId)?.setPopupContent(popupFor(byId.get(openStationId)));
+  drawTrip();
 }
 
 // ---------- station popup ----------
@@ -143,7 +193,14 @@ function popupFor(station) {
   const link = el("a", "btn primary");
   link.href = `/station/${encodeURIComponent(station.id)}/`;
   link.append(document.createTextNode(t("map.openStation")), icon("chevron-right"));
-  box.append(link);
+  const directions = el("div", "popup-actions");
+  for (const [key, set] of [["trip.fromHere", setTripFrom], ["trip.toHere", setTripTo]]) {
+    const button = el("button", "btn small", t(key));
+    button.type = "button";
+    button.addEventListener("click", () => { map.closePopup(); set({ id: station.id, name: station.name }); setPanel(true); });
+    directions.append(button);
+  }
+  box.append(link, directions);
   return box;
 }
 
@@ -197,10 +254,226 @@ function setFocus(route) {
   window.history.replaceState(null, "", url);
   renderChips();
   redraw();
+  renderLineStops();
   if (route) {
     const points = stations.filter((s) => s.lines.includes(route)).map((s) => [s.lat, s.lon]);
     if (points.length) map.flyToBounds(points, { ...panelPadding(), duration: reducedMotion() ? 0 : 0.8 });
   }
+}
+
+// ---------- every stop on the focused line ----------
+
+async function renderLineStops() {
+  const box = $("line-stops");
+  const route = focusLine;
+  if (!route) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  if (!lineCache.has(route)) {
+    box.replaceChildren(el("p", "meta", t("map.loading")));
+    try { lineCache.set(route, await getJSON(`/api/line/${encodeURIComponent(route)}/`)); } catch (_) {
+      box.replaceChildren(el("p", "meta", t("line.stopsFailed")));
+      return;
+    }
+    if (focusLine !== route) return; // tapped another line meanwhile
+  }
+  const data = lineCache.get(route);
+  const head = el("div", "line-stops-head");
+  const title = el("h2", "section-title");
+  title.append(bullet(route), document.createTextNode(` ${t("line.allStops", { n: data.stops.length + data.branches.reduce((n, b) => n + b.stops.length, 0) })}`));
+  head.append(title, el("p", "meta", t("line.between", { a: data.south, b: data.north })));
+  const list = (stops) => {
+    const ol = el("ol", "line-stop-list");
+    ol.style.setProperty("--line", LINE_COLORS[route] || "#808183");
+    stops.forEach((stop) => {
+      const li = el("li");
+      const button = el("button", "line-stop");
+      button.type = "button";
+      button.append(el("span", "line-stop-name", stop.name));
+      const others = el("span", "station-lines");
+      stop.lines.filter((r) => r !== route).forEach((r) => others.append(bullet(r, "small")));
+      button.append(others);
+      const station = byId.get(stop.id);
+      if (station) button.addEventListener("click", () => openStation(station));
+      li.append(button);
+      ol.append(li);
+    });
+    return ol;
+  };
+  // North end at the top, like a strip map.
+  const parts = [head, list([...data.stops].reverse())];
+  data.branches.forEach((branch) => {
+    parts.push(el("h3", "branch-title", t("line.branch", { place: branch.toward })), list([...branch.stops].reverse()));
+  });
+  box.replaceChildren(...parts);
+}
+
+// ---------- directions ----------
+
+const tripStations = () => new Set((tripOption?.legs || []).flatMap((l) => (l.stops || []).map((s) => s.id).concat(l.to?.id ? [l.to.id] : [])));
+
+function drawTrip() {
+  tripLayer.clearLayers();
+  if (!tripOption) return;
+  for (const leg of tripOption.legs) {
+    if (leg.kind !== "ride" || !leg.shape.length) continue;
+    L.polyline(leg.shape, { color: cssVar("--surface"), weight: TRIP_WEIGHT + 4, opacity: 1, interactive: false, lineCap: "round" }).addTo(tripLayer);
+    L.polyline(leg.shape, { color: LINE_COLORS[leg.route] || "#808183", weight: TRIP_WEIGHT, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
+  }
+}
+
+function tripField(which) {
+  return { input: $(`trip-${which}`), results: $(`trip-${which}-results`) };
+}
+
+function setTripFrom(value) {
+  tripFrom = value;
+  $("trip-from").value = value ? (value.here ? t("trip.myLocation") : value.name) : "";
+  $("trip-from-results").replaceChildren();
+  maybePlan();
+}
+
+function setTripTo(value) {
+  tripTo = value;
+  $("trip-to").value = value ? value.name : "";
+  $("trip-to-results").replaceChildren();
+  maybePlan();
+}
+
+function renderTripSearch(which) {
+  const { input, results } = tripField(which);
+  if (which === "from") tripFrom = null; else tripTo = null;
+  const query = input.value.trim();
+  const found = query ? searchStations(stations, query).slice(0, MAX_RESULTS) : [];
+  results.replaceChildren(...found.map((station) => {
+    const button = el("button", "station-result");
+    button.type = "button";
+    button.append(el("strong", null, station.name));
+    const lines = el("span", "station-lines");
+    station.lines.forEach((r) => lines.append(bullet(r)));
+    button.append(lines);
+    button.addEventListener("click", () => (which === "from" ? setTripFrom : setTripTo)({ id: station.id, name: station.name }));
+    return button;
+  }));
+}
+
+function useMyLocation() {
+  if (!("geolocation" in navigator)) { toast(t("map.noLocation")); return; }
+  $("trip-here").disabled = true;
+  navigator.geolocation.getCurrentPosition((position) => {
+    $("trip-here").disabled = false;
+    setTripFrom({ here: { lat: position.coords.latitude, lon: position.coords.longitude } });
+  }, () => {
+    $("trip-here").disabled = false;
+    toast(t("map.noLocation"));
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+}
+
+function updateTripUrl() {
+  const url = new URL(window.location.href);
+  for (const [key, value] of [["from", tripFrom?.id], ["to", tripTo?.id]]) {
+    if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+  }
+  window.history.replaceState(null, "", url);
+}
+
+async function maybePlan() {
+  updateTripUrl();
+  closeTripDetail();
+  if (!tripFrom || !tripTo) { $("trip-results").replaceChildren(); return; }
+  $("trip-results").replaceChildren(el("p", "meta", t("trip.finding")));
+  const prefer = $("trip-prefer").value;
+  const request = tripFrom.here
+    ? { to: tripTo.id, lat: tripFrom.here.lat, lon: tripFrom.here.lon, prefer }
+    : { from: tripFrom.id, to: tripTo.id, prefer };
+  try {
+    tripResult = await planTrip(request);
+  } catch (err) {
+    $("trip-results").replaceChildren(el("p", "bad", t("trip.failed", { error: err.message })));
+    return;
+  }
+  renderTripOptions();
+  // Live "departs in" for each option's first train.
+  const firsts = tripResult.options.map(firstRide).filter(Boolean);
+  const boards = [...new Set(firsts.map((leg) => leg.from.id))];
+  const live = new Map();
+  await Promise.all(boards.map(async (id) => { try { live.set(id, await getArrivals(id)); } catch (_) {} }));
+  tripResult.options.forEach((option) => {
+    const leg = firstRide(option);
+    option.departures = leg && live.has(leg.from.id) ? departuresFor(leg, live.get(leg.from.id)) : [];
+  });
+  renderTripOptions();
+}
+
+function renderTripOptions() {
+  const box = $("trip-results");
+  if (!tripResult?.options.length) {
+    box.replaceChildren(el("p", "meta", t("trip.none")));
+    return;
+  }
+  const fastest = Math.min(...tripResult.options.map((o) => o.minutes));
+  box.replaceChildren(...tripResult.options.map((option) => optionCard(option, {
+    statuses, alerts, departures: option.departures, fare: tripResult.fare,
+    best: tripResult.options.length > 1 && option.minutes === fastest,
+    onOpen: () => openTripDetail(option),
+  })));
+}
+
+async function openTripDetail(option) {
+  tripOption = option;
+  tripDepartures = {};
+  $("explore").hidden = true;
+  $("trip-planner").hidden = true;
+  $("trip-detail").hidden = false;
+  $("map-panel-body").scrollTop = 0;
+  $("trip-detail-title").textContent = t("trip.to", { place: tripTo.name });
+  renderTripDetail();
+  redraw();
+  const points = option.legs.flatMap((l) => l.shape || []);
+  if (points.length) map.flyToBounds(points, { ...panelPadding(), maxZoom: 15, duration: reducedMotion() ? 0 : 0.8 });
+  tripDepartures = await loadDepartures(option);
+  if (tripOption === option) renderTripDetail();
+}
+
+function renderTripDetail() {
+  if (!tripOption) return;
+  $("trip-detail-body").replaceChildren(optionSteps(tripOption, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare }));
+  const saved = loadCommute();
+  const isCommute = saved && tripFrom?.id && saved.from.id === tripFrom.id && saved.to.id === tripTo.id;
+  $("trip-commute").hidden = !tripFrom?.id;
+  $("trip-commute").textContent = t(isCommute ? "commute.saved" : "commute.save");
+  $("trip-commute").setAttribute("aria-pressed", String(Boolean(isCommute)));
+}
+
+function closeTripDetail() {
+  if (!tripOption) return;
+  tripOption = null;
+  $("explore").hidden = false;
+  $("trip-planner").hidden = false;
+  $("trip-detail").hidden = true;
+  redraw();
+}
+
+function toggleCommute() {
+  const saved = loadCommute();
+  if (saved && saved.from.id === tripFrom.id && saved.to.id === tripTo.id) {
+    clearCommute();
+  } else if (saveCommute(tripFrom, tripTo)) {
+    toast(t("commute.savedToast"));
+  }
+  renderTripDetail();
+}
+
+function renderPreferOptions() {
+  const select = $("trip-prefer");
+  const chosen = select.value;
+  const any = el("option", null, t("trip.anyLine"));
+  any.value = "";
+  select.replaceChildren(any, ...LINE_ORDER.filter((r) => shapes[r] || paths[r]).map((route) => {
+    const option = el("option", null, longName(route));
+    option.value = route;
+    return option;
+  }));
+  select.value = chosen;
 }
 
 // Room for the panel, so the city isn't hidden behind it.
@@ -249,12 +522,14 @@ function nearMe() {
 
 async function loadStatus() {
   try {
-    const [status, elevators] = await Promise.all([
+    const [status, elevators, alertData] = await Promise.all([
       getJSON("/api/status/"),
       getJSON("/api/elevators/").catch(() => ({ outages })),
+      getJSON("/api/alerts/?active=1").catch(() => ({ alerts })),
     ]);
     statuses = status.routes || {};
     outages = elevators.outages || [];
+    alerts = alertData.alerts || [];
     const warning = status.warning || elevators.warning;
     $("warning").hidden = !warning;
     $("warning").textContent = warning || "";
@@ -264,6 +539,8 @@ async function loadStatus() {
   }
   renderChips();
   redraw();
+  if (tripResult && !tripOption) renderTripOptions();
+  if (tripOption) renderTripDetail();
   const bad = Object.keys(statuses).filter((r) => lineSeverity(r) === "bad").length;
   $("map-message").textContent = bad ? tn("summary.problems", bad) : t("headline.allGood");
 }
@@ -280,14 +557,16 @@ async function start() {
   setTiles();
   darkQuery.addEventListener?.("change", redraw);
   linesLayer.addTo(map);
+  tripLayer.addTo(map);
   stationsLayer.addTo(map);
   if (window.matchMedia(MOBILE).matches) setPanel(false); // phones: map first, panel one tap away
-  map.on("zoomend", drawStations);
+  map.on("zoomend", () => { drawLines(); drawStations(); }); // lanes are measured in pixels
 
   try {
     const data = await getJSON("/api/map/");
     stations = data.stations;
     paths = data.paths;
+    shapes = data.shapes || {};
     byId = new Map(stations.map((s) => [s.id, s]));
   } catch (err) {
     $("map-message").textContent = t("map.loadFailed", { error: err.message });
@@ -295,11 +574,21 @@ async function start() {
   }
   fitAll();
   const params = new URLSearchParams(window.location.search);
-  if (paths[params.get("line")]) focusLine = params.get("line");
+  if (paths[params.get("line")] || shapes[params.get("line")]) focusLine = params.get("line");
+  renderPreferOptions();
   await loadStatus();
   if (focusLine) setFocus(focusLine);
   const station = byId.get(params.get("station"));
   if (station) openStation(station);
+  const from = byId.get(params.get("from"));
+  const to = byId.get(params.get("to"));
+  if (from || to) {
+    setPanel(true);
+    if (from) tripFrom = { id: from.id, name: from.name };
+    if (from) $("trip-from").value = from.name;
+    if (to) setTripTo({ id: to.id, name: to.name });
+    else $("trip-to").focus();
+  }
   setInterval(loadStatus, REFRESH_MS);
 }
 
@@ -308,5 +597,24 @@ $("only-problems").addEventListener("change", () => { if (focusLine) setFocus(nu
 $("step-free").addEventListener("change", drawStations);
 $("near-me").addEventListener("click", nearMe);
 $("panel-toggle").addEventListener("click", () => setPanel($("map-panel").classList.contains("collapsed")));
-initShell({ onLanguage: () => { renderChips(); renderResults(); redraw(); setPanel(!$("map-panel").classList.contains("collapsed")); } });
+$("trip-from").addEventListener("input", () => renderTripSearch("from"));
+$("trip-to").addEventListener("input", () => renderTripSearch("to"));
+$("trip-here").addEventListener("click", useMyLocation);
+$("trip-swap").addEventListener("click", () => {
+  const [from, to] = [tripFrom, tripTo];
+  tripFrom = to;
+  tripTo = from && !from.here ? from : null; // "my location" can't be a destination
+  $("trip-from").value = tripFrom?.name || "";
+  $("trip-to").value = tripTo?.name || "";
+  maybePlan();
+});
+$("trip-prefer").addEventListener("change", maybePlan);
+$("trip-back").addEventListener("click", closeTripDetail);
+$("trip-commute").addEventListener("click", toggleCommute);
+initShell({ onLanguage: () => {
+  renderChips(); renderResults(); renderPreferOptions(); renderLineStops(); redraw();
+  if (tripResult && !tripOption) renderTripOptions();
+  if (tripFrom?.here) $("trip-from").value = t("trip.myLocation");
+  setPanel(!$("map-panel").classList.contains("collapsed"));
+} });
 start();

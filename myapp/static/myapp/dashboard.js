@@ -11,6 +11,7 @@ import { signIn, signOut, startAuth } from "./auth.js";
 import { applyStaticText, getLang, locale, setLang, t, tn, tStatus } from "./i18n.js";
 import { favoriteRoutes, isFavorite, isPending, loadFavorites, onFavoritesChange, toggleFavorite } from "./favorites.js";
 import { disablePush, enablePush, pushSupport, registerServiceWorker, updatePushLanguage } from "./push.js";
+import { departuresFor, firstRide, getArrivals, loadCommute, optionCard, planTrip } from "./trip.js";
 
 const page = document.body.dataset.page || "lines";
 const STATUS_URL = "/api/status/";
@@ -18,6 +19,9 @@ const ALERTS_URL = "/api/alerts/";
 const ELEVATORS_URL = "/api/elevators/";
 const REFRESH_MS = 60 * 1000; // the server only re-checks the MTA once a minute anyway
 const TOAST_MS = 5000;
+const lineStopsCache = new Map(); // route -> /api/line/ data
+const stopsOpen = new Set(); // lines whose "all stops" list is open
+let commutePlan = null;
 const GOOD_SERVICE = "Good Service";
 const ISSUES_ONLY_KEY = "nyc-transit-issues-only";
 const NOTIFY_KEY = "nyc-transit-notify";
@@ -333,7 +337,75 @@ function renderDetails() {
   if (warning) body.push(el("p","data-warning",warning));
   if (!alerts) body.push(el("p","empty",selected.error ? t("alertsUnavailable") : t("loadingAlerts")));
   else body.push(alertColumns(alerts,`line-${route}`));
+  if (selected.stops) body.push(allStops(route, selected.stops));
   els.details.replaceChildren(...body);
+}
+
+// Every stop on the line, north end first, with branches after the main line.
+function allStops(route, data) {
+  const box = el("details", "line-stops-detail");
+  const count = data.stops.length + data.branches.reduce((n, b) => n + b.stops.length, 0);
+  box.open = stopsOpen.has(route);
+  box.addEventListener("toggle", () => { if (box.open) stopsOpen.add(route); else stopsOpen.delete(route); });
+  box.append(el("summary", null, t("line.allStops", { n: count })));
+  box.append(el("p", "meta", t("line.between", { a: data.south, b: data.north })));
+  const list = (stops) => {
+    const ol = el("ol", "line-stop-list");
+    ol.style.setProperty("--line", LINE_COLORS[route] || "#808183");
+    [...stops].reverse().forEach((stop) => {
+      const li = el("li");
+      const link = el("a", "line-stop");
+      link.href = `/station/${encodeURIComponent(stop.id)}/`;
+      link.append(el("span", "line-stop-name", stop.name));
+      const others = el("span", "station-lines");
+      stop.lines.filter((r) => r !== route).forEach((r) => others.append(bullet(r, "small")));
+      link.append(others);
+      li.append(link);
+      ol.append(li);
+    });
+    return ol;
+  };
+  box.append(list(data.stops));
+  data.branches.forEach((b) => box.append(el("h3", "branch-title", t("line.branch", { place: b.toward })), list(b.stops)));
+  return box;
+}
+
+async function loadLineStops(route) {
+  const key = route.replace(/X$/, "");
+  try {
+    const data = lineStopsCache.get(key) || await getJSON(`/api/line/${encodeURIComponent(key)}/`);
+    lineStopsCache.set(key, data);
+    if (selected?.route === route) { selected.stops = data; keepFocus(renderDetails); }
+  } catch (_) { /* no stop list for this line */ }
+}
+
+// ---------- your commute (saved on the map's directions) ----------
+
+async function renderCommute() {
+  const saved = loadCommute();
+  const box = document.getElementById("commute");
+  if (!box) return;
+  box.hidden = !saved;
+  if (!saved) return;
+  document.getElementById("commute-route").textContent = `${saved.from.name} → ${saved.to.name}`;
+  const body = document.getElementById("commute-body");
+  if (!commutePlan) body.replaceChildren(el("p", "meta", t("trip.finding")));
+  try {
+    const plan = await planTrip({ from: saved.from.id, to: saved.to.id });
+    const option = plan.options[0];
+    if (!option) { body.replaceChildren(el("p", "meta", t("trip.none"))); return; }
+    const leg = firstRide(option);
+    let departures = [];
+    try { if (leg) departures = departuresFor(leg, await getArrivals(leg.from.id)); } catch (_) {}
+    commutePlan = { plan, option, departures };
+  } catch (err) {
+    if (!commutePlan) { body.replaceChildren(el("p", "meta", t("trip.failed", { error: err.message }))); return; }
+  }
+  const { plan, option, departures } = commutePlan;
+  body.replaceChildren(optionCard(option, {
+    statuses, alerts: activeAlerts, departures, fare: plan.fare,
+    onOpen: () => { window.location.href = `/map/?from=${encodeURIComponent(saved.from.id)}&to=${encodeURIComponent(saved.to.id)}`; },
+  }));
 }
 function alertColumns(alerts,key) {
   const columns = el("div","alert-columns");
@@ -360,10 +432,11 @@ async function loadLineAlerts(route) {
 }
 
 function selectLine(route) {
-  selected = { route, alerts: null };
+  selected = { route, alerts: null, stops: lineStopsCache.get(route.replace(/X$/, "")) || null };
   renderTiles();
   renderDetails();
   loadLineAlerts(route);
+  if (!selected.stops) loadLineStops(route);
   scrollToDetails();
 }
 
@@ -473,6 +546,7 @@ async function loadEverything() {
     renderUpdated();
     announceChanges();
     renderAll();
+    renderCommute();
     if (selected?.station) loadStationAlerts(selected.station);
     else if (selected) loadLineAlerts(selected.route);
   } catch (err) {
@@ -538,6 +612,7 @@ function applyLanguage() {
   renderUpdated();
   if (catalogReady) { fillLineFilter(); renderStationSearch(); }
   renderAll();
+  renderCommute();
   if (notifyOn()) updatePushLanguage(getLang());
 }
 
