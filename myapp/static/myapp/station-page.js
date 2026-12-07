@@ -14,8 +14,8 @@ const REFRESH_MS = 60 * 1000;
 const NEARBY_COUNT = 5;
 const MINI_MAP_ZOOM = 15;
 const STEP_FREE_RANK = { "ADA accessible": 0, "Partially ADA accessible": 1 };
-const TILE_URL = "https://{s}.basemaps.cartocdn.com/{theme}/{z}/{x}/{y}{r}.png";
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"; // free, no key; darkened in dark mode by site.css
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const DIRECTIONS_URL = "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=";
 
 const $ = (id) => document.getElementById(id);
@@ -163,9 +163,8 @@ function nearbyLink(s, km) {
 let miniMap = null;
 function drawMiniMap(neighbours) {
   if (!L || miniMap || !Number.isFinite(station.lat)) return;
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   miniMap = L.map("mini-map", { scrollWheelZoom: false, zoomControl: true }).setView([station.lat, station.lon], MINI_MAP_ZOOM);
-  L.tileLayer(TILE_URL.replace("{theme}", dark ? "dark_all" : "light_all"), { attribution: ATTRIBUTION, subdomains: "abcd", maxZoom: 18 }).addTo(miniMap);
+  L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(miniMap);
   const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
   const surface = getComputedStyle(document.documentElement).getPropertyValue("--surface").trim();
   neighbours.forEach((s) => {
