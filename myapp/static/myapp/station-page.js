@@ -305,7 +305,6 @@ async function load() {
   outages = elevators.outages || [];
   equipmentWarning = elevators.warning || "";
   renderAll();
-  markReady();
 }
 
 initShell({
@@ -321,11 +320,8 @@ initShell({
 });
 onFavoritesChange(renderActions);
 renderAll();
-load();
+Promise.allSettled([load(), loadArrivals(), loadTrainStops(), loadExits()]).then(markReady);
 setInterval(load, REFRESH_MS);
-loadArrivals().then(markReady);
 setInterval(loadArrivals, ARRIVALS_REFRESH_MS);
-setTimeout(markReady, 20000);
-loadTrainStops();
-loadExits();
+setTimeout(markReady, 15000);
 getJSON("/api/map/").then((data) => { allStations = data.stations; renderNearby(); }).catch(() => {});

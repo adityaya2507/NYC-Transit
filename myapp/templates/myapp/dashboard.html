@@ -19,10 +19,10 @@
         </p>
         <h1 id="headline" class="headline" data-i18n="{% if page == "stations" %}page.stations{% else %}checking{% endif %}">{% if page == "stations" %}Station Status{% else %}Checking the subway…{% endif %}</h1>
         {% if page == "stations" %}<p class="page-description" data-i18n="page.stationsIntro">Find your station, check accessibility, and see alerts for its lines.</p>{% endif %}
-        <div id="summary" class="summary" hidden></div>
+        <div id="summary" class="summary defer-until-ready" hidden></div>
       </section>
 
-      <section id="commute" class="commute card" aria-labelledby="commute-title" hidden>
+      <section id="commute" class="commute card defer-until-ready" aria-labelledby="commute-title" hidden>
         <div class="commute-head">
           <h2 id="commute-title" data-i18n="commute.title">Your commute</h2>
           <span id="commute-route" class="commute-route"></span>
@@ -30,7 +30,7 @@
         <div id="commute-body" aria-live="polite"></div>
       </section>
 
-      <section id="mine" class="mine card" aria-labelledby="mine-title" hidden>
+      <section id="mine" class="mine card defer-until-ready" aria-labelledby="mine-title" hidden>
         <div class="section-head">
           <h2 id="mine-title" data-i18n="yourLines">Your lines</h2>
           <button id="notify" class="text-btn" type="button">Get alerts</button>
@@ -43,7 +43,7 @@
         <div id="saved-station-list" class="station-list"></div>
       </section>
 
-      <section id="problems" class="problems" aria-labelledby="problems-title" hidden>
+      <section id="problems" class="problems defer-until-ready" aria-labelledby="problems-title" hidden>
         <h2 id="problems-title" data-i18n="problemsTitle">What's wrong right now</h2>
         <p class="meta mta-note" data-i18n="mtaEnglishNote"></p>
         <ul id="problem-list" class="problem-list"></ul>
@@ -68,11 +68,11 @@
       </section>
     </div>
 
-    <aside id="details" class="details" aria-live="polite">
+    <aside id="details" class="details defer-until-ready" aria-live="polite">
       <p class="details-hint" data-i18n="{% if page == "stations" %}stationsHint{% else %}linesHint{% endif %}">{% if page == "stations" %}Find a station to see its accessibility and service highlights.{% else %}Pick a line to see service alerts and equipment reports.{% endif %}</p>
     </aside>
 
-    <section class="line-grid" aria-labelledby="all-title" {% if page == "stations" %}hidden{% endif %}>
+    <section class="line-grid defer-until-ready" aria-labelledby="all-title" {% if page == "stations" %}hidden{% endif %}>
       <div class="section-head">
         <h2 id="all-title" data-i18n="everyLine">Every line</h2>
         <label class="filter"><input type="checkbox" id="issues-only"> <span data-i18n="onlyProblems">Only lines with problems</span></label>

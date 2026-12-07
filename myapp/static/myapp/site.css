@@ -1540,3 +1540,12 @@ details.legend[open] { display: grid; gap: 8px; }
   .sign-tools { gap: 6px; }
   .a11y-toggle, .profile-link { width: 38px; height: 38px; }
 }
+
+/* Parts of a page that are filled in by its data stay invisible (but keep their place) until
+   the page says it's ready, so they appear once, already in position: no jumping (CLS).
+   A CSS fallback shows them after 6 s even if a script never gets there. */
+body:not([data-ready]) .defer-until-ready { visibility: hidden; animation: reveal-anyway 0s 6s forwards; }
+@keyframes reveal-anyway { to { visibility: visible; } }
+body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
+@keyframes fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body[data-ready] .defer-until-ready { animation: none; } }
