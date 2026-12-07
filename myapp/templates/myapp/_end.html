@@ -1,6 +1,7 @@
-<footer class="footer">
+{% load static %}<footer class="footer">
     <p data-i18n="footer">Service alerts and elevator outages come from the MTA's live feeds. Status refreshes every minute.</p>
     <p class="footer-credits"><span data-i18n="footer.map">Map data © OpenStreetMap contributors. Station locations from data.ny.gov.</span> <a href="https://github.com/adityaya2507/NYC-Transit">GitHub</a></p>
   </footer>
   <div id="toast" class="toast" role="status" hidden></div>
   {% if firebase_config %}{{ firebase_config|json_script:"firebase-config" }}{% endif %}
+<script type="module" src="{% static 'myapp/a11y.js' %}"></script>

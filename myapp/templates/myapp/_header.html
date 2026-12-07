@@ -11,6 +11,21 @@
       <a href="/stations/" {% if page == "stations" or page == "station" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('/static/myapp/vendor/lucide/map-pin.svg')" aria-hidden="true"></span><span data-i18n="nav.stations">Stations</span></a>
     </nav>
     <div class="sign-tools">
+      <details id="a11y-menu" class="a11y-menu">
+        <summary class="a11y-toggle" aria-label="Accessibility" data-i18n-aria="access.title"><span class="icon" style="--icon:url('/static/myapp/vendor/lucide/accessibility.svg')" aria-hidden="true"></span></summary>
+        <div class="a11y-panel">
+          <h2 class="section-title" data-i18n="access.title">Accessibility</h2>
+          <button id="a11y-read-page" class="btn small" type="button"><span class="icon" style="--icon:url('/static/myapp/vendor/lucide/volume-2.svg')" aria-hidden="true"></span><span data-i18n="a11y.readPage">Read this page aloud</span></button>
+          <fieldset>
+            <legend data-i18n="a11y.textSize">Text size</legend>
+            <label><input type="radio" name="a11y-text" value="normal"> <span data-i18n="a11y.normal">Normal</span></label>
+            <label><input type="radio" name="a11y-text" value="large"> <span data-i18n="a11y.large">Large</span></label>
+            <label><input type="radio" name="a11y-text" value="larger"> <span data-i18n="a11y.larger">Larger</span></label>
+          </fieldset>
+          <label class="filter"><input type="checkbox" id="a11y-contrast"> <span data-i18n="a11y.contrast">High contrast</span></label>
+          <p class="meta" data-i18n="a11y.stepFreeHint">Need elevators? Turn on "Step-free stations only" in Directions on the Map.</p>
+        </div>
+      </details>
       <label class="lang-picker">
         <span class="visually-hidden" data-i18n="language">Language</span>
         <select id="lang">
