@@ -22,14 +22,31 @@ export const LINE_COLORS = {
   GS: "#808183", FS: "#808183", H: "#808183",
   SI: "#0039A6",
 };
-export const DARK_TEXT_LINES = ["N", "Q", "R", "W"]; // yellow bullets need black letters
+// Long Island Rail Road branches: [name, official color, short label for the bullet].
+export const LIRR_LINES = {
+  "LIRR-1": ["Babylon Branch", "#00985F", "BAB"],
+  "LIRR-2": ["Hempstead Branch", "#CE8E00", "HEM"],
+  "LIRR-3": ["Oyster Bay Branch", "#00AF3F", "OB"],
+  "LIRR-4": ["Ronkonkoma Branch", "#A626AA", "RON"],
+  "LIRR-5": ["Montauk Branch", "#00B2A9", "MTK"],
+  "LIRR-6": ["Long Beach Branch", "#FF6319", "LB"],
+  "LIRR-7": ["Far Rockaway Branch", "#6E3219", "FR"],
+  "LIRR-8": ["West Hempstead Branch", "#00A1DE", "WH"],
+  "LIRR-9": ["Port Washington Branch", "#C60C30", "PW"],
+  "LIRR-10": ["Port Jefferson Branch", "#006EC7", "PJ"],
+  "LIRR-12": ["City Terminal Zone", "#4D5357", "CTZ"],
+};
+export const isLirr = (route) => Object.hasOwn(LIRR_LINES, route);
+for (const [route, [, color]] of Object.entries(LIRR_LINES)) LINE_COLORS[route] = color;
+export const DARK_TEXT_LINES = ["N", "Q", "R", "W", "LIRR-2", "LIRR-5", "LIRR-8"]; // light bullets need black letters
 export const DISPLAY_NAMES = { GS: "S", FS: "S", H: "S", SI: "SIR" }; // the feed's ids vs what riders call them
 export const LINE_NAMES = { GS: "42 St Shuttle", FS: "Franklin Av Shuttle", H: "Rockaway Park Shuttle", SI: "Staten Island Railway" };
 
 
-export const shortName = (route) => DISPLAY_NAMES[route] || route;
+export const shortName = (route) => (isLirr(route) ? LIRR_LINES[route][2] : DISPLAY_NAMES[route] || route);
 export const longName = (route) =>
-  route === "6X" || route === "7X" ? t("line.express", { route: route[0] })
+  isLirr(route) ? `LIRR ${LIRR_LINES[route][0]}`
+  : route === "6X" || route === "7X" ? t("line.express", { route: route[0] })
   : Object.hasOwn(LINE_NAMES, route) ? t(`line.${route}`) : t("line.name", { route });
 export function icon(name) {
   const node = el("span", `icon icon-${name}`);
@@ -44,6 +61,7 @@ export function bullet(route, size = "") {
   node.style.setProperty("--line", LINE_COLORS[base] || "#808183");
   if (DARK_TEXT_LINES.includes(base)) node.classList.add("dark-text");
   if (shortName(base).length > 1) node.classList.add("wide");
+  if (isLirr(base)) node.classList.add("lirr");
   node.append(el("span", "bullet-label", shortName(base)));
   node.setAttribute("role", "img");
   node.setAttribute("aria-label", express ? t("line.express", { route: base }) : longName(route));

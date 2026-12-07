@@ -4,7 +4,7 @@
 //   /api/trip/?from=&to=   ways to get there (see transit.py)
 //   /api/arrivals/?station= next trains each way (see arrivals.py)
 
-import { bullet, el, icon, routeText } from "./components.js";
+import { bullet, el, icon, isLirr, routeText } from "./components.js";
 import { severity } from "./geo.js";
 import { locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
@@ -153,7 +153,7 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   const leaving = departText(departures, minutesToFirstRide(option));
   if (leaving) facts.push(leaving);
   facts.push(t("trip.eta", { time: etaText(option, departures) }));
-  facts.push(fareText(fare));
+  facts.push(option.lirr ? t("trip.plusLirr", { fare: fareText(fare) }) : fareText(fare));
   if (option.transfers) facts.push(tn("trip.transfers", option.transfers));
   card.append(el("p", "meta", facts.join(" · ")), legChips(option, statuses));
   const notes = advisories(optionRoutes(option), alerts);
@@ -250,7 +250,9 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare })
       mark.append(bullet(leg.route));
       body.append(boardTitle(leg, statuses));
       body.append(el("p", "meta", t("trip.toward", { place: leg.toward.join(` ${t("trip.or")} `) })));
-      body.append(el("p", "meta", rides ? t("trip.freeTransfer") : t("trip.fare", { fare: fareText(fare) })));
+      const subwayRidesBefore = option.legs.slice(0, i).some((l) => l.kind === "ride" && !isLirr(l.route));
+      body.append(el("p", "meta", isLirr(leg.route) ? t("trip.lirrTicket")
+        : subwayRidesBefore ? t("trip.freeTransfer") : t("trip.fare", { fare: fareText(fare) })));
       const box = advisoryBox(rideRoutes(leg), alerts);
       if (box) body.append(box);
       const leaving = departText(departures[i], rides ? elapsed + wait : elapsed);

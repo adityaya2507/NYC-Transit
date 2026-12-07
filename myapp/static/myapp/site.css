@@ -625,7 +625,7 @@ body[data-page="map"] .footer { display: none; }
   /* The page links become an app-style tab bar along the bottom. */
   .main-nav {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; margin: 0;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 0;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     background: var(--sign); border-top: 1px solid #23262a;
   }
@@ -799,3 +799,27 @@ body[data-page="map"] .footer { display: none; }
 .bullet.map-label { width: 20px; height: 20px; font-size: .72rem; box-shadow: 0 0 0 2px var(--surface); cursor: pointer; }
 .bullet.map-label.wide { width: auto; min-width: 20px; font-size: .55rem; padding: 0 .35em; }
 .legend i.glow { height: 5px; background: var(--ink); opacity: 1; box-shadow: 0 0 0 3px var(--c); }
+.bullet.lirr { border-radius: 6px; }
+.popup-arrivals h4 { margin: 10px 0 6px; font-size: .9rem; }
+.popup-arrivals .arrivals { grid-template-columns: 1fr; gap: 8px; }
+.popup-arrivals .arrivals-dir li { padding: 5px 8px; font-size: .85rem; }
+
+/* stops page */
+.stops-page { display: grid; gap: 20px; }
+.stops-pick { display: grid; gap: 6px; max-width: 420px; margin-top: 16px; font-weight: 700; }
+.stops-chips { margin-top: 12px; }
+.stops-result { padding: 22px; display: grid; gap: 14px; }
+.stops-result[hidden] { display: none; }
+.stops-head { display: flex; align-items: center; gap: 14px; }
+.stops-head h2 { font-size: 1.6rem; font-weight: 800; font-stretch: 85%; }
+.stops-head .meta, .stops-head .details-status { margin: 2px 0 0; }
+.line-stop-list.big { padding-left: 24px; }
+.line-stop-list.big::before { left: 7px; width: 7px; }
+.line-stop-list.big li::before { left: -22px; width: 12px; height: 12px; margin-top: -8px; }
+.line-stop-list.big .line-stop { padding: 9px 10px; font-size: 1.02rem; text-decoration: none; color: inherit; }
+.stops-page { max-width: 980px; margin: 0 auto; padding: 28px var(--gutter) 40px; }
+.stops-page h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; font-stretch: 85%; line-height: 1.05; }
+@media (max-width: 760px) {
+  .stops-chips { display: none; } /* the dropdown is enough on a phone */
+  .main-nav a { font-size: .7rem; }
+}

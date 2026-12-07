@@ -6,13 +6,13 @@
 //   /api/line/<r>/   every stop on a line, in order (when you tap a line)
 //   /api/trip/       directions between two stations (trip.js)
 
-import { LINE_COLORS, LINE_ORDER, accessibilityText, bullet, el, icon, longName, statusWord } from "./components.js";
+import { LINE_COLORS, LINE_ORDER, LIRR_LINES, accessibilityText, bullet, el, icon, isLirr, longName, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { t, tn } from "./i18n.js";
 import { getJSON, initShell, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
 import {
-  clearCommute, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
+  arrivalsBoard, clearCommute, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, planTrip, saveCommute,
 } from "./trip.js";
 
@@ -28,7 +28,7 @@ const NEAR_COUNT = 5;
 const LINE_WEIGHT = 4;
 const CASING_EXTRA = 3; // the outline around each line: map-colored, or red/amber when it has a problem
 const LABEL_MIN_ZOOM = 11; // line bullets at each end of a line from this zoom in
-const DIM_OPACITY = 0.12;
+const DIM_OPACITY = 0.18;
 const TRIP_WEIGHT = 7;
 const SMALL_ZOOM_WEIGHT = 3;
 // Lines that share tracks are drawn side by side instead of on top of each other:
@@ -66,6 +66,7 @@ let openStationId = null;
 let youAreHere = null;
 let map;
 let tiles;
+let dimRenderer; // faded lines go on their own layer, faded as a whole, so overlapping ones don't add up
 const linesLayer = L.layerGroup();
 const labelsLayer = L.layerGroup();
 const stationsLayer = L.layerGroup();
@@ -77,7 +78,12 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 
 // ---------- drawing ----------
 
+const LIRR_ORDER = Object.keys(LIRR_LINES);
+const showLirr = () => $("show-lirr").checked;
+const lineLabel = (route) => (isLirr(route) ? longName(route) : `${longName(route)}: ${statusWord(statuses[route]?.status)}`);
+
 function lineVisible(route) {
+  if (isLirr(route) && !showLirr() && focusLine !== route) return false;
   if (focusLine) return route === focusLine;
   if ($("only-problems").checked) return lineSeverity(route) !== "good";
   return true;
@@ -111,10 +117,11 @@ function drawLines() {
   const routes = [...new Set([...Object.keys(paths), ...Object.keys(shapes)])];
   const drawn = [];
   for (const route of routes) {
+    if (isLirr(route) && !showLirr() && focusLine !== route && !tripOption) continue;
     const visible = lineVisible(route) && !tripOption;
-    for (const stretch of stretchesFor(route)) {
-      drawn.push({ route, visible, points: offsetLine(stretch, (LANE[route] || 0) * laneGapPx(weight)) });
-    }
+    stretchesFor(route).forEach((stretch, i) => {
+      drawn.push({ route, visible, main: i === 0, points: offsetLine(stretch, (LANE[route] || 0) * laneGapPx(weight)) });
+    });
   }
   // Outlines first (all of them), then the colored lines on top, so a neighbour's
   // outline never covers a line. Problem lines get a red or amber outline.
@@ -126,13 +133,14 @@ function drawLines() {
     const line = L.polyline(points, {
       color: LINE_COLORS[route] || "#808183",
       weight,
-      opacity: visible ? 1 : DIM_OPACITY,
+      opacity: 1,
+      ...(visible ? {} : { renderer: dimRenderer }),
       interactive: !tripOption,
       lineCap: "round",
       lineJoin: "round",
     });
     if (!tripOption) {
-      line.bindTooltip(`${longName(route)}: ${statusWord(statuses[route]?.status)}`, { sticky: true });
+      line.bindTooltip(lineLabel(route), { sticky: true });
       line.on("click", () => setFocus(focusLine === route ? null : route));
     }
     line.addTo(linesLayer);
@@ -143,8 +151,10 @@ function drawLines() {
 /** A line bullet at each end of every line, so you can tell which line is which. */
 function drawLineLabels(drawn) {
   const placed = [];
-  for (const { route, points } of drawn) {
-    for (const end of [points[0], points[points.length - 1]]) {
+  for (const { route, points, main } of drawn) {
+    if (isLirr(route) && !main) continue; // short trips (Great Neck, say) don't get their own bullet
+    // LIRR branches all start in the city, so only their far (Long Island) end gets a bullet.
+    for (const end of isLirr(route) ? [points[points.length - 1]] : [points[0], points[points.length - 1]]) {
       const at = L.latLng(end);
       const spot = map.latLngToLayerPoint(at);
       // Don't stack bullets on top of each other where several lines end together.
@@ -174,6 +184,7 @@ function stationStyle(station) {
   const onFocus = tripOption ? tripStations().has(station.id) : !focusLine || station.lines.includes(focusLine);
   const onVisible = station.lines.some(lineVisible);
   const shown = onFocus && onVisible;
+  if (station.kind === "lirr" && !showLirr() && !shown) return { radius: 0, opacity: 0, fillOpacity: 0 };
   const stroke = kind === "bad" ? cssVar("--bad") : kind === "planned" ? cssVar("--planned-mark") : stepFree ? cssVar("--accent") : cssVar("--ink");
   return {
     radius: stationRadius() + (kind === "good" ? 0 : 1),
@@ -204,13 +215,51 @@ function drawStations() {
 function redraw() {
   drawLines();
   drawStations();
-  if (openStationId) markers.get(openStationId)?.setPopupContent(popupFor(byId.get(openStationId)));
+  if (openStationId && byId.get(openStationId)?.kind !== "lirr") markers.get(openStationId)?.setPopupContent(popupFor(byId.get(openStationId)));
   drawTrip();
 }
 
 // ---------- station popup ----------
 
+function directionButtons(station) {
+  const directions = el("div", "popup-actions");
+  for (const [key, set] of [["trip.fromHere", setTripFrom], ["trip.toHere", setTripTo]]) {
+    const button = el("button", "btn small", t(key));
+    button.type = "button";
+    button.addEventListener("click", () => { map.closePopup(); set({ id: station.id, name: station.name }); setPanel(true); });
+    directions.append(button);
+  }
+  return directions;
+}
+
+function lirrPopup(station) {
+  const box = el("div", "popup");
+  box.append(el("h3", null, station.name), el("p", "meta", t("lirr.station")));
+  const lines = el("div", "popup-lines");
+  station.lines.forEach((route) => {
+    const row = el("div", "popup-line");
+    row.append(bullet(route), el("span", "good", LIRR_LINES[route]?.[0] || route));
+    lines.append(row);
+  });
+  box.append(lines);
+  if (station.subway?.length) {
+    const change = el("p", "meta");
+    change.append(document.createTextNode(`${t("lirr.subway")} `));
+    station.subway.forEach((r) => change.append(bullet(r, "small")));
+    box.append(change);
+  }
+  box.append(el("p", "meta", accessibilityText(station.accessibility)));
+  const live = el("div", "popup-arrivals");
+  live.append(el("p", "meta", t("map.loading")));
+  box.append(live, directionButtons(station));
+  getArrivals(station.id)
+    .then((data) => live.replaceChildren(el("h4", null, t("arrivals.title")), arrivalsBoard(data, statuses)))
+    .catch(() => live.replaceChildren(el("p", "empty", t("arrivals.unavailable"))));
+  return box;
+}
+
 function popupFor(station) {
+  if (station.kind === "lirr") return lirrPopup(station);
   const box = el("div", "popup");
   box.append(el("h3", null, station.name), el("p", "meta", station.borough));
   const lines = el("div", "popup-lines");
@@ -225,14 +274,7 @@ function popupFor(station) {
   const link = el("a", "btn primary");
   link.href = `/station/${encodeURIComponent(station.id)}/`;
   link.append(document.createTextNode(t("map.openStation")), icon("chevron-right"));
-  const directions = el("div", "popup-actions");
-  for (const [key, set] of [["trip.fromHere", setTripFrom], ["trip.toHere", setTripTo]]) {
-    const button = el("button", "btn small", t(key));
-    button.type = "button";
-    button.addEventListener("click", () => { map.closePopup(); set({ id: station.id, name: station.name }); setPanel(true); });
-    directions.append(button);
-  }
-  box.append(link, directions);
+  box.append(link, directionButtons(station));
   return box;
 }
 
@@ -266,13 +308,13 @@ function renderResults() {
 }
 
 function renderChips() {
-  const routes = LINE_ORDER.filter((r) => paths[r]);
+  const routes = [...LINE_ORDER.filter((r) => paths[r] || shapes[r]), ...LIRR_ORDER.filter((r) => shapes[r])];
   $("line-chips").replaceChildren(...routes.map((route) => {
     const chip = el("button", `line-chip ${lineSeverity(route)}`);
     chip.type = "button";
     chip.setAttribute("aria-pressed", String(focusLine === route));
-    chip.setAttribute("aria-label", `${longName(route)}: ${statusWord(statuses[route]?.status)}`);
-    chip.title = `${longName(route)}: ${statusWord(statuses[route]?.status)}`;
+    chip.setAttribute("aria-label", lineLabel(route));
+    chip.title = lineLabel(route);
     chip.append(bullet(route));
     chip.addEventListener("click", () => setFocus(focusLine === route ? null : route));
     return chip;
@@ -348,11 +390,7 @@ function renderLinePicker() {
   const select = $("line-pick");
   const all = el("option", null, t("map.allLines"));
   all.value = "";
-  select.replaceChildren(all, ...LINE_ORDER.filter((r) => shapes[r] || paths[r]).map((route) => {
-    const option = el("option", null, longName(route));
-    option.value = route;
-    return option;
-  }));
+  select.replaceChildren(all, ...lineOptionGroups());
   select.value = focusLine || "";
 }
 
@@ -472,7 +510,7 @@ function renderTripOptions() {
   const fastest = Math.min(...tripResult.options.map((o) => o.minutes));
   box.replaceChildren(...tripResult.options.map((option) => optionCard(option, {
     statuses, alerts, departures: option.departures, fare: tripResult.fare,
-    best: tripResult.options.length > 1 && option.minutes === fastest,
+    best: tripResult.options.length > 1 && option === tripResult.options[0] && option.minutes === fastest,
     onOpen: () => openTripDetail(option),
   })));
 }
@@ -522,16 +560,30 @@ function toggleCommute() {
   renderTripDetail();
 }
 
+/** <optgroup>s for a line dropdown: subway lines, then LIRR branches. */
+function lineOptionGroups() {
+  const group = (label, routes) => {
+    const node = el("optgroup");
+    node.label = label;
+    node.append(...routes.map((route) => {
+      const option = el("option", null, longName(route));
+      option.value = route;
+      return option;
+    }));
+    return node;
+  };
+  return [
+    group(t("lirr.subwayGroup"), LINE_ORDER.filter((r) => shapes[r] || paths[r])),
+    group("LIRR", LIRR_ORDER.filter((r) => shapes[r])),
+  ];
+}
+
 function renderPreferOptions() {
   const select = $("trip-prefer");
   const chosen = select.value;
   const any = el("option", null, t("trip.anyLine"));
   any.value = "";
-  select.replaceChildren(any, ...LINE_ORDER.filter((r) => shapes[r] || paths[r]).map((route) => {
-    const option = el("option", null, longName(route));
-    option.value = route;
-    return option;
-  }));
+  select.replaceChildren(any, ...lineOptionGroups());
   select.value = chosen;
 }
 
@@ -544,7 +596,8 @@ function panelPadding() {
 }
 
 function fitAll() {
-  map.fitBounds(stations.map((s) => [s.lat, s.lon]), { ...panelPadding(), animate: false });
+  // The city's subway, not all of Long Island.
+  map.fitBounds(stations.filter((s) => s.kind !== "lirr").map((s) => [s.lat, s.lon]), { ...panelPadding(), animate: false });
 }
 
 function setPanel(open) {
@@ -613,6 +666,9 @@ async function start() {
   map = L.map("map", { zoomControl: false, preferCanvas: true, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM })
     .setView(NYC_CENTER, START_ZOOM);
   L.control.zoom({ position: "topright" }).addTo(map);
+  map.createPane("dimmed").style.opacity = String(DIM_OPACITY);
+  map.getPane("dimmed").style.zIndex = "390"; // under the normal lines (400)
+  dimRenderer = L.canvas({ pane: "dimmed" });
   setTiles();
   darkQuery.addEventListener?.("change", redraw);
   linesLayer.addTo(map);
@@ -635,6 +691,7 @@ async function start() {
   fitAll();
   const params = new URLSearchParams(window.location.search);
   if (paths[params.get("line")] || shapes[params.get("line")]) focusLine = params.get("line");
+  if (focusLine && isLirr(focusLine)) $("show-lirr").checked = true;
   renderPreferOptions();
   renderLinePicker();
   await loadStatus();
@@ -656,6 +713,7 @@ async function start() {
 $("map-query").addEventListener("input", renderResults);
 $("only-problems").addEventListener("change", () => { if (focusLine) setFocus(null); else redraw(); });
 $("step-free").addEventListener("change", drawStations);
+$("show-lirr").addEventListener("change", () => { if (focusLine && isLirr(focusLine)) setFocus(null); else redraw(); });
 $("near-me").addEventListener("click", nearMe);
 $("panel-toggle").addEventListener("click", () => setPanel($("map-panel").classList.contains("collapsed")));
 $("trip-from").addEventListener("input", () => renderTripSearch("from"));
