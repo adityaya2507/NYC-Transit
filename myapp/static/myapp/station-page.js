@@ -1,0 +1,227 @@
+// One station's page: its lines and how they're running, its elevators and escalators,
+// alerts for its lines, and the closest other stations with walking times.
+
+import { signIn } from "./auth.js";
+import { accessibilityText, alertPreview, bullet, el, equipmentReport, icon, longName, routeText, saveControl, statusWord } from "./components.js";
+import { isStationSaved, loadFavorites, onFavoritesChange, stationPending, toggleStation } from "./favorites.js";
+import { nearest, severity, walkMinutes } from "./geo.js";
+import { getLang, locale, t } from "./i18n.js";
+import { getJSON, initShell, toast, when as formatWhen } from "./shell.js";
+import { stationAlerts, stationOutages } from "./stations.js";
+
+const L = window.L;
+const REFRESH_MS = 60 * 1000;
+const NEARBY_COUNT = 5;
+const MINI_MAP_ZOOM = 15;
+const STEP_FREE_RANK = { "ADA accessible": 0, "Partially ADA accessible": 1 };
+const TILE_URL = "https://{s}.basemaps.cartocdn.com/{theme}/{z}/{x}/{y}{r}.png";
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const DIRECTIONS_URL = "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=";
+
+const $ = (id) => document.getElementById(id);
+const station = JSON.parse($("station-data").textContent);
+const when = (iso) => formatWhen(iso, locale());
+
+let statuses = {};
+let alerts = null;
+let alertsFailed = false;
+let outages = [];
+let equipmentWarning = "";
+let allStations = [];
+let authOn = false;
+let user = null;
+let saveAfterSignIn = false;
+
+// ---------- sign + actions ----------
+
+function renderSign() {
+  $("sign-lines").replaceChildren(...station.lines.map((r) => bullet(r)));
+}
+
+function linkButton(href, iconName, text, external = false) {
+  const link = el("a", "btn");
+  link.href = href;
+  if (external) { link.target = "_blank"; link.rel = "noopener"; }
+  link.append(icon(iconName), document.createTextNode(text));
+  return link;
+}
+
+function onSave() {
+  if (!user) {
+    saveAfterSignIn = true;
+    signIn().then((ok) => { if (!ok) saveAfterSignIn = false; }).catch((err) => { saveAfterSignIn = false; toast(err.message); });
+    return;
+  }
+  toggleStation(station.id).catch((err) => toast(t("toast.stationSaveFailed", { error: err.message })));
+}
+
+function renderActions() {
+  const actions = [];
+  if (authOn) {
+    actions.push(saveControl({ saved: isStationSaved(station.id), pending: stationPending(station.id), label: "station", key: "save-station", onClick: onSave }));
+  }
+  actions.push(
+    linkButton(`/map/?station=${encodeURIComponent(station.id)}`, "map", t("stationPage.onMap")),
+    linkButton(`${DIRECTIONS_URL}${station.lat},${station.lon}`, "map-pin", t("stationPage.directions"), true),
+  );
+  $("station-actions").replaceChildren(...actions);
+}
+
+// ---------- service ----------
+
+function renderLines() {
+  $("line-status").replaceChildren(...station.lines.map((route) => {
+    const status = statuses[route]?.status;
+    const li = el("li");
+    const link = el("a", `line-status ${severity(status)}`);
+    link.href = `/lines/?route=${encodeURIComponent(route)}`;
+    const text = el("span");
+    text.append(el("strong", null, longName(route)), el("span", "status-word", statusWord(status)));
+    link.append(bullet(route, "big"), text, icon("chevron-right"));
+    link.setAttribute("aria-label", t("line.showDetails", { name: longName(route), status: statusWord(status) }));
+    li.append(link);
+    return li;
+  }));
+}
+
+function alertItem(alert) {
+  const item = el("article", `alert ${severity(alert.type || "Delays")}`);
+  const heading = el("h4");
+  heading.append(icon("triangle-alert"), document.createTextNode(!alert.type ? t("alert.fallbackType") : getLang() === "en" ? alert.type : statusWord(alert.type)));
+  const header = el("p", "alert-header");
+  header.append(routeText(alert.header));
+  item.append(heading, header);
+  const start = when(alert.start);
+  const end = when(alert.end);
+  if (start || end) item.append(el("p", "meta", t("alert.window", { start: start || t("alert.now"), end: end || t("alert.furtherNotice") })));
+  if (alert.description) {
+    const more = el("details");
+    const description = el("p", "alert-more");
+    description.append(routeText(alert.description));
+    more.append(el("summary", null, t("alert.moreDetails")), description);
+    item.append(more);
+  }
+  return item;
+}
+
+function renderAlerts() {
+  if (!alerts) {
+    $("station-alerts").replaceChildren(el("p", "empty", alertsFailed ? t("alertsUnavailable") : t("loadingAlerts")));
+    return;
+  }
+  const columns = el("div", "alert-columns");
+  columns.append(
+    alertPreview(t("happeningNow"), alerts.filter((a) => a.active), "station-now", alertItem, t("noCurrentAlerts")),
+    alertPreview(t("comingUp"), alerts.filter((a) => !a.active), "station-upcoming", alertItem, t("noUpcomingAlerts")),
+  );
+  $("station-alerts").replaceChildren(columns);
+}
+
+// ---------- accessibility ----------
+
+function renderAccess() {
+  const card = $("access");
+  const heading = el("h2", "section-title");
+  heading.append(document.createTextNode(t("access.title")));
+  card.replaceChildren(heading, el("p", null, accessibilityText(station.accessibility)));
+  if (station.accessibility_notes) card.append(el("p", "meta", station.accessibility_notes));
+  if (equipmentWarning) card.append(el("p", "data-warning", equipmentWarning));
+  const reports = stationOutages(outages, station);
+  for (const [upcoming, title] of [[false, t("access.current")], [true, t("access.scheduled")]]) {
+    const items = reports.filter((o) => Boolean(o.upcoming) === upcoming);
+    card.append(el("h3", null, title), ...(items.length ? items.map((o) => equipmentReport(o, when)) : [el("p", "empty", t("access.none"))]));
+  }
+  card.append(el("p", "meta", t("access.disclaimer")));
+}
+
+// ---------- nearby ----------
+
+function renderNearby() {
+  if (!allStations.length) return;
+  const close = nearest(allStations, station, NEARBY_COUNT, station.id);
+  // Riders who need step-free access care most about the closest accessible alternative.
+  const stepFree = station.accessibility in STEP_FREE_RANK ? null
+    : allStations.filter((s) => s.accessibility === "ADA accessible" && s.id !== station.id)
+      .map((s) => nearest([s], station, 1)[0]).sort((a, b) => a.km - b.km)[0];
+  $("nearby").replaceChildren(...close.map(({ station: s, km }) => nearbyLink(s, km)));
+  if (stepFree) {
+    $("nearby").append(el("p", "meta", t("stationPage.closestStepFree")), nearbyLink(stepFree.station, stepFree.km));
+  }
+  drawMiniMap(close.map((c) => c.station));
+}
+
+function nearbyLink(s, km) {
+  const link = el("a", "station-result");
+  link.href = `/station/${encodeURIComponent(s.id)}/`;
+  link.append(el("strong", null, s.name), el("span", "distance", t("map.walk", { min: walkMinutes(km) })));
+  const lines = el("span", "station-lines");
+  s.lines.forEach((r) => lines.append(bullet(r)));
+  link.append(lines);
+  return link;
+}
+
+let miniMap = null;
+function drawMiniMap(neighbours) {
+  if (!L || miniMap || !Number.isFinite(station.lat)) return;
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  miniMap = L.map("mini-map", { scrollWheelZoom: false, zoomControl: true }).setView([station.lat, station.lon], MINI_MAP_ZOOM);
+  L.tileLayer(TILE_URL.replace("{theme}", dark ? "dark_all" : "light_all"), { attribution: ATTRIBUTION, subdomains: "abcd", maxZoom: 18 }).addTo(miniMap);
+  const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+  const surface = getComputedStyle(document.documentElement).getPropertyValue("--surface").trim();
+  neighbours.forEach((s) => {
+    L.circleMarker([s.lat, s.lon], { radius: 6, color: ink, weight: 2, fillColor: surface, fillOpacity: 1 })
+      .bindTooltip(s.name).on("click", () => { window.location.href = `/station/${encodeURIComponent(s.id)}/`; })
+      .addTo(miniMap);
+  });
+  L.circleMarker([station.lat, station.lon], { radius: 10, color: "#fff", weight: 3, fillColor: "#0039A6", fillOpacity: 1 })
+    .bindTooltip(station.name, { permanent: true, direction: "top", offset: [0, -10] }).addTo(miniMap);
+}
+
+// ---------- loading ----------
+
+function renderAll() {
+  renderSign();
+  renderActions();
+  renderLines();
+  renderAlerts();
+  renderAccess();
+  renderNearby();
+}
+
+async function load() {
+  try {
+    const status = await getJSON("/api/status/");
+    statuses = status.routes || {};
+    $("warning").hidden = !status.warning;
+    $("warning").textContent = status.warning || "";
+  } catch (err) {
+    $("warning").hidden = false;
+    $("warning").textContent = t("warn.statusFailed", { error: err.message });
+  }
+  const [alertData, elevators] = await Promise.all([
+    getJSON("/api/alerts/").catch(() => null),
+    getJSON("/api/elevators/").catch(() => ({ outages, warning: t("warn.elevatorsUnavailable") })),
+  ]);
+  alertsFailed = !alertData;
+  if (alertData) alerts = stationAlerts(alertData.alerts, station);
+  outages = elevators.outages || [];
+  equipmentWarning = elevators.warning || "";
+  renderAll();
+}
+
+initShell({
+  onLanguage: () => { document.title = `${station.name} · NYC Transit Hub`; renderAll(); },
+  onUser: async (newUser) => {
+    authOn = true;
+    user = newUser;
+    try { await loadFavorites(Boolean(user)); } catch (err) { toast(t("toast.loadSavedFailed", { error: err.message })); }
+    if (user && saveAfterSignIn && !isStationSaved(station.id)) onSave();
+    saveAfterSignIn = false;
+    renderActions();
+  },
+});
+onFavoritesChange(renderActions);
+renderAll();
+load();
+setInterval(load, REFRESH_MS);
+getJSON("/api/map/").then((data) => { allStations = data.stations; renderNearby(); }).catch(() => {});

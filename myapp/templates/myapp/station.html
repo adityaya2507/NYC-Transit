@@ -1,0 +1,50 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <link rel="stylesheet" href="{% static 'myapp/vendor/leaflet/leaflet.css' %}">
+  {% include "myapp/_head.html" %}
+  <title>{{ station.name }} · NYC Transit Hub</title>
+</head>
+<body data-page="station" data-station-id="{{ station.id }}">
+  {% include "myapp/_header.html" %}
+
+  <main id="main">
+    <section class="station-sign" aria-labelledby="station-name">
+      <div class="station-sign-inner">
+        <a class="back" href="/stations/"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-left.svg' %}')" aria-hidden="true"></span><span data-i18n="stationPage.back">All stations</span></a>
+        <h1 id="station-name">{{ station.name }}</h1>
+        <div id="sign-lines" class="station-lines">{{ station.lines|join:" " }}</div>
+        <p class="meta">{{ station.borough }}</p>
+        <div id="station-actions" class="detail-actions"></div>
+      </div>
+    </section>
+
+    <div class="station-layout">
+      <div class="station-col">
+        <section class="card panel" aria-labelledby="service-title">
+          <h2 id="service-title" class="section-title" data-i18n="stationPage.service">Service right now</h2>
+          <ul id="line-status" class="line-status-list"><li class="meta" data-i18n="loadingAlerts">Loading…</li></ul>
+        </section>
+        <section class="card panel" aria-labelledby="alerts-title">
+          <h2 id="alerts-title" class="section-title" data-i18n="station.alertsTitle">Alerts affecting this station’s lines</h2>
+          <p class="meta" data-i18n="station.alertsNote">These are line-wide alerts and may not affect this specific station.</p>
+          <div id="station-alerts" aria-live="polite"><p class="empty" data-i18n="loadingAlerts">Loading alerts…</p></div>
+        </section>
+      </div>
+      <div class="station-col">
+        <section id="access" class="card panel" aria-live="polite"></section>
+        <section class="card panel" aria-labelledby="nearby-title">
+          <h2 id="nearby-title" class="section-title" data-i18n="stationPage.nearby">Nearby stations</h2>
+          <div id="mini-map" class="mini-map" role="region" aria-label="Map of the area" data-i18n-aria="stationPage.mapLabel"></div>
+          <div id="nearby" class="nearby"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  {{ station|json_script:"station-data" }}
+  <script src="{% static 'myapp/vendor/leaflet/leaflet.js' %}"></script>
+  <script type="module" src="{% static 'myapp/station-page.js' %}"></script>
+</body>
+</html>

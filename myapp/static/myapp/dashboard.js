@@ -10,6 +10,7 @@ import { searchStations, stationAlerts, stationOutages } from "./stations.js";
 import { signIn, signOut, startAuth } from "./auth.js";
 import { applyStaticText, getLang, locale, setLang, t, tn, tStatus } from "./i18n.js";
 import { favoriteRoutes, isFavorite, isPending, loadFavorites, onFavoritesChange, toggleFavorite } from "./favorites.js";
+import { disablePush, enablePush, pushSupport, registerServiceWorker, updatePushLanguage } from "./push.js";
 
 const page = document.body.dataset.page || "lines";
 const STATUS_URL = "/api/status/";
@@ -26,11 +27,17 @@ const MAX_HEADLINE_BULLETS = 6; // more than this and the headline just gives a 
 const INFO_ONLY_TYPES = ["Station Notice"];
 // All three shuttles use the same grey "S" bullet, so their tiles get a short name underneath.
 const SHUTTLES = ["GS", "FS", "H"];
+// The board is grouped by trunk line, like the MTA's own status boards. Anything else
+// (6X, 7X...) joins the group of its base line.
+const TRUNKS = [
+  ["1", "2", "3"], ["4", "5", "6"], ["7"], ["A", "C", "E"], ["B", "D", "F", "M"], ["G"],
+  ["J", "Z"], ["L"], ["N", "Q", "R", "W"], ["GS", "FS", "H"], ["SI"],
+];
 
 const $ = (id) => document.getElementById(id);
 const els = {
   headline: $("headline"), updated: $("updated"), refresh: $("refresh"), warning: $("warning"),
-  mine: $("mine"), mineList: $("mine-list"), notify: $("notify"),
+  mine: $("mine"), mineList: $("mine-list"), notify: $("notify"), summary: $("summary"),
   problems: $("problems"), problemList: $("problem-list"),
   tiles: $("tiles"), issuesOnly: $("issues-only"), details: $("details"), toast: $("toast"),
   account: $("account"), signInBtn: $("sign-in"), me: $("me"), meName: $("me-name"),
@@ -145,6 +152,25 @@ function renderHeadline() {
   els.headline.replaceChildren(...parts);
 }
 
+// ---------- summary chips: the counts at a glance ----------
+
+function renderSummary() {
+  if (!els.summary) return;
+  const routes = Object.keys(statuses);
+  els.summary.hidden = page === "stations" || !routes.length;
+  if (els.summary.hidden) return;
+  const count = (kind) => routes.filter((r) => severity(statuses[r].status) === kind).length;
+  const elevators = outages.filter((o) => !o.upcoming && o.type === "Elevator").length;
+  const chips = [];
+  const bad = count("bad");
+  const planned = count("planned");
+  if (bad) chips.push(el("span", "chip bad", tn("summary.problems", bad)));
+  if (planned) chips.push(el("span", "chip planned", tn("summary.planned", planned)));
+  chips.push(el("span", "chip good", tn("summary.good", routes.length - bad - planned)));
+  if (elevators) chips.push(el("span", "chip access", tn("elevatorsOut", elevators)));
+  els.summary.replaceChildren(...chips);
+}
+
 // ---------- your saved lines ----------
 
 function lineRow(route) {
@@ -172,7 +198,7 @@ function renderMine() {
       ? routes.map(lineRow)
       : [el("p", "empty", t("mineEmpty"))]),
   );
-  els.notify.textContent = notifyOn() ? t("alertsOn") : t("getAlerts");
+  els.notify.replaceChildren(icon(notifyOn() ? "bell" : "bell-off"), document.createTextNode(notifyOn() ? t("alertsOn") : t("getAlerts")));
   els.notify.setAttribute("aria-pressed", String(notifyOn()));
 }
 
@@ -191,7 +217,9 @@ function renderProblems() {
       const lines = el("span", "problem-lines");
       alert.routes.forEach((r) => lines.append(bullet(r)));
       const text = el("span", "problem-text");
-      text.append(el("strong", null, alert.types.map(statusWord).join(" · ")), el("span", null, alert.header));
+      const header = el("span");
+      header.append(routeText(alert.header));
+      text.append(el("strong", null, alert.types.map(statusWord).join(" · ")), header);
       btn.append(lines, text);
       btn.addEventListener("click", () => selectLine(alert.routes[0]));
       li.append(btn);
@@ -210,20 +238,32 @@ function renderTiles() {
     els.tiles.replaceChildren(el("p", "empty", t("allGood")));
     return;
   }
+  const tile = (route) => {
+    const info = statusOf(route);
+    const node = el("button", `tile ${severity(info.status)}`);
+    node.type = "button";
+    node.dataset.key = `tile-${route}`;
+    if (selected && selected.route === route) node.classList.add("selected");
+    node.append(bullet(route, "big"));
+    if (SHUTTLES.includes(route)) node.append(el("span", "tile-sub", t(`tile.${route}`)));
+    node.append(el("span", "tile-status", statusWord(info.status)));
+    if (isFavorite(route)) { const saved = el("span", "tile-saved"); saved.append(icon("star")); node.append(saved); }
+    node.setAttribute("aria-label", `${longName(route)}: ${statusWord(info.status)}${isFavorite(route) ? t("line.saved") : ""}`);
+    node.addEventListener("click", () => selectLine(route));
+    return node;
+  };
+  const groups = TRUNKS.map((trunk) => routes.filter((r) => trunk.includes(r) || trunk.includes(r.replace(/X$/, ""))));
+  const grouped = new Set(groups.flat());
+  const others = routes.filter((r) => !grouped.has(r));
+  if (others.length) groups.push(others);
   els.tiles.replaceChildren(
-    ...routes.map((route) => {
-      const info = statusOf(route);
-      const tile = el("button", `tile ${severity(info.status)}`);
-      tile.type = "button";
-      tile.dataset.key = `tile-${route}`;
-      if (selected && selected.route === route) tile.classList.add("selected");
-      tile.append(bullet(route, "big"));
-      if (SHUTTLES.includes(route)) tile.append(el("span", "tile-sub", t(`tile.${route}`)));
-      tile.append(el("span", "tile-status", statusWord(info.status)));
-      if (isFavorite(route)) { const saved = el("span", "tile-saved"); saved.append(icon("star")); tile.append(saved); }
-      tile.setAttribute("aria-label", `${longName(route)}: ${statusWord(info.status)}${isFavorite(route) ? t("line.saved") : ""}`);
-      tile.addEventListener("click", () => selectLine(route));
-      return tile;
+    ...groups.filter((g) => g.length).map((g) => {
+      const trunk = el("div", "trunk");
+      trunk.style.setProperty("--trunk", LINE_COLORS[g[0].replace(/X$/, "")] || "#808183");
+      trunk.setAttribute("role", "group");
+      trunk.setAttribute("aria-label", g.map(shortName).join(" "));
+      trunk.append(...g.map(tile));
+      return trunk;
     }),
   );
 }
@@ -251,6 +291,13 @@ function outageItem(o) { return equipmentReport(o, when); }
 function saveButton(route) {
   return saveControl({saved:isFavorite(route), pending:isPending(route), label:"line", key:`save-${route}`, onClick:() => onSave(route)});
 }
+function linkButton(href, iconName, text, key) {
+  const link = el("a", "btn");
+  link.href = href;
+  link.dataset.key = key;
+  link.append(icon(iconName), document.createTextNode(text));
+  return link;
+}
 function scrollToDetails() {
   if (window.matchMedia("(max-width: 1023px)").matches) els.details.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"start"});
 }
@@ -277,7 +324,10 @@ function renderDetails() {
   const info = statusOf(route);
   const head = el("section", "line-summary");
   head.append(bullet(route,"huge"), el("h2",null,longName(route)), el("p",`details-status ${severity(info.status)}`,statusWord(info.status)));
-  if (authOn) head.append(saveButton(route));
+  const actions = el("div","detail-actions");
+  if (authOn) actions.append(saveButton(route));
+  actions.append(linkButton(`/map/?line=${encodeURIComponent(route.replace(/X$/, ""))}`, "map", t("details.onMap"), `map-${route}`));
+  head.append(actions);
   const body = [];
   const overview = el("div","detail-overview"); overview.append(head,accessibilityCard(null,route)); body.push(overview);
   if (warning) body.push(el("p","data-warning",warning));
@@ -340,15 +390,39 @@ function setNotify(on) {
 }
 
 async function onNotifyClick() {
-  if (notifyOn()) return setNotify(false);
-  if ("Notification" in window && Notification.permission !== "granted") {
-    const answer = await Notification.requestPermission();
-    if (answer !== "granted") {
-      toast(t("toast.notifyBlocked"));
+  els.notify.disabled = true;
+  try {
+    if (notifyOn()) {
+      await disablePush().catch(() => {});
+      setNotify(false);
+      toast(t("toast.notifyOff"));
+      return;
     }
+    // Best: real push alerts that arrive even when this tab is closed.
+    const support = await pushSupport();
+    if (support === "ok") {
+      try {
+        await enablePush(getLang());
+        setNotify(true);
+        toast(t("toast.pushOn"));
+        return;
+      } catch (err) {
+        if (err.name === "NotAllowedError") { toast(t("toast.notifyBlocked")); return; }
+        toast(t("toast.pushFailed", { error: err.message }));
+      }
+    } else if (support === "ios-install") {
+      toast(t("toast.iosInstall"));
+    }
+    // Fallback: alerts while this page is open.
+    if ("Notification" in window && Notification.permission !== "granted") {
+      const answer = await Notification.requestPermission();
+      if (answer !== "granted") toast(t("toast.notifyBlocked"));
+    }
+    setNotify(true);
+    if (support !== "ios-install") toast(t("toast.notifyOn"));
+  } finally {
+    els.notify.disabled = false;
   }
-  setNotify(true);
-  toast(t("toast.notifyOn"));
 }
 
 function announceChanges() {
@@ -369,6 +443,7 @@ function announceChanges() {
 function renderAll() {
   keepFocus(() => {
     renderHeadline();
+    renderSummary();
     renderMine();
     renderSavedStations();
     renderProblems();
@@ -463,6 +538,7 @@ function applyLanguage() {
   renderUpdated();
   if (catalogReady) { fillLineFilter(); renderStationSearch(); }
   renderAll();
+  if (notifyOn()) updatePushLanguage(getLang());
 }
 
 // ---------- start ----------
@@ -483,6 +559,7 @@ if (getLang() !== "en") applyLanguage();
 
 loadEverything();
 setInterval(loadEverything, REFRESH_MS);
+registerServiceWorker();
 startAuth(onUserChange); // sign-in is optional: everything above works without it
 
 // ---------- station browsing ----------
@@ -548,7 +625,10 @@ function stationOverview(station) {
   const lines = el("div", "station-lines");
   station.lines.forEach((r) => { const link = el("a", "text-btn line-link"); link.href=`/lines/?route=${encodeURIComponent(r)}`; link.dataset.key=`station-line-${r}`; link.append(bullet(r)); link.setAttribute("aria-label",t("station.viewLine",{name:longName(r)})); lines.append(link); });
   head.append(lines);
-  if (authOn) head.append(saveControl({saved:isStationSaved(station.id),pending:stationPending(station.id),label:"station",key:`save-station-${station.id}`,onClick:()=>onSaveStation(station)}));
+  const actions = el("div","detail-actions");
+  if (authOn) actions.append(saveControl({saved:isStationSaved(station.id),pending:stationPending(station.id),label:"station",key:`save-station-${station.id}`,onClick:()=>onSaveStation(station)}));
+  actions.append(linkButton(`/station/${encodeURIComponent(station.id)}/`, "chevron-right", t("details.stationPage"), `station-page-${station.id}`));
+  head.append(actions);
   return head;
 }
 function renderStationDetails() {

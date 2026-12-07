@@ -4,7 +4,10 @@ import {readFile} from 'node:fs/promises';
 import {parseHTML} from 'linkedom';
 
 test('station and line pages preserve disclosures, equipment details and error summaries', async () => {
-  const html=await readFile(new URL('../../templates/myapp/dashboard.html',import.meta.url),'utf8');
+  // The page is assembled from partials; inline them the way Django's {% include %} does.
+  const template=(name)=>readFile(new URL(`../../templates/${name}`,import.meta.url),'utf8');
+  let html=await template('myapp/dashboard.html');
+  for (const [tag,name] of [...html.matchAll(/\{% include "([^"]+)" %\}/g)]) html=html.replace(tag,await template(name));
   const {window,document}=parseHTML(html);
   Object.assign(globalThis,{window,document,localStorage:{getItem:()=>null,setItem:()=>{}}});
   globalThis.Option=function(text,value) {const option=document.createElement("option");option.textContent=text;option.value=value;return option;};

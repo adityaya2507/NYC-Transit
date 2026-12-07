@@ -16,7 +16,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "1 Av"
-      ]
+      ],
+      "lat": 40.731,
+      "lon": -73.9816
     },
     {
       "id": "156",
@@ -33,7 +35,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "103 St"
-      ]
+      ],
+      "lat": 40.7961,
+      "lon": -73.9615
     },
     {
       "id": "309",
@@ -49,7 +53,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "103 St"
-      ]
+      ],
+      "lat": 40.7994,
+      "lon": -73.9684
     },
     {
       "id": "395",
@@ -65,7 +71,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "103 St"
-      ]
+      ],
+      "lat": 40.7906,
+      "lon": -73.9475
     },
     {
       "id": "450",
@@ -81,7 +89,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "103 St-Corona Plaza"
-      ]
+      ],
+      "lat": 40.7499,
+      "lon": -73.8627
     },
     {
       "id": "193",
@@ -97,7 +107,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "104 St"
-      ]
+      ],
+      "lat": 40.6817,
+      "lon": -73.8377
     },
     {
       "id": "82",
@@ -114,7 +126,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "104 St"
-      ]
+      ],
+      "lat": 40.6952,
+      "lon": -73.8443
     },
     {
       "id": "394",
@@ -130,7 +144,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "110 St"
-      ]
+      ],
+      "lat": 40.795,
+      "lon": -73.9442
     },
     {
       "id": "441",
@@ -147,7 +163,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "110 St-Malcolm X Plaza"
-      ]
+      ],
+      "lat": 40.7991,
+      "lon": -73.9518
     },
     {
       "id": "194",
@@ -163,7 +181,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "111 St"
-      ]
+      ],
+      "lat": 40.6843,
+      "lon": -73.8322
     },
     {
       "id": "449",
@@ -179,7 +199,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "111 St"
-      ]
+      ],
+      "lat": 40.7517,
+      "lon": -73.8553
     },
     {
       "id": "81",
@@ -195,7 +217,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "111 St"
-      ]
+      ],
+      "lat": 40.6974,
+      "lon": -73.8363
     },
     {
       "id": "154",
@@ -212,7 +236,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "116 St"
-      ]
+      ],
+      "lat": 40.8051,
+      "lon": -73.9549
     },
     {
       "id": "393",
@@ -228,7 +254,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "116 St"
-      ]
+      ],
+      "lat": 40.7986,
+      "lon": -73.9416
     },
     {
       "id": "440",
@@ -245,7 +273,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "116 St"
-      ]
+      ],
+      "lat": 40.8021,
+      "lon": -73.9496
     },
     {
       "id": "307",
@@ -261,7 +291,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "116 St-Columbia University"
-      ]
+      ],
+      "lat": 40.8077,
+      "lon": -73.9641
     },
     {
       "id": "80",
@@ -278,7 +310,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "121 St"
-      ]
+      ],
+      "lat": 40.7005,
+      "lon": -73.8283
     },
     {
       "id": "153",
@@ -297,7 +331,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "125 St"
-      ]
+      ],
+      "lat": 40.8111,
+      "lon": -73.9523
     },
     {
       "id": "306",
@@ -313,7 +349,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "125 St"
-      ]
+      ],
+      "lat": 40.8156,
+      "lon": -73.9584
     },
     {
       "id": "392",
@@ -331,7 +369,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "125 St"
-      ]
+      ],
+      "lat": 40.8041,
+      "lon": -73.9376
     },
     {
       "id": "439",
@@ -348,7 +388,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "125 St"
-      ]
+      ],
+      "lat": 40.8078,
+      "lon": -73.9455
     },
     {
       "id": "152",
@@ -365,7 +407,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "135 St"
-      ]
+      ],
+      "lat": 40.8179,
+      "lon": -73.9476
     },
     {
       "id": "438",
@@ -382,7 +426,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "135 St"
-      ]
+      ],
+      "lat": 40.8142,
+      "lon": -73.9408
     },
     {
       "id": "305",
@@ -398,7 +444,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "137 St-City College"
-      ]
+      ],
+      "lat": 40.822,
+      "lon": -73.9537
     },
     {
       "id": "391",
@@ -415,7 +463,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "138 St-Grand Concourse"
-      ]
+      ],
+      "lat": 40.8132,
+      "lon": -73.9298
     },
     {
       "id": "166",
@@ -433,7 +483,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "14 St"
-      ]
+      ],
+      "lat": 40.7409,
+      "lon": -74.0017
     },
     {
       "id": "229",
@@ -450,7 +502,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "14 St"
-      ]
+      ],
+      "lat": 40.7382,
+      "lon": -73.9962
     },
     {
       "id": "322",
@@ -468,7 +522,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "14 St"
-      ]
+      ],
+      "lat": 40.7378,
+      "lon": -74.0002
     },
     {
       "id": "117",
@@ -484,7 +540,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "14 St-Union Sq"
-      ]
+      ],
+      "lat": 40.7348,
+      "lon": -73.9907
     },
     {
       "id": "15",
@@ -503,7 +561,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "14 St-Union Sq"
-      ]
+      ],
+      "lat": 40.7357,
+      "lon": -73.9906
     },
     {
       "id": "406",
@@ -521,7 +581,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "14 St-Union Sq"
-      ]
+      ],
+      "lat": 40.7347,
+      "lon": -73.99
     },
     {
       "id": "151",
@@ -541,7 +603,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "145 St"
-      ]
+      ],
+      "lat": 40.8248,
+      "lon": -73.9442
     },
     {
       "id": "304",
@@ -557,7 +621,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "145 St"
-      ]
+      ],
+      "lat": 40.8266,
+      "lon": -73.9504
     },
     {
       "id": "437",
@@ -573,7 +639,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "145 St"
-      ]
+      ],
+      "lat": 40.8204,
+      "lon": -73.9362
     },
     {
       "id": "390",
@@ -589,7 +657,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "149 St-Hostos"
-      ]
+      ],
+      "lat": 40.8184,
+      "lon": -73.9274
     },
     {
       "id": "435",
@@ -606,7 +676,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "149 St-Hostos"
-      ]
+      ],
+      "lat": 40.8184,
+      "lon": -73.9267
     },
     {
       "id": "241",
@@ -623,7 +695,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "15 St-Prospect Park"
-      ]
+      ],
+      "lat": 40.6604,
+      "lon": -73.9795
     },
     {
       "id": "150",
@@ -639,7 +713,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "155 St"
-      ]
+      ],
+      "lat": 40.8305,
+      "lon": -73.9415
     },
     {
       "id": "220",
@@ -656,7 +732,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "155 St"
-      ]
+      ],
+      "lat": 40.8301,
+      "lon": -73.9382
     },
     {
       "id": "303",
@@ -672,7 +750,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "157 St"
-      ]
+      ],
+      "lat": 40.834,
+      "lon": -73.9449
     },
     {
       "id": "219",
@@ -689,7 +769,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "161 St-Yankee Stadium"
-      ]
+      ],
+      "lat": 40.8279,
+      "lon": -73.9257
     },
     {
       "id": "389",
@@ -705,7 +787,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "161 St-Yankee Stadium"
-      ]
+      ],
+      "lat": 40.828,
+      "lon": -73.9258
     },
     {
       "id": "149",
@@ -721,7 +805,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "163 St-Amsterdam Av"
-      ]
+      ],
+      "lat": 40.836,
+      "lon": -73.9399
     },
     {
       "id": "218",
@@ -738,7 +824,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "167 St"
-      ]
+      ],
+      "lat": 40.8338,
+      "lon": -73.9184
     },
     {
       "id": "388",
@@ -754,7 +842,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "167 St"
-      ]
+      ],
+      "lat": 40.8355,
+      "lon": -73.9214
     },
     {
       "id": "148",
@@ -771,7 +861,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "168 St"
-      ]
+      ],
+      "lat": 40.8407,
+      "lon": -73.9396
     },
     {
       "id": "302",
@@ -787,7 +879,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "168 St-Washington Hts"
-      ]
+      ],
+      "lat": 40.8406,
+      "lon": -73.9401
     },
     {
       "id": "255",
@@ -803,7 +897,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "169 St"
-      ]
+      ],
+      "lat": 40.7105,
+      "lon": -73.7936
     },
     {
       "id": "217",
@@ -820,7 +916,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "170 St"
-      ]
+      ],
+      "lat": 40.8393,
+      "lon": -73.9134
     },
     {
       "id": "387",
@@ -836,7 +934,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "170 St"
-      ]
+      ],
+      "lat": 40.8401,
+      "lon": -73.9178
     },
     {
       "id": "428",
@@ -853,7 +953,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "174 St"
-      ]
+      ],
+      "lat": 40.8373,
+      "lon": -73.8877
     },
     {
       "id": "216",
@@ -870,7 +972,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "174-175 Sts"
-      ]
+      ],
+      "lat": 40.8459,
+      "lon": -73.9101
     },
     {
       "id": "147",
@@ -886,7 +990,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "175 St"
-      ]
+      ],
+      "lat": 40.8474,
+      "lon": -73.9397
     },
     {
       "id": "385",
@@ -902,7 +1008,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "176 St"
-      ]
+      ],
+      "lat": 40.8485,
+      "lon": -73.9118
     },
     {
       "id": "245",
@@ -918,7 +1026,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "18 Av"
-      ]
+      ],
+      "lat": 40.6298,
+      "lon": -73.977
     },
     {
       "id": "66",
@@ -934,7 +1044,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "18 Av"
-      ]
+      ],
+      "lat": 40.608,
+      "lon": -74.0017
     },
     {
       "id": "74",
@@ -950,7 +1062,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "18 Av"
-      ]
+      ],
+      "lat": 40.6207,
+      "lon": -73.9904
     },
     {
       "id": "321",
@@ -966,7 +1080,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "18 St"
-      ]
+      ],
+      "lat": 40.741,
+      "lon": -73.9979
     },
     {
       "id": "146",
@@ -982,7 +1098,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "181 St"
-      ]
+      ],
+      "lat": 40.8517,
+      "lon": -73.938
     },
     {
       "id": "301",
@@ -998,7 +1116,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "181 St"
-      ]
+      ],
+      "lat": 40.8495,
+      "lon": -73.9336
     },
     {
       "id": "214",
@@ -1015,7 +1135,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "182-183 Sts"
-      ]
+      ],
+      "lat": 40.8561,
+      "lon": -73.9007
     },
     {
       "id": "383",
@@ -1031,7 +1153,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "183 St"
-      ]
+      ],
+      "lat": 40.8584,
+      "lon": -73.9039
     },
     {
       "id": "145",
@@ -1047,7 +1171,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "190 St"
-      ]
+      ],
+      "lat": 40.859,
+      "lon": -73.9342
     },
     {
       "id": "300",
@@ -1063,7 +1189,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "191 St"
-      ]
+      ],
+      "lat": 40.8552,
+      "lon": -73.9294
     },
     {
       "id": "232",
@@ -1079,7 +1207,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "2 Av"
-      ]
+      ],
+      "lat": 40.7234,
+      "lon": -73.9899
     },
     {
       "id": "67",
@@ -1095,7 +1225,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "20 Av"
-      ]
+      ],
+      "lat": 40.6046,
+      "lon": -73.9982
     },
     {
       "id": "75",
@@ -1111,7 +1243,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "20 Av"
-      ]
+      ],
+      "lat": 40.6174,
+      "lon": -73.985
     },
     {
       "id": "298",
@@ -1127,7 +1261,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "207 St"
-      ]
+      ],
+      "lat": 40.8646,
+      "lon": -73.9188
     },
     {
       "id": "282",
@@ -1143,7 +1279,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "21 St"
-      ]
+      ],
+      "lat": 40.7441,
+      "lon": -73.9497
     },
     {
       "id": "221",
@@ -1159,7 +1297,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "21 St-Queensbridge"
-      ]
+      ],
+      "lat": 40.7542,
+      "lon": -73.9428
     },
     {
       "id": "297",
@@ -1175,7 +1315,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "215 St"
-      ]
+      ],
+      "lat": 40.8694,
+      "lon": -73.9153
     },
     {
       "id": "420",
@@ -1192,7 +1334,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "219 St"
-      ]
+      ],
+      "lat": 40.8839,
+      "lon": -73.8626
     },
     {
       "id": "419",
@@ -1209,7 +1353,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "225 St"
-      ]
+      ],
+      "lat": 40.888,
+      "lon": -73.8603
     },
     {
       "id": "14",
@@ -1226,7 +1372,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "23 St"
-      ]
+      ],
+      "lat": 40.7413,
+      "lon": -73.9893
     },
     {
       "id": "165",
@@ -1243,7 +1391,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "23 St"
-      ]
+      ],
+      "lat": 40.7459,
+      "lon": -73.998
     },
     {
       "id": "228",
@@ -1260,7 +1410,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "23 St"
-      ]
+      ],
+      "lat": 40.7429,
+      "lon": -73.9928
     },
     {
       "id": "320",
@@ -1276,7 +1428,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "23 St"
-      ]
+      ],
+      "lat": 40.7441,
+      "lon": -73.9957
     },
     {
       "id": "405",
@@ -1292,7 +1446,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "23 St-Baruch College"
-      ]
+      ],
+      "lat": 40.7399,
+      "lon": -73.9866
     },
     {
       "id": "295",
@@ -1308,7 +1464,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "231 St"
-      ]
+      ],
+      "lat": 40.8789,
+      "lon": -73.9048
     },
     {
       "id": "418",
@@ -1325,7 +1483,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "233 St"
-      ]
+      ],
+      "lat": 40.8932,
+      "lon": -73.8575
     },
     {
       "id": "294",
@@ -1341,7 +1501,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "238 St"
-      ]
+      ],
+      "lat": 40.8847,
+      "lon": -73.9009
     },
     {
       "id": "69",
@@ -1357,7 +1519,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "25 Av"
-      ]
+      ],
+      "lat": 40.5977,
+      "lon": -73.9868
     },
     {
       "id": "31",
@@ -1373,7 +1537,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "25 St"
-      ]
+      ],
+      "lat": 40.6604,
+      "lon": -73.9981
     },
     {
       "id": "13",
@@ -1390,7 +1556,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "28 St"
-      ]
+      ],
+      "lat": 40.7455,
+      "lon": -73.9887
     },
     {
       "id": "319",
@@ -1406,7 +1574,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "28 St"
-      ]
+      ],
+      "lat": 40.7472,
+      "lon": -73.9934
     },
     {
       "id": "404",
@@ -1422,7 +1592,9 @@
       "accessibility_notes": "Downtown only",
       "outage_names": [
         "28 St"
-      ]
+      ],
+      "lat": 40.7431,
+      "lon": -73.9843
     },
     {
       "id": "118",
@@ -1438,7 +1610,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "3 Av"
-      ]
+      ],
+      "lat": 40.7328,
+      "lon": -73.9861
     },
     {
       "id": "377",
@@ -1454,7 +1628,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "3 Av-138 St"
-      ]
+      ],
+      "lat": 40.8105,
+      "lon": -73.9261
     },
     {
       "id": "434",
@@ -1471,7 +1647,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "3 Av-149 St"
-      ]
+      ],
+      "lat": 40.8161,
+      "lon": -73.9178
     },
     {
       "id": "3",
@@ -1488,7 +1666,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "30 Av"
-      ]
+      ],
+      "lat": 40.7668,
+      "lon": -73.9215
     },
     {
       "id": "403",
@@ -1504,7 +1684,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "33 St"
-      ]
+      ],
+      "lat": 40.7461,
+      "lon": -73.9821
     },
     {
       "id": "460",
@@ -1520,7 +1702,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "33 St-Rawson St"
-      ]
+      ],
+      "lat": 40.7446,
+      "lon": -73.931
     },
     {
       "id": "12",
@@ -1539,7 +1723,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "34 St-Herald Sq"
-      ]
+      ],
+      "lat": 40.7496,
+      "lon": -73.9879
     },
     {
       "id": "227",
@@ -1558,7 +1744,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "34 St-Herald Sq"
-      ]
+      ],
+      "lat": 40.7497,
+      "lon": -73.9878
     },
     {
       "id": "471",
@@ -1574,7 +1762,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "34 St-Hudson Yards"
-      ]
+      ],
+      "lat": 40.7559,
+      "lon": -74.0019
     },
     {
       "id": "164",
@@ -1592,7 +1782,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "34 St-Penn Station"
-      ]
+      ],
+      "lat": 40.7523,
+      "lon": -73.9934
     },
     {
       "id": "318",
@@ -1610,7 +1802,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "34 St-Penn Station"
-      ]
+      ],
+      "lat": 40.7504,
+      "lon": -73.9911
     },
     {
       "id": "5",
@@ -1627,7 +1821,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "36 Av"
-      ]
+      ],
+      "lat": 40.7568,
+      "lon": -73.9296
     },
     {
       "id": "32",
@@ -1645,7 +1841,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "36 St"
-      ]
+      ],
+      "lat": 40.6551,
+      "lon": -74.0035
     },
     {
       "id": "272",
@@ -1662,7 +1860,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "36 St"
-      ]
+      ],
+      "lat": 40.752,
+      "lon": -73.9288
     },
     {
       "id": "6",
@@ -1679,7 +1879,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "39 Av-Dutch Kills"
-      ]
+      ],
+      "lat": 40.7529,
+      "lon": -73.9328
     },
     {
       "id": "239",
@@ -1696,7 +1898,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "4 Av-9 St"
-      ]
+      ],
+      "lat": 40.6703,
+      "lon": -73.9898
     },
     {
       "id": "29",
@@ -1712,7 +1916,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "4 Av-9 St"
-      ]
+      ],
+      "lat": 40.6708,
+      "lon": -73.9883
     },
     {
       "id": "459",
@@ -1728,7 +1934,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "40 St-Lowery St"
-      ]
+      ],
+      "lat": 40.7438,
+      "lon": -73.924
     },
     {
       "id": "226",
@@ -1747,7 +1955,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "42 St-Bryant Pk"
-      ]
+      ],
+      "lat": 40.7542,
+      "lon": -73.9846
     },
     {
       "id": "163",
@@ -1765,7 +1975,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "42 St-Port Authority Bus Terminal"
-      ]
+      ],
+      "lat": 40.7573,
+      "lon": -73.9897
     },
     {
       "id": "33",
@@ -1781,7 +1993,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "45 St"
-      ]
+      ],
+      "lat": 40.6489,
+      "lon": -74.01
     },
     {
       "id": "270",
@@ -1798,7 +2012,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "46 St"
-      ]
+      ],
+      "lat": 40.7563,
+      "lon": -73.9133
     },
     {
       "id": "458",
@@ -1814,7 +2030,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "46 St-Bliss St"
-      ]
+      ],
+      "lat": 40.7431,
+      "lon": -73.9184
     },
     {
       "id": "225",
@@ -1833,7 +2051,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "47-50 Sts-Rockefeller Ctr"
-      ]
+      ],
+      "lat": 40.7587,
+      "lon": -73.9813
     },
     {
       "id": "10",
@@ -1851,7 +2071,9 @@
       "accessibility_notes": "Uptown only",
       "outage_names": [
         "49 St"
-      ]
+      ],
+      "lat": 40.7599,
+      "lon": -73.9841
     },
     {
       "id": "466",
@@ -1867,7 +2089,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "5 Av"
-      ]
+      ],
+      "lat": 40.7538,
+      "lon": -73.982
     },
     {
       "id": "276",
@@ -1884,7 +2108,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "5 Av/53 St"
-      ]
+      ],
+      "lat": 40.7602,
+      "lon": -73.9752
     },
     {
       "id": "8",
@@ -1902,7 +2128,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "5 Av/59 St"
-      ]
+      ],
+      "lat": 40.7648,
+      "lon": -73.9733
     },
     {
       "id": "61",
@@ -1918,7 +2146,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "50 St"
-      ]
+      ],
+      "lat": 40.6363,
+      "lon": -73.9948
     },
     {
       "id": "162",
@@ -1935,7 +2165,9 @@
       "accessibility_notes": "Downtown only",
       "outage_names": [
         "50 St"
-      ]
+      ],
+      "lat": 40.7625,
+      "lon": -73.986
     },
     {
       "id": "316",
@@ -1951,7 +2183,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "50 St"
-      ]
+      ],
+      "lat": 40.7617,
+      "lon": -73.9838
     },
     {
       "id": "401",
@@ -1967,7 +2201,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "51 St"
-      ]
+      ],
+      "lat": 40.7571,
+      "lon": -73.9719
     },
     {
       "id": "457",
@@ -1983,7 +2219,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "52 St"
-      ]
+      ],
+      "lat": 40.7441,
+      "lon": -73.9125
     },
     {
       "id": "34",
@@ -1999,7 +2237,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "53 St"
-      ]
+      ],
+      "lat": 40.6451,
+      "lon": -74.014
     },
     {
       "id": "62",
@@ -2015,7 +2255,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "55 St"
-      ]
+      ],
+      "lat": 40.6314,
+      "lon": -73.9955
     },
     {
       "id": "224",
@@ -2031,7 +2273,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "57 St"
-      ]
+      ],
+      "lat": 40.764,
+      "lon": -73.9775
     },
     {
       "id": "9",
@@ -2050,7 +2294,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "57 St-7 Av"
-      ]
+      ],
+      "lat": 40.7647,
+      "lon": -73.9807
     },
     {
       "id": "35",
@@ -2067,7 +2313,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "59 St"
-      ]
+      ],
+      "lat": 40.6414,
+      "lon": -74.0179
     },
     {
       "id": "400",
@@ -2085,7 +2333,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "59 St"
-      ]
+      ],
+      "lat": 40.7625,
+      "lon": -73.968
     },
     {
       "id": "161",
@@ -2104,7 +2354,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "59 St-Columbus Circle"
-      ]
+      ],
+      "lat": 40.7683,
+      "lon": -73.9817
     },
     {
       "id": "315",
@@ -2120,7 +2372,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "59 St-Columbus Circle"
-      ]
+      ],
+      "lat": 40.7682,
+      "lon": -73.9819
     },
     {
       "id": "116",
@@ -2136,7 +2390,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "6 Av"
-      ]
+      ],
+      "lat": 40.7373,
+      "lon": -73.9968
     },
     {
       "id": "456",
@@ -2152,7 +2408,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "61 St-Woodside"
-      ]
+      ],
+      "lat": 40.7456,
+      "lon": -73.903
     },
     {
       "id": "63",
@@ -2168,7 +2426,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "62 St"
-      ]
+      ],
+      "lat": 40.6265,
+      "lon": -73.9969
     },
     {
       "id": "263",
@@ -2185,7 +2445,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "63 Dr-Rego Park"
-      ]
+      ],
+      "lat": 40.7298,
+      "lon": -73.8616
     },
     {
       "id": "268",
@@ -2202,7 +2464,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "65 St"
-      ]
+      ],
+      "lat": 40.7497,
+      "lon": -73.8985
     },
     {
       "id": "314",
@@ -2218,7 +2482,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "66 St-Lincoln Center"
-      ]
+      ],
+      "lat": 40.7734,
+      "lon": -73.9822
     },
     {
       "id": "262",
@@ -2235,7 +2501,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "67 Av"
-      ]
+      ],
+      "lat": 40.7265,
+      "lon": -73.8527
     },
     {
       "id": "399",
@@ -2251,7 +2519,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "68 St-Hunter College"
-      ]
+      ],
+      "lat": 40.7681,
+      "lon": -73.9639
     },
     {
       "id": "455",
@@ -2267,7 +2537,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "69 St"
-      ]
+      ],
+      "lat": 40.7463,
+      "lon": -73.8964
     },
     {
       "id": "240",
@@ -2284,7 +2556,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "7 Av"
-      ]
+      ],
+      "lat": 40.6663,
+      "lon": -73.9803
     },
     {
       "id": "41",
@@ -2301,7 +2575,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "7 Av"
-      ]
+      ],
+      "lat": 40.6771,
+      "lon": -73.9724
     },
     {
       "id": "277",
@@ -2319,7 +2595,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "7 Av"
-      ]
+      ],
+      "lat": 40.7629,
+      "lon": -73.9816
     },
     {
       "id": "64",
@@ -2335,7 +2613,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "71 St"
-      ]
+      ],
+      "lat": 40.6196,
+      "lon": -73.9989
     },
     {
       "id": "160",
@@ -2352,7 +2632,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "72 St"
-      ]
+      ],
+      "lat": 40.7756,
+      "lon": -73.9764
     },
     {
       "id": "313",
@@ -2370,7 +2652,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "72 St"
-      ]
+      ],
+      "lat": 40.7785,
+      "lon": -73.982
     },
     {
       "id": "477",
@@ -2386,7 +2670,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "72 St"
-      ]
+      ],
+      "lat": 40.7688,
+      "lon": -73.9584
     },
     {
       "id": "454",
@@ -2402,7 +2688,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "74 St-Broadway"
-      ]
+      ],
+      "lat": 40.7468,
+      "lon": -73.8914
     },
     {
       "id": "260",
@@ -2419,7 +2707,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "75 Av"
-      ]
+      ],
+      "lat": 40.7183,
+      "lon": -73.8373
     },
     {
       "id": "85",
@@ -2436,7 +2726,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "75 St-Elderts Ln"
-      ]
+      ],
+      "lat": 40.6913,
+      "lon": -73.8671
     },
     {
       "id": "37",
@@ -2452,7 +2744,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "77 St"
-      ]
+      ],
+      "lat": 40.6297,
+      "lon": -74.0255
     },
     {
       "id": "398",
@@ -2468,7 +2762,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "77 St"
-      ]
+      ],
+      "lat": 40.7736,
+      "lon": -73.9599
     },
     {
       "id": "65",
@@ -2484,7 +2780,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "79 St"
-      ]
+      ],
+      "lat": 40.6135,
+      "lon": -74.0006
     },
     {
       "id": "312",
@@ -2500,7 +2798,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "79 St"
-      ]
+      ],
+      "lat": 40.7839,
+      "lon": -73.9799
     },
     {
       "id": "71",
@@ -2516,7 +2816,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "8 Av"
-      ]
+      ],
+      "lat": 40.6351,
+      "lon": -74.0117
     },
     {
       "id": "115",
@@ -2532,7 +2834,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "8 Av"
-      ]
+      ],
+      "lat": 40.7398,
+      "lon": -74.0026
     },
     {
       "id": "16",
@@ -2549,7 +2853,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "8 St-NYU"
-      ]
+      ],
+      "lat": 40.7303,
+      "lon": -73.9926
     },
     {
       "id": "190",
@@ -2565,7 +2871,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "80 St"
-      ]
+      ],
+      "lat": 40.6794,
+      "lon": -73.859
     },
     {
       "id": "159",
@@ -2582,7 +2890,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "81 St-Museum of Natural History"
-      ]
+      ],
+      "lat": 40.7814,
+      "lon": -73.9721
     },
     {
       "id": "453",
@@ -2598,7 +2908,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "82 St-Jackson Hts"
-      ]
+      ],
+      "lat": 40.7477,
+      "lon": -73.8837
     },
     {
       "id": "84",
@@ -2614,7 +2926,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "85 St-Forest Pkwy"
-      ]
+      ],
+      "lat": 40.6924,
+      "lon": -73.86
     },
     {
       "id": "38",
@@ -2630,7 +2944,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "86 St"
-      ]
+      ],
+      "lat": 40.6227,
+      "lon": -74.0284
     },
     {
       "id": "79",
@@ -2646,7 +2962,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "86 St"
-      ]
+      ],
+      "lat": 40.5927,
+      "lon": -73.9782
     },
     {
       "id": "158",
@@ -2663,7 +2981,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "86 St"
-      ]
+      ],
+      "lat": 40.7859,
+      "lon": -73.9689
     },
     {
       "id": "311",
@@ -2679,7 +2999,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "86 St"
-      ]
+      ],
+      "lat": 40.7886,
+      "lon": -73.9762
     },
     {
       "id": "397",
@@ -2697,7 +3019,9 @@
       "accessibility_notes": "Uptown local only",
       "outage_names": [
         "86 St"
-      ]
+      ],
+      "lat": 40.7795,
+      "lon": -73.9556
     },
     {
       "id": "476",
@@ -2713,7 +3037,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "86 St"
-      ]
+      ],
+      "lat": 40.7779,
+      "lon": -73.9518
     },
     {
       "id": "191",
@@ -2729,7 +3055,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "88 St"
-      ]
+      ],
+      "lat": 40.6798,
+      "lon": -73.8515
     },
     {
       "id": "59",
@@ -2745,7 +3073,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "9 Av"
-      ]
+      ],
+      "lat": 40.6463,
+      "lon": -73.9943
     },
     {
       "id": "452",
@@ -2761,7 +3091,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "90 St-Elmhurst Av"
-      ]
+      ],
+      "lat": 40.7484,
+      "lon": -73.8766
     },
     {
       "id": "157",
@@ -2778,7 +3110,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "96 St"
-      ]
+      ],
+      "lat": 40.7916,
+      "lon": -73.9647
     },
     {
       "id": "310",
@@ -2796,7 +3130,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "96 St"
-      ]
+      ],
+      "lat": 40.7939,
+      "lon": -73.9723
     },
     {
       "id": "396",
@@ -2812,7 +3148,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "96 St"
-      ]
+      ],
+      "lat": 40.7857,
+      "lon": -73.9511
     },
     {
       "id": "475",
@@ -2828,7 +3166,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "96 St"
-      ]
+      ],
+      "lat": 40.7843,
+      "lon": -73.9472
     },
     {
       "id": "91",
@@ -2845,7 +3185,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Alabama Av"
-      ]
+      ],
+      "lat": 40.677,
+      "lon": -73.8987
     },
     {
       "id": "423",
@@ -2862,7 +3204,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Allerton Av"
-      ]
+      ],
+      "lat": 40.8655,
+      "lon": -73.8674
     },
     {
       "id": "515",
@@ -2878,7 +3222,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Annadale"
-      ]
+      ],
+      "lat": 40.5405,
+      "lon": -74.1782
     },
     {
       "id": "196",
@@ -2894,7 +3240,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Aqueduct Racetrack"
-      ]
+      ],
+      "lat": 40.6721,
+      "lon": -73.8359
     },
     {
       "id": "197",
@@ -2910,7 +3258,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Aqueduct-N Conduit Av"
-      ]
+      ],
+      "lat": 40.6682,
+      "lon": -73.8341
     },
     {
       "id": "523",
@@ -2926,7 +3276,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Arthur Kill"
-      ]
+      ],
+      "lat": 40.5166,
+      "lon": -74.2421
     },
     {
       "id": "407",
@@ -2942,7 +3294,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Astor Pl"
-      ]
+      ],
+      "lat": 40.7301,
+      "lon": -73.9911
     },
     {
       "id": "2",
@@ -2959,7 +3313,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Astoria Blvd"
-      ]
+      ],
+      "lat": 40.7703,
+      "lon": -73.9178
     },
     {
       "id": "1",
@@ -2976,7 +3332,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Astoria-Ditmars Blvd"
-      ]
+      ],
+      "lat": 40.775,
+      "lon": -73.912
     },
     {
       "id": "133",
@@ -2992,7 +3350,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Atlantic Av"
-      ]
+      ],
+      "lat": 40.6753,
+      "lon": -73.9031
     },
     {
       "id": "27",
@@ -3010,7 +3370,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Atlantic Av-Barclays Ctr"
-      ]
+      ],
+      "lat": 40.6837,
+      "lon": -73.9788
     },
     {
       "id": "338",
@@ -3029,7 +3391,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Atlantic Av-Barclays Ctr"
-      ]
+      ],
+      "lat": 40.6844,
+      "lon": -73.9777
     },
     {
       "id": "40",
@@ -3046,7 +3410,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Atlantic Av-Barclays Ctr"
-      ]
+      ],
+      "lat": 40.6845,
+      "lon": -73.9769
     },
     {
       "id": "48",
@@ -3062,7 +3428,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue H"
-      ]
+      ],
+      "lat": 40.6293,
+      "lon": -73.9616
     },
     {
       "id": "246",
@@ -3078,7 +3446,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue I"
-      ]
+      ],
+      "lat": 40.6253,
+      "lon": -73.9761
     },
     {
       "id": "49",
@@ -3094,7 +3464,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue J"
-      ]
+      ],
+      "lat": 40.625,
+      "lon": -73.9608
     },
     {
       "id": "50",
@@ -3110,7 +3482,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue M"
-      ]
+      ],
+      "lat": 40.6176,
+      "lon": -73.9594
     },
     {
       "id": "248",
@@ -3126,7 +3500,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue N"
-      ]
+      ],
+      "lat": 40.6151,
+      "lon": -73.9742
     },
     {
       "id": "249",
@@ -3142,7 +3518,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue P"
-      ]
+      ],
+      "lat": 40.6089,
+      "lon": -73.973
     },
     {
       "id": "251",
@@ -3158,7 +3536,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue U"
-      ]
+      ],
+      "lat": 40.5961,
+      "lon": -73.9734
     },
     {
       "id": "52",
@@ -3174,7 +3554,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue U"
-      ]
+      ],
+      "lat": 40.5993,
+      "lon": -73.9559
     },
     {
       "id": "78",
@@ -3190,7 +3572,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue U"
-      ]
+      ],
+      "lat": 40.5975,
+      "lon": -73.9791
     },
     {
       "id": "252",
@@ -3206,7 +3590,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Avenue X"
-      ]
+      ],
+      "lat": 40.5896,
+      "lon": -73.9742
     },
     {
       "id": "70",
@@ -3222,7 +3608,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bay 50 St"
-      ]
+      ],
+      "lat": 40.5888,
+      "lon": -73.9838
     },
     {
       "id": "247",
@@ -3238,7 +3626,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bay Pkwy"
-      ]
+      ],
+      "lat": 40.6208,
+      "lon": -73.9753
     },
     {
       "id": "68",
@@ -3254,7 +3644,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bay Pkwy"
-      ]
+      ],
+      "lat": 40.6019,
+      "lon": -73.9937
     },
     {
       "id": "76",
@@ -3270,7 +3662,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bay Pkwy"
-      ]
+      ],
+      "lat": 40.6118,
+      "lon": -73.9818
     },
     {
       "id": "36",
@@ -3286,7 +3680,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bay Ridge Av"
-      ]
+      ],
+      "lat": 40.635,
+      "lon": -74.0234
     },
     {
       "id": "39",
@@ -3302,7 +3698,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bay Ridge-95 St"
-      ]
+      ],
+      "lat": 40.6166,
+      "lon": -74.0309
     },
     {
       "id": "512",
@@ -3318,7 +3716,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bay Terrace"
-      ]
+      ],
+      "lat": 40.5564,
+      "lon": -74.1369
     },
     {
       "id": "443",
@@ -3334,7 +3734,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Baychester Av"
-      ]
+      ],
+      "lat": 40.8787,
+      "lon": -73.8386
     },
     {
       "id": "202",
@@ -3351,7 +3753,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beach 105 St"
-      ]
+      ],
+      "lat": 40.5832,
+      "lon": -73.8276
     },
     {
       "id": "208",
@@ -3367,7 +3771,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beach 25 St"
-      ]
+      ],
+      "lat": 40.6001,
+      "lon": -73.7614
     },
     {
       "id": "207",
@@ -3383,7 +3789,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beach 36 St"
-      ]
+      ],
+      "lat": 40.5954,
+      "lon": -73.7682
     },
     {
       "id": "206",
@@ -3399,7 +3807,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beach 44 St"
-      ]
+      ],
+      "lat": 40.5929,
+      "lon": -73.776
     },
     {
       "id": "205",
@@ -3415,7 +3825,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beach 60 St"
-      ]
+      ],
+      "lat": 40.5924,
+      "lon": -73.7885
     },
     {
       "id": "204",
@@ -3431,7 +3843,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beach 67 St"
-      ]
+      ],
+      "lat": 40.5909,
+      "lon": -73.7969
     },
     {
       "id": "200",
@@ -3448,7 +3862,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beach 90 St"
-      ]
+      ],
+      "lat": 40.588,
+      "lon": -73.8136
     },
     {
       "id": "201",
@@ -3465,7 +3881,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beach 98 St"
-      ]
+      ],
+      "lat": 40.5853,
+      "lon": -73.8206
     },
     {
       "id": "120",
@@ -3481,7 +3899,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bedford Av"
-      ]
+      ],
+      "lat": 40.7173,
+      "lon": -73.9569
     },
     {
       "id": "211",
@@ -3498,7 +3918,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bedford Park Blvd"
-      ]
+      ],
+      "lat": 40.8732,
+      "lon": -73.8871
     },
     {
       "id": "380",
@@ -3514,7 +3936,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bedford Park Blvd-Lehman College"
-      ]
+      ],
+      "lat": 40.8734,
+      "lon": -73.8901
     },
     {
       "id": "289",
@@ -3530,7 +3954,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bedford-Nostrand Avs"
-      ]
+      ],
+      "lat": 40.6896,
+      "lon": -73.9535
     },
     {
       "id": "236",
@@ -3547,7 +3973,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bergen St"
-      ]
+      ],
+      "lat": 40.6861,
+      "lon": -73.9909
     },
     {
       "id": "339",
@@ -3564,7 +3992,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bergen St"
-      ]
+      ],
+      "lat": 40.6808,
+      "lon": -73.9751
     },
     {
       "id": "45",
@@ -3580,7 +4010,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beverley Rd"
-      ]
+      ],
+      "lat": 40.644,
+      "lon": -73.9645
     },
     {
       "id": "357",
@@ -3597,7 +4029,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Beverly Rd"
-      ]
+      ],
+      "lat": 40.6451,
+      "lon": -73.949
     },
     {
       "id": "408",
@@ -3613,7 +4047,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bleecker St"
-      ]
+      ],
+      "lat": 40.7259,
+      "lon": -73.9947
     },
     {
       "id": "335",
@@ -3630,7 +4066,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Borough Hall"
-      ]
+      ],
+      "lat": 40.6932,
+      "lon": -73.99
     },
     {
       "id": "415",
@@ -3647,7 +4085,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Borough Hall"
-      ]
+      ],
+      "lat": 40.6924,
+      "lon": -73.9902
     },
     {
       "id": "142",
@@ -3663,7 +4103,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Botanic Garden"
-      ]
+      ],
+      "lat": 40.6703,
+      "lon": -73.9592
     },
     {
       "id": "103",
@@ -3680,7 +4122,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bowery"
-      ]
+      ],
+      "lat": 40.7203,
+      "lon": -73.9939
     },
     {
       "id": "414",
@@ -3697,7 +4141,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bowling Green"
-      ]
+      ],
+      "lat": 40.7048,
+      "lon": -74.0141
     },
     {
       "id": "258",
@@ -3714,7 +4160,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Briarwood"
-      ]
+      ],
+      "lat": 40.7092,
+      "lon": -73.8206
     },
     {
       "id": "55",
@@ -3731,7 +4179,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Brighton Beach"
-      ]
+      ],
+      "lat": 40.5776,
+      "lon": -73.9614
     },
     {
       "id": "199",
@@ -3748,7 +4198,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Broad Channel"
-      ]
+      ],
+      "lat": 40.6084,
+      "lon": -73.8159
     },
     {
       "id": "107",
@@ -3765,7 +4217,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Broad St"
-      ]
+      ],
+      "lat": 40.7065,
+      "lon": -74.0111
     },
     {
       "id": "286",
@@ -3781,7 +4235,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Broadway"
-      ]
+      ],
+      "lat": 40.7061,
+      "lon": -73.9503
     },
     {
       "id": "4",
@@ -3798,7 +4254,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Broadway"
-      ]
+      ],
+      "lat": 40.7618,
+      "lon": -73.9255
     },
     {
       "id": "132",
@@ -3814,7 +4272,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Broadway Junction"
-      ]
+      ],
+      "lat": 40.6789,
+      "lon": -73.9032
     },
     {
       "id": "184",
@@ -3831,7 +4291,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Broadway Junction"
-      ]
+      ],
+      "lat": 40.6783,
+      "lon": -73.9053
     },
     {
       "id": "92",
@@ -3848,7 +4310,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Broadway Junction"
-      ]
+      ],
+      "lat": 40.6795,
+      "lon": -73.9045
     },
     {
       "id": "230",
@@ -3867,7 +4331,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Broadway-Lafayette St"
-      ]
+      ],
+      "lat": 40.7253,
+      "lon": -73.9962
     },
     {
       "id": "425",
@@ -3884,7 +4350,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bronx Park East"
-      ]
+      ],
+      "lat": 40.8488,
+      "lon": -73.8685
     },
     {
       "id": "376",
@@ -3900,7 +4368,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Brook Av"
-      ]
+      ],
+      "lat": 40.8076,
+      "lon": -73.9192
     },
     {
       "id": "411",
@@ -3918,7 +4388,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Brooklyn Bridge-City Hall"
-      ]
+      ],
+      "lat": 40.7131,
+      "lon": -74.0041
     },
     {
       "id": "361",
@@ -3934,7 +4406,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Buhre Av"
-      ]
+      ],
+      "lat": 40.8468,
+      "lon": -73.8326
     },
     {
       "id": "422",
@@ -3951,7 +4425,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Burke Av"
-      ]
+      ],
+      "lat": 40.8714,
+      "lon": -73.8672
     },
     {
       "id": "384",
@@ -3967,7 +4443,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Burnside Av"
-      ]
+      ],
+      "lat": 40.8535,
+      "lon": -73.9077
     },
     {
       "id": "131",
@@ -3983,7 +4461,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Bushwick Av-Aberdeen St"
-      ]
+      ],
+      "lat": 40.6828,
+      "lon": -73.9052
     },
     {
       "id": "104",
@@ -4000,7 +4480,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Canal St"
-      ]
+      ],
+      "lat": 40.7181,
+      "lon": -73.9999
     },
     {
       "id": "169",
@@ -4018,7 +4500,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Canal St"
-      ]
+      ],
+      "lat": 40.7208,
+      "lon": -74.0052
     },
     {
       "id": "18",
@@ -4035,7 +4519,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Canal St"
-      ]
+      ],
+      "lat": 40.7195,
+      "lon": -74.0018
     },
     {
       "id": "19",
@@ -4052,7 +4538,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Canal St"
-      ]
+      ],
+      "lat": 40.7184,
+      "lon": -74.0005
     },
     {
       "id": "325",
@@ -4068,7 +4556,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Canal St"
-      ]
+      ],
+      "lat": 40.7229,
+      "lon": -74.0063
     },
     {
       "id": "410",
@@ -4084,7 +4574,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Canal St"
-      ]
+      ],
+      "lat": 40.7188,
+      "lon": -74.0002
     },
     {
       "id": "138",
@@ -4100,7 +4592,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Canarsie-Rockaway Pkwy"
-      ]
+      ],
+      "lat": 40.6467,
+      "lon": -73.9018
     },
     {
       "id": "237",
@@ -4117,7 +4611,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Carroll St"
-      ]
+      ],
+      "lat": 40.6803,
+      "lon": -73.995
     },
     {
       "id": "365",
@@ -4133,7 +4629,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Castle Hill Av"
-      ]
+      ],
+      "lat": 40.8343,
+      "lon": -73.8512
     },
     {
       "id": "155",
@@ -4150,7 +4648,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Cathedral Pkwy (110 St)"
-      ]
+      ],
+      "lat": 40.8006,
+      "lon": -73.9582
     },
     {
       "id": "308",
@@ -4166,7 +4666,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Cathedral Pkwy (110 St)"
-      ]
+      ],
+      "lat": 40.804,
+      "lon": -73.9668
     },
     {
       "id": "114",
@@ -4182,7 +4684,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Central Av"
-      ]
+      ],
+      "lat": 40.6979,
+      "lon": -73.9274
     },
     {
       "id": "105",
@@ -4199,7 +4703,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Chambers St"
-      ]
+      ],
+      "lat": 40.7132,
+      "lon": -74.0034
     },
     {
       "id": "170",
@@ -4216,7 +4722,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Chambers St"
-      ]
+      ],
+      "lat": 40.7141,
+      "lon": -74.0086
     },
     {
       "id": "327",
@@ -4234,7 +4742,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Chambers St"
-      ]
+      ],
+      "lat": 40.7155,
+      "lon": -74.0093
     },
     {
       "id": "93",
@@ -4251,7 +4761,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Chauncey St"
-      ]
+      ],
+      "lat": 40.6829,
+      "lon": -73.9105
     },
     {
       "id": "323",
@@ -4267,7 +4779,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Christopher St-Stonewall"
-      ]
+      ],
+      "lat": 40.7334,
+      "lon": -74.0029
     },
     {
       "id": "243",
@@ -4284,7 +4798,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Church Av"
-      ]
+      ],
+      "lat": 40.644,
+      "lon": -73.9797
     },
     {
       "id": "356",
@@ -4301,7 +4817,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Church Av"
-      ]
+      ],
+      "lat": 40.6508,
+      "lon": -73.9496
     },
     {
       "id": "44",
@@ -4318,7 +4836,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Church Av"
-      ]
+      ],
+      "lat": 40.6505,
+      "lon": -73.963
     },
     {
       "id": "20",
@@ -4335,7 +4855,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "City Hall"
-      ]
+      ],
+      "lat": 40.7133,
+      "lon": -74.007
     },
     {
       "id": "334",
@@ -4352,7 +4874,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Clark St"
-      ]
+      ],
+      "lat": 40.6975,
+      "lon": -73.9931
     },
     {
       "id": "290",
@@ -4368,7 +4892,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Classon Av"
-      ]
+      ],
+      "lat": 40.6889,
+      "lon": -73.9601
     },
     {
       "id": "89",
@@ -4384,7 +4910,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Cleveland St"
-      ]
+      ],
+      "lat": 40.6799,
+      "lon": -73.8846
     },
     {
       "id": "504",
@@ -4400,7 +4928,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Clifton"
-      ]
+      ],
+      "lat": 40.6213,
+      "lon": -74.0714
     },
     {
       "id": "177",
@@ -4416,7 +4946,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Clinton-Washington Avs"
-      ]
+      ],
+      "lat": 40.6833,
+      "lon": -73.9658
     },
     {
       "id": "291",
@@ -4432,7 +4964,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Clinton-Washington Avs"
-      ]
+      ],
+      "lat": 40.6881,
+      "lon": -73.9668
     },
     {
       "id": "58",
@@ -4451,7 +4985,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Coney Island-Stillwell Av"
-      ]
+      ],
+      "lat": 40.5774,
+      "lon": -73.9812
     },
     {
       "id": "46",
@@ -4467,7 +5003,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Cortelyou Rd"
-      ]
+      ],
+      "lat": 40.6409,
+      "lon": -73.9639
     },
     {
       "id": "21",
@@ -4484,7 +5022,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Cortlandt St"
-      ]
+      ],
+      "lat": 40.7107,
+      "lon": -74.011
     },
     {
       "id": "281",
@@ -4500,7 +5040,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Court Sq"
-      ]
+      ],
+      "lat": 40.7466,
+      "lon": -73.9438
     },
     {
       "id": "462",
@@ -4516,7 +5058,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Court Sq"
-      ]
+      ],
+      "lat": 40.747,
+      "lon": -73.9453
     },
     {
       "id": "274",
@@ -4533,7 +5077,9 @@
       "accessibility_notes": "Manhattan-bound only",
       "outage_names": [
         "Court Sq-23 St"
-      ]
+      ],
+      "lat": 40.7478,
+      "lon": -73.946
     },
     {
       "id": "24",
@@ -4549,7 +5095,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Court St"
-      ]
+      ],
+      "lat": 40.6941,
+      "lon": -73.9918
     },
     {
       "id": "87",
@@ -4566,7 +5114,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Crescent St"
-      ]
+      ],
+      "lat": 40.6832,
+      "lon": -73.8738
     },
     {
       "id": "345",
@@ -4583,7 +5133,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Crown Hts-Utica Av"
-      ]
+      ],
+      "lat": 40.6689,
+      "lon": -73.9329
     },
     {
       "id": "375",
@@ -4599,7 +5151,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Cypress Av"
-      ]
+      ],
+      "lat": 40.8054,
+      "lon": -73.914
     },
     {
       "id": "86",
@@ -4615,7 +5169,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Cypress Hills"
-      ]
+      ],
+      "lat": 40.6899,
+      "lon": -73.8726
     },
     {
       "id": "127",
@@ -4631,7 +5187,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "DeKalb Av"
-      ]
+      ],
+      "lat": 40.7038,
+      "lon": -73.9184
     },
     {
       "id": "26",
@@ -4649,7 +5207,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "DeKalb Av"
-      ]
+      ],
+      "lat": 40.6906,
+      "lon": -73.9818
     },
     {
       "id": "102",
@@ -4667,7 +5227,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Delancey St-Essex St"
-      ]
+      ],
+      "lat": 40.7183,
+      "lon": -73.9874
     },
     {
       "id": "233",
@@ -4683,7 +5245,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Delancey St-Essex St"
-      ]
+      ],
+      "lat": 40.7186,
+      "lon": -73.9881
     },
     {
       "id": "244",
@@ -4699,7 +5263,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Ditmas Av"
-      ]
+      ],
+      "lat": 40.6361,
+      "lon": -73.9782
     },
     {
       "id": "507",
@@ -4715,7 +5281,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Dongan Hills"
-      ]
+      ],
+      "lat": 40.5888,
+      "lon": -74.0961
     },
     {
       "id": "144",
@@ -4731,7 +5299,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Dyckman St"
-      ]
+      ],
+      "lat": 40.8655,
+      "lon": -73.9273
     },
     {
       "id": "299",
@@ -4747,7 +5317,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Dyckman St"
-      ]
+      ],
+      "lat": 40.8605,
+      "lon": -73.9255
     },
     {
       "id": "374",
@@ -4763,7 +5335,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "E 143 St-St Mary's St"
-      ]
+      ],
+      "lat": 40.8087,
+      "lon": -73.9077
     },
     {
       "id": "373",
@@ -4779,7 +5353,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "E 149 St"
-      ]
+      ],
+      "lat": 40.8121,
+      "lon": -73.9041
     },
     {
       "id": "426",
@@ -4796,7 +5372,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "E 180 St"
-      ]
+      ],
+      "lat": 40.8419,
+      "lon": -73.8735
     },
     {
       "id": "137",
@@ -4812,7 +5390,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "East 105 St"
-      ]
+      ],
+      "lat": 40.6506,
+      "lon": -73.8995
     },
     {
       "id": "234",
@@ -4828,7 +5408,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "East Broadway"
-      ]
+      ],
+      "lat": 40.7137,
+      "lon": -73.9902
     },
     {
       "id": "442",
@@ -4844,7 +5426,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Eastchester-Dyre Av"
-      ]
+      ],
+      "lat": 40.8883,
+      "lon": -73.8308
     },
     {
       "id": "341",
@@ -4861,7 +5445,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Eastern Pkwy-Brooklyn Museum"
-      ]
+      ],
+      "lat": 40.672,
+      "lon": -73.9644
     },
     {
       "id": "369",
@@ -4877,7 +5463,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Elder Av"
-      ]
+      ],
+      "lat": 40.8286,
+      "lon": -73.8792
     },
     {
       "id": "266",
@@ -4894,7 +5482,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Elmhurst Av"
-      ]
+      ],
+      "lat": 40.7425,
+      "lon": -73.882
     },
     {
       "id": "514",
@@ -4910,7 +5500,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Eltingville"
-      ]
+      ],
+      "lat": 40.5446,
+      "lon": -74.1646
     },
     {
       "id": "188",
@@ -4927,7 +5519,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Euclid Av"
-      ]
+      ],
+      "lat": 40.6754,
+      "lon": -73.8721
     },
     {
       "id": "209",
@@ -4943,7 +5537,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Far Rockaway-Mott Av"
-      ]
+      ],
+      "lat": 40.604,
+      "lon": -73.7554
     },
     {
       "id": "359",
@@ -4960,7 +5556,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Flatbush Av-Brooklyn College"
-      ]
+      ],
+      "lat": 40.6328,
+      "lon": -73.9476
     },
     {
       "id": "287",
@@ -4976,7 +5574,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Flushing Av"
-      ]
+      ],
+      "lat": 40.7004,
+      "lon": -73.9502
     },
     {
       "id": "98",
@@ -4993,7 +5593,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Flushing Av"
-      ]
+      ],
+      "lat": 40.7003,
+      "lon": -73.9411
     },
     {
       "id": "447",
@@ -5009,7 +5611,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Flushing-Main St"
-      ]
+      ],
+      "lat": 40.7596,
+      "lon": -73.83
     },
     {
       "id": "213",
@@ -5026,7 +5630,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fordham Rd"
-      ]
+      ],
+      "lat": 40.8613,
+      "lon": -73.8977
     },
     {
       "id": "382",
@@ -5042,7 +5648,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fordham Rd"
-      ]
+      ],
+      "lat": 40.8628,
+      "lon": -73.901
     },
     {
       "id": "110",
@@ -5058,7 +5666,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Forest Av"
-      ]
+      ],
+      "lat": 40.7044,
+      "lon": -73.9031
     },
     {
       "id": "261",
@@ -5077,7 +5687,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Forest Hills-71 Av"
-      ]
+      ],
+      "lat": 40.7217,
+      "lon": -73.8445
     },
     {
       "id": "242",
@@ -5094,7 +5706,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fort Hamilton Pkwy"
-      ]
+      ],
+      "lat": 40.6508,
+      "lon": -73.9758
     },
     {
       "id": "60",
@@ -5110,7 +5724,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fort Hamilton Pkwy"
-      ]
+      ],
+      "lat": 40.6409,
+      "lon": -73.9943
     },
     {
       "id": "72",
@@ -5126,7 +5742,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fort Hamilton Pkwy"
-      ]
+      ],
+      "lat": 40.6314,
+      "lon": -74.0054
     },
     {
       "id": "139",
@@ -5142,7 +5760,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Franklin Av"
-      ]
+      ],
+      "lat": 40.6806,
+      "lon": -73.9558
     },
     {
       "id": "178",
@@ -5158,7 +5778,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Franklin Av"
-      ]
+      ],
+      "lat": 40.6814,
+      "lon": -73.9568
     },
     {
       "id": "342",
@@ -5177,7 +5799,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Franklin Av-Medgar Evers College"
-      ]
+      ],
+      "lat": 40.6707,
+      "lon": -73.9581
     },
     {
       "id": "326",
@@ -5193,7 +5817,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Franklin St"
-      ]
+      ],
+      "lat": 40.7193,
+      "lon": -74.0069
     },
     {
       "id": "429",
@@ -5210,7 +5836,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Freeman St"
-      ]
+      ],
+      "lat": 40.83,
+      "lon": -73.8919
     },
     {
       "id": "109",
@@ -5226,7 +5854,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fresh Pond Rd"
-      ]
+      ],
+      "lat": 40.7062,
+      "lon": -73.8959
     },
     {
       "id": "292",
@@ -5242,7 +5872,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fulton St"
-      ]
+      ],
+      "lat": 40.6871,
+      "lon": -73.9754
     },
     {
       "id": "106",
@@ -5259,7 +5891,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fulton St"
-      ]
+      ],
+      "lat": 40.7104,
+      "lon": -74.0076
     },
     {
       "id": "172",
@@ -5276,7 +5910,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fulton St"
-      ]
+      ],
+      "lat": 40.7102,
+      "lon": -74.0077
     },
     {
       "id": "332",
@@ -5293,7 +5929,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fulton St"
-      ]
+      ],
+      "lat": 40.7094,
+      "lon": -74.0066
     },
     {
       "id": "412",
@@ -5310,7 +5948,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Fulton St"
-      ]
+      ],
+      "lat": 40.7104,
+      "lon": -74.0095
     },
     {
       "id": "95",
@@ -5327,7 +5967,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Gates Av"
-      ]
+      ],
+      "lat": 40.6896,
+      "lon": -73.9223
     },
     {
       "id": "122",
@@ -5343,7 +5985,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Graham Av"
-      ]
+      ],
+      "lat": 40.7146,
+      "lon": -73.9441
     },
     {
       "id": "340",
@@ -5360,7 +6004,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grand Army Plaza"
-      ]
+      ],
+      "lat": 40.6752,
+      "lon": -73.971
     },
     {
       "id": "265",
@@ -5377,7 +6023,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grand Av-Newtown"
-      ]
+      ],
+      "lat": 40.737,
+      "lon": -73.8772
     },
     {
       "id": "402",
@@ -5395,7 +6043,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grand Central-42 St"
-      ]
+      ],
+      "lat": 40.7518,
+      "lon": -73.9768
     },
     {
       "id": "465",
@@ -5411,7 +6061,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grand Central-42 St"
-      ]
+      ],
+      "lat": 40.7514,
+      "lon": -73.976
     },
     {
       "id": "469",
@@ -5427,7 +6079,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grand Central-42 St"
-      ]
+      ],
+      "lat": 40.7528,
+      "lon": -73.9792
     },
     {
       "id": "123",
@@ -5443,7 +6097,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grand St"
-      ]
+      ],
+      "lat": 40.7119,
+      "lon": -73.9407
     },
     {
       "id": "231",
@@ -5460,7 +6116,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grand St"
-      ]
+      ],
+      "lat": 40.7183,
+      "lon": -73.9938
     },
     {
       "id": "189",
@@ -5476,7 +6134,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grant Av"
-      ]
+      ],
+      "lat": 40.677,
+      "lon": -73.865
     },
     {
       "id": "509",
@@ -5492,7 +6152,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grant City"
-      ]
+      ],
+      "lat": 40.579,
+      "lon": -74.1097
     },
     {
       "id": "505",
@@ -5508,7 +6170,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Grasmere"
-      ]
+      ],
+      "lat": 40.6031,
+      "lon": -74.0841
     },
     {
       "id": "513",
@@ -5524,7 +6188,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Great Kills"
-      ]
+      ],
+      "lat": 40.5512,
+      "lon": -74.1514
     },
     {
       "id": "283",
@@ -5540,7 +6206,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Greenpoint Av"
-      ]
+      ],
+      "lat": 40.7314,
+      "lon": -73.9544
     },
     {
       "id": "421",
@@ -5557,7 +6225,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Gun Hill Rd"
-      ]
+      ],
+      "lat": 40.8779,
+      "lon": -73.8663
     },
     {
       "id": "444",
@@ -5573,7 +6243,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Gun Hill Rd"
-      ]
+      ],
+      "lat": 40.8695,
+      "lon": -73.8464
     },
     {
       "id": "94",
@@ -5589,7 +6261,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Halsey St"
-      ]
+      ],
+      "lat": 40.6864,
+      "lon": -73.9166
     },
     {
       "id": "129",
@@ -5605,7 +6279,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Halsey St"
-      ]
+      ],
+      "lat": 40.6956,
+      "lon": -73.9041
     },
     {
       "id": "436",
@@ -5621,7 +6297,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Harlem-148 St"
-      ]
+      ],
+      "lat": 40.8239,
+      "lon": -73.9365
     },
     {
       "id": "100",
@@ -5638,7 +6316,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Hewes St"
-      ]
+      ],
+      "lat": 40.7069,
+      "lon": -73.9534
     },
     {
       "id": "173",
@@ -5655,7 +6335,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "High St"
-      ]
+      ],
+      "lat": 40.6993,
+      "lon": -73.9905
     },
     {
       "id": "324",
@@ -5671,7 +6353,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Houston St"
-      ]
+      ],
+      "lat": 40.7283,
+      "lon": -74.0054
     },
     {
       "id": "198",
@@ -5687,7 +6371,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Howard Beach-JFK Airport"
-      ]
+      ],
+      "lat": 40.6605,
+      "lon": -73.8303
     },
     {
       "id": "336",
@@ -5704,7 +6390,9 @@
       "accessibility_notes": "Outbound only",
       "outage_names": [
         "Hoyt St"
-      ]
+      ],
+      "lat": 40.6905,
+      "lon": -73.9851
     },
     {
       "id": "175",
@@ -5722,7 +6410,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Hoyt-Schermerhorn Sts"
-      ]
+      ],
+      "lat": 40.6885,
+      "lon": -73.985
     },
     {
       "id": "516",
@@ -5738,7 +6428,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Huguenot"
-      ]
+      ],
+      "lat": 40.5337,
+      "lon": -74.1918
     },
     {
       "id": "463",
@@ -5754,7 +6446,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Hunters Point Av"
-      ]
+      ],
+      "lat": 40.7422,
+      "lon": -73.9489
     },
     {
       "id": "371",
@@ -5770,7 +6464,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Hunts Point Av"
-      ]
+      ],
+      "lat": 40.8209,
+      "lon": -73.8905
     },
     {
       "id": "431",
@@ -5787,7 +6483,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Intervale Av"
-      ]
+      ],
+      "lat": 40.8222,
+      "lon": -73.8967
     },
     {
       "id": "143",
@@ -5803,7 +6501,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Inwood-207 St"
-      ]
+      ],
+      "lat": 40.8681,
+      "lon": -73.9199
     },
     {
       "id": "433",
@@ -5820,7 +6520,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jackson Av"
-      ]
+      ],
+      "lat": 40.8165,
+      "lon": -73.9078
     },
     {
       "id": "267",
@@ -5839,7 +6541,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jackson Hts-Roosevelt Av"
-      ]
+      ],
+      "lat": 40.7466,
+      "lon": -73.8913
     },
     {
       "id": "278",
@@ -5857,7 +6561,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jamaica Center-Parsons/Archer"
-      ]
+      ],
+      "lat": 40.7021,
+      "lon": -73.8011
     },
     {
       "id": "254",
@@ -5873,7 +6579,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jamaica-179 St"
-      ]
+      ],
+      "lat": 40.7126,
+      "lon": -73.7838
     },
     {
       "id": "280",
@@ -5889,7 +6597,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jamaica-Van Wyck"
-      ]
+      ],
+      "lat": 40.7026,
+      "lon": -73.8169
     },
     {
       "id": "174",
@@ -5907,7 +6617,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jay St-MetroTech"
-      ]
+      ],
+      "lat": 40.6923,
+      "lon": -73.9873
     },
     {
       "id": "25",
@@ -5923,7 +6635,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jay St-MetroTech"
-      ]
+      ],
+      "lat": 40.6922,
+      "lon": -73.9859
     },
     {
       "id": "508",
@@ -5939,7 +6653,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jefferson Av"
-      ]
+      ],
+      "lat": 40.5836,
+      "lon": -74.1033
     },
     {
       "id": "126",
@@ -5955,7 +6671,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Jefferson St"
-      ]
+      ],
+      "lat": 40.7066,
+      "lon": -73.9229
     },
     {
       "id": "451",
@@ -5971,7 +6689,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Junction Blvd"
-      ]
+      ],
+      "lat": 40.7491,
+      "lon": -73.8695
     },
     {
       "id": "349",
@@ -5987,7 +6707,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Junius St"
-      ]
+      ],
+      "lat": 40.6635,
+      "lon": -73.9024
     },
     {
       "id": "259",
@@ -6004,7 +6726,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kew Gardens-Union Tpke"
-      ]
+      ],
+      "lat": 40.7144,
+      "lon": -73.831
     },
     {
       "id": "250",
@@ -6020,7 +6744,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kings Hwy"
-      ]
+      ],
+      "lat": 40.6032,
+      "lon": -73.9724
     },
     {
       "id": "51",
@@ -6037,7 +6763,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kings Hwy"
-      ]
+      ],
+      "lat": 40.6087,
+      "lon": -73.9577
     },
     {
       "id": "77",
@@ -6053,7 +6781,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kings Hwy"
-      ]
+      ],
+      "lat": 40.6039,
+      "lon": -73.9804
     },
     {
       "id": "212",
@@ -6070,7 +6800,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kingsbridge Rd"
-      ]
+      ],
+      "lat": 40.867,
+      "lon": -73.8935
     },
     {
       "id": "381",
@@ -6086,7 +6818,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kingsbridge Rd"
-      ]
+      ],
+      "lat": 40.8678,
+      "lon": -73.8972
     },
     {
       "id": "344",
@@ -6102,7 +6836,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kingston Av"
-      ]
+      ],
+      "lat": 40.6694,
+      "lon": -73.9422
     },
     {
       "id": "180",
@@ -6118,7 +6854,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kingston-Throop Avs"
-      ]
+      ],
+      "lat": 40.6799,
+      "lon": -73.9409
     },
     {
       "id": "113",
@@ -6134,7 +6872,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Knickerbocker Av"
-      ]
+      ],
+      "lat": 40.6987,
+      "lon": -73.9197
     },
     {
       "id": "96",
@@ -6150,7 +6890,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Kosciuszko St"
-      ]
+      ],
+      "lat": 40.6933,
+      "lon": -73.9288
     },
     {
       "id": "176",
@@ -6166,7 +6908,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Lafayette Av"
-      ]
+      ],
+      "lat": 40.6861,
+      "lon": -73.9739
     },
     {
       "id": "275",
@@ -6183,7 +6927,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Lexington Av/53 St"
-      ]
+      ],
+      "lat": 40.7576,
+      "lon": -73.9691
     },
     {
       "id": "7",
@@ -6201,7 +6947,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Lexington Av/59 St"
-      ]
+      ],
+      "lat": 40.7627,
+      "lon": -73.9673
     },
     {
       "id": "223",
@@ -6218,7 +6966,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Lexington Av/63 St"
-      ]
+      ],
+      "lat": 40.7646,
+      "lon": -73.9661
     },
     {
       "id": "185",
@@ -6234,7 +6984,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Liberty Av"
-      ]
+      ],
+      "lat": 40.6745,
+      "lon": -73.8965
     },
     {
       "id": "135",
@@ -6250,7 +7002,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Livonia Av"
-      ]
+      ],
+      "lat": 40.664,
+      "lon": -73.9006
     },
     {
       "id": "372",
@@ -6266,7 +7020,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Longwood Av"
-      ]
+      ],
+      "lat": 40.8161,
+      "lon": -73.8964
     },
     {
       "id": "121",
@@ -6282,7 +7038,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Lorimer St"
-      ]
+      ],
+      "lat": 40.7141,
+      "lon": -73.9503
     },
     {
       "id": "99",
@@ -6299,7 +7057,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Lorimer St"
-      ]
+      ],
+      "lat": 40.7039,
+      "lon": -73.9474
     },
     {
       "id": "296",
@@ -6315,7 +7075,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Marble Hill-225 St"
-      ]
+      ],
+      "lat": 40.8746,
+      "lon": -73.9098
     },
     {
       "id": "101",
@@ -6333,7 +7095,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Marcy Av"
-      ]
+      ],
+      "lat": 40.7084,
+      "lon": -73.9578
     },
     {
       "id": "285",
@@ -6349,7 +7113,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Metropolitan Av"
-      ]
+      ],
+      "lat": 40.7128,
+      "lon": -73.9514
     },
     {
       "id": "448",
@@ -6365,7 +7131,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Mets-Willets Point"
-      ]
+      ],
+      "lat": 40.7546,
+      "lon": -73.8456
     },
     {
       "id": "108",
@@ -6381,7 +7149,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Middle Village-Metropolitan Av"
-      ]
+      ],
+      "lat": 40.7114,
+      "lon": -73.8896
     },
     {
       "id": "362",
@@ -6397,7 +7167,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Middletown Rd"
-      ]
+      ],
+      "lat": 40.8439,
+      "lon": -73.8363
     },
     {
       "id": "124",
@@ -6413,7 +7185,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Montrose Av"
-      ]
+      ],
+      "lat": 40.7077,
+      "lon": -73.9399
     },
     {
       "id": "125",
@@ -6429,7 +7203,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Morgan Av"
-      ]
+      ],
+      "lat": 40.7062,
+      "lon": -73.9331
     },
     {
       "id": "446",
@@ -6445,7 +7221,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Morris Park"
-      ]
+      ],
+      "lat": 40.8544,
+      "lon": -73.8605
     },
     {
       "id": "368",
@@ -6461,7 +7239,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Morrison Av-Soundview"
-      ]
+      ],
+      "lat": 40.8295,
+      "lon": -73.8745
     },
     {
       "id": "379",
@@ -6477,7 +7257,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Mosholu Pkwy"
-      ]
+      ],
+      "lat": 40.8798,
+      "lon": -73.8847
     },
     {
       "id": "386",
@@ -6493,7 +7275,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Mt Eden Av"
-      ]
+      ],
+      "lat": 40.8444,
+      "lon": -73.9147
     },
     {
       "id": "97",
@@ -6511,7 +7295,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Myrtle Av"
-      ]
+      ],
+      "lat": 40.6972,
+      "lon": -73.9357
     },
     {
       "id": "288",
@@ -6527,7 +7313,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Myrtle-Willoughby Avs"
-      ]
+      ],
+      "lat": 40.6946,
+      "lon": -73.949
     },
     {
       "id": "112",
@@ -6543,7 +7331,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Myrtle-Wyckoff Avs"
-      ]
+      ],
+      "lat": 40.6994,
+      "lon": -73.9124
     },
     {
       "id": "128",
@@ -6559,7 +7349,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Myrtle-Wyckoff Avs"
-      ]
+      ],
+      "lat": 40.6998,
+      "lon": -73.9116
     },
     {
       "id": "284",
@@ -6575,7 +7367,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Nassau Av"
-      ]
+      ],
+      "lat": 40.7246,
+      "lon": -73.9513
     },
     {
       "id": "53",
@@ -6591,7 +7385,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Neck Rd"
-      ]
+      ],
+      "lat": 40.5952,
+      "lon": -73.9552
     },
     {
       "id": "253",
@@ -6607,7 +7403,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Neptune Av"
-      ]
+      ],
+      "lat": 40.581,
+      "lon": -73.9746
     },
     {
       "id": "417",
@@ -6624,7 +7422,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Nereid Av"
-      ]
+      ],
+      "lat": 40.8984,
+      "lon": -73.8544
     },
     {
       "id": "337",
@@ -6643,7 +7443,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Nevins St"
-      ]
+      ],
+      "lat": 40.6882,
+      "lon": -73.9805
     },
     {
       "id": "510",
@@ -6659,7 +7461,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "New Dorp"
-      ]
+      ],
+      "lat": 40.5735,
+      "lon": -74.1172
     },
     {
       "id": "136",
@@ -6675,7 +7479,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "New Lots Av"
-      ]
+      ],
+      "lat": 40.6587,
+      "lon": -73.8992
     },
     {
       "id": "352",
@@ -6691,7 +7497,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "New Lots Av"
-      ]
+      ],
+      "lat": 40.6662,
+      "lon": -73.8841
     },
     {
       "id": "73",
@@ -6707,7 +7515,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "New Utrecht Av"
-      ]
+      ],
+      "lat": 40.6248,
+      "lon": -73.9964
     },
     {
       "id": "358",
@@ -6724,7 +7534,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Newkirk Av-Little Haiti"
-      ]
+      ],
+      "lat": 40.64,
+      "lon": -73.9484
     },
     {
       "id": "47",
@@ -6741,7 +7553,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Newkirk Plaza"
-      ]
+      ],
+      "lat": 40.6351,
+      "lon": -73.9628
     },
     {
       "id": "269",
@@ -6758,7 +7572,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Northern Blvd"
-      ]
+      ],
+      "lat": 40.7529,
+      "lon": -73.906
     },
     {
       "id": "88",
@@ -6775,7 +7591,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Norwood Av"
-      ]
+      ],
+      "lat": 40.6814,
+      "lon": -73.88
     },
     {
       "id": "210",
@@ -6791,7 +7609,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Norwood-205 St"
-      ]
+      ],
+      "lat": 40.8748,
+      "lon": -73.8789
     },
     {
       "id": "179",
@@ -6808,7 +7628,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Nostrand Av"
-      ]
+      ],
+      "lat": 40.6804,
+      "lon": -73.9504
     },
     {
       "id": "343",
@@ -6824,7 +7646,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Nostrand Av"
-      ]
+      ],
+      "lat": 40.6698,
+      "lon": -73.9505
     },
     {
       "id": "511",
@@ -6840,7 +7664,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Oakwood Heights"
-      ]
+      ],
+      "lat": 40.5651,
+      "lon": -74.1263
     },
     {
       "id": "56",
@@ -6856,7 +7682,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Ocean Pkwy"
-      ]
+      ],
+      "lat": 40.5763,
+      "lon": -73.9685
     },
     {
       "id": "506",
@@ -6872,7 +7700,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Old Town"
-      ]
+      ],
+      "lat": 40.5966,
+      "lon": -74.0874
     },
     {
       "id": "195",
@@ -6888,7 +7718,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Ozone Park-Lefferts Blvd"
-      ]
+      ],
+      "lat": 40.686,
+      "lon": -73.8258
     },
     {
       "id": "141",
@@ -6904,7 +7736,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Park Pl"
-      ]
+      ],
+      "lat": 40.6748,
+      "lon": -73.9576
     },
     {
       "id": "331",
@@ -6921,7 +7755,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Park Place"
-      ]
+      ],
+      "lat": 40.7131,
+      "lon": -74.0088
     },
     {
       "id": "366",
@@ -6937,7 +7773,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Parkchester"
-      ]
+      ],
+      "lat": 40.8332,
+      "lon": -73.8608
     },
     {
       "id": "43",
@@ -6953,7 +7791,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Parkside Av"
-      ]
+      ],
+      "lat": 40.6553,
+      "lon": -73.9615
     },
     {
       "id": "256",
@@ -6969,7 +7809,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Parsons Blvd"
-      ]
+      ],
+      "lat": 40.7076,
+      "lon": -73.8033
     },
     {
       "id": "360",
@@ -6985,7 +7827,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Pelham Bay Park"
-      ]
+      ],
+      "lat": 40.8525,
+      "lon": -73.8281
     },
     {
       "id": "424",
@@ -7002,7 +7846,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Pelham Pkwy"
-      ]
+      ],
+      "lat": 40.8572,
+      "lon": -73.8676
     },
     {
       "id": "445",
@@ -7018,7 +7864,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Pelham Pkwy"
-      ]
+      ],
+      "lat": 40.859,
+      "lon": -73.8554
     },
     {
       "id": "350",
@@ -7034,7 +7882,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Pennsylvania Av"
-      ]
+      ],
+      "lat": 40.6646,
+      "lon": -73.8949
     },
     {
       "id": "518",
@@ -7050,7 +7900,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Pleasant Plains"
-      ]
+      ],
+      "lat": 40.5224,
+      "lon": -74.2178
     },
     {
       "id": "353",
@@ -7067,7 +7919,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "President St-Medgar Evers College"
-      ]
+      ],
+      "lat": 40.6679,
+      "lon": -73.9507
     },
     {
       "id": "17",
@@ -7084,7 +7938,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Prince St"
-      ]
+      ],
+      "lat": 40.7243,
+      "lon": -73.9977
     },
     {
       "id": "517",
@@ -7100,7 +7956,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Prince's Bay"
-      ]
+      ],
+      "lat": 40.5255,
+      "lon": -74.2001
     },
     {
       "id": "432",
@@ -7117,7 +7975,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Prospect Av"
-      ]
+      ],
+      "lat": 40.8196,
+      "lon": -73.9018
     },
     {
       "id": "30",
@@ -7133,7 +7993,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Prospect Av"
-      ]
+      ],
+      "lat": 40.6654,
+      "lon": -73.9929
     },
     {
       "id": "42",
@@ -7151,7 +8013,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Prospect Park"
-      ]
+      ],
+      "lat": 40.6616,
+      "lon": -73.9622
     },
     {
       "id": "273",
@@ -7169,7 +8033,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Queens Plaza"
-      ]
+      ],
+      "lat": 40.749,
+      "lon": -73.9372
     },
     {
       "id": "461",
@@ -7188,7 +8054,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Queensboro Plaza"
-      ]
+      ],
+      "lat": 40.7506,
+      "lon": -73.9402
     },
     {
       "id": "182",
@@ -7204,7 +8072,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Ralph Av"
-      ]
+      ],
+      "lat": 40.6788,
+      "lon": -73.9208
     },
     {
       "id": "22",
@@ -7221,7 +8091,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Rector St"
-      ]
+      ],
+      "lat": 40.7072,
+      "lon": -74.0133
     },
     {
       "id": "329",
@@ -7237,7 +8109,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Rector St"
-      ]
+      ],
+      "lat": 40.7075,
+      "lon": -74.0138
     },
     {
       "id": "519",
@@ -7253,7 +8127,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Richmond Valley"
-      ]
+      ],
+      "lat": 40.5196,
+      "lon": -74.2291
     },
     {
       "id": "183",
@@ -7269,7 +8145,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Rockaway Av"
-      ]
+      ],
+      "lat": 40.6783,
+      "lon": -73.9119
     },
     {
       "id": "348",
@@ -7285,7 +8163,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Rockaway Av"
-      ]
+      ],
+      "lat": 40.6625,
+      "lon": -73.9089
     },
     {
       "id": "192",
@@ -7301,7 +8181,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Rockaway Blvd"
-      ]
+      ],
+      "lat": 40.6804,
+      "lon": -73.8439
     },
     {
       "id": "203",
@@ -7318,7 +8200,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Rockaway Park-Beach 116 St"
-      ]
+      ],
+      "lat": 40.5809,
+      "lon": -73.8356
     },
     {
       "id": "222",
@@ -7334,7 +8218,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Roosevelt Island"
-      ]
+      ],
+      "lat": 40.7591,
+      "lon": -73.9533
     },
     {
       "id": "347",
@@ -7350,7 +8236,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Saratoga Av"
-      ]
+      ],
+      "lat": 40.6615,
+      "lon": -73.9163
     },
     {
       "id": "111",
@@ -7366,7 +8254,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Seneca Av"
-      ]
+      ],
+      "lat": 40.7028,
+      "lon": -73.9077
     },
     {
       "id": "54",
@@ -7383,7 +8273,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Sheepshead Bay"
-      ]
+      ],
+      "lat": 40.5869,
+      "lon": -73.9542
     },
     {
       "id": "187",
@@ -7399,7 +8291,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Shepherd Av"
-      ]
+      ],
+      "lat": 40.6741,
+      "lon": -73.8808
     },
     {
       "id": "430",
@@ -7416,7 +8310,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Simpson St"
-      ]
+      ],
+      "lat": 40.8241,
+      "lon": -73.8931
     },
     {
       "id": "238",
@@ -7433,7 +8329,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Smith-9 Sts"
-      ]
+      ],
+      "lat": 40.6736,
+      "lon": -73.996
     },
     {
       "id": "330",
@@ -7449,7 +8347,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "South Ferry"
-      ]
+      ],
+      "lat": 40.7021,
+      "lon": -74.0137
     },
     {
       "id": "168",
@@ -7466,7 +8366,9 @@
       "accessibility_notes": "Downtown only",
       "outage_names": [
         "Spring St"
-      ]
+      ],
+      "lat": 40.7262,
+      "lon": -74.0037
     },
     {
       "id": "409",
@@ -7482,7 +8384,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Spring St"
-      ]
+      ],
+      "lat": 40.7223,
+      "lon": -73.9971
     },
     {
       "id": "501",
@@ -7498,7 +8402,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "St George"
-      ]
+      ],
+      "lat": 40.6437,
+      "lon": -74.0736
     },
     {
       "id": "367",
@@ -7514,7 +8420,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "St Lawrence Av"
-      ]
+      ],
+      "lat": 40.8315,
+      "lon": -73.8676
     },
     {
       "id": "503",
@@ -7530,7 +8438,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Stapleton"
-      ]
+      ],
+      "lat": 40.6279,
+      "lon": -74.0752
     },
     {
       "id": "271",
@@ -7547,7 +8457,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Steinway St"
-      ]
+      ],
+      "lat": 40.7569,
+      "lon": -73.9207
     },
     {
       "id": "354",
@@ -7564,7 +8476,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Sterling St"
-      ]
+      ],
+      "lat": 40.6627,
+      "lon": -73.9509
     },
     {
       "id": "257",
@@ -7580,7 +8494,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Sutphin Blvd"
-      ]
+      ],
+      "lat": 40.7055,
+      "lon": -73.8107
     },
     {
       "id": "279",
@@ -7598,7 +8514,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Sutphin Blvd-Archer Av-JFK Airport"
-      ]
+      ],
+      "lat": 40.7005,
+      "lon": -73.808
     },
     {
       "id": "134",
@@ -7614,7 +8532,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Sutter Av"
-      ]
+      ],
+      "lat": 40.6694,
+      "lon": -73.902
     },
     {
       "id": "346",
@@ -7630,7 +8550,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Sutter Av-Rutland Rd"
-      ]
+      ],
+      "lat": 40.6647,
+      "lon": -73.9226
     },
     {
       "id": "11",
@@ -7649,7 +8571,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Times Sq-42 St"
-      ]
+      ],
+      "lat": 40.7547,
+      "lon": -73.9868
     },
     {
       "id": "317",
@@ -7667,7 +8591,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Times Sq-42 St"
-      ]
+      ],
+      "lat": 40.7553,
+      "lon": -73.9875
     },
     {
       "id": "467",
@@ -7683,7 +8609,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Times Sq-42 St"
-      ]
+      ],
+      "lat": 40.7555,
+      "lon": -73.9877
     },
     {
       "id": "468",
@@ -7699,7 +8627,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Times Sq-42 St"
-      ]
+      ],
+      "lat": 40.756,
+      "lon": -73.9862
     },
     {
       "id": "502",
@@ -7715,7 +8645,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Tompkinsville"
-      ]
+      ],
+      "lat": 40.6369,
+      "lon": -74.0748
     },
     {
       "id": "522",
@@ -7731,7 +8663,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Tottenville"
-      ]
+      ],
+      "lat": 40.5128,
+      "lon": -74.252
     },
     {
       "id": "215",
@@ -7748,7 +8682,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Tremont Av"
-      ]
+      ],
+      "lat": 40.8504,
+      "lon": -73.9052
     },
     {
       "id": "28",
@@ -7764,7 +8700,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Union St"
-      ]
+      ],
+      "lat": 40.6773,
+      "lon": -73.9831
     },
     {
       "id": "181",
@@ -7781,7 +8719,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Utica Av"
-      ]
+      ],
+      "lat": 40.6794,
+      "lon": -73.9307
     },
     {
       "id": "293",
@@ -7797,7 +8737,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Van Cortlandt Park-242 St"
-      ]
+      ],
+      "lat": 40.8892,
+      "lon": -73.8986
     },
     {
       "id": "186",
@@ -7813,7 +8755,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Van Siclen Av"
-      ]
+      ],
+      "lat": 40.6727,
+      "lon": -73.8904
     },
     {
       "id": "351",
@@ -7829,7 +8773,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Van Siclen Av"
-      ]
+      ],
+      "lat": 40.6654,
+      "lon": -73.8894
     },
     {
       "id": "90",
@@ -7846,7 +8792,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Van Siclen Av"
-      ]
+      ],
+      "lat": 40.678,
+      "lon": -73.8917
     },
     {
       "id": "464",
@@ -7862,7 +8810,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Vernon Blvd-Jackson Av"
-      ]
+      ],
+      "lat": 40.7426,
+      "lon": -73.9536
     },
     {
       "id": "167",
@@ -7885,7 +8835,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "W 4 St-Wash Sq"
-      ]
+      ],
+      "lat": 40.7323,
+      "lon": -74.0005
     },
     {
       "id": "57",
@@ -7902,7 +8854,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "W 8 St-NY Aquarium"
-      ]
+      ],
+      "lat": 40.5761,
+      "lon": -73.9759
     },
     {
       "id": "328",
@@ -7918,7 +8872,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "WTC Cortlandt"
-      ]
+      ],
+      "lat": 40.7118,
+      "lon": -74.0122
     },
     {
       "id": "416",
@@ -7934,7 +8890,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Wakefield-241 St"
-      ]
+      ],
+      "lat": 40.9031,
+      "lon": -73.8506
     },
     {
       "id": "333",
@@ -7951,7 +8909,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Wall St"
-      ]
+      ],
+      "lat": 40.7068,
+      "lon": -74.0091
     },
     {
       "id": "413",
@@ -7968,7 +8928,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Wall St"
-      ]
+      ],
+      "lat": 40.7076,
+      "lon": -74.0119
     },
     {
       "id": "427",
@@ -7985,7 +8947,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "West Farms Sq-E Tremont Av"
-      ]
+      ],
+      "lat": 40.8403,
+      "lon": -73.88
     },
     {
       "id": "363",
@@ -8001,7 +8965,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Westchester Sq-E Tremont Av"
-      ]
+      ],
+      "lat": 40.8399,
+      "lon": -73.843
     },
     {
       "id": "23",
@@ -8018,7 +8984,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Whitehall St-South Ferry"
-      ]
+      ],
+      "lat": 40.7031,
+      "lon": -74.013
     },
     {
       "id": "370",
@@ -8034,7 +9002,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Whitlock Av"
-      ]
+      ],
+      "lat": 40.8265,
+      "lon": -73.8863
     },
     {
       "id": "130",
@@ -8050,7 +9020,9 @@
       "accessibility_notes": "Manhattan-bound only",
       "outage_names": [
         "Wilson Av"
-      ]
+      ],
+      "lat": 40.6888,
+      "lon": -73.904
     },
     {
       "id": "355",
@@ -8067,7 +9039,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Winthrop St"
-      ]
+      ],
+      "lat": 40.6567,
+      "lon": -73.9502
     },
     {
       "id": "264",
@@ -8084,7 +9058,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Woodhaven Blvd"
-      ]
+      ],
+      "lat": 40.7331,
+      "lon": -73.8692
     },
     {
       "id": "83",
@@ -8101,7 +9077,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Woodhaven Blvd"
-      ]
+      ],
+      "lat": 40.6939,
+      "lon": -73.8516
     },
     {
       "id": "378",
@@ -8117,7 +9095,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "Woodlawn"
-      ]
+      ],
+      "lat": 40.886,
+      "lon": -73.8788
     },
     {
       "id": "171",
@@ -8133,7 +9113,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "World Trade Center"
-      ]
+      ],
+      "lat": 40.7126,
+      "lon": -74.0098
     },
     {
       "id": "235",
@@ -8149,7 +9131,9 @@
       "accessibility_notes": "",
       "outage_names": [
         "York St"
-      ]
+      ],
+      "lat": 40.7014,
+      "lon": -73.9868
     },
     {
       "id": "364",
@@ -8165,7 +9149,10 @@
       "accessibility_notes": "",
       "outage_names": [
         "Zerega Av"
-      ]
+      ],
+      "lat": 40.8365,
+      "lon": -73.847
     }
-  ]
+  ],
+  "coordinates_source": "https://data.ny.gov/resource/39hk-dx4f.json (gtfs_latitude, gtfs_longitude; averaged per station complex)"
 }

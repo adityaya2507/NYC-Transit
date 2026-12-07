@@ -1,0 +1,58 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <link rel="stylesheet" href="{% static 'myapp/vendor/leaflet/leaflet.css' %}">
+  {% include "myapp/_head.html" %}
+  <title>Live Map · NYC Transit Hub</title>
+</head>
+<body data-page="map">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="map-shell">
+    <div id="map" role="region" aria-label="Subway map" data-i18n-aria="map.label"></div>
+
+    <section id="map-panel" class="map-panel" aria-labelledby="map-title">
+      <div class="map-panel-head">
+        <div class="map-panel-title">
+          <h1 id="map-title" data-i18n="map.title">Live subway map</h1>
+          <button id="panel-toggle" class="text-btn map-panel-toggle" type="button" aria-expanded="true" aria-controls="map-panel-body" data-i18n="map.hide">Hide</button>
+        </div>
+        <label class="map-search" for="map-query">
+          <span class="visually-hidden" data-i18n="station.name">Station name</span>
+          <span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/search.svg' %}')" aria-hidden="true"></span>
+          <input id="map-query" class="field" type="search" placeholder="Find a station" data-i18n-placeholder="map.search" autocomplete="off">
+        </label>
+        <div id="map-results" class="map-results"></div>
+      </div>
+      <div id="map-panel-body" class="map-panel-body">
+        <p id="map-message" class="meta" role="status" data-i18n="map.loading">Loading the map…</p>
+        <div>
+          <h2 class="section-title" data-i18n="map.lines">Lines</h2>
+          <p class="meta" data-i18n="map.linesHint">Tap a line to follow it. Tap again to see every line.</p>
+          <div id="line-chips" class="line-chips"></div>
+        </div>
+        <div class="map-toggles">
+          <label class="filter"><input type="checkbox" id="only-problems"> <span data-i18n="map.onlyProblems">Only lines with problems</span></label>
+          <label class="filter"><input type="checkbox" id="step-free"> <span data-i18n="map.stepFree">Highlight step-free stations</span></label>
+        </div>
+        <div>
+          <button id="near-me" class="btn" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/locate-fixed.svg' %}')" aria-hidden="true"></span><span data-i18n="map.nearMe">Stations near me</span></button>
+          <div id="near-list" class="near-list" aria-live="polite"></div>
+        </div>
+        <div class="legend">
+          <h2 class="section-title" data-i18n="map.legend">Key</h2>
+          <span><i class="glow" style="--c:var(--bad)"></i><span data-i18n="map.legendBad">Delays or service change</span></span>
+          <span><i class="glow" style="--c:var(--planned-mark)"></i><span data-i18n="map.legendPlanned">Planned work</span></span>
+          <span><i style="--c:var(--bad)"></i><span data-i18n="map.legendStation">Station on a line with problems</span></span>
+          <span><i style="--c:var(--accent)"></i><span data-i18n="map.legendAccess">Step-free station</span></span>
+        </div>
+        <p class="meta" data-i18n="map.note">Line shapes connect the stations in order, so they're simplified, not exact tracks.</p>
+      </div>
+    </section>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script src="{% static 'myapp/vendor/leaflet/leaflet.js' %}"></script>
+  <script type="module" src="{% static 'myapp/map.js' %}"></script>
+</body>
+</html>

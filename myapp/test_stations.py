@@ -89,4 +89,5 @@ class StatusPagesTests(TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.context["page"], page)
             self.assertContains(response, f'data-page="{page}"')
-            self.assertContains(response, 'aria-label="Transit status pages"')
+            self.assertContains(response, 'class="main-nav" aria-label="Main"')
+            self.assertContains(response, 'href="/map/"')

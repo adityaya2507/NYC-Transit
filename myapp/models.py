@@ -90,3 +90,23 @@ class Favorite(models.Model):
 
     def __str__(self):
         return f"{self.user} - {self.kind}: {self.name}"
+
+
+class PushSubscription(models.Model):
+    """One browser or phone that asked for alerts about its owner's saved lines."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_subscriptions"
+    )
+    endpoint = models.URLField(max_length=1000, unique=True)  # the push service's address for this device
+    p256dh = models.CharField(max_length=200)  # the device's public key (messages are encrypted to it)
+    auth = models.CharField(max_length=100)  # the device's shared secret
+    lang = models.CharField(max_length=5, default="en")
+    # Status of each saved line when we last looked, e.g. {"A": "Delays"}. A push goes
+    # out only when one of these changes, so nobody gets the same alert twice.
+    last_statuses = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_sent_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.user} - {self.endpoint[:40]}"

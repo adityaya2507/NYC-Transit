@@ -1,5 +1,6 @@
 // Small DOM components shared across the existing vanilla JavaScript frontend.
-import { t } from "./i18n.js";
+import { t, tStatus } from "./i18n.js";
+import { severity } from "./geo.js";
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -122,3 +123,11 @@ export function equipmentReport(o, when) {
   item.append(el("p", "meta", notes.join(". ").replace(/\.\.(?=\s|$)/g, ".")));
   return item;
 }
+
+// "Planned - Part Suspended" -> "Planned work", "Good Service" -> "Good service", "Delays" -> "Delays"
+export function statusWord(status = "Good Service") {
+  if (severity(status) === "planned") return tStatus("Planned work");
+  return tStatus(status.charAt(0) + status.slice(1).toLowerCase());
+}
+// Lines in the order riders know them (and the MTA's boards use).
+export const LINE_ORDER = ["1", "2", "3", "4", "5", "6", "7", "A", "C", "E", "B", "D", "F", "M", "G", "J", "Z", "L", "N", "Q", "R", "W", "GS", "FS", "H", "SI"];

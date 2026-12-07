@@ -56,7 +56,8 @@ jobs:
   deploy:
     name: Deploy to AWS
     needs: tests
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Only the team repo deploys to AWS (copies of it host on Render instead; see render.yaml).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'strangesybil/NYC-Transit'
 
     runs-on: ubuntu-latest
     steps:

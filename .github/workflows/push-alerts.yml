@@ -1,0 +1,22 @@
+name: Push alerts
+
+# Render's free plan sleeps when nobody visits, so nothing would notice a saved line
+# changing. Every 10 minutes this wakes the site and asks it to check; it only sends
+# a push when a saved line's status actually changed.
+# Set the repository variable SITE_URL (Settings → Secrets and variables → Actions →
+# Variables), e.g. https://nyc-transit-hub.onrender.com, to turn it on.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    if: vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check saved lines and send alerts
+        run: curl --fail --silent --show-error --max-time 120 "${{ vars.SITE_URL }}/api/push/run/"

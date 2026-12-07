@@ -1,0 +1,29 @@
+# One-click hosting on Render (free plan). Render → New → Blueprint → pick this repo.
+# It creates the website and a Postgres database, and fills in every secret itself.
+databases:
+  - name: nyc-transit-db
+    plan: free
+    databaseName: nyctransit
+    user: nyctransit
+
+services:
+  - type: web
+    name: nyc-transit-hub
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
+    startCommand: gunicorn nyctransit.wsgi:application --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /api/push/key/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: PUSH_VAPID_SECRET  # the push alert key pair is derived from this
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nyc-transit-db
+          property: connectionString

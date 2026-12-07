@@ -20,13 +20,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-gcp_9ke+uc684x3*kemlub=2drc5gwv#*yx!szz4c&q+8@6_=d'
+# On Render these come from environment variables (see render.yaml); the fallbacks
+# below are only for running on your laptop.
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY', 'django-insecure-gcp_9ke+uc684x3*kemlub=2drc5gwv#*yx!szz4c&q+8@6_=d'
+)
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = [".elasticbeanstalk.com", "localhost", "127.0.0.1"]
+ALLOWED_HOSTS = [".elasticbeanstalk.com", ".onrender.com", "localhost", "127.0.0.1"]
+ALLOWED_HOSTS += [h for h in os.environ.get('EXTRA_ALLOWED_HOSTS', '').split(',') if h]
+CSRF_TRUSTED_ORIGINS = ["https://*.onrender.com"]
+# Render terminates HTTPS in front of the app and says so in this header.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
 # Application definition
@@ -43,6 +48,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # serves /static/ when DEBUG is off
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -84,6 +90,12 @@ DATABASES = {
         'NAME': os.environ.get('SQLITE_PATH', BASE_DIR / 'db.sqlite3'),
     }
 }
+# On Render the database is Postgres (its disk is wiped on every deploy, so SQLite
+# would lose everyone's saved lines). Render puts the address in DATABASE_URL.
+if os.environ.get('DATABASE_URL'):
+    import dj_database_url
+
+    DATABASES['default'] = dj_database_url.parse(os.environ['DATABASE_URL'], conn_max_age=600)
 
 
 # Password validation
@@ -122,6 +134,10 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'static'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 
 
 # Email
@@ -151,3 +167,9 @@ FIREBASE_WEB_CONFIG = {
     'projectId': os.environ.get('FIREBASE_PROJECT_ID', 'nyc-transit-b538f'),
     'appId': os.environ.get('FIREBASE_APP_ID', '1:91280228147:web:7fefa9c4e0bb9073c8c846'),
 }
+
+# Push alerts for saved lines (myapp/push.py). The server's push key pair is derived
+# from this secret; leave it empty to turn push alerts off. render.yaml generates one.
+PUSH_VAPID_SECRET = os.environ.get('PUSH_VAPID_SECRET', '')
+# Push services want a way to reach whoever runs the server if something goes wrong.
+PUSH_CONTACT = os.environ.get('PUSH_CONTACT', 'https://github.com/adityaya2507/NYC-Transit')

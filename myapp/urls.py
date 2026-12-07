@@ -1,15 +1,23 @@
 from django.urls import path
 
-from . import favorites, views, stations
+from . import favorites, map_data, push, stations, views
 
 urlpatterns = [
+    path("", views.dashboard, name="dashboard"),
     path("lines/", views.dashboard, {"page": "lines"}, name="line-status"),
     path("stations/", views.dashboard, {"page": "stations"}, name="station-status"),
+    path("map/", views.map_page, name="map"),
+    path("station/<str:station_id>/", views.station_page, name="station"),
+    path("sw.js", views.service_worker, name="service-worker"),
+    path("manifest.webmanifest", views.manifest, name="manifest"),
     path("api/stations/", stations.stations_api, name="stations"),
-    path("", views.dashboard, name="dashboard"),
+    path("api/map/", map_data.map_api, name="map-data"),
     path("api/alerts/", views.alerts_api, name="alerts"),
     path("api/status/", views.status_api, name="status"),
     path("api/elevators/", views.elevators_api, name="elevators"),
     path("api/favorites/", favorites.favorites_api, name="favorites"),
     path("api/favorites/<int:favorite_id>/", favorites.favorite_detail_api, name="favorite-detail"),
+    path("api/push/key/", push.push_key_api, name="push-key"),
+    path("api/push/subscriptions/", push.push_subscriptions_api, name="push-subscriptions"),
+    path("api/push/run/", push.push_run_api, name="push-run"),
 ]

@@ -1,21 +1,26 @@
 import time
 
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from . import elevators, firebase_auth
+from django.http import Http404
+
+from . import elevators, firebase_auth, push
 from .models import ServiceAlert
 from .mta import route_statuses, sync_alerts
+from .stations import station_by_id
 
 CACHE_SECONDS = 60  # contact the MTA at most once a minute (even when it is failing)
 _last_attempt = None  # when we last TRIED to refresh (success or failure)
 _last_warning = None  # the problem from that attempt, if any
 
 
-def _refresh_if_stale():
-    """Refresh from the MTA at most once a minute. Returns a warning text or None."""
+def refresh_if_stale(background_push=True):
+    """Refresh from the MTA at most once a minute. Returns a warning text or None.
+
+    After a successful refresh, saved-line push alerts are checked in the background."""
     global _last_attempt, _last_warning
     if _last_attempt is not None and time.monotonic() - _last_attempt < CACHE_SECONDS:
         return _last_warning  # still inside the cooldown: no slow retry
@@ -23,6 +28,8 @@ def _refresh_if_stale():
     try:
         sync_alerts()
         _last_warning = None
+        if background_push:
+            push.check_soon(route_statuses())
     except Exception as exc:  # network down, empty feed, MTA changed format, etc.
         saved = (
             "showing the last saved data"
@@ -33,9 +40,12 @@ def _refresh_if_stale():
     return _last_warning
 
 
+_refresh_if_stale = refresh_if_stale  # older name, kept for anything that imported it
+
+
 def alerts_api(request):
     """GET /api/alerts/   /api/alerts/?route=A   /api/alerts/?active=1 (only happening now)"""
-    warning = _refresh_if_stale()
+    warning = refresh_if_stale()
     alerts = ServiceAlert.objects.all()
     route = request.GET.get("route", "").strip().upper()
     only_active = request.GET.get("active", "") in ("1", "true", "yes")
@@ -59,7 +69,7 @@ def alerts_api(request):
 
 def status_api(request):
     """GET /api/status/  -> one status per subway line (feeds the dashboard in Task 5)."""
-    warning = _refresh_if_stale()
+    warning = refresh_if_stale()
     return JsonResponse({"warning": warning, "routes": route_statuses()})
 
 
@@ -72,10 +82,60 @@ def elevators_api(request):
     return JsonResponse({"count": len(outages), "warning": warning, "outages": outages})
 
 
+def _page_context(page, **extra):
+    return {
+        "firebase_config": settings.FIREBASE_WEB_CONFIG if firebase_auth.is_configured() else None,
+        "page": page,
+        **extra,
+    }
+
+
 def dashboard(request, page="lines"):
     """GET /  -> the service status dashboard page (Task 5). Data loads from the APIs above."""
-    return render(
-        request,
-        "myapp/dashboard.html",
-        {"firebase_config": settings.FIREBASE_WEB_CONFIG if firebase_auth.is_configured() else None, "page": page},
-    )
+    return render(request, "myapp/dashboard.html", _page_context(page))
+
+
+def map_page(request):
+    """GET /map/ -> the live subway map. Data loads from /api/map/ and /api/status/."""
+    return render(request, "myapp/map.html", _page_context("map"))
+
+
+def station_page(request, station_id):
+    """GET /station/<id>/ -> everything about one station: its lines, elevators, alerts, neighbours."""
+    station = station_by_id(station_id)
+    if not station:
+        raise Http404("No such station")
+    return render(request, "myapp/station.html", _page_context("station", station=station))
+
+
+# The service worker must be served from the site root so it can show alerts for every page.
+SERVICE_WORKER_PATH = settings.BASE_DIR / "myapp" / "static" / "myapp" / "sw.js"
+
+
+def service_worker(request):
+    response = HttpResponse(SERVICE_WORKER_PATH.read_bytes(), content_type="text/javascript")
+    response["Cache-Control"] = "no-cache"  # pick up a new version on the next visit
+    response["Service-Worker-Allowed"] = "/"
+    return response
+
+
+def manifest(request):
+    """The web app manifest, so the site can be installed on a phone's home screen."""
+    from django.templatetags.static import static
+
+    data = {
+        "name": "NYC Transit Hub",
+        "short_name": "Transit Hub",
+        "description": "Live NYC subway status, a live map, station pages and alerts for your lines.",
+        "start_url": "/lines/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#0b0c0e",
+        "theme_color": "#0b0c0e",
+        "icons": [
+            {"src": static("myapp/icons/icon-192.png"), "sizes": "192x192", "type": "image/png"},
+            {"src": static("myapp/icons/icon-512.png"), "sizes": "512x512", "type": "image/png"},
+            {"src": static("myapp/icons/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+    }
+    return JsonResponse(data, content_type="application/manifest+json")

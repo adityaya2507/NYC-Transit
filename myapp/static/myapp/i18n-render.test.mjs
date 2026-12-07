@@ -4,7 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {parseHTML} from 'linkedom';
 
 test('a rider who picked Spanish gets a Spanish page and headline', async () => {
-  const html = await readFile(new URL('../../templates/myapp/dashboard.html', import.meta.url), 'utf8');
+  const template = (name) => readFile(new URL(`../../templates/${name}`, import.meta.url), 'utf8');
+  let html = await template('myapp/dashboard.html');
+  for (const [tag, name] of [...html.matchAll(/\{% include "([^"]+)" %\}/g)]) html = html.replace(tag, await template(name));
   const {window, document} = parseHTML(html);
   const store = {'nyc-transit-lang': 'es'};
   Object.assign(globalThis, {window, document, localStorage: {getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }}});

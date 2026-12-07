@@ -1,62 +1,27 @@
 {% load static %}<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "myapp/_head.html" %}
   <title>{% if page == "stations" %}Station Status{% else %}Line Status{% endif %} · NYC Transit Hub</title>
-  <meta name="description" content="Live NYC subway service status, planned work, and elevator outages.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
-  <link rel="stylesheet" href="{% static 'myapp/dashboard.css' %}">
 </head>
 <body data-page="{{ page|default:'lines' }}">
-  <header class="sign">
-    <a class="sign-name" href="/lines/">NYC Transit Hub</a>
-    <label class="lang-picker">
-      <span class="visually-hidden" data-i18n="language">Language</span>
-      <select id="lang">
-        <option value="en">English</option>
-        <option value="es" lang="es">Español</option>
-        <option value="zh" lang="zh-Hans">中文</option>
-      </select>
-    </label>
-    <div id="account" class="account" hidden>
-      <button id="sign-in" class="sign-in" type="button">
-        <svg viewBox="0 0 48 48" aria-hidden="true" width="16" height="16">
-          <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/>
-          <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/>
-          <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/>
-          <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
-        </svg>
-        <span data-i18n="signIn">Sign in</span><span class="wide-only" data-i18n="withGoogle">&nbsp;with Google</span>
-      </button>
-      <div id="me" class="me" hidden>
-        <span id="me-avatar" class="avatar" aria-hidden="true"></span>
-        <span id="me-name" class="me-name"></span>
-        <button id="sign-out" class="text-btn on-dark" type="button" data-i18n="signOut">Sign out</button>
-      </div>
-    </div>
-  </header>
+  {% include "myapp/_header.html" %}
 
-  <nav class="page-nav" aria-label="Transit status pages">
-    <a href="/lines/" {% if page != "stations" %}aria-current="page"{% endif %} data-i18n="page.lines">Line Status</a>
-    <a href="/stations/" {% if page == "stations" %}aria-current="page"{% endif %} data-i18n="page.stations">Station Status</a>
-  </nav>
-  <p id="warning" class="warning" role="status" hidden></p>
-
-  <main class="layout">
+  <main id="main" class="layout">
     <div class="board">
       <section class="now" aria-live="polite">
-        <h1 id="headline" class="headline" data-i18n="{% if page == "stations" %}page.stations{% else %}checking{% endif %}">{% if page == "stations" %}Station Status{% else %}Checking the subway…{% endif %}</h1>
-        {% if page == "stations" %}<p class="page-description" data-i18n="page.stationsIntro">Find your station, check accessibility, and see alerts for its lines.</p>{% endif %}
-        <p class="refreshed">
+        <p class="refreshed eyebrow">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span data-i18n="live">Live</span>
           <span id="updated"></span>
           <button id="refresh" class="text-btn" type="button"><span data-i18n="refresh">Refresh</span></button>
         </p>
+        <h1 id="headline" class="headline" data-i18n="{% if page == "stations" %}page.stations{% else %}checking{% endif %}">{% if page == "stations" %}Station Status{% else %}Checking the subway…{% endif %}</h1>
+        {% if page == "stations" %}<p class="page-description" data-i18n="page.stationsIntro">Find your station, check accessibility, and see alerts for its lines.</p>{% endif %}
+        <div id="summary" class="summary" hidden></div>
       </section>
 
-      <section id="mine" class="mine" aria-labelledby="mine-title" hidden>
+      <section id="mine" class="mine card" aria-labelledby="mine-title" hidden>
         <div class="section-head">
           <h2 id="mine-title" data-i18n="yourLines">Your lines</h2>
           <button id="notify" class="text-btn" type="button">Get alerts</button>
@@ -64,7 +29,7 @@
         <div id="mine-list" class="mine-list"></div>
       </section>
 
-      <section id="saved-stations" aria-labelledby="saved-stations-title" hidden>
+      <section id="saved-stations" class="card" aria-labelledby="saved-stations-title" hidden>
         <h2 id="saved-stations-title" data-i18n="yourStations">Your stations</h2>
         <div id="saved-station-list" class="station-list"></div>
       </section>
@@ -75,8 +40,11 @@
         <ul id="problem-list" class="problem-list"></ul>
       </section>
 
-      <section class="station-search" aria-labelledby="station-title" {% if page != "stations" %}hidden{% endif %}>
-        <h2 id="station-title" data-i18n="station.title">Find a station</h2>
+      <section class="station-search card" aria-labelledby="station-title" {% if page != "stations" %}hidden{% endif %}>
+        <div class="section-head">
+          <h2 id="station-title" data-i18n="station.title">Find a station</h2>
+          <a class="text-btn" href="/map/"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/map.svg' %}')" aria-hidden="true"></span><span data-i18n="station.onMap">Browse on the map</span></a>
+        </div>
         <div class="station-controls">
           <label for="station-query"><span data-i18n="station.name">Station name</span>
             <input id="station-query" type="search" placeholder="Try Times Sq or Atlantic" data-i18n-placeholder="station.placeholder" autocomplete="off">
@@ -89,27 +57,22 @@
         <button id="station-retry" type="button" class="text-btn" hidden data-i18n="station.retry">Retry station catalog</button>
         <div id="station-results" class="station-list"></div>
       </section>
-
     </div>
+
     <aside id="details" class="details" aria-live="polite">
       <p class="details-hint" data-i18n="{% if page == "stations" %}stationsHint{% else %}linesHint{% endif %}">{% if page == "stations" %}Find a station to see its accessibility and service highlights.{% else %}Pick a line to see service alerts and equipment reports.{% endif %}</p>
     </aside>
-      <section class="line-grid" aria-labelledby="all-title" {% if page == "stations" %}hidden{% endif %}>
-        <div class="section-head">
-          <h2 id="all-title" data-i18n="everyLine">Every line</h2>
-          <label class="filter"><input type="checkbox" id="issues-only"> <span data-i18n="onlyProblems">Only lines with problems</span></label>
-        </div>
-        <div id="tiles" class="tiles"></div>
-      </section>
+
+    <section class="line-grid" aria-labelledby="all-title" {% if page == "stations" %}hidden{% endif %}>
+      <div class="section-head">
+        <h2 id="all-title" data-i18n="everyLine">Every line</h2>
+        <label class="filter"><input type="checkbox" id="issues-only"> <span data-i18n="onlyProblems">Only lines with problems</span></label>
+      </div>
+      <div id="tiles" class="tiles"></div>
+    </section>
   </main>
 
-  <footer class="footer" data-i18n="footer">
-    Service alerts and elevator outages come from the MTA's live feeds. Status refreshes every minute.
-  </footer>
-
-  <div id="toast" class="toast" role="status" hidden></div>
-
-  {% if firebase_config %}{{ firebase_config|json_script:"firebase-config" }}{% endif %}
+  {% include "myapp/_end.html" %}
   <script type="module" src="{% static 'myapp/dashboard.js' %}"></script>
 </body>
 </html>

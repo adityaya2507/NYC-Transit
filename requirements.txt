@@ -3,3 +3,10 @@ Django==6.1.2
 sqlparse==0.6.0
 google-auth==2.61.0
 tzdata==2025.2
+# Hosting on Render
+gunicorn==27.0.1
+whitenoise==6.12.0
+dj-database-url==3.1.2
+psycopg[binary]==3.3.9
+# Push alerts
+pywebpush==2.5.0
