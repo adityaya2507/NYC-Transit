@@ -1,13 +1,19 @@
 """Address and landmark search ("NYU Tandon", "350 5th Ave") for the trip planner.
 
-Uses Photon (https://photon.komoot.io), a free geocoder built on OpenStreetMap data, so no
-API key is needed. To be a good citizen of a free service we:
+Two free geocoders built on OpenStreetMap data, so no API key is needed:
+- Photon (https://photon.komoot.io) for suggestions while you type (it's built for that);
+- Nominatim (https://nominatim.openstreetmap.org) when you press Enter ("full" search). It
+  knows far more names (NYU Tandon, Barclays Center), but its usage policy forbids
+  search-as-you-type and allows at most one request a second, so we only call it on Enter
+  and space our calls out.
+To be a good citizen of free services we:
 - only search inside the New York City area (a bounding box),
 - cache answers for a day (most people search the same few places),
 - limit each visitor to a few searches a minute, and
 - never send anything about the user, only the text they typed.
 """
 import json
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -18,6 +24,8 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
 PHOTON_URL = "https://photon.komoot.io/api/"
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_GAP_SECONDS = 1.1  # Nominatim allows one request per second
 NYC_BBOX = (-74.27, 40.48, -73.68, 40.93)  # west, south, east, north: the five boroughs
 NYC_CENTER = (40.7128, -74.0060)
 TIMEOUT_SECONDS = 6
@@ -30,18 +38,50 @@ RATE_LIMIT = 30  # searches per visitor...
 RATE_WINDOW_SECONDS = 60  # ...per minute
 USER_AGENT = "NYC-Transit-Hub (student project; https://github.com/adityaya2507/NYC-Transit)"
 
-_answers = OrderedDict()  # query -> (saved at, results); a small LRU kept in memory
+_answers = OrderedDict()  # (engine, query) -> (saved at, results); a small LRU kept in memory
+_nominatim_lock = threading.Lock()
+_nominatim_last = [0.0]
 
 
-def fetch(query, near=None):
-    """Raw Photon search (network call)."""
-    params = {"q": query, "limit": MAX_RESULTS, "bbox": ",".join(str(v) for v in NYC_BBOX), "lang": "en"}
-    lat, lon = near or NYC_CENTER
-    params.update({"lat": lat, "lon": lon})
-    url = f"{PHOTON_URL}?{urllib.parse.urlencode(params)}"
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def _get(url):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en"})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
         return json.loads(response.read())
+
+
+def fetch(query):
+    """Raw Photon search (network call)."""
+    params = {"q": query, "limit": MAX_RESULTS, "bbox": ",".join(str(v) for v in NYC_BBOX)}
+    return _get(f"{PHOTON_URL}?{urllib.parse.urlencode(params)}")
+
+
+def fetch_full(query):
+    """Raw Nominatim search (network call), at most one a second across the whole server."""
+    west, south, east, north = NYC_BBOX
+    params = {"q": query, "format": "jsonv2", "addressdetails": 1, "limit": MAX_RESULTS,
+              "countrycodes": "us", "bounded": 1, "viewbox": f"{west},{north},{east},{south}"}
+    with _nominatim_lock:
+        wait = NOMINATIM_GAP_SECONDS - (time.time() - _nominatim_last[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            return _get(f"{NOMINATIM_URL}?{urllib.parse.urlencode(params)}")
+        finally:
+            _nominatim_last[0] = time.time()
+
+
+def simplify_full(rows):
+    """Nominatim rows -> [{name, label, lat, lon, kind}]."""
+    places = []
+    for row in rows:
+        address = row.get("address", {})
+        street = " ".join(p for p in (address.get("house_number"), address.get("road")) if p)
+        area = address.get("suburb") or address.get("neighbourhood") or address.get("city_district") or address.get("city")
+        name = row.get("name") or street or row.get("display_name", "").split(",")[0]
+        label = ", ".join(p for p in (street if street != name else "", area) if p)
+        places.append({"name": name, "label": label, "lat": round(float(row["lat"]), 6),
+                       "lon": round(float(row["lon"]), 6), "kind": row.get("type") or "place"})
+    return _unique(places)
 
 
 def _label(props):
@@ -71,7 +111,11 @@ def simplify(payload):
             "lon": round(lon, 6),
             "kind": props.get("osm_value") or props.get("type") or "place",
         })
-    # The same place can come back twice (a building and its address).
+    return _unique(places)
+
+
+def _unique(places):
+    """The same place can come back twice (a building and its address)."""
     seen, unique = set(), []
     for place in places:
         key = (place["name"].lower(), round(place["lat"], 3), round(place["lon"], 3))
@@ -81,13 +125,13 @@ def simplify(payload):
     return unique
 
 
-def search(query):
-    key = " ".join(query.lower().split())
+def search(query, full=False):
+    key = ("full" if full else "quick", " ".join(query.lower().split()))
     hit = _answers.get(key)
     if hit and time.time() - hit[0] < CACHE_SECONDS:
         _answers.move_to_end(key)
         return hit[1]
-    results = simplify(fetch(query))
+    results = simplify_full(fetch_full(query)) if full else simplify(fetch(query))
     _answers[key] = (time.time(), results)
     while len(_answers) > CACHE_SIZE:
         _answers.popitem(last=False)
@@ -105,16 +149,20 @@ def _over_limit(request):
 
 @require_GET
 def geocode_api(request):
-    """GET /api/geocode/?q=NYU Tandon -> places in NYC matching the text."""
+    """GET /api/geocode/?q=NYU Tandon[&full=1] -> places in NYC matching the text.
+
+    Without full=1: quick suggestions while typing (Photon). With full=1: the fuller
+    search (Nominatim), for when the rider presses Enter.
+    """
     query = " ".join(request.GET.get("q", "").split())[:MAX_QUERY_CHARS]
     if len(query) < MIN_QUERY_CHARS:
         return JsonResponse({"results": []})
     if _over_limit(request):
         return JsonResponse({"error": "Too many searches, try again in a minute.", "results": []}, status=429)
     try:
-        results = search(query)
+        results = search(query, full=request.GET.get("full") == "1")
     except (OSError, ValueError, KeyError):
         return JsonResponse({"error": "Address search is unavailable right now.", "results": []}, status=503)
-    response = JsonResponse({"results": results, "source": "OpenStreetMap via Photon"})
+    response = JsonResponse({"results": results, "source": "© OpenStreetMap contributors"})
     response["Cache-Control"] = "public, max-age=3600"
     return response

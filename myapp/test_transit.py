@@ -340,6 +340,17 @@ class GeocodeTests(SimpleTestCase):
         self.assertEqual(results[0]["label"], "6 MetroTech Center Jay Street, Brooklyn")
         self.assertEqual(fetch.call_count, 1)
 
+    def test_full_search_uses_nominatim(self):
+        from . import geocode
+        rows = [{"name": "Tandon School of Engineering", "lat": "40.6945", "lon": "-73.9865", "type": "university",
+                 "address": {"house_number": "6", "road": "MetroTech Center", "suburb": "Downtown Brooklyn"}}]
+        with patch.object(geocode, "fetch_full", return_value=rows) as full, patch.object(geocode, "fetch") as quick:
+            results = self.client.get("/api/geocode/?q=nyu tandon&full=1", HTTP_HOST="localhost").json()["results"]
+        quick.assert_not_called()
+        full.assert_called_once()
+        self.assertEqual(results[0]["name"], "Tandon School of Engineering")
+        self.assertEqual(results[0]["label"], "6 MetroTech Center, Downtown Brooklyn")
+
     def test_short_queries_and_outages(self):
         from . import geocode
         self.assertEqual(self.client.get("/api/geocode/?q=ny", HTTP_HOST="localhost").json()["results"], [])
