@@ -1,0 +1,983 @@
+{
+  "base": "http://127.0.0.1:8000",
+  "label": "before",
+  "first_request_ms": 16,
+  "api": {
+    "/api/health/": {
+      "ms": [
+        1,
+        1,
+        1
+      ],
+      "median_ms": 1,
+      "bytes": 352,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/status/": {
+      "ms": [
+        703,
+        566,
+        7
+      ],
+      "median_ms": 566,
+      "bytes": 2007,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/map/": {
+      "ms": [
+        52,
+        5,
+        5
+      ],
+      "median_ms": 5,
+      "bytes": 261838,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/stations/": {
+      "ms": [
+        1,
+        1,
+        1
+      ],
+      "median_ms": 1,
+      "bytes": 117244,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/arrivals/?station=317": {
+      "ms": [
+        400,
+        1,
+        1
+      ],
+      "median_ms": 1,
+      "bytes": 1077,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/trains/": {
+      "ms": [
+        1639,
+        1876,
+        15
+      ],
+      "median_ms": 1639,
+      "bytes": 498926,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/trip/?from=317&to=338": {
+      "ms": [
+        258,
+        284,
+        74
+      ],
+      "median_ms": 258,
+      "bytes": 5037,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/trip/?from=11&to=40&step_free=1": {
+      "ms": [
+        341,
+        67,
+        67
+      ],
+      "median_ms": 67,
+      "bytes": 4143,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    }
+  },
+  "pages": [
+    {
+      "page": "home",
+      "label": "before",
+      "status": 200,
+      "load_ms": 240,
+      "ready": false,
+      "ready_ms": 25803,
+      "timing": {
+        "ttfb": 8,
+        "dom": 110,
+        "load": 236,
+        "lcp": null,
+        "requests": 26,
+        "kb": 159
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Delays on 235. Expect delays on SIR. Planned work on 147. Good service on the rest.",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "plan",
+      "label": "before",
+      "status": 404,
+      "load_ms": 12,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 9,
+        "load": 9,
+        "lcp": null,
+        "requests": 0,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "failed_requests": [
+        "404 /plan/"
+      ],
+      "h1": "Not Found",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "status",
+      "label": "before",
+      "status": 200,
+      "load_ms": 60,
+      "ready": false,
+      "ready_ms": 25802,
+      "timing": {
+        "ttfb": 4,
+        "dom": 40,
+        "load": 58,
+        "lcp": null,
+        "requests": 26,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Delays on 235. Expect delays on SIR. Planned work on 147. Good service on the rest.",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "stations",
+      "label": "before",
+      "status": 200,
+      "load_ms": 63,
+      "ready": false,
+      "ready_ms": 25800,
+      "timing": {
+        "ttfb": 3,
+        "dom": 40,
+        "load": 60,
+        "lcp": null,
+        "requests": 27,
+        "kb": 116
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Station Status",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "station",
+      "label": "before",
+      "status": 200,
+      "load_ms": 99,
+      "ready": false,
+      "ready_ms": 25803,
+      "timing": {
+        "ttfb": 5,
+        "dom": 79,
+        "load": 97,
+        "lcp": null,
+        "requests": 50,
+        "kb": 2
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "explore",
+      "label": "before",
+      "status": 200,
+      "load_ms": 227,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 7,
+        "dom": 74,
+        "load": 224,
+        "lcp": null,
+        "requests": 69,
+        "kb": 981
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "stops",
+      "label": "before",
+      "status": 200,
+      "load_ms": 56,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 36,
+        "load": 54,
+        "lcp": null,
+        "requests": 19,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodes": 3,
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "sample": ".lirr.wide[aria-label=\"LIRR Babylon Branch\"] > .bullet-label"
+        }
+      ],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "profile",
+      "label": "before",
+      "status": 404,
+      "load_ms": 15,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 5,
+        "dom": 12,
+        "load": 12,
+        "lcp": null,
+        "requests": 0,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "failed_requests": [
+        "404 /profile/"
+      ],
+      "h1": "Not Found",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "home",
+      "label": "before",
+      "status": 200,
+      "load_ms": 177,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 3,
+        "dom": 79,
+        "load": 175,
+        "lcp": null,
+        "requests": 26,
+        "kb": 82
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Delays on 235. Expect delays on SIR. Planned work on 147. Good service on the rest.",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "plan",
+      "label": "before",
+      "status": 404,
+      "load_ms": 12,
+      "ready": false,
+      "ready_ms": 25802,
+      "timing": {
+        "ttfb": 4,
+        "dom": 9,
+        "load": 9,
+        "lcp": null,
+        "requests": 0,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "failed_requests": [
+        "404 /plan/"
+      ],
+      "h1": "Not Found",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "status",
+      "label": "before",
+      "status": 200,
+      "load_ms": 55,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 46,
+        "load": 52,
+        "lcp": null,
+        "requests": 26,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Delays on 235. Expect delays on SIR. Planned work on 147. Good service on the rest.",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "stations",
+      "label": "before",
+      "status": 200,
+      "load_ms": 67,
+      "ready": false,
+      "ready_ms": 25800,
+      "timing": {
+        "ttfb": 4,
+        "dom": 56,
+        "load": 66,
+        "lcp": null,
+        "requests": 27,
+        "kb": 115
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Station Status",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "station",
+      "label": "before",
+      "status": 200,
+      "load_ms": 94,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 5,
+        "dom": 68,
+        "load": 91,
+        "lcp": null,
+        "requests": 49,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "explore",
+      "label": "before",
+      "status": 200,
+      "load_ms": 167,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 5,
+        "dom": 88,
+        "load": 164,
+        "lcp": null,
+        "requests": 61,
+        "kb": 976
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "stops",
+      "label": "before",
+      "status": 200,
+      "load_ms": 72,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 8,
+        "dom": 66,
+        "load": 70,
+        "lcp": null,
+        "requests": 19,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "profile",
+      "label": "before",
+      "status": 404,
+      "load_ms": 11,
+      "ready": false,
+      "ready_ms": 25802,
+      "timing": {
+        "ttfb": 3,
+        "dom": 9,
+        "load": 9,
+        "lcp": null,
+        "requests": 0,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "failed_requests": [
+        "404 /profile/"
+      ],
+      "h1": "Not Found",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "home",
+      "label": "before",
+      "status": 200,
+      "load_ms": 199,
+      "ready": false,
+      "ready_ms": 25800,
+      "timing": {
+        "ttfb": 3,
+        "dom": 76,
+        "load": 196,
+        "lcp": null,
+        "requests": 26,
+        "kb": 82
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Delays on 235. Expect delays on SIR. Planned work on 147. Good service on the rest.",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "plan",
+      "label": "before",
+      "status": 404,
+      "load_ms": 12,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 10,
+        "load": 10,
+        "lcp": null,
+        "requests": 0,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "failed_requests": [
+        "404 /plan/"
+      ],
+      "h1": "Not Found",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "status",
+      "label": "before",
+      "status": 200,
+      "load_ms": 59,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 50,
+        "load": 58,
+        "lcp": null,
+        "requests": 26,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Delays on 235. Expect delays on SIR. Planned work on 147. Good service on the rest.",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "stations",
+      "label": "before",
+      "status": 200,
+      "load_ms": 73,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 60,
+        "load": 71,
+        "lcp": null,
+        "requests": 27,
+        "kb": 115
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Station Status",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "station",
+      "label": "before",
+      "status": 200,
+      "load_ms": 96,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 77,
+        "load": 93,
+        "lcp": null,
+        "requests": 50,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "explore",
+      "label": "before",
+      "status": 200,
+      "load_ms": 163,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 108,
+        "load": 160,
+        "lcp": null,
+        "requests": 69,
+        "kb": 999
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "stops",
+      "label": "before",
+      "status": 200,
+      "load_ms": 116,
+      "ready": false,
+      "ready_ms": 25800,
+      "timing": {
+        "ttfb": 12,
+        "dom": 111,
+        "load": 114,
+        "lcp": null,
+        "requests": 19,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "profile",
+      "label": "before",
+      "status": 404,
+      "load_ms": 13,
+      "ready": false,
+      "ready_ms": 25802,
+      "timing": {
+        "ttfb": 4,
+        "dom": 9,
+        "load": 9,
+        "lcp": null,
+        "requests": 0,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "failed_requests": [
+        "404 /profile/"
+      ],
+      "h1": "Not Found",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "home",
+      "label": "before",
+      "status": 200,
+      "load_ms": 201,
+      "ready": false,
+      "ready_ms": 25800,
+      "timing": {
+        "ttfb": 2,
+        "dom": 81,
+        "load": 198,
+        "lcp": null,
+        "requests": 26,
+        "kb": 159
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Delays on 235. Expect delays on SIR. Planned work on 147. Good service on the rest.",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "plan",
+      "label": "before",
+      "status": 404,
+      "load_ms": 13,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 10,
+        "load": 10,
+        "lcp": null,
+        "requests": 0,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "failed_requests": [
+        "404 /plan/"
+      ],
+      "h1": "Not Found",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "status",
+      "label": "before",
+      "status": 200,
+      "load_ms": 55,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 4,
+        "dom": 46,
+        "load": 52,
+        "lcp": null,
+        "requests": 26,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Delays on 23. Expect delays on SIR. Planned work on 147. Good service on the rest.",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "stations",
+      "label": "before",
+      "status": 200,
+      "load_ms": 72,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 5,
+        "dom": 58,
+        "load": 69,
+        "lcp": null,
+        "requests": 27,
+        "kb": 115
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Station Status",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "station",
+      "label": "before",
+      "status": 200,
+      "load_ms": 88,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 5,
+        "dom": 65,
+        "load": 85,
+        "lcp": null,
+        "requests": 50,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "explore",
+      "label": "before",
+      "status": 200,
+      "load_ms": 173,
+      "ready": false,
+      "ready_ms": 25802,
+      "timing": {
+        "ttfb": 7,
+        "dom": 87,
+        "load": 170,
+        "lcp": null,
+        "requests": 61,
+        "kb": 997
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "stops",
+      "label": "before",
+      "status": 200,
+      "load_ms": 79,
+      "ready": false,
+      "ready_ms": 25801,
+      "timing": {
+        "ttfb": 6,
+        "dom": 73,
+        "load": 74,
+        "lcp": null,
+        "requests": 19,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "profile",
+      "label": "before",
+      "status": 404,
+      "load_ms": 13,
+      "ready": false,
+      "ready_ms": 25803,
+      "timing": {
+        "ttfb": 4,
+        "dom": 9,
+        "load": 10,
+        "lcp": null,
+        "requests": 0,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "failed_requests": [
+        "404 /profile/"
+      ],
+      "h1": "Not Found",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    }
+  ],
+  "scenarios": {
+    "chromium": [
+      {
+        "name": "trip",
+        "ok": false,
+        "ms": 30059,
+        "detail": "Page.wait_for_selector: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\".trip-option, .option-card, [data-trip-option]\") to be visible\n"
+      },
+      {
+        "name": "step-free",
+        "ok": true,
+        "ms": 489,
+        "detail": "2 step-free options, all boarding/alighting stations accessible"
+      },
+      {
+        "name": "station-board",
+        "ok": true,
+        "ms": 337,
+        "detail": "1 Van Cortlandt Park-242 St 1 min"
+      },
+      {
+        "name": "offline",
+        "ok": true,
+        "ms": 6825,
+        "detail": "offline notice shown"
+      },
+      {
+        "name": "large-text",
+        "ok": true,
+        "ms": 2843,
+        "detail": "no horizontal overflow at larger text + high contrast"
+      },
+      {
+        "name": "slow-3g",
+        "ok": true,
+        "ms": 31686,
+        "detail": "slow 3G: load 5806 ms, ready=False after 25800 ms"
+      },
+      {
+        "name": "reduced-motion-dark",
+        "ok": true,
+        "ms": 3559,
+        "detail": "ok"
+      }
+    ]
+  }
+}
