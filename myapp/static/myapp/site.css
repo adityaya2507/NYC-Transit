@@ -795,3 +795,7 @@ body[data-page="map"] .footer { display: none; }
 .line-stops-dropdown summary .section-title::after { content: "▾"; margin-left: auto; transition: transform .15s; }
 .line-stops-dropdown:not([open]) summary .section-title::after { transform: rotate(-90deg); }
 .line-stops-dropdown .line-stop-list { margin-top: 8px; }
+.line-label { background: none; border: 0; }
+.bullet.map-label { width: 20px; height: 20px; font-size: .72rem; box-shadow: 0 0 0 2px var(--surface); cursor: pointer; }
+.bullet.map-label.wide { width: auto; min-width: 20px; font-size: .55rem; padding: 0 .35em; }
+.legend i.glow { height: 5px; background: var(--ink); opacity: 1; box-shadow: 0 0 0 3px var(--c); }

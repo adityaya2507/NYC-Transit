@@ -26,7 +26,8 @@ const REFRESH_MS = 60 * 1000;
 const MAX_RESULTS = 8;
 const NEAR_COUNT = 5;
 const LINE_WEIGHT = 4;
-const GLOW_WEIGHT = 13;
+const CASING_EXTRA = 3; // the outline around each line: map-colored, or red/amber when it has a problem
+const LABEL_MIN_ZOOM = 11; // line bullets at each end of a line from this zoom in
 const DIM_OPACITY = 0.12;
 const TRIP_WEIGHT = 7;
 const SMALL_ZOOM_WEIGHT = 3;
@@ -34,7 +35,8 @@ const SMALL_ZOOM_WEIGHT = 3;
 // each line in a group gets its own lane, this many pixels apart.
 const TRUNK_GROUPS = [["1", "2", "3"], ["4", "5", "6"], ["A", "C", "E"], ["B", "D", "F", "M"], ["N", "Q", "R", "W"], ["J", "Z"]];
 const LANE = Object.fromEntries(TRUNK_GROUPS.flatMap((g) => g.map((r, i) => [r, i - (g.length - 1) / 2])));
-const laneGapPx = (zoom) => (zoom >= 14 ? 4 : zoom >= 12 ? 3 : 1.5);
+// One lane = one line plus a hair of space, so lines that share a track never overlap.
+const laneGapPx = (weight) => weight + 1.5;
 // OpenStreetMap's own tiles: free, no key. Dark mode darkens them with a CSS filter (site.css).
 const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -65,6 +67,7 @@ let youAreHere = null;
 let map;
 let tiles;
 const linesLayer = L.layerGroup();
+const labelsLayer = L.layerGroup();
 const stationsLayer = L.layerGroup();
 const markers = new Map(); // station id -> circle marker
 
@@ -101,33 +104,61 @@ function stretchesFor(route) {
 
 function drawLines() {
   linesLayer.clearLayers();
-  const glow = { bad: cssVar("--bad"), planned: cssVar("--planned-mark") };
+  labelsLayer.clearLayers();
+  const outline = { good: cssVar("--surface"), info: cssVar("--surface"), bad: cssVar("--bad"), planned: cssVar("--planned-mark") };
   const zoom = map.getZoom();
   const weight = zoom >= 13 ? LINE_WEIGHT : SMALL_ZOOM_WEIGHT;
   const routes = [...new Set([...Object.keys(paths), ...Object.keys(shapes)])];
-  // Good lines first, so problem lines (and their glow) sit on top.
-  const order = routes.sort((a, b) => (lineSeverity(b) === "good") - (lineSeverity(a) === "good"));
-  for (const route of order) {
+  const drawn = [];
+  for (const route of routes) {
     const visible = lineVisible(route) && !tripOption;
-    const kind = lineSeverity(route);
     for (const stretch of stretchesFor(route)) {
-      const points = offsetLine(stretch, (LANE[route] || 0) * laneGapPx(zoom));
-      if (visible && glow[kind]) {
-        L.polyline(points, { color: glow[kind], weight: GLOW_WEIGHT, opacity: 0.38, interactive: false, lineCap: "round" }).addTo(linesLayer);
-      }
-      const line = L.polyline(points, {
-        color: LINE_COLORS[route] || "#808183",
-        weight,
-        opacity: visible ? 0.95 : DIM_OPACITY,
-        interactive: !tripOption,
-        lineCap: "round",
-        lineJoin: "round",
+      drawn.push({ route, visible, points: offsetLine(stretch, (LANE[route] || 0) * laneGapPx(weight)) });
+    }
+  }
+  // Outlines first (all of them), then the colored lines on top, so a neighbour's
+  // outline never covers a line. Problem lines get a red or amber outline.
+  for (const { route, visible, points } of drawn) {
+    if (!visible) continue;
+    L.polyline(points, { color: outline[lineSeverity(route)], weight: weight + CASING_EXTRA, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(linesLayer);
+  }
+  for (const { route, visible, points } of drawn) {
+    const line = L.polyline(points, {
+      color: LINE_COLORS[route] || "#808183",
+      weight,
+      opacity: visible ? 1 : DIM_OPACITY,
+      interactive: !tripOption,
+      lineCap: "round",
+      lineJoin: "round",
+    });
+    if (!tripOption) {
+      line.bindTooltip(`${longName(route)}: ${statusWord(statuses[route]?.status)}`, { sticky: true });
+      line.on("click", () => setFocus(focusLine === route ? null : route));
+    }
+    line.addTo(linesLayer);
+  }
+  if (zoom >= LABEL_MIN_ZOOM && !tripOption) drawLineLabels(drawn.filter((d) => d.visible));
+}
+
+/** A line bullet at each end of every line, so you can tell which line is which. */
+function drawLineLabels(drawn) {
+  const placed = [];
+  for (const { route, points } of drawn) {
+    for (const end of [points[0], points[points.length - 1]]) {
+      const at = L.latLng(end);
+      const spot = map.latLngToLayerPoint(at);
+      // Don't stack bullets on top of each other where several lines end together.
+      if (placed.some((p) => p.route === route && p.spot.distanceTo(spot) < 40)) continue;
+      const nudge = placed.filter((p) => p.spot.distanceTo(spot) < 18).length;
+      placed.push({ route, spot });
+      const html = bullet(route, "map-label");
+      const marker = L.marker(at, {
+        icon: L.divIcon({ className: "line-label", html: html.outerHTML, iconSize: [20, 20], iconAnchor: [10 - nudge * 22, 10] }),
+        keyboard: false,
+        title: longName(route),
       });
-      if (!tripOption) {
-        line.bindTooltip(`${longName(route)}: ${statusWord(statuses[route]?.status)}`, { sticky: true });
-        line.on("click", () => setFocus(focusLine === route ? null : route));
-      }
-      line.addTo(linesLayer);
+      marker.on("click", () => setFocus(focusLine === route ? null : route));
+      marker.addTo(labelsLayer);
     }
   }
 }
@@ -577,6 +608,7 @@ async function start() {
   linesLayer.addTo(map);
   tripLayer.addTo(map);
   stationsLayer.addTo(map);
+  labelsLayer.addTo(map);
   if (window.matchMedia(MOBILE).matches) setPanel(false); // phones: map first, panel one tap away
   map.on("zoomend", () => { drawLines(); drawStations(); }); // lanes are measured in pixels
 
