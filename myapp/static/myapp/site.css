@@ -867,3 +867,28 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
 .train-stops li.here .line-stop { background: var(--accent-soft); font-weight: 800; }
 .train-stops li.here::before { background: var(--ink); }
 .here-tag { font-size: .75rem; font-weight: 700; color: var(--accent); }
+.trip-modes { display: flex; gap: 8px; flex-wrap: wrap; }
+.mode-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); font: inherit; font-weight: 650; cursor: pointer;
+}
+.mode-btn[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.mode-btn .icon { width: 16px; height: 16px; }
+
+/* transfers and exits */
+.trip-how { margin: 2px 0 0; font-weight: 600; }
+.trip-step.transfer .trip-step-icon .icon { width: 24px; height: 24px; }
+.exits { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.exits summary { display: flex; align-items: center; gap: 8px; font-weight: 750; cursor: pointer; }
+.exits summary .icon { width: 18px; height: 18px; }
+.exit-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.exit-list li[hidden] { display: none; }
+.exit-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 4px; border-radius: 8px; color: inherit; text-decoration: none; }
+.exit-item:hover { background: var(--surface); }
+.exit-item .icon { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+.exit-item span { display: grid; gap: 1px; }
+.exit-item .meta { margin: 0; font-size: .82rem; }
+.exit-list li.elevator strong { color: var(--accent); }
+.exit-note { margin: 8px 0 0; font-size: .78rem; }
+.exit-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--ink); border: 2px solid var(--surface); box-sizing: border-box; }
+.exit-dot.elevator { background: #00933C; }

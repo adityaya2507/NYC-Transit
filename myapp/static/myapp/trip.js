@@ -14,13 +14,17 @@ const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
 const ARRIVALS_SHOWN = 4; // per direction on a station page
 const MS_PER_MIN = 60 * 1000;
 const WALK_DIRECTIONS_URL = "https://www.google.com/maps/dir/?api=1&travelmode=walking";
+const MAP_POINT_URL = "https://www.google.com/maps/search/?api=1&query=";
+const EXITS_SHOWN = 6; // the rest sit behind "Show all exits"
+const EXIT_ICONS = { elevator: "accessibility", escalator: "move-up-right", ramp: "accessibility" };
 
 export const NORTH = "N";
 
 // ---------- data ----------
 
-export function planTrip({ from, to, lat, lon, prefer, stepFree }) {
+export function planTrip({ from, to, lat, lon, prefer, stepFree, modes }) {
   const params = new URLSearchParams({ to });
+  if (modes?.length) params.set("modes", modes.join(","));
   if (stepFree) params.set("step_free", "1");
   if (from) params.set("from", from);
   else { params.set("lat", lat); params.set("lon", lon); }
@@ -224,18 +228,32 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare })
   const steps = el("ol", "trip-steps");
   let elapsed = 0;
   let rides = 0;
-  let pendingTransfer = 0;
   const firstLeaving = departures[option.legs.indexOf(firstRide(option))];
   const wait = firstWait(option, firstLeaving);
   option.legs.forEach((leg, i) => {
-    if (leg.kind === "transfer") { pendingTransfer = leg.minutes; elapsed += leg.minutes; return; }
     const step = el("li", `trip-step ${leg.kind}`);
     const mark = el("span", "trip-step-icon");
     const body = el("div", "trip-step-body");
-    if (leg.kind === "walk") {
+    if (leg.kind === "transfer") {
+      // Changing trains in the same station: same platform, or the other side.
+      const next = option.legs.slice(i + 1).find((l) => l.kind === "ride");
+      mark.append(icon("arrow-down-up"));
+      if (next) body.append(withLines("trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
+      const how = leg.how === "same_platform"
+        ? t("trip.howSame")
+        : t("trip.howOther", { place: next?.toward?.[0] || "" });
+      body.append(el("p", "trip-how", how), el("p", "meta", t("trip.aboutMin", { min: Math.round(leg.minutes) })));
+      elapsed += leg.minutes;
+    } else if (leg.kind === "walk") {
       mark.append(icon("footprints"));
-      body.append(el("h3", "trip-step-title", t("trip.walkTo", { place: leg.to.name })));
-      body.append(el("p", "meta", leg.transfer ? t("trip.walkTransfer", { min: Math.round(leg.minutes) }) : t("map.walk", { min: Math.round(leg.minutes) })));
+      const inside = leg.how === "inside";
+      const outside = leg.how === "outside";
+      body.append(el("h3", "trip-step-title", t(inside ? "trip.walkInside" : outside ? "trip.walkOutside" : "trip.walkTo", { place: leg.to.name })));
+      const minutes = Math.round(leg.minutes);
+      body.append(el(inside || outside ? "p" : "p", inside || outside ? "trip-how" : "meta",
+        inside ? t("trip.howInside", { min: minutes })
+          : outside ? t(leg.transfer ? "trip.howOutside" : "trip.howOutsideEnd", { min: minutes })
+          : t("map.walk", { min: minutes })));
       if (Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
         // From where you are to the station: hand the street-by-street part to a maps app.
         const link = el("a", "btn small");
@@ -269,8 +287,6 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare })
       if (leg.stops.length > 2) exit.append(el("p", "meta", t("trip.after", { place: leg.stops[leg.stops.length - 2].name })));
       exit.append(stopsTimeline(leg, next, statuses));
       body.append(exit);
-      if (pendingTransfer) step.dataset.transfer = String(pendingTransfer);
-      pendingTransfer = 0;
       elapsed += leg.minutes;
       rides += 1;
     }
@@ -284,9 +300,44 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare })
   const lastLeg = option.legs[option.legs.length - 1];
   body.append(el("h3", "trip-step-title", t("trip.arrive", { place: lastLeg.to?.name || "" })));
   body.append(el("p", "meta", t("trip.eta", { time: etaText(option, firstLeaving) })));
+  if (option.exits?.length) body.append(exitList(option.exits, lastLeg.to?.name || ""));
   arrive.append(mark, body);
   steps.append(arrive);
   return steps;
+}
+
+/** "Which exit": each way up to the street, with its corner and whether it has an elevator. */
+export function exitList(exits, place, open = true) {
+  const box = el("details", "exits");
+  box.open = open;
+  const summary = el("summary");
+  summary.append(icon("log-out"), document.createTextNode(t("exit.title", { place, n: exits.length })));
+  box.append(summary);
+  const list = el("ul", "exit-list");
+  exits.forEach((exit, i) => {
+    const li = el("li", exit.kind === "elevator" ? "elevator" : "");
+    li.hidden = i >= EXITS_SHOWN;
+    const link = el("a", "exit-item");
+    link.href = `${MAP_POINT_URL}${exit.lat},${exit.lon}`;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.append(icon(EXIT_ICONS[exit.kind] || "log-out"));
+    const text = el("span");
+    text.append(el("strong", null, exit.streets ? t("exit.corner", { corner: exit.corner, streets: exit.streets }) : t("exit.side", { corner: exit.corner })));
+    text.append(el("span", "meta", t(`exit.kind.${exit.kind}`)));
+    link.append(text);
+    li.append(link);
+    list.append(li);
+  });
+  box.append(list);
+  if (exits.length > EXITS_SHOWN) {
+    const more = el("button", "text-btn", t("exit.showAll", { n: exits.length }));
+    more.type = "button";
+    more.addEventListener("click", () => { list.querySelectorAll("li").forEach((li) => { li.hidden = false; }); more.remove(); });
+    box.append(more);
+  }
+  box.append(el("p", "meta exit-note", t("exit.note")));
+  return box;
 }
 
 /** Live departures for every ride in an option: {legIndex: [minutes]}. Failures just leave gaps. */

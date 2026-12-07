@@ -8,7 +8,7 @@ import { nearest, severity, walkMinutes } from "./geo.js";
 import { getLang, locale, t } from "./i18n.js";
 import { getJSON, initShell, toast, when as formatWhen } from "./shell.js";
 import { stationAlerts, stationOutages } from "./stations.js";
-import { arrivalsBoard, getArrivals } from "./trip.js";
+import { arrivalsBoard, exitList, getArrivals } from "./trip.js";
 import { readAloudButton, spokenText } from "./a11y.js";
 
 const L = window.L;
@@ -35,6 +35,8 @@ let user = null;
 let saveAfterSignIn = false;
 let arrivals = null;
 const lineStops = new Map(); // route -> /api/line/ data
+let exits = null;
+const exitMarkers = []; // exit dots on the small map
 const openStops = new Set(); // lines whose stop list is open
 let arrivalsFailed = false;
 
@@ -181,6 +183,7 @@ function drawMiniMap(neighbours) {
   });
   L.circleMarker([station.lat, station.lon], { radius: 10, color: "#fff", weight: 3, fillColor: "#0039A6", fillOpacity: 1 })
     .bindTooltip(station.name, { permanent: true, direction: "top", offset: [0, -10] }).addTo(miniMap);
+  renderExits(); // exits may have loaded before the map existed
 }
 
 // ---------- loading ----------
@@ -223,6 +226,26 @@ function renderTrainStops() {
   }));
 }
 
+function renderExits() {
+  if (!exits) return;
+  $("station-exits").replaceChildren(exits.length ? exitList(exits, station.name) : el("p", "empty", t("exit.none")));
+  if (!miniMap || exitMarkers.length || !exits.length) return;
+  // Small square dots for exits (green for elevators) around the station on the map.
+  exits.forEach((e) => {
+    const marker = L.marker([e.lat, e.lon], {
+      icon: L.divIcon({ className: "", html: `<div class="exit-dot ${e.kind}"></div>`, iconSize: [12, 12] }),
+      title: e.streets ? t("exit.corner", { corner: e.corner, streets: e.streets }) : t("exit.side", { corner: e.corner }),
+      keyboard: false,
+    }).addTo(miniMap);
+    exitMarkers.push(marker);
+  });
+}
+
+async function loadExits() {
+  try { exits = (await getJSON(`/api/exits/${encodeURIComponent(station.id)}/`)).exits; } catch (_) { exits = []; }
+  renderExits();
+}
+
 async function loadTrainStops() {
   await Promise.all(station.lines.map(async (route) => {
     try { lineStops.set(route, await getJSON(`/api/line/${encodeURIComponent(route)}/`)); } catch (_) { /* leave it loading */ }
@@ -253,6 +276,7 @@ async function loadArrivals() {
 
 function renderAll() {
   renderSign();
+  renderExits();
   renderTrainStops();
   renderArrivals();
   renderActions();
@@ -301,4 +325,5 @@ setInterval(load, REFRESH_MS);
 loadArrivals();
 setInterval(loadArrivals, ARRIVALS_REFRESH_MS);
 loadTrainStops();
+loadExits();
 getJSON("/api/map/").then((data) => { allStations = data.stations; renderNearby(); }).catch(() => {});

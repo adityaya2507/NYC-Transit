@@ -54,6 +54,7 @@ let shapes = {}; // route -> [[[lat, lon], ...], ...] real track shapes
 const lineCache = new Map(); // route -> /api/line/ data
 const stopsClosed = new Set(); // lines whose stop dropdown the rider closed
 let alerts = [];
+const tripModes = new Set(["subway"]); // what trips may ride: "subway", "lirr"
 let tripFrom = null; // {id, name} or {here: {lat, lon}}
 let tripTo = null;
 let tripResult = null;
@@ -481,9 +482,12 @@ async function maybePlan() {
   $("trip-results").replaceChildren(el("p", "meta", t("trip.finding")));
   const prefer = $("trip-prefer").value;
   const stepFree = $("trip-step-free").checked;
+  // Going to or from an LIRR station means riding the LIRR.
+  if ([tripFrom, tripTo].some((p) => p?.id && byId.get(p.id)?.kind === "lirr")) setMode("lirr", true, false);
+  const modes = [...tripModes];
   const request = tripFrom.here
-    ? { to: tripTo.id, lat: tripFrom.here.lat, lon: tripFrom.here.lon, prefer, stepFree }
-    : { from: tripFrom.id, to: tripTo.id, prefer, stepFree };
+    ? { to: tripTo.id, lat: tripFrom.here.lat, lon: tripFrom.here.lon, prefer, stepFree, modes }
+    : { from: tripFrom.id, to: tripTo.id, prefer, stepFree, modes };
   try {
     tripResult = await planTrip(request);
   } catch (err) {
@@ -582,6 +586,14 @@ function lineOptionGroups() {
     group(t("lirr.subwayGroup"), LINE_ORDER.filter((r) => shapes[r] || paths[r])),
     group("LIRR", LIRR_ORDER.filter((r) => shapes[r])),
   ];
+}
+
+function setMode(mode, on, replan = true) {
+  if (!on && tripModes.size === 1 && tripModes.has(mode)) return; // keep at least one
+  if (on) tripModes.add(mode); else tripModes.delete(mode);
+  document.querySelectorAll(".mode-btn").forEach((b) => b.setAttribute("aria-pressed", String(tripModes.has(b.dataset.mode))));
+  if (mode === "lirr" && on && !$("show-lirr").checked) { $("show-lirr").checked = true; redraw(); }
+  if (replan) maybePlan();
 }
 
 function renderPreferOptions() {
@@ -735,6 +747,7 @@ $("trip-swap").addEventListener("click", () => {
 });
 $("trip-prefer").addEventListener("change", maybePlan);
 $("trip-step-free").addEventListener("change", maybePlan);
+document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode, !tripModes.has(b.dataset.mode))));
 $("line-pick").addEventListener("change", (event) => setFocus(event.target.value || null));
 $("trip-back").addEventListener("click", closeTripDetail);
 $("trip-commute").addEventListener("click", toggleCommute);
