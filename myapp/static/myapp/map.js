@@ -22,9 +22,9 @@ const NEAR_COUNT = 5;
 const LINE_WEIGHT = 4;
 const GLOW_WEIGHT = 13;
 const DIM_OPACITY = 0.12;
-const TILE_URL = "https://{s}.basemaps.cartocdn.com/{theme}/{z}/{x}/{y}{r}.png";
-const TILE_THEMES = { light: "light_all", dark: "dark_all" };
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// OpenStreetMap's own tiles: free, no key. Dark mode darkens them with a CSS filter (site.css).
+const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const STEP_FREE = "ADA accessible";
 const MOBILE = "(max-width: 760px)";
 
@@ -269,11 +269,8 @@ async function loadStatus() {
 }
 
 function setTiles() {
-  if (tiles) tiles.remove();
-  const theme = darkQuery.matches ? TILE_THEMES.dark : TILE_THEMES.light;
-  tiles = L.tileLayer(TILE_URL.replace("{theme}", theme), {
-    attribution: ATTRIBUTION, subdomains: "abcd", maxZoom: MAX_ZOOM, minZoom: MIN_ZOOM,
-  }).addTo(map);
+  if (tiles) return;
+  tiles = L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: MAX_ZOOM, minZoom: MIN_ZOOM }).addTo(map);
 }
 
 async function start() {
@@ -281,7 +278,7 @@ async function start() {
     .setView(NYC_CENTER, START_ZOOM);
   L.control.zoom({ position: "topright" }).addTo(map);
   setTiles();
-  darkQuery.addEventListener?.("change", () => { setTiles(); redraw(); });
+  darkQuery.addEventListener?.("change", redraw);
   linesLayer.addTo(map);
   stationsLayer.addTo(map);
   if (window.matchMedia(MOBILE).matches) setPanel(false); // phones: map first, panel one tap away
