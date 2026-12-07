@@ -13,8 +13,8 @@ import { getJSON, initShell, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
 import { readAloudButton, spokenText } from "./a11y.js";
 import {
-  arrivalsBoard, clearCommute, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
-  optionCard, optionSteps, planTrip, saveCommute,
+  arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
+  optionCard, optionSteps, saveCommute,
 } from "./trip.js";
 
 const L = window.L;
@@ -55,6 +55,10 @@ const lineCache = new Map(); // route -> /api/line/ data
 const stopsClosed = new Set(); // lines whose stop dropdown the rider closed
 let alerts = [];
 const tripModes = new Set(["subway"]); // what trips may ride: "subway", "lirr"
+const tripExclude = new Set(); // lines to avoid
+const GEOCODE_DELAY_MS = 350; // wait for a pause in typing before searching addresses
+const GEOCODE_MIN_CHARS = 3;
+const geocodeTimers = {};
 let tripFrom = null; // {id, name} or {here: {lat, lon}}
 let tripTo = null;
 let tripResult = null;
@@ -405,14 +409,14 @@ function drawTrip() {
   if (!tripOption) return;
   for (const leg of tripOption.legs) {
     if (leg.kind === "walk" && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
-      // Dotted line from you to the station, plus a dot where you are.
+      // Dotted line for walks to and from stations, with a dot where you start and a pin where you end.
       const walk = [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
       L.polyline(walk, { color: cssVar("--ink"), weight: 4, opacity: 0.8, dashArray: "2 9", lineCap: "round", interactive: false }).addTo(tripLayer);
-      L.marker(walk[0], {
-        icon: L.divIcon({ className: "", html: '<div class="you-are-here"></div>', iconSize: [18, 18] }),
-        title: t("map.youAreHere"),
-        keyboard: false,
-      }).addTo(tripLayer);
+      const end = leg.final ? walk[1] : walk[0];
+      const html = leg.final ? '<div class="trip-end-pin"></div>' : '<div class="you-are-here"></div>';
+      if (leg.final || !leg.from.id) {
+        L.marker(end, { icon: L.divIcon({ className: "", html, iconSize: [18, 18] }), title: leg.final ? leg.to.name || "" : t("map.youAreHere"), keyboard: false }).addTo(tripLayer);
+      }
     }
     if (leg.kind !== "ride" || !leg.shape.length) continue;
     L.polyline(leg.shape, { color: cssVar("--surface"), weight: TRIP_WEIGHT + 4, opacity: 1, interactive: false, lineCap: "round" }).addTo(tripLayer);
@@ -424,16 +428,20 @@ function tripField(which) {
   return { input: $(`trip-${which}`), results: $(`trip-${which}-results`) };
 }
 
+/** A trip end is {id, name} (a station) or {lat, lon, name, here?} (an address, a landmark, or you). */
+const placeName = (p) => (p ? (p.here ? t("trip.myLocation") : p.name) : "");
+const isPoint = (p) => p && !p.id && Number.isFinite(p.lat);
+
 function setTripFrom(value) {
   tripFrom = value;
-  $("trip-from").value = value ? (value.here ? t("trip.myLocation") : value.name) : "";
+  $("trip-from").value = placeName(value);
   $("trip-from-results").replaceChildren();
   maybePlan();
 }
 
 function setTripTo(value) {
   tripTo = value;
-  $("trip-to").value = value ? value.name : "";
+  $("trip-to").value = placeName(value);
   $("trip-to-results").replaceChildren();
   maybePlan();
 }
@@ -453,6 +461,25 @@ function renderTripSearch(which) {
     button.addEventListener("click", () => (which === "from" ? setTripFrom : setTripTo)({ id: station.id, name: station.name }));
     return button;
   }));
+  // Addresses and landmarks (NYU Tandon, 350 5th Ave...) after a short pause in typing.
+  clearTimeout(geocodeTimers[which]);
+  if (query.length < GEOCODE_MIN_CHARS) return;
+  geocodeTimers[which] = setTimeout(async () => {
+    let places = [];
+    try { places = (await getJSON(`/api/geocode/?q=${encodeURIComponent(query)}`)).results || []; } catch (_) { return; }
+    if (input.value.trim() !== query || !places.length) return;
+    results.append(el("p", "result-group", t("trip.places")), ...places.map((place) => {
+      const button = el("button", "station-result place-result");
+      button.type = "button";
+      button.append(icon("map-pin"));
+      const text = el("span");
+      text.append(el("strong", null, place.name));
+      if (place.label) text.append(el("span", "meta", place.label));
+      button.append(text);
+      button.addEventListener("click", () => (which === "from" ? setTripFrom : setTripTo)({ lat: place.lat, lon: place.lon, name: place.name }));
+      return button;
+    }));
+  }, GEOCODE_DELAY_MS);
 }
 
 function useMyLocation() {
@@ -460,36 +487,95 @@ function useMyLocation() {
   $("trip-here").disabled = true;
   navigator.geolocation.getCurrentPosition((position) => {
     $("trip-here").disabled = false;
-    setTripFrom({ here: { lat: position.coords.latitude, lon: position.coords.longitude } });
+    setTripFrom({ here: true, lat: position.coords.latitude, lon: position.coords.longitude, name: t("trip.myLocation") });
   }, () => {
     $("trip-here").disabled = false;
     toast(t("map.noLocation"));
   }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
 }
 
+// The trip lives in the address bar, so a link to it can be shared (except "my location").
+const URL_KEYS = ["from", "to", "from_lat", "from_lon", "from_name", "to_lat", "to_lon", "to_name"];
+
 function updateTripUrl() {
   const url = new URL(window.location.href);
-  for (const [key, value] of [["from", tripFrom?.id], ["to", tripTo?.id]]) {
-    if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+  URL_KEYS.forEach((key) => url.searchParams.delete(key));
+  for (const [end, place] of [["from", tripFrom], ["to", tripTo]]) {
+    if (place?.id) url.searchParams.set(end, place.id);
+    else if (isPoint(place) && !place.here) {
+      url.searchParams.set(`${end}_lat`, place.lat);
+      url.searchParams.set(`${end}_lon`, place.lon);
+      url.searchParams.set(`${end}_name`, place.name);
+    }
   }
   window.history.replaceState(null, "", url);
+}
+
+function placeFromUrl(params, end) {
+  const station = byId.get(params.get(end));
+  if (station) return { id: station.id, name: station.name };
+  const lat = Number(params.get(`${end}_lat`));
+  const lon = Number(params.get(`${end}_lon`));
+  if (params.get(`${end}_lat`) && Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon, name: params.get(`${end}_name`) || "" };
+  return null;
+}
+
+/** "Leave now", "Depart at 9:00" or "Arrive by 9:00", from the time controls. */
+function tripWhen() {
+  const mode = $("trip-when").value;
+  if (mode === "now" || !$("trip-time").value) return { mode: "now" };
+  const [hours, minutes] = $("trip-time").value.split(":").map(Number);
+  const time = new Date();
+  time.setHours(hours, minutes, 0, 0);
+  if (time < new Date() && mode !== "now") time.setDate(time.getDate() + 1); // a time that's passed means tomorrow
+  return { mode, time };
+}
+
+function renderExcludeChips() {
+  const box = $("trip-exclude");
+  box.replaceChildren(...LINE_ORDER.filter((r) => shapes[r] || paths[r]).map((route) => {
+    const chip = el("button", "line-chip");
+    chip.type = "button";
+    chip.setAttribute("aria-pressed", String(tripExclude.has(route)));
+    chip.setAttribute("aria-label", t("trip.avoidLine", { name: longName(route) }));
+    chip.title = t("trip.avoidLine", { name: longName(route) });
+    chip.append(bullet(route));
+    chip.addEventListener("click", () => {
+      if (tripExclude.has(route)) tripExclude.delete(route); else tripExclude.add(route);
+      renderExcludeChips();
+      maybePlan();
+    });
+    return chip;
+  }));
+  $("trip-exclude-count").textContent = tripExclude.size ? `(${tripExclude.size})` : "";
+}
+
+async function shareTrip() {
+  updateTripUrl();
+  const url = window.location.href;
+  const title = t("trip.to", { place: placeName(tripTo) });
+  try {
+    if (navigator.share) { await navigator.share({ title, url }); return; }
+    await navigator.clipboard.writeText(url);
+    toast(t("trip.linkCopied"));
+  } catch (_) { /* the rider closed the share sheet */ }
 }
 
 async function maybePlan() {
   updateTripUrl();
   closeTripDetail();
   if (!tripFrom || !tripTo) { $("trip-results").replaceChildren(); return; }
-  $("trip-results").replaceChildren(el("p", "meta", t("trip.finding")));
+  // Placeholder cards while the trip is worked out (screen readers hear "Finding the best way").
+  const skeletons = [0, 1].map(() => el("div", "skeleton skeleton-card"));
+  const finding = el("p", "visually-hidden", t("trip.finding"));
+  $("trip-results").replaceChildren(finding, ...skeletons);
   const prefer = $("trip-prefer").value;
   const stepFree = $("trip-step-free").checked;
   // Going to or from an LIRR station means riding the LIRR.
   if ([tripFrom, tripTo].some((p) => p?.id && byId.get(p.id)?.kind === "lirr")) setMode("lirr", true, false);
   const modes = [...tripModes];
-  const request = tripFrom.here
-    ? { to: tripTo.id, lat: tripFrom.here.lat, lon: tripFrom.here.lon, prefer, stepFree, modes }
-    : { from: tripFrom.id, to: tripTo.id, prefer, stepFree, modes };
   try {
-    tripResult = await planTrip(request);
+    tripResult = await planBetween(tripFrom, tripTo, { prefer, stepFree, modes, exclude: [...tripExclude] });
   } catch (err) {
     $("trip-results").replaceChildren(el("p", "bad", t("trip.failed", { error: err.message })));
     return;
@@ -515,8 +601,9 @@ function renderTripOptions() {
   }
   const fastest = Math.min(...tripResult.options.map((o) => o.minutes));
   const warnings = (tripResult.not_step_free || []).map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
+  const when = tripWhen();
   box.replaceChildren(...warnings,...tripResult.options.map((option) => optionCard(option, {
-    statuses, alerts, departures: option.departures, fare: tripResult.fare,
+    statuses, alerts, departures: option.departures, fare: tripResult.fare, when,
     best: tripResult.options.length > 1 && option === tripResult.options[0] && option.minutes === fastest,
     onOpen: () => openTripDetail(option),
   })));
@@ -529,10 +616,13 @@ async function openTripDetail(option) {
   $("trip-planner").hidden = true;
   $("trip-detail").hidden = false;
   $("map-panel-body").scrollTop = 0;
-  $("trip-detail-title").textContent = t("trip.to", { place: tripTo.name });
+  if (isPhone()) setPanel(true, true);
+  $("trip-detail-title").textContent = t("trip.to", { place: placeName(tripTo) });
   renderTripDetail();
   redraw();
-  const points = option.legs.flatMap((l) => (l.shape || []).concat(Number.isFinite(l.from?.lat) ? [[l.from.lat, l.from.lon]] : []));
+  const points = option.legs.flatMap((l) => (l.shape || [])
+    .concat(Number.isFinite(l.from?.lat) ? [[l.from.lat, l.from.lon]] : [])
+    .concat(Number.isFinite(l.to?.lat) ? [[l.to.lat, l.to.lon]] : []));
   if (points.length) map.flyToBounds(points, { ...panelPadding(), maxZoom: 15, duration: reducedMotion() ? 0 : 0.8 });
   tripDepartures = await loadDepartures(option);
   if (tripOption === option) renderTripDetail();
@@ -542,11 +632,11 @@ function renderTripDetail() {
   if (!tripOption) return;
   $("trip-detail-body").replaceChildren(
     readAloudButton(() => `${$("trip-detail-title").textContent}. ${spokenText($("trip-detail-body"))}`),
-    optionSteps(tripOption, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare }),
+    optionSteps(tripOption, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare, when: tripWhen() }),
   );
   const saved = loadCommute();
-  const isCommute = saved && tripFrom?.id && saved.from.id === tripFrom.id && saved.to.id === tripTo.id;
-  $("trip-commute").hidden = !tripFrom?.id;
+  const isCommute = saved && tripFrom?.id && tripTo?.id && saved.from.id === tripFrom.id && saved.to.id === tripTo.id;
+  $("trip-commute").hidden = !(tripFrom?.id && tripTo?.id);
   $("trip-commute").textContent = t(isCommute ? "commute.saved" : "commute.save");
   $("trip-commute").setAttribute("aria-pressed", String(Boolean(isCommute)));
 }
@@ -618,7 +708,77 @@ function fitAll() {
   map.fitBounds(stations.filter((s) => s.kind !== "lirr").map((s) => [s.lat, s.lon]), { ...panelPadding(), animate: false });
 }
 
-function setPanel(open) {
+// ---------- bottom sheet (phones) ----------
+
+const SHEET_PEEK_PX = 150; // just the title and search box
+const SHEET_STOPS = [0.48, 0.9]; // half and nearly full, as a share of the map's height
+const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+let sheetHeight = null;
+
+function setSheet(px) {
+  const max = $("map-panel").parentElement.clientHeight;
+  sheetHeight = Math.max(SHEET_PEEK_PX, Math.min(px, max * SHEET_STOPS[SHEET_STOPS.length - 1]));
+  $("map-panel").style.setProperty("--sheet-h", `${sheetHeight}px`);
+  const open = sheetHeight > SHEET_PEEK_PX + 20;
+  $("map-panel").classList.toggle("collapsed", !open);
+  $("panel-toggle").setAttribute("aria-expanded", String(open));
+  $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");
+}
+
+function snapSheet(px) {
+  const max = $("map-panel").parentElement.clientHeight;
+  const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
+  setSheet(stops.reduce((best, s) => (Math.abs(s - px) < Math.abs(best - px) ? s : best), stops[0]));
+}
+
+function initSheet() {
+  const handle = $("sheet-handle");
+  let startY = 0;
+  let startH = 0;
+  let moved = false;
+  handle.addEventListener("pointerdown", (event) => {
+    if (!isPhone()) return;
+    startY = event.clientY;
+    startH = $("map-panel").getBoundingClientRect().height;
+    moved = false;
+    $("map-panel").classList.add("dragging");
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (!handle.hasPointerCapture(event.pointerId)) return;
+    if (Math.abs(event.clientY - startY) > 4) moved = true;
+    setSheet(startH + (startY - event.clientY));
+  });
+  handle.addEventListener("pointerup", (event) => {
+    $("map-panel").classList.remove("dragging");
+    if (!handle.hasPointerCapture(event.pointerId)) return;
+    handle.releasePointerCapture(event.pointerId);
+    if (moved) { snapSheet(sheetHeight); return; }
+    // A tap steps through peek -> half -> full -> peek.
+    const max = $("map-panel").parentElement.clientHeight;
+    const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
+    const now = $("map-panel").getBoundingClientRect().height;
+    const next = stops.find((s) => s > now + 10) ?? stops[0];
+    setSheet(next);
+  });
+  handle.addEventListener("keydown", (event) => {
+    const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const max = $("map-panel").parentElement.clientHeight;
+    const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
+    const now = $("map-panel").getBoundingClientRect().height;
+    const index = stops.reduce((bi, s, i) => (Math.abs(s - now) < Math.abs(stops[bi] - now) ? i : bi), 0);
+    setSheet(stops[Math.max(0, Math.min(stops.length - 1, index + step))]);
+  });
+}
+
+function setPanel(open, full = false) {
+  if (isPhone()) {
+    const max = $("map-panel").parentElement.clientHeight;
+    setSheet(open ? max * SHEET_STOPS[full ? 1 : 0] : SHEET_PEEK_PX);
+    return;
+  }
   $("map-panel").classList.toggle("collapsed", !open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");
@@ -680,10 +840,67 @@ function setTiles() {
   tiles = L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: MAX_ZOOM, minZoom: MIN_ZOOM }).addTo(map);
 }
 
+// ---------- map styles and full screen ----------
+
+const MAP_STYLES = ["auto", "street", "dark", "lines"]; // auto follows the light/dark setting
+const STYLE_KEY = "nyc-transit-map-style";
+
+function applyMapStyle(style) {
+  MAP_STYLES.forEach((s) => $("map").classList.toggle(`map-style-${s}`, s === style));
+  document.querySelectorAll(".map-style-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.style === style)));
+  try { localStorage.setItem(STYLE_KEY, style); } catch (_) {}
+}
+
+function savedMapStyle() {
+  try { return MAP_STYLES.includes(localStorage.getItem(STYLE_KEY)) ? localStorage.getItem(STYLE_KEY) : "auto"; } catch (_) { return "auto"; }
+}
+
+/** A small control under the zoom buttons: map style picker and full screen. */
+function addMapControls() {
+  const Controls = L.Control.extend({
+    options: { position: "topright" },
+    onAdd() {
+      const box = L.DomUtil.create("div", "leaflet-bar map-controls");
+      L.DomEvent.disableClickPropagation(box);
+      const styles = el("details", "map-style");
+      const summary = el("summary");
+      summary.setAttribute("aria-label", t("map.style"));
+      summary.title = t("map.style");
+      summary.append(icon("layers-2"));
+      const menu = el("div", "map-style-menu");
+      ["auto", "street", "dark", "lines"].forEach((style) => {
+        const button = el("button", "map-style-btn", t(`map.style.${style}`));
+        button.type = "button";
+        button.dataset.style = style;
+        button.addEventListener("click", () => { applyMapStyle(style); styles.open = false; });
+        menu.append(button);
+      });
+      styles.append(summary, menu);
+      const full = el("button", "map-full-btn");
+      full.type = "button";
+      full.setAttribute("aria-label", t("map.fullscreen"));
+      full.title = t("map.fullscreen");
+      full.append(icon("maximize"));
+      full.addEventListener("click", () => {
+        const shell = document.querySelector(".map-shell");
+        if (document.fullscreenElement) document.exitFullscreen?.();
+        else shell.requestFullscreen?.().then(() => map.invalidateSize()).catch(() => {});
+      });
+      full.hidden = !document.fullscreenEnabled;
+      box.append(styles, full);
+      return box;
+    },
+  });
+  map.addControl(new Controls());
+  document.addEventListener("fullscreenchange", () => setTimeout(() => map.invalidateSize(), 50));
+  applyMapStyle(savedMapStyle());
+}
+
 async function start() {
   map = L.map("map", { zoomControl: false, preferCanvas: true, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM })
     .setView(NYC_CENTER, START_ZOOM);
   L.control.zoom({ position: "topright" }).addTo(map);
+  addMapControls();
   map.createPane("dimmed").style.opacity = String(DIM_OPACITY);
   map.getPane("dimmed").style.zIndex = "390"; // under the normal lines (400)
   dimRenderer = L.canvas({ pane: "dimmed" });
@@ -716,13 +933,13 @@ async function start() {
   if (focusLine) setFocus(focusLine);
   const station = byId.get(params.get("station"));
   if (station) openStation(station);
-  const from = byId.get(params.get("from"));
-  const to = byId.get(params.get("to"));
+  const from = placeFromUrl(params, "from");
+  const to = placeFromUrl(params, "to");
+  renderExcludeChips();
   if (from || to) {
     setPanel(true);
-    if (from) tripFrom = { id: from.id, name: from.name };
-    if (from) $("trip-from").value = from.name;
-    if (to) setTripTo({ id: to.id, name: to.name });
+    if (from) { tripFrom = from; $("trip-from").value = placeName(from); }
+    if (to) setTripTo(to);
     else $("trip-to").focus();
   }
   setInterval(loadStatus, REFRESH_MS);
@@ -734,6 +951,7 @@ $("step-free").addEventListener("change", drawStations);
 $("show-lirr").addEventListener("change", () => { if (focusLine && isLirr(focusLine)) setFocus(null); else redraw(); });
 $("near-me").addEventListener("click", nearMe);
 $("panel-toggle").addEventListener("click", () => setPanel($("map-panel").classList.contains("collapsed")));
+initSheet();
 $("trip-from").addEventListener("input", () => renderTripSearch("from"));
 $("trip-to").addEventListener("input", () => renderTripSearch("to"));
 $("trip-here").addEventListener("click", useMyLocation);
@@ -747,12 +965,22 @@ $("trip-swap").addEventListener("click", () => {
 });
 $("trip-prefer").addEventListener("change", maybePlan);
 $("trip-step-free").addEventListener("change", maybePlan);
+$("trip-when").addEventListener("change", () => {
+  $("trip-time").hidden = $("trip-when").value === "now";
+  if (!$("trip-time").hidden && !$("trip-time").value) {
+    const soon = new Date(Date.now() + 15 * 60 * 1000);
+    $("trip-time").value = `${String(soon.getHours()).padStart(2, "0")}:${String(soon.getMinutes()).padStart(2, "0")}`;
+  }
+  if (tripResult) renderTripOptions();
+});
+$("trip-time").addEventListener("change", () => { if (tripResult) renderTripOptions(); });
+$("trip-share").addEventListener("click", shareTrip);
 document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode, !tripModes.has(b.dataset.mode))));
 $("line-pick").addEventListener("change", (event) => setFocus(event.target.value || null));
 $("trip-back").addEventListener("click", closeTripDetail);
 $("trip-commute").addEventListener("click", toggleCommute);
 initShell({ onLanguage: () => {
-  renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); redraw();
+  renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); renderExcludeChips(); redraw();
   if (tripResult && !tripOption) renderTripOptions();
   if (tripFrom?.here) $("trip-from").value = t("trip.myLocation");
   setPanel(!$("map-panel").classList.contains("collapsed"));
