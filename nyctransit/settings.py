@@ -32,6 +32,9 @@ ALLOWED_HOSTS += [h for h in os.environ.get('EXTRA_ALLOWED_HOSTS', '').split(','
 CSRF_TRUSTED_ORIGINS = ["https://*.onrender.com"]
 # Render terminates HTTPS in front of the app and says so in this header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Send just our site's address (never the page path) with requests to other sites.
+# OpenStreetMap's tile servers refuse map tiles requested with no address at all.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 
 # Application definition
