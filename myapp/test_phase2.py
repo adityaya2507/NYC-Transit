@@ -357,6 +357,36 @@ class RouteRealismSweep(SimpleTestCase):
         self.assertGreater(checked, 5)
 
 
+class ReconstructionTerminatesTests(SimpleTestCase):
+    """Regression: with some hash seeds (set iteration orders) two stations in one complex
+    became each other's walk parent and rebuilding the journey looped forever. That froze the
+    request until gunicorn killed the worker. Run the trip that hung under several seeds."""
+
+    def test_trip_that_used_to_hang(self):
+        import os
+        import subprocess
+        import sys
+
+        code = (
+            "import django, os; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'nyctransit.settings'); django.setup()\n"
+            "from datetime import datetime\n"
+            "from myapp import planner, timetable\n"
+            "from myapp.test_phase2 import table\n"
+            "r = planner.plan_timed(start='128', goal='40', depart=datetime(2017, 7, 12, 8, 15, tzinfo=timetable.NEW_YORK), table=table(), live=False)\n"
+            "assert r['options']\n"
+            "for o in r['options']:\n"
+            "    kinds = [leg['kind'] for leg in o['legs']]\n"
+            "    assert kinds.count('ride') >= 1, kinds\n"
+            "print('ok')\n"
+        )
+        root = Path(__file__).resolve().parents[1]
+        for seed in ("0", "2", "3", "7"):
+            env = {**os.environ, "PYTHONHASHSEED": seed}
+            done = subprocess.run([sys.executable, "-c", code], cwd=root, env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.returncode, 0, f"seed {seed}: {done.stderr[-800:]}")
+            self.assertIn("ok", done.stdout)
+
+
 class LiveTripTests(SimpleTestCase):
     def test_live_train_replaces_the_schedule(self):
         day = date(2017, 7, WEEKDAY)

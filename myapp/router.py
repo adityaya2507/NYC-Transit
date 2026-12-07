@@ -137,10 +137,14 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                         j = bisect_left(starts_, ready - offsets[i])
                         if j < len(starts_) and (trip is None or j < trip):
                             trip, board = j, i
-        # Walk on from wherever a train got us.
+        # Walk on from wherever a train got us. Walks start from the *train* arrival at each
+        # station (a snapshot), never from another walk: walk labels store their time without
+        # the street-walk toll while `best` includes it, so chaining walks within a round could
+        # make two stations each other's parent and the journey rebuild would loop forever.
+        rides_here = {sid: current[sid] for sid in improved}
         walked = set()
-        for sid in improved:
-            t = current[sid][0]
+        for sid, ride_label in rides_here.items():
+            t = ride_label[0]
             for other, minutes, inside in walks.get(sid, ()):
                 if not inside and not options.street_walks:
                     continue
@@ -150,7 +154,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 if arrive < best.get(other, INF) and arrive < best_goal:
                     best[other] = arrive
                     current[other] = (arrive - (0 if inside else STREET_WALK_TOLL_SECONDS),
-                                      ("walk", sid, inside))
+                                      ("walk", sid, inside, ride_label))
                     walked.add(other)
         marked = improved | walked
         found = goal_time(current)
@@ -162,11 +166,15 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     return journeys
 
 
+MAX_RECONSTRUCT_STEPS = 64  # a journey has at most MAX_ROUNDS rides and a walk before each
+
+
 def _reconstruct(labels, k, goal, routes, final_walk):
     parts = []
     sid = goal
-    while True:
-        t, parent = labels[k][sid]
+    label = labels[k][sid]
+    for _ in range(MAX_RECONSTRUCT_STEPS):
+        t, parent = label
         kind = parent[0]
         if kind == "ride":
             _, ri, trip, i, j = parent
@@ -175,16 +183,19 @@ def _reconstruct(labels, k, goal, routes, final_walk):
             sid = r.stops[i]
             k -= 1
             # the boarding label lives in round k (after decrement)
+            label = labels[k][sid]
             continue
         if kind == "walk":
-            _, from_sid, inside = parent
-            dep = labels[k][from_sid][0]
-            parts.append(("walk", from_sid, sid, dep, t, inside))
+            _, from_sid, inside, from_label = parent
+            parts.append(("walk", from_sid, sid, from_label[0], t, inside))
             sid = from_sid
+            label = from_label  # the train arrival the walk started from
             continue
         # start
         parts.append(("start", sid, parent[1], t))
         break
+    else:
+        raise RuntimeError("journey reconstruction did not terminate")
     parts.reverse()
     return {"goal": goal, "final_walk": final_walk, "parts": parts,
             "arrive": _arrival(parts) + final_walk, "rides": sum(1 for p in parts if p[0] == "ride")}
