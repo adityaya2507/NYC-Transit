@@ -194,7 +194,12 @@ def _graph():
     return hops, {k: sorted(v) for k, v in served.items()}, walks
 
 
-def _search(starts, goals, extra_board_cost):
+def is_step_free(station_id):
+    st = _stations().get(station_id, {})
+    return st.get("accessibility") == "ADA accessible" or bool(st.get("accessible"))
+
+
+def _search(starts, goals, extra_board_cost, step_free=False):
     """Dijkstra. Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train.
 
     `fresh` means no train yet: the first boarding is free, later ones cost a transfer.
@@ -229,7 +234,9 @@ def _search(starts, goals, extra_board_cost):
                 steps.append((("at", other, fresh), minutes, minutes))
         else:
             _, station, route, direction = node
-            steps.append((("at", station, False), 0.0, 0.0))
+            # Step-free trips only get off (or change) where there are elevators, or at the end.
+            if not step_free or station in goals or is_step_free(station):
+                steps.append((("at", station, False), 0.0, 0.0))
             for other, minutes in hops.get((route, direction, station), []):
                 steps.append((("ride", other, route, direction), minutes, minutes))
         for nxt, minutes, weight in steps:
@@ -337,7 +344,7 @@ def _place(station_id):
     return {"id": station_id, "name": station["name"], "lat": station.get("lat"), "lon": station.get("lon")}
 
 
-def plan_trip(goal, start=None, location=None, prefer=None):
+def plan_trip(goal, start=None, location=None, prefer=None, step_free=False):
     """Up to MAX_OPTIONS ways to reach station `goal` from station `start` or a (lat, lon)."""
     stations = _stations()
     if goal not in stations or (start is not None and start not in stations):
@@ -347,7 +354,8 @@ def plan_trip(goal, start=None, location=None, prefer=None):
         start_label = {"id": start, "name": stations[start]["name"]}
     else:
         nearby = sorted(
-            ((distance_km(location, (s["lat"], s["lon"])), s["id"]) for s in stations.values() if "lat" in s),
+            ((distance_km(location, (s["lat"], s["lon"])), s["id"]) for s in stations.values()
+             if "lat" in s and (not step_free or is_step_free(s["id"]))),
         )[:START_CHOICES]
         starts = [(sid, walk_minutes(km)) for km, sid in nearby if km <= START_RADIUS_KM]
         start_label = {"id": None, "name": None, "lat": location[0], "lon": location[1]}
@@ -360,7 +368,7 @@ def plan_trip(goal, start=None, location=None, prefer=None):
     for _ in range(MAX_OPTIONS + 2):  # a couple of extra tries in case one repeats
         def board_cost(route):
             return avoided.get(route, 0.0) + (PREFER_PENALTY_MIN if prefer and route != prefer else 0.0)
-        path = _search(starts, _siblings(goal), board_cost)
+        path = _search(starts, set(_siblings(goal)), board_cost, step_free)
         if path is None:
             break
         legs = _legs(path, start_label)
@@ -388,7 +396,11 @@ def plan_trip(goal, start=None, location=None, prefer=None):
         options.sort(key=lambda o: (prefer not in o["routes"], _effort(o)))
     else:
         options.sort(key=_effort)
-    return {"options": options}
+    result = {"options": options}
+    if step_free:
+        ends = [goal] + ([start] if start else [])
+        result["not_step_free"] = [stations[sid]["name"] for sid in ends if not is_step_free(sid)]
+    return result
 
 
 def _effort(option):
@@ -410,9 +422,10 @@ def trip_api(request):
     start = request.GET.get("from") or None
     lat, lon = _float(request.GET.get("lat")), _float(request.GET.get("lon"))
     prefer = request.GET.get("prefer") or None
+    step_free = request.GET.get("step_free") in ("1", "true")
     if not goal or (start is None and (lat is None or lon is None)):
         return JsonResponse({"error": "Give 'to' and either 'from' or 'lat' and 'lon'."}, status=400)
-    result = plan_trip(goal, start=start, location=(lat, lon) if start is None else None, prefer=prefer)
+    result = plan_trip(goal, start=start, location=(lat, lon) if start is None else None, prefer=prefer, step_free=step_free)
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     stations = _stations()

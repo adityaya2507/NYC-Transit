@@ -45,6 +45,21 @@ def lirr_id(name):
     return next(sid for sid, s in lirr_stations().items() if s["name"] == name)
 
 
+class StepFreeTests(SimpleTestCase):
+    def test_only_changes_at_stations_with_elevators(self):
+        from .transit import is_step_free
+        result = plan_trip(STATION_191, start=CLARK_ST, step_free=True)
+        self.assertEqual(set(result["not_step_free"]), {"Clark St", "191 St"})
+        for option in result["options"]:
+            rides = [leg for leg in option["legs"] if leg["kind"] == "ride"]
+            for leg in rides[:-1]:  # every place you get off before the end
+                self.assertTrue(is_step_free(leg["to"]["id"]), leg["to"]["name"])
+
+    def test_api_flag(self):
+        response = self.client.get(f"/api/trip/?from={CLARK_ST}&to={STATION_191}&step_free=1", HTTP_HOST="localhost")
+        self.assertIn("not_step_free", response.json())
+
+
 class LirrTests(SimpleTestCase):
     def test_branches_and_stations(self):
         self.assertIn("LIRR-9", lines())  # Port Washington Branch
