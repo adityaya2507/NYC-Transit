@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import arrivals, favorites, geocode, map_data, push, stations, trains, transit, views
+from . import arrivals, favorites, geocode, map_data, push, reliability, stations, trains, transit, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -22,6 +22,7 @@ urlpatterns = [
     path("api/arrivals/", arrivals.arrivals_api, name="arrivals"),
     path("api/trains/", trains.trains_api, name="trains"),
     path("api/health/", views.health_api, name="health"),
+    path("api/reliability/", reliability.reliability_api, name="reliability"),
     path("api/alerts/", views.alerts_api, name="alerts"),
     path("api/status/", views.status_api, name="status"),
     path("api/elevators/", views.elevators_api, name="elevators"),

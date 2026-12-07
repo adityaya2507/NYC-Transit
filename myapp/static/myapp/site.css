@@ -1486,3 +1486,13 @@ details.legend[open] { display: grid; gap: 8px; }
 .tl-stops li .meta { margin: 0; }
 .journey-steps.timeline > li { display: block; text-decoration: none; cursor: default; }
 .journey-steps.timeline > li.done .tl-title { text-decoration: line-through; text-decoration-color: var(--rule-strong); }
+
+/* reliability history (Status page) */
+.layout > .reliability { grid-column: 1 / -1; order: 7; }
+.rel-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 24px; }
+.rel-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; min-height: 32px; }
+.rel-bar { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+.rel-good { background: var(--good); opacity: .55; }
+.rel-planned { background: var(--planned-mark); }
+.rel-bad { background: var(--bad); }
+.rel-label { font-size: .86rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 9ch; text-align: right; }

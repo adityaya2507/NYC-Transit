@@ -79,9 +79,19 @@
       </div>
       <div id="tiles" class="tiles"></div>
     </section>
+    {% if page != "stations" %}
+    <section id="reliability" class="hub-card reliability" aria-labelledby="reliability-title" hidden>
+      <div class="hub-card-head">
+        <h2 id="reliability-title" data-i18n="rel.title">How often each line had problems</h2>
+        <span class="meta" data-i18n="rel.window">Last 30 days</span>
+      </div>
+      <div id="reliability-body"></div>
+    </section>
+    {% endif %}
   </main>
 
   {% include "myapp/_end.html" %}
   <script type="module" src="{% static 'myapp/dashboard.js' %}"></script>
+  {% if page != "stations" %}<script type="module" src="{% static 'myapp/reliability-card.js' %}"></script>{% endif %}
 </body>
 </html>

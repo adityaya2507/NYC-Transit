@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from django.http import Http404
 
-from . import elevators, firebase_auth, push
+from . import elevators, firebase_auth, push, reliability
 from .models import ServiceAlert
 from .mta import route_statuses, sync_alerts
 from .stations import station_by_id
@@ -29,8 +29,13 @@ def refresh_if_stale(background_push=True):
     try:
         sync_alerts()
         _last_warning = None
+        statuses = route_statuses()
+        try:
+            reliability.record(statuses)
+        except Exception:  # history is a nice-to-have; never let it break live status
+            pass
         if background_push:
-            push.check_soon(route_statuses())
+            push.check_soon(statuses)
     except Exception as exc:  # network down, empty feed, MTA changed format, etc.
         saved = (
             "showing the last saved data"

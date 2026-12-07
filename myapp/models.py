@@ -110,3 +110,19 @@ class PushSubscription(models.Model):
 
     def __str__(self):
         return f"{self.user} - {self.endpoint[:40]}"
+
+
+class StatusSnapshot(models.Model):
+    """Every line's status at one moment, kept so reliability can be measured over time.
+
+    One row per sync (at most every few minutes), e.g. {"A": "Delays", "C": "Good Service"}.
+    Rows older than SNAPSHOT_DAYS are pruned when new ones are written."""
+
+    taken_at = models.DateTimeField(db_index=True)
+    statuses = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["-taken_at"]
+
+    def __str__(self):
+        return f"{self.taken_at:%Y-%m-%d %H:%M} ({len(self.statuses)} lines)"
