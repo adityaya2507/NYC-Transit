@@ -101,8 +101,16 @@ class TripPlannerTests(SimpleTestCase):
     def test_from_my_location_starts_with_a_walk(self):
         near_clark_st = (40.6976, -73.9932)
         best = plan_trip(STATION_191, location=near_clark_st)["options"][0]
+        walk = best["legs"][0]
+        self.assertEqual(walk["kind"], "walk")
+        self.assertIsNone(walk["from"]["id"])
+        self.assertEqual((walk["from"]["lat"], walk["from"]["lon"]), near_clark_st)
+        self.assertIsNotNone(walk["to"]["lat"])  # so the page can open walking directions
+
+    def test_a_couple_of_km_from_the_subway_still_works(self):
+        red_hook = (40.6745, -74.0110)  # Red Hook, Brooklyn: well over 1 km from a station
+        best = plan_trip(STATION_191, location=red_hook)["options"][0]
         self.assertEqual(best["legs"][0]["kind"], "walk")
-        self.assertIsNone(best["legs"][0]["from"]["id"])
 
     def test_far_from_the_subway(self):
         self.assertEqual(plan_trip(STATION_191, location=(41.5, -75.0))["options"], [])

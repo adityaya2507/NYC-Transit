@@ -27,7 +27,7 @@ WALK_DETOUR = 1.25  # streets and corridors aren't straight lines
 MIN_WALK_MIN = 1.0
 WALK_LINK_KM = 0.2  # stations this close are one complex you can walk through
 SAME_NAME_LINK_KM = 0.45  # ...or a bit further if they share a name (Times Sq-42 St, say)
-START_RADIUS_KM = 1.5  # from "my location", consider stations this close
+START_RADIUS_KM = 5.0  # from "my location", consider stations this close (the nearest ones, walking)
 START_CHOICES = 8
 PREFER_PENALTY_MIN = 8.0  # "prefer the 3": every other line counts as this much slower
 ALT_PENALTY_MIN = 10.0  # to find a different option, lines already offered count as slower
@@ -256,7 +256,7 @@ def _legs(path, start_label):
             legs.append(_ride_leg(*ride))
             ride = None
         elif previous_station is None and minutes:
-            legs.append({"kind": "walk", "from": start_label, "to": {"id": station, "name": station_name(station)}, "minutes": round(minutes, 1)})
+            legs.append({"kind": "walk", "from": start_label, "to": _place(station), "minutes": round(minutes, 1)})
         elif previous_station is not None and station != previous_station:
             legs.append({"kind": "walk", "from": {"id": previous_station, "name": station_name(previous_station)},
                          "to": {"id": station, "name": station_name(station)}, "minutes": round(minutes, 1)})
@@ -266,6 +266,12 @@ def _legs(path, start_label):
         if leg["kind"] == "walk" and 0 < i < len(legs) - 1:
             leg["transfer"] = True
     return legs
+
+
+def _place(station_id):
+    """{id, name, lat, lon} for a station: enough to point a walking map at it."""
+    station = _stations()[station_id]
+    return {"id": station_id, "name": station["name"], "lat": station.get("lat"), "lon": station.get("lon")}
 
 
 def plan_trip(goal, start=None, location=None, prefer=None):
@@ -281,7 +287,7 @@ def plan_trip(goal, start=None, location=None, prefer=None):
             ((distance_km(location, (s["lat"], s["lon"])), s["id"]) for s in stations.values() if "lat" in s),
         )[:START_CHOICES]
         starts = [(sid, walk_minutes(km)) for km, sid in nearby if km <= START_RADIUS_KM]
-        start_label = {"id": None, "name": None}
+        start_label = {"id": None, "name": None, "lat": location[0], "lon": location[1]}
         if not starts:
             return {"options": []}
     if start == goal:
