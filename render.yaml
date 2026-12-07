@@ -1,11 +1,9 @@
 # One-click hosting on Render (free plan). Render → New → Blueprint → pick this repo.
-# It creates the website and a Postgres database, and fills in every secret itself.
-databases:
-  - name: nyc-transit-db
-    plan: free
-    databaseName: nyctransit
-    user: nyctransit
-
+# It creates the website and fills in every secret itself.
+# Render allows one free Postgres database per account, so this shares the one that
+# already exists (binwise-db). The two apps use different table names, so they don't
+# clash. To give this app its own database, add a `databases:` entry and point
+# DATABASE_URL at it.
 services:
   - type: web
     name: nyc-transit-hub
@@ -25,5 +23,5 @@ services:
         generateValue: true
       - key: DATABASE_URL
         fromDatabase:
-          name: nyc-transit-db
+          name: binwise-db
           property: connectionString
