@@ -235,6 +235,8 @@ export const STRINGS = {
     "arrivals.now": "Now",
     "arrivals.unavailable": "Live train times aren't available right now.",
     "arrivals.updated": "Live from the MTA · {time}",
+    "map.pickLine": "See a train's stops",
+    "map.allLines": "All trains",
   },
 
   es: {
@@ -459,6 +461,8 @@ export const STRINGS = {
     "arrivals.now": "Ahora",
     "arrivals.unavailable": "Los horarios en vivo no están disponibles ahora.",
     "arrivals.updated": "En vivo de la MTA · {time}",
+    "map.pickLine": "Ver las paradas de un tren",
+    "map.allLines": "Todos los trenes",
   },
 
   zh: {
@@ -683,6 +687,8 @@ export const STRINGS = {
     "arrivals.now": "进站",
     "arrivals.unavailable": "暂时无法获取实时列车时间。",
     "arrivals.updated": "MTA 实时数据 · {time}",
+    "map.pickLine": "查看列车停靠站",
+    "map.allLines": "所有列车",
   },
   bn: {
     "page.lines": "লাইনের অবস্থা",
@@ -897,6 +903,8 @@ export const STRINGS = {
     "arrivals.now": "এখন",
     "arrivals.unavailable": "লাইভ ট্রেনের সময় এখন পাওয়া যাচ্ছে না।",
     "arrivals.updated": "MTA থেকে লাইভ · {time}",
+    "map.pickLine": "একটি ট্রেনের স্টপ দেখুন",
+    "map.allLines": "সব ট্রেন",
   },
   ht: {
     "page.lines": "Eta liy yo",
@@ -1111,6 +1119,8 @@ export const STRINGS = {
     "arrivals.now": "Kounye a",
     "arrivals.unavailable": "Lè tren an dirèk yo pa disponib kounye a.",
     "arrivals.updated": "An dirèk nan MTA · {time}",
+    "map.pickLine": "Gade arè yon tren",
+    "map.allLines": "Tout tren yo",
   },
   ru: {
     "page.lines": "Состояние линий",
@@ -1325,6 +1335,8 @@ export const STRINGS = {
     "arrivals.now": "Сейчас",
     "arrivals.unavailable": "Живое расписание поездов сейчас недоступно.",
     "arrivals.updated": "Данные MTA в реальном времени · {time}",
+    "map.pickLine": "Остановки поезда",
+    "map.allLines": "Все поезда",
   },
 };
 

@@ -788,3 +788,10 @@ body[data-page="map"] .footer { display: none; }
 .trip-planner[hidden], .explore[hidden] { display: none; }
 .commute.card { padding: 18px 20px; }
 .trip-stops li[hidden] { display: none; }
+.line-pick { margin-bottom: 8px; }
+.line-stops-dropdown summary { display: grid; gap: 2px; cursor: pointer; list-style: none; padding: 8px 10px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--surface-2); }
+.line-stops-dropdown summary::-webkit-details-marker { display: none; }
+.line-stops-dropdown summary .section-title { display: flex; align-items: center; gap: 8px; }
+.line-stops-dropdown summary .section-title::after { content: "▾"; margin-left: auto; transition: transform .15s; }
+.line-stops-dropdown:not([open]) summary .section-title::after { transform: rotate(-90deg); }
+.line-stops-dropdown .line-stop-list { margin-top: 8px; }

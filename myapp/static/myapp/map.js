@@ -49,6 +49,7 @@ let byId = new Map();
 let paths = {};
 let shapes = {}; // route -> [[[lat, lon], ...], ...] real track shapes
 const lineCache = new Map(); // route -> /api/line/ data
+const stopsClosed = new Set(); // lines whose stop dropdown the rider closed
 let alerts = [];
 let tripFrom = null; // {id, name} or {here: {lat, lon}}
 let tripTo = null;
@@ -255,6 +256,7 @@ function setFocus(route) {
   renderChips();
   redraw();
   renderLineStops();
+  $("line-pick").value = route || "";
   if (route) {
     const points = stations.filter((s) => s.lines.includes(route)).map((s) => [s.lat, s.lon]);
     if (points.length) map.flyToBounds(points, { ...panelPadding(), duration: reducedMotion() ? 0 : 0.8 });
@@ -277,10 +279,10 @@ async function renderLineStops() {
     if (focusLine !== route) return; // tapped another line meanwhile
   }
   const data = lineCache.get(route);
-  const head = el("div", "line-stops-head");
-  const title = el("h2", "section-title");
+  const head = el("summary", "line-stops-head");
+  const title = el("span", "section-title");
   title.append(bullet(route), document.createTextNode(` ${t("line.allStops", { n: data.stops.length + data.branches.reduce((n, b) => n + b.stops.length, 0) })}`));
-  head.append(title, el("p", "meta", t("line.between", { a: data.south, b: data.north })));
+  head.append(title, el("span", "meta", t("line.between", { a: data.south, b: data.north })));
   const list = (stops) => {
     const ol = el("ol", "line-stop-list");
     ol.style.setProperty("--line", LINE_COLORS[route] || "#808183");
@@ -304,7 +306,23 @@ async function renderLineStops() {
   data.branches.forEach((branch) => {
     parts.push(el("h3", "branch-title", t("line.branch", { place: branch.toward })), list([...branch.stops].reverse()));
   });
-  box.replaceChildren(...parts);
+  const dropdown = el("details", "line-stops-dropdown");
+  dropdown.open = !stopsClosed.has(route);
+  dropdown.addEventListener("toggle", () => { if (dropdown.open) stopsClosed.delete(route); else stopsClosed.add(route); });
+  dropdown.append(...parts);
+  box.replaceChildren(dropdown);
+}
+
+function renderLinePicker() {
+  const select = $("line-pick");
+  const all = el("option", null, t("map.allLines"));
+  all.value = "";
+  select.replaceChildren(all, ...LINE_ORDER.filter((r) => shapes[r] || paths[r]).map((route) => {
+    const option = el("option", null, longName(route));
+    option.value = route;
+    return option;
+  }));
+  select.value = focusLine || "";
 }
 
 // ---------- directions ----------
@@ -576,6 +594,7 @@ async function start() {
   const params = new URLSearchParams(window.location.search);
   if (paths[params.get("line")] || shapes[params.get("line")]) focusLine = params.get("line");
   renderPreferOptions();
+  renderLinePicker();
   await loadStatus();
   if (focusLine) setFocus(focusLine);
   const station = byId.get(params.get("station"));
@@ -609,10 +628,11 @@ $("trip-swap").addEventListener("click", () => {
   maybePlan();
 });
 $("trip-prefer").addEventListener("change", maybePlan);
+$("line-pick").addEventListener("change", (event) => setFocus(event.target.value || null));
 $("trip-back").addEventListener("click", closeTripDetail);
 $("trip-commute").addEventListener("click", toggleCommute);
 initShell({ onLanguage: () => {
-  renderChips(); renderResults(); renderPreferOptions(); renderLineStops(); redraw();
+  renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); redraw();
   if (tripResult && !tripOption) renderTripOptions();
   if (tripFrom?.here) $("trip-from").value = t("trip.myLocation");
   setPanel(!$("map-panel").classList.contains("collapsed"));
