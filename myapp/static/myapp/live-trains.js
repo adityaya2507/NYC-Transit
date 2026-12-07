@@ -64,14 +64,42 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
     const color = LINE_COLORS[train.route] || "#808183";
     const dark = DARK_TEXT_LINES.includes(train.route);
     const letter = zoomedIn() ? shortName(train.route) : "";
-    const cls = `train-marker${train.stale ? " stale" : ""}${train.status === "at_station" ? " stopped" : ""}${letter ? "" : " dot"}`;
+    const cls = `train-marker${train.stale ? " stale" : ""}${train.status === "at_station" ? " stopped" : ""}${letter ? "" : " dot"}${train.express ? " express" : ""}`;
     const size = letter ? 20 : map.getZoom() >= SMALL_DOT_ZOOM ? 9 : 6;
+    // An arrow shows which way the train is heading (turned to follow the track on every tick).
+    const arrow = letter && train.status !== "at_station" ? '<i class="train-dir" aria-hidden="true"></i>' : "";
     return L.divIcon({
       className: cls,
-      html: `<span style="--c:${color};--fg:${dark ? "#111" : "#fff"}">${letter}</span>`,
+      html: `${arrow}<span style="--c:${color};--fg:${dark ? "#111" : "#fff"}"><b>${letter}</b></span>`,
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2],
     });
+  }
+
+  /** Screen angle (degrees, 0 = up) the train is moving in along its path. */
+  function heading(train, f) {
+    const a = along(train.path, Math.max(0, f - 0.05));
+    const b = along(train.path, Math.min(1, f + 0.05));
+    if (!a || !b || (a[0] === b[0] && a[1] === b[1])) return null;
+    const pa = map.latLngToLayerPoint(a);
+    const pb = map.latLngToLayerPoint(b);
+    return (Math.atan2(pb.x - pa.x, -(pb.y - pa.y)) * 180) / Math.PI;
+  }
+
+  function turn(marker, train, f) {
+    const arrow = marker.getElement?.()?.querySelector(".train-dir");
+    if (!arrow) return;
+    const angle = heading(train, f);
+    arrow.style.display = angle === null ? "none" : "";
+    if (angle !== null) arrow.style.transform = `rotate(${Math.round(angle)}deg)`;
+  }
+
+  function titleFor(train) {
+    const base = t("trains.title", { line: shortName(train.route), place: train.toward });
+    const minutes = minutesUntil(train.next.at);
+    const next = train.status === "at_station" ? t("trains.atStation", { place: train.next.name })
+      : t("trains.nextStop", { place: train.next.name, when: minutes ? t("trip.min", { min: minutes }) : t("arrivals.now") });
+    return `${base}${train.express ? ` (${t("trains.express")})` : ""}. ${next}`;
   }
 
   function popupFor(train) {
@@ -79,6 +107,7 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
     const head = el("h3");
     head.append(bullet(train.route), document.createTextNode(` ${t("trains.title", { line: shortName(train.route), place: train.toward })}`));
     box.append(head);
+    if (train.express) box.append(el("p", "train-express", t("trains.expressNote")));
     const where = train.status === "at_station" || !train.prev
       ? t("trains.atStation", { place: train.next.name })
       : t("trains.between", { a: train.prev.name, b: train.next.name });
@@ -97,6 +126,10 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
     box.append(list);
     const note = el("p", "meta estimate-note");
     note.append(icon("info"), document.createTextNode(` ${t("trains.estimated")}`));
+    if (train.reported) {
+      const ago = Math.max(0, Math.round(Date.now() / 1000 - train.reported));
+      note.append(document.createTextNode(` ${t("trains.reported", { time: clockText(new Date(train.reported * 1000)), sec: ago })}`));
+    }
     box.append(note);
     if (train.stale) {
       const age = Math.max(...Object.values(feeds).map((f) => f.age || 0));
@@ -109,12 +142,13 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
     const seen = new Set();
     for (const train of trains) {
       if (!visibleRoutes(train.route)) continue;
-      const at = along(train.path, progress(train, nowSeconds));
+      const f = progress(train, nowSeconds);
+      const at = along(train.path, f);
       if (!at) continue;
       seen.add(train.id);
       let marker = markers.get(train.id);
       if (!marker) {
-        marker = L.marker(at, { icon: iconFor(train), keyboard: false, title: t("trains.title", { line: shortName(train.route), place: train.toward }), zIndexOffset: 500 });
+        marker = L.marker(at, { icon: iconFor(train), keyboard: false, title: titleFor(train), zIndexOffset: 500 });
         marker.bindPopup(() => popupFor(trains.find((x) => x.id === train.id) || train), { maxWidth: 280 });
         marker.on("popupopen", () => { openId = train.id; });
         marker.on("popupclose", () => { if (openId === train.id) openId = null; });
@@ -125,7 +159,10 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
         marker.setLatLng(at);
         const key = `${train.stale}|${train.status}|${map.getZoom()}`;
         if (key !== marker.trainKey) { marker.setIcon(iconFor(train)); marker.trainKey = key; }
+        const el = marker.getElement?.();
+        if (el && el.title !== titleFor(train)) el.title = titleFor(train);
       }
+      turn(marker, train, f);
     }
     for (const [id, marker] of markers) {
       if (!seen.has(id)) { layer.removeLayer(marker); markers.delete(id); }

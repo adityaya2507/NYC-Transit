@@ -4,11 +4,11 @@
 // Every minute it checks the lines you still have to ride; if one gets a problem it offers
 // to find another way from where you are.
 
-import { bullet, el, icon, routeText } from "./components.js";
+import { LINE_COLORS, bullet, el, icon, routeText } from "./components.js";
 import { distanceKm, severity } from "./geo.js";
 import { t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
-import { clockText, departuresFor, getArrivals, isTimed, minutesUntil } from "./trip.js";
+import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil } from "./trip.js";
 
 const STORE_KEY = "nyc-transit-journey";
 const STATUS_POLL_MS = 60 * 1000;
@@ -171,16 +171,7 @@ export function runJourney(container, opts) {
     nav.append(prev, next);
     parts.push(nav);
 
-    const list = el("ol", "journey-steps");
-    stages.forEach((s, i) => {
-      const li = el("li", i < index ? "done" : i === index ? "current" : "");
-      if (s.kind === "wait" || s.kind === "ride") li.append(bullet(s.leg.route, "small"), document.createTextNode(" "));
-      li.append(document.createTextNode(stageTitle(s)));
-      if (Number.isFinite(s.ends) && s.kind !== "arrived") li.append(el("span", "meta", clockText(new Date(s.ends * 1000))));
-      li.addEventListener("click", () => { manual = true; go(i); });
-      list.append(li);
-    });
-    parts.push(list);
+    parts.push(timeline(now));
 
     const location = el("div", "journey-location");
     const toggle = el("button", "btn small", watchId === null ? t("journey.useLocation") : t("journey.locationOn"));
@@ -196,6 +187,70 @@ export function runJourney(container, opts) {
     end.addEventListener("click", () => { stop(); opts.onEnd(); });
     parts.push(end);
     container.replaceChildren(...parts);
+  }
+
+  /** The whole trip as a timeline: what to do at each step, when, and whether that time is live. */
+  function timeline(now) {
+    const list = el("ol", "journey-steps timeline");
+    stages.forEach((s, i) => {
+      const li = el("li", `tl-${s.kind} ${i < index ? "done" : i === index ? "current" : ""}`.trim());
+      const route = s.kind === "wait" || s.kind === "ride" ? s.leg.route : null;
+      if (route) li.style.setProperty("--line", LINE_COLORS[route] || "var(--muted)");
+      const button = el("button", "tl-head");
+      button.type = "button";
+      if (i === index) button.setAttribute("aria-current", "step");
+      const title = el("span", "tl-title");
+      if (route) title.append(bullet(route, "small"), document.createTextNode(" "));
+      title.append(document.createTextNode(stageTitle(s)));
+      button.append(title);
+      if (Number.isFinite(s.ends) && s.kind !== "arrived") {
+        const when = el("span", `tl-time ${s.leg?.live ? "live" : ""}`.trim(), clockText(new Date(s.ends * 1000)));
+        button.append(when);
+      }
+      button.addEventListener("click", () => { manual = true; go(i); });
+      li.append(button);
+      const detail = el("div", "tl-detail");
+      if (s.kind === "walk") {
+        if (Number.isFinite(s.leg.minutes)) detail.append(el("p", "meta", t("journey.walkMin", { min: Math.max(1, Math.round(s.leg.minutes)) })));
+        if (i === 0 && timed && option.leave_at > now) detail.append(el("p", "meta", t("journey.leaveBy", { time: clockText(new Date(option.leave_at * 1000)) })));
+      } else if (s.kind === "wait") {
+        detail.append(el("p", "meta", t("trip.toward", { place: (s.leg.toward || []).join(" / ") })));
+        if (Number.isFinite(s.leg.depart)) {
+          const tag = el("p", `tl-source ${s.leg.live ? "live" : "scheduled"}`, t(s.leg.live ? "trip.liveTrain" : "trip.scheduledTrain", { time: clockText(new Date(s.leg.depart * 1000)) }));
+          detail.append(tag);
+        }
+      } else if (s.kind === "ride") {
+        const stops = s.leg.stops || [];
+        const ahead = stops.slice(1).filter((stop) => !Number.isFinite(stop.time) || stop.time > now - 30);
+        detail.append(el("p", "meta", `${tn("journey.stopsLeft", Math.max(1, i < index ? 0 : ahead.length || stops.length - 1))} · ${t("trip.min", { min: Math.max(1, Math.round(s.leg.minutes || 0)) })}`));
+        if (stops.length > 2) {
+          const more = el("details", "tl-stops");
+          more.append(el("summary", null, t("journey.showStops", { n: stops.length - 1 })));
+          const ol = el("ol");
+          stops.slice(1).forEach((stop) => {
+            const item = el("li", Number.isFinite(stop.time) && stop.time <= now ? "passed" : "");
+            item.append(el("span", null, stop.name));
+            if (Number.isFinite(stop.time)) item.append(el("span", "meta", clockText(new Date(stop.time * 1000))));
+            ol.append(item);
+          });
+          more.append(ol);
+          detail.append(more);
+        }
+      } else if (s.kind === "change") {
+        detail.append(el("p", "meta", s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(i)?.leg.toward?.[0] || "" })));
+      } else if (s.kind === "arrived") {
+        if (timed) detail.append(el("p", "meta", t("journey.eta", { time: clockText(new Date(option.arrive_at * 1000)) })));
+        if (option.exits?.length) detail.append(exitList(option.exits, s.leg.to?.name || s.leg.from?.name || "", false));
+      }
+      if (detail.childNodes.length) li.append(detail);
+      list.append(li);
+    });
+    const legend = el("p", "tl-legend meta");
+    legend.append(el("span", "tl-source live", t("journey.liveTag")), el("span", "tl-source scheduled", t("journey.scheduledTag")));
+    const box = el("section", "journey-timeline");
+    box.setAttribute("aria-label", t("journey.timeline"));
+    box.append(el("h4", "sub-title", t("journey.timeline")), list, legend);
+    return box;
   }
 
   /** Where to plan from if the rest of the trip has to change: the next station you'll be at. */

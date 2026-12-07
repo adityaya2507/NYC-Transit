@@ -19,6 +19,8 @@ const EXITS_SHOWN = 6; // the rest sit behind "Show all exits"
 const EXIT_ICONS = { elevator: "accessibility", escalator: "move-up-right", ramp: "accessibility" };
 
 export const NORTH = "N";
+// Planning (especially "arrive by") can take a few seconds on a busy server; don't give up early.
+const TRIP_TIMEOUT_MS = 35000;
 
 // ---------- data ----------
 
@@ -29,7 +31,7 @@ export function planTrip({ from, to, lat, lon, prefer, stepFree, modes }) {
   if (from) params.set("from", from);
   else { params.set("lat", lat); params.set("lon", lon); }
   if (prefer) params.set("prefer", prefer);
-  return getJSON(`/api/trip/?${params}`);
+  return getJSON(`/api/trip/?${params}`, { timeout: TRIP_TIMEOUT_MS });
 }
 
 /** Plan between two places: {id, name} station, or {lat, lon, name} point (an address, or "my location"). */
@@ -45,7 +47,7 @@ export function planBetween(start, end, { prefer, stepFree, modes, exclude, when
   if (exclude?.length) params.set("exclude", exclude.join(","));
   if (when?.time && when.mode === "depart") params.set("depart", Math.round(when.time.getTime() / 1000));
   if (when?.time && when.mode === "arrive") params.set("arrive_by", Math.round(when.time.getTime() / 1000));
-  return getJSON(`/api/trip/?${params}`);
+  return getJSON(`/api/trip/?${params}`, { timeout: TRIP_TIMEOUT_MS });
 }
 
 export const getArrivals = (stationId) => getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}`);

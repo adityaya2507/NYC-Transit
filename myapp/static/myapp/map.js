@@ -826,7 +826,15 @@ async function maybePlan() {
   try {
     result = await planBetween(tripFrom, tripTo, request);
   } catch (err) {
-    if (seq === planSeq) $("trip-results").replaceChildren(el("p", "bad", t("trip.failed", { error: err.message })));
+    if (seq === planSeq) {
+      const retry = el("button", "btn small", t("home.retry"));
+      retry.type = "button";
+      retry.addEventListener("click", () => { lastPlan = { key: "", at: 0 }; maybePlan(); });
+      const box = el("div", "card-error");
+      box.setAttribute("role", "alert");
+      box.append(icon("cloud-off"), el("p", null, t("trip.failed", { error: err.message })), retry);
+      $("trip-results").replaceChildren(box);
+    }
     return;
   }
   // Only the newest request counts: an older answer arriving late must not replace it.

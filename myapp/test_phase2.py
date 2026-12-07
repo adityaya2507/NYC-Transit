@@ -273,6 +273,78 @@ class JourneyTests(SimpleTestCase):
                                              depart=datetime(2030, 1, 2, 9, tzinfo=NY)))
 
 
+class RouteRealismSweep(SimpleTestCase):
+    """Many random trips at different times: every option must be something a rider could do."""
+
+    MAX_SUBWAY_KMH = 90  # no subway segment is faster than this, even express
+
+    def sweep_pairs(self, count, seed, step_free=False):
+        import random
+
+        rnd = random.Random(seed)
+        ids = sorted(st["id"] for st in tr.catalog()["stations"] if not step_free or tr.is_step_free(st["id"]))
+        return [tuple(rnd.sample(ids, 2)) for _ in range(count)]
+
+    @staticmethod
+    def km_between(a, b):
+        import math
+
+        sa, sb = tr.station(a), tr.station(b)
+        if not (sa and sb and "lat" in sa and "lat" in sb):
+            return None
+        dlat, dlon = math.radians(sb["lat"] - sa["lat"]), math.radians(sb["lon"] - sa["lon"])
+        h = math.sin(dlat / 2) ** 2 + math.cos(math.radians(sa["lat"])) * math.cos(math.radians(sb["lat"])) * math.sin(dlon / 2) ** 2
+        return 6371 * 2 * math.asin(math.sqrt(h))
+
+    def check_realistic(self, option, step_free=False):
+        legs = option["legs"]
+        previous_ride = None
+        for i, leg in enumerate(legs):
+            if leg["kind"] != "ride":
+                continue
+            self.assertGreaterEqual(len(leg["stops"]), 2)
+            self.assertLess(leg["depart"], leg["arrive"])
+            minutes = (leg["arrive"] - leg["depart"]) / 60
+            km = self.km_between(leg["from"]["id"], leg["to"]["id"])
+            if km is not None and minutes > 0:
+                self.assertLessEqual(km / (minutes / 60), self.MAX_SUBWAY_KMH, f"{leg['route']} {leg['from']['name']} -> {leg['to']['name']}")
+            if previous_ride is not None:
+                # a change of trains takes time: never board before the previous train arrives
+                self.assertGreaterEqual(leg["depart"], previous_ride["arrive"] + router.CHANGE_SECONDS - 1
+                                        if previous_ride["to"]["id"] == leg["from"]["id"] else previous_ride["arrive"])
+                between = legs[legs.index(previous_ride) + 1:i]
+                if previous_ride["to"]["id"] != leg["from"]["id"]:
+                    self.assertTrue(between, "a change between stations needs a walk")
+            if step_free:
+                for sid in (leg["from"]["id"], leg["to"]["id"]):
+                    self.assertTrue(tr.is_step_free(sid), sid)
+            previous_ride = leg
+
+    def test_random_trips_are_realistic(self):
+        moments = [at(WEEKDAY, 8, 15), at(SATURDAY, 14), at(SUNDAY, 2, 30)]  # rush hour, weekend, late night
+        checked = 0
+        for n, (a, b) in enumerate(self.sweep_pairs(40, seed=2017)):
+            depart = moments[n % len(moments)]
+            result = plan(start=a, goal=b, depart=depart)
+            if not result or not result.get("options"):
+                continue
+            for option in result["options"]:
+                JourneyTests.check_option(self, option, depart)
+                self.check_realistic(option)
+                checked += 1
+        self.assertGreater(checked, 40)
+
+    def test_random_step_free_trips(self):
+        checked = 0
+        for a, b in self.sweep_pairs(15, seed=11, step_free=True):
+            with mock.patch("myapp.planner._blocked_stations", return_value=(set(), True)):
+                result = plan(start=a, goal=b, depart=at(WEEKDAY, 12), step_free=True)
+            for option in (result or {}).get("options", []):
+                self.check_realistic(option, step_free=True)
+                checked += 1
+        self.assertGreater(checked, 5)
+
+
 class LiveTripTests(SimpleTestCase):
     def test_live_train_replaces_the_schedule(self):
         day = date(2017, 7, WEEKDAY)

@@ -102,13 +102,17 @@
           <button id="near-me" class="btn" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/locate-fixed.svg' %}')" aria-hidden="true"></span><span data-i18n="map.nearMe">Stations near me</span></button>
           <div id="near-list" class="near-list" aria-live="polite"></div>
         </div>
-        <div class="legend">
-          <h2 class="section-title" data-i18n="map.legend">Key</h2>
+        <details class="legend" id="map-legend">
+          <summary><h2 class="section-title" data-i18n="map.legend">Key</h2></summary>
           <span><i class="glow" style="--c:var(--bad)"></i><span data-i18n="map.legendBad">Delays or service change</span></span>
           <span><i class="glow" style="--c:var(--planned-mark)"></i><span data-i18n="map.legendPlanned">Planned work</span></span>
           <span><i style="--c:var(--bad)"></i><span data-i18n="map.legendStation">Station on a line with problems</span></span>
           <span><i style="--c:var(--accent)"></i><span data-i18n="map.legendAccess">Step-free station</span></span>
-        </div>
+          <span><b class="legend-train" style="border-radius:5px">1</b><span data-i18n="map.legendTrain">Train (estimated position from live MTA data)</span></span>
+          <span><b class="legend-train express">7</b><span data-i18n="map.legendExpress">Express train (6 and 7 diamond service)</span></span>
+          <span><b class="legend-dir"></b><span data-i18n="map.legendDir">Which way the train is heading</span></span>
+          <span><b class="legend-train stale" style="border-radius:5px">A</b><span data-i18n="map.legendStale">Feed is late: position may be out of date</span></span>
+        </details>
         <p class="meta" data-i18n="map.note">Track shapes and travel times come from the MTA's schedule data.</p>
         </div>
       </div>

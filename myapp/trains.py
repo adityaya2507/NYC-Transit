@@ -92,6 +92,8 @@ def estimate(trip, vehicle, by_gtfs, now):
     return {
         "id": trip["id"],
         "route": route,
+        # The MTA runs some 6 and 7 trains as express (6X, 7X: the diamond bullet).
+        "express": trip["route"] != route and trip["route"].endswith("X"),
         "dir": direction,
         "toward": sign,
         "status": status,
