@@ -1496,3 +1496,22 @@ details.legend[open] { display: grid; gap: 8px; }
 .rel-planned { background: var(--planned-mark); }
 .rel-bad { background: var(--bad); }
 .rel-label { font-size: .86rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 9ch; text-align: right; }
+
+/* Tablets and small laptops: the full header doesn't fit, so the logo stands alone and the
+   page links tighten up. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .brand-name { display: none; }
+  .main-nav { margin-left: 4px; }
+  .main-nav a { padding: 8px 11px; gap: 6px; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .main-nav a { padding: 8px 9px; font-size: .92rem; }
+  .main-nav .nav-icon { display: none; }
+}
+@media (max-width: 760px) {
+  .main-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .main-nav a > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sign { min-width: 0; }
+  .brand { min-width: 0; }
+  .brand-name { overflow: hidden; text-overflow: ellipsis; }
+}

@@ -22,6 +22,7 @@ CSP = "; ".join([
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
+    "report-uri /api/csp-report/",
 ])
 PERMISSIONS = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"
 
@@ -38,3 +39,40 @@ class SecurityHeadersMiddleware:
             response.setdefault(header, CSP)
         response.setdefault("Permissions-Policy", PERMISSIONS)
         return response
+
+
+# ---------- where browsers send what the policy would have blocked ----------
+
+import json
+import logging
+import time
+
+from django.http import HttpResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+log = logging.getLogger("csp")
+MAX_REPORTS_PER_HOUR = 200
+MAX_BODY_BYTES = 16 * 1024
+_window = {"start": 0.0, "count": 0}
+RECENT = []  # the last few, for /api/health/
+
+
+@csrf_exempt
+@require_POST
+def csp_report(request):
+    """POST /api/csp-report/ (browsers only). Logged, rate-limited, never stored on disk."""
+    now = time.time()
+    if now - _window["start"] > 3600:
+        _window.update(start=now, count=0)
+    _window["count"] += 1
+    if _window["count"] <= MAX_REPORTS_PER_HOUR and len(request.body) <= MAX_BODY_BYTES:
+        try:
+            report = json.loads(request.body or b"{}").get("csp-report", {})
+        except ValueError:
+            report = {}
+        entry = {k: str(report.get(k, ""))[:200] for k in ("violated-directive", "blocked-uri", "document-uri")}
+        log.warning("CSP report: %s", entry)
+        RECENT.append(entry)
+        del RECENT[:-10]
+    return HttpResponse(status=204)

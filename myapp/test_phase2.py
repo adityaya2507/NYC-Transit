@@ -495,6 +495,10 @@ class TripApiTests(TestCase):
         self.assertIn("default-src 'self'", page["Content-Security-Policy-Report-Only"])
         self.assertIn("geolocation=(self)", page["Permissions-Policy"])
         self.assertEqual(page["Cross-Origin-Opener-Policy"], "same-origin-allow-popups")
+        report = self.client.post("/api/csp-report/", data='{"csp-report": {"violated-directive": "img-src", "blocked-uri": "https://x.test/a.png"}}',
+                                  content_type="application/csp-report")
+        self.assertEqual(report.status_code, 204)
+        self.assertEqual(self.client.get("/api/csp-report/").status_code, 405)
         stations = self.client.get("/api/stations/", HTTP_ACCEPT_ENCODING="gzip")
         self.assertEqual(stations["Content-Encoding"], "gzip")
 

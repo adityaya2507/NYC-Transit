@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import middleware
 from . import arrivals, favorites, geocode, map_data, push, reliability, stations, trains, transit, views
 
 urlpatterns = [
@@ -23,6 +24,7 @@ urlpatterns = [
     path("api/trains/", trains.trains_api, name="trains"),
     path("api/health/", views.health_api, name="health"),
     path("api/reliability/", reliability.reliability_api, name="reliability"),
+    path("api/csp-report/", middleware.csp_report, name="csp-report"),
     path("api/alerts/", views.alerts_api, name="alerts"),
     path("api/status/", views.status_api, name="status"),
     path("api/elevators/", views.elevators_api, name="elevators"),

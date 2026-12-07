@@ -82,6 +82,11 @@ def status_api(request):
 STARTED_AT = time.time()
 
 
+def _csp_recent():
+    from .middleware import RECENT
+    return list(RECENT)
+
+
 def database_health():
     """Can we reach the database, how fast, and which provider is it (never the address itself)."""
     from django.db import connection
@@ -135,6 +140,7 @@ def health_api(request):
         "feed_ages": feeds,
         "database": database,
         "version": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,
+        "csp_reports": _csp_recent(),
         "uptime_s": int(time.time() - STARTED_AT),
     }, status=200 if database["ok"] else 503)
     response["Cache-Control"] = "no-store"
