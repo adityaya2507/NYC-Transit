@@ -50,7 +50,7 @@ Node dependencies are test-only. There is no production frontend build step. The
 - Read plain-language step-free-access information and any supplied directional restrictions or equipment locations.
 - Station alerts apply to its served lines, not necessarily the specific station. No matching outage report does not guarantee working equipment or step-free access.
 - Saved-line alerts use Web Push (`myapp/push.py`, `sw.js`). The server derives its push keys from `PUSH_VAPID_SECRET`; without it, alerts fall back to working only while the page is open. A GitHub Actions schedule (`push-alerts.yml`) asks the site to check every 10 minutes.
-- Map line shapes connect stations in stop order (`python manage.py build_map_data`), so they're simplified rather than exact track geometry. Map tiles come from CARTO / OpenStreetMap.
+- Map line shapes connect stations in stop order (`python manage.py build_map_data`), so they're simplified rather than exact track geometry. Map tiles come from OpenStreetMap (free, no key).
 
 ## Documentation
 
@@ -61,7 +61,7 @@ Node dependencies are test-only. There is no production frontend build step. The
 
 ## Hosting on Render (free)
 
-`render.yaml` sets up everything: the website, a Postgres database, and generated secrets. In Render choose **New → Blueprint**, pick this repository, and press **Deploy Blueprint**. Then:
+`render.yaml` sets up the website and generated secrets. Render allows one free Postgres database per account, so it shares the existing `binwise-db` (the two apps use different tables). In Render choose **New → Blueprint**, pick this repository, and press **Deploy Blueprint**. Then:
 
 1. Add the Render address (e.g. `nyc-transit-hub.onrender.com`) in Firebase → Authentication → Settings → **Authorized domains**, so Google sign-in works there.
 2. In GitHub → Settings → Secrets and variables → Actions → **Variables**, add `SITE_URL` = the full Render address, so push alerts go out even when nobody has the site open.
