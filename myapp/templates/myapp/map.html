@@ -25,12 +25,41 @@
         <div id="map-results" class="map-results"></div>
       </div>
       <div id="map-panel-body" class="map-panel-body">
+        <section id="trip-planner" class="trip-planner" aria-labelledby="trip-title">
+          <h2 id="trip-title" class="section-title" data-i18n="trip.title">Directions</h2>
+          <div class="trip-fields">
+            <div class="trip-field">
+              <label for="trip-from" data-i18n="trip.from">From</label>
+              <input id="trip-from" class="field" type="search" placeholder="Start station" data-i18n-placeholder="trip.fromPlaceholder" autocomplete="off">
+              <button id="trip-here" class="text-btn trip-here" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/navigation.svg' %}')" aria-hidden="true"></span><span data-i18n="trip.myLocation">My location</span></button>
+              <div id="trip-from-results" class="map-results"></div>
+            </div>
+            <button id="trip-swap" class="icon-btn trip-swap" type="button" aria-label="Swap start and destination" data-i18n-aria="trip.swap"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-down-up.svg' %}')" aria-hidden="true"></span></button>
+            <div class="trip-field">
+              <label for="trip-to" data-i18n="trip.toLabel">To</label>
+              <input id="trip-to" class="field" type="search" placeholder="Destination station" data-i18n-placeholder="trip.toPlaceholder" autocomplete="off">
+              <div id="trip-to-results" class="map-results"></div>
+            </div>
+          </div>
+          <label class="trip-prefer"><span data-i18n="trip.prefer">Prefer</span> <select id="trip-prefer" class="field"><option value="" data-i18n="trip.anyLine">Any line</option></select></label>
+          <div id="trip-results" class="trip-results" aria-live="polite"></div>
+        </section>
+
+        <section id="trip-detail" class="trip-detail" hidden aria-labelledby="trip-detail-title">
+          <button id="trip-back" class="text-btn" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-left.svg' %}')" aria-hidden="true"></span><span data-i18n="trip.back">All options</span></button>
+          <h2 id="trip-detail-title" class="trip-detail-title"></h2>
+          <div id="trip-detail-body" aria-live="polite"></div>
+          <button id="trip-commute" class="btn" type="button" aria-pressed="false" hidden data-i18n="commute.save">Save as my commute</button>
+        </section>
+
+        <div id="explore" class="explore">
         <p id="map-message" class="meta" role="status" data-i18n="map.loading">Loading the map…</p>
         <div>
           <h2 class="section-title" data-i18n="map.lines">Lines</h2>
           <p class="meta" data-i18n="map.linesHint">Tap a line to follow it. Tap again to see every line.</p>
           <div id="line-chips" class="line-chips"></div>
         </div>
+        <section id="line-stops" class="line-stops" aria-live="polite" hidden></section>
         <div class="map-toggles">
           <label class="filter"><input type="checkbox" id="only-problems"> <span data-i18n="map.onlyProblems">Only lines with problems</span></label>
           <label class="filter"><input type="checkbox" id="step-free"> <span data-i18n="map.stepFree">Highlight step-free stations</span></label>
@@ -46,7 +75,8 @@
           <span><i style="--c:var(--bad)"></i><span data-i18n="map.legendStation">Station on a line with problems</span></span>
           <span><i style="--c:var(--accent)"></i><span data-i18n="map.legendAccess">Step-free station</span></span>
         </div>
-        <p class="meta" data-i18n="map.note">Line shapes connect the stations in order, so they're simplified, not exact tracks.</p>
+        <p class="meta" data-i18n="map.note">Track shapes and travel times come from the MTA's schedule data.</p>
+        </div>
       </div>
     </section>
   </main>
