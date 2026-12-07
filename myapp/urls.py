@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import arrivals, favorites, map_data, push, stations, transit, views
+from . import arrivals, favorites, geocode, map_data, push, stations, transit, views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/stations/", stations.stations_api, name="stations"),
     path("api/map/", map_data.map_api, name="map-data"),
     path("api/trip/", transit.trip_api, name="trip"),
+    path("api/geocode/", geocode.geocode_api, name="geocode"),
     path("api/line/<str:route>/", transit.line_api, name="line"),
     path("api/exits/<str:station_id>/", transit.exits_api, name="exits"),
     path("api/arrivals/", arrivals.arrivals_api, name="arrivals"),

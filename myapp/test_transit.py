@@ -315,3 +315,76 @@ class StopsPageTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="stops-line"')
         self.assertContains(response, 'href="/stops/"')
+
+
+PHOTON_SAMPLE = {"features": [
+    {"geometry": {"coordinates": [-73.9866, 40.6942]}, "properties": {"name": "NYU Tandon School of Engineering", "street": "Jay Street", "housenumber": "6 MetroTech Center", "city": "New York", "district": "Brooklyn", "osm_value": "university"}},
+    {"geometry": {"coordinates": [-73.9866, 40.6942]}, "properties": {"name": "NYU Tandon School of Engineering", "city": "New York"}},
+    {"geometry": {"coordinates": [-0.12, 51.5]}, "properties": {"name": "Somewhere in London"}},
+]}
+
+
+class GeocodeTests(SimpleTestCase):
+    def setUp(self):
+        from . import geocode
+        geocode._answers.clear()
+
+    def test_places_in_nyc_only_and_deduplicated(self):
+        from . import geocode
+        with patch.object(geocode, "fetch", return_value=PHOTON_SAMPLE) as fetch:
+            response = self.client.get("/api/geocode/?q=nyu tandon", HTTP_HOST="localhost")
+            self.client.get("/api/geocode/?q=NYU  Tandon", HTTP_HOST="localhost")  # cached
+        results = response.json()["results"]
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["name"], "NYU Tandon School of Engineering")
+        self.assertEqual(results[0]["label"], "6 MetroTech Center Jay Street, Brooklyn")
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_short_queries_and_outages(self):
+        from . import geocode
+        self.assertEqual(self.client.get("/api/geocode/?q=ny", HTTP_HOST="localhost").json()["results"], [])
+        with patch.object(geocode, "fetch", side_effect=OSError("down")):
+            self.assertEqual(self.client.get("/api/geocode/?q=anything", HTTP_HOST="localhost").status_code, 503)
+
+
+class SmarterRoutingTests(SimpleTestCase):
+    TANDON = (40.6942, -73.9866)
+    TIMES_SQUARE = (40.7580, -73.9855)
+
+    def test_place_to_place_walks_at_both_ends(self):
+        best = plan_trip(goal_point=self.TIMES_SQUARE, location=self.TANDON, goal_name="Times Square")["options"][0]
+        self.assertEqual(best["legs"][0]["kind"], "walk")
+        self.assertEqual(best["legs"][-1]["kind"], "walk")
+        self.assertEqual(best["legs"][-1]["to"]["name"], "Times Square")
+        self.assertIn("fastest", best["labels"])
+        self.assertGreater(best["walk_m"], 0)
+        self.assertGreater(best["stops"], 0)
+
+    def test_exclude_a_line(self):
+        for option in plan_trip(goal_point=self.TIMES_SQUARE, location=self.TANDON, exclude=["A", "F"])["options"]:
+            self.assertFalse({"A", "F"} & set(option["routes"]), option["routes"])
+
+    def test_avoids_a_delayed_line(self):
+        options = plan_trip(STATION_191, start=CLARK_ST, problems={"1": "Delays"})["options"]
+        calm = [o for o in options if "avoids_disruptions" in o["labels"]]
+        self.assertEqual(len(calm), 1)
+        self.assertNotIn("1", calm[0]["routes"])
+        self.assertEqual(options[0]["disrupted"], ["1"])
+
+    def test_never_rides_a_suspended_line_if_there_is_another_way(self):
+        for option in plan_trip(STATION_191, start=CLARK_ST, problems={"1": "Suspended"})["options"]:
+            self.assertNotIn("1", option["routes"])
+
+    def test_options_are_labelled_and_different(self):
+        options = plan_trip(STATION_191, start=CLARK_ST)["options"]
+        self.assertGreaterEqual(len(options), 2)
+        self.assertIn("fastest", options[0]["labels"])
+
+    def test_too_far_from_the_subway(self):
+        self.assertEqual(plan_trip(goal_point=(40.6413, -73.7781), location=self.TIMES_SQUARE)["options"], [])
+
+    def test_api_with_points_and_exclude(self):
+        url = f"/api/trip/?lat={self.TANDON[0]}&lon={self.TANDON[1]}&to_lat={self.TIMES_SQUARE[0]}&to_lon={self.TIMES_SQUARE[1]}&to_name=Times%20Square&exclude=A"
+        data = self.client.get(url, HTTP_HOST="localhost").json()
+        self.assertEqual(data["to"]["name"], "Times Square")
+        self.assertTrue(all("A" not in o["routes"] for o in data["options"]))

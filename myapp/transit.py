@@ -7,6 +7,8 @@ northbound ("N") order; a train going the other way ("S") visits them backwards.
 """
 import heapq
 import json
+from dataclasses import dataclass, field
+from typing import Callable
 from functools import lru_cache
 from pathlib import Path
 
@@ -28,6 +30,7 @@ WALK_INSIDE = "inside"  # a passage to another part of the same complex
 WALK_OUTSIDE = "outside"  # leave, walk on the street, tap in again
 
 NORTH, SOUTH = "N", "S"
+INF = float("inf")
 FARE_DOLLARS = 3.00  # one subway ride, with free transfers inside the system
 TRANSFER_MIN = 4.0  # changing trains: walk to the other platform + wait
 CHANGE_PENALTY_MIN = 5.0  # riders would rather stay on one train: each change counts as this much slower
@@ -37,12 +40,14 @@ WALK_DETOUR = 1.25  # streets and corridors aren't straight lines
 MIN_WALK_MIN = 1.0
 WALK_LINK_KM = 0.2  # stations this close are one complex you can walk through
 SAME_NAME_LINK_KM = 0.45  # ...or a bit further if they share a name (Times Sq-42 St, say)
-START_RADIUS_KM = 5.0  # from "my location", consider stations this close (the nearest ones, walking)
+STREET_WALK_KM = 0.6  # any two stations this close: you can walk between them on the street
+OUT_OF_SYSTEM_PENALTY_MIN = 10.0  # walking out to another station mid-trip means paying again
+START_RADIUS_KM = 2.0  # from a place, walk at most this far to a station (about 30 min)
 START_CHOICES = 8
 PREFER_PENALTY_MIN = 8.0  # "prefer the 3": every other line counts as this much slower
 ALT_PENALTY_MIN = 10.0  # to find a different option, lines already offered count as slower
-MAX_OPTIONS = 3
 MAX_OPTION_RATIO = 1.6  # don't offer an option much slower than the best one
+MAX_OPTION_SLACK_MIN = 8  # ...but on a short trip, a few minutes slower is fine
 SAME_TRIP_SLACK_MIN = 4.0  # another line that does the same ride about as fast gets an "or"
 SAME_TRIP_SLACK_SHARE = 0.3  # ...or within 30% on a long ride
 
@@ -234,10 +239,13 @@ def _graph():
         for b in located[i + 1:]:
             km = distance_km((a["lat"], a["lon"]), (b["lat"], b["lon"]))
             mixed = (a["id"] in lirr) != (b["id"] in lirr)  # LIRR <-> subway (Penn Station, Jamaica...)
-            if km <= WALK_LINK_KM or (km <= SAME_NAME_LINK_KM and a["name"] == b["name"]) or (mixed and km <= LIRR_LINK_KM):
+            linked = km <= WALK_LINK_KM or (km <= SAME_NAME_LINK_KM and a["name"] == b["name"]) or (mixed and km <= LIRR_LINK_KM)
+            if linked or km <= STREET_WALK_KM:
                 minutes = walk_minutes(km)
-                walks.setdefault(a["id"], []).append((b["id"], minutes))
-                walks.setdefault(b["id"], []).append((a["id"], minutes))
+                # "inside": a passage within one complex (free). Otherwise it's a walk on the street.
+                inside = linked and same_complex(a["id"], b["id"])
+                walks.setdefault(a["id"], []).append((b["id"], minutes, inside))
+                walks.setdefault(b["id"], []).append((a["id"], minutes, inside))
     return hops, {k: sorted(v) for k, v in served.items()}, walks
 
 
@@ -246,41 +254,57 @@ def is_step_free(station_id):
     return st.get("accessibility") == "ADA accessible" or bool(st.get("accessible"))
 
 
-def _search(starts, goals, extra_board_cost, step_free=False, allowed=None):
-    """Dijkstra. Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train.
+@dataclass(frozen=True)
+class Weights:
+    """How one search values things. Every strategy (fastest, fewest transfers...) is a Weights."""
+    change_penalty: float = CHANGE_PENALTY_MIN  # extra "minutes" per change of train
+    walk_factor: float = 1.0  # walking minutes count this many times
+    board_extra: Callable[[str], float] = field(default=lambda route: 0.0)  # per line (prefer, disruptions)
+    allowed: Callable[[str], bool] = field(default=lambda route: True)  # lines you may ride
 
+
+END = ("end",)
+
+
+def _search(starts, goals, weights, step_free=False):
+    """Dijkstra over (station, line, direction) states.
+
+    Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train, and END.
     `fresh` means no train yet: the first boarding is free, later ones cost a transfer.
-    `starts` is [(station, walk minutes from the start point or 0)].
-    Returns the list of (node, minutes for the step into it), or None.
+    `starts` is [(station, walk minutes from the start)]; `goals` is {station: walk minutes to the end}.
+    Edge weights are minutes adjusted by `weights`; the real minutes are tracked alongside.
+    Returns [(node, real minutes for the step into it), ...] or None.
     """
     hops, served, walks = _graph()
     queue, best, parent = [], {}, {}
     for station, minutes in starts:
         node = ("at", station, True)
-        if minutes < best.get(node, (float("inf"),))[0]:
-            best[node] = (minutes, minutes)
+        cost = minutes * weights.walk_factor
+        if cost < best.get(node, INF):
+            best[node] = cost
             parent[node] = (None, minutes)
-            heapq.heappush(queue, (minutes, minutes, node))
-    targets = {("at", goal, False) for goal in goals}
-    target = None
+            heapq.heappush(queue, (cost, node))
     while queue:
-        cost, real, node = heapq.heappop(queue)
-        if best.get(node, (float("inf"),))[0] < cost:
+        cost, node = heapq.heappop(queue)
+        if best.get(node, INF) < cost:
             continue
-        if node in targets:
-            target = node
+        if node == END:
             break
         steps = []
         if node[0] == "at":
             _, station, fresh = node
+            if not fresh and station in goals:
+                steps.append((END, goals[station], goals[station] * weights.walk_factor))
             for route, direction in served.get(station, []):
-                if allowed and not allowed(route):
+                if not weights.allowed(route):
                     continue
                 wait = 0.0 if fresh else TRANSFER_MIN
-                penalty = 0.0 if fresh else CHANGE_PENALTY_MIN
-                steps.append((("ride", station, route, direction), wait, wait + penalty + extra_board_cost(route)))
-            for other, minutes in walks.get(station, []):
-                steps.append((("at", other, fresh), minutes, minutes))
+                penalty = 0.0 if fresh else weights.change_penalty
+                steps.append((("ride", station, route, direction), wait, wait + penalty + weights.board_extra(route)))
+            for other, minutes, inside in walks.get(station, []):
+                # Leaving the system mid-trip means paying again, so it has to be worth it.
+                toll = 0.0 if fresh or inside else OUT_OF_SYSTEM_PENALTY_MIN
+                steps.append((("at", other, fresh), minutes, minutes * weights.walk_factor + toll))
         else:
             _, station, route, direction = node
             # Step-free trips only get off (or change) where there are elevators, or at the end.
@@ -290,13 +314,13 @@ def _search(starts, goals, extra_board_cost, step_free=False, allowed=None):
                 steps.append((("ride", other, route, direction), minutes, minutes))
         for nxt, minutes, weight in steps:
             new_cost = cost + weight
-            if new_cost < best.get(nxt, (float("inf"),))[0]:
-                best[nxt] = (new_cost, real + minutes)
+            if new_cost < best.get(nxt, INF):
+                best[nxt] = new_cost
                 parent[nxt] = (node, minutes)
-                heapq.heappush(queue, (new_cost, real + minutes, nxt))
-    if target is None:
+                heapq.heappush(queue, (new_cost, nxt))
+    if END not in parent:
         return None
-    path, node = [], target
+    path, node = [], END
     while node is not None:
         previous, minutes = parent[node]
         path.append((node, minutes))
@@ -341,11 +365,15 @@ def _ride_leg(route, direction, visited):
     }
 
 
-def _legs(path, start_label):
+def _legs(path, start_label, end_label=None):
     legs = []
     ride = None  # (route, direction, [(station, minutes)])
     previous_station = None
     for node, minutes in path:
+        if node == END:
+            if minutes and end_label:  # walk from the last station to an address or place
+                legs.append({"kind": "walk", "from": _place(previous_station), "to": end_label, "minutes": round(minutes, 1), "final": True})
+            continue
         if node[0] == "ride":
             _, station, route, direction = node
             if ride and ride[0] == route and ride[1] == direction:
@@ -371,7 +399,7 @@ def _legs(path, start_label):
         previous_station = station
     # A walk between two rides is part of the transfer: say whether it stays inside the station.
     for i, leg in enumerate(legs):
-        if leg["kind"] == "walk" and i > 0 and leg["from"]["id"]:
+        if leg["kind"] == "walk" and i > 0 and leg["from"]["id"] and leg["to"].get("id"):
             leg["transfer"] = i < len(legs) - 1
             leg["how"] = WALK_INSIDE if same_complex(leg["from"]["id"], leg["to"]["id"]) else WALK_OUTSIDE
     return legs
@@ -399,73 +427,163 @@ def _place(station_id):
 SUBWAY, LIRR = "subway", "lirr"
 DEFAULT_MODES = frozenset({SUBWAY})
 
+# Strategies: each finds the best trip by a different measure, so the options really differ.
+FASTEST, FEWEST_TRANSFERS, LEAST_WALKING, AVOIDS_DISRUPTIONS = "fastest", "fewest_transfers", "least_walking", "avoids_disruptions"
+FEWEST_TRANSFERS_PENALTY_MIN = 30.0  # a change of train "costs" half an hour: avoid changes if at all possible
+LEAST_WALKING_FACTOR = 4.0  # a minute on foot counts as four
+DISRUPTION_PENALTY_MIN = 15.0  # boarding a line with delays or changes counts as 15 minutes slower
+GOOD_STATUSES = {"Good Service", "Good service"}
+CLOSED_STATUSES = {"Suspended"}  # never route over a suspended line if there's any other way
+MAX_OPTIONS = 4
+METERS_PER_KM = 1000
 
-def plan_trip(goal, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES):
-    """`modes` picks what to ride: {"subway"}, {"lirr"} or both. Trips to or from an LIRR
-    station always allow the LIRR, since there's no other way to get there."""
-    """Up to MAX_OPTIONS ways to reach station `goal` from station `start` or a (lat, lon)."""
+
+def _start_points(station_id=None, point=None, step_free=False):
+    """[(station, walk minutes)] to begin from: the station (and same-named ones), or stations near a point."""
+    if station_id is not None:
+        return [(sid, 0.0) for sid in _siblings(station_id)]
+    nearby = sorted(
+        (distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in _stations().values()
+        if "lat" in s and (not step_free or is_step_free(s["id"]))
+    )[:START_CHOICES]
+    return [(sid, walk_minutes(km)) for km, sid in nearby if km <= START_RADIUS_KM]
+
+
+def _point_label(point, name):
+    return {"id": None, "name": name, "lat": point[0], "lon": point[1]}
+
+
+def _metrics(legs, problems):
+    """Numbers the cards show: minutes, transfers, walking metres, stops, lines with problems."""
+    rides = [leg for leg in legs if leg["kind"] == "ride"]
+    walk_minutes_total = sum(leg["minutes"] for leg in legs if leg["kind"] == "walk")
+    routes = [leg["route"] for leg in rides]
+    return {
+        "minutes": round(sum(leg["minutes"] for leg in legs)),
+        "transfers": max(0, len(rides) - 1),
+        "routes": routes,
+        "walk_m": round(walk_minutes_total * WALK_KM_PER_MIN * METERS_PER_KM / WALK_DETOUR),
+        "stops": sum(len(leg["stops"]) - 1 for leg in rides),
+        "disrupted": sorted({r for r in routes if problems.get(r) and problems[r] not in GOOD_STATUSES}),
+        "lirr": any(is_lirr(r) for r in routes),
+    }
+
+
+def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES,
+              goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None):
+    """Up to MAX_OPTIONS meaningfully different ways from A to B.
+
+    A is station `start` or point `location`; B is station `goal` or point `goal_point` (lat, lon).
+    `problems` is {route: current status} (from the live alerts); `exclude` are lines not to ride.
+    Several searches run with different Weights (fastest, fewest transfers, least walking,
+    avoiding disrupted lines) plus a couple that avoid lines already used, then each option
+    is labelled with what it's best at.
+    """
     stations = _stations()
-    if goal not in stations or (start is not None and start not in stations):
+    problems = problems or {}
+    if (goal is None and goal_point is None) or (start is None and location is None):
         return None
-    if start is not None:
-        starts = [(sid, 0.0) for sid in _siblings(start)]
-        start_label = {"id": start, "name": stations[start]["name"]}
-    else:
-        nearby = sorted(
-            ((distance_km(location, (s["lat"], s["lon"])), s["id"]) for s in stations.values()
-             if "lat" in s and (not step_free or is_step_free(s["id"]))),
-        )[:START_CHOICES]
-        starts = [(sid, walk_minutes(km)) for km, sid in nearby if km <= START_RADIUS_KM]
-        start_label = {"id": None, "name": None, "lat": location[0], "lon": location[1]}
-        if not starts:
-            return {"options": []}
-    if start == goal:
+    if (goal is not None and goal not in stations) or (start is not None and start not in stations):
+        return None
+    if start is not None and start == goal:
         return {"options": []}
-    lirr_ends = goal in lirr_stations() or (start is not None and start in lirr_stations())
-    modes = set(modes) | ({LIRR} if lirr_ends else set())
-    if not modes:
-        modes = set(DEFAULT_MODES)
-
-    def allowed(route):
-        return (LIRR in modes) if is_lirr(route) else (SUBWAY in modes)
-
-    avoided = {}
-    options, seen = [], set()
-    for _ in range(MAX_OPTIONS + 2):  # a couple of extra tries in case one repeats
-        def board_cost(route):
-            return avoided.get(route, 0.0) + (PREFER_PENALTY_MIN if prefer and route != prefer else 0.0)
-        path = _search(starts, set(_siblings(goal)), board_cost, step_free, allowed)
-        if path is None:
-            break
-        legs = _legs(path, start_label)
-        rides = tuple(leg["route"] for leg in legs if leg["kind"] == "ride")
-        for route in rides:
-            avoided[route] = avoided.get(route, 0.0) + ALT_PENALTY_MIN
-        # "2 then 1" and "3 then 1" are one option when the 2 and 3 make the same ride.
-        same = tuple(frozenset([leg["route"], *leg["also"]]) for leg in legs if leg["kind"] == "ride")
-        if same in seen:
-            continue
-        seen.add(same)
-        minutes = round(sum(leg["minutes"] for leg in legs))
-        if options and minutes > options[0]["minutes"] * MAX_OPTION_RATIO:
-            break
-        options.append({
-            "exits": exits_for(legs[-1]["to"]["id"], step_free),  # where you come up at the end
-            "minutes": minutes,
-            "lirr": any(is_lirr(route) for route in rides),
-            "transfers": max(0, len(rides) - 1),
-            "routes": list(rides),
-            "legs": legs,
-        })
-        if len(options) == MAX_OPTIONS:
-            break
-    if prefer:  # the preferred line's option first, even if a little slower
-        options.sort(key=lambda o: (prefer not in o["routes"], _effort(o)))
+    starts = _start_points(start, location, step_free)
+    if goal is not None:
+        goals = {sid: 0.0 for sid in _siblings(goal)}
+        end_label = None
     else:
-        options.sort(key=_effort)
-    result = {"options": options}
+        goals = dict(_start_points(None, goal_point, step_free))
+        end_label = _point_label(goal_point, goal_name)
+    start_label = {"id": start, "name": stations[start]["name"]} if start else _point_label(location, start_name)
+    if not starts or not goals:
+        return {"options": []}
+
+    lirr_ends = any(sid in lirr_stations() for sid in (start, goal) if sid)
+    modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
+    excluded = {r.upper() for r in exclude}
+    closed = {r for r, status in problems.items() if status in CLOSED_STATUSES}
+
+    def allowed_with(skip):
+        def allowed(route):
+            if route in excluded or route in skip:
+                return False
+            return (LIRR in modes) if is_lirr(route) else (SUBWAY in modes)
+        return allowed
+
+    def extra(route, avoided=None, disruptions=False):
+        cost = (avoided or {}).get(route, 0.0)
+        if prefer and route != prefer:
+            cost += PREFER_PENALTY_MIN
+        if disruptions and problems.get(route) not in (None, *GOOD_STATUSES):
+            cost += DISRUPTION_PENALTY_MIN
+        return cost
+
+    allowed = allowed_with(closed)
+    strategies = [
+        (FASTEST, Weights(board_extra=extra, allowed=allowed)),
+        (FEWEST_TRANSFERS, Weights(change_penalty=FEWEST_TRANSFERS_PENALTY_MIN, board_extra=extra, allowed=allowed)),
+        (LEAST_WALKING, Weights(walk_factor=LEAST_WALKING_FACTOR, board_extra=extra, allowed=allowed)),
+    ]
+    if any(status not in GOOD_STATUSES for status in problems.values()):
+        strategies.append((AVOIDS_DISRUPTIONS, Weights(board_extra=lambda r: extra(r, disruptions=True), allowed=allowed)))
+    avoided = {}
+    strategies.append((None, Weights(board_extra=lambda r: extra(r, avoided), allowed=allowed)))
+    # Alternatives that skip the fastest trip's first line, or its last line (filled in below).
+    skip_first, skip_last = set(), set()
+    strategies.append((None, Weights(board_extra=extra, allowed=lambda r: allowed(r) and r not in skip_first)))
+    strategies.append((None, Weights(board_extra=extra, allowed=lambda r: allowed(r) and r not in skip_last)))
+
+    options, by_key = [], {}
+    for name, weights in strategies:
+        path = _search(starts, goals, weights, step_free)
+        if path is None and closed and name == FASTEST:  # only a suspended line gets you there
+            path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free)
+        if path is None:
+            continue
+        legs = _legs(path, start_label, end_label)
+        rides = [leg for leg in legs if leg["kind"] == "ride"]
+        if name == FASTEST and rides:
+            for leg in rides:
+                avoided[leg["route"]] = avoided.get(leg["route"], 0.0) + ALT_PENALTY_MIN
+            skip_first.update([rides[0]["route"], *rides[0]["also"]])
+            skip_last.update([rides[-1]["route"], *rides[-1]["also"]])
+        # "2 then 1" and "3 then 1" are one option when the 2 and 3 make the same ride.
+        key = tuple(frozenset([leg["route"], *leg["also"]]) for leg in rides) or ("walk",)
+        if key in by_key:
+            continue
+        option = {"legs": legs, "labels": [], **_metrics(legs, problems)}
+        option["exits"] = exits_for(next((leg["to"]["id"] for leg in reversed(legs) if leg["to"].get("id")), None) or "", step_free)
+        if options and option["minutes"] > options[0]["minutes"] * MAX_OPTION_RATIO + MAX_OPTION_SLACK_MIN:
+            continue
+        by_key[key] = option
+        options.append(option)
+    if not options:
+        return {"options": []}
+
+    # Label each option with what it's best at.
+    fastest = min(options, key=lambda o: (o["minutes"], o["transfers"]))
+    fastest["labels"].append(FASTEST)
+    fewest = min(options, key=lambda o: (o["transfers"], o["minutes"]))
+    if fewest["transfers"] < fastest["transfers"]:
+        fewest["labels"].append(FEWEST_TRANSFERS)
+    walking = min(options, key=lambda o: (o["walk_m"], o["minutes"]))
+    if walking["walk_m"] < fastest["walk_m"]:
+        walking["labels"].append(LEAST_WALKING)
+    if fastest["disrupted"]:
+        calm = [o for o in options if not o["disrupted"]]
+        if calm:
+            min(calm, key=lambda o: o["minutes"])["labels"].append(AVOIDS_DISRUPTIONS)
     if step_free:
-        ends = [goal] + ([start] if start else [])
+        for o in options:
+            o["labels"].append("step_free")
+
+    def order(o):
+        return (prefer is not None and prefer not in o["routes"], o is not fastest, not o["labels"], _effort(o))
+
+    options.sort(key=order)
+    result = {"options": options[:MAX_OPTIONS]}
+    if step_free:
+        ends = [sid for sid in (goal, start) if sid]
         result["not_step_free"] = [stations[sid]["name"] for sid in ends if not is_step_free(sid)]
     return result
 
@@ -484,22 +602,40 @@ def _float(value):
 
 @require_GET
 def trip_api(request):
-    """GET /api/trip/?to=ID&from=ID (or &lat=&lon=) [&prefer=3] -> ways to get there."""
-    goal = request.GET.get("to", "")
-    start = request.GET.get("from") or None
-    lat, lon = _float(request.GET.get("lat")), _float(request.GET.get("lon"))
-    prefer = request.GET.get("prefer") or None
-    step_free = request.GET.get("step_free") in ("1", "true")
-    modes = {m for m in request.GET.get("modes", SUBWAY).split(",") if m in (SUBWAY, LIRR)} or set(DEFAULT_MODES)
-    if not goal or (start is None and (lat is None or lon is None)):
-        return JsonResponse({"error": "Give 'to' and either 'from' or 'lat' and 'lon'."}, status=400)
-    result = plan_trip(goal, start=start, location=(lat, lon) if start is None else None, prefer=prefer, step_free=step_free, modes=modes)
+    """GET /api/trip/ -> up to four labelled ways to get there.
+
+    From: from=<station id>, or lat=&lon= (&from_name=)   To: to=<station id>, or to_lat=&to_lon= (&to_name=)
+    Options: prefer=<line>, exclude=A,C, step_free=1, modes=subway,lirr
+    """
+    get = request.GET
+    goal = get.get("to") or None
+    start = get.get("from") or None
+    lat, lon = _float(get.get("lat")), _float(get.get("lon"))
+    to_lat, to_lon = _float(get.get("to_lat")), _float(get.get("to_lon"))
+    location = (lat, lon) if start is None and lat is not None and lon is not None else None
+    goal_point = (to_lat, to_lon) if goal is None and to_lat is not None and to_lon is not None else None
+    if (goal is None and goal_point is None) or (start is None and location is None):
+        return JsonResponse({"error": "Give a start (from, or lat and lon) and an end (to, or to_lat and to_lon)."}, status=400)
+    modes = {m for m in get.get("modes", SUBWAY).split(",") if m in (SUBWAY, LIRR)} or set(DEFAULT_MODES)
+    exclude = [r for r in get.get("exclude", "").split(",") if r]
+    try:
+        from .mta import route_statuses
+        problems = {route: entry["status"] for route, entry in route_statuses().items()}
+    except Exception:  # live alerts are a bonus here; plan without them if the database is unhappy
+        problems = {}
+    result = plan_trip(
+        goal, start=start, location=location, prefer=get.get("prefer") or None,
+        step_free=get.get("step_free") in ("1", "true"), modes=modes, goal_point=goal_point,
+        start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
+        exclude=exclude, problems=problems,
+    )
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     stations = _stations()
-    result["to"] = {"id": goal, "name": stations[goal]["name"]}
+    result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
     result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
     result["fare"] = FARE_DOLLARS
+    result["basis"] = "Scheduled travel times from MTA GTFS; departures are live where available."
     return JsonResponse(result)
 
 
