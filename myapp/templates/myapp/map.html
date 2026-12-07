@@ -12,6 +12,7 @@
     <div id="map" role="region" aria-label="Subway map" data-i18n-aria="map.label"></div>
 
     <section id="map-panel" class="map-panel" aria-labelledby="map-title">
+      <button id="sheet-handle" class="sheet-handle" type="button" aria-label="Resize the panel" data-i18n-aria="map.resize"><span></span></button>
       <div class="map-panel-head">
         <div class="map-panel-title">
           <h1 id="map-title" data-i18n="map.title">Live subway map</h1>
@@ -41,14 +42,29 @@
               <div id="trip-to-results" class="map-results"></div>
             </div>
           </div>
+          <div class="trip-when">
+            <select id="trip-when" class="field" aria-label="When" data-i18n-aria="trip.when">
+              <option value="now" data-i18n="trip.leaveNow">Leave now</option>
+              <option value="depart" data-i18n="trip.departAt">Depart at</option>
+              <option value="arrive" data-i18n="trip.arriveBy">Arrive by</option>
+            </select>
+            <input id="trip-time" class="field" type="time" hidden aria-label="Time" data-i18n-aria="trip.time">
+          </div>
           <label class="trip-prefer"><span data-i18n="trip.prefer">Prefer</span> <select id="trip-prefer" class="field"><option value="" data-i18n="trip.anyLine">Any line</option></select></label>
+          <details class="trip-avoid">
+            <summary><span data-i18n="trip.avoid">Avoid lines</span> <span id="trip-exclude-count"></span></summary>
+            <div id="trip-exclude" class="line-chips avoid-chips"></div>
+          </details>
           <label class="filter"><input type="checkbox" id="trip-step-free"> <span data-i18n="trip.stepFree">Step-free stations only (elevators, no stairs)</span></label>
           <div id="trip-results" class="trip-results" aria-live="polite"></div>
         </section>
 
         <section id="trip-detail" class="trip-detail" hidden aria-labelledby="trip-detail-title">
           <button id="trip-back" class="text-btn" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-left.svg' %}')" aria-hidden="true"></span><span data-i18n="trip.back">All options</span></button>
-          <h2 id="trip-detail-title" class="trip-detail-title"></h2>
+          <div class="trip-detail-head">
+            <h2 id="trip-detail-title" class="trip-detail-title"></h2>
+            <button id="trip-share" class="icon-btn" type="button" aria-label="Share this trip" data-i18n-aria="trip.share"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/share-2.svg' %}')" aria-hidden="true"></span></button>
+          </div>
           <div id="trip-detail-body" aria-live="polite"></div>
           <button id="trip-commute" class="btn" type="button" aria-pressed="false" hidden data-i18n="commute.save">Save as my commute</button>
         </section>
