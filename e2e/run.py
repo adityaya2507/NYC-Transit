@@ -196,14 +196,19 @@ def scenarios(browser, base, out):
 
     def board(page):
         page.goto(base + "/station/317/", wait_until="load")
-        page.wait_for_selector(".arrival, .departure, [data-departure]", timeout=30_000)
-        return " ".join(page.locator(".arrival, .departure, [data-departure]").first.inner_text().split())[:120]
+        page.wait_for_selector(".arrivals-dir li, .departure", timeout=30_000)
+        return " ".join(page.locator(".arrivals-dir li, .departure").first.inner_text().split())[:120]
 
     def offline(page):
         page.goto(base + "/", wait_until="load")
-        page.wait_for_timeout(2500)
+        page.wait_for_timeout(2500)  # the service worker installs and saves the app
         page.context.set_offline(True)
-        page.reload(wait_until="load")
+        try:
+            page.goto(base + "/lines/", wait_until="load", timeout=20_000)
+        except Exception as err:  # noqa: BLE001
+            if "WebKit" in str(err) or "internal error" in str(err):
+                return "skipped: WebKit's test driver can't load pages while offline"
+            raise
         page.wait_for_timeout(4000)
         text = page.inner_text("body")
         assert "offline" in text.lower() or "saved" in text.lower() or "cached" in text.lower(), text[:300]
@@ -330,6 +335,9 @@ def summarize(r):
     for engine, runs in r["scenarios"].items():
         for s in runs:
             lines.append(f"| {s['name']} | {engine} | {'✅' if s['ok'] else '❌'} | {s['ms']} | {str(s['detail'])[:160].replace('|', '/')} |")
+    axe = sorted({(p["page"], v["id"], v["impact"], v.get("sample") or "", v["help"]) for p in r["pages"] for v in (p.get("axe") or [])})
+    if axe:
+        lines += ["", "Accessibility (axe) findings:", *[f"- {pg}: **{i}** ({imp}) {h} — `{sm}`" for pg, i, imp, sm, h in axe]]
     errs = sorted({e for p in r["pages"] for e in p["console_errors"]})
     if errs:
         lines += ["", "Console errors seen:", *[f"- `{e}`" for e in errs[:25]]]

@@ -24,7 +24,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write  # only used by manual runs, to publish results to an e2e-* branch
 
 jobs:
   browser:
@@ -74,26 +74,33 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "e2e-out/$LABEL/lighthouse"
-          for p in "" "plan/" "map/" "station/317/"; do
+          for p in "" "plan/" "map/" "lines/" "station/317/"; do
             name=$(echo "home$p" | tr '/' '-' | sed 's/^home-*/home/; s/-$//')
-            npx -y lighthouse@12.3.0 "$BASE/$p" --quiet --output=json \
-              --output-path="e2e-out/$LABEL/lighthouse/$name.json" \
-              --chrome-flags="--headless=new --no-sandbox" || true
+            for attempt in 1 2; do
+              npx -y lighthouse@12.3.0 "$BASE/$p" --quiet --output=json \
+                --output-path="e2e-out/$LABEL/lighthouse/$name.json" \
+                --chrome-flags="--headless=new --no-sandbox" && break || sleep 3
+            done
           done
-          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import glob, json, os
-          print("\n### Lighthouse (mobile, simulated 4G)\n\n| page | perf | a11y | best practices | SEO | FCP | LCP | TBT | CLS |\n|---|---|---|---|---|---|---|---|---|")
-          for f in sorted(glob.glob(f"e2e-out/{os.environ['LABEL']}/lighthouse/*.json")):
-              r = json.load(open(f)); c = r["categories"]; a = r["audits"]
-              s = lambda k: round((c[k]["score"] or 0) * 100)
-              print(f"| {os.path.basename(f)[:-5]} | {s('performance')} | {s('accessibility')} | {s('best-practices')} | {s('seo')} | "
-                    f"{a['first-contentful-paint']['displayValue']} | {a['largest-contentful-paint']['displayValue']} | "
-                    f"{a['total-blocking-time']['displayValue']} | {a['cumulative-layout-shift']['displayValue']} |")
-          PY
+          python e2e/lighthouse_summary.py "e2e-out/$LABEL/lighthouse" | tee -a "$GITHUB_STEP_SUMMARY" "e2e-out/$LABEL/lighthouse.md"
 
       - name: Server log
         if: always() && env.BASE == 'http://127.0.0.1:8000'
         run: tail -n 80 server.log || true
+
+      # Manual runs also publish a small set of screenshots and the reports to a results
+      # branch (artifacts can't always be downloaded where the results are reviewed).
+      - name: Publish results to a branch
+        if: always() && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: |
+          python -m pip install -q pillow
+          python e2e/publish.py "e2e-out/$LABEL" /tmp/publish
+          cd /tmp/publish
+          git init -q && git checkout -q -b "e2e-$LABEL"
+          git config user.name "adityaya2507" && git config user.email "ab.mahajan25@gmail.com"
+          git add -A && git commit -qm "Browser test results: $LABEL ($BASE)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "e2e-$LABEL"
 
       - uses: actions/upload-artifact@v4
         if: always()
