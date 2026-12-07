@@ -45,6 +45,37 @@ def lirr_id(name):
     return next(sid for sid, s in lirr_stations().items() if s["name"] == name)
 
 
+class ExitsAndTransfersTests(SimpleTestCase):
+    def test_same_platform_change_at_96_st(self):
+        legs = plan_trip(STATION_191, start=CLARK_ST)["options"][0]["legs"]
+        change = next(leg for leg in legs if leg["kind"] == "transfer")
+        self.assertEqual(change["at"]["name"], "96 St")
+        self.assertEqual(change["how"], "same_platform")
+
+    def test_trip_ends_with_exits(self):
+        exits = plan_trip(STATION_191, start=CLARK_ST)["options"][0]["exits"]
+        self.assertTrue(exits)
+        self.assertTrue(all({"kind", "corner", "streets", "lat", "lon"} <= set(e) for e in exits))
+
+    def test_step_free_exits_are_elevators(self):
+        from .transit import exits_for
+        exits = exits_for(TIMES_SQ_1, step_free=True)
+        self.assertTrue(exits)
+        self.assertEqual({e["kind"] for e in exits}, {"elevator"})
+
+    def test_walk_between_stations_says_inside_or_outside(self):
+        for option in plan_trip(TIMES_SQ_1, start=JAY_ST)["options"]:
+            for leg in option["legs"][1:]:
+                if leg["kind"] == "walk":
+                    self.assertIn(leg["how"], ("inside", "outside"))
+
+    def test_api(self):
+        response = self.client.get(f"/api/exits/{CLARK_ST}/", HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["exits"])
+        self.assertEqual(self.client.get("/api/exits/nope/", HTTP_HOST="localhost").status_code, 404)
+
+
 class StepFreeTests(SimpleTestCase):
     def test_only_changes_at_stations_with_elevators(self):
         from .transit import is_step_free
@@ -65,6 +96,17 @@ class LirrTests(SimpleTestCase):
         self.assertIn("LIRR-9", lines())  # Port Washington Branch
         self.assertGreater(len(lirr_stations()), 100)
         self.assertEqual(line_stops("LIRR-9")["north"], "Port Washington")
+
+    def test_subway_only_by_default(self):
+        jamaica_center = next(s["id"] for s in catalog()["stations"] if s["name"] == "Jamaica Center-Parsons/Archer")
+        for option in plan_trip(jamaica_center, start=TIMES_SQ_1)["options"]:
+            self.assertFalse(option["lirr"], option["routes"])
+        with_lirr = plan_trip(jamaica_center, start=TIMES_SQ_1, modes={"subway", "lirr"})["options"]
+        self.assertTrue(any(o["lirr"] for o in with_lirr))
+
+    def test_lirr_only(self):
+        options = plan_trip(lirr_id("Port Washington"), start=lirr_id("Penn Station"), modes={"lirr"})["options"]
+        self.assertTrue(all(all(r.startswith("LIRR-") for r in o["routes"]) for o in options))
 
     def test_subway_to_lirr_changes_at_penn_station(self):
         best = plan_trip(lirr_id("Port Washington"), start=CLARK_ST)["options"][0]

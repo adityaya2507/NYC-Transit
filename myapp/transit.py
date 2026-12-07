@@ -17,6 +17,15 @@ from .map_data import distance_km
 from .stations import catalog
 
 TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
+EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
+MAX_EXITS = 16  # a big station can have dozens; the list stays readable
+EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
+
+# How you change trains (shown on the transfer step):
+SAME_PLATFORM = "same_platform"  # same station, same direction: wait here or just across
+OTHER_PLATFORM = "other_platform"  # same station, the other way: stairs to the other side
+WALK_INSIDE = "inside"  # a passage to another part of the same complex
+WALK_OUTSIDE = "outside"  # leave, walk on the street, tap in again
 
 NORTH, SOUTH = "N", "S"
 FARE_DOLLARS = 3.00  # one subway ride, with free transfers inside the system
@@ -58,6 +67,44 @@ def lines():
     """{route: [pattern, ...]} for subway lines and LIRR branches; a pattern is {"stops", "mins", "shape", "at"}."""
     data = load_transit()
     return {**data["lines"], **data.get("lirr", {}).get("lines", {})}
+
+
+@lru_cache(maxsize=1)
+def load_exits():
+    if not EXITS_PATH.exists():
+        return {"exits": {}, "complexes": {}}
+    return json.loads(EXITS_PATH.read_text())
+
+
+def exits_for(station_id, step_free=False):
+    """The station's exits, elevators first (only elevators and ramps when step_free, if it has any)."""
+    data = load_exits()
+    complex_id = data["complexes"].get(station_id)
+    # A complex (Times Sq-42 St is four station ids) shares its exits.
+    ids = [station_id] + [sid for sid in _siblings(station_id) if sid != station_id]
+    if complex_id:
+        ids += [sid for sid, c in data["complexes"].items() if c == complex_id and sid not in ids]
+    found, seen = [], set()
+    for sid in ids:
+        for e in data["exits"].get(sid, []):
+            key = (e["kind"], round(e["lat"], 4), round(e["lon"], 4))
+            if key not in seen:
+                seen.add(key)
+                found.append(e)
+    found.sort(key=lambda e: EXIT_ORDER.get(e["kind"], 9))
+    if step_free:
+        level = [e for e in found if e["kind"] in ("elevator", "ramp")]
+        found = level or found
+    return found[:MAX_EXITS]
+
+
+def same_complex(a, b):
+    """True if stations a and b are joined inside the system (one complex)."""
+    complexes = load_exits()["complexes"]
+    if a in complexes and b in complexes:
+        return complexes[a] == complexes[b]
+    sa, sb = _stations().get(a, {}), _stations().get(b, {})
+    return bool(sa) and sa.get("name") == sb.get("name")
 
 
 def lirr_stations():
@@ -199,7 +246,7 @@ def is_step_free(station_id):
     return st.get("accessibility") == "ADA accessible" or bool(st.get("accessible"))
 
 
-def _search(starts, goals, extra_board_cost, step_free=False):
+def _search(starts, goals, extra_board_cost, step_free=False, allowed=None):
     """Dijkstra. Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train.
 
     `fresh` means no train yet: the first boarding is free, later ones cost a transfer.
@@ -227,6 +274,8 @@ def _search(starts, goals, extra_board_cost, step_free=False):
         if node[0] == "at":
             _, station, fresh = node
             for route, direction in served.get(station, []):
+                if allowed and not allowed(route):
+                    continue
                 wait = 0.0 if fresh else TRANSFER_MIN
                 penalty = 0.0 if fresh else CHANGE_PENALTY_MIN
                 steps.append((("ride", station, route, direction), wait, wait + penalty + extra_board_cost(route)))
@@ -306,7 +355,9 @@ def _legs(path, start_label):
                 if legs and legs[-1]["kind"] == "transfer":
                     legs[-1]["minutes"] = round(legs[-1]["minutes"] + minutes, 1)
                 elif legs and minutes:
-                    legs.append({"kind": "transfer", "at": {"id": station, "name": station_name(station)}, "minutes": round(minutes, 1)})
+                    previous = legs[-1]
+                    how = SAME_PLATFORM if previous.get("direction") == direction else OTHER_PLATFORM
+                    legs.append({"kind": "transfer", "at": {"id": station, "name": station_name(station)}, "minutes": round(minutes, 1), "how": how})
             continue
         _, station, _fresh = node
         if ride:
@@ -318,10 +369,11 @@ def _legs(path, start_label):
             legs.append({"kind": "walk", "from": {"id": previous_station, "name": station_name(previous_station)},
                          "to": {"id": station, "name": station_name(station)}, "minutes": round(minutes, 1)})
         previous_station = station
-    # A walk between two rides is part of the transfer, so mark it.
+    # A walk between two rides is part of the transfer: say whether it stays inside the station.
     for i, leg in enumerate(legs):
-        if leg["kind"] == "walk" and 0 < i < len(legs) - 1:
-            leg["transfer"] = True
+        if leg["kind"] == "walk" and i > 0 and leg["from"]["id"]:
+            leg["transfer"] = i < len(legs) - 1
+            leg["how"] = WALK_INSIDE if same_complex(leg["from"]["id"], leg["to"]["id"]) else WALK_OUTSIDE
     return legs
 
 
@@ -344,7 +396,13 @@ def _place(station_id):
     return {"id": station_id, "name": station["name"], "lat": station.get("lat"), "lon": station.get("lon")}
 
 
-def plan_trip(goal, start=None, location=None, prefer=None, step_free=False):
+SUBWAY, LIRR = "subway", "lirr"
+DEFAULT_MODES = frozenset({SUBWAY})
+
+
+def plan_trip(goal, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES):
+    """`modes` picks what to ride: {"subway"}, {"lirr"} or both. Trips to or from an LIRR
+    station always allow the LIRR, since there's no other way to get there."""
     """Up to MAX_OPTIONS ways to reach station `goal` from station `start` or a (lat, lon)."""
     stations = _stations()
     if goal not in stations or (start is not None and start not in stations):
@@ -363,12 +421,20 @@ def plan_trip(goal, start=None, location=None, prefer=None, step_free=False):
             return {"options": []}
     if start == goal:
         return {"options": []}
+    lirr_ends = goal in lirr_stations() or (start is not None and start in lirr_stations())
+    modes = set(modes) | ({LIRR} if lirr_ends else set())
+    if not modes:
+        modes = set(DEFAULT_MODES)
+
+    def allowed(route):
+        return (LIRR in modes) if is_lirr(route) else (SUBWAY in modes)
+
     avoided = {}
     options, seen = [], set()
     for _ in range(MAX_OPTIONS + 2):  # a couple of extra tries in case one repeats
         def board_cost(route):
             return avoided.get(route, 0.0) + (PREFER_PENALTY_MIN if prefer and route != prefer else 0.0)
-        path = _search(starts, set(_siblings(goal)), board_cost, step_free)
+        path = _search(starts, set(_siblings(goal)), board_cost, step_free, allowed)
         if path is None:
             break
         legs = _legs(path, start_label)
@@ -384,6 +450,7 @@ def plan_trip(goal, start=None, location=None, prefer=None, step_free=False):
         if options and minutes > options[0]["minutes"] * MAX_OPTION_RATIO:
             break
         options.append({
+            "exits": exits_for(legs[-1]["to"]["id"], step_free),  # where you come up at the end
             "minutes": minutes,
             "lirr": any(is_lirr(route) for route in rides),
             "transfers": max(0, len(rides) - 1),
@@ -423,9 +490,10 @@ def trip_api(request):
     lat, lon = _float(request.GET.get("lat")), _float(request.GET.get("lon"))
     prefer = request.GET.get("prefer") or None
     step_free = request.GET.get("step_free") in ("1", "true")
+    modes = {m for m in request.GET.get("modes", SUBWAY).split(",") if m in (SUBWAY, LIRR)} or set(DEFAULT_MODES)
     if not goal or (start is None and (lat is None or lon is None)):
         return JsonResponse({"error": "Give 'to' and either 'from' or 'lat' and 'lon'."}, status=400)
-    result = plan_trip(goal, start=start, location=(lat, lon) if start is None else None, prefer=prefer, step_free=step_free)
+    result = plan_trip(goal, start=start, location=(lat, lon) if start is None else None, prefer=prefer, step_free=step_free, modes=modes)
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     stations = _stations()
@@ -433,6 +501,16 @@ def trip_api(request):
     result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
     result["fare"] = FARE_DOLLARS
     return JsonResponse(result)
+
+
+@require_GET
+def exits_api(request, station_id):
+    """GET /api/exits/<id>/ -> the station's exits and the street corners they come out on."""
+    if station(station_id) is None:
+        return JsonResponse({"error": "Unknown station."}, status=404)
+    response = JsonResponse({"station": station_id, "exits": exits_for(station_id)})
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
 
 
 @require_GET
