@@ -65,8 +65,19 @@
             <h2 id="trip-detail-title" class="trip-detail-title"></h2>
             <button id="trip-share" class="icon-btn" type="button" aria-label="Share this trip" data-i18n-aria="trip.share"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/share-2.svg' %}')" aria-hidden="true"></span></button>
           </div>
+          <button id="trip-start" class="btn primary journey-start" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/navigation.svg' %}')" aria-hidden="true"></span><span data-i18n="journey.start">Start journey</span></button>
           <div id="trip-detail-body" aria-live="polite"></div>
           <button id="trip-commute" class="btn" type="button" aria-pressed="false" hidden data-i18n="commute.save">Save as my commute</button>
+        </section>
+
+        <section id="journey" class="journey" hidden aria-labelledby="journey-title">
+          <h2 id="journey-title" class="trip-detail-title"></h2>
+          <div id="journey-body" aria-live="polite"></div>
+        </section>
+
+        <section id="station-panel" class="station-panel" hidden aria-labelledby="station-panel-title">
+          <button id="station-back" class="text-btn" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-left.svg' %}')" aria-hidden="true"></span><span data-i18n="station.back">Back</span></button>
+          <div id="station-panel-body"></div>
         </section>
 
         <div id="explore" class="explore">
@@ -79,6 +90,8 @@
         </div>
         <section id="line-stops" class="line-stops" aria-live="polite" hidden></section>
         <div class="map-toggles">
+          <label class="filter"><input type="checkbox" id="show-trains"> <span data-i18n="trains.show">Show trains (estimated positions)</span></label>
+          <p id="trains-status" class="meta trains-status" aria-live="polite"></p>
           <label class="filter"><input type="checkbox" id="only-problems"> <span data-i18n="map.onlyProblems">Only lines with problems</span></label>
           <label class="filter"><input type="checkbox" id="show-lirr"> <span data-i18n="lirr.show">Show the LIRR (Long Island Rail Road)</span></label>
           <label class="filter"><input type="checkbox" id="step-free"> <span data-i18n="map.stepFree">Highlight step-free stations</span></label>
