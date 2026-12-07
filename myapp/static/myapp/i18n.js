@@ -493,6 +493,9 @@ export const STRINGS = {
     "profile.clearConfirm": "Clear saved places, your commute, trip history and preferences on this device?",
     "profile.cleared": "Cleared.",
     "home.busyHubs": "Busy stations",
+    "subnav.label": "Service status pages",
+    "subnav.lines": "Line status",
+    "subnav.stops": "Every stop",
   },
 
   es: {
@@ -975,6 +978,9 @@ export const STRINGS = {
     "profile.clearConfirm": "¿Borrar lugares, trayecto, historial y preferencias de este dispositivo?",
     "profile.cleared": "Borrado.",
     "home.busyHubs": "Estaciones concurridas",
+    "subnav.label": "Páginas de estado del servicio",
+    "subnav.lines": "Estado de líneas",
+    "subnav.stops": "Todas las paradas",
   },
 
   zh: {
@@ -1457,6 +1463,9 @@ export const STRINGS = {
     "profile.clearConfirm": "清除本设备上的已保存地点、通勤、行程记录和偏好？",
     "profile.cleared": "已清除。",
     "home.busyHubs": "繁忙车站",
+    "subnav.label": "运行状态页面",
+    "subnav.lines": "线路状态",
+    "subnav.stops": "所有站点",
   },
   bn: {
     "page.lines": "লাইনের অবস্থা",
@@ -1929,6 +1938,9 @@ export const STRINGS = {
     "profile.clearConfirm": "এই ডিভাইস থেকে সংরক্ষিত জায়গা, যাতায়াত, যাত্রার ইতিহাস ও পছন্দ মুছবেন?",
     "profile.cleared": "মুছে ফেলা হয়েছে।",
     "home.busyHubs": "ব্যস্ত স্টেশন",
+    "subnav.label": "সার্ভিস স্ট্যাটাস পাতা",
+    "subnav.lines": "লাইনের অবস্থা",
+    "subnav.stops": "সব স্টপ",
   },
   ht: {
     "page.lines": "Eta liy yo",
@@ -2401,6 +2413,9 @@ export const STRINGS = {
     "profile.clearConfirm": "Efase kote ki sove, trajè w, istwa vwayaj ak preferans sou aparèy sa a?",
     "profile.cleared": "Efase.",
     "home.busyHubs": "Estasyon ki gen anpil moun",
+    "subnav.label": "Paj eta sèvis",
+    "subnav.lines": "Eta liy yo",
+    "subnav.stops": "Tout arè yo",
   },
   ru: {
     "page.lines": "Состояние линий",
@@ -2873,6 +2888,9 @@ export const STRINGS = {
     "profile.clearConfirm": "Удалить сохранённые места, поездку, историю и настройки с этого устройства?",
     "profile.cleared": "Удалено.",
     "home.busyHubs": "Крупные станции",
+    "subnav.label": "Страницы статуса",
+    "subnav.lines": "Статус линий",
+    "subnav.stops": "Все остановки",
   },
 };
 

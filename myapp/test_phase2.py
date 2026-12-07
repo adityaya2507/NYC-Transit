@@ -394,9 +394,25 @@ class TripApiTests(TestCase):
         self.assertEqual(data["basis"], "typical")
 
     def test_health(self):
-        data = self.client.get("/api/health/").json()
+        with mock.patch("myapp.arrivals.feed_data", side_effect=OSError("down")):
+            response = self.client.get("/api/health/")
+        data = response.json()
+        self.assertEqual(response.status_code, 200)
         self.assertIn("timetable", data)
         self.assertIn("feed_ages", data)
+        self.assertTrue(all(v is None for v in data["feed_ages"].values()))  # feeds down: no ages, no crash
+        self.assertTrue(data["database"]["ok"])
+        self.assertEqual(data["database"]["provider"], "sqlite")
+        self.assertFalse(data["database"]["old_database_configured"])
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_security_headers_and_compression(self):
+        page = self.client.get("/")
+        self.assertIn("default-src 'self'", page["Content-Security-Policy-Report-Only"])
+        self.assertIn("geolocation=(self)", page["Permissions-Policy"])
+        self.assertEqual(page["Cross-Origin-Opener-Policy"], "same-origin-allow-popups")
+        stations = self.client.get("/api/stations/", HTTP_ACCEPT_ENCODING="gzip")
+        self.assertEqual(stations["Content-Encoding"], "gzip")
 
     def test_trains_api_when_feeds_are_down(self):
         with mock.patch("myapp.arrivals.feed_data", side_effect=OSError("down")):

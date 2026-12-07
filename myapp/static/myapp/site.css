@@ -1415,3 +1415,10 @@ body[data-page="lines"] #commute { display: none !important; }
   .hub-feature { grid-template-columns: auto 1fr; column-gap: 14px; padding: 14px 16px; }
   .hub-feature-icon { grid-row: span 2; margin: 0; }
 }
+
+/* sub-navigation inside a section (Status: lines / every stop) */
+.subnav { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface-3); justify-self: start; width: max-content; max-width: 100%; }
+.subnav a { padding: 8px 16px; min-height: 36px; display: inline-flex; align-items: center; border-radius: 999px; color: var(--muted); font-weight: 650; text-decoration: none; font-size: .92rem; }
+.subnav a:hover { color: var(--ink); }
+.subnav a[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.stops-page .subnav { margin-bottom: 18px; }

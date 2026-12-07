@@ -9,6 +9,7 @@
 
   <main id="main" class="layout">
     <div class="board">
+      {% if page != "stations" %}{% include "myapp/_subnav_status.html" %}{% endif %}
       <section class="now" aria-live="polite">
         <p class="refreshed eyebrow">
           <span class="live-dot" aria-hidden="true"></span>

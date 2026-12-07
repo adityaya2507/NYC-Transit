@@ -1,3 +1,4 @@
+import os
 import time
 
 from django.conf import settings
@@ -73,12 +74,66 @@ def status_api(request):
     return JsonResponse({"warning": warning, "routes": route_statuses()})
 
 
+STARTED_AT = time.time()
+
+
+def database_health():
+    """Can we reach the database, how fast, and which provider is it (never the address itself)."""
+    from django.db import connection
+
+    db = settings.DATABASES["default"]
+    host = (db.get("HOST") or "").lower()
+    provider = ("sqlite" if "sqlite" in db["ENGINE"] else "neon" if "neon.tech" in host
+                else "render" if ("render.com" in host or host.startswith("dpg-")) else "other")
+    started = time.perf_counter()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        ok, error = True, None
+    except Exception as err:  # noqa: BLE001 - reported, not raised
+        ok, error = False, type(err).__name__
+    return {
+        "ok": ok, "error": error, "provider": provider,
+        "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+        # Still set while the one-time copy from the old Render database can run (migration 0005).
+        "old_database_configured": "old" in settings.DATABASES,
+    }
+
+
 def health_api(request):
-    """GET /api/health/ -> is the timetable loaded, how old are the live feeds (for checking a deploy)."""
+    """GET /api/health/ -> timetable, live feeds, database and version (for checking a deploy).
+
+    Feed ages are read through the same cache the trip planner and train map use (a fresh
+    fetch at most every 30 s), so they're accurate whichever worker answers.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
     from . import arrivals, timetable
 
-    feeds = {feed: (None if arrivals.feed_age(feed) is None else int(arrivals.feed_age(feed))) for feed in arrivals.FEEDS}
-    return JsonResponse({"timetable": timetable.status(), "feed_ages": feeds})
+    def age(feed):
+        try:
+            arrivals.feed_data(feed)
+        except Exception:  # noqa: BLE001 - an unreachable feed just has no age
+            return feed, None
+        value = arrivals.feed_age(feed)
+        return feed, None if value is None else int(value)
+
+    with ThreadPoolExecutor(max_workers=len(arrivals.FEEDS)) as pool:
+        feeds = dict(pool.map(age, arrivals.FEEDS))
+    database = database_health()
+    table = timetable.status()
+    ok = database["ok"] and table["ready"]
+    response = JsonResponse({
+        "ok": ok,
+        "timetable": table,
+        "feed_ages": feeds,
+        "database": database,
+        "version": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,
+        "uptime_s": int(time.time() - STARTED_AT),
+    }, status=200 if database["ok"] else 503)
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 def elevators_api(request):

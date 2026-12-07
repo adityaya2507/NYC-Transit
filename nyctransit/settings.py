@@ -35,6 +35,12 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Send just our site's address (never the page path) with requests to other sites.
 # OpenStreetMap's tile servers refuse map tiles requested with no address at all.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+# Google sign-in opens a popup that must be able to report back to this page.
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
+if not DEBUG:
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 # Application definition
@@ -52,6 +58,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',  # serves /static/ when DEBUG is off
+    'django.middleware.gzip.GZipMiddleware',  # JSON shrinks ~8x (static files are pre-compressed by whitenoise)
+    'myapp.middleware.SecurityHeadersMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
