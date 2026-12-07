@@ -54,3 +54,29 @@ class AlertPolishTests(TestCase):
         self.load(entity("n1", ["E"], "Station Notice", "Entrance closed"))
         alerts = self.client.get("/api/alerts/?route=E").json()["alerts"]
         self.assertEqual([a["type"] for a in alerts], ["Station Notice"])
+
+
+class BulkSaveTests(TestCase):
+    """Saving hundreds of alerts must take a handful of queries, not one per alert."""
+
+    def test_saving_many_alerts_uses_few_queries(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .models import ServiceAlert
+
+        first = [entity(f"a{i}", ["A"], "Delays", f"Alert {i}") for i in range(300)]
+        with CaptureQueriesContext(connection) as ctx:
+            save_alerts(parse_alerts({"entity": first}))
+        self.assertEqual(ServiceAlert.objects.count(), 300)
+        self.assertLess(len(ctx.captured_queries), 15)
+        # Next refresh: 10 change, 50 disappear, 5 are new.
+        second = [entity(f"a{i}", ["A"], "Delays", f"Alert {i}{' (updated)' if i < 10 else ''}") for i in range(250)]
+        second += [entity(f"new{i}", ["C"], "Planned - Reroute") for i in range(5)]
+        with CaptureQueriesContext(connection) as ctx:
+            save_alerts(parse_alerts({"entity": second}))
+        self.assertLess(len(ctx.captured_queries), 15)
+        self.assertEqual(ServiceAlert.objects.count(), 255)
+        self.assertEqual(ServiceAlert.objects.get(alert_id="a3").header, "Alert 3 (updated)")
+        self.assertFalse(ServiceAlert.objects.filter(alert_id="a299").exists())
+        self.assertEqual(route_statuses()["C"]["status"], "Planned - Reroute")

@@ -9,6 +9,8 @@ from django.utils import timezone as dj_timezone
 
 from .models import ServiceAlert
 
+BULK_BATCH = 200  # rows per INSERT / UPDATE when saving alerts
+
 # Change it in settings.py (MTA_ALERTS_URL) if the MTA moves the feed.
 DEFAULT_ALERTS_URL = (
     "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fsubway-alerts.json"
@@ -113,15 +115,34 @@ def save_alerts(parsed):
     Safety: if there is nothing valid to save, we change NOTHING (an empty or broken
     feed must never erase the alerts we already have).
     """
-    items = [item for item in parsed if item["alert_id"]]
+    items = list({item["alert_id"]: item for item in parsed if item["alert_id"]}.values())
     if not items:
         return 0
-    for item in items:
-        ServiceAlert.objects.update_or_create(
-            alert_id=item["alert_id"],
-            defaults={k: v for k, v in item.items() if k != "alert_id"},
-        )
-    ServiceAlert.objects.exclude(alert_id__in=[i["alert_id"] for i in items]).delete()
+    # A handful of queries whatever the number of alerts (the database can be far away:
+    # one round trip per alert made a refresh take ~30 s on a hosted Postgres).
+    ids = [item["alert_id"] for item in items]
+    fields = sorted({k for item in items for k in item} - {"alert_id"})
+    now = dj_timezone.now()
+    with transaction.atomic():
+        existing = {a.alert_id: a for a in ServiceAlert.objects.filter(alert_id__in=ids)}
+        to_create, to_update = [], []
+        for item in items:
+            alert = existing.get(item["alert_id"])
+            if alert is None:
+                to_create.append(ServiceAlert(**item, fetched_at=now))
+                continue
+            changed = False
+            for key in fields:
+                if key in item and getattr(alert, key) != item[key]:
+                    setattr(alert, key, item[key])
+                    changed = True
+            if changed:
+                alert.fetched_at = now
+                to_update.append(alert)
+        ServiceAlert.objects.bulk_create(to_create, batch_size=BULK_BATCH)
+        if to_update:
+            ServiceAlert.objects.bulk_update(to_update, fields + ["fetched_at"], batch_size=BULK_BATCH)
+        ServiceAlert.objects.exclude(alert_id__in=ids).delete()
     return len(items)
 
 

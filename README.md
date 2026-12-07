@@ -4,15 +4,17 @@ A Django app for getting around New York by subway. The home page is a hub: say 
 
 **Live:** https://nyc-transit-hub-bwtw.onrender.com
 
-| Trip planner | Step by step | On a phone |
+| Home | Plan on a phone | Home, dark mode |
 | --- | --- | --- |
-| ![Trip options from Clark St to 191 St, with live departures](docs/screenshots/trip.png) | ![Board the 2 or 3, exit at 96 St, every stop with minutes](docs/screenshots/trip-steps.png) | ![The steps on an iPhone](docs/screenshots/trip-phone.png) |
+| ![The home hub: Where to?, live network meter, disruptions, stations near you](docs/screenshots/hub-home.jpg) | ![Times Sq to Atlantic Av with a live train, on an iPhone-sized screen](docs/screenshots/hub-plan-phone.jpg) | ![The home page in dark mode on a phone](docs/screenshots/hub-home-phone-dark.jpg) |
 
-| Every stop on a line | Next trains at a station | Your commute |
+| Service status | A station | Profile |
 | --- | --- | --- |
-| ![The A line's stops and branches](docs/screenshots/line-stops.png) | ![Next trains each way at Times Sq](docs/screenshots/station-arrivals.png) | ![Commute card on the Status page](docs/screenshots/commute.png) |
+| ![Every line by trunk, with what's wrong right now](docs/screenshots/hub-status.jpg) | ![Times Sq-42 St: next trains, elevators, exits](docs/screenshots/hub-station.jpg) | ![Saved places, commute, history and preferences](docs/screenshots/hub-profile-phone.jpg) |
 
-<sub>Screenshots use sample service data.</sub>
+Before and after the December 2026 redesign: ![The old status page next to the new home hub](docs/screenshots/before-after-home.jpg)
+
+<sub>Screenshots from the browser tests on 7 December 2026, with live MTA data.</sub>
 
 ## Pages
 
