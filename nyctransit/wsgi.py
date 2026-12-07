@@ -14,3 +14,9 @@ from django.core.wsgi import get_wsgi_application
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'nyctransit.settings')
 
 application = get_wsgi_application()
+
+# Load (or download, in the background) the subway timetable as soon as the server starts,
+# so the first trip someone plans already uses real departure times.
+from myapp import timetable  # noqa: E402
+
+timetable.ensure_loaded()
