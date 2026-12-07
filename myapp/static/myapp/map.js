@@ -461,25 +461,40 @@ function renderTripSearch(which) {
     button.addEventListener("click", () => (which === "from" ? setTripFrom : setTripTo)({ id: station.id, name: station.name }));
     return button;
   }));
-  // Addresses and landmarks (NYU Tandon, 350 5th Ave...) after a short pause in typing.
+  // Addresses and landmarks (NYU Tandon, 350 5th Ave...): quick suggestions after a pause in
+  // typing, and a fuller search on Enter or the "Search places" button.
   clearTimeout(geocodeTimers[which]);
   if (query.length < GEOCODE_MIN_CHARS) return;
-  geocodeTimers[which] = setTimeout(async () => {
-    let places = [];
-    try { places = (await getJSON(`/api/geocode/?q=${encodeURIComponent(query)}`)).results || []; } catch (_) { return; }
-    if (input.value.trim() !== query || !places.length) return;
-    results.append(el("p", "result-group", t("trip.places")), ...places.map((place) => {
-      const button = el("button", "station-result place-result");
-      button.type = "button";
-      button.append(icon("map-pin"));
-      const text = el("span");
-      text.append(el("strong", null, place.name));
-      if (place.label) text.append(el("span", "meta", place.label));
-      button.append(text);
-      button.addEventListener("click", () => (which === "from" ? setTripFrom : setTripTo)({ lat: place.lat, lon: place.lon, name: place.name }));
-      return button;
-    }));
-  }, GEOCODE_DELAY_MS);
+  const more = el("button", "text-btn search-places", t("trip.searchPlaces", { query }));
+  more.type = "button";
+  more.addEventListener("click", () => searchPlaces(which, query, true));
+  results.append(more);
+  geocodeTimers[which] = setTimeout(() => searchPlaces(which, query, false), GEOCODE_DELAY_MS);
+}
+
+async function searchPlaces(which, query, full) {
+  const { input, results } = tripField(which);
+  let places = [];
+  try { places = (await getJSON(`/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}`)).results || []; } catch (_) { places = []; }
+  if (input.value.trim() !== query) return;
+  results.querySelectorAll(".place-group").forEach((n) => n.remove());
+  if (!places.length) {
+    if (full) results.append(el("p", "meta place-group", t("trip.noPlaces")));
+    return;
+  }
+  const group = el("div", "place-group");
+  group.append(el("p", "result-group", t("trip.places")), ...places.map((place) => {
+    const button = el("button", "station-result place-result");
+    button.type = "button";
+    button.append(icon("map-pin"));
+    const text = el("span");
+    text.append(el("strong", null, place.name));
+    if (place.label) text.append(el("span", "meta", place.label));
+    button.append(text);
+    button.addEventListener("click", () => (which === "from" ? setTripFrom : setTripTo)({ lat: place.lat, lon: place.lon, name: place.name }));
+    return button;
+  }));
+  results.querySelector(".search-places")?.before(group);
 }
 
 function useMyLocation() {
@@ -954,6 +969,12 @@ $("panel-toggle").addEventListener("click", () => setPanel($("map-panel").classL
 initSheet();
 $("trip-from").addEventListener("input", () => renderTripSearch("from"));
 $("trip-to").addEventListener("input", () => renderTripSearch("to"));
+for (const which of ["from", "to"]) {
+  $(`trip-${which}`).addEventListener("keydown", (event) => {
+    const query = event.target.value.trim();
+    if (event.key === "Enter" && query.length >= GEOCODE_MIN_CHARS) { event.preventDefault(); searchPlaces(which, query, true); }
+  });
+}
 $("trip-here").addEventListener("click", useMyLocation);
 $("trip-swap").addEventListener("click", () => {
   const [from, to] = [tripFrom, tripTo];

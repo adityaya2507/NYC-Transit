@@ -962,3 +962,5 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
 }
 .skeleton-card { height: 118px; border: 1px solid var(--rule); }
 @keyframes shimmer { to { transform: translateX(100%); } }
+.search-places { justify-self: start; font-size: .88rem; margin: 4px; }
+.place-group { display: grid; gap: 6px; }

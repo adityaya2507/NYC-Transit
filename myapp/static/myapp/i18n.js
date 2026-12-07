@@ -313,6 +313,8 @@ export const STRINGS = {
     "map.style.lines": "Lines only",
     "map.fullscreen": "Full screen",
     "net.offline": "You're offline. Showing the last saved info, not live times.",
+    "trip.searchPlaces": "Search places for “{query}”",
+    "trip.noPlaces": "No places found in NYC.",
   },
 
   es: {
@@ -615,6 +617,8 @@ export const STRINGS = {
     "map.style.lines": "Solo líneas",
     "map.fullscreen": "Pantalla completa",
     "net.offline": "Sin conexión. Se muestra la última información guardada, no horarios en vivo.",
+    "trip.searchPlaces": "Buscar lugares: “{query}”",
+    "trip.noPlaces": "No se encontraron lugares en NYC.",
   },
 
   zh: {
@@ -917,6 +921,8 @@ export const STRINGS = {
     "map.style.lines": "仅线路",
     "map.fullscreen": "全屏",
     "net.offline": "你已离线。显示的是最近保存的信息，不是实时数据。",
+    "trip.searchPlaces": "搜索地点：“{query}”",
+    "trip.noPlaces": "在纽约市没有找到地点。",
   },
   bn: {
     "page.lines": "লাইনের অবস্থা",
@@ -1209,6 +1215,8 @@ export const STRINGS = {
     "map.style.lines": "শুধু লাইন",
     "map.fullscreen": "পুরো স্ক্রিন",
     "net.offline": "আপনি অফলাইনে। সর্বশেষ সেভ করা তথ্য দেখাচ্ছে, লাইভ সময় নয়।",
+    "trip.searchPlaces": "“{query}” জায়গা খুঁজুন",
+    "trip.noPlaces": "NYC-তে কোনো জায়গা পাওয়া যায়নি।",
   },
   ht: {
     "page.lines": "Eta liy yo",
@@ -1501,6 +1509,8 @@ export const STRINGS = {
     "map.style.lines": "Sèlman liy yo",
     "map.fullscreen": "Tout ekran",
     "net.offline": "Ou pa konekte. N ap montre dènye enfòmasyon ki sove, pa lè an dirèk.",
+    "trip.searchPlaces": "Chèche kote pou “{query}”",
+    "trip.noPlaces": "Pa jwenn okenn kote nan NYC.",
   },
   ru: {
     "page.lines": "Состояние линий",
@@ -1793,6 +1803,8 @@ export const STRINGS = {
     "map.style.lines": "Только линии",
     "map.fullscreen": "Во весь экран",
     "net.offline": "Нет подключения. Показаны последние сохранённые данные, а не живое время.",
+    "trip.searchPlaces": "Искать места: «{query}»",
+    "trip.noPlaces": "В Нью-Йорке ничего не найдено.",
   },
 };
 
