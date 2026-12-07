@@ -178,15 +178,95 @@ def build(gtfs_dir):
     }
 
 
+# ---------- Long Island Rail Road ----------
+
+LIRR_PREFIX = "LIRR-"  # route ids "LIRR-9" (Port Washington Branch), so they never clash with subway lines
+LIRR_STATION_PREFIX = "L"  # station ids "L237" (Penn Station), so they never clash with subway stations
+LIRR_SKIP_ROUTES = {"11"}  # Belmont Park: event trains only
+LIRR_MIDDAY_WINDOW_SECONDS = 4 * 3600  # trips within 4 h of midday describe normal service
+
+
+def _clean(row):
+    return {k.strip().strip('"'): (v or "").strip().strip('"') for k, v in row.items()}
+
+
+def build_lirr(gtfs_dir):
+    """{"stations": {id: {...}}, "lines": {route: [pattern]}, "names": {route: {...}}} from the LIRR feed."""
+    rows = lambda name: [_clean(r) for r in _read(gtfs_dir, name)]
+    stops = {r["stop_id"]: r for r in rows("stops.txt")}
+    routes = {r["route_id"]: r for r in rows("routes.txt") if r["route_id"] not in LIRR_SKIP_ROUTES}
+    times = {}
+    for row in rows("stop_times.txt"):
+        times.setdefault(row["trip_id"], []).append(row)
+    shapes = {}
+    for row in rows("shapes.txt"):
+        shapes.setdefault(row["shape_id"], []).append(
+            (int(row["shape_pt_sequence"]), float(row["shape_pt_lat"]), float(row["shape_pt_lon"]))
+        )
+    station_id = lambda stop_id: LIRR_STATION_PREFIX + stop_id
+    best = {}  # (route, first, last) -> (score, pattern)
+    for trip in rows("trips.txt"):
+        if trip["route_id"] not in routes:
+            continue
+        stop_rows = sorted(times.get(trip["trip_id"], []), key=lambda r: int(r["stop_sequence"]))
+        if len(stop_rows) < 2:
+            continue
+        start = _seconds(stop_rows[0]["departure_time"])
+        ids = [station_id(r["stop_id"]) for r in stop_rows]
+        mins = [round((_seconds(r["arrival_time"]) - start) / 60, 1) for r in stop_rows]
+        shape = [(lat, lon) for _, lat, lon in sorted(shapes.get(trip["shape_id"], []))]
+        if trip["direction_id"] == "1":  # store everything outbound (away from the city)
+            ids.reverse()
+            mins = [round(mins[-1] - m, 1) for m in reversed(mins)]
+            shape.reverse()
+        # Prefer midday trips, and among those the one making the most stops (the local).
+        score = (abs(start - MIDDAY_SECONDS) <= LIRR_MIDDAY_WINDOW_SECONDS, len(ids), -abs(start - MIDDAY_SECONDS))
+        key = (trip["route_id"], ids[0], ids[-1])
+        if key not in best or score > best[key][0]:
+            best[key] = (score, {"stops": ids, "mins": mins, "shape": shape})
+
+    stations = {}
+    for stop_id, stop in stops.items():
+        stations[station_id(stop_id)] = {
+            "id": station_id(stop_id), "name": stop["stop_name"], "lines": [],
+            "lat": round(float(stop["stop_lat"]), COORD_DECIMALS), "lon": round(float(stop["stop_lon"]), COORD_DECIMALS),
+            "gtfs_stop_ids": [stop_id], "accessible": stop.get("wheelchair_boarding") == "1",
+        }
+    lines = {}
+    for (route_id, _, _), (_, pattern) in sorted(best.items()):
+        route = LIRR_PREFIX + route_id
+        kept = lines.setdefault(route, [])
+        if any(_contains(other["stops"], pattern["stops"]) for other in kept):
+            continue
+        point = [(stations[sid]["lat"], stations[sid]["lon"]) for sid in pattern["stops"]]
+        raw = pattern["shape"] or point
+        shape, at = simplify(raw, always=stop_indexes(raw, point))
+        shape = [[round(lat, COORD_DECIMALS), round(lon, COORD_DECIMALS)] for lat, lon in shape]
+        kept.append({"stops": pattern["stops"], "mins": pattern["mins"], "shape": shape, "at": at})
+        for sid in pattern["stops"]:
+            if route not in stations[sid]["lines"]:
+                stations[sid]["lines"].append(route)
+    # Longer patterns first; drop any that turned out to be part of a longer one.
+    for route, patterns in lines.items():
+        patterns.sort(key=lambda p: -len(p["stops"]))
+        lines[route] = [p for i, p in enumerate(patterns) if not any(_contains(o["stops"], p["stops"]) for o in patterns[:i])]
+    names = {LIRR_PREFIX + rid: {"name": r["route_long_name"], "color": "#" + r["route_color"]} for rid, r in routes.items()}
+    used = {sid: s for sid, s in stations.items() if s["lines"]}
+    return {"stations": used, "lines": lines, "names": names}
+
+
 class Command(BaseCommand):
     help = __doc__
 
     def add_arguments(self, parser):
-        parser.add_argument("--gtfs-dir", required=True, help="Folder with the unzipped GTFS .txt files")
+        parser.add_argument("--gtfs-dir", required=True, help="Folder with the unzipped subway GTFS .txt files")
+        parser.add_argument("--lirr-dir", help="Folder with the unzipped LIRR GTFS (gtfslirr.zip)")
 
     def handle(self, *args, **options):
         try:
             data = build(options["gtfs_dir"])
+            if options["lirr_dir"]:
+                data["lirr"] = build_lirr(options["lirr_dir"])
         except (OSError, KeyError, ValueError) as exc:
             raise CommandError(str(exc)) from exc
         TRANSIT_PATH.write_text(json.dumps(data, separators=(",", ":")) + "\n")
