@@ -1,0 +1,281 @@
+// Journey mode: one trip option, followed step by step while you travel.
+// It knows where you should be from the trip's times (timetable/live) and, only if you
+// turn it on, from your location (kept on this device, used only while the journey is open).
+// Every minute it checks the lines you still have to ride; if one gets a problem it offers
+// to find another way from where you are.
+
+import { bullet, el, icon, routeText } from "./components.js";
+import { distanceKm, severity } from "./geo.js";
+import { t, tn } from "./i18n.js";
+import { getJSON } from "./shell.js";
+import { clockText, departuresFor, getArrivals, isTimed, minutesUntil } from "./trip.js";
+
+const STORE_KEY = "nyc-transit-journey";
+const STATUS_POLL_MS = 60 * 1000;
+const ARRIVALS_POLL_MS = 30 * 1000;
+const TICK_MS = 15 * 1000;
+const ARRIVED_KM = 0.06; // this close to the place you're walking to counts as there
+const MAX_AGE_MS = 4 * 60 * 60 * 1000; // a stored journey older than this is forgotten
+
+/** The journey as a list of stages, each with when it should end (epoch s, or null if unknown). */
+export function stagesOf(option) {
+  const stages = [];
+  option.legs.forEach((leg, i) => {
+    const nextRide = option.legs.slice(i + 1).find((l) => l.kind === "ride");
+    if (leg.kind === "walk") stages.push({ kind: "walk", leg, target: leg.to, ends: nextRide?.depart ?? (leg.final ? option.arrive_at : null) });
+    else if (leg.kind === "transfer") stages.push({ kind: "change", leg, target: leg.at, ends: nextRide?.depart ?? null });
+    else {
+      // Before a ride there's a wait on the platform, unless a walk or change already covers it.
+      const before = stages[stages.length - 1];
+      if (!before || before.kind === "ride") stages.push({ kind: "wait", leg, target: leg.from, ends: leg.depart ?? null });
+      stages.push({ kind: "ride", leg, target: leg.to, ends: leg.arrive ?? null });
+    }
+  });
+  stages.push({ kind: "arrived", leg: option.legs[option.legs.length - 1], ends: null });
+  return stages;
+}
+
+/** Which stage you should be at, at `nowSeconds` (by the trip's times). */
+export function stageAt(stages, nowSeconds) {
+  const i = stages.findIndex((s) => s.ends === null || s.ends === undefined || s.ends > nowSeconds);
+  return i === -1 ? stages.length - 1 : i;
+}
+
+/** During a ride: the next stop and how many are left, by the stop times. */
+export function rideProgress(leg, nowSeconds) {
+  const stops = leg.stops || [];
+  const timed = stops.every((s) => Number.isFinite(s.time));
+  const index = timed ? stops.findIndex((s) => s.time > nowSeconds) : 1;
+  const next = index === -1 ? stops.length - 1 : Math.max(1, index);
+  return { next: stops[next], left: stops.length - 1 - next + 1 };
+}
+
+export function saveJourney(state) {
+  try { sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, savedAt: Date.now() })); } catch (_) {}
+}
+
+export function loadJourney() {
+  try {
+    const state = JSON.parse(sessionStorage.getItem(STORE_KEY));
+    if (!state || Date.now() - state.savedAt > MAX_AGE_MS) return null;
+    if (state.option.arrive_at && state.option.arrive_at * 1000 < Date.now() - 30 * 60 * 1000) return null;
+    return state;
+  } catch (_) { return null; }
+}
+
+export function clearJourney() {
+  try { sessionStorage.removeItem(STORE_KEY); } catch (_) {}
+}
+
+/**
+ * Show the journey in `container`. Returns {stop}.
+ * opts: {option, to, statuses, onEnd(), onReroute(fromPlace, avoidRoute), onStage(stage), onLocation(point)}
+ */
+export function runJourney(container, opts) {
+  const { option } = opts;
+  const stages = stagesOf(option);
+  const timed = isTimed(option);
+  let index = timed ? stageAt(stages, Date.now() / 1000) : 0;
+  let manual = false;
+  let statuses = opts.statuses || {};
+  let departures = null; // minutes until trains for the next ride
+  let watchId = null;
+  let here = null;
+  const timers = [];
+
+  const nextRideFrom = (i) => stages.slice(i).find((s) => s.kind === "ride");
+
+  function problem() {
+    const rides = stages.slice(index).filter((s) => s.kind === "ride");
+    for (const s of rides) {
+      for (const route of [s.leg.route, ...(s.leg.also || [])].slice(0, 1)) {
+        const status = statuses[route]?.status;
+        if (severity(status) === "bad") return { route, status, stage: s };
+      }
+    }
+    return null;
+  }
+
+  function stageTitle(stage) {
+    switch (stage.kind) {
+      case "walk": return t("journey.walkTo", { place: stage.target?.name || "" });
+      case "change": return t("journey.change", { place: stage.target?.name || "" });
+      case "wait": return t("journey.boardAt", { place: stage.leg.from?.name || "" });
+      case "ride": return t("journey.getOff", { place: stage.target?.name || "" });
+      default: return t("journey.arrived");
+    }
+  }
+
+  function render() {
+    const stage = stages[index];
+    const now = Date.now() / 1000;
+    const card = el("div", `journey-card ${stage.kind}`);
+    const top = el("div", "journey-top");
+    top.append(el("span", "meta", t("journey.step", { n: index + 1, total: stages.length })));
+    if (timed) top.append(el("span", "journey-eta", t("journey.eta", { time: clockText(new Date(option.arrive_at * 1000)) })));
+    card.append(top);
+    const title = el("h3", "journey-title");
+    if (stage.kind === "wait" || stage.kind === "ride") title.append(bullet(stage.leg.route), document.createTextNode(" "));
+    title.append(document.createTextNode(stageTitle(stage)));
+    card.append(title);
+
+    if (stage.kind === "walk" && here && Number.isFinite(stage.target?.lat)) {
+      const km = distanceKm(here, { lat: stage.target.lat, lon: stage.target.lon });
+      card.append(el("p", "journey-big", km < 1 ? `${Math.round(km * 1000 / 10) * 10} m` : `${km.toFixed(1)} km`));
+    }
+    const ride = stage.kind === "ride" ? stage.leg : (stage.kind !== "arrived" ? nextRideFrom(index)?.leg : null);
+    if (stage.kind === "ride") {
+      const { next, left } = rideProgress(stage.leg, now);
+      if (next) card.append(el("p", "journey-big", t("journey.nextStop", { place: next.name })));
+      card.append(el("p", "meta", tn("journey.stopsLeft", Math.max(1, left))));
+    } else if (ride) {
+      const live = (departures || []).find((m) => m >= 0);
+      const scheduled = Number.isFinite(ride.depart) ? minutesUntil(ride.depart) : null;
+      const minutes = timed ? scheduled : live;
+      if (minutes !== null && minutes !== undefined) {
+        const line = el("p", `journey-big ${ride.live ? "live" : ""}`);
+        line.append(icon("clock"), document.createTextNode(` ${minutes === 0 ? t("journey.trainNow") : t("journey.trainIn", { min: minutes })}`));
+        card.append(line);
+      }
+      card.append(el("p", "meta", `${t("trip.toward", { place: ride.toward.join(" / ") })}`));
+      if (stage.kind === "walk" && timed && Number.isFinite(option.leave_at) && option.leave_at > now) {
+        card.append(el("p", "meta", t("journey.leaveIn", { min: minutesUntil(option.leave_at) })));
+      }
+    } else if (stage.kind === "arrived" && option.exits?.length) {
+      card.append(el("p", "meta", t("exit.title", { place: stage.leg.to?.name || "", n: option.exits.length })));
+    }
+    if (stage.kind === "change") card.append(el("p", "meta", stage.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(index)?.leg.toward?.[0] || "" })));
+
+    const trouble = problem();
+    const parts = [card];
+    if (trouble) {
+      const banner = el("div", "journey-alert");
+      const text = el("p");
+      text.append(icon("triangle-alert"), document.createTextNode(` ${t("journey.disrupted", { line: trouble.route, status: trouble.status })}`));
+      const button = el("button", "btn primary small", t("journey.reroute"));
+      button.type = "button";
+      button.addEventListener("click", () => opts.onReroute(rerouteFrom(), trouble.route));
+      banner.append(text, button);
+      parts.push(banner);
+    }
+
+    const nav = el("div", "journey-nav");
+    const prev = el("button", "btn small", t("journey.prev"));
+    prev.type = "button";
+    prev.disabled = index === 0;
+    prev.addEventListener("click", () => { manual = true; go(index - 1); });
+    const next = el("button", "btn small primary", t("journey.next"));
+    next.type = "button";
+    next.disabled = index === stages.length - 1;
+    next.addEventListener("click", () => { manual = true; go(index + 1); });
+    nav.append(prev, next);
+    parts.push(nav);
+
+    const list = el("ol", "journey-steps");
+    stages.forEach((s, i) => {
+      const li = el("li", i < index ? "done" : i === index ? "current" : "");
+      if (s.kind === "wait" || s.kind === "ride") li.append(bullet(s.leg.route, "small"), document.createTextNode(" "));
+      li.append(document.createTextNode(stageTitle(s)));
+      if (Number.isFinite(s.ends) && s.kind !== "arrived") li.append(el("span", "meta", clockText(new Date(s.ends * 1000))));
+      li.addEventListener("click", () => { manual = true; go(i); });
+      list.append(li);
+    });
+    parts.push(list);
+
+    const location = el("div", "journey-location");
+    const toggle = el("button", "btn small", watchId === null ? t("journey.useLocation") : t("journey.locationOn"));
+    toggle.type = "button";
+    toggle.setAttribute("aria-pressed", String(watchId !== null));
+    toggle.prepend(icon("navigation"));
+    toggle.addEventListener("click", () => (watchId === null ? follow() : unfollow()));
+    location.append(toggle, el("p", "meta", t("journey.locationHelp")));
+    parts.push(location);
+
+    const end = el("button", "btn", t("journey.end"));
+    end.type = "button";
+    end.addEventListener("click", () => { stop(); opts.onEnd(); });
+    parts.push(end);
+    container.replaceChildren(...parts);
+  }
+
+  /** Where to plan from if the rest of the trip has to change: the next station you'll be at. */
+  function rerouteFrom() {
+    const stage = stages[index];
+    if (here) return { lat: here.lat, lon: here.lon, name: t("trip.myLocation"), here: true };
+    if (stage.kind === "ride") {
+      const { next } = rideProgress(stage.leg, Date.now() / 1000);
+      if (next) return { id: next.id, name: next.name };
+    }
+    const target = stage.target?.id ? stage.target : nextRideFrom(index)?.leg.from;
+    return target ? { id: target.id, name: target.name } : null;
+  }
+
+  function go(i) {
+    index = Math.max(0, Math.min(stages.length - 1, i));
+    saveJourney({ option, to: opts.to, from: opts.from, index });
+    departures = null;
+    loadDepartures();
+    opts.onStage?.(stages[index]);
+    render();
+  }
+
+  async function loadDepartures() {
+    const ride = stages[index].kind === "ride" ? null : nextRideFrom(index)?.leg;
+    if (!ride) return;
+    try {
+      departures = departuresFor(ride, await getArrivals(ride.from.id));
+      render();
+    } catch (_) { /* no live data */ }
+  }
+
+  async function loadStatuses() {
+    try {
+      statuses = (await getJSON("/api/status/")).routes || statuses;
+      render();
+    } catch (_) {}
+  }
+
+  function tick() {
+    if (timed && !manual) {
+      const auto = stageAt(stages, Date.now() / 1000);
+      if (auto > index) { go(auto); return; }
+    }
+    render();
+  }
+
+  function follow() {
+    if (!("geolocation" in navigator)) return;
+    watchId = navigator.geolocation.watchPosition((pos) => {
+      here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      opts.onLocation?.(here);
+      const stage = stages[index];
+      if (stage.kind === "walk" && Number.isFinite(stage.target?.lat) && distanceKm(here, { lat: stage.target.lat, lon: stage.target.lon }) < ARRIVED_KM) go(index + 1);
+      else render();
+    }, () => { unfollow(); }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+    render();
+  }
+
+  function unfollow() {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    here = null;
+    opts.onLocation?.(null);
+    render();
+  }
+
+  function stop() {
+    timers.forEach(clearInterval);
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    clearJourney();
+  }
+
+  timers.push(setInterval(tick, TICK_MS), setInterval(loadStatuses, STATUS_POLL_MS), setInterval(loadDepartures, ARRIVALS_POLL_MS));
+  saveJourney({ option, to: opts.to, from: opts.from, index });
+  loadDepartures();
+  opts.onStage?.(stages[index]);
+  render();
+  return { stop, stage: () => stages[index] };
+}
+
+export const journeyAlertText = (alert) => routeText(alert.header);

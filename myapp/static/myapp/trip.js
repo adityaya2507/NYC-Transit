@@ -33,7 +33,7 @@ export function planTrip({ from, to, lat, lon, prefer, stepFree, modes }) {
 }
 
 /** Plan between two places: {id, name} station, or {lat, lon, name} point (an address, or "my location"). */
-export function planBetween(start, end, { prefer, stepFree, modes, exclude } = {}) {
+export function planBetween(start, end, { prefer, stepFree, modes, exclude, when } = {}) {
   const params = new URLSearchParams();
   if (start.id) params.set("from", start.id);
   else { params.set("lat", start.lat); params.set("lon", start.lon); if (start.name) params.set("from_name", start.name); }
@@ -43,6 +43,8 @@ export function planBetween(start, end, { prefer, stepFree, modes, exclude } = {
   if (stepFree) params.set("step_free", "1");
   if (modes?.length) params.set("modes", modes.join(","));
   if (exclude?.length) params.set("exclude", exclude.join(","));
+  if (when?.time && when.mode === "depart") params.set("depart", Math.round(when.time.getTime() / 1000));
+  if (when?.time && when.mode === "arrive") params.set("arrive_by", Math.round(when.time.getTime() / 1000));
   return getJSON(`/api/trip/?${params}`);
 }
 
@@ -77,18 +79,26 @@ function minutesToFirstRide(option) {
 export function firstWait(option, departures) {
   const reach = minutesToFirstRide(option);
   const catchable = (departures || []).filter((m) => m >= reach);
-  return catchable.length ? catchable[0] - reach : 0;
+  return catchable.length ? Math.max(0, Math.round(catchable[0] - reach)) : 0;
 }
+
+/** True when the trip came from the timetable: every leg has real clock times. */
+export const isTimed = (option) => Number.isFinite(option?.leave_at);
+const fromEpoch = (seconds) => new Date(seconds * 1000);
+/** Minutes from now until `seconds` (epoch), never below zero. */
+export const minutesUntil = (seconds, now = Date.now()) => Math.max(0, Math.round((seconds * 1000 - now) / MS_PER_MIN));
 
 export const clockText = (date) => date.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 export function etaText(option, departures, now = new Date()) {
-  const minutes = option.minutes + firstWait(option, departures);
+  if (isTimed(option)) return clockText(fromEpoch(option.arrive_at));
+  const minutes = Math.round(option.minutes + firstWait(option, departures));
   return clockText(new Date(now.getTime() + minutes * MS_PER_MIN));
 }
 
 /** When you leave and arrive for "leave now", "depart at 9:00" or "arrive by 9:00". */
 export function tripTimes(option, departures, when = { mode: "now" }) {
+  if (isTimed(option)) return { leave: fromEpoch(option.leave_at), arrive: fromEpoch(option.arrive_at) };
   if (when.mode === "arrive" && when.time) {
     return { leave: new Date(when.time.getTime() - option.minutes * MS_PER_MIN), arrive: when.time };
   }
@@ -178,14 +188,39 @@ export function legChips(option, statuses) {
   return row;
 }
 
+/** "Leave now", "Leave in 4 min" or "Leave at 8:41". */
+export function leaveText(option, now = Date.now()) {
+  const minutes = minutesUntil(option.leave_at, now);
+  if (option.legs[0]?.kind === "ride") {
+    // Starting at a station: what matters is when the train comes.
+    if (minutes <= 30) return minutes === 0 ? t("journey.trainNow") : t("journey.trainIn", { min: minutes });
+    return t("trip.trainAt", { time: clockText(fromEpoch(option.leave_at)) });
+  }
+  if (option.leave_at * 1000 < now + 30 * 1000) return t("trip.leaveNowShort");
+  return minutes <= 30 ? t("trip.leaveIn", { min: minutes }) : t("trip.leaveAt", { time: clockText(fromEpoch(option.leave_at)) });
+}
+
+/** A small "Live" or "Scheduled" tag: where the first train's time comes from. */
+export function sourceTag(option) {
+  const ride = firstRide(option);
+  const live = Boolean(ride?.live);
+  const tag = el("p", `source-tag ${live ? "live" : "scheduled"}`);
+  tag.append(el("span", "source-dot"), document.createTextNode(live
+    ? t("trip.liveTrain", { time: clockText(fromEpoch(ride.depart)) })
+    : t("trip.scheduledTrain", { time: clockText(fromEpoch(ride?.depart ?? option.leave_at)) })));
+  tag.title = t(live ? "trip.liveHelp" : "trip.scheduledHelp");
+  return tag;
+}
+
 /** One way to get there, as a tappable card. */
 export function optionCard(option, { statuses, alerts, departures, fare, onOpen, best, when = { mode: "now" } }) {
   const labels = option.labels || [];
   const card = el("button", `trip-option${labels.includes("fastest") || best ? " best" : ""}`);
   card.type = "button";
   const top = el("div", "trip-option-top");
-  const live = when.mode === "now";
-  top.append(el("strong", "trip-minutes", t("trip.min", { min: option.minutes + (live ? firstWait(option, departures) : 0) })));
+  const timed = isTimed(option);
+  const live = when.mode === "now" && !timed;
+  top.append(el("strong", "trip-minutes", t("trip.min", { min: Math.round(option.minutes + (live ? firstWait(option, departures) : 0)) })));
   const tags = el("span", "trip-tags");
   labels.forEach((label) => tags.append(el("span", `trip-tag ${label}`, t(`trip.label.${label}`))));
   if (!labels.length && best) tags.append(el("span", "trip-tag fastest", t("trip.fastest")));
@@ -195,10 +230,12 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   const facts = [];
   const leaving = live ? departText(departures, minutesToFirstRide(option)) : "";
   if (leaving) facts.push(leaving);
-  if (when.mode === "arrive") facts.push(t("trip.leaveBy", { time: clockText(times.leave) }));
+  if (timed) facts.push(leaveText(option));
+  else if (when.mode === "arrive") facts.push(t("trip.leaveBy", { time: clockText(times.leave) }));
   facts.push(t("trip.eta", { time: clockText(times.arrive) }));
   facts.push(option.lirr ? t("trip.plusLirr", { fare: fareText(fare) }) : fareText(fare));
   card.append(el("p", "meta", facts.join(" · ")));
+  if (timed) card.append(sourceTag(option));
   const more = [];
   if (option.transfers) more.push(tn("trip.transfers", option.transfers));
   if (option.stops) more.push(tn("trip.stops", option.stops));
@@ -238,7 +275,8 @@ function stopsTimeline(leg, nextRide, statuses) {
     const link = el("a", null, stop.name);
     link.href = `/station/${encodeURIComponent(stop.id)}/`;
     li.append(link);
-    if (stop.min) li.append(el("span", "meta", t("trip.min", { min: Math.round(stop.min) })));
+    if (Number.isFinite(stop.time)) li.append(el("span", "meta", clockText(fromEpoch(stop.time))));
+    else if (stop.min) li.append(el("span", "meta", t("trip.min", { min: Math.round(stop.min) })));
     return li;
   };
   list.style.setProperty("--line", getComputedStyle(document.documentElement).getPropertyValue("--ink"));
@@ -286,7 +324,8 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const how = leg.how === "same_platform"
         ? t("trip.howSame")
         : t("trip.howOther", { place: next?.toward?.[0] || "" });
-      body.append(el("p", "trip-how", how), el("p", "meta", t("trip.aboutMin", { min: Math.round(leg.minutes) })));
+      body.append(el("p", "trip-how", how), el("p", "meta", isTimed(option)
+        ? t("trip.waitMin", { min: Math.round(leg.minutes) }) : t("trip.aboutMin", { min: Math.round(leg.minutes) })));
       elapsed += leg.minutes;
     } else if (leg.kind === "walk") {
       mark.append(icon("footprints"));
@@ -318,7 +357,12 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
         : subwayRidesBefore ? t("trip.freeTransfer") : t("trip.fare", { fare: fareText(fare) })));
       const box = advisoryBox(rideRoutes(leg), alerts);
       if (box) body.append(box);
-      const leaving = when.mode === "now" ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
+      const leaving = when.mode === "now" && !isTimed(option) ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
+      if (isTimed(option) && Number.isFinite(leg.depart)) {
+        const at = el("p", `trip-live ${leg.live ? "live" : "scheduled"}`);
+        at.append(icon("clock"), document.createTextNode(t(leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
+        body.append(at);
+      }
       if (leaving) {
         const live = el("p", "trip-live");
         live.append(icon("clock"), document.createTextNode(rides ? t("trip.nextThere", { text: leaving }) : leaving));
@@ -344,6 +388,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
   const lastLeg = option.legs[option.legs.length - 1];
   body.append(el("h3", "trip-step-title", t("trip.arrive", { place: lastLeg.to?.name || "" })));
   body.append(el("p", "meta", t("trip.eta", { time: clockText(tripTimes(option, firstLeaving, when).arrive) })));
+  if (isTimed(option)) body.append(el("p", "meta source-note", t(option.live ? "trip.basisLive" : "trip.basisScheduled")));
   if (option.exits?.length) body.append(exitList(option.exits, lastLeg.to?.name || ""));
   arrive.append(mark, body);
   steps.append(arrive);

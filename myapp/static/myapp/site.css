@@ -964,3 +964,91 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
 @keyframes shimmer { to { transform: translateX(100%); } }
 .search-places { justify-self: start; font-size: .88rem; margin: 4px; }
 .place-group { display: grid; gap: 6px; }
+
+/* ---------- Phase 2: live trains, station panel, journey mode ---------- */
+
+/* Trains on the map: a line-colored bullet that glides between stops (estimated). */
+.station-panel[hidden], .journey[hidden] { display: none; }
+/* A train is a rounded square (stations and line labels are round), so they never look alike. */
+.train-marker span {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  border-radius: 6px; background: var(--c); color: var(--fg);
+  font: 800 11px/1 var(--font); box-shadow: 0 0 0 2px var(--sign), 0 3px 8px rgb(0 0 0 / 0.4);
+}
+.train-marker.dot span { border-radius: 3px; box-shadow: 0 0 0 1.5px var(--sign); }
+.train-marker.stopped span { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+.train-marker.dot.stopped span { box-shadow: 0 0 0 1.5px var(--surface); }
+.train-marker.stale span { background: var(--surface); color: var(--c); box-shadow: 0 0 0 2px var(--c); opacity: 0.7; }
+.leaflet-marker-icon.train-marker { transition: transform 1s linear; }
+.trains-still .leaflet-marker-icon.train-marker, .leaflet-zoom-anim .train-marker { transition: none; }
+@media (prefers-reduced-motion: reduce) { .leaflet-marker-icon.train-marker { transition: none; } }
+.train-popup h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; font-size: 1rem; }
+.train-popup h4 { margin: 10px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.train-next { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.train-next li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.train-next .text-btn { padding: 0; text-align: left; font-weight: 600; }
+.estimate-note { display: flex; gap: 6px; align-items: flex-start; margin-top: 10px; font-size: 0.78rem; }
+.estimate-note .icon { flex: none; margin-top: 2px; }
+.trains-status { margin: -4px 0 4px 28px; font-size: 0.8rem; }
+
+/* Where a trip's time comes from. */
+.source-tag { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+.source-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule-strong); }
+.source-tag.live { color: var(--good); }
+.source-tag.live .source-dot { background: var(--good); box-shadow: 0 0 0 0 rgb(27 122 67 / 0.5); animation: live-pulse 2s infinite; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgb(27 122 67 / 0.45); } 70% { box-shadow: 0 0 0 7px rgb(27 122 67 / 0); } 100% { box-shadow: 0 0 0 0 rgb(27 122 67 / 0); } }
+@media (prefers-reduced-motion: reduce) { .source-tag.live .source-dot { animation: none; } }
+.trip-live.live { color: var(--good); font-weight: 600; }
+.trip-live.scheduled { color: var(--muted); }
+.trip-basis { margin-top: 10px; font-size: 0.78rem; }
+
+/* Station panel */
+.station-panel { display: grid; gap: 14px; }
+.station-head { display: grid; gap: 8px; }
+.station-title { margin: 0; font-size: 1.5rem; letter-spacing: -0.01em; line-height: 1.15; }
+.station-head > .meta { margin: -6px 0 0; }
+.station-line-status { display: flex; flex-wrap: wrap; gap: 6px; }
+.line-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--surface-2); font-size: 0.82rem; font-weight: 600; }
+.line-status.bad { background: var(--bad-bg); color: var(--bad); }
+.line-status.planned { background: var(--planned-bg); color: var(--planned); }
+.station-section { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.station-section h3 { margin: 0; font-size: 0.95rem; }
+.station-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.departures { display: grid; gap: 12px; }
+.departure-dir h4 { margin: 0 0 6px; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.departure-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.departure-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.departure-list .arrivals-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.countdown { font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right; }
+.countdown.soon { color: var(--good); }
+.outage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
+.outage-list li { display: flex; gap: 6px; align-items: flex-start; }
+.station-alert summary { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; cursor: pointer; font-size: 0.88rem; line-height: 1.4; }
+.station-alert p { margin: 6px 0 0; font-size: 0.85rem; }
+
+/* Journey mode */
+.journey-start { width: 100%; justify-content: center; margin: 4px 0 12px; }
+.journey { display: grid; gap: 12px; }
+.journey-card { display: grid; gap: 6px; padding: 16px; border-radius: var(--radius); background: var(--sign); color: #fff; }
+.journey-card .meta { color: rgb(255 255 255 / 0.72); }
+.journey-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.journey-eta { font-weight: 700; font-variant-numeric: tabular-nums; }
+.journey-title { display: flex; align-items: center; gap: 8px; margin: 2px 0; font-size: 1.35rem; line-height: 1.2; }
+.journey-big { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1.1rem; font-weight: 700; }
+.journey-big.live { color: #7ee0a6; }
+.journey-alert { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--bad-bg); color: var(--bad); }
+.journey-alert p { display: flex; gap: 6px; margin: 0; font-weight: 600; }
+.journey-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.journey-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: step; }
+.journey-steps li { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.9rem; }
+.journey-steps li .meta { margin-left: auto; font-variant-numeric: tabular-nums; }
+.journey-steps li.done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--rule-strong); }
+.journey-steps li.current { background: var(--accent-soft); font-weight: 700; }
+.journey-steps li:hover { background: var(--surface-2); }
+.journey-location { display: grid; gap: 4px; }
+.journey-location .btn { justify-self: start; }
+.journey-location .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+@media (prefers-color-scheme: dark) {
+  .journey-card { background: #1d2026; }
+}
