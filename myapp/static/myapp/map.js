@@ -364,6 +364,16 @@ function drawTrip() {
   tripLayer.clearLayers();
   if (!tripOption) return;
   for (const leg of tripOption.legs) {
+    if (leg.kind === "walk" && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
+      // Dotted line from you to the station, plus a dot where you are.
+      const walk = [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
+      L.polyline(walk, { color: cssVar("--ink"), weight: 4, opacity: 0.8, dashArray: "2 9", lineCap: "round", interactive: false }).addTo(tripLayer);
+      L.marker(walk[0], {
+        icon: L.divIcon({ className: "", html: '<div class="you-are-here"></div>', iconSize: [18, 18] }),
+        title: t("map.youAreHere"),
+        keyboard: false,
+      }).addTo(tripLayer);
+    }
     if (leg.kind !== "ride" || !leg.shape.length) continue;
     L.polyline(leg.shape, { color: cssVar("--surface"), weight: TRIP_WEIGHT + 4, opacity: 1, interactive: false, lineCap: "round" }).addTo(tripLayer);
     L.polyline(leg.shape, { color: LINE_COLORS[leg.route] || "#808183", weight: TRIP_WEIGHT, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
@@ -477,7 +487,7 @@ async function openTripDetail(option) {
   $("trip-detail-title").textContent = t("trip.to", { place: tripTo.name });
   renderTripDetail();
   redraw();
-  const points = option.legs.flatMap((l) => l.shape || []);
+  const points = option.legs.flatMap((l) => (l.shape || []).concat(Number.isFinite(l.from?.lat) ? [[l.from.lat, l.from.lon]] : []));
   if (points.length) map.flyToBounds(points, { ...panelPadding(), maxZoom: 15, duration: reducedMotion() ? 0 : 0.8 });
   tripDepartures = await loadDepartures(option);
   if (tripOption === option) renderTripDetail();

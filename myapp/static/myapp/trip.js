@@ -13,6 +13,7 @@ const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
 const ARRIVALS_SHOWN = 4; // per direction on a station page
 const MS_PER_MIN = 60 * 1000;
+const WALK_DIRECTIONS_URL = "https://www.google.com/maps/dir/?api=1&travelmode=walking";
 
 export const NORTH = "N";
 
@@ -234,6 +235,15 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare })
       mark.append(icon("footprints"));
       body.append(el("h3", "trip-step-title", t("trip.walkTo", { place: leg.to.name })));
       body.append(el("p", "meta", leg.transfer ? t("trip.walkTransfer", { min: Math.round(leg.minutes) }) : t("map.walk", { min: Math.round(leg.minutes) })));
+      if (Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
+        // From where you are to the station: hand the street-by-street part to a maps app.
+        const link = el("a", "btn small");
+        link.href = `${WALK_DIRECTIONS_URL}&origin=${leg.from.lat},${leg.from.lon}&destination=${leg.to.lat},${leg.to.lon}`;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.append(icon("footprints"), document.createTextNode(t("trip.walkDirections")));
+        body.append(link);
+      }
       elapsed += leg.minutes;
     } else {
       const next = option.legs.slice(i + 1).find((l) => l.kind === "ride");
