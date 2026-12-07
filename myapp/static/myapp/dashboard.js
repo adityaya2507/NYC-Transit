@@ -632,7 +632,7 @@ document.getElementById("summary")?.after(readAloudButton(() => `${spokenText(do
 els.refresh.addEventListener("click", loadEverything);
 els.notify.addEventListener("click", onNotifyClick);
 els.signInBtn.addEventListener("click", () => signIn().catch((err) => toast(err.message)));
-els.signOutBtn.addEventListener("click", () => signOut());
+els.signOutBtn?.addEventListener("click", () => signOut());
 onFavoritesChange(renderAll);
 $("lang")?.addEventListener("change", (event) => { setLang(event.target.value); applyLanguage(); });
 if (getLang() !== "en") applyLanguage();

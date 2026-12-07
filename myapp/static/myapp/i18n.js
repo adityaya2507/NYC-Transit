@@ -80,7 +80,7 @@ export const STRINGS = {
     "seeMore": "See more ({n})",
     "seeLess": "See less",
 
-    "access.title": "Display and accessibility",
+    "access.title": "Accessibility and display",
     "access.published": "Published station accessibility",
     "access.lineReports": "Equipment reports across this line.",
     "access.current": "Current equipment outages",
