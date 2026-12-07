@@ -2,7 +2,7 @@
 // alerts for its lines, and the closest other stations with walking times.
 
 import { signIn } from "./auth.js";
-import { accessibilityText, alertPreview, bullet, el, equipmentReport, icon, longName, routeText, saveControl, statusWord } from "./components.js";
+import { LINE_COLORS, accessibilityText, alertPreview, bullet, el, equipmentReport, icon, longName, routeText, saveControl, statusWord } from "./components.js";
 import { isStationSaved, loadFavorites, onFavoritesChange, stationPending, toggleStation } from "./favorites.js";
 import { nearest, severity, walkMinutes } from "./geo.js";
 import { getLang, locale, t } from "./i18n.js";
@@ -34,6 +34,8 @@ let authOn = false;
 let user = null;
 let saveAfterSignIn = false;
 let arrivals = null;
+const lineStops = new Map(); // route -> /api/line/ data
+const openStops = new Set(); // lines whose stop list is open
 let arrivalsFailed = false;
 
 // ---------- sign + actions ----------
@@ -183,6 +185,51 @@ function drawMiniMap(neighbours) {
 
 // ---------- loading ----------
 
+// Every stop each line makes, with this station marked, as a dropdown per line.
+function renderTrainStops() {
+  $("train-stops").replaceChildren(...station.lines.map((route) => {
+    const data = lineStops.get(route);
+    const box = el("details", "train-stops");
+    box.open = openStops.has(route);
+    box.addEventListener("toggle", () => {
+      if (box.open) openStops.add(route); else openStops.delete(route);
+      if (box.open) box.querySelector(".here")?.scrollIntoView({ block: "nearest" });
+    });
+    const summary = el("summary");
+    summary.append(bullet(route), el("strong", null, longName(route)));
+    if (data) summary.append(el("span", "meta", t("line.between", { a: data.south, b: data.north })));
+    box.append(summary);
+    if (!data) { box.append(el("p", "meta", t("map.loading"))); return box; }
+    const list = (stops) => {
+      const ol = el("ol", "line-stop-list");
+      ol.style.setProperty("--line", LINE_COLORS[route] || "#808183");
+      [...stops].reverse().forEach((stop) => {
+        const li = el("li", stop.id === station.id ? "here" : "");
+        const item = el(stop.id === station.id ? "span" : "a", "line-stop");
+        if (stop.id !== station.id) item.href = `/station/${encodeURIComponent(stop.id)}/`;
+        item.append(el("span", "line-stop-name", stop.name));
+        if (stop.id === station.id) item.append(el("span", "here-tag", t("map.youAreHere")));
+        const others = el("span", "station-lines");
+        stop.lines.filter((r) => r !== route).forEach((r) => others.append(bullet(r, "small")));
+        item.append(others);
+        li.append(item);
+        ol.append(li);
+      });
+      return ol;
+    };
+    box.append(list(data.stops));
+    data.branches.forEach((b) => box.append(el("h3", "branch-title", t("line.branch", { place: b.toward })), list(b.stops)));
+    return box;
+  }));
+}
+
+async function loadTrainStops() {
+  await Promise.all(station.lines.map(async (route) => {
+    try { lineStops.set(route, await getJSON(`/api/line/${encodeURIComponent(route)}/`)); } catch (_) { /* leave it loading */ }
+  }));
+  renderTrainStops();
+}
+
 function renderArrivals() {
   if (!arrivals && !arrivalsFailed) return;
   $("arrivals").replaceChildren(
@@ -206,6 +253,7 @@ async function loadArrivals() {
 
 function renderAll() {
   renderSign();
+  renderTrainStops();
   renderArrivals();
   renderActions();
   renderLines();
@@ -252,4 +300,5 @@ load();
 setInterval(load, REFRESH_MS);
 loadArrivals();
 setInterval(loadArrivals, ARRIVALS_REFRESH_MS);
+loadTrainStops();
 getJSON("/api/map/").then((data) => { allStations = data.stations; renderNearby(); }).catch(() => {});

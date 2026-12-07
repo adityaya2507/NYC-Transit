@@ -259,6 +259,7 @@ export const STRINGS = {
     "a11y.stepFreeHint": "Need elevators? Turn on \"Step-free stations only\" in Directions on the Map.",
     "trip.stepFree": "Step-free stations only (elevators, no stairs)",
     "trip.notStepFree": "Heads up: this station isn't listed as step-free.",
+    "stationPage.trainStops": "Where the trains stop",
   },
 
   es: {
@@ -507,6 +508,7 @@ export const STRINGS = {
     "a11y.stepFreeHint": "¿Necesitas ascensores? Activa \"Solo estaciones sin escalones\" en Cómo llegar, en el Mapa.",
     "trip.stepFree": "Solo estaciones sin escalones (ascensores)",
     "trip.notStepFree": "Ojo: esta estación no figura como accesible sin escalones.",
+    "stationPage.trainStops": "Dónde paran los trenes",
   },
 
   zh: {
@@ -755,6 +757,7 @@ export const STRINGS = {
     "a11y.stepFreeHint": "需要电梯？在地图的路线规划中打开“仅无台阶车站”。",
     "trip.stepFree": "仅无台阶车站（有电梯）",
     "trip.notStepFree": "注意：此站未列为无台阶车站。",
+    "stationPage.trainStops": "列车停靠站",
   },
   bn: {
     "page.lines": "লাইনের অবস্থা",
@@ -993,6 +996,7 @@ export const STRINGS = {
     "a11y.stepFreeHint": "লিফট লাগবে? মানচিত্রের দিকনির্দেশে \"শুধু সিঁড়ি-ছাড়া স্টেশন\" চালু করুন।",
     "trip.stepFree": "শুধু সিঁড়ি-ছাড়া স্টেশন (লিফট আছে)",
     "trip.notStepFree": "খেয়াল করুন: এই স্টেশন সিঁড়ি-ছাড়া হিসেবে তালিকাভুক্ত নয়।",
+    "stationPage.trainStops": "ট্রেন কোথায় থামে",
   },
   ht: {
     "page.lines": "Eta liy yo",
@@ -1231,6 +1235,7 @@ export const STRINGS = {
     "a11y.stepFreeHint": "Ou bezwen asansè? Aktive \"Sèlman estasyon san eskalye\" nan Direksyon sou Kat la.",
     "trip.stepFree": "Sèlman estasyon san eskalye (asansè)",
     "trip.notStepFree": "Atansyon: estasyon sa a pa nan lis estasyon san eskalye yo.",
+    "stationPage.trainStops": "Ki kote tren yo kanpe",
   },
   ru: {
     "page.lines": "Состояние линий",
@@ -1469,6 +1474,7 @@ export const STRINGS = {
     "a11y.stepFreeHint": "Нужны лифты? Включите «Только станции без ступенек» в маршрутах на Карте.",
     "trip.stepFree": "Только станции без ступенек (с лифтами)",
     "trip.notStepFree": "Внимание: эта станция не отмечена как доступная без ступенек.",
+    "stationPage.trainStops": "Где останавливаются поезда",
   },
 };
 

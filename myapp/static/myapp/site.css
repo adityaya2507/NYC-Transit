@@ -856,3 +856,14 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
 .trip-detail-body > .read-aloud, #trip-detail-body > .read-aloud { margin-bottom: 8px; }
 #arrivals .read-aloud { margin-top: 12px; }
 .read-aloud { justify-self: start; align-self: start; width: auto; }
+
+/* station page: where each train stops */
+.train-stops { border-top: 1px solid var(--rule); }
+.train-stops:first-child { border-top: 0; }
+.train-stops summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 0; cursor: pointer; }
+.train-stops summary .meta { margin: 0; flex-basis: 100%; padding-left: 42px; }
+.train-stops .line-stop-list { max-height: 420px; overflow-y: auto; margin-bottom: 12px; }
+.train-stops .line-stop { text-decoration: none; color: inherit; }
+.train-stops li.here .line-stop { background: var(--accent-soft); font-weight: 800; }
+.train-stops li.here::before { background: var(--ink); }
+.here-tag { font-size: .75rem; font-weight: 700; color: var(--accent); }
