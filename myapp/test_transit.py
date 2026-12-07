@@ -1,0 +1,206 @@
+"""Tests for the trip planner, every-stop lists, live arrivals and smarter push alerts."""
+import time
+from unittest.mock import patch
+
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+from google.transit import gtfs_realtime_pb2
+
+from . import arrivals, push
+from .management.commands.build_transit_data import simplify
+from .models import ServiceAlert
+from .stations import catalog
+from .transit import NORTH, SOUTH, line_stops, lines, plan_trip
+
+CLARK_ST = "334"  # 2 3
+STATION_191 = "300"  # 1
+TIMES_SQ_1 = "317"  # 1 2 3 at Times Sq
+JAY_ST = "174"  # A C F
+
+
+class TransitDataTests(SimpleTestCase):
+    def test_every_line_has_real_data(self):
+        for route in ["1", "2", "A", "F", "L", "Q", "SI", "GS", "Z"]:
+            self.assertIn(route, lines(), route)
+
+    def test_patterns_are_consistent(self):
+        stations = {s["id"] for s in catalog()["stations"]}
+        for route, patterns in lines().items():
+            for p in patterns:
+                self.assertEqual(len(p["stops"]), len(p["mins"]), route)
+                self.assertEqual(len(p["stops"]), len(p["at"]), route)
+                self.assertEqual(p["mins"][0], 0, route)
+                self.assertEqual(p["mins"], sorted(p["mins"]), f"{route}: time runs backwards")
+                self.assertEqual(p["at"], sorted(p["at"]), f"{route}: stops out of order along the track")
+                self.assertTrue(set(p["stops"]) <= stations, route)
+
+    def test_simplify_keeps_the_points_it_is_told_to(self):
+        straight = [(40.7, -74.0 + i * 0.0001) for i in range(50)]
+        kept, at = simplify(straight, always=[0, 17, 49])
+        self.assertEqual(kept, [straight[0], straight[17], straight[49]])
+        self.assertEqual(at, [0, 1, 2])
+
+
+class LineStopsTests(SimpleTestCase):
+    def test_a_line_has_its_three_ends(self):
+        data = line_stops("A")
+        self.assertEqual(data["north"], "Inwood-207 St")
+        towards = {b["toward"] for b in data["branches"]}
+        self.assertIn("Ozone Park-Lefferts Blvd", towards)
+        ids = [s["id"] for s in data["stops"]] + [s["id"] for b in data["branches"] for s in b["stops"]]
+        self.assertEqual(len(ids), len(set(ids)), "a stop is listed twice")
+
+    def test_unknown_line(self):
+        self.assertIsNone(line_stops("X"))
+        self.assertEqual(self.client.get("/api/line/X/", HTTP_HOST="localhost").status_code, 404)
+
+    def test_api(self):
+        response = self.client.get("/api/line/l/", HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["route"], "L")
+
+
+class TripPlannerTests(SimpleTestCase):
+    def test_clark_st_to_191_st_takes_the_2_or_3_then_the_1(self):
+        best = plan_trip(STATION_191, start=CLARK_ST)["options"][0]
+        rides = [leg for leg in best["legs"] if leg["kind"] == "ride"]
+        self.assertEqual(len(rides), 2)
+        self.assertEqual({rides[0]["route"], *rides[0]["also"]}, {"2", "3"})
+        self.assertEqual(rides[0]["direction"], NORTH)
+        self.assertEqual(rides[1]["route"], "1")
+        self.assertEqual(rides[0]["to"]["id"], rides[1]["from"]["id"])  # same platform change
+        self.assertEqual(rides[1]["to"]["id"], STATION_191)
+        self.assertTrue(30 <= best["minutes"] <= 60, best["minutes"])
+        self.assertEqual(best["transfers"], 1)
+
+    def test_ride_lists_every_stop_with_minutes(self):
+        ride = next(leg for leg in plan_trip(STATION_191, start=CLARK_ST)["options"][0]["legs"] if leg["kind"] == "ride")
+        self.assertEqual(ride["stops"][0]["id"], CLARK_ST)
+        self.assertEqual(ride["stops"][0]["min"], 0)
+        minutes = [s["min"] for s in ride["stops"]]
+        self.assertEqual(minutes, sorted(minutes))
+        self.assertEqual(ride["minutes"], minutes[-1])
+        self.assertGreater(len(ride["shape"]), 2)
+
+    def test_going_south(self):
+        best = plan_trip(CLARK_ST, start=TIMES_SQ_1)["options"][0]
+        ride = next(leg for leg in best["legs"] if leg["kind"] == "ride")
+        self.assertEqual(ride["direction"], SOUTH)
+        self.assertEqual(len(best["legs"]), 1)
+
+    def test_options_are_different(self):
+        options = plan_trip(TIMES_SQ_1, start=JAY_ST)["options"]
+        self.assertGreaterEqual(len(options), 2)
+        self.assertEqual(len({tuple(o["routes"]) for o in options}), len(options))
+        self.assertEqual([o["minutes"] for o in options], sorted(o["minutes"] for o in options))
+
+    def test_prefer_puts_that_line_first(self):
+        options = plan_trip(TIMES_SQ_1, start=JAY_ST, prefer="A")["options"]
+        self.assertIn("A", options[0]["routes"])
+
+    def test_from_my_location_starts_with_a_walk(self):
+        near_clark_st = (40.6976, -73.9932)
+        best = plan_trip(STATION_191, location=near_clark_st)["options"][0]
+        self.assertEqual(best["legs"][0]["kind"], "walk")
+        self.assertIsNone(best["legs"][0]["from"]["id"])
+
+    def test_far_from_the_subway(self):
+        self.assertEqual(plan_trip(STATION_191, location=(41.5, -75.0))["options"], [])
+
+    def test_same_station(self):
+        self.assertEqual(plan_trip(CLARK_ST, start=CLARK_ST)["options"], [])
+
+    def test_api(self):
+        ok = self.client.get(f"/api/trip/?from={CLARK_ST}&to={STATION_191}", HTTP_HOST="localhost")
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.json()["fare"], 3.0)
+        self.assertEqual(ok.json()["to"]["name"], "191 St")
+        self.assertEqual(self.client.get("/api/trip/?to=300", HTTP_HOST="localhost").status_code, 400)
+        self.assertEqual(self.client.get("/api/trip/?from=334&to=nope", HTTP_HOST="localhost").status_code, 404)
+
+
+def fake_feed(trips, now):
+    """A GTFS-realtime feed: trips = [(route, [(stop_id, seconds from now), ...])]."""
+    message = gtfs_realtime_pb2.FeedMessage()
+    message.header.gtfs_realtime_version = "2.0"
+    for n, (route, stops) in enumerate(trips):
+        entity = message.entity.add()
+        entity.id = str(n)
+        entity.trip_update.trip.route_id = route
+        for stop_id, seconds in stops:
+            update = entity.trip_update.stop_time_update.add()
+            update.stop_id = stop_id
+            update.arrival.time = int(now + seconds)
+    return message.SerializeToString()
+
+
+class ArrivalsTests(SimpleTestCase):
+    def setUp(self):
+        arrivals._cache.clear()
+
+    def test_next_trains_each_way(self):
+        now = time.time()
+        feed = fake_feed([
+            ("2", [("231N", 120), ("230N", 600), ("201N", 3000)]),  # northbound 2, 2 min away
+            ("3", [("231N", 400), ("301N", 2000)]),
+            ("3", [("231S", 60), ("257S", 1800)]),  # southbound 3
+            ("2", [("231N", -300), ("201N", 2000)]),  # already left
+            ("4", [("419N", 100), ("401N", 900)]),  # another station
+        ], now)
+        station = next(s for s in catalog()["stations"] if s["id"] == CLARK_ST)
+        with patch.object(arrivals, "fetch_feed", return_value=feed) as fetch:
+            data = arrivals.station_arrivals(station, now=now)
+        fetch.assert_called_once_with("nyct%2Fgtfs")
+        self.assertTrue(data["available"])
+        north = data["arrivals"]["N"]
+        self.assertEqual([(a["route"], a["minutes"]) for a in north], [("2", 2), ("3", 7)])
+        self.assertEqual(north[0]["toward"], "Wakefield-241 St")
+        self.assertEqual([(a["route"], a["toward"]) for a in data["arrivals"]["S"]], [("3", "New Lots Av")])
+
+    def test_feed_is_cached(self):
+        feed = fake_feed([], time.time())
+        with patch.object(arrivals, "fetch_feed", return_value=feed) as fetch:
+            arrivals.feed_index("nyct%2Fgtfs-l")
+            arrivals.feed_index("nyct%2Fgtfs-l")
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_feed_down(self):
+        with patch.object(arrivals, "fetch_feed", side_effect=OSError("offline")):
+            response = self.client.get(f"/api/arrivals/?station={CLARK_ST}", HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["available"])
+
+    def test_unknown_station(self):
+        self.assertEqual(self.client.get("/api/arrivals/?station=nope", HTTP_HOST="localhost").status_code, 404)
+
+    def test_every_line_has_a_feed(self):
+        for route in lines():
+            self.assertIn(route, arrivals.FEED_FOR_ROUTE, route)
+
+
+class SmarterAlertTests(TestCase):
+    def test_one_line_says_why(self):
+        message = push.build_message(["A"], {"A": "Delays"}, "en", {"A": "A trains are delayed because of a signal problem at 59 St."})
+        self.assertEqual(message["body"], "A line: Delays\nA trains are delayed because of a signal problem at 59 St.")
+
+    def test_long_reasons_are_cut(self):
+        body = push.build_message(["A"], {"A": "Delays"}, "en", {"A": "x" * 500})["body"]
+        self.assertLessEqual(len(body.split("\n")[1]), push.HEADLINE_CHARS)
+
+    def test_no_reason_when_service_is_back_or_several_lines_changed(self):
+        self.assertEqual(push.build_message(["A"], {"A": "Good Service"}, "en", {"A": "old"})["body"], "A line: Good service again")
+        body = push.build_message(["A", "L"], {"A": "Delays", "L": "Delays"}, "en", {"A": "why"})["body"]
+        self.assertNotIn("why", body)
+
+    def test_headlines_come_from_active_alerts(self):
+        now = timezone.now()
+        ServiceAlert.objects.create(alert_id="1", alert_type="Delays", header="Signal  problem\nat 59 St", routes="A,C", start_time=now)
+        ServiceAlert.objects.create(alert_id="2", alert_type="Station Notice", header="Exit closed", routes="L", start_time=now)
+        found = push.headlines(now)
+        self.assertEqual(found["A"], "Signal problem at 59 St")
+        self.assertNotIn("L", found)
+
+    def test_new_languages(self):
+        for lang in ("bn", "ht", "ru"):
+            message = push.build_message(["A"], {"A": "Delays"}, lang)
+            self.assertNotEqual(message["title"], push.TEXT["en"]["title"], lang)

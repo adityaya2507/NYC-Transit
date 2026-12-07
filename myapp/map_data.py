@@ -115,6 +115,10 @@ def map_api(request):
         for s in catalog()["stations"]
         if "lat" in s
     ]
-    response = JsonResponse({"stations": stations, "paths": route_paths()})
+    from .transit import lines  # here, not at the top: transit imports distance_km from this module
+
+    # Real track shapes where we have them; the station-to-station paths are the fallback.
+    shapes = {route: [p["shape"] for p in patterns] for route, patterns in lines().items()}
+    response = JsonResponse({"stations": stations, "paths": route_paths(), "shapes": shapes})
     response["Cache-Control"] = "public, max-age=3600"  # only changes when the catalog does
     return response

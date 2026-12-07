@@ -28,7 +28,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .favorites import firebase_login_required
-from .models import Favorite, PushSubscription
+from .models import Favorite, PushSubscription, ServiceAlert
+from .mta import INFO_ONLY_TYPES
 
 log = logging.getLogger(__name__)
 
@@ -37,22 +38,29 @@ P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 KEY_LABEL = b"nyc-transit-hub vapid key\0"
 GOOD_SERVICE = "Good Service"
 PUSH_TTL_SECONDS = 60 * 60  # an alert older than an hour isn't worth delivering
+HEADLINE_CHARS = 140  # keep the "why" short enough for a lock screen
 PUSH_TIMEOUT_SECONDS = 10
 CHECK_COOLDOWN_SECONDS = 60  # matches how often we refresh from the MTA anyway
 GONE_STATUSES = (404, 410)  # the push service says this device unsubscribed
 MAX_SUBSCRIPTIONS_PER_USER = 10
 MAX_ENDPOINT_LENGTH = 1000
-LANGS = ("en", "es", "zh")
+LANGS = ("en", "es", "zh", "bn", "ht", "ru")
 NOTIFICATION_TAG = "nyc-transit-lines"  # a newer alert replaces the older one on the lock screen
 
 TEXT = {
     "en": {"title": "Your subway lines changed", "line": "{route} line", "good": "Good service again", "planned": "Planned work", "test": "Alerts are on. You'll hear from us when a saved line changes."},
     "es": {"title": "Cambios en tus líneas", "line": "Línea {route}", "good": "Servicio normal de nuevo", "planned": "Trabajos programados", "test": "Alertas activadas. Te avisaremos cuando cambie una de tus líneas."},
     "zh": {"title": "你的地铁线路有变化", "line": "{route} 线", "good": "已恢复正常运行", "planned": "计划施工", "test": "提醒已开启。你保存的线路有变化时我们会通知你。"},
+    "bn": {"title": "আপনার সাবওয়ে লাইনে পরিবর্তন", "line": "{route} লাইন", "good": "আবার ভালো সার্ভিস", "planned": "পরিকল্পিত কাজ", "test": "সতর্কবার্তা চালু। আপনার সেভ করা লাইনে পরিবর্তন হলে জানাব।"},
+    "ht": {"title": "Liy ou yo chanje", "line": "Liy {route}", "good": "Bon sèvis ankò", "planned": "Travay planifye", "test": "Avètisman aktive. N ap fè w konnen lè youn nan liy ou sove yo chanje."},
+    "ru": {"title": "На ваших линиях изменения", "line": "Линия {route}", "good": "Снова нормальное движение", "planned": "Плановые работы", "test": "Уведомления включены. Мы сообщим, когда на сохранённой линии что-то изменится."},
 }
 STATUS_TEXT = {
     "es": {"Delays": "Retrasos", "Service Change": "Cambio de servicio", "Suspended": "Suspendido", "Part Suspended": "Suspendido en parte", "Slow Speeds": "Velocidad reducida", "Reduced Service": "Servicio reducido", "Station Notice": "Aviso de estación"},
     "zh": {"Delays": "延误", "Service Change": "服务调整", "Suspended": "停运", "Part Suspended": "部分停运", "Slow Speeds": "减速运行", "Reduced Service": "班次减少", "Station Notice": "车站通知"},
+    "bn": {"Delays": "দেরি", "Service Change": "সার্ভিসে পরিবর্তন", "Suspended": "বন্ধ", "Part Suspended": "আংশিক বন্ধ", "Slow Speeds": "ধীর গতি", "Reduced Service": "কম সার্ভিস", "Station Notice": "স্টেশনের নোটিশ"},
+    "ht": {"Delays": "Reta", "Service Change": "Chanjman sèvis", "Suspended": "Sispann", "Part Suspended": "Sispann an pati", "Slow Speeds": "Vitès dousman", "Reduced Service": "Mwens sèvis", "Station Notice": "Avi estasyon"},
+    "ru": {"Delays": "Задержки", "Service Change": "Изменение движения", "Suspended": "Остановлено", "Part Suspended": "Частично остановлено", "Slow Speeds": "Медленное движение", "Reduced Service": "Реже обычного", "Station Notice": "Объявление станции"},
 }
 SHORT_NAMES = {"GS": "42 St Shuttle", "FS": "Franklin Av Shuttle", "H": "Rockaway Park Shuttle", "SI": "Staten Island Railway"}
 
@@ -87,13 +95,20 @@ def _status_text(status, lang):
     return STATUS_TEXT.get(lang, {}).get(status, status)
 
 
-def build_message(changed, current, lang):
-    """The notification for these changed lines, in the subscriber's language."""
+def build_message(changed, current, lang, headlines=None):
+    """The notification for these changed lines, in the subscriber's language.
+
+    When a single line got worse, the MTA's own headline says why ("...because of a
+    signal problem at 59 St"), so it goes under the status.
+    """
     lang = lang if lang in TEXT else "en"
     lines = [
         f"{SHORT_NAMES.get(r) or TEXT[lang]['line'].format(route=r)}: {_status_text(current[r], lang)}"
         for r in changed
     ]
+    headline = (headlines or {}).get(changed[0]) if len(changed) == 1 and current[changed[0]] != GOOD_SERVICE else None
+    if headline:
+        lines.append(headline if len(headline) <= HEADLINE_CHARS else headline[:HEADLINE_CHARS - 1].rstrip() + "…")
     url = f"/lines/?route={changed[0]}" if len(changed) == 1 else "/lines/"
     return {"title": TEXT[lang]["title"], "body": "\n".join(lines), "url": url, "tag": NOTIFICATION_TAG}
 
@@ -133,6 +148,18 @@ def _saved_routes(user):
     return list(user.favorites.filter(kind=Favorite.ROUTE).order_by("created_at").values_list("name", flat=True))
 
 
+def headlines(now=None):
+    """{route: the headline of its most recent alert in effect right now} (MTA wording)."""
+    now = now or timezone.now()
+    found = {}
+    for alert in ServiceAlert.objects.order_by("-start_time"):
+        if alert.alert_type in INFO_ONLY_TYPES or not alert.is_active(now):
+            continue
+        for route in alert.route_list:
+            found.setdefault(route, " ".join(alert.header.split()))
+    return found
+
+
 def _current(routes, statuses):
     return {r: statuses.get(r, {}).get("status", GOOD_SERVICE) for r in routes}
 
@@ -143,12 +170,14 @@ def notify_changes(statuses):
         return 0  # off, or another check is already running
     sent = 0
     try:
+        why = None  # looked up only if someone needs a message
         for sub in PushSubscription.objects.select_related("user"):
             current = _current(_saved_routes(sub.user), statuses)
             # Lines saved after the last check just start being watched: no alert for them yet.
             changed = [r for r in current if r in sub.last_statuses and sub.last_statuses[r] != current[r]]
             if changed:
-                result = send(sub, build_message(changed, current, sub.lang))
+                why = headlines() if why is None else why
+                result = send(sub, build_message(changed, current, sub.lang, why))
                 if result != SENT:
                     continue  # GONE: deleted. FAILED: keep the old statuses so the next check retries.
                 sent += 1

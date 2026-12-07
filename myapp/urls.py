@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import favorites, map_data, push, stations, views
+from . import arrivals, favorites, map_data, push, stations, transit, views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
@@ -12,6 +12,9 @@ urlpatterns = [
     path("manifest.webmanifest", views.manifest, name="manifest"),
     path("api/stations/", stations.stations_api, name="stations"),
     path("api/map/", map_data.map_api, name="map-data"),
+    path("api/trip/", transit.trip_api, name="trip"),
+    path("api/line/<str:route>/", transit.line_api, name="line"),
+    path("api/arrivals/", arrivals.arrivals_api, name="arrivals"),
     path("api/alerts/", views.alerts_api, name="alerts"),
     path("api/status/", views.status_api, name="status"),
     path("api/elevators/", views.elevators_api, name="elevators"),
