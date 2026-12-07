@@ -1,6 +1,6 @@
 # NYC Transit Hub
 
-A Django app for live NYC subway service information. Riders get a status board grouped by trunk line, a live subway map with real track shapes, a trip planner with live departures, a page for every station with its next trains, and push alerts for their saved lines. They can sign in with Google, save lines and stations, read current/upcoming alerts, and check published station accessibility alongside elevator/escalator outage reports. Works in English, Spanish, Chinese, Bengali, Haitian Creole and Russian, and installs on a phone's home screen.
+A Django app for live NYC subway service information. Riders get a status board grouped by trunk line, a live subway map with real track shapes and estimated train positions, a trip planner that routes over the MTA's real timetable with live trains, a journey mode to follow a trip as you ride, a page for every station with its next trains, and push alerts for their saved lines. They can sign in with Google, save lines and stations, read current/upcoming alerts, and check published station accessibility alongside elevator/escalator outage reports. Works in English, Spanish, Chinese, Bengali, Haitian Creole and Russian, and installs on a phone's home screen.
 
 **Live:** https://nyc-transit-hub-bwtw.onrender.com
 
@@ -17,8 +17,8 @@ A Django app for live NYC subway service information. Riders get a status board 
 ## Pages
 
 - **Status** (`/lines/`): one-sentence summary, counts at a glance, what's wrong right now, and every line grouped by trunk.
-- **Map** (`/map/`): every line on its real track, side by side where lines share tracks, glowing red or amber where there's a problem; stations colored by their worst line. Tap a line to see every stop it makes (with branches), highlight step-free stations, or find the stations nearest you.
-- **Directions** (on the map, or `/map/?from=<id>&to=<id>`): up to four labelled ways (fastest, fewest transfers, least walking, avoids delays) between stations, addresses, landmarks or your location; avoid lines, step-free trips, leave now / depart at / arrive by, which exit to take and how to change trains, each with total time, live "departs in" times, arrival time, fare, transfers and a warning badge on lines with problems. Open one for the steps: which train to board and toward where, where to get off, every stop on the way with minutes, and where to transfer. Pick a line to prefer, and save a trip as your commute to see it on the Status page.
+- **Map** (`/map/`): every line on its real track, side by side where lines share tracks, glowing red or amber where there's a problem; stations colored by their worst line. Tap a line to see every stop it makes (with branches), highlight step-free stations, or find the stations nearest you. Tick **Show trains** to see every train's estimated position, moving along the track and refreshed every 20 seconds; tap one for its next stops. Tap a station for its next trains each way with live countdowns.
+- **Directions** (on the map, or `/map/?from=<id>&to=<id>`): up to four labelled ways (fastest, fewest transfers, least walking, avoids delays) between stations, addresses, landmarks or your location; avoid lines, step-free trips, leave now / depart at / arrive by, which exit to take and how to change trains, each with when you leave and arrive (from the real timetable, with live times where the MTA is tracking the train), fare, transfers and a warning badge on lines with problems. Open one for the steps: which train to board and toward where, where to get off, every stop on the way with minutes, and where to transfer. Pick a line to prefer, and save a trip as your commute to see it on the Status page. Press **Start journey** on an option to follow it step by step (optionally with your location, which stays on your device); if a line you still have to ride gets a problem, it offers another way from where you are.
 - **Stations** (`/stations/`) and **station pages** (`/station/<id>/`): each station's lines and how they're running, the next trains each way (live from the MTA), elevators and escalators, alerts, directions to and from it, and nearby stations (plus the closest step-free one).
 - **Alerts**: press *Get alerts* under *Your lines* to get a phone/desktop notification when a saved line changes, even with the site closed. When one line gets worse, the notification also says why, in the MTA's words. On iPhone, add the site to the Home Screen first.
 
@@ -46,6 +46,8 @@ python manage.py check
 python manage.py makemigrations --check --dry-run
 ```
 
+After a deploy, `curl https://nyc-transit-hub-bwtw.onrender.com/api/health/` should show `"timetable": {"ready": true, ...}` within a minute or two.
+
 For frontend tests, use Node.js 20 or newer:
 
 ```sh
@@ -63,12 +65,15 @@ Node dependencies are test-only. There is no production frontend build step. The
 - Read plain-language step-free-access information and any supplied directional restrictions or equipment locations.
 - Station alerts apply to its served lines, not necessarily the specific station. No matching outage report does not guarantee working equipment or step-free access.
 - Saved-line alerts use Web Push (`myapp/push.py`, `sw.js`). The server derives its push keys from `PUSH_VAPID_SECRET`; without it, alerts fall back to working only while the page is open. A GitHub Actions schedule (`push-alerts.yml`) asks the site to check every 10 minutes.
-- Track shapes, stop order and travel times come from the MTA's GTFS schedule, bundled as `myapp/data/transit.json`. To refresh it, download `gtfs_subway.zip` from the MTA, unzip it, and run `python manage.py build_transit_data --gtfs-dir <folder>`. Trip times are scheduled times, not live; "departs in" and the station boards are live (`myapp/arrivals.py`, cached 30 seconds). Lines without schedule data fall back to station-to-station shapes (`build_map_data`). Map tiles come from OpenStreetMap (free, no key).
+- Track shapes, stop order and typical travel times come from the MTA's GTFS schedule, bundled as `myapp/data/transit.json`. To refresh it, download `gtfs_subway.zip` from the MTA, unzip it, and run `python manage.py build_transit_data --gtfs-dir <folder>`.
+- Trip times come from the full MTA timetable (`myapp/timetable.py`), downloaded and compiled in the background at start-up and refreshed when it's more than 2 days old. Routing is RAPTOR (`router.py`, `planner.py`); live GTFS-realtime trains replace scheduled ones, so delays count. Until the timetable has loaded (about a minute after a restart), or for LIRR trips, the planner uses typical travel times and says so. Check with `/api/health/` (`"timetable": {"ready": true}`).
+- Train positions (`myapp/trains.py`, `/api/trains/`) are estimates: the subway feeds report each train's next stop and times, not GPS. Station boards, arrivals and positions share one feed cache (30 seconds, `myapp/arrivals.py`). Lines without schedule data fall back to station-to-station shapes (`build_map_data`). Map tiles come from OpenStreetMap (free, no key).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md): data pipeline, routing algorithm, live data, caching, security.
 - [Audit and roadmap](docs/roadmap.md): what works, known gaps, what comes next.
+- [Moving the database to Neon](docs/neon-migration.md): the one-time copy (migration 0005) and how to roll back.
 
 - [Firebase setup and APIs](docs/task-6-setup.md)
 - [Station catalog, favorites API and migration](docs/task-6-stations.md)

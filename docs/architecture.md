@@ -7,11 +7,15 @@ How NYC Transit Hub is put together, and why.
 ```
 Browser (vanilla ES modules, Leaflet)            Django app on Render (gunicorn + whitenoise)
 ──────────────────────────────────────           ───────────────────────────────────────────────
-map.js / trip.js / station-page.js   ──HTTP──▶   /api/trip      transit.py   (routing engine)
-dashboard.js / stops.js                          /api/line      transit.py
+map.js / trip.js / station-page.js   ──HTTP──▶   /api/trip      transit.py ─▶ planner.py ─▶ router.py (RAPTOR)
+journey.js / live-trains.js                                     (falls back to transit.py typical times)
+dashboard.js / stops.js                          /api/trains    trains.py    (estimated train positions)
+                                                 /api/health    views.py     (timetable + feed ages)
+                                                 /api/line      transit.py
 sw.js (offline cache, push)                      /api/exits     transit.py
                                                  /api/arrivals  arrivals.py  ──▶ MTA GTFS-realtime (protobuf)
-                                                 /api/status    mta.py       ──▶ MTA alerts JSON ─▶ Postgres
+                                                 timetable.py (background) ──▶ MTA static GTFS (supplemented)
+                                                 /api/status    mta.py       ──▶ MTA alerts JSON ─▶ Postgres (Neon)
                                                  /api/geocode   geocode.py   ──▶ Photon (OpenStreetMap)
                                                  /api/push/*    push.py      ──▶ Web Push (VAPID)
 Static data, built offline and committed:
@@ -29,6 +33,7 @@ backend is a single Django app with plain JSON endpoints.
 | `data/stations.json` | `import_stations` | data.ny.gov MTA Subway Stations (39hk-dx4f) |
 | `data/transit.json` | `build_transit_data --gtfs-dir … [--lirr-dir …]` | MTA static GTFS (`gtfs_subway.zip`, `gtfslirr.zip`) |
 | `data/exits.json` | `build_exits --entrances … --corners …` | MTA Subway Entrances and Exits (i9wp-a4ja), plus the older release that names street corners |
+| timetable (`$TIMETABLE_PATH`, default a temp file) | `timetable.compile_gtfs`, at start-up | MTA `gtfs_supplemented.zip` (next week's planned work included), else `gtfs_subway.zip` |
 
 `build_transit_data` keeps one stop pattern per pair of end stations (the trip closest to
 midday, so night-time routings don't leak in), drops stops a line doesn't make by day,
@@ -36,7 +41,61 @@ stores everything in the northbound ("N") order, and simplifies each track shape
 Douglas–Peucker (8 m tolerance) while **always keeping the point nearest each station**,
 so a trip can be cut out of the shape exactly between two stops.
 
-## Routing (`myapp/transit.py`)
+## Routing
+
+Trip planning has two engines with the same response shape, so the pages don't care
+which one answered:
+
+1. **Timetable routing** (`timetable.py`, `router.py`, `planner.py`), used whenever the
+   timetable is loaded. Responses carry `"basis": "timetable"` and `"timed": true`.
+2. **Typical travel times** (`transit.py`, below), used while the timetable is still
+   loading, if the timed planner raises, finds nothing, or for LIRR trips.
+
+### The timetable (`myapp/timetable.py`)
+
+Every scheduled subway train, compressed into **patterns**: trains that make the same
+stops with the same gaps (rounded to 30 s) share one pattern holding its stops, its
+offsets from the first stop, and the start times of its trains for each service
+(weekday, Saturday, Sunday, holidays…). About 7,000 patterns cover the whole subway and fit in a
+few MB of memory.
+
+`ensure_loaded()` runs at start-up. It reads the cached copy (`TIMETABLE_PATH`, or the
+bundled `data/timetable.json.gz` if present) and, if that's missing or more than 2 days
+old, downloads and compiles the MTA's static GTFS in a background thread. A file lock
+stops two gunicorn workers compiling at once. `/api/health/` reports
+`{"timetable": {"ready", "built", "loading", "error", "patterns"}, "feed_ages": {…}}` so a deploy can be checked.
+
+### RAPTOR (`myapp/router.py`)
+
+Round-based public transit routing: round *k* finds the earliest arrival everywhere
+using *k* trains. Each round scans every pattern that stops somewhere improved in the
+previous round, boards the earliest train you can actually catch there, and rides it
+along. The result is the earliest arrival for each number of changes, which is exactly
+the "fastest" vs "fewest transfers" trade-off.
+
+- Up to 5 rounds (four changes); 120 s to change trains within a station.
+- Walking between stations uses the same transfer links as below; leaving the system
+  mid-trip costs a 600 s penalty (you pay again).
+- Waits are real: a train that left before you reached the platform is gone, night and
+  weekend patterns apply, and lines that aren't running aren't used.
+
+### Live trains in routing (`myapp/planner.py`)
+
+`plan_timed` builds the routes for the service day, then merges the live GTFS-realtime
+trips: for each line and direction, scheduled trains that started before the newest live
+trip are dropped and the live predictions take their place, so delays and cancellations
+count. Live data is used for trips starting within 90 minutes; a feed older than 5
+minutes is ignored. The response says how many feeds were used (`live_feeds`) and
+missing (`live_missing`), and each ride says whether its times are live or scheduled.
+
+- **Arrive by** is a binary search over departure times (3 hours down to ~20 s).
+- **Choosing options:** an option with more changes is dropped if one with fewer changes
+  arrives no more than 2 minutes later per change saved. Options arriving much later than
+  the best (more than half the trip's length, at least 8 and at most 15 minutes) are dropped.
+  Least walking only considers stations within 3 minutes of the closest one.
+- Step-free, avoided lines and disrupted lines are applied as in the typical-times engine.
+
+### Typical travel times (`myapp/transit.py`)
 
 **Graph.** States are `("at", station, fresh)` on foot and `("ride", station, line, direction)`
 on a train. Edges:
@@ -71,17 +130,22 @@ any other way exists. Leaving the system mid-trip adds a 10 min penalty (you pay
 **Step-free trips** only allow getting off or changing at stations listed as ADA accessible,
 and the exits shown are elevators.
 
-**What it isn't (yet):** times are scheduled travel times, not a full timetable, so the
-planner doesn't know that a line isn't running at 3 a.m. or that a train leaves every 12
-minutes. The live "departs in" times on each step come from GTFS-realtime and are shown
-separately. A time-dependent search (RAPTOR / Connection Scan over the full GTFS timetable)
-is the next step for routing; see the roadmap.
+This engine uses typical travel times rather than a timetable, so on its own it doesn't
+know that a line isn't running at 3 a.m. or that a train leaves every 12 minutes. That's
+why it's only the fallback now; the trip page says it's showing typical times when it answered.
 
 ## Live data
 
 - **Arrivals** (`arrivals.py`): the eight subway GTFS-realtime feeds (plus LIRR) are fetched
   in parallel, parsed with `gtfs-realtime-bindings`, indexed by stop, and cached for 30 s
   in memory. Every response carries `updated` (when the feed was read) and `available`.
+  The same feed cache serves arrivals, the timed planner and train positions, so one MTA
+  request per feed per 30 s covers all three.
+- **Train positions** (`trains.py`, `/api/trains/`): the subway feeds have no GPS, only each
+  train's next stop and predicted times. A train is placed on the real track shape
+  between its last stop and its next one, by how much of that hop's time has passed.
+  Every position is marked `"estimated": true`; trains on a feed older than 3 minutes are
+  marked `stale`, and after 10 minutes they're dropped. LIRR is not included.
 - **Alerts and status** (`mta.py`): the MTA alerts JSON is synced into Postgres at most
   once a minute when someone asks for it; `route_statuses()` turns active alerts into one
   status per line. The trip planner uses these statuses to label and avoid disrupted lines.
@@ -98,7 +162,18 @@ Nothing simulated is ever shown as live: if a feed can't be reached, the page sa
   zoom. Faded lines go in their own pane whose opacity is set once, so overlapping faded
   lines don't add up. Line bullets mark each line's ends from zoom 11.
 - Phones get a draggable bottom sheet (peek / half / full) instead of a side panel.
-- `trip.js`: option cards, step-by-step directions, exits, live departures.
+- `trip.js`: option cards with clock times (depart / arrive, live or scheduled),
+  step-by-step directions, exits, live departures.
+- `live-trains.js`: the trains layer on the map. Polls `/api/trains/` every 20 s and
+  moves each marker along its track once a second between polls; stale trains are drawn
+  hollow. Tapping a train shows its next stops and times.
+- Station panel (`map.js`): tapping a station on the map opens its lines, status and the
+  next trains each way with live countdowns.
+- `journey.js`: journey mode for one trip option. It follows the trip stage by stage from
+  the trip's times and, only if the rider turns it on, their location (kept on the
+  device). It re-checks the lines still to ride every minute and arrivals every 30 s,
+  and offers to re-plan from where you are if one of them gets a problem. A journey is
+  kept on the device for up to 4 hours.
 - `sw.js`: the service worker. App pages and rarely-changing data (`/api/map/`, line and exit
   lists, static files) are cached so the map opens offline; live endpoints are network-first
   and the page shows an "offline" banner when the connection drops.
@@ -112,7 +187,23 @@ Nothing simulated is ever shown as live: if a feed can't be reached, the page sa
   The 10-minute push cron keeps it awake most of the time. A paid instance removes this.
 - Static files are compressed and cached by whitenoise; `/api/map/` and line lists are
   cacheable and also kept by the service worker.
-- The routing graph and data files load once per process (`lru_cache`).
+- The routing graph and data files load once per process (`lru_cache`); the timetable
+  loads once per process in the background.
+- gunicorn runs 2 workers. The feed cache is in memory per worker, so `/api/health/` can
+  show `null` feed ages when it lands on a worker that hasn't fetched the feeds yet; the
+  other worker's `/api/trains/` can still be fresh.
+- `/api/trains/` returns every train in one response (~480 KB at a busy time), every
+  20 s per open map. Smaller payloads or server-sent events are on the roadmap.
+
+## Database
+
+Postgres on Neon (free, doesn't expire), via `DATABASE_URL`; SQLite locally. It holds
+accounts, favorites, push subscriptions and synced alerts. The move from Render's
+expiring Postgres is a one-time copy in migration `0005_copy_from_old_database`
+(`db_copy.py`): with `OLD_DATABASE_URL` set it copies users who own saved data,
+favorites and push subscriptions with the same ids, verifies the counts, and fixes the
+id sequences; it only reads the old database and is safe to re-run. See
+[neon-migration.md](neon-migration.md).
 - Address search goes through our server so results are cached (24 h, in memory) and each
   visitor is limited to 30 searches a minute, which keeps us within Photon's fair-use policy.
 
