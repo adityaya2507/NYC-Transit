@@ -18,7 +18,7 @@ A Django app for live NYC subway service information. Riders get a status board 
 
 - **Status** (`/lines/`): one-sentence summary, counts at a glance, what's wrong right now, and every line grouped by trunk.
 - **Map** (`/map/`): every line on its real track, side by side where lines share tracks, glowing red or amber where there's a problem; stations colored by their worst line. Tap a line to see every stop it makes (with branches), highlight step-free stations, or find the stations nearest you.
-- **Directions** (on the map, or `/map/?from=<id>&to=<id>`): up to three ways between two stations (or from your location), each with total time, live "departs in" times, arrival time, fare, transfers and a warning badge on lines with problems. Open one for the steps: which train to board and toward where, where to get off, every stop on the way with minutes, and where to transfer. Pick a line to prefer, and save a trip as your commute to see it on the Status page.
+- **Directions** (on the map, or `/map/?from=<id>&to=<id>`): up to four labelled ways (fastest, fewest transfers, least walking, avoids delays) between stations, addresses, landmarks or your location; avoid lines, step-free trips, leave now / depart at / arrive by, which exit to take and how to change trains, each with total time, live "departs in" times, arrival time, fare, transfers and a warning badge on lines with problems. Open one for the steps: which train to board and toward where, where to get off, every stop on the way with minutes, and where to transfer. Pick a line to prefer, and save a trip as your commute to see it on the Status page.
 - **Stations** (`/stations/`) and **station pages** (`/station/<id>/`): each station's lines and how they're running, the next trains each way (live from the MTA), elevators and escalators, alerts, directions to and from it, and nearby stations (plus the closest step-free one).
 - **Alerts**: press *Get alerts* under *Your lines* to get a phone/desktop notification when a saved line changes, even with the site closed. When one line gets worse, the notification also says why, in the MTA's words. On iPhone, add the site to the Home Screen first.
 
@@ -66,6 +66,9 @@ Node dependencies are test-only. There is no production frontend build step. The
 - Track shapes, stop order and travel times come from the MTA's GTFS schedule, bundled as `myapp/data/transit.json`. To refresh it, download `gtfs_subway.zip` from the MTA, unzip it, and run `python manage.py build_transit_data --gtfs-dir <folder>`. Trip times are scheduled times, not live; "departs in" and the station boards are live (`myapp/arrivals.py`, cached 30 seconds). Lines without schedule data fall back to station-to-station shapes (`build_map_data`). Map tiles come from OpenStreetMap (free, no key).
 
 ## Documentation
+
+- [Architecture](docs/architecture.md): data pipeline, routing algorithm, live data, caching, security.
+- [Audit and roadmap](docs/roadmap.md): what works, known gaps, what comes next.
 
 - [Firebase setup and APIs](docs/task-6-setup.md)
 - [Station catalog, favorites API and migration](docs/task-6-stations.md)
