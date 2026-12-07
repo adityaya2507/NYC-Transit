@@ -277,6 +277,9 @@ def _search(starts, goals, weights, step_free=False):
     """
     hops, served, walks = _graph()
     queue, best, parent = [], {}, {}
+    start_ids = {station for station, _ in starts}
+    # Step-free: you can only board, change or walk to platforms with elevators (or your own start/end).
+    reachable = (lambda sid: sid in start_ids or sid in goals or is_step_free(sid)) if step_free else (lambda sid: True)
     for station, minutes in starts:
         node = ("at", station, True)
         cost = minutes * weights.walk_factor
@@ -295,13 +298,15 @@ def _search(starts, goals, weights, step_free=False):
             _, station, fresh = node
             if not fresh and station in goals:
                 steps.append((END, goals[station], goals[station] * weights.walk_factor))
-            for route, direction in served.get(station, []):
+            for route, direction in served.get(station, []) if reachable(station) else []:
                 if not weights.allowed(route):
                     continue
                 wait = 0.0 if fresh else TRANSFER_MIN
                 penalty = 0.0 if fresh else weights.change_penalty
                 steps.append((("ride", station, route, direction), wait, wait + penalty + weights.board_extra(route)))
             for other, minutes, inside in walks.get(station, []):
+                if not reachable(other):
+                    continue
                 # Leaving the system mid-trip means paying again, so it has to be worth it.
                 toll = 0.0 if fresh or inside else OUT_OF_SYSTEM_PENALTY_MIN
                 steps.append((("at", other, fresh), minutes, minutes * weights.walk_factor + toll))
