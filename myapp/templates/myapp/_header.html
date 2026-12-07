@@ -7,6 +7,7 @@
     <nav class="main-nav" aria-label="Main" data-i18n-aria="nav.label">
       <a href="/lines/" {% if page == "lines" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('/static/myapp/vendor/lucide/train-front.svg')" aria-hidden="true"></span><span data-i18n="nav.status">Status</span></a>
       <a href="/map/" {% if page == "map" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('/static/myapp/vendor/lucide/map.svg')" aria-hidden="true"></span><span data-i18n="nav.map">Map</span></a>
+      <a href="/stops/" {% if page == "stops" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('/static/myapp/vendor/lucide/list.svg')" aria-hidden="true"></span><span data-i18n="nav.stops">Stops</span></a>
       <a href="/stations/" {% if page == "stations" or page == "station" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('/static/myapp/vendor/lucide/map-pin.svg')" aria-hidden="true"></span><span data-i18n="nav.stations">Stations</span></a>
     </nav>
     <div class="sign-tools">

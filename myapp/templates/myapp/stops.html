@@ -1,0 +1,26 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  {% include "myapp/_head.html" %}
+  <title>Every stop · NYC Transit Hub</title>
+</head>
+<body data-page="stops">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="stops-page">
+    <section class="now">
+      <h1 data-i18n="stops.title">Where does each train stop?</h1>
+      <p class="page-description" data-i18n="stops.intro">Pick a subway line or LIRR branch to see every stop it makes, in order, with the lines you can change to.</p>
+      <label class="stops-pick" for="stops-line">
+        <span data-i18n="map.pickLine">See a train's stops</span>
+        <select id="stops-line" class="field"><option value="" data-i18n="stops.choose">Choose a train…</option></select>
+      </label>
+      <div id="stops-chips" class="line-chips stops-chips"></div>
+    </section>
+    <section id="stops-result" class="card stops-result" aria-live="polite" hidden></section>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script type="module" src="{% static 'myapp/stops.js' %}"></script>
+</body>
+</html>
