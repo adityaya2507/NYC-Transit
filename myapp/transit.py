@@ -438,10 +438,21 @@ MAX_OPTIONS = 4
 METERS_PER_KM = 1000
 
 
+def step_free_ends(ids, blocked=()):
+    """For a step-free trip, the platforms of a station you may use: the accessible ones (elevator
+    working) if it has any. 14 St-Union Sq is three ids; only two of them have elevators, so a
+    wheelchair user who picks "14 St-Union Sq" must not be sent to the 4/5/6 platform.
+    A station with no accessible platform at all is kept (the trip then carries a warning)."""
+    ids = list(ids)
+    good = [sid for sid in ids if is_step_free(sid) and sid not in blocked]
+    return good or ids
+
+
 def _start_points(station_id=None, point=None, step_free=False):
     """[(station, walk minutes)] to begin from: the station (and same-named ones), or stations near a point."""
     if station_id is not None:
-        return [(sid, 0.0) for sid in _siblings(station_id)]
+        siblings = _siblings(station_id)
+        return [(sid, 0.0) for sid in (step_free_ends(siblings) if step_free else siblings)]
     nearby = sorted(
         (distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in _stations().values()
         if "lat" in s and (not step_free or is_step_free(s["id"]))
@@ -489,7 +500,7 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         return {"options": []}
     starts = _start_points(start, location, step_free)
     if goal is not None:
-        goals = {sid: 0.0 for sid in _siblings(goal)}
+        goals = {sid: 0.0 for sid in (step_free_ends(_siblings(goal)) if step_free else _siblings(goal))}
         end_label = None
     else:
         goals = dict(_start_points(None, goal_point, step_free))

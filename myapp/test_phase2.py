@@ -334,6 +334,18 @@ class RouteRealismSweep(SimpleTestCase):
                 checked += 1
         self.assertGreater(checked, 40)
 
+    def test_step_free_never_uses_an_inaccessible_platform_of_a_chosen_station(self):
+        # 14 St-Union Sq: L (117) and N/Q/R/W (15) have elevators, 4/5/6 (406) doesn't.
+        self.assertFalse(tr.is_step_free("406"))
+        with mock.patch("myapp.planner._blocked_stations", return_value=(set(), True)):
+            for start, goal in (("117", "402"), ("402", "15"), ("15", "317")):
+                result = plan(start=start, goal=goal, depart=at(WEEKDAY, 12), step_free=True)
+                for option in result["options"]:
+                    self.assertNotIn("406", [s for leg in rides(option) for s in (leg["from"]["id"], leg["to"]["id"])])
+        legacy = tr.plan_trip(start="117", goal="402", step_free=True)
+        for option in legacy["options"]:
+            self.assertNotIn("406", [s for leg in rides(option) for s in (leg["from"]["id"], leg["to"]["id"])])
+
     def test_random_step_free_trips(self):
         checked = 0
         for a, b in self.sweep_pairs(15, seed=11, step_free=True):

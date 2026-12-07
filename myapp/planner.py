@@ -144,9 +144,13 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         return None
     if start is not None and goal is not None and (start == goal or goal in tr._siblings(start)):
         return {"options": [], "timed": True, "same_place": True}
+    blocked, elevators_known = _blocked_stations() if step_free else (set(), True)
     starts = [(sid, m * 60) for sid, m in tr._start_points(start, location, step_free)]
+    if step_free and start is not None:  # also skip platforms whose elevator is out right now
+        keep = set(tr.step_free_ends([sid for sid, _ in starts], blocked))
+        starts = [(sid, w) for sid, w in starts if sid in keep]
     if goal is not None:
-        goals = {sid: 0 for sid in tr._siblings(goal)}
+        goals = {sid: 0 for sid in (tr.step_free_ends(tr._siblings(goal), blocked) if step_free else tr._siblings(goal))}
         end_label = None
     else:
         goals = {sid: m * 60 for sid, m in tr._start_points(None, goal_point, step_free)}
@@ -158,7 +162,6 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     excluded = {r.upper() for r in exclude}
     closed = {r for r, status in problems.items() if status in tr.CLOSED_STATUSES}
     disrupted = {r for r, status in problems.items() if status not in tr.GOOD_STATUSES}
-    blocked, elevators_known = _blocked_stations() if step_free else (set(), True)
     ends = {sid for sid, _ in starts} | set(goals)  # your own start and end are always allowed (with a warning)
     boardable = (lambda sid: sid in ends or (tr.is_step_free(sid) and sid not in blocked)) if step_free else None
 
