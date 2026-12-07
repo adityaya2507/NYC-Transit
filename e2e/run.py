@@ -1,0 +1,340 @@
+"""Real-browser checks, screenshots and timings for NYC Transit Hub.
+
+Runs in CI (see .github/workflows/browser.yml) against a local server or the live site:
+
+    python e2e/run.py --base https://nyc-transit-hub-bwtw.onrender.com --out e2e-out/live --label live
+    python e2e/run.py --base http://127.0.0.1:8000 --out e2e-out/local --label local --strict
+
+What it does, for every page in PAGES:
+  * opens it in Chromium (desktop, tablet, phone; light and dark), WebKit and Firefox (phone),
+  * waits until the page says it's ready (<body data-ready>) or 25 s pass,
+  * records load timings, console errors, failed requests and whether a loading message
+    was still showing at the end ("stuck"),
+  * runs axe-core (WCAG 2.1 AA) on the desktop view,
+  * saves a screenshot.
+Then it runs scenarios (trip planning, step-free trip, station board, offline, slow 3G,
+large text, reduced motion) and measures API latency. Everything goes into report.json and
+summary.md. --strict makes the run fail on page errors, stuck loaders or serious axe issues.
+"""
+import argparse
+import json
+import os
+import statistics
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+PAGES = [
+    ("home", "/"),
+    ("plan", "/plan/"),
+    ("status", "/lines/"),
+    ("stations", "/stations/"),
+    ("station", "/station/317/"),  # Times Sq-42 St (1 2 3)
+    ("explore", "/map/"),
+    ("stops", "/stops/"),
+    ("profile", "/profile/"),
+]
+VIEWPORTS = {
+    "desktop": {"viewport": {"width": 1440, "height": 900}},
+    "tablet": {"viewport": {"width": 820, "height": 1180}, "has_touch": True},
+    "phone": {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2},
+}
+APIS = ["/api/health/", "/api/status/", "/api/map/", "/api/stations/", "/api/arrivals/?station=317",
+        "/api/trains/", "/api/trip/?from=317&to=338", "/api/trip/?from=11&to=40&step_free=1"]
+READY_TIMEOUT_MS = 25_000
+LOADING_WORDS = ("Loading", "Checking the subway", "Finding")
+AXE_PATH = os.environ.get("AXE_PATH", "/tmp/axe/node_modules/axe-core/axe.min.js")
+
+
+def api_timings(base):
+    out = {}
+    for path in APIS:
+        times, sizes, codes = [], [], []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            try:
+                with urllib.request.urlopen(base + path, timeout=60) as r:
+                    body = r.read()
+                    codes.append(r.status)
+                    sizes.append(len(body))
+            except Exception as err:  # noqa: BLE001 - recorded, not raised
+                codes.append(str(err)[:80])
+                sizes.append(0)
+            times.append(round((time.perf_counter() - t0) * 1000))
+        out[path] = {"ms": times, "median_ms": statistics.median(times), "bytes": max(sizes), "status": codes}
+    return out
+
+
+def wait_ready(page):
+    t0 = time.perf_counter()
+    try:
+        page.wait_for_selector("body[data-ready]", timeout=READY_TIMEOUT_MS, state="attached")
+        ready = True
+    except Exception:  # older pages don't set data-ready: settle instead
+        ready = False
+    page.wait_for_timeout(800)
+    return ready, round((time.perf_counter() - t0) * 1000)
+
+
+def stuck_loading(page):
+    """Visible loading messages left on screen after the page should be done."""
+    return page.evaluate(
+        """(words) => [...document.querySelectorAll('body *')].filter((n) => {
+              if (n.children.length || !n.offsetParent) return false;
+              const t = (n.textContent || '').trim();
+              return t.length < 80 && words.some((w) => t.startsWith(w));
+            }).map((n) => n.textContent.trim()).slice(0, 5)""",
+        list(LOADING_WORDS),
+    )
+
+
+def nav_timing(page):
+    return page.evaluate(
+        """() => {
+          const n = performance.getEntriesByType('navigation')[0] || {};
+          const lcp = performance.getEntriesByType('largest-contentful-paint').pop();
+          const res = performance.getEntriesByType('resource');
+          return {ttfb: Math.round(n.responseStart || 0), dom: Math.round(n.domContentLoadedEventEnd || 0),
+                  load: Math.round(n.loadEventEnd || 0), lcp: lcp ? Math.round(lcp.startTime) : null,
+                  requests: res.length,
+                  kb: Math.round(res.reduce((s, r) => s + (r.transferSize || 0), 0) / 1024)};
+        }"""
+    )
+
+
+def run_axe(page):
+    if not Path(AXE_PATH).exists():
+        return None
+    page.add_script_tag(path=AXE_PATH)
+    result = page.evaluate(
+        """async () => {
+          const r = await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa']}});
+          return r.violations.map((v) => ({id: v.id, impact: v.impact, nodes: v.nodes.length,
+                                           help: v.help, sample: v.nodes[0] && v.nodes[0].target.join(' ')}));
+        }"""
+    )
+    return result
+
+
+def visit(context, base, name, path, shot, label, axe=False):
+    page = context.new_page()
+    errors, failed = [], []
+    page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)[:200]))
+    page.on("response", lambda r: failed.append(f"{r.status} {r.url[len(base):][:100]}")
+            if r.status >= 400 and r.url.startswith(base) else None)
+    t0 = time.perf_counter()
+    status = None
+    try:
+        resp = page.goto(base + path, wait_until="load", timeout=90_000)
+        status = resp.status if resp else None
+    except Exception as err:  # noqa: BLE001
+        errors.append(f"goto: {err}"[:200])
+    load_ms = round((time.perf_counter() - t0) * 1000)
+    ready, ready_ms = wait_ready(page)
+    entry = {"page": name, "label": label, "status": status, "load_ms": load_ms, "ready": ready,
+             "ready_ms": ready_ms, "timing": nav_timing(page), "stuck": stuck_loading(page),
+             "console_errors": errors[:10], "failed_requests": failed[:10]}
+    entry["h1"] = page.evaluate("() => (document.querySelector('h1')||{}).textContent || null")
+    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    entry["horizontal_overflow_px"] = max(0, overflow)
+    if axe:
+        entry["axe"] = run_axe(page)
+    page.screenshot(path=shot, full_page=name not in ("explore", "plan"))
+    page.close()
+    return entry
+
+
+def scenarios(browser, base, out):
+    """User journeys with assertions. Each returns {"name", "ok", "detail"}."""
+    results = []
+
+    def scenario(name, fn, **ctx):
+        context = browser.new_context(**{**VIEWPORTS["phone"], **ctx})
+        page = context.new_page()
+        t0 = time.perf_counter()
+        try:
+            detail = fn(page)
+            ok = True
+        except Exception as err:  # noqa: BLE001
+            detail, ok = str(err)[:300], False
+        try:
+            page.screenshot(path=str(out / f"scenario-{name}.png"))
+        except Exception:  # noqa: BLE001
+            pass
+        results.append({"name": name, "ok": ok, "ms": round((time.perf_counter() - t0) * 1000), "detail": detail})
+        context.close()
+
+    def trip(page):
+        page.goto(base + "/plan/?from=317&to=338", wait_until="load")
+        page.wait_for_selector(".trip-option, .option-card, [data-trip-option]", timeout=30_000)
+        cards = page.locator(".trip-option, .option-card, [data-trip-option]")
+        first = cards.first.inner_text()
+        assert "min" in first, first
+        return f"{cards.count()} options; first: {' '.join(first.split())[:140]}"
+
+    def step_free(page):
+        r = page.request.get(base + "/api/trip/?from=11&to=40&step_free=1")
+        data = r.json()
+        assert data.get("options"), data
+        stations = json.load(open(Path(__file__).resolve().parents[1] / "myapp/data/stations.json"))
+        stations = stations["stations"] if isinstance(stations, dict) else stations
+        ada = {s["id"]: s["accessibility"] for s in stations}
+        bad = []
+        for option in data["options"]:
+            for leg in option.get("legs", []):
+                if leg.get("kind") == "ride":
+                    for end in (leg.get("from"), leg.get("to")):
+                        sid = end.get("id") if isinstance(end, dict) else end
+                        if sid in ada and ada[sid] != "ADA accessible":
+                            bad.append(sid)
+        assert not bad, f"step-free trip uses non-accessible stations {bad}"
+        return f"{len(data['options'])} step-free options, all boarding/alighting stations accessible"
+
+    def board(page):
+        page.goto(base + "/station/317/", wait_until="load")
+        page.wait_for_selector(".arrival, .departure, [data-departure]", timeout=30_000)
+        return " ".join(page.locator(".arrival, .departure, [data-departure]").first.inner_text().split())[:120]
+
+    def offline(page):
+        page.goto(base + "/", wait_until="load")
+        page.wait_for_timeout(2500)
+        page.context.set_offline(True)
+        page.reload(wait_until="load")
+        page.wait_for_timeout(4000)
+        text = page.inner_text("body")
+        assert "offline" in text.lower() or "saved" in text.lower() or "cached" in text.lower(), text[:300]
+        return "offline notice shown"
+
+    def large_text(page):
+        page.goto(base + "/", wait_until="load")
+        page.evaluate("() => localStorage.setItem('nyc-transit-a11y', JSON.stringify({text: 'larger', contrast: true}))")
+        page.reload(wait_until="load")
+        page.wait_for_timeout(2500)
+        overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert overflow <= 1, f"horizontal overflow {overflow}px at larger text"
+        return "no horizontal overflow at larger text + high contrast"
+
+    def slow(page):
+        cdp = page.context.new_cdp_session(page)
+        cdp.send("Network.enable")
+        cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": 400,
+                 "downloadThroughput": 400 * 1024 / 8, "uploadThroughput": 400 * 1024 / 8})
+        t0 = time.perf_counter()
+        page.goto(base + "/", wait_until="load", timeout=120_000)
+        load = round((time.perf_counter() - t0) * 1000)
+        ready, ready_ms = wait_ready(page)
+        stuck = stuck_loading(page)
+        assert not stuck, f"still loading after slow 3G: {stuck}"
+        return f"slow 3G: load {load} ms, ready={ready} after {ready_ms} ms"
+
+    scenario("trip", trip)
+    scenario("step-free", step_free)
+    scenario("station-board", board)
+    scenario("offline", offline)
+    scenario("large-text", large_text)
+    if browser.browser_type.name == "chromium":
+        scenario("slow-3g", slow)
+    scenario("reduced-motion-dark", lambda p: (p.goto(base + "/map/", wait_until="load"), p.wait_for_timeout(3000), "ok")[2],
+             reduced_motion="reduce", color_scheme="dark")
+    return results
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--label", default="run")
+    ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--quick", action="store_true", help="chromium desktop + phone only")
+    args = ap.parse_args()
+    base = args.base.rstrip("/")
+    out = Path(args.out)
+    (out / "shots").mkdir(parents=True, exist_ok=True)
+
+    # Wake the server (Render's free plan sleeps) and time it.
+    t0 = time.perf_counter()
+    try:
+        urllib.request.urlopen(base + "/api/health/", timeout=120).read()
+    except Exception as err:  # noqa: BLE001
+        print("health failed:", err)
+    report = {"base": base, "label": args.label, "first_request_ms": round((time.perf_counter() - t0) * 1000),
+              "api": api_timings(base), "pages": [], "scenarios": {}}
+
+    with sync_playwright() as pw:
+        plan = [("chromium", "desktop", "light", True), ("chromium", "phone", "light", False),
+                ("chromium", "desktop", "dark", False), ("chromium", "phone", "dark", False)]
+        if not args.quick:
+            plan += [("chromium", "tablet", "light", False), ("webkit", "phone", "light", False),
+                     ("firefox", "desktop", "light", False)]
+        browsers = {}
+        for engine, vp, scheme, axe in plan:
+            if engine not in browsers:
+                browsers[engine] = getattr(pw, engine).launch()
+            context = browsers[engine].new_context(**VIEWPORTS[vp], color_scheme=scheme)
+            for name, path in PAGES:
+                shot = str(out / "shots" / f"{name}-{engine}-{vp}-{scheme}.png")
+                entry = visit(context, base, name, path, shot, args.label, axe=axe)
+                entry.update(engine=engine, viewport=vp, scheme=scheme)
+                report["pages"].append(entry)
+                print(f"{engine:8} {vp:7} {scheme:5} {name:9} status={entry['status']} ready={entry['ready']} "
+                      f"{entry['ready_ms']}ms errors={len(entry['console_errors'])} stuck={entry['stuck']}")
+            context.close()
+        for engine in ("chromium",) if args.quick else ("chromium", "webkit"):
+            if engine not in browsers:
+                browsers[engine] = getattr(pw, engine).launch()
+            sdir = out / f"scenarios-{engine}"
+            sdir.mkdir(exist_ok=True)
+            report["scenarios"][engine] = scenarios(browsers[engine], base, sdir)
+        for b in browsers.values():
+            b.close()
+
+    (out / "report.json").write_text(json.dumps(report, indent=2))
+    summary = summarize(report)
+    (out / "summary.md").write_text(summary)
+    print(summary)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+            fh.write(summary + "\n")
+    if args.strict:
+        problems = [p for p in report["pages"] if p["status"] != 200 or p["stuck"] or
+                    any("pageerror" in e for e in p["console_errors"]) or p["horizontal_overflow_px"] > 1]
+        serious = [(p["page"], v["id"]) for p in report["pages"] for v in (p.get("axe") or [])
+                   if v["impact"] in ("serious", "critical")]
+        failed_scenarios = [s["name"] for runs in report["scenarios"].values() for s in runs if not s["ok"]]
+        if problems or serious or failed_scenarios:
+            print("STRICT FAIL:", json.dumps({"pages": [(p["page"], p["engine"], p["viewport"]) for p in problems],
+                                              "axe": serious, "scenarios": failed_scenarios}))
+            sys.exit(1)
+
+
+def summarize(r):
+    lines = [f"## Browser run: {r['label']} ({r['base']})", "",
+             f"First request (wakes the server): {r['first_request_ms']} ms", "",
+             "| API | median ms | runs ms | KB | status |", "|---|---|---|---|---|"]
+    for path, a in r["api"].items():
+        lines.append(f"| `{path}` | {a['median_ms']} | {a['ms']} | {a['bytes'] // 1024} | {a['status'][0]} |")
+    lines += ["", "| page | engine | view | scheme | status | ready | ready ms | LCP ms | KB | errors | stuck | overflow | axe (serious+) |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for p in r["pages"]:
+        axe = p.get("axe")
+        axe_txt = "" if axe is None else str(sum(1 for v in axe if v["impact"] in ("serious", "critical"))) + \
+            (" (" + ", ".join(sorted({v["id"] for v in axe if v["impact"] in ("serious", "critical")})) + ")" if axe else "")
+        lines.append(f"| {p['page']} | {p['engine']} | {p['viewport']} | {p['scheme']} | {p['status']} | {p['ready']} | "
+                     f"{p['ready_ms']} | {p['timing'].get('lcp')} | {p['timing'].get('kb')} | {len(p['console_errors'])} | "
+                     f"{'; '.join(p['stuck'])[:40]} | {p['horizontal_overflow_px']} | {axe_txt} |")
+    lines += ["", "| scenario | engine | ok | ms | detail |", "|---|---|---|---|---|"]
+    for engine, runs in r["scenarios"].items():
+        for s in runs:
+            lines.append(f"| {s['name']} | {engine} | {'✅' if s['ok'] else '❌'} | {s['ms']} | {str(s['detail'])[:160].replace('|', '/')} |")
+    errs = sorted({e for p in r["pages"] for e in p["console_errors"]})
+    if errs:
+        lines += ["", "Console errors seen:", *[f"- `{e}`" for e in errs[:25]]]
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    main()
