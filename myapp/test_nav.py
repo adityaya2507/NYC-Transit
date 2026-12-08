@@ -149,3 +149,21 @@ class TypoSearchTests(SimpleTestCase):
         self.assertEqual(data["results"][0]["name"], "55 Clark Street")
         self.assertLess(took, 3.5)
         self.assertGreater(geocode._photon_paused_until[0], _time.time())  # skipped for a while
+
+
+class SamePlaceNamesTests(SimpleTestCase):
+    """GeoSearch lists aliases at one point; keep the one that matches what was typed."""
+
+    @staticmethod
+    def features(*rows):
+        return {"features": [{"geometry": {"coordinates": [lon, lat]}, "properties": {"name": n, "borough": "Manhattan", "layer": "venue"}}
+                             for n, lat, lon in rows]}
+
+    def test_central_park_is_central_park_not_the_zoo(self):
+        payload = self.features(("CENTRAL PARK ZOO CENTRAL GARDEN", 40.7825, -73.9655),
+                                ("6601 CENTRAL PK-NEAR CENTRAL PARK W", 40.7721, -73.9778), ("CENTRAL PARK", 40.7825, -73.9655))
+        self.assertEqual(geocode.simplify_geosearch(payload, "Central Park")[0]["name"], "Central Park")
+
+    def test_fort_rather_than_ft(self):
+        payload = self.features(("FT TRYON PARK", 40.8621, -73.9323), ("FORT TRYON PARK", 40.8621, -73.9323))
+        self.assertEqual([p["name"] for p in geocode.simplify_geosearch(payload, "Fort Tryon")], ["Fort Tryon Park"])

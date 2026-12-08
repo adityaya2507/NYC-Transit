@@ -22,6 +22,55 @@ const NYC = { south: 40.48, north: 40.93, west: -74.27, east: -73.68 };
 const STATION_WORDS = /\b(station|stn|subway|stop)\b/i;
 
 let uid = 0;
+const PHOTON_URL = "https://photon.komoot.io/api/";
+const PHOTON_TIMEOUT_MS = 2500;
+const SAME_PLACE_M = 80;
+
+/** Photon (OpenStreetMap) suggestions, straight from the browser; [] on any trouble. */
+export async function photonSearch(query) {
+  const params = new URLSearchParams({ q: query, limit: "6", bbox: `${NYC.west},${NYC.south},${NYC.east},${NYC.north}`, lat: "40.73", lon: "-73.95" });
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = setTimeout(() => ctrl?.abort(), PHOTON_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${PHOTON_URL}?${params}`, { signal: ctrl?.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!res.ok) return [];
+    return simplifyPhoton(await res.json());
+  } catch (_) { return []; } finally { clearTimeout(timer); }
+}
+
+export function simplifyPhoton(payload) {
+  const out = [];
+  for (const f of payload?.features || []) {
+    const [lon, lat] = f.geometry?.coordinates || [];
+    if (!(lat >= NYC.south && lat <= NYC.north && lon >= NYC.west && lon <= NYC.east)) continue;
+    const p = f.properties || {};
+    const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+    const name = p.name || street;
+    if (!name) continue;
+    const area = p.district || p.locality || p.city || "";
+    out.push({ name, label: [street !== name ? street : "", area].filter(Boolean).join(", "), lat, lon, kind: p.osm_value || "place" });
+  }
+  return out;
+}
+
+const metres = (a, b) => {
+  const k = Math.PI / 180;
+  return 6371000 * Math.hypot((b.lat - a.lat) * k, (b.lon - a.lon) * k * Math.cos(a.lat * k));
+};
+const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** City answers first for addresses; OpenStreetMap places added unless they're the same place again. */
+export function mergePlaces(nyc, osm, query = "") {
+  const first = /^\d/.test(query) ? nyc : [...nyc.filter((p) => squash(p.name).startsWith(squash(query))), ...osm];
+  const rest = /^\d/.test(query) ? osm : nyc.filter((p) => !squash(p.name).startsWith(squash(query)));
+  const merged = [];
+  for (const p of [...first, ...rest]) {
+    const k = squash(p.name);
+    if (merged.some((m) => metres(m, p) < SAME_PLACE_M && (squash(m.name).includes(k.slice(0, 6)) || k.includes(squash(m.name).slice(0, 6))))) continue;
+    merged.push(p);
+  }
+  return merged;
+}
 
 // ---------- recent searches (this device only) ----------
 
@@ -187,8 +236,11 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   }
 
   function geocode(query, full = false) {
-    const promise = getJSON(`/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}`, { timeout: SEARCH_TIMEOUT_MS, retries: 0 })
+    const server = getJSON(`/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}`, { timeout: SEARCH_TIMEOUT_MS, retries: 0 })
       .then((d) => { if (!full) lastCorrected = d.corrected || ""; return d.results || []; }).catch(() => []);
+    // Businesses and other OpenStreetMap places come from Photon, asked by the browser itself.
+    const osm = full ? Promise.resolve([]) : photonSearch(query);
+    const promise = Promise.all([server, osm]).then(([nyc, places]) => mergePlaces(nyc, places, query));
     if (!full) pending = { query, promise };
     return promise;
   }

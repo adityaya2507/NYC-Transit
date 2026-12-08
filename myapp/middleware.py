@@ -15,7 +15,9 @@ CSP = "; ".join([
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.googleusercontent.com https://www.google.com",
     # www.google.com: Google sign-in pings it (cleardot.gif) from the page
-    "connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://apis.google.com https://www.google.com",
+    # photon.komoot.io: place suggestions while typing come straight from the browser (Photon
+    # refuses requests from cloud servers); only the typed text is sent
+    "connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://apis.google.com https://www.google.com https://photon.komoot.io",
     "frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
     "worker-src 'self'",
     "manifest-src 'self'",

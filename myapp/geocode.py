@@ -27,6 +27,8 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from . import spelling
+
 PHOTON_URL = "https://photon.komoot.io/api/"
 GEOSEARCH_URL = "https://geosearch.planninglabs.nyc/v2/autocomplete"
 SAME_PLACE_KM = 0.08  # two answers this close with similar names are the same place
@@ -71,25 +73,50 @@ def _nice(text):
     return " ".join(w[:1].upper() + w[1:].lower() if w[:1].isalpha() else w.lower() for w in (text or "").split())
 
 
-def simplify_geosearch(payload):
-    """GeoSearch GeoJSON -> [{name, label, lat, lon, kind}] (one per spot: it lists aliases)."""
+ABBREVIATIONS = {"ft": "Fort", "pk": "Park", "prk": "Park", "plgd": "Playground", "mt": "Mount"}
+
+
+def _match_rank(name, query):
+    """0 exact, 1 starts with the query, 2 has every word, 3 otherwise (lower is better)."""
+    n, q = _key_words(name), _key_words(query)
+    if not q:
+        return 3
+    if n == q:
+        return 0
+    if n[:len(q)] == q:
+        return 1
+    return 2 if all(any(w.startswith(x) for w in n) for x in q) else 3
+
+
+def _key_words(text):
+    words = "".join(c if c.isalnum() else " " for c in (text or "").lower()).split()
+    return [ABBREVIATIONS.get(w, w).lower() for w in words]
+
+
+def simplify_geosearch(payload, query=""):
+    """GeoSearch GeoJSON -> [{name, label, lat, lon, kind}]: one per spot (it lists aliases, like
+    'Central Park Zoo' and 'Central Park' at the same point), keeping the name that best matches
+    what was typed, best matches first."""
     west, south, east, north = NYC_BBOX
-    places, spots = [], set()
-    for feature in payload.get("features", []):
+    best = {}  # spot -> (rank, order, place)
+    for order, feature in enumerate(payload.get("features", [])):
         lon, lat = feature["geometry"]["coordinates"][:2]
         if not (west <= lon <= east and south <= lat <= north):
             continue
-        spot = (round(lat, 4), round(lon, 4))
-        if spot in spots:
-            continue
-        spots.add(spot)
         props = feature.get("properties", {})
         name = _nice(props.get("name") or props.get("label", "").split(",")[0])
         if not name:
             continue
-        places.append({"name": name, "label": props.get("borough") or props.get("locality") or "",
-                       "lat": round(lat, 6), "lon": round(lon, 6), "kind": props.get("layer") or "address"})
-    return places
+        name = " ".join(ABBREVIATIONS.get(w.lower(), w) if i == 0 or w.lower() in ("pk", "prk", "plgd") else w
+                        for i, w in enumerate(name.split()))
+        spot = (round(lat, 4), round(lon, 4))
+        rank = (_match_rank(name, query), len(name))
+        place = {"name": name, "label": props.get("borough") or props.get("locality") or "",
+                 "lat": round(lat, 6), "lon": round(lon, 6), "kind": props.get("layer") or "address"}
+        if spot not in best or rank < best[spot][0]:
+            best[spot] = (rank, best.get(spot, (None, order))[1], place)
+    ordered = sorted(best.values(), key=lambda x: (x[0][0], x[1]))
+    return [place for _, _, place in ordered]
 
 
 def _key(name):
@@ -141,7 +168,7 @@ def quick_search(query):
     from concurrent.futures import wait
 
     pool = _executor()
-    nyc = pool.submit(lambda: simplify_geosearch(fetch_geosearch(query)))
+    nyc = pool.submit(lambda: simplify_geosearch(fetch_geosearch(query), query))
     use_photon = time.time() >= _photon_paused_until[0]
     osm = pool.submit(lambda: simplify(fetch(query))) if use_photon else None
     answers = {"nyc": None, "osm": None}
@@ -278,12 +305,24 @@ def geocode_api(request):
         return JsonResponse({"results": []})
     if _over_limit(request):
         return JsonResponse({"error": "Too many searches, try again in a minute.", "results": []}, status=429)
-    try:
-        full = request.GET.get("full") == "1"
-        results = search(query, full=full)
-    except (OSError, ValueError, KeyError):
+    full = request.GET.get("full") == "1"
+    corrected = spelling.correct(query)
+    results, failed = [], 0
+    # A misspelt word ("Fort Tyron") finds nothing at the address services: search the corrected
+    # text too, and put its answers first.
+    for text in ([corrected] if corrected else []) + [query]:
+        try:
+            found = search(text, full=full)
+        except (OSError, ValueError, KeyError):
+            failed += 1
+            continue
+        results = merge(results, found) if results else found
+    if not results and failed == (2 if corrected else 1):
         return JsonResponse({"error": "Address search is unavailable right now.", "results": []}, status=503)
     source = "© OpenStreetMap contributors" if full else "NYC GeoSearch (NYC Planning) · © OpenStreetMap contributors"
-    response = JsonResponse({"results": results, "source": source})
+    payload = {"results": results[:MAX_RESULTS], "source": source}
+    if corrected and results:
+        payload["corrected"] = corrected
+    response = JsonResponse(payload)
     response["Cache-Control"] = "public, max-age=3600"
     return response
