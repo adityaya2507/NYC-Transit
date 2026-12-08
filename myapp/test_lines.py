@@ -76,6 +76,12 @@ class PlannedTests(TestCase):
         self.assertNotIn("A", planned.statuses_at(self.sat - timedelta(hours=2)))
         self.assertNotIn("4", planned.statuses_at(self.now))  # station notices don't change a line's service
 
+    def test_todays_delays_dont_follow_a_trip_into_tomorrow(self):
+        self.assertEqual(planned.statuses_at(self.now + timedelta(minutes=30)).get("2"), "Delays")
+        self.assertNotIn("2", planned.statuses_at(self.now + timedelta(days=1)))
+        tomorrow = self.now + timedelta(days=1)
+        self.assertEqual(planned.affecting({"2"}, tomorrow, tomorrow + timedelta(minutes=20)), [])
+
     def test_trip_planner_uses_the_alerts_for_its_time(self):
         later = self.sat + timedelta(hours=10)
         self.assertEqual(planned.problems_for_trip(later, None, {})["A"], "Planned - Part Suspended")

@@ -124,14 +124,24 @@ def occurrences(start, end, route=None, borough=None, kind=None, include_now=Tru
     return entries
 
 
+UNPLANNED_HORIZON = timedelta(hours=2)  # beyond this, only planned work is assumed to still apply
+
+
+def _is_planned(alert):
+    return (alert.alert_type or "").startswith("Planned") or alert.alert_type in INFO_ONLY_TYPES
+
+
 def statuses_at(moment, exclude_info=True):
     """{route: alert type} for alerts in effect at `moment` (a datetime). Worst kind wins."""
     rank = {"suspended": 0, "stops_skipped": 1, "reroute": 2, "delays": 3, "other": 4, "station": 5}
     best = {}
     moment = moment.astimezone(NEW_YORK)
+    far = moment - timezone.now() > UNPLANNED_HORIZON
     for alert in ServiceAlert.objects.all():
         if exclude_info and alert.alert_type in INFO_ONLY_TYPES:
             continue
+        if far and not _is_planned(alert):
+            continue  # a delay right now says nothing about tomorrow
         if not any(s <= moment < e for s, e in _windows(alert, moment + timedelta(days=1))):
             continue
         k = kind_of(alert.alert_type)
@@ -144,7 +154,8 @@ def statuses_at(moment, exclude_info=True):
 def affecting(routes, start, end):
     """Alerts that apply to any of `routes` at some time in [start, end] (for one trip)."""
     hits = []
-    for entry in occurrences(start, end + timedelta(seconds=1)):
+    far = start - timezone.now() > UNPLANNED_HORIZON
+    for entry in occurrences(start, end + timedelta(seconds=1), include_now=not far):
         if set(entry["routes"]) & set(routes):
             hits.append({k: entry[k] for k in ("id", "type", "kind", "header", "routes", "start", "end")})
     seen, out = set(), []
