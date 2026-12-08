@@ -101,12 +101,14 @@ function renderNow() {
   parts.push(head);
   if (!data.planned.length) parts.push(el("p", "meta", t("lp.noPlanned")));
   else {
+    // One entry per alert (many repeat nightly), with how many more times it happens.
     const list = el("ul", "lp-alerts");
-    const seen = new Set();
-    data.planned.forEach((a) => {
-      if (seen.has(`${a.id}${a.start}`) || seen.size >= 6) return;
-      seen.add(`${a.id}${a.start}`);
-      list.append(alertItem(a, true));
+    const byId = new Map();
+    data.planned.forEach((a) => { if (!byId.has(a.id)) byId.set(a.id, []); byId.get(a.id).push(a); });
+    [...byId.values()].slice(0, 8).forEach((times) => {
+      const item = alertItem(times[0], true);
+      if (times.length > 1) item.querySelector(".lp-alert-head .meta").append(document.createTextNode(` · ${tn("lp.moreTimes", times.length - 1)}`));
+      list.append(item);
     });
     parts.push(list);
   }

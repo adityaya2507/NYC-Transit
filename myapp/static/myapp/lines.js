@@ -128,7 +128,7 @@ function card(route) {
   }
   const meta = el("div", "lx-card-meta");
   const elev = outages.filter((o) => !o.upcoming && o.type === "Elevator" && o.lines.includes(route)).length;
-  if (s.alerts) meta.append(tag("triangle-alert", tn("lx.alertsNow", s.alerts), "bad"));
+  if (s.alerts) meta.append(tag(cat === "planned" ? "calendar" : "triangle-alert", tn(cat === "planned" ? "lx.plannedNow" : "lx.alertsNow", s.alerts), cat === "planned" ? "planned" : "bad"));
   if (s.upcoming) meta.append(tag("calendar", tn("lx.plannedSoon", s.upcoming), "planned"));
   if (elev) meta.append(tag("accessibility", tn("lx.elevatorsOut", elev), "muted"));
   if (meta.childNodes.length) a.append(meta);
