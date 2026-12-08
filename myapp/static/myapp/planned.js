@@ -12,6 +12,7 @@ const DAY_MS = 86400000;
 const MAX_BULLETS_IN_CELL = 6;
 let data = null;
 let onlyDay = null;
+const initial = new URLSearchParams(location.search); // borough/kind options arrive with the first answer
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const fromIso = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -45,7 +46,10 @@ function params() {
   const p = new URLSearchParams();
   p.set("from", $("pl-from").value);
   p.set("to", $("pl-to").value);
-  for (const [k, id] of [["route", "pl-route"], ["borough", "pl-borough"], ["kind", "pl-kind"]]) if ($(id).value) p.set(k, $(id).value);
+  for (const [k, id] of [["route", "pl-route"], ["borough", "pl-borough"], ["kind", "pl-kind"]]) {
+    const value = $(id).options.length > 1 ? $(id).value : initial.get(k);
+    if (value) p.set(k, value);
+  }
   p.set("planned_only", $("pl-planned-only").checked ? "1" : "0");
   return p;
 }
@@ -58,9 +62,11 @@ function fillSelects() {
   if (boroughs.options.length === 1) data.boroughs.forEach((b) => { const o = el("option", null, b); o.value = b; boroughs.append(o); });
   const kinds = $("pl-kind");
   if (kinds.options.length === 1) data.kinds.forEach((k) => { const o = el("option", null, kindLabel(k)); o.value = k; kinds.append(o); });
-  const p = new URLSearchParams(location.search);
-  boroughs.value = p.get("borough") || "";
-  kinds.value = p.get("kind") || "";
+  if (!fillSelects.done) {
+    boroughs.value = initial.get("borough") || "";
+    kinds.value = initial.get("kind") || "";
+    fillSelects.done = true;
+  }
 }
 
 async function load() {
