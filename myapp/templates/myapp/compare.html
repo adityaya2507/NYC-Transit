@@ -1,0 +1,40 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  {% include "myapp/_head.html" %}
+  <link rel="stylesheet" href="{% static 'myapp/lines.css' %}">
+  <link rel="stylesheet" href="{% static 'myapp/line.css' %}">
+  <title>Compare lines · NYC Transit Hub</title>
+</head>
+<body data-page="compare">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="lx line-page compare-page">
+    {% include "myapp/_subnav_status.html" %}
+    <section class="lx-hero" aria-labelledby="cmp-title">
+      <div class="lx-hero-text">
+        <p class="eyebrow" data-i18n="cmp.eyebrow">Reliability, waits, frequency and accessibility</p>
+        <h1 id="cmp-title" class="lx-title" data-i18n="cmp.title">Compare subway lines</h1>
+        <p class="lx-headline" id="cmp-summary" data-i18n="cmp.intro">Pick up to six lines. Official figures come from the MTA; the rest is what this site has observed.</p>
+      </div>
+    </section>
+
+    <section class="card lp-section cmp-head" aria-label="Lines">
+      <div class="lx-board-head">
+        <h2 data-i18n="cmp.pick">Lines to compare</h2>
+        <div class="seg" role="group" id="cmp-period">
+          <button type="button" data-days="7" aria-pressed="false" data-i18n="la.p7">7 days</button>
+          <button type="button" data-days="30" aria-pressed="true" data-i18n="la.p30">30 days</button>
+          <button type="button" data-days="90" aria-pressed="false" data-i18n="la.p90">90 days</button>
+        </div>
+      </div>
+      <div class="cmp-picker" id="cmp-picker"></div>
+    </section>
+
+    <div id="cmp-mount" aria-live="polite"><div class="skeleton lx-skel"></div></div>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script type="module" src="{% static 'myapp/line-compare.js' %}"></script>
+</body>
+</html>

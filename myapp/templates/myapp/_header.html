@@ -8,7 +8,7 @@
       <a href="/" {% if page == "home" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/brand/icons/house.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.home">Home</span></a>
       <a href="/plan/" {% if page == "plan" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/vendor/lucide/route.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.plan">Plan</span></a>
       <a href="/map/" {% if page == "map" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/vendor/lucide/map.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.explore">Explore</span></a>
-      <a href="/lines/" {% if page == "lines" or page == "stops" or page == "line" or page == "planned" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/brand/icons/activity.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.status">Status</span></a>
+      <a href="/lines/" {% if page == "lines" or page == "stops" or page == "line" or page == "planned" or page == "compare" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/brand/icons/activity.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.status">Status</span></a>
       <a href="/stations/" {% if page == "stations" or page == "station" %}aria-current="page"{% endif %}><span class="icon nav-icon" style="--icon:url('{% static 'myapp/vendor/lucide/map-pin.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.stations">Stations</span></a>
     </nav>
     <div class="sign-tools">
