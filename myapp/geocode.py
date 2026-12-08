@@ -240,7 +240,7 @@ def _over_limit(request):
 def geocode_api(request):
     """GET /api/geocode/?q=NYU Tandon[&full=1] -> places in NYC matching the text.
 
-    Without full=1: quick suggestions while typing (Photon). With full=1: the fuller
+    Without full=1: quick suggestions while typing (NYC GeoSearch + Photon). With full=1: the fuller
     search (Nominatim), for when the rider presses Enter.
     """
     query = " ".join(request.GET.get("q", "").split())[:MAX_QUERY_CHARS]
@@ -249,7 +249,8 @@ def geocode_api(request):
     if _over_limit(request):
         return JsonResponse({"error": "Too many searches, try again in a minute.", "results": []}, status=429)
     try:
-        results = search(query, full=request.GET.get("full") == "1")
+        full = request.GET.get("full") == "1"
+        results = search(query, full=full)
     except (OSError, ValueError, KeyError):
         return JsonResponse({"error": "Address search is unavailable right now.", "results": []}, status=503)
     source = "© OpenStreetMap contributors" if full else "NYC GeoSearch (NYC Planning) · © OpenStreetMap contributors"
