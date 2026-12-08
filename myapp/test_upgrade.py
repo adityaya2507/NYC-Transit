@@ -79,6 +79,16 @@ class PageTests(TestCase):
     def test_unknown_station_is_404(self):
         self.assertEqual(self.client.get("/station/nope/").status_code, 404)
 
+    def test_station_page_lists_transfers_inside_the_station(self):
+        response = self.client.get("/station/317/")  # Times Sq-42 St (1 2 3)
+        self.assertContains(response, 'id="transfers"')
+        self.assertContains(response, "myapp/stations.css")
+        data = response.context["station"]
+        changes = {x["id"]: x for x in data["transfers"]}
+        self.assertTrue(changes, "Times Sq joins other platforms")
+        self.assertTrue(any("7" in x["lines"] for x in changes.values()))
+        self.assertTrue(all(x["minutes"] >= 1 for x in changes.values()))
+
     def test_service_worker_is_served_from_the_root(self):
         response = self.client.get("/sw.js")
         self.assertEqual(response["Content-Type"], "text/javascript")

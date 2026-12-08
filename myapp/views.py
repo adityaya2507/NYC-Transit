@@ -199,6 +199,9 @@ def station_page(request, station_id):
     station = station_by_id(station_id)
     if not station:
         raise Http404("No such station")
+    from . import transit
+
+    station = {**station, "transfers": transit.station_transfers(station["id"])}
     return render(request, "myapp/station.html", _page_context("station", station=station))
 
 

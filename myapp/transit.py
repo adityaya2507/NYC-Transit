@@ -233,6 +233,27 @@ def complex_transfers(station_id, route=None):
     return lines_here, joined
 
 
+def station_transfers(station_id):
+    """Where you can change trains from this station without paying again: the other platforms
+    and stations joined to it inside the system, with the lines there, the walk and whether
+    that platform is step-free. Nearest first."""
+    stations = _stations()
+    if station_id not in stations:
+        return []
+    _, _, walks = _graph()
+    found = []
+    for other, minutes, inside in walks.get(station_id, ()):
+        if not inside or other not in stations:
+            continue
+        st = stations[other]
+        found.append({
+            "id": other, "name": st["name"], "lines": st.get("lines", []), "minutes": max(1, round(minutes)),
+            "same_name": st["name"] == stations[station_id]["name"], "ada": _ada(other),
+        })
+    found.sort(key=lambda f: (f["minutes"], f["name"]))
+    return found
+
+
 def _reference_days(table, today=None):
     """A weekday, a Saturday and a Sunday the timetable covers (nearest from today)."""
     from datetime import date, timedelta

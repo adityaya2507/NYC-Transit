@@ -3,6 +3,7 @@
 <head>
   <link rel="stylesheet" href="{% static 'myapp/vendor/leaflet/leaflet.css' %}">
   {% include "myapp/_head.html" %}
+  <link rel="stylesheet" href="{% static 'myapp/stations.css' %}">
   <title>{{ station.name }} · NYC Transit Hub</title>
 </head>
 <body data-page="station" data-station-id="{{ station.id }}">
@@ -21,27 +22,30 @@
 
     <div class="station-layout defer-until-ready">
       <div class="station-col">
-        <section class="card panel" aria-labelledby="service-title">
-          <h2 id="service-title" class="section-title" data-i18n="stationPage.service">Service right now</h2>
-          <ul id="line-status" class="line-status-list"><li class="meta" data-i18n="loadingAlerts">Loading…</li></ul>
+        <section class="card panel board-panel" aria-labelledby="arrivals-title">
+          <div class="board-head">
+            <h2 id="arrivals-title" class="section-title" data-i18n="arrivals.title">Next trains</h2>
+            <p id="arrivals-updated" class="board-live meta"></p>
+          </div>
+          <div id="line-status" class="board-status"></div>
+          <div id="arrivals" aria-live="polite"><div class="skeleton skeleton-card"></div></div>
+        </section>
+        <section id="transfers-panel" class="card panel" aria-labelledby="transfers-title" hidden>
+          <h2 id="transfers-title" class="section-title" data-i18n="station.transfersTitle">Changing trains here</h2>
+          <div id="transfers"></div>
         </section>
         <section class="card panel" aria-labelledby="exits-title">
           <h2 id="exits-title" class="section-title" data-i18n="exit.heading">Exits</h2>
           <div id="station-exits"><p class="meta" data-i18n="loadingAlerts">Loading…</p></div>
         </section>
-        <section class="card panel" aria-labelledby="train-stops-title">
-          <h2 id="train-stops-title" class="section-title" data-i18n="stationPage.trainStops">Where the trains stop</h2>
-          <div id="train-stops"></div>
-        </section>
-        <section class="card panel" aria-labelledby="arrivals-title">
-          <h2 id="arrivals-title" class="section-title" data-i18n="arrivals.title">Next trains</h2>
-          <div id="arrivals" aria-live="polite"><p class="empty" data-i18n="loadingAlerts">Loading…</p></div>
-          <p id="arrivals-updated" class="meta"></p>
-        </section>
         <section class="card panel" aria-labelledby="alerts-title">
           <h2 id="alerts-title" class="section-title" data-i18n="station.alertsTitle">Alerts affecting this station’s lines</h2>
           <p class="meta" data-i18n="station.alertsNote">These are line-wide alerts and may not affect this specific station.</p>
           <div id="station-alerts" aria-live="polite"><p class="empty" data-i18n="loadingAlerts">Loading alerts…</p></div>
+        </section>
+        <section class="card panel" aria-labelledby="train-stops-title">
+          <h2 id="train-stops-title" class="section-title" data-i18n="stationPage.trainStops">Where the trains stop</h2>
+          <div id="train-stops"></div>
         </section>
       </div>
       <div class="station-col">

@@ -65,3 +65,36 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .strip-mark { background: #fff; }
 }
+
+/* ---------- station page: departure board ---------- */
+
+.board-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.board-live { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.board-live:not(:empty)::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--live); animation: pulse 2.4s infinite; }
+.board-status { display: flex; flex-wrap: wrap; gap: 6px; }
+.board-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; text-decoration: none; font-weight: 650; font-size: .86rem; background: var(--bad-bg); color: var(--bad); }
+.board-chip.planned { background: var(--planned-bg); color: var(--planned); }
+.board-chip .bullet { width: 22px; height: 22px; font-size: .76rem; }
+.board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.board-dir { min-width: 0; display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: var(--radius-sm); background: var(--night); color: #EAF0FF; }
+.board-dir-title { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: #9AA6BF; font-weight: 750; }
+.board-dir .empty { color: #9AA6BF; }
+.board-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.board-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "bullet to due" "bullet to time"; align-items: center; gap: 0 10px; padding: 8px 6px; border-top: 1px solid rgb(255 255 255 / .08); }
+.board-row:first-child { border-top: 0; }
+.board-row > :first-child { grid-area: bullet; }
+.board-to { grid-area: to; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-due { grid-area: due; justify-self: end; font-variant-numeric: tabular-nums; font-weight: 800; color: #FFC531; }
+.board-row.next .board-due { font-size: 1.15rem; }
+.board-time { grid-area: time; justify-self: end; font-size: .78rem; color: #9AA6BF; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .board { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- station page: changing trains, step-free way in ---------- */
+
+#transfers { display: grid; gap: 6px; }
+.transfer-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: inherit; text-decoration: none; }
+.transfer-row:hover { background: var(--surface-3); }
+.transfer-text { display: grid; min-width: 0; }
+.transfer-text .meta { margin: 0; }
+.access-ways { margin: 0 0 6px; padding-left: 20px; display: grid; gap: 4px; }
+.panel .board-dir h3.board-dir-title { margin: 0; padding: 0; border: 0; }
