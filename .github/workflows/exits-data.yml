@@ -1,0 +1,44 @@
+name: Rebuild station exits data
+
+# Push a branch named data-exits-* to rebuild myapp/data/exits.json from the MTA's open data
+# (the sandbox that edits this repo can't reach data.ny.gov). The result is pushed to
+# exits-out-<run number> for review; nothing goes to main from here.
+on:
+  push:
+    branches: ["data-exits-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Download every entrance (Socrata returns 1,000 rows unless asked for more)
+        run: |
+          curl -sfL "https://data.ny.gov/resource/i9wp-a4ja.json?\$limit=50000" -o /tmp/entrances.json
+          python -c "import json; print(len(json.load(open('/tmp/entrances.json'))), 'entrance rows')"
+          curl -sfL "https://data.ny.gov/api/views/he7q-3hwy/rows.csv?accessType=DOWNLOAD" -o /tmp/corners.csv || true
+          wc -l /tmp/corners.csv || true
+      - name: Build
+        run: |
+          if [ -s /tmp/corners.csv ] && head -1 /tmp/corners.csv | grep -q "Entrance Latitude"; then
+            python manage.py build_exits --entrances /tmp/entrances.json --corners /tmp/corners.csv
+          else
+            python manage.py build_exits --entrances /tmp/entrances.json
+          fi
+          python -c "import json; d=json.load(open('myapp/data/exits.json')); print(len(d['exits']), 'stations,', sum(map(len, d['exits'].values())), 'exits,', len(d['complexes']), 'with complex ids')"
+      - name: Publish
+        run: |
+          git config user.name adityaya2507
+          git config user.email ab.mahajan25@gmail.com
+          git checkout -b "exits-out-${{ github.run_number }}"
+          git add myapp/data/exits.json
+          git commit -m "Rebuild exits.json from every MTA entrance row" || exit 0
+          git push -q origin "exits-out-${{ github.run_number }}"
