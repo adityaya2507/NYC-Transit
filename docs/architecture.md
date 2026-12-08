@@ -281,3 +281,33 @@ id sequences; it only reads the old database and is safe to re-run. See
 - Sign-in is Firebase (Google); the backend verifies the ID token on every write.
 - `/api/push/run/` only sends messages that are already due, so it is safe to call publicly.
 - The geocoder only receives the text typed into the search box.
+
+## Stations, station pages and strip maps (December 2026)
+
+- **`/stations/`** (`stations.html`, `stations-page.js`, `stations.css`): a station finder.
+  Search by name with line, borough and step-free filters; stations near you and your saved
+  stations with live departures; accessible elevators out of service right now; every
+  station A–Z by borough. It deliberately shows no line status (that's the Lines page).
+- **`/station/<id>/`**: a departure board at the top (each direction's next six trains,
+  destination, a countdown that ticks between the 30 s refreshes, clock time, when the MTA
+  data is from), chips only for lines with a problem, **Changing trains here**
+  (`transit.station_transfers`: platforms and stations joined inside the station, walk
+  minutes, step-free or not), exits, the step-free way in (elevator/ramp entrances), alerts
+  naming the station first, every stop its lines make, nearby stations (excluding its own
+  platforms).
+- **`/stops/`**: MTA-style strip maps from `/api/line/<route>/` (`transit.strip_map`). For
+  each stop: `service` (`all_times`, `no_late_nights`, `late_nights`, `rush_hours`,
+  `weekdays`, `part_time`) worked out from which hours the route's trips stop there on a
+  weekday, a Saturday and a Sunday of the loaded timetable (so it reflects this week's
+  planned work); `transfers` and `joined` (in-station passages); `ada`; `outage_names` (to
+  match live elevator outages exactly); `terminal`. Stations named in a current alert for
+  the line are marked (whole-name match only, labelled "Named in an alert"). Until the
+  timetable has loaded the API answers without service times and is cached for 60 s
+  instead of an hour.
+
+## Live trains payload
+
+`/api/trains/` takes `?bbox=s,w,n,e` (only trains whose track is inside the box) and
+`?tol=` (simplify each track path with Ramer–Douglas–Peucker, at most ~200 m). The map asks
+for its view padded by half a screen, with coarser paths when zoomed out, and fetches again
+after you pan or zoom.

@@ -18,6 +18,7 @@ const PRECACHE = [
   "/static/myapp/i18n.js", "/static/myapp/shell.js", "/static/myapp/geo.js", "/static/myapp/stations.js",
   "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js", "/static/myapp/journey.js",
   "/static/myapp/home.js", "/static/myapp/profile.js", "/static/myapp/places.js", "/static/myapp/reliability-card.js", "/static/myapp/brand/logo-mark.svg",
+  "/static/myapp/stations.css", "/static/myapp/stations-page.js",
   "/static/myapp/vendor/leaflet/leaflet.js", "/static/myapp/vendor/leaflet/leaflet.css",
 ];
 // Data that changes rarely: show the cached copy at once, refresh it in the background.
