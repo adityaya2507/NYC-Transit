@@ -1,0 +1,56 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  {% include "myapp/_head.html" %}
+  <link rel="stylesheet" href="{% static 'myapp/lines.css' %}">
+  <title>Planned work · NYC Transit Hub</title>
+</head>
+<body data-page="planned">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="lx planned-page">
+    {% include "myapp/_subnav_status.html" %}
+    <section class="lx-hero pl-hero" aria-labelledby="pl-title">
+      <div class="lx-hero-text">
+        <p class="eyebrow" data-i18n="pl.eyebrow">Weekend and overnight work, closures, reroutes</p>
+        <h1 id="pl-title" class="lx-title" data-i18n="pl.title">Planned service changes</h1>
+        <p class="lx-headline" id="pl-summary" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="card pl-filters" aria-label="Filters" data-i18n-aria="pl.filters">
+      <div class="seg" role="group" aria-label="Dates" data-i18n-aria="pl.dates" id="pl-presets">
+        <button type="button" data-preset="weekend" aria-pressed="false" data-i18n="pl.weekend">This weekend</button>
+        <button type="button" data-preset="7" aria-pressed="false" data-i18n="pl.next7">Next 7 days</button>
+        <button type="button" data-preset="14" aria-pressed="true" data-i18n="pl.next14">Next 14 days</button>
+        <button type="button" data-preset="30" aria-pressed="false" data-i18n="pl.next30">Next 30 days</button>
+      </div>
+      <div class="pl-fields">
+        <label><span data-i18n="pl.from">From</span><input id="pl-from" class="field" type="date"></label>
+        <label><span data-i18n="pl.to">To</span><input id="pl-to" class="field" type="date"></label>
+        <label><span data-i18n="station.line">Line</span><select id="pl-route" class="field"><option value="" data-i18n="station.allLines">All lines</option></select></label>
+        <label><span data-i18n="pl.borough">Borough</span><select id="pl-borough" class="field"><option value="" data-i18n="pl.allBoroughs">All boroughs</option></select></label>
+        <label><span data-i18n="pl.kind">Kind</span><select id="pl-kind" class="field"><option value="" data-i18n="pl.allKinds">All changes</option></select></label>
+        <label class="filter pl-planned-only"><input type="checkbox" id="pl-planned-only" checked> <span data-i18n="pl.plannedOnly">Planned only</span></label>
+      </div>
+    </section>
+
+    <section class="card pl-cal-card" aria-labelledby="pl-cal-title">
+      <h2 id="pl-cal-title" class="visually-hidden" data-i18n="pl.calendar">Calendar</h2>
+      <div id="pl-calendar" class="pl-calendar"></div>
+    </section>
+
+    <section aria-labelledby="pl-list-title">
+      <div class="lx-board-head">
+        <h2 id="pl-list-title" data-i18n="pl.list">Day by day</h2>
+        <button id="pl-clear-day" class="text-btn" type="button" hidden data-i18n="pl.allDays">Show all days</button>
+      </div>
+      <div id="pl-list" class="pl-list" aria-live="polite"><div class="skeleton lx-skel"></div></div>
+      <p class="meta pl-planner-note" data-i18n="pl.plannerNote">Trips you plan for a later time already take these changes into account.</p>
+    </section>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script type="module" src="{% static 'myapp/planned.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  {% include "myapp/_head.html" %}
+  <link rel="stylesheet" href="{% static 'myapp/lines.css' %}">
+  <title>Line Status · NYC Transit Hub</title>
+</head>
+<body data-page="lines">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="lx">
+    {% include "myapp/_subnav_status.html" %}
+
+    <section class="lx-hero" aria-labelledby="lx-title">
+      <div class="lx-hero-text">
+        <p class="eyebrow lx-live"><span class="live-dot" aria-hidden="true"></span><span data-i18n="live">Live</span> <span id="lx-updated"></span>
+          <button id="lx-refresh" class="text-btn" type="button" data-i18n="refresh">Refresh</button></p>
+        <h1 id="lx-title" class="lx-title" data-i18n="lx.title">Subway network</h1>
+        <p id="lx-headline" class="lx-headline" aria-live="polite"></p>
+      </div>
+      <div class="lx-health" id="lx-health" aria-live="polite"></div>
+    </section>
+
+    <section class="lx-board" aria-labelledby="lx-board-title">
+      <div class="lx-board-head">
+        <h2 id="lx-board-title" data-i18n="lx.lines">Every line</h2>
+        <div class="lx-filters" role="group" aria-label="Filter lines" data-i18n-aria="lx.filter">
+          <button type="button" class="chip" data-filter="all" aria-pressed="true"><span data-i18n="lx.f.all">All</span> <b id="lx-n-all"></b></button>
+          <button type="button" class="chip good" data-filter="good" aria-pressed="false"><span data-i18n="lx.f.good">Good service</span> <b id="lx-n-good"></b></button>
+          <button type="button" class="chip bad" data-filter="delays" aria-pressed="false"><span data-i18n="lx.f.delays">Delays</span> <b id="lx-n-delays"></b></button>
+          <button type="button" class="chip bad" data-filter="suspended" aria-pressed="false"><span data-i18n="lx.f.suspended">Suspended</span> <b id="lx-n-suspended"></b></button>
+          <button type="button" class="chip planned" data-filter="planned" aria-pressed="false"><span data-i18n="lx.f.planned">Planned work</span> <b id="lx-n-planned"></b></button>
+          <button type="button" class="chip star" data-filter="mine" aria-pressed="false" hidden id="lx-mine-chip"><span data-i18n="lx.f.mine">Your lines</span> <b id="lx-n-mine"></b></button>
+        </div>
+      </div>
+      <div id="lx-grid" class="lx-grid" aria-live="polite">
+        <div class="skeleton lx-skel"></div><div class="skeleton lx-skel"></div><div class="skeleton lx-skel"></div><div class="skeleton lx-skel"></div>
+      </div>
+      <p id="lx-empty" class="meta" hidden data-i18n="lx.empty">No lines match this filter right now.</p>
+    </section>
+
+    <section class="lx-now" aria-labelledby="lx-now-title" id="lx-now" hidden>
+      <h2 id="lx-now-title" data-i18n="problemsTitle">What's wrong right now</h2>
+      <ul id="lx-now-list" class="lx-now-list"></ul>
+    </section>
+
+    <section class="lx-analytics card" aria-labelledby="lx-an-title">
+      <div class="lx-board-head">
+        <div>
+          <h2 id="lx-an-title" data-i18n="lx.an.title">Reliability history</h2>
+          <p class="meta" data-i18n="lx.an.intro">Recorded by this site from the MTA's own feeds, every 5–10 minutes.</p>
+        </div>
+        <div class="seg" role="group" aria-label="Period" data-i18n-aria="lx.an.period">
+          <button type="button" data-days="1" aria-pressed="false" data-i18n="lx.an.day">Day</button>
+          <button type="button" data-days="7" aria-pressed="true" data-i18n="lx.an.week">Week</button>
+          <button type="button" data-days="30" aria-pressed="false" data-i18n="lx.an.month">Month</button>
+          <button type="button" data-days="90" aria-pressed="false" data-i18n="lx.an.quarter">90 days</button>
+        </div>
+      </div>
+      <div id="lx-an-body" aria-live="polite"><div class="skeleton lx-skel"></div></div>
+    </section>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script type="module" src="{% static 'myapp/lines.js' %}"></script>
+</body>
+</html>

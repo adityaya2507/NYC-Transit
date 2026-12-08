@@ -1,0 +1,94 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  {% include "myapp/_head.html" %}
+  <link rel="stylesheet" href="{% static 'myapp/lines.css' %}">
+  <title>{{ route }} line · NYC Transit Hub</title>
+</head>
+<body data-page="line" data-route="{{ route }}">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="lx line-page">
+    <nav class="lx-crumbs" aria-label="Breadcrumb"><a href="/lines/" data-i18n="lx.title">Subway network</a> <span aria-hidden="true">›</span> <span id="lp-crumb">{{ route }}</span></nav>
+
+    <section class="lp-hero" id="lp-hero" aria-labelledby="lp-title">
+      <div class="lp-hero-main">
+        <span id="lp-bullet"></span>
+        <div>
+          <p class="eyebrow" id="lp-trunk"></p>
+          <h1 id="lp-title" class="lp-title">{{ route }}</h1>
+          <p class="lp-status" aria-live="polite"><span id="lp-pill" class="lx-pill"></span> <span id="lp-updated" class="meta"></span></p>
+        </div>
+      </div>
+      <div class="lp-actions">
+        <button id="lp-save" class="btn" type="button"></button>
+        <button id="lp-alerts" class="btn" type="button"></button>
+        <a id="lp-map" class="btn primary" href="/map/?line={{ route }}"></a>
+      </div>
+    </section>
+
+    <div class="lp-cols">
+      <div class="lp-main">
+        <section class="card lp-section" id="lp-now-box" aria-labelledby="lp-now-title">
+          <h2 id="lp-now-title" data-i18n="lp.now">Service right now</h2>
+          <div id="lp-now"><div class="skeleton lx-skel"></div></div>
+        </section>
+
+        <section class="card lp-section" aria-labelledby="lp-dir-title">
+          <h2 id="lp-dir-title" data-i18n="lp.directions">Directions and trains</h2>
+          <div id="lp-directions" class="lp-directions"></div>
+          <p class="meta lp-note" data-i18n="lp.trainsNote">Train positions are estimates from the MTA's live feed (it reports each train's next stop, not GPS).</p>
+        </section>
+
+        <section class="card lp-section" aria-labelledby="lp-dep-title">
+          <div class="lx-board-head">
+            <h2 id="lp-dep-title" data-i18n="lp.departures">Next trains</h2>
+            <label class="lp-pick"><span class="visually-hidden" data-i18n="lp.pickStation">Station</span><select id="lp-station" class="field"></select></label>
+          </div>
+          <div id="lp-departures" aria-live="polite"></div>
+        </section>
+
+        <section class="card lp-section" aria-labelledby="lp-pat-title">
+          <div class="lx-board-head">
+            <h2 id="lp-pat-title" data-i18n="lp.patterns">How it runs</h2>
+            <div class="seg" role="group" aria-label="Day" id="lp-daytype">
+              <button type="button" data-day="weekday" aria-pressed="true" data-i18n="lp.weekday">Weekdays</button>
+              <button type="button" data-day="saturday" aria-pressed="false" data-i18n="lp.saturday">Saturday</button>
+              <button type="button" data-day="sunday" aria-pressed="false" data-i18n="lp.sunday">Sunday</button>
+            </div>
+          </div>
+          <div id="lp-patterns"></div>
+        </section>
+
+        <section class="card lp-section" aria-labelledby="lp-rel-title">
+          <div class="lx-board-head">
+            <h2 id="lp-rel-title" data-i18n="lp.reliability">Reliability history</h2>
+            <div class="seg" role="group" aria-label="Period" id="lp-period">
+              <button type="button" data-days="1" aria-pressed="false" data-i18n="lx.an.day">Day</button>
+              <button type="button" data-days="7" aria-pressed="true" data-i18n="lx.an.week">Week</button>
+              <button type="button" data-days="30" aria-pressed="false" data-i18n="lx.an.month">Month</button>
+            </div>
+          </div>
+          <div id="lp-reliability"><div class="skeleton lx-skel"></div></div>
+        </section>
+      </div>
+
+      <aside class="lp-side">
+        <section class="card lp-section" aria-labelledby="lp-route-title">
+          <h2 id="lp-route-title" data-i18n="lp.route">Every stop</h2>
+          <p class="meta" id="lp-route-meta"></p>
+          <ol id="lp-route" class="lp-route"></ol>
+          <div id="lp-branches"></div>
+        </section>
+        <section class="card lp-section" aria-labelledby="lp-acc-title">
+          <h2 id="lp-acc-title" data-i18n="lp.access">Accessibility</h2>
+          <div id="lp-access"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script type="module" src="{% static 'myapp/line-page.js' %}"></script>
+</body>
+</html>
