@@ -331,7 +331,8 @@ class GeocodeTests(SimpleTestCase):
 
     def test_places_in_nyc_only_and_deduplicated(self):
         from . import geocode
-        with patch.object(geocode, "fetch", return_value=PHOTON_SAMPLE) as fetch:
+        with patch.object(geocode, "fetch", return_value=PHOTON_SAMPLE) as fetch, \
+                patch.object(geocode, "fetch_geosearch", return_value={"features": []}):
             response = self.client.get("/api/geocode/?q=nyu tandon", HTTP_HOST="localhost")
             self.client.get("/api/geocode/?q=NYU  Tandon", HTTP_HOST="localhost")  # cached
         results = response.json()["results"]
@@ -354,7 +355,8 @@ class GeocodeTests(SimpleTestCase):
     def test_short_queries_and_outages(self):
         from . import geocode
         self.assertEqual(self.client.get("/api/geocode/?q=ny", HTTP_HOST="localhost").json()["results"], [])
-        with patch.object(geocode, "fetch", side_effect=OSError("down")):
+        with patch.object(geocode, "fetch", side_effect=OSError("down")), \
+                patch.object(geocode, "fetch_geosearch", side_effect=OSError("down")):
             self.assertEqual(self.client.get("/api/geocode/?q=anything", HTTP_HOST="localhost").status_code, 503)
 
 
@@ -417,3 +419,53 @@ class GeocodeRateLimitTests(SimpleTestCase):
         self.assertFalse(any(results[:-1]))
         self.assertTrue(results[-1])
         self.assertEqual(geocode.client_ip(factory.get("/", REMOTE_ADDR="198.51.100.2")), "198.51.100.2")
+
+
+GEOSEARCH_SAMPLE = {"features": [
+    {"geometry": {"coordinates": [-73.975263, 40.682579]}, "properties": {"name": "BARCLAY'S CENTER", "borough": "Brooklyn", "layer": "venue"}},
+    {"geometry": {"coordinates": [-73.975263, 40.682579]}, "properties": {"name": "BARCLAYS CENTER NETS ARENA", "borough": "Brooklyn", "layer": "venue"}},
+    {"geometry": {"coordinates": [-73.985656, 40.748441]}, "properties": {"name": "350 5 AVENUE", "borough": "Manhattan", "layer": "address"}},
+]}
+
+
+class AutocompleteTests(SimpleTestCase):
+    """Typing an address or place: NYC GeoSearch + Photon in parallel, merged, never Nominatim."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        from . import geocode
+        geocode._answers.clear()
+        cache.clear()
+        self.geocode = geocode
+
+    def test_geosearch_aliases_collapse_and_names_read_nicely(self):
+        places = self.geocode.simplify_geosearch(GEOSEARCH_SAMPLE)
+        self.assertEqual([p["name"] for p in places], ["Barclay's Center", "350 5 Avenue"])
+        self.assertEqual(places[0]["label"], "Brooklyn")
+
+    def test_merged_without_duplicates_and_without_nominatim(self):
+        g = self.geocode
+        photon = {"features": [{"geometry": {"coordinates": [-73.9754, 40.6826]},
+                                "properties": {"name": "Barclays Center", "city": "New York", "osm_value": "stadium"}}]}
+        with patch.object(g, "fetch", return_value=photon), patch.object(g, "fetch_geosearch", return_value=GEOSEARCH_SAMPLE), \
+                patch.object(g, "fetch_full") as nominatim:
+            data = self.client.get("/api/geocode/", {"q": "barclays"}, HTTP_HOST="localhost").json()
+        nominatim.assert_not_called()
+        names = [p["name"] for p in data["results"]]
+        self.assertEqual(names[0], "Barclays Center")  # places first for a name
+        self.assertNotIn("Barclay's Center", names)  # the same arena again
+        self.assertIn("350 5 Avenue", names)
+        self.assertIn("NYC GeoSearch", data["source"])
+
+    def test_addresses_first_for_a_number_and_one_provider_down_is_fine(self):
+        g = self.geocode
+        photon = {"features": [{"geometry": {"coordinates": [-73.99, 40.75]}, "properties": {"name": "350 Cafe", "city": "New York"}}]}
+        address_only = {"features": [GEOSEARCH_SAMPLE["features"][2]]}
+        with patch.object(g, "fetch", return_value=photon), patch.object(g, "fetch_geosearch", return_value=address_only):
+            data = self.client.get("/api/geocode/", {"q": "350 5th"}, HTTP_HOST="localhost").json()
+        self.assertEqual(data["results"][0]["name"], "350 5 Avenue")
+        g._answers.clear()
+        with patch.object(g, "fetch", side_effect=OSError("down")), patch.object(g, "fetch_geosearch", return_value=address_only):
+            data = self.client.get("/api/geocode/", {"q": "350 5th av"}, HTTP_HOST="localhost").json()
+        self.assertEqual([p["name"] for p in data["results"]], ["350 5 Avenue"])

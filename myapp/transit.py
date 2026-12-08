@@ -81,6 +81,44 @@ def load_exits():
     return json.loads(EXITS_PATH.read_text())
 
 
+def _all_exits(station_id):
+    """Every street entrance/exit of a station's complex (deduplicated), unsorted, untrimmed."""
+    data = load_exits()
+    complex_id = data["complexes"].get(station_id)
+    ids = [station_id] + [sid for sid in _siblings(station_id) if sid != station_id]
+    if complex_id:
+        ids += [sid for sid, c in data["complexes"].items() if c == complex_id and sid not in ids]
+    found, seen = [], set()
+    for sid in ids:
+        for e in data["exits"].get(sid, []):
+            key = (e["kind"], round(e["lat"], 4), round(e["lon"], 4))
+            if key not in seen:
+                seen.add(key)
+                found.append(e)
+    return found
+
+
+def nearest_entrance(station_id, point, step_free=False, entering=True):
+    """(entrance, km): the street entrance of a station closest to a point (straight line).
+    Step-free trips only use elevators and ramps when the station has any. Falls back to
+    (None, km to the station's centre) when we have no entrance data."""
+    exits = [e for e in _all_exits(station_id) if not entering or e.get("entry", True)]
+    if step_free:
+        exits = [e for e in exits if e["kind"] in ("elevator", "ramp")] or exits
+    if exits:
+        best = min(exits, key=lambda e: distance_km(point, (e["lat"], e["lon"])))
+        return best, distance_km(point, (best["lat"], best["lon"]))
+    st = _stations().get(station_id) or {}
+    return None, distance_km(point, (st["lat"], st["lon"])) if "lat" in st else START_RADIUS_KM * 2
+
+
+def entrance_info(exit_):
+    """What a walk leg says about the entrance or exit to use."""
+    if not exit_:
+        return None
+    return {k: exit_.get(k) for k in ("kind", "corner", "streets", "lat", "lon")}
+
+
 def exits_for(station_id, step_free=False):
     """The station's exits, elevators first (only elevators and ramps when step_free, if it has any)."""
     data = load_exits()
@@ -545,7 +583,8 @@ def _legs(path, start_label, end_label=None):
     for node, minutes in path:
         if node == END:
             if minutes and end_label:  # walk from the last station to an address or place
-                legs.append({"kind": "walk", "from": _place(previous_station), "to": end_label, "minutes": round(minutes, 1), "final": True})
+                legs.append({"kind": "walk", "from": _place(previous_station), "to": end_label, "minutes": round(minutes, 1), "final": True,
+                             "exit": door(previous_station, end_label, entering=False)})
             continue
         if node[0] == "ride":
             _, station, route, direction = node
@@ -565,7 +604,8 @@ def _legs(path, start_label, end_label=None):
             legs.append(_ride_leg(*ride))
             ride = None
         elif previous_station is None and minutes:
-            legs.append({"kind": "walk", "from": start_label, "to": _place(station), "minutes": round(minutes, 1)})
+            legs.append({"kind": "walk", "from": start_label, "to": _place(station), "minutes": round(minutes, 1),
+                         "entrance": door(station, start_label)})
         elif previous_station is not None and station != previous_station:
             legs.append({"kind": "walk", "from": {"id": previous_station, "name": station_name(previous_station)},
                          "to": {"id": station, "name": station_name(station)}, "minutes": round(minutes, 1)})
@@ -626,11 +666,21 @@ def _start_points(station_id=None, point=None, step_free=False):
     if station_id is not None:
         siblings = _siblings(station_id)
         return [(sid, 0.0) for sid in (step_free_ends(siblings) if step_free else siblings)]
-    nearby = sorted(
+    # Shortlist by the station's centre, then measure to the nearest usable entrance: a big
+    # station's far entrance can be much closer than its centre (and vice versa).
+    shortlist = sorted(
         (distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in _stations().values()
         if "lat" in s and (not step_free or is_step_free(s["id"]))
-    )[:START_CHOICES]
-    return [(sid, walk_minutes(km)) for km, sid in nearby if km <= START_RADIUS_KM]
+    )[:START_CHOICES * 2]
+    measured = sorted((nearest_entrance(sid, point, step_free)[1], sid) for _, sid in shortlist)[:START_CHOICES]
+    return [(sid, walk_minutes(km)) for km, sid in measured if km <= START_RADIUS_KM]
+
+
+def door(station_id, place, entering=True, step_free=False):
+    """The entrance (or exit) of station_id nearest to an address/place label, for walk legs."""
+    if not place or place.get("lat") is None:
+        return None
+    return entrance_info(nearest_entrance(station_id, (place["lat"], place["lon"]), step_free, entering)[0])
 
 
 def _point_label(point, name):

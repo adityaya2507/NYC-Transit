@@ -145,7 +145,10 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     if start is not None and goal is not None and (start == goal or goal in tr._siblings(start)):
         return {"options": [], "timed": True, "same_place": True}
     blocked, elevators_known = _blocked_stations() if step_free else (set(), True)
-    starts = [(sid, m * 60) for sid, m in tr._start_points(start, location, step_free)]
+    # The timetable has no LIRR: from or to a place, start and end at subway stations only
+    # (an LIRR station there only adds a pointless walk via the LIRR terminal).
+    lirr = tr.lirr_stations()
+    starts = [(sid, m * 60) for sid, m in tr._start_points(start, location, step_free) if start is not None or sid not in lirr]
     if step_free and start is not None:  # also skip platforms whose elevator is out right now
         keep = set(tr.step_free_ends([sid for sid, _ in starts], blocked))
         starts = [(sid, w) for sid, w in starts if sid in keep]
@@ -153,7 +156,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         goals = {sid: 0 for sid in (tr.step_free_ends(tr._siblings(goal), blocked) if step_free else tr._siblings(goal))}
         end_label = None
     else:
-        goals = {sid: m * 60 for sid, m in tr._start_points(None, goal_point, step_free)}
+        goals = {sid: m * 60 for sid, m in tr._start_points(None, goal_point, step_free) if sid not in lirr}
         end_label = tr._point_label(goal_point, goal_name)
     start_label = {"id": start, "name": stations[start]["name"]} if start else tr._point_label(location, start_name)
     if not starts or not goals:
@@ -276,7 +279,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     kept = [j for j in kept if j["arrive"] <= limit]
     options, by_routes = [], set()
     for j in kept:
-        legs = _legs(j, ctx, start_label, end_label)
+        legs = _legs(j, ctx, start_label, end_label, step_free)
         rides = [leg for leg in legs if leg["kind"] == "ride"]
         key = tuple(frozenset([leg["route"], *leg["also"]]) for leg in rides)
         if key in by_routes:
@@ -328,14 +331,15 @@ def _leave(j):
     return r.starts[trip] + r.offsets[i] - walk - between
 
 
-def _legs(j, ctx, start_label, end_label):
+def _legs(j, ctx, start_label, end_label, step_free=False):
     legs = []
     parts = j["parts"]
     prev_ride = None  # (leg, arrive seconds)
     pending_walks = []
     start = parts[0]
     if start[0] == "start" and start[2] and start_label.get("id") is None:
-        legs.append({"kind": "walk", "from": start_label, "to": tr._place(start[1]), "minutes": round(start[2] / 60, 1)})
+        legs.append({"kind": "walk", "from": start_label, "to": tr._place(start[1]), "minutes": round(start[2] / 60, 1),
+                     "entrance": tr.door(start[1], start_label, step_free=step_free)})
     for p in parts[1:]:
         if p[0] == "walk":
             pending_walks.append(p)
@@ -376,7 +380,8 @@ def _legs(j, ctx, start_label, end_label):
         legs.append(leg)
         prev_ride = (leg, arrive)
     if end_label is not None and j["final_walk"]:
-        legs.append({"kind": "walk", "from": tr._place(j["goal"]), "to": end_label, "minutes": round(j["final_walk"] / 60, 1), "final": True})
+        legs.append({"kind": "walk", "from": tr._place(j["goal"]), "to": end_label, "minutes": round(j["final_walk"] / 60, 1), "final": True,
+                     "exit": tr.door(j["goal"], end_label, entering=False, step_free=step_free)})
     elif prev_ride and j["goal"] != prev_ride[0]["to"]["id"] and pending_walks:
         w = pending_walks[-1]
         if tr.station_name(w[1]) != tr.station_name(w[2]):

@@ -1,0 +1,167 @@
+"""Walking routes with turn-by-turn steps, for the first and last parts of a door-to-door trip.
+
+GET /api/walk/?from=40.7614,-73.9776&to=40.7600,-73.9801
+
+Routes come from the FOSSGIS public OSRM server's foot profile
+(https://routing.openstreetmap.de, OpenStreetMap data). It is free and needs no key, under a
+fair-use policy: at most one request a second, a real User-Agent, no bulk use, and the map's
+attribution plus a "fix the map" link shown with the route. So this module:
+- only routes inside the New York City area, and only walks up to MAX_WALK_KM,
+- sends at most one request a second from the whole server (queued, never bursts),
+- caches answers (the same entrance-to-address walks repeat a lot),
+- limits each visitor to RATE_LIMIT walks a minute.
+
+If the router can't be reached in time, the answer is an *estimate* (straight line times a
+detour factor, no steps) and says so: `"estimated": true, "source": "estimate"`. It never
+pretends an estimate is a routed walk.
+"""
+import json
+import math
+import threading
+import time
+import urllib.request
+from collections import OrderedDict
+
+from django.core.cache import cache
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET
+
+from .geocode import NYC_BBOX, client_ip
+
+OSRM_FOOT_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/driving/"  # OSRM ignores the profile name; the server is the foot one
+USER_AGENT = "NYC-Transit-Hub (student project; https://github.com/adityaya2507/NYC-Transit)"
+ATTRIBUTION = "Walking directions: © OpenStreetMap contributors, routed by FOSSGIS (routing.openstreetmap.de)"
+FIX_THE_MAP = "https://www.openstreetmap.org/fixthemap"
+TIMEOUT_SECONDS = 6
+GAP_SECONDS = 1.05  # the server's policy: at most one request a second
+MAX_WAIT_SECONDS = 4  # don't queue a visitor behind others for longer than this; estimate instead
+MAX_WALK_KM = 5.0
+WALK_KMH = 4.8
+DETOUR = 1.25  # streets aren't straight lines (only for estimates)
+CACHE_SIZE = 2000
+CACHE_SECONDS = 7 * 24 * 3600
+RATE_LIMIT = 40
+RATE_WINDOW_SECONDS = 60
+COORD_DECIMALS = 5
+
+_answers = OrderedDict()
+_lock = threading.Lock()  # serialises calls to the router (held while waiting for it)
+_cache_lock = threading.Lock()
+_last = [0.0]
+
+
+def km_between(a, b):
+    lat1, lon1, lat2, lon2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
+def parse_point(text):
+    try:
+        lat, lon = (float(x) for x in text.split(","))
+    except (ValueError, AttributeError):
+        return None
+    west, south, east, north = NYC_BBOX
+    if not (south - 0.05 <= lat <= north + 0.05 and west - 0.05 <= lon <= east + 0.05):
+        return None
+    return round(lat, COORD_DECIMALS), round(lon, COORD_DECIMALS)
+
+
+def estimate(a, b):
+    km = km_between(a, b) * DETOUR
+    return {
+        "estimated": True, "source": "estimate",
+        "distance_m": round(km * 1000), "duration_s": round(km / WALK_KMH * 3600),
+        "geometry": [list(a), list(b)], "steps": [],
+    }
+
+
+def fetch(a, b):
+    """Raw OSRM foot route (network call), spaced at least GAP_SECONDS from the last one."""
+    url = f"{OSRM_FOOT_URL}{a[1]},{a[0]};{b[1]},{b[0]}?overview=full&geometries=geojson&steps=true"
+    deadline = time.time() + MAX_WAIT_SECONDS
+    with _lock:  # one at a time, the whole server
+        wait = GAP_SECONDS - (time.time() - _last[0])
+        if wait > 0:
+            if time.time() + wait > deadline:
+                raise TimeoutError("walking router busy")
+            time.sleep(wait)
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+                return json.loads(response.read())
+        finally:
+            _last[0] = time.time()
+
+
+def simplify_route(data):
+    """OSRM response -> what the app needs: distance, time, the line to draw, and the steps."""
+    if data.get("code") != "Ok" or not data.get("routes"):
+        raise ValueError(data.get("code") or "no route")
+    route = data["routes"][0]
+    steps = []
+    for leg in route.get("legs", []):
+        for step in leg.get("steps", []):
+            maneuver = step.get("maneuver", {})
+            loc = maneuver.get("location") or [None, None]
+            steps.append({
+                "type": maneuver.get("type", ""),
+                "modifier": maneuver.get("modifier", ""),
+                "name": step.get("name", ""),
+                "distance_m": round(step.get("distance", 0)),
+                "duration_s": round(step.get("duration", 0)),
+                "at": [round(loc[1], COORD_DECIMALS), round(loc[0], COORD_DECIMALS)] if loc[0] is not None else None,
+            })
+    coords = route.get("geometry", {}).get("coordinates", [])
+    return {
+        "estimated": False, "source": "osrm-foot",
+        "distance_m": round(route.get("distance", 0)), "duration_s": round(route.get("duration", 0)),
+        "geometry": [[round(lat, COORD_DECIMALS), round(lon, COORD_DECIMALS)] for lon, lat in coords],
+        "steps": steps,
+    }
+
+
+def walk(a, b):
+    """A walking route from a to b ((lat, lon) each): routed if we can, otherwise an estimate."""
+    key = (a, b)
+    now = time.time()
+    with _cache_lock:
+        hit = _answers.get(key)
+    if hit and now - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    try:
+        result = simplify_route(fetch(a, b))
+    except (OSError, ValueError, KeyError, TimeoutError):
+        return estimate(a, b)  # not cached: try the router again next time
+    with _cache_lock:
+        _answers[key] = (now, result)
+        _answers.move_to_end(key)
+        while len(_answers) > CACHE_SIZE:
+            _answers.popitem(last=False)
+    return result
+
+
+def _over_limit(request):
+    bucket = f"walk:{client_ip(request)}:{int(time.time() // RATE_WINDOW_SECONDS)}"
+    count = cache.get(bucket, 0) + 1
+    cache.set(bucket, count, RATE_WINDOW_SECONDS)
+    return count > RATE_LIMIT
+
+
+@require_GET
+def walk_api(request):
+    a, b = parse_point(request.GET.get("from", "")), parse_point(request.GET.get("to", ""))
+    if not a or not b:
+        return JsonResponse({"error": "from and to must be lat,lon in New York City."}, status=400)
+    if km_between(a, b) > MAX_WALK_KM:
+        return JsonResponse({"error": "That's too far to walk."}, status=400)
+    if _over_limit(request):
+        result = estimate(a, b)
+        result["warning"] = "Too many walking routes asked for; showing an estimate."
+    else:
+        result = walk(a, b)
+    result["attribution"] = ATTRIBUTION
+    result["fix_the_map"] = FIX_THE_MAP
+    response = JsonResponse(result)
+    response["Cache-Control"] = "public, max-age=86400" if not result["estimated"] else "no-store"
+    return response

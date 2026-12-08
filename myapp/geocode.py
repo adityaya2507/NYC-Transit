@@ -1,7 +1,11 @@
 """Address and landmark search ("NYU Tandon", "350 5th Ave") for the trip planner.
 
-Two free geocoders built on OpenStreetMap data, so no API key is needed:
-- Photon (https://photon.komoot.io) for suggestions while you type (it's built for that);
+Free geocoders, no API key needed:
+- NYC GeoSearch (https://geosearch.planninglabs.nyc, NYC Planning's address and landmark
+  index, built on the city's own PAD data) and Photon (https://photon.komoot.io, OpenStreetMap)
+  for suggestions while you type: both are built for autocomplete. They run in parallel and
+  the answers are merged (addresses from GeoSearch, places from both), so one being down
+  doesn't stop search;
 - Nominatim (https://nominatim.openstreetmap.org) when you press Enter ("full" search). It
   knows far more names (NYU Tandon, Barclays Center), but its usage policy forbids
   search-as-you-type and allows at most one request a second, so we only call it on Enter
@@ -24,6 +28,8 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
 PHOTON_URL = "https://photon.komoot.io/api/"
+GEOSEARCH_URL = "https://geosearch.planninglabs.nyc/v2/autocomplete"
+SAME_PLACE_KM = 0.08  # two answers this close with similar names are the same place
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_GAP_SECONDS = 1.1  # Nominatim allows one request per second
 NYC_BBOX = (-74.27, 40.48, -73.68, 40.93)  # west, south, east, north: the five boroughs
@@ -53,6 +59,81 @@ def fetch(query):
     """Raw Photon search (network call)."""
     params = {"q": query, "limit": MAX_RESULTS, "bbox": ",".join(str(v) for v in NYC_BBOX)}
     return _get(f"{PHOTON_URL}?{urllib.parse.urlencode(params)}")
+
+
+def fetch_geosearch(query):
+    """Raw NYC GeoSearch autocomplete (network call)."""
+    return _get(f"{GEOSEARCH_URL}?{urllib.parse.urlencode({'text': query, 'size': 10})}")
+
+
+def _nice(text):
+    """'350 5 AVENUE' -> '350 5 Avenue', "BARCLAY'S CENTER" -> "Barclay's Center"."""
+    return " ".join(w[:1].upper() + w[1:].lower() if w[:1].isalpha() else w.lower() for w in (text or "").split())
+
+
+def simplify_geosearch(payload):
+    """GeoSearch GeoJSON -> [{name, label, lat, lon, kind}] (one per spot: it lists aliases)."""
+    west, south, east, north = NYC_BBOX
+    places, spots = [], set()
+    for feature in payload.get("features", []):
+        lon, lat = feature["geometry"]["coordinates"][:2]
+        if not (west <= lon <= east and south <= lat <= north):
+            continue
+        spot = (round(lat, 4), round(lon, 4))
+        if spot in spots:
+            continue
+        spots.add(spot)
+        props = feature.get("properties", {})
+        name = _nice(props.get("name") or props.get("label", "").split(",")[0])
+        if not name:
+            continue
+        places.append({"name": name, "label": props.get("borough") or props.get("locality") or "",
+                       "lat": round(lat, 6), "lon": round(lon, 6), "kind": props.get("layer") or "address"})
+    return places
+
+
+def _key(name):
+    return "".join(c for c in name.lower() if c.isalnum())
+
+
+def merge(first, second):
+    """first's answers, then second's that aren't the same place again."""
+    import math
+
+    def km(a, b):
+        dlat = math.radians(b["lat"] - a["lat"])
+        dlon = math.radians(b["lon"] - a["lon"]) * math.cos(math.radians(a["lat"]))
+        return 6371 * math.hypot(dlat, dlon)
+
+    merged = list(first)
+    for place in second:
+        k = _key(place["name"])
+        if any(km(place, m) < SAME_PLACE_KM and (k in _key(m["name"]) or _key(m["name"]) in k or k[:6] == _key(m["name"])[:6])
+               for m in merged):
+            continue
+        merged.append(place)
+    return merged
+
+
+def quick_search(query):
+    """Autocomplete: GeoSearch and Photon at the same time; addresses first when the text
+    starts with a number, places first otherwise. Raises OSError only if both fail."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        nyc = pool.submit(lambda: simplify_geosearch(fetch_geosearch(query)))
+        osm = pool.submit(lambda: simplify(fetch(query)))
+        answers = {}
+        for name, future in (("nyc", nyc), ("osm", osm)):
+            try:
+                answers[name] = future.result(timeout=TIMEOUT_SECONDS + 1)
+            except Exception:  # noqa: BLE001 - one provider down is fine
+                answers[name] = None
+    if answers["nyc"] is None and answers["osm"] is None:
+        raise OSError("address search unavailable")
+    nyc, osm = answers["nyc"] or [], answers["osm"] or []
+    first, second = (nyc, osm) if query[:1].isdigit() else (osm, nyc)
+    return merge(first, second)[:MAX_RESULTS]
 
 
 def fetch_full(query):
@@ -131,7 +212,7 @@ def search(query, full=False):
     if hit and time.time() - hit[0] < CACHE_SECONDS:
         _answers.move_to_end(key)
         return hit[1]
-    results = simplify_full(fetch_full(query)) if full else simplify(fetch(query))
+    results = simplify_full(fetch_full(query)) if full else quick_search(query)
     _answers[key] = (time.time(), results)
     while len(_answers) > CACHE_SIZE:
         _answers.popitem(last=False)
@@ -171,6 +252,7 @@ def geocode_api(request):
         results = search(query, full=request.GET.get("full") == "1")
     except (OSError, ValueError, KeyError):
         return JsonResponse({"error": "Address search is unavailable right now.", "results": []}, status=503)
-    response = JsonResponse({"results": results, "source": "© OpenStreetMap contributors"})
+    source = "© OpenStreetMap contributors" if full else "NYC GeoSearch (NYC Planning) · © OpenStreetMap contributors"
+    response = JsonResponse({"results": results, "source": source})
     response["Cache-Control"] = "public, max-age=3600"
     return response
