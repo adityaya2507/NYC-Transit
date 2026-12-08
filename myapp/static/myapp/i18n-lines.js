@@ -7,6 +7,7 @@ import { STRINGS } from "./i18n.js";
 export const LINES_STRINGS = {
   en: {
     "subnav.planned": "Planned work",
+    "subnav.compare": "Compare lines",
     "lx.title": "Subway network",
     "lx.lines": "Every line",
     "lx.filter": "Filter lines",
@@ -176,6 +177,7 @@ export const LINES_STRINGS = {
   },
   es: {
     "subnav.planned": "Obras programadas",
+    "subnav.compare": "Comparar líneas",
     "lx.title": "Red del metro",
     "lx.lines": "Todas las líneas",
     "lx.filter": "Filtrar líneas",
@@ -345,6 +347,7 @@ export const LINES_STRINGS = {
   },
   zh: {
     "subnav.planned": "计划施工",
+    "subnav.compare": "比较线路",
     "lx.title": "地铁网络",
     "lx.lines": "所有线路",
     "lx.filter": "筛选线路",
@@ -514,6 +517,7 @@ export const LINES_STRINGS = {
   },
   bn: {
     "subnav.planned": "পরিকল্পিত কাজ",
+    "subnav.compare": "লাইন তুলনা",
     "lx.title": "সাবওয়ে নেটওয়ার্ক",
     "lx.lines": "সব লাইন",
     "lx.filter": "লাইন ফিল্টার করুন",
@@ -683,6 +687,7 @@ export const LINES_STRINGS = {
   },
   ht: {
     "subnav.planned": "Travay planifye",
+    "subnav.compare": "Konpare liy yo",
     "lx.title": "Rezo metwo a",
     "lx.lines": "Tout liy yo",
     "lx.filter": "Filtre liy yo",
@@ -852,6 +857,7 @@ export const LINES_STRINGS = {
   },
   ru: {
     "subnav.planned": "Плановые работы",
+    "subnav.compare": "Сравнить линии",
     "lx.title": "Сеть метро",
     "lx.lines": "Все линии",
     "lx.filter": "Фильтр линий",

@@ -10,7 +10,7 @@ const BADGE = "/static/myapp/icons/badge-96.png";
 // Live things (train times, alerts, trips) always come from the network; if it's down we show
 // the last copy we have and the page says how old it is. Nothing cached is shown as live.
 
-const CACHE = "nyc-transit-v7"; // bump to drop old copies after a big change
+const CACHE = "nyc-transit-v8"; // bump to drop old copies after a big change
 const PRECACHE = [
   "/", "/plan/", "/map/", "/lines/", "/stops/", "/stations/", "/profile/",
   "/api/map/", "/api/stations/",

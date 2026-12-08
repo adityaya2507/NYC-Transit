@@ -12,6 +12,7 @@
 import { LINE_COLORS, LINE_ORDER, LIRR_LINES, bullet, el, icon, isLirr, longName, routeText, statusWord } from "./components.js";
 import { severity } from "./geo.js";
 import { t, tStatus } from "./i18n.js";
+import "./i18n-lines.js"; // the Status pages' sub-navigation labels
 import { getJSON, initShell, markReady } from "./shell.js";
 import { stationOutages } from "./stations.js";
 

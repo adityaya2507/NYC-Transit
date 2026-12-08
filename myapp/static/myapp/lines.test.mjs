@@ -20,16 +20,28 @@ test("every line is on the board exactly once", () => {
   assert.equal(all.length, 26);
 });
 
-test("every key the Lines pages use has English text", () => {
+test("every key the Lines pages use has English text", async () => {
+  const { STRINGS } = await import("./i18n.js");
+  await import("./i18n-line.js");
   const used = new Set();
-  for (const f of ["lines.js", "line-page.js", "planned.js", "lines-common.js"]) {
+  for (const f of ["lines.js", "line-page.js", "line-diagram.js", "line-board.js", "line-analytics.js", "line-compare.js", "planned.js", "lines-common.js"]) {
     const src = readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
     for (const m of src.matchAll(/\bt\("([a-z][\w.]+)"/g)) used.add(m[1]);
     for (const m of src.matchAll(/\btn\("([a-z][\w.]+)"/g)) { used.add(`${m[1]}.one`); used.add(`${m[1]}.other`); }
   }
-  const shared = ["live", "refresh", "problemsTitle", "arrivals.now", "arrivals.unavailable", "trip.min", "trains.atStation", "access.full", "station.allLines", "station.line", "trip.toward"];
-  const missing = [...used].filter((k) => !(k in LINES_STRINGS.en) && !shared.includes(k));
+  const missing = [...used].filter((k) => !(k in STRINGS.en));
   assert.deepEqual(missing, []);
+});
+
+test("every language has every line-dashboard key, with the same {placeholders}", async () => {
+  const { LINE_STRINGS } = await import("./i18n-line.js");
+  const holes = (text) => [...new Set([...text.matchAll(/\{\w+\}/g)].map((m) => m[0]))].sort().join();
+  for (const [lang, strings] of Object.entries(LINE_STRINGS)) {
+    for (const [key, text] of Object.entries(LINE_STRINGS.en)) {
+      assert.ok(key in strings, `${lang} is missing ${key}`);
+      if (!key.endsWith(".one")) assert.equal(holes(strings[key]), holes(text), `${lang} ${key}`);
+    }
+  }
 });
 
 test("every language has every Lines key, with the same {placeholders}", () => {
