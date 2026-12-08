@@ -301,10 +301,12 @@ def _columns(route, rows_ids):
     out = sorted(cols.values(), key=lambda c: (c["route"] != route, -c["trips"]))
     for c in out:
         c["skipped"] = _passed(c["seq"], [o["seq"] for o in out if o is not c])
+    # The column with the most stations is the local service, whatever a reroute makes it skip.
+    fullest = max(out, key=lambda c: len(c["seq"])) if out else None
     for c in out:
         served = set(c["seq"])
         c["stops"] = [sid for sid in rows_ids if sid in served]
-        c["express"] = bool(c["skipped"])
+        c["express"] = bool(c["skipped"]) and c is not fullest
         c["skipped_count"] = len(c["skipped"])
         c["skip_stop"] = any(o["route"] != c["route"] and set(c["skipped"]) & set(o["seq"]) and set(o["skipped"]) & served
                              for o in out)
