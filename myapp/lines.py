@@ -375,6 +375,8 @@ def diagram(route):
 
 
 _warmed = set()
+WARM_START_DELAY_SECONDS = 90
+WARM_PAUSE_SECONDS = 1.5
 
 
 def warm_up():
@@ -391,11 +393,15 @@ def warm_up():
     _warmed.add(key)
 
     def run():
+        # Free hosting has a sliver of CPU: start after the startup rush, and pause between lines
+        # so requests (and the host's health check) are never starved while this runs.
+        time.sleep(WARM_START_DELAY_SECONDS)
         for route in SUBWAY_ROUTES:
             try:
                 diagram(route)
             except Exception:  # a bad line mustn't stop the others; the page will retry it
                 pass
+            time.sleep(WARM_PAUSE_SECONDS)
 
     threading.Thread(target=run, daemon=True).start()
 
