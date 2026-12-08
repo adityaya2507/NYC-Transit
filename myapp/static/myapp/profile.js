@@ -9,7 +9,7 @@ import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
 import { clearCommute, loadCommute } from "./trip.js";
 import { favoriteRoutes, isPending, loadFavorites, onFavoritesChange, savedStations, stationPending, toggleFavorite, toggleStation } from "./favorites.js";
-import { signIn, signOut } from "./auth.js";
+import { getIdToken, signIn, signOut } from "./auth.js";
 import { disablePush, enablePush, pushSupport } from "./push.js";
 import {
   PLACE_KINDS, clearHistory, frequentLines, getPlaces, getPrefs, planUrl, recentTrips, removePlace, setPlace, setPrefs,
@@ -336,6 +336,33 @@ $("data-clear").addEventListener("click", () => {
   renderAll();
   toast(t("profile.cleared"));
 });
+// What our server keeps about a signed-in user: download it, or delete it (GET / DELETE /api/me/).
+async function accountRequest(method) {
+  const token = await getIdToken();
+  if (!token) throw new Error(t("signIn"));
+  const res = await fetch("/api/me/", { method, headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok && res.status !== 204) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+  return res;
+}
+$("data-download").addEventListener("click", async () => {
+  try {
+    const blob = await (await accountRequest("GET")).blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "nyc-transit-hub-my-data.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (err) { toast(t("profile.dataFailed", { error: err.message })); }
+});
+$("data-delete").addEventListener("click", async () => {
+  if (!window.confirm(t("profile.deleteConfirm"))) return;
+  try {
+    if (notifyOn()) { await disablePush().catch(() => {}); setNotify(false); }
+    await accountRequest("DELETE");
+    toast(t("profile.deleted"));
+    signOut();
+  } catch (err) { toast(t("profile.dataFailed", { error: err.message })); }
+});
 window.addEventListener("places-change", () => { renderPlaces(); renderHistory(); });
 onFavoritesChange(() => { renderLines(); renderStations(); });
 
@@ -345,6 +372,7 @@ initShell({
     authReady = true;
     user = u;
     renderAccount();
+    $("account-data").hidden = !u;
     try { await loadFavorites(Boolean(u)); } catch (err) { toast(t("toast.loadSavedFailed", { error: err.message })); }
     renderLines();
     renderStations();

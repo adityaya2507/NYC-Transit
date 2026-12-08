@@ -1549,3 +1549,9 @@ body:not([data-ready]) .defer-until-ready { visibility: hidden; animation: revea
 body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
 @keyframes fade-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body[data-ready] .defer-until-ready { animation: none; } }
+
+/* Profile: what the server keeps about a signed-in user */
+.account-data { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.account-data-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--rule)); }
+.btn.danger:hover { background: var(--bad-bg); }
