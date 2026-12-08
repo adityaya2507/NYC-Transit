@@ -60,6 +60,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',  # serves /static/ when DEBUG is off
     'django.middleware.gzip.GZipMiddleware',  # JSON shrinks ~8x (static files are pre-compressed by whitenoise)
     'myapp.middleware.SecurityHeadersMiddleware',
+    'myapp.middleware.RateLimitMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
