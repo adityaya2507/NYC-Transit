@@ -184,11 +184,6 @@ def stations_page(request):
     return render(request, "myapp/stations.html", _page_context("stations"))
 
 
-def dashboard(request, page="lines"):
-    """GET /  -> the service status dashboard page (Task 5). Data loads from the APIs above."""
-    return render(request, "myapp/dashboard.html", _page_context(page))
-
-
 def map_page(request):
     """GET /map/ -> the live subway map. Data loads from /api/map/ and /api/status/."""
     return render(request, "myapp/map.html", _page_context("map"))
