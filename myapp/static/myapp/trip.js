@@ -8,6 +8,7 @@ import { bullet, el, icon, isLirr, routeText } from "./components.js";
 import { severity } from "./geo.js";
 import { locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
+import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
 
 const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
@@ -250,8 +251,31 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     line.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", notes.length)));
     card.append(line);
   }
+  if (option.planned_work?.length) {
+    // Scheduled changes on these lines while you'd ride them (for trips planned for later).
+    const line = el("p", "trip-advisory trip-planned-work");
+    line.append(icon("calendar"), document.createTextNode(tn("trip.plannedWork", option.planned_work.length)));
+    line.title = option.planned_work.map((w) => w.header).join("\n");
+    card.append(line);
+  }
   card.addEventListener("click", onOpen);
   return card;
+}
+
+/** The planned work in effect on a trip's lines, as an open-able list (trip details). */
+export function plannedWorkBox(option) {
+  const work = option?.planned_work || [];
+  if (!work.length) return null;
+  const box = el("details", "trip-advisories trip-planned-work");
+  const summary = el("summary");
+  summary.append(icon("calendar"), document.createTextNode(tn("trip.plannedWork", work.length)));
+  box.append(summary);
+  work.forEach((w) => {
+    const p = el("p");
+    p.append(routeText(w.header));
+    box.append(p);
+  });
+  return box;
 }
 
 function advisoryBox(routes, alerts) {
@@ -359,6 +383,8 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
         : subwayRidesBefore ? t("trip.freeTransfer") : t("trip.fare", { fare: fareText(fare) })));
       const box = advisoryBox(rideRoutes(leg), alerts);
       if (box) body.append(box);
+      const work = plannedWorkBox({ planned_work: (option.planned_work || []).filter((w) => w.routes.includes(leg.route)) });
+      if (work) body.append(work);
       const leaving = when.mode === "now" && !isTimed(option) ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
       if (isTimed(option) && Number.isFinite(leg.depart)) {
         const at = el("p", `trip-live ${leg.live ? "live" : "scheduled"}`);

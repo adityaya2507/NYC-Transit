@@ -31,3 +31,13 @@ test("every key the Lines pages use has English text", () => {
   const missing = [...used].filter((k) => !(k in LINES_STRINGS.en) && !shared.includes(k));
   assert.deepEqual(missing, []);
 });
+
+test("every language has every Lines key, with the same {placeholders}", () => {
+  const holes = (text) => [...text.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort().join();
+  for (const [lang, strings] of Object.entries(LINES_STRINGS)) {
+    for (const [key, text] of Object.entries(LINES_STRINGS.en)) {
+      assert.ok(key in strings, `${lang} is missing ${key}`);
+      assert.equal(holes(strings[key]), holes(text), `${lang} ${key}`);
+    }
+  }
+});

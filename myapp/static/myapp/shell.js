@@ -1,5 +1,5 @@
 // The parts every page shares: the language picker, sign-in in the header and the toast.
-// (The status page wires these up itself in dashboard.js; the map and station pages use this.)
+// (Every page calls initShell(): Lines, map, stations, stops, profile, home.)
 
 import { signIn, signOut, startAuth } from "./auth.js";
 import { applyStaticText, getLang, setLang, t } from "./i18n.js";

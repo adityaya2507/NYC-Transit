@@ -28,6 +28,10 @@ let analytics = null;
 
 try { filter = localStorage.getItem(FILTER_KEY) || "all"; } catch (_) {}
 
+// Old links (and push alerts) point at /lines/?route=A: that line now has its own page.
+const asked = new URLSearchParams(window.location.search || "").get("route");
+if (asked && LINE_ORDER.includes(asked.toUpperCase())) window.location.replace?.(`/lines/${asked.toUpperCase()}/`);
+
 const pct = (v) => new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: v < 0.1 ? 1 : 0 }).format(v);
 const statusOf = (route) => statuses[route] || { status: "Good Service", alerts: 0, upcoming: 0 };
 const catOf = (route) => category(statusOf(route).status);

@@ -10,22 +10,25 @@ const BADGE = "/static/myapp/icons/badge-96.png";
 // Live things (train times, alerts, trips) always come from the network; if it's down we show
 // the last copy we have and the page says how old it is. Nothing cached is shown as live.
 
-const CACHE = "nyc-transit-v5"; // bump to drop old copies after a big change
+const CACHE = "nyc-transit-v6"; // bump to drop old copies after a big change
 const PRECACHE = [
   "/", "/plan/", "/map/", "/lines/", "/stops/", "/stations/", "/profile/",
   "/api/map/", "/api/stations/",
   "/static/myapp/site.css", "/static/myapp/map.js", "/static/myapp/trip.js", "/static/myapp/components.js",
   "/static/myapp/i18n.js", "/static/myapp/shell.js", "/static/myapp/geo.js", "/static/myapp/stations.js",
   "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js", "/static/myapp/journey.js",
-  "/static/myapp/home.js", "/static/myapp/profile.js", "/static/myapp/places.js", "/static/myapp/reliability-card.js", "/static/myapp/brand/logo-mark.svg",
+  "/static/myapp/home.js", "/static/myapp/profile.js", "/static/myapp/places.js", "/static/myapp/brand/logo-mark.svg",
   "/static/myapp/stations.css", "/static/myapp/stations-page.js",
+  "/static/myapp/lines.css", "/static/myapp/lines.js", "/static/myapp/lines-common.js", "/static/myapp/i18n-lines.js",
+  "/static/myapp/charts.js", "/static/myapp/favorites.js", "/static/myapp/auth.js", "/static/myapp/push.js", "/lines/planned/",
   "/static/myapp/vendor/leaflet/leaflet.js", "/static/myapp/vendor/leaflet/leaflet.css",
 ];
 // Data that changes rarely: show the cached copy at once, refresh it in the background.
 const STALE_OK = [/^\/api\/map\/$/, /^\/api\/line\//, /^\/api\/exits\//];
 // Network first, the last copy only when offline. Code is here too: the JS files import each
 // other, so serving an old copy of one next to a new copy of another could break the page.
-const FRESH_FIRST = [/^\/static\//, /^\/api\/status\/$/, /^\/api\/alerts\//, /^\/api\/elevators\//, /^\/api\/stations\/$/];
+const FRESH_FIRST = [/^\/static\//, /^\/api\/status\/$/, /^\/api\/alerts\//, /^\/api\/elevators\//, /^\/api\/stations\/$/,
+  /^\/api\/reliability\//, /^\/api\/planned\//, /^\/api\/lines\//];
 // On a very slow connection, give the network this long before showing the saved copy.
 const SLOW_NETWORK_MS = 8000;
 
