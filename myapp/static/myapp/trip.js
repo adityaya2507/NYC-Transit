@@ -6,7 +6,7 @@
 
 import { bullet, el, icon, isLirr, routeText } from "./components.js";
 import { severity } from "./geo.js";
-import { locale, t, tn } from "./i18n.js";
+import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
 
@@ -223,7 +223,7 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   const top = el("div", "trip-option-top");
   const timed = isTimed(option);
   const live = when.mode === "now" && !timed;
-  top.append(el("strong", "trip-minutes", t("trip.min", { min: Math.round(option.minutes + (live ? firstWait(option, departures) : 0)) })));
+  top.append(el("strong", "trip-minutes", duration(option.minutes + (live ? firstWait(option, departures) : 0))));
   const tags = el("span", "trip-tags");
   labels.forEach((label) => tags.append(el("span", `trip-tag ${label}`, t(`trip.label.${label}`))));
   if (!labels.length && best) tags.append(el("span", "trip-tag fastest", t("trip.fastest")));
@@ -351,7 +351,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
         ? t("trip.howSame")
         : t("trip.howOther", { place: next?.toward?.[0] || "" });
       body.append(el("p", "trip-how", how), el("p", "meta", isTimed(option)
-        ? t("trip.waitMin", { min: Math.round(leg.minutes) }) : t("trip.aboutMin", { min: Math.round(leg.minutes) })));
+        ? t("trip.waitMin", { min: Math.round(leg.minutes) }) : t("trip.aboutMin", { min: duration(leg.minutes) })));
       elapsed += leg.minutes;
     } else if (leg.kind === "walk") {
       mark.append(icon("footprints"));

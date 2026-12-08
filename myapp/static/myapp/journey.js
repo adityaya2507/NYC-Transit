@@ -6,7 +6,7 @@
 
 import { LINE_COLORS, bullet, el, icon, routeText } from "./components.js";
 import { distanceKm, severity } from "./geo.js";
-import { t, tn } from "./i18n.js";
+import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil } from "./trip.js";
 
@@ -222,7 +222,7 @@ export function runJourney(container, opts) {
       } else if (s.kind === "ride") {
         const stops = s.leg.stops || [];
         const ahead = stops.slice(1).filter((stop) => !Number.isFinite(stop.time) || stop.time > now - 30);
-        detail.append(el("p", "meta", `${tn("journey.stopsLeft", Math.max(1, i < index ? 0 : ahead.length || stops.length - 1))} · ${t("trip.min", { min: Math.max(1, Math.round(s.leg.minutes || 0)) })}`));
+        detail.append(el("p", "meta", `${tn("journey.stopsLeft", Math.max(1, i < index ? 0 : ahead.length || stops.length - 1))} · ${duration(Math.max(1, s.leg.minutes || 0))}`));
         if (stops.length > 2) {
           const more = el("details", "tl-stops");
           more.append(el("summary", null, t("journey.showStops", { n: stops.length - 1 })));

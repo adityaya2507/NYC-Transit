@@ -7,7 +7,7 @@
 
 import { DARK_TEXT_LINES, LINE_COLORS, bullet, el, icon, longName, routeText } from "./components.js";
 import { isFavorite, loadFavorites, onFavoritesChange, toggleFavorite } from "./favorites.js";
-import { getLang, locale, t, tn } from "./i18n.js";
+import { duration, getLang, locale, t, tn } from "./i18n.js";
 import { enablePush, pushSupport } from "./push.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { lineChart } from "./charts.js";
@@ -176,7 +176,7 @@ function renderPatterns() {
     const name = el("div", "lp-pat-name");
     name.append(el("span", `lp-kind ${p.express ? "express" : "local"}`, t(p.express ? "lp.express" : "lp.local")));
     name.append(document.createTextNode(` ${p.from.name} → ${p.to.name}`));
-    th.append(name, el("span", "meta", t("lp.patMeta", { stops: p.stops, min: p.minutes })));
+    th.append(name, el("span", "meta", t("lp.patMeta", { stops: p.stops, dur: duration(p.minutes) })));
     if (p.skipped_count) {
       const d = el("details", "lp-skips");
       d.append(el("summary", null, tn("lp.skips", p.skipped_count)), el("p", "meta", p.skipped.map((s) => s.name).join(" · ")));
@@ -347,7 +347,7 @@ async function loadReliability() {
   facts.append(
     tile(pct(line.problem_share), t("lp.relShare")),
     tile(String(line.disruptions), t("lx.an.disruptions")),
-    tile(line.disruption_minutes_avg === null ? "–" : t("lx.an.minutes", { n: line.disruption_minutes_avg }), t("lx.an.avgDuration")),
+    tile(line.disruption_minutes_avg === null ? "–" : duration(line.disruption_minutes_avg), t("lx.an.avgDuration")),
     tile(line.observed_wait_min === null ? "–" : t("lx.an.minutes", { n: line.observed_wait_min }), t("lx.an.avgWait")),
   );
   const hourly = relDays <= 2;
@@ -366,7 +366,7 @@ async function loadReliability() {
   const eps = el("details", "lp-episodes");
   eps.append(el("summary", null, tn("lp.episodes", rel.episodes.length)));
   const ul = el("ul");
-  rel.episodes.slice(0, 15).forEach((e) => ul.append(el("li", null, `${range(e.start, e.end, locale())} · ${t("lx.an.minutes", { n: e.minutes })} · ${statusLabel(e.status)}`)));
+  rel.episodes.slice(0, 15).forEach((e) => ul.append(el("li", null, `${range(e.start, e.end, locale())} · ${duration(e.minutes)} · ${statusLabel(e.status)}`)));
   eps.append(ul);
   box.replaceChildren(facts, chart, rel.episodes.length ? eps : "", el("p", "meta", t("lp.relMethod")));
 }

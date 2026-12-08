@@ -7,7 +7,7 @@
 
 import { LINE_COLORS, LINE_ORDER, bullet, el, icon, longName, routeText } from "./components.js";
 import { favoriteRoutes, isFavorite, loadFavorites, onFavoritesChange, toggleFavorite } from "./favorites.js";
-import { locale, t, tn } from "./i18n.js";
+import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { barChart, lineChart, ring } from "./charts.js";
 import { TRUNKS, category, relTime, severityClass, statusLabel } from "./lines-common.js";
@@ -251,7 +251,7 @@ function renderAnalytics() {
   tiles.append(
     tile(pct(data.network?.problem_share ?? 0), t("lx.an.networkShare"), t("lx.an.networkShareNote")),
     tile(String(data.network?.disruptions ?? 0), t("lx.an.disruptions"), t("lx.an.disruptionsNote")),
-    tile(durs.length ? t("lx.an.minutes", { n: Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) }) : "–", t("lx.an.avgDuration"), durs.length ? "" : t("lx.an.noDisruptions")),
+    tile(durs.length ? duration(durs.reduce((a, b) => a + b, 0) / durs.length) : "–", t("lx.an.avgDuration"), durs.length ? "" : t("lx.an.noDisruptions")),
     tile(waits.length ? t("lx.an.minutes", { n: (waits.reduce((a, b) => a + b, 0) / waits.length).toFixed(1) }) : "–", t("lx.an.avgWait"), waits.length ? t("lx.an.waitNote") : t("lx.an.waitCollecting")),
   );
   const hourly = data.series.length && analyticsDays <= 2;
@@ -270,7 +270,7 @@ function renderAnalytics() {
   sort.addEventListener("change", () => { renderAnalytics.sort = sort.value; renderAnalytics(); });
   compareHead.append(sort);
   const metric = { problem: (v) => v.problem_share, duration: (v) => v.disruption_minutes_avg, wait: (v) => v.observed_wait_min }[sort.value];
-  const fmt = { problem: pct, duration: (v) => t("lx.an.minutes", { n: v }), wait: (v) => t("lx.an.minutes", { n: v }) }[sort.value];
+  const fmt = { problem: pct, duration: (v) => duration(v), wait: (v) => t("lx.an.minutes", { n: v }) }[sort.value];
   const rows = lines
     .map(([r, v]) => ({ r, v: metric(v) }))
     .sort((a, b) => (b.v ?? -1) - (a.v ?? -1) || LINE_ORDER.indexOf(a.r) - LINE_ORDER.indexOf(b.r))

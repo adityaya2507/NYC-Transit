@@ -41,3 +41,11 @@ test("every language has every Lines key, with the same {placeholders}", () => {
     }
   }
 });
+
+test("durations of an hour or more read as hours", async () => {
+  const { duration } = await import("./i18n.js");
+  assert.equal(duration(45), "45 min");
+  assert.equal(duration(60), "1 hr");
+  assert.equal(duration(84), "1 hr 24 min");
+  assert.equal(duration(119.6), "2 hr");
+});

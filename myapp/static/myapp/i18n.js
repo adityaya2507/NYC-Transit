@@ -193,6 +193,8 @@ export const STRINGS = {
     "trip.failed": "Couldn't plan the trip ({error}).",
     "trip.none": "No subway route found between those stations.",
     "trip.min": "{min} min",
+    "dur.h": "{h} hr",
+    "dur.hm": "{h} hr {m} min",
     "trip.fastest": "Fastest",
     "trip.eta": "{time} arrival",
     "trip.departsIn": "Departs in {min} min",
@@ -265,7 +267,7 @@ export const STRINGS = {
     "trip.changeTo": "Change to the {line} train",
     "trip.howSame": "Same platform: wait right here, or step across to the other side.",
     "trip.howOther": "Go to the other platform (stairs or elevator) for trains toward {place}. Follow the signs.",
-    "trip.aboutMin": "About {min} min",
+    "trip.aboutMin": "About {min}",
     "trip.walkInside": "Walk through the station to {place}",
     "trip.howInside": "{min} min walk through the passageway, without leaving the station. Follow the signs.",
     "trip.walkOutside": "Leave the station and walk to {place}",
@@ -755,6 +757,8 @@ export const STRINGS = {
     "trip.failed": "No se pudo planear el viaje ({error}).",
     "trip.none": "No hay ruta de metro entre esas estaciones.",
     "trip.min": "{min} min",
+    "dur.h": "{h} h",
+    "dur.hm": "{h} h {m} min",
     "trip.fastest": "Más rápida",
     "trip.eta": "Llegada {time}",
     "trip.departsIn": "Sale en {min} min",
@@ -827,7 +831,7 @@ export const STRINGS = {
     "trip.changeTo": "Cambia al tren {line}",
     "trip.howSame": "Mismo andén: espera aquí o cruza al otro lado.",
     "trip.howOther": "Ve al otro andén (escaleras o ascensor) para trenes hacia {place}. Sigue las señales.",
-    "trip.aboutMin": "Unos {min} min",
+    "trip.aboutMin": "Unos {min}",
     "trip.walkInside": "Camina por la estación hasta {place}",
     "trip.howInside": "{min} min a pie por el pasillo, sin salir de la estación. Sigue las señales.",
     "trip.walkOutside": "Sal de la estación y camina a {place}",
@@ -1317,6 +1321,8 @@ export const STRINGS = {
     "trip.failed": "无法规划行程（{error}）。",
     "trip.none": "这两站之间没有地铁路线。",
     "trip.min": "{min} 分钟",
+    "dur.h": "{h} 小时",
+    "dur.hm": "{h} 小时 {m} 分钟",
     "trip.fastest": "最快",
     "trip.eta": "{time} 到达",
     "trip.departsIn": "{min} 分钟后发车",
@@ -1389,7 +1395,7 @@ export const STRINGS = {
     "trip.changeTo": "换乘 {line} 线",
     "trip.howSame": "同一站台：在原地等候，或走到对面站台。",
     "trip.howOther": "前往另一站台（楼梯或电梯），乘坐开往 {place} 的列车。请跟随指示牌。",
-    "trip.aboutMin": "约 {min} 分钟",
+    "trip.aboutMin": "约 {min}",
     "trip.walkInside": "在站内步行到 {place}",
     "trip.howInside": "在通道内步行 {min} 分钟，无需出站。请跟随指示牌。",
     "trip.walkOutside": "出站后步行到 {place}",
@@ -1869,6 +1875,8 @@ export const STRINGS = {
     "trip.failed": "যাত্রা পরিকল্পনা করা যায়নি ({error})।",
     "trip.none": "এই দুই স্টেশনের মধ্যে কোনো সাবওয়ে পথ পাওয়া যায়নি।",
     "trip.min": "{min} মিনিট",
+    "dur.h": "{h} ঘণ্টা",
+    "dur.hm": "{h} ঘণ্টা {m} মিনিট",
     "trip.fastest": "সবচেয়ে দ্রুত",
     "trip.eta": "{time}-এ পৌঁছাবেন",
     "trip.departsIn": "{min} মিনিটে ছাড়বে",
@@ -1941,7 +1949,7 @@ export const STRINGS = {
     "trip.changeTo": "{line} ট্রেনে বদলান",
     "trip.howSame": "একই প্ল্যাটফর্ম: এখানেই অপেক্ষা করুন, বা অন্য পাশে যান।",
     "trip.howOther": "{place}-এর দিকের ট্রেনের জন্য অন্য প্ল্যাটফর্মে যান (সিঁড়ি বা লিফট)। চিহ্ন দেখে চলুন।",
-    "trip.aboutMin": "প্রায় {min} মিনিট",
+    "trip.aboutMin": "প্রায় {min}",
     "trip.walkInside": "স্টেশনের ভেতর দিয়ে হেঁটে {place}-এ যান",
     "trip.howInside": "স্টেশন থেকে না বেরিয়ে পথ দিয়ে {min} মিনিট হাঁটা। চিহ্ন দেখে চলুন।",
     "trip.walkOutside": "স্টেশন থেকে বেরিয়ে হেঁটে {place}-এ যান",
@@ -2421,6 +2429,8 @@ export const STRINGS = {
     "trip.failed": "Nou pa t ka planifye vwayaj la ({error}).",
     "trip.none": "Pa gen chemen tren ant estasyon sa yo.",
     "trip.min": "{min} min",
+    "dur.h": "{h} è",
+    "dur.hm": "{h} è {m} min",
     "trip.fastest": "Pi rapid",
     "trip.eta": "Rive a {time}",
     "trip.departsIn": "Ap pati nan {min} min",
@@ -2493,7 +2503,7 @@ export const STRINGS = {
     "trip.changeTo": "Chanje pou tren {line} an",
     "trip.howSame": "Menm platfòm: tann la a, oswa travèse lòt bò a.",
     "trip.howOther": "Ale sou lòt platfòm nan (eskalye oswa asansè) pou tren ki ale {place}. Swiv siy yo.",
-    "trip.aboutMin": "Anviwon {min} min",
+    "trip.aboutMin": "Anviwon {min}",
     "trip.walkInside": "Mache anndan estasyon an rive {place}",
     "trip.howInside": "{min} min a pye nan koridò a, san w pa soti nan estasyon an. Swiv siy yo.",
     "trip.walkOutside": "Soti nan estasyon an epi mache rive {place}",
@@ -2973,6 +2983,8 @@ export const STRINGS = {
     "trip.failed": "Не удалось построить маршрут ({error}).",
     "trip.none": "Между этими станциями нет маршрута на метро.",
     "trip.min": "{min} мин",
+    "dur.h": "{h} ч",
+    "dur.hm": "{h} ч {m} мин",
     "trip.fastest": "Быстрее всего",
     "trip.eta": "Прибытие в {time}",
     "trip.departsIn": "Отправление через {min} мин",
@@ -3045,7 +3057,7 @@ export const STRINGS = {
     "trip.changeTo": "Пересадка на поезд {line}",
     "trip.howSame": "Та же платформа: ждите здесь или перейдите на другую сторону.",
     "trip.howOther": "Перейдите на другую платформу (лестница или лифт) к поездам в сторону {place}. Следуйте указателям.",
-    "trip.aboutMin": "Около {min} мин",
+    "trip.aboutMin": "Около {min}",
     "trip.walkInside": "Пройдите по станции до {place}",
     "trip.howInside": "{min} мин пешком по переходу, не выходя со станции. Следуйте указателям.",
     "trip.walkOutside": "Выйдите со станции и идите до {place}",
@@ -3439,6 +3451,16 @@ export function setLang(code) {
 export function t(key, vars = {}) {
   const text = STRINGS[current]?.[key] ?? STRINGS[DEFAULT_LANG][key] ?? key;
   return text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
+}
+
+const MINUTES_PER_HOUR = 60;
+
+/** A length of time in minutes as short text: "45 min", "1 hr", "1 hr 24 min". */
+export function duration(minutes) {
+  const total = Math.round(minutes);
+  if (total < MINUTES_PER_HOUR) return t("trip.min", { min: total });
+  const h = Math.floor(total / MINUTES_PER_HOUR), m = total % MINUTES_PER_HOUR;
+  return m ? t("dur.hm", { h, m }) : t("dur.h", { h });
 }
 
 /** Like t(), but picks "key.one" or "key.other" based on n. */
