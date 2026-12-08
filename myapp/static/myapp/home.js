@@ -14,6 +14,7 @@ import { searchStations } from "./stations.js";
 import { departuresFor, firstRide, getArrivals, lineBadge, loadCommute, optionCard, planTrip } from "./trip.js";
 import { loadFavorites, onFavoritesChange, savedStations } from "./favorites.js";
 import { getPlaces, getPrefs, planUrl, recentTrips } from "./places.js";
+import "./i18n-nav.js";
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 60 * 1000;
@@ -119,7 +120,7 @@ function submit(event) {
   if ($("hub-from").value.trim() && !from) from = bestGuess("from");
   if (!to) to = bestGuess("to");
   if (!to) { $("hub-to").focus(); toast(t("home.pickDestination")); return; }
-  window.location.href = planUrl(from, to, { step_free: $("hub-step-free").checked ? "1" : "" });
+  window.location.href = planUrl(from, to, { step_free: $("hub-step-free").checked ? "1" : "", travel: $("hub-walk").checked ? "walk" : "" });
 }
 
 // ---------- shortcuts ----------

@@ -311,3 +311,35 @@ id sequences; it only reads the old database and is safe to re-run. See
 `?tol=` (simplify each track path with Ramer–Douglas–Peucker, at most ~200 m). The map asks
 for its view padded by half a screen, with coarser paths when zoomed out, and fetches again
 after you pan or zoom.
+
+## Street navigation (December 2026)
+
+The app guides you door to door along real streets; the subway is optional.
+
+- **Travel modes.** The planner has *Walking* and *Subway + walking*. Walking asks `/api/walk/` only.
+  Subway trips are also compared with walking (up to 5 km): when walking gets you there at least as
+  soon (waiting included), the walk is shown first as "Walking is faster".
+- **Walking routes** (`walking.py`, `/api/walk/?from=lat,lon&to=lat,lon`): the FOSSGIS public OSRM
+  foot router (OpenStreetMap). Free, no key, but shared: at most one request a second from this
+  server, 7-day cache, per-visitor limit. When it can't answer, the result is marked `estimated`
+  and the app shows a straight-line "head north-east" guide, never fake turns.
+- **Entrances and exits** (`transit.door`, `data/exits.json`): walks to and from stations go to the
+  nearest street entrance (elevators/ramps on step-free trips), from all 2,120 MTA entrance rows.
+  `.github/workflows/exits-data.yml` rebuilds the file (push a `data-exits-*` branch).
+- **Addresses** (`geocode.py`): NYC GeoSearch + Photon while typing, Nominatim only on Enter.
+  `places_api.py` adds `/api/reverse/` (GeoSearch, then Photon) to name a spot picked on the map, and
+  `/api/nearby/?kind=cafe|restaurant|grocery|pharmacy|park|subway|atm|restroom` (Overpass API: 700 m
+  radius, points rounded to ~100 m and cached for an hour, one query per 1.1 s server-wide).
+- **Live navigation** (`nav-live.js`, maths in `nav-core.js`): full-screen view with an instruction
+  banner (next manoeuvre, distance, street), time/distance/arrival at the bottom, and recenter,
+  heading-up, overview, mute and end controls. GPS comes from `watchPosition` only while navigating;
+  the blue dot shows accuracy and heading. Off-route needs three good fixes in a row further than
+  max(30 m, 1.5 × accuracy), then reroutes at most every 12 s. Voice uses the browser's
+  `speechSynthesis` (once at 60 m, again at the turn), and the screen wake lock keeps the phone on.
+  Underground there's no GPS: boarding and getting off are confirmed with a tap, and stop-by-stop
+  progress is labelled as estimated. A fix from before the ride is never reused for the last walk.
+- **Limits.** Browsers stop GPS when the page is in the background, so navigation only follows you
+  while the page is open. Heading-up rotates the raster map (labels turn with it). The street map is
+  OpenStreetMap's tile server, whose policy is fine for light use; heavy traffic would need a tile
+  provider or self-hosted tiles. If walking traffic outgrows the public router, the cheapest reliable
+  option is a small self-hosted OSRM or Valhalla server for New York (about $10–20 a month).

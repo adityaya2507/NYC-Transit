@@ -4,7 +4,7 @@
 // labelled straight-line estimate with no steps, and we say so rather than drawing a fake route.
 
 import { el, icon } from "./components.js";
-import { t } from "./i18n.js";
+import { duration, locale, t } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-nav.js";
 
@@ -64,6 +64,7 @@ export function stepText(step, place = "") {
   switch (step.type) {
     case "depart": return road ? t("walk.depart", { road }) : t("walk.departNoName");
     case "arrive": return place ? t("walk.arriveAt", { place }) : t("walk.arrive");
+    case "head": return t("walk.head", { dir: t(`walk.dir.${step.compass || "N"}`) });
     case "roundabout": case "rotary": case "exit roundabout": case "exit rotary": return named("roundabout");
     default: return named(MODIFIER_KEYS[step.modifier] || "straight");
   }
@@ -133,4 +134,45 @@ export function walkDetails(leg, { onRoute } = {}) {
     onRoute?.(walk);
   }).catch(() => { status.textContent = t("walk.failed"); });
   return box;
+}
+
+// ---------- walking-only trips ----------
+
+const clock = (date) => date.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+const plainPoint = (p) => ({ id: null, name: p.name || "", lat: p.lat, lon: p.lon });
+
+/** A trip option that is just a walk, in the same shape the planner's options have. */
+export function walkOption(from, to, walk) {
+  const minutes = Math.max(1, Math.round(walk.duration_s / 60));
+  const now = Date.now() / 1000;
+  return {
+    walk_only: true, minutes, labels: ["walk"], transfers: 0, stops: 0, walk_m: Math.round(walk.distance_m),
+    leave_at: now, arrive_at: now + walk.duration_s, estimated: !!walk.estimated,
+    legs: [{ kind: "walk", from: plainPoint(from), to: plainPoint(to), minutes, final: true }],
+  };
+}
+
+/** The card for a walking-only option: time, distance, arrival; "Walking is faster" when it is. */
+export function walkCard(option, { faster = false, onOpen } = {}) {
+  const card = el("button", `trip-option walk-option${faster ? " best" : ""}`);
+  card.type = "button";
+  const top = el("div", "trip-option-top");
+  top.append(el("strong", "trip-minutes", duration(option.minutes)));
+  const tags = el("span", "trip-tags");
+  if (faster) tags.append(el("span", "trip-tag fastest", t("walk.faster")));
+  top.append(tags);
+  const what = el("p", "walk-option-what");
+  what.append(icon("footprints"), el("span", null, t("walk.only")));
+  card.append(top, what, el("p", "meta", t("walk.onlyFacts", {
+    dist: distanceText(option.walk_m), time: clock(new Date(option.arrive_at * 1000)),
+  })));
+  if (option.estimated) card.append(el("p", "meta walk-estimated", t("walk.estimated")));
+  card.addEventListener("click", () => onOpen?.());
+  return card;
+}
+
+/** When you'd get there on a planner option, in epoch seconds (live wait included when known). */
+export function arrivalOf(option, waitMinutes = 0) {
+  if (Number.isFinite(option.arrive_at)) return option.arrive_at;
+  return Date.now() / 1000 + (option.minutes + waitMinutes) * 60;
 }

@@ -1,0 +1,529 @@
+// Live, full-screen turn-by-turn navigation (like a phone maps app) for one trip option:
+// walking legs follow your GPS along the real street route (rerouting if you go another way),
+// subway legs are followed from the timetable with "I'm on the train" / "I got off" taps
+// (GPS doesn't work underground), and the last walk takes you to the door.
+// Location is only used while navigation is open, only on this device, and only after the
+// browser asks you. Voice uses the browser's own text-to-speech and can be muted.
+
+import { LINE_COLORS, bullet, el, icon } from "./components.js";
+import { getLang, t, tn } from "./i18n.js";
+import { clockText, departuresFor, getArrivals } from "./trip.js";
+import { rideProgress } from "./journey.js";
+import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
+import {
+  announcement, arrived, bearing, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute,
+} from "./nav-core.js";
+import "./i18n-nav.js";
+
+const STORE_KEY = "nyc-transit-nav";
+const MUTE_KEY = "nyc-transit-nav-muted";
+const MAX_AGE_MS = 4 * 60 * 60 * 1000;
+const FOLLOW_ZOOM = 18;
+const ROUTE_BLUE = "#1a73e8";
+const ROUTE_CASING = "#0b4bb3";
+const NEAR_STATION_M = 150; // above ground this close to your stop: "Off the train?"
+const HEADING_MIN_MOVE_M = 4; // compute a heading from two fixes at least this far apart
+const ARRIVALS_POLL_MS = 30000;
+const TICK_MS = 10000;
+const FRESH_FIX_MS = 30000;
+const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "fr-HT", ru: "ru-RU" };
+const ARROWS = {
+  left: "corner-up-left", right: "corner-up-right", "slight left": "arrow-up-left", "slight right": "arrow-up-right",
+  "sharp left": "corner-up-left", "sharp right": "corner-up-right", uturn: "undo-2", straight: "arrow-up",
+};
+
+export function savedNav() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    return saved && Date.now() - saved.at < MAX_AGE_MS ? saved : null;
+  } catch (_) { return null; }
+}
+
+function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now() })); } catch (_) {} }
+export function clearNav() { try { localStorage.removeItem(STORE_KEY); } catch (_) {} }
+
+const muted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch (_) { return false; } };
+
+/**
+ * Open navigation. opts: {map, L, option, from, to, stage?, shift?, onEnd(), onReplan(fromPlace)}
+ * Returns {stop()}.
+ */
+export function startNavigation(opts) {
+  const { map, L, option } = opts;
+  const stages = navStages(option);
+  let index = Math.min(opts.stage || 0, stages.length - 1);
+  let shift = Number.isFinite(opts.shift) ? opts.shift : 0; // s late vs the plan, after "I'm on the train"
+  let route = null; // current walking route
+  let routeFor = -1;
+  let routeLayer = null;
+  let fix = null; // {lat, lon, accuracy, heading, at}
+  let lastFix = null;
+  let heading = null;
+  let follow = true;
+  let headingUp = false;
+  let watchId = null;
+  let wakeLock = null;
+  let departures = null;
+  let rerouting = false;
+  let gpsProblem = "";
+  let manualStep = 0; // without GPS you can step through the turns
+  const spoken = new Set();
+  const offState = {};
+  const timers = [];
+
+  // ---------- screen ----------
+  document.body.classList.add("navigating");
+  const screen = el("div", "nav-screen");
+  screen.setAttribute("role", "dialog");
+  screen.setAttribute("aria-label", t("nav.title"));
+  const banner = el("section", "nav-banner");
+  banner.setAttribute("aria-live", "polite");
+  const side = el("div", "nav-side");
+  const sheet = el("section", "nav-sheet");
+  screen.append(banner, side, sheet);
+  document.body.append(screen);
+  map.invalidateSize();
+  map.getContainer().classList.add("map-style-street-nav");
+
+  const control = (name, label, run) => {
+    const b = el("button", "nav-ctl");
+    b.type = "button";
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.append(icon(name));
+    b.addEventListener("click", run);
+    side.append(b);
+    return b;
+  };
+  const recenterBtn = control("locate-fixed", t("nav.recenter"), () => { follow = true; recenterBtn.hidden = true; centre(true); });
+  recenterBtn.hidden = true;
+  const compassBtn = control("compass", t("nav.compass"), () => setHeadingUp(!headingUp));
+  const overviewBtn = control("maximize", t("nav.overview"), () => { follow = false; recenterBtn.hidden = false; setHeadingUp(false); overview(); });
+  const muteBtn = control(muted() ? "volume-x" : "volume-2", t(muted() ? "nav.unmute" : "nav.mute"), () => {
+    const now = !muted();
+    try { localStorage.setItem(MUTE_KEY, now ? "1" : "0"); } catch (_) {}
+    if (now) window.speechSynthesis?.cancel();
+    muteBtn.replaceChildren(icon(now ? "volume-x" : "volume-2"));
+    muteBtn.setAttribute("aria-label", t(now ? "nav.unmute" : "nav.mute"));
+    muteBtn.setAttribute("aria-pressed", String(now));
+  });
+  muteBtn.setAttribute("aria-pressed", String(muted()));
+  compassBtn.setAttribute("aria-pressed", "false");
+
+  map.on("dragstart", onDrag);
+  function onDrag() { if (follow) { follow = false; recenterBtn.hidden = false; } }
+
+  // ---------- map layers ----------
+  const layer = L.layerGroup().addTo(map);
+  const accuracyCircle = L.circle([0, 0], { radius: 1, color: ROUTE_BLUE, weight: 1, opacity: 0.4, fillColor: ROUTE_BLUE, fillOpacity: 0.12, interactive: false });
+  const dot = L.marker([0, 0], {
+    icon: L.divIcon({ className: "", html: '<div class="nav-dot"><span class="nav-dot-cone"></span><span class="nav-dot-core"></span></div>', iconSize: [28, 28], iconAnchor: [14, 14] }),
+    keyboard: false, interactive: false, zIndexOffset: 1000,
+  });
+  const markers = L.layerGroup().addTo(layer);
+
+  function drawStageMarkers() {
+    markers.clearLayers();
+    const end = option.legs[option.legs.length - 1]?.to;
+    if (Number.isFinite(end?.lat)) markers.addLayer(L.marker([end.lat, end.lon], { icon: L.divIcon({ className: "", html: '<div class="trip-end-pin"></div>', iconSize: [18, 18] }), keyboard: false, title: end.name || "" }));
+    for (const leg of option.legs) {
+      for (const [door, kind] of [[leg.entrance, "in"], [leg.exit, "out"]]) {
+        if (door && Number.isFinite(door.lat)) {
+          markers.addLayer(L.marker([door.lat, door.lon], { icon: L.divIcon({ className: "", html: `<div class="nav-door ${kind}">M</div>`, iconSize: [22, 22] }), keyboard: false, title: doorText(door, kind === "in") }));
+        }
+      }
+      if (leg.kind === "ride" && leg.shape?.length) {
+        L.polyline(leg.shape, { color: "#fff", weight: 10, opacity: 0.9, interactive: false }).addTo(markers);
+        L.polyline(leg.shape, { color: LINE_COLORS[leg.route] || "#808183", weight: 6, opacity: 1, interactive: false }).addTo(markers);
+      }
+    }
+  }
+
+  function drawRoute() {
+    routeLayer?.remove();
+    if (!route) return;
+    routeLayer = L.layerGroup([
+      L.polyline(route.geometry, { color: ROUTE_CASING, weight: 11, opacity: 0.9, interactive: false, lineCap: "round", lineJoin: "round" }),
+      L.polyline(route.geometry, { color: ROUTE_BLUE, weight: 7, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round", ...(route.estimated ? { dashArray: "2 12" } : {}) }),
+    ]).addTo(layer);
+  }
+
+  function overview() {
+    const pts = [];
+    if (route) pts.push(...route.geometry);
+    option.legs.forEach((l) => { if (l.shape) pts.push(...l.shape); if (Number.isFinite(l.to?.lat)) pts.push([l.to.lat, l.to.lon]); });
+    if (fix) pts.push([fix.lat, fix.lon]);
+    if (pts.length > 1) map.fitBounds(pts, { paddingTopLeft: [24, banner.offsetHeight + 24], paddingBottomRight: [70, sheet.offsetHeight + 24], maxZoom: 17 });
+  }
+
+  function centre(animate) {
+    if (!fix || !follow) return;
+    map.setView([fix.lat, fix.lon], Math.max(map.getZoom(), FOLLOW_ZOOM - 1), { animate: !!animate });
+  }
+
+  // Heading-up: rotate an oversized map so it can turn without showing empty corners.
+  function setHeadingUp(on) {
+    headingUp = on;
+    compassBtn.setAttribute("aria-pressed", String(on));
+    const box = map.getContainer();
+    box.classList.toggle("nav-rotated", on);
+    if (on) {
+      const d = Math.ceil(Math.hypot(window.innerWidth, window.innerHeight));
+      Object.assign(box.style, { width: `${d}px`, height: `${d}px`, left: `${(window.innerWidth - d) / 2}px`, top: `${(window.innerHeight - d) / 2}px` });
+      map.dragging.disable();
+      follow = true;
+      recenterBtn.hidden = true;
+    } else {
+      Object.assign(box.style, { width: "", height: "", left: "", top: "", transform: "" });
+      map.dragging.enable();
+    }
+    map.invalidateSize({ pan: false });
+    rotate();
+    centre(false);
+  }
+  function rotate() {
+    const deg = headingUp && Number.isFinite(heading) ? heading : 0;
+    if (headingUp) map.getContainer().style.transform = `rotate(${-deg}deg)`;
+    compassBtn.querySelector(".icon").style.transform = `rotate(${-deg - 45}deg)`; // the needle in this icon points NE; turn it to north
+    const cone = dot.getElement()?.querySelector(".nav-dot-cone");
+    if (cone) { cone.hidden = !Number.isFinite(heading); cone.style.transform = `rotate(${(heading || 0) - deg}deg)`; }
+  }
+
+  // ---------- voice ----------
+  function say(text) {
+    if (muted() || !text || !("speechSynthesis" in window)) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = VOICE_LANGS[getLang()] || "en-US";
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (_) { /* no voice on this browser */ }
+  }
+
+  // ---------- screen wake lock ----------
+  async function keepAwake() {
+    try { if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch (_) {}
+  }
+  const onVisible = () => { if (document.visibilityState === "visible") keepAwake(); };
+  document.addEventListener("visibilitychange", onVisible);
+
+  // ---------- stages ----------
+  const stage = () => stages[index];
+  const stageEnd = (s) => {
+    if (s.kind !== "walk") return null;
+    const ends = walkEnds(s.leg);
+    return ends?.to || s.leg.to;
+  };
+
+  async function loadRoute(fromPoint) {
+    const s = stage();
+    if (s.kind !== "walk") return;
+    const ends = walkEnds(s.leg);
+    if (!ends) return;
+    const start = fromPoint || ends.from;
+    const forIndex = index;
+    try {
+      const walk = await fetchWalk(start, ends.to);
+      if (forIndex !== index) return;
+      route = walk.estimated || !(walk.geometry?.length > 1) ? straightRoute(start, ends.to) : { ...walk, _cum: null, _at: null };
+    } catch (_) {
+      if (forIndex !== index) return;
+      route = straightRoute(start, ends.to);
+    }
+    routeFor = forIndex;
+    spoken.clear();
+    manualStep = 0;
+    drawRoute();
+    render();
+    if (!fix) overview();
+  }
+
+  function go(i, { speak = true } = {}) {
+    index = Math.max(0, Math.min(stages.length - 1, i));
+    route = null;
+    routeLayer?.remove();
+    departures = null;
+    save({ option, from: opts.from, to: opts.to, stage: index, shift });
+    if (stage().kind === "walk") {
+      // Start from where you are if we know it freshly and you're not at the walk's start already;
+      // a fix from before a ride is stale (no GPS underground), so then start at the station exit.
+      const start = walkEnds(stage().leg).from;
+      const fresh = fix && Date.now() - fix.at < FRESH_FIX_MS && stages[index - 1]?.kind !== "ride";
+      loadRoute(fresh && distanceM(fix, start) > 40 && distanceM(fix, start) < 1500 ? fix : null);
+    }
+    if (stage().kind === "board") loadDepartures();
+    render();
+    if (speak) say(stageSpeech());
+    if (stage().kind === "arrived") { stopWatching(); say(t("nav.arrivedAt", { place: placeName(lastTo()) })); }
+  }
+
+  const lastTo = () => option.legs[option.legs.length - 1]?.to;
+  const placeName = (p) => p?.name || "";
+
+  async function loadDepartures() {
+    const s = stage();
+    if (s.kind !== "board" || !s.leg.from?.id) return;
+    try {
+      departures = departuresFor(s.leg, await getArrivals(s.leg.from.id));
+      render();
+    } catch (_) { /* no live times */ }
+  }
+
+  function stageSpeech() {
+    const s = stage();
+    switch (s.kind) {
+      case "board": return t("nav.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "", stops: s.leg.stops?.length ? s.leg.stops.length - 1 : "" });
+      case "ride": return t("nav.sayRide", { place: s.leg.to?.name || "" });
+      case "change": return s.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: s.leg.to?.name || "" });
+      default: return "";
+    }
+  }
+
+  // ---------- GPS ----------
+  function startWatching() {
+    if (!("geolocation" in navigator)) { gpsProblem = t("nav.noGps"); render(); return; }
+    watchId = navigator.geolocation.watchPosition(onFix, (err) => {
+      gpsProblem = err.code === 1 ? t("nav.gpsDenied") : t("nav.gpsLost");
+      render();
+    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  }
+  function stopWatching() { if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null; }
+
+  function onFix(position) {
+    const c = position.coords;
+    gpsProblem = "";
+    const now = { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: Date.now() };
+    if (Number.isFinite(c.heading) && c.speed > 0.3) heading = c.heading;
+    else if (lastFix && distanceM(lastFix, now) >= HEADING_MIN_MOVE_M) heading = bearing(lastFix, now);
+    if (!lastFix || distanceM(lastFix, now) >= HEADING_MIN_MOVE_M) lastFix = now;
+    fix = now;
+    dot.setLatLng([fix.lat, fix.lon]);
+    accuracyCircle.setLatLng([fix.lat, fix.lon]).setRadius(Math.max(3, fix.accuracy || 0));
+    if (!layer.hasLayer(dot)) { accuracyCircle.addTo(layer); dot.addTo(layer); }
+    rotate();
+    centre(true);
+    const s = stage();
+    if (s.kind === "walk" && route && routeFor === index) walkUpdate();
+    else render();
+  }
+
+  function walkUpdate() {
+    const p = project(route.geometry, fix);
+    const g = guidance(route, p.along);
+    const end = route.geometry[route.geometry.length - 1];
+    if (arrived(distanceM(fix, end), fix.accuracy) || (g.remaining < 10 && p.offset < 25)) {
+      const s = stage();
+      const next = stages[index + 1];
+      if (next?.kind === "board" && s.leg.entrance) {
+        say(t("nav.entranceSide", { side: t(`nav.side.${sideOf(heading ?? bearing(fix, end), fix, end)}`) }));
+      }
+      go(index + 1, { speak: next?.kind !== "arrived" });
+      return;
+    }
+    const off = offRouteCheck(offState, p.offset, fix.accuracy, Date.now());
+    if (off.reroute && !rerouting) {
+      rerouting = true;
+      say(t("nav.rerouting"));
+      render(g, true);
+      const ends = walkEnds(stage().leg);
+      fetchWalk(fix, ends.to).then((walk) => {
+        route = walk.estimated || !(walk.geometry?.length > 1) ? straightRoute(fix, ends.to) : { ...walk, _cum: null, _at: null };
+      }).catch(() => { route = straightRoute(fix, ends.to); }).finally(() => {
+        rerouting = false;
+        spoken.clear();
+        drawRoute();
+        walkUpdate();
+      });
+      return;
+    }
+    const cue = g.step ? announcement(spoken, g.next, g.toNext) : null;
+    if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what: stepText(g.step, placeName(stage().leg.to)) }));
+    if (cue === "now") say(stepText(g.step, placeName(stage().leg.to)));
+    render(g, off.off);
+  }
+
+  // ---------- drawing the banner and sheet ----------
+  function arrowFor(step) {
+    if (!step) return "navigation";
+    if (step.type === "arrive") return "map-pin";
+    if (step.type === "depart" || step.type === "head") return "arrow-up";
+    return ARROWS[step.modifier] || "arrow-up";
+  }
+
+  function etaSeconds(g) {
+    // Walk the remaining stages forward in time from now.
+    let tS = Date.now() / 1000;
+    const s = stage();
+    if (s.kind === "walk") tS += g ? g.remainingS : (route ? route.duration_s : s.leg.minutes * 60);
+    stages.slice(index + (s.kind === "walk" ? 1 : 0)).forEach((x) => {
+      if (x === s && x.kind === "ride") {
+        const arrive = Number.isFinite(x.leg.arrive) ? x.leg.arrive + shift : null;
+        tS = arrive && arrive > tS ? arrive : tS + 60;
+        return;
+      }
+      if (x.kind === "board") { if (Number.isFinite(x.leg.depart)) tS = Math.max(tS, x.leg.depart + shift); }
+      else if (x.kind === "ride") tS += Number.isFinite(x.leg.arrive) && Number.isFinite(x.leg.depart) ? x.leg.arrive - x.leg.depart : x.leg.minutes * 60;
+      else if (x.kind === "walk" || x.kind === "change") tS += (x.leg.minutes || 0) * 60;
+    });
+    return tS;
+  }
+
+  function remainingWalkM(g) {
+    let m = g ? g.remaining : 0;
+    stages.slice(index + 1).forEach((x) => { if (x.kind === "walk") m += (x.leg.minutes || 0) * 80; });
+    return m;
+  }
+
+  function render(g = null, off = false) {
+    const s = stage();
+    const head = el("div", "nav-instruction");
+    const sub = el("div", "nav-then");
+    const actions = el("div", "nav-actions");
+    if (s.kind === "walk") {
+      if (!route) {
+        head.append(el("p", "nav-dist", ""), el("p", "nav-text", t("walk.loading")));
+      } else {
+        if (!g && fix && routeFor === index) g = guidance(route, project(route.geometry, fix).along);
+        if (!g) g = guidance(route, manualAlong());
+        const step = g.step;
+        const arrow = el("span", "nav-arrow");
+        arrow.append(icon(arrowFor(step)));
+        const words = el("div");
+        words.append(el("p", "nav-dist", distanceText(g.toNext)), el("p", "nav-text", step ? stepText(step, placeName(s.leg.to)) : ""));
+        head.append(arrow, words);
+        const after = route.steps?.[g.next + 1];
+        if (after && after.type !== "arrive") sub.append(el("span", null, t("nav.then", { what: stepText(after, placeName(s.leg.to)) })));
+        if (route.estimated) sub.append(el("span", "nav-warn", t("nav.estimated")));
+        if (off) sub.append(el("span", "nav-warn", t(rerouting ? "nav.rerouting" : "nav.offRoute")));
+        if (s.leg.entrance && stages[index + 1]?.kind === "board") sub.append(el("span", null, doorText(s.leg.entrance, true)));
+        if (!fix) {
+          // No GPS: step through the turns by hand.
+          const prev = button(t("journey.prev"), () => { manualStep = Math.max(0, manualStep - 1); render(); });
+          const next = button(t("journey.next"), () => {
+            if (manualStep >= (route.steps?.length || 1) - 2) go(index + 1); else { manualStep += 1; render(); }
+          }, "primary");
+          actions.append(prev, next);
+        }
+      }
+    } else if (s.kind === "board") {
+      const line = el("p", "nav-text");
+      line.append(document.createTextNode(`${t("nav.board")} `), bullet(s.leg.route), document.createTextNode(` ${t("trip.toward", { place: s.leg.toward?.join(" / ") || "" })}`));
+      const live = (departures || []).find((m) => m >= 0);
+      const scheduled = Number.isFinite(s.leg.depart) ? Math.max(0, Math.round((s.leg.depart - Date.now() / 1000) / 60)) : null;
+      const mins = live ?? scheduled;
+      head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t("journey.trainNow") : t("journey.trainIn", { min: mins })), line);
+      sub.append(el("span", null, `${s.leg.from?.name || ""} · ${tn("trip.stops", Math.max(1, (s.leg.stops?.length || 2) - 1))}`));
+      sub.append(el("span", "meta", t("nav.undergroundNote")));
+      actions.append(button(t("journey.onTrain"), () => {
+        shift = Number.isFinite(s.leg.depart) ? Math.max(0, Date.now() / 1000 - s.leg.depart) : 0;
+        go(index + 1);
+      }, "primary"), button(t("journey.missed"), replanHere));
+    } else if (s.kind === "ride") {
+      const { next, left } = rideProgress(s.leg, Date.now() / 1000 - shift);
+      head.append(el("p", "nav-dist", tn("journey.stopsLeft", Math.max(1, left))), el("p", "nav-text", t("journey.getOff", { place: s.leg.to?.name || "" })));
+      if (next) sub.append(el("span", null, t("nav.nextStopEstimated", { place: next.name })));
+      if (fix && Number.isFinite(s.leg.to?.lat) && fix.accuracy < 60 && distanceM(fix, s.leg.to) < NEAR_STATION_M) sub.append(el("span", "nav-warn", t("nav.atStation", { place: s.leg.to.name })));
+      const exit = option.legs.slice(s.index + 1).find((l) => l.exit)?.exit;
+      if (exit) sub.append(el("span", null, doorText(exit, false)));
+      actions.append(button(t("nav.gotOff"), () => go(index + 1), "primary"));
+    } else if (s.kind === "change") {
+      head.append(el("p", "nav-dist", ""), el("p", "nav-text", stageSpeech()));
+      if (s.leg.how) sub.append(el("span", null, s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: "" })));
+      actions.append(button(t("journey.next"), () => go(index + 1), "primary"));
+    } else {
+      const pin = el("span", "nav-arrow");
+      pin.append(icon("map-pin"));
+      const words = el("div");
+      words.append(el("p", "nav-dist", t("nav.arrived")), el("p", "nav-text", placeName(lastTo())));
+      head.append(pin, words);
+    }
+    if (gpsProblem) sub.append(el("span", "nav-warn", gpsProblem));
+    banner.classList.toggle("off-route", !!off);
+    banner.replaceChildren(head, sub);
+
+    // bottom sheet: time left, distance, arrival
+    const eta = etaSeconds(g);
+    const minsLeft = Math.max(0, Math.round((eta - Date.now() / 1000) / 60));
+    const summary = el("div", "nav-summary");
+    if (s.kind === "arrived") summary.append(el("strong", "nav-left", t("nav.arrived")));
+    else {
+      summary.append(el("strong", "nav-left", t("nav.minLeft", { min: minsLeft })));
+      const facts = [];
+      const walkLeft = remainingWalkM(g);
+      if (walkLeft > 0) facts.push(t("nav.walkLeft", { dist: distanceText(walkLeft) }));
+      facts.push(t("trip.eta", { time: clockText(new Date(eta * 1000)) }));
+      summary.append(el("span", "meta", facts.join(" · ")));
+    }
+    const end = button(t("nav.end"), () => { stop(); opts.onEnd?.(); }, "danger");
+    const steps = el("details", "nav-steps");
+    const summaryLine = el("summary", null, t("nav.allSteps"));
+    steps.append(summaryLine, stepsList());
+    sheet.replaceChildren(summary, actions, steps, end);
+    if (option.walk_only || stages.some((x) => x.kind === "walk")) {
+      const credit = el("p", "meta nav-credit");
+      credit.textContent = route?.attribution || "© OpenStreetMap contributors";
+      sheet.append(credit);
+    }
+  }
+
+  function manualAlong() {
+    if (!route?.steps?.length) return 0;
+    const g0 = guidance(route, 0);
+    const at = route._at || [];
+    return Math.min(g0.total, at[Math.min(manualStep, at.length - 1)] || 0);
+  }
+
+  function stepsList() {
+    const list = el("ol", "nav-step-list");
+    stages.forEach((x, i) => {
+      const li = el("li", i === index ? "current" : i < index ? "done" : "");
+      if (x.kind === "walk") li.textContent = t("trip.walkTo", { place: x.leg.to?.name || "" });
+      else if (x.kind === "board") { li.append(document.createTextNode(`${t("nav.board")} `), bullet(x.leg.route), document.createTextNode(` ${x.leg.from?.name || ""}`)); }
+      else if (x.kind === "ride") li.textContent = t("journey.getOff", { place: x.leg.to?.name || "" });
+      else if (x.kind === "change") li.textContent = stageSpeechFor(x);
+      else li.textContent = t("nav.arrivedAt", { place: placeName(lastTo()) });
+      list.append(li);
+    });
+    return list;
+  }
+  const stageSpeechFor = (x) => (x.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: x.leg.to?.name || "" }));
+
+  function button(label, run, kind = "") {
+    const b = el("button", `btn small ${kind}`.trim(), label);
+    b.type = "button";
+    b.addEventListener("click", run);
+    return b;
+  }
+
+  function replanHere() {
+    const here = fix ? { lat: fix.lat, lon: fix.lon, name: t("trip.myLocation"), here: true } : (stage().leg.from?.id ? { id: stage().leg.from.id, name: stage().leg.from.name } : null);
+    stop();
+    opts.onReplan?.(here);
+  }
+
+  function stop() {
+    stopWatching();
+    timers.forEach(clearInterval);
+    window.speechSynthesis?.cancel();
+    try { wakeLock?.release(); } catch (_) {}
+    document.removeEventListener("visibilitychange", onVisible);
+    map.off("dragstart", onDrag);
+    if (headingUp) setHeadingUp(false);
+    layer.remove();
+    screen.remove();
+    document.body.classList.remove("navigating");
+    map.getContainer().classList.remove("map-style-street-nav");
+    map.invalidateSize();
+    clearNav();
+  }
+
+  // ---------- go ----------
+  drawStageMarkers();
+  keepAwake();
+  startWatching();
+  timers.push(setInterval(() => { if (stage().kind !== "walk" || !fix) render(); }, TICK_MS));
+  timers.push(setInterval(loadDepartures, ARRIVALS_POLL_MS));
+  go(index, { speak: false });
+  say(stages[index].kind === "walk" ? t("nav.starting", { place: placeName(lastTo()) }) : stageSpeech());
+  return { stop, stage: () => stage(), state: () => ({ index, fix, route, follow, headingUp }) };
+}

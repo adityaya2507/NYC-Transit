@@ -8,17 +8,20 @@
 
 import { LINE_COLORS, LINE_ORDER, LIRR_LINES, accessibilityText, bullet, el, icon, isLirr, longName, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
-import { t, tn } from "./i18n.js";
+import { duration, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
 import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
-  optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText,
+  optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
-import { isStreetWalk, walkForLeg } from "./walk.js";
+import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
+import { savedNav, startNavigation } from "./nav-live.js";
+import { distanceM } from "./nav-core.js";
+import { nearbyPicker, reverseGeocode } from "./nearby.js";
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 
@@ -66,6 +69,13 @@ const lineCache = new Map(); // route -> /api/line/ data
 const stopsClosed = new Set(); // lines whose stop dropdown the rider closed
 let alerts = [];
 const tripModes = new Set(["subway"]); // what trips may ride: "subway", "lirr"
+let travelMode = "transit"; // "transit" (subway + walking) or "walk" (walking only)
+const WALK_COMPARE_MAX_M = 5000; // further than this, walking isn't offered
+const WALK_FASTER_SLACK_S = 60; // walking wins ties within a minute (no waiting, no fare)
+let navigation = null;
+let nearbyCenter = null; // a spot picked on the map for "What's nearby"
+let openWalkWhenPlanned = false; // picked a nearby place: show its walking directions straight away
+let picker = null;
 const tripExclude = new Set(); // lines to avoid
 const GEOCODE_DELAY_MS = 350; // wait for a pause in typing before searching addresses
 const GEOCODE_MIN_CHARS = 3;
@@ -637,6 +647,36 @@ function setTripTo(value) {
   maybePlan();
 }
 
+// ---------- nearby ----------
+
+/** Where "nearby" means: a spot picked on the map, your trip start, or (asked) your location. */
+function nearbyCentre() {
+  if (nearbyCenter) return Promise.resolve(nearbyCenter);
+  if (isPoint(tripFrom)) return Promise.resolve(tripFrom);
+  if (tripFrom?.id) { const s = byId.get(tripFrom.id); if (s) return Promise.resolve(s); }
+  return new Promise((resolve) => {
+    if (!("geolocation" in navigator)) { resolve(null); return; }
+    navigator.geolocation.getCurrentPosition((position) => {
+      const here = { here: true, lat: position.coords.latitude, lon: position.coords.longitude, name: t("trip.myLocation") };
+      if (!tripFrom) setTripFrom(here);
+      resolve(here);
+    }, () => resolve(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  });
+}
+
+function initNearby() {
+  picker = nearbyPicker({
+    getCenter: nearbyCentre,
+    onPick: (place) => {
+      if (!tripFrom && nearbyCenter) setTripFrom({ ...nearbyCenter });
+      setTravel("walk", false);
+      openWalkWhenPlanned = true;
+      setTripTo(place);
+    },
+  });
+  $("nearby-slot").replaceChildren(picker.element);
+}
+
 // Click (or long-press) anywhere on the map: directions from or to that spot.
 const PLACE_MENU_ZOOM = 15; // zoomed out, a plain click just closes things; right-click always works
 const PLACE_NEAR_COUNT = 3;
@@ -659,6 +699,21 @@ function placeMenu(latlng) {
   };
   action("navigation", t("map.ctx.from"), () => setTripFrom(place));
   action("map-pin", t("map.ctx.to"), () => setTripTo(place));
+  action("coffee", t("map.ctx.nearby"), () => {
+    nearbyCenter = spot;
+    setPanel(true);
+    showPanelSection();
+    $("nearby-box").open = true;
+    picker?.show("subway", spot);
+    $("nearby-box").scrollIntoView({ block: "nearest" });
+  });
+  // Name the spot by its address once we know it (the nearest station until then).
+  reverseGeocode(spot).then((found) => {
+    if (!found) return;
+    place.name = found.name;
+    const line = box.querySelector(".meta");
+    if (line) line.textContent = [found.name, found.label].filter(Boolean).join(", ");
+  });
   for (const { station, km } of close) {
     action("train-front", `${station.name} · ${t("map.walk", { min: walkMinutes(km) })}`, () => openStation(station));
   }
@@ -776,7 +831,7 @@ function useMyLocation() {
 }
 
 // The trip lives in the address bar, so a link to it can be shared (except "my location").
-const URL_KEYS = ["from", "to", "from_lat", "from_lon", "from_name", "to_lat", "to_lon", "to_name"];
+const URL_KEYS = ["from", "to", "from_lat", "from_lon", "from_name", "to_lat", "to_lon", "to_name", "travel"];
 
 function updateTripUrl() {
   const url = new URL(window.location.href);
@@ -789,6 +844,7 @@ function updateTripUrl() {
       url.searchParams.set(`${end}_name`, place.name);
     }
   }
+  if (travelMode === "walk") url.searchParams.set("travel", "walk");
   window.history.replaceState(null, "", url);
 }
 
@@ -847,6 +903,7 @@ async function maybePlan() {
   renderQuickPicks();
   closeTripDetail();
   if (!tripFrom || !tripTo) { $("trip-results").replaceChildren(); return; }
+  if (travelMode === "walk") { planWalk(); return; }
   // Placeholder cards while the trip is worked out (screen readers hear "Finding the best way").
   const skeletons = [0, 1].map(() => el("div", "skeleton skeleton-card"));
   const finding = el("p", "visually-hidden", t("trip.finding"));
@@ -862,6 +919,7 @@ async function maybePlan() {
   if (key === lastPlan.key && Date.now() - lastPlan.at < PLAN_DEDUPE_MS && tripResult) { renderTripOptions(); return; }
   lastPlan = { key, at: Date.now() };
   const seq = ++planSeq;
+  const walking = walkFor(tripFrom, tripTo); // compared with the subway once both are in
   let result;
   try {
     result = await planBetween(tripFrom, tripTo, request);
@@ -883,6 +941,11 @@ async function maybePlan() {
   if (result.options?.length) addRecentTrip(tripFrom, tripTo);
   renderQuickPicks();
   renderTripOptions();
+  walking.then((walk) => {
+    if (seq !== planSeq || tripResult !== result || !walk) return;
+    tripResult.walk = walk;
+    renderTripOptions();
+  });
   if (tripResult.timed) return; // the timetable already has the times
   // Live "departs in" for each option's first train.
   const firsts = tripResult.options.map(firstRide).filter(Boolean);
@@ -896,8 +959,54 @@ async function maybePlan() {
   renderTripOptions();
 }
 
+/** Where a trip end is, for walking: stations by their own coordinates. */
+function pointOf(place) {
+  if (!place) return null;
+  if (place.id) { const s = byId.get(place.id); return s ? { name: s.name, lat: s.lat, lon: s.lon } : null; }
+  return Number.isFinite(place.lat) ? { name: placeName(place), lat: place.lat, lon: place.lon } : null;
+}
+
+/** The walking-only option between two trip ends, or null when it's too far or can't be had. */
+async function walkFor(from, to) {
+  const a = pointOf(from), b = pointOf(to);
+  if (!a || !b || distanceM(a, b) > WALK_COMPARE_MAX_M) return null;
+  try { return walkOption(a, b, await fetchWalk(a, b)); } catch (_) { return null; }
+}
+
+async function planWalk() {
+  const seq = ++planSeq;
+  const a = pointOf(tripFrom), b = pointOf(tripTo);
+  if (a && b && distanceM(a, b) > WALK_COMPARE_MAX_M) {
+    tripResult = null;
+    $("trip-results").replaceChildren(el("p", "meta", t("walk.tooFar", { dist: distanceText(distanceM(a, b)) })));
+    return;
+  }
+  $("trip-results").replaceChildren(el("p", "visually-hidden", t("trip.finding")), el("div", "skeleton skeleton-card"));
+  const walk = await walkFor(tripFrom, tripTo);
+  if (seq !== planSeq) return;
+  if (!walk) { tripResult = null; $("trip-results").replaceChildren(el("p", "card-error", t("walk.failedPlan"))); return; }
+  tripResult = { options: [], walk, walk_only: true };
+  addRecentTrip(tripFrom, tripTo);
+  renderTripOptions();
+  if (openWalkWhenPlanned) { openWalkWhenPlanned = false; openTripDetail(walk); }
+}
+
+/** Is walking at least as quick as the quickest subway option, door to door? */
+function walkIsFaster() {
+  const walk = tripResult?.walk;
+  if (!walk) return false;
+  if (!tripResult.options?.length) return true;
+  const best = Math.min(...tripResult.options.map((o) => arrivalOf(o, isTimed(o) ? 0 : firstWait(o, o.departures))));
+  return walk.arrive_at <= best + WALK_FASTER_SLACK_S;
+}
+
 function renderTripOptions() {
   const box = $("trip-results");
+  const walk = tripResult?.walk;
+  if (walk && (tripResult.walk_only || !tripResult.options?.length)) {
+    box.replaceChildren(walkCard(walk, { faster: false, onOpen: () => openTripDetail(walk) }));
+    return;
+  }
   if (!tripResult?.options.length) {
     box.replaceChildren(el("p", "meta", t(tripResult?.same_place ? "trip.samePlace" : tripResult?.no_service ? "trip.noService" : "trip.none")));
     return;
@@ -907,11 +1016,22 @@ function renderTripOptions() {
   const when = tripWhen();
   const basis = el("p", "meta trip-basis", t(!tripResult.timed ? "trip.basisTypical"
     : tripResult.options.some((o) => o.live) ? "trip.basisLive" : "trip.basisScheduled"));
-  box.replaceChildren(...warnings, ...tripResult.options.map((option) => optionCard(option, {
+  const faster = walkIsFaster();
+  const cards = tripResult.options.map((option) => optionCard(faster ? { ...option, labels: (option.labels || []).filter((l) => l !== "fastest") } : option, {
     statuses, alerts, departures: option.departures, fare: tripResult.fare, when,
-    best: tripResult.options.length > 1 && option === tripResult.options[0] && option.minutes === fastest,
+    best: !faster && tripResult.options.length > 1 && option === tripResult.options[0] && option.minutes === fastest,
     onOpen: () => openTripDetail(option),
-  })), basis);
+  }));
+  if (walk && when.mode === "now") {
+    // Compare walking with the subway, door to door (waiting included), and say which is quicker.
+    const card = walkCard(walk, { faster, onOpen: () => openTripDetail(walk) });
+    const best = Math.min(...tripResult.options.map((o) => arrivalOf(o, isTimed(o) ? 0 : firstWait(o, o.departures))));
+    const note = el("p", "meta walk-compare", t("walk.compare", {
+      walk: duration(walk.minutes), transit: duration(Math.max(1, Math.round((best - Date.now() / 1000) / 60))),
+    }));
+    if (faster) cards.unshift(card, note); else cards.push(card);
+  }
+  box.replaceChildren(...warnings, ...cards, basis);
 }
 
 async function openTripDetail(option) {
@@ -923,13 +1043,14 @@ async function openTripDetail(option) {
   $("map-panel-body").scrollTop = 0;
   if (isPhone()) setPanel(true, true);
   $("trip-detail-title").textContent = t("trip.to", { place: placeName(tripTo) });
+  $("trip-commute").hidden = !!option.walk_only;
   renderTripDetail();
   redraw();
   const points = option.legs.flatMap((l) => (l.shape || [])
     .concat(Number.isFinite(l.from?.lat) ? [[l.from.lat, l.from.lon]] : [])
     .concat(Number.isFinite(l.to?.lat) ? [[l.to.lat, l.to.lon]] : []));
   if (points.length) map.flyToBounds(points, { ...panelPadding(), maxZoom: 15, duration: reducedMotion() ? 0 : 0.8 });
-  if (isTimed(option)) return;
+  if (isTimed(option) || option.walk_only) return;
   tripDepartures = await loadDepartures(option);
   if (tripOption === option) renderTripDetail();
 }
@@ -951,6 +1072,34 @@ function closeTripDetail() {
   if (!tripOption) return;
   tripOption = null;
   showPanelSection();
+  redraw();
+}
+
+// ---------- live navigation ----------
+
+function openNavigation(option = tripOption, resumed = null) {
+  if (!option) return;
+  tripOption = option;
+  navigation?.stop();
+  journey?.stop();
+  journey = null;
+  if (isPhone()) setPanel(false);
+  map.removeLayer(tripLayer); // navigation draws its own route
+  const back = () => { if (!map.hasLayer(tripLayer)) tripLayer.addTo(map); };
+  navigation = startNavigation({
+    map, L, option, from: resumed?.from || tripFrom, to: resumed?.to || tripTo,
+    stage: resumed?.stage, shift: resumed?.shift,
+    onEnd: () => { navigation = null; back(); showPanelSection(); redraw(); if (isPhone()) setPanel(true); },
+    onReplan: (from) => {
+      navigation = null;
+      back();
+      tripOption = null;
+      if (from) setTripFrom(from); else maybePlan();
+      showPanelSection();
+      redraw();
+      setPanel(true);
+    },
+  });
   redraw();
 }
 
@@ -1031,6 +1180,14 @@ function lineOptionGroups() {
     group(t("lirr.subwayGroup"), LINE_ORDER.filter((r) => shapes[r] || paths[r])),
     group("LIRR", LIRR_ORDER.filter((r) => shapes[r])),
   ];
+}
+
+/** Walking only, or subway + walking. */
+function setTravel(mode, replan = true) {
+  travelMode = mode === "walk" ? "walk" : "transit";
+  document.body.dataset.travel = travelMode;
+  document.querySelectorAll(".travel-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.travel === travelMode)));
+  if (replan) { lastPlan = { key: "", at: 0 }; maybePlan(); }
 }
 
 function setMode(mode, on, replan = true) {
@@ -1307,6 +1464,7 @@ async function start() {
   if (params.get("step_free") === "1" || (MODE === "plan" && getPrefs().stepFree)) $("trip-step-free").checked = true;
   setTripping(Boolean(from || to));
   renderQuickPicks();
+  if (params.get("travel") === "walk") setTravel("walk", false);
   if (from || to || MODE === "plan") {
     setPanel(true);
     if (from) { tripFrom = from; $("trip-from").value = placeName(from); }
@@ -1317,7 +1475,14 @@ async function start() {
   let showTrains = true;
   try { showTrains = localStorage.getItem(TRAINS_KEY) !== "0"; } catch (_) {}
   setTrains(showTrains);
-  const saved = loadJourney();
+  const navSaved = savedNav();
+  const samePlace0 = (a, b) => (!a && !b) || (a && b && (a.id ? a.id === b.id : a.lat === b.lat && a.lon === b.lon));
+  if (navSaved && ((!from && !to) || (samePlace0(from, navSaved.from) && samePlace0(to, navSaved.to)))) {
+    tripFrom = navSaved.from; tripTo = navSaved.to;
+    $("trip-from").value = placeName(tripFrom); $("trip-to").value = placeName(tripTo);
+    openNavigation(navSaved.option, navSaved);
+  }
+  const saved = navSaved ? null : loadJourney();
   const samePlace = (a, b) => (!a && !b) || (a && b && (a.id ? a.id === b.id : a.lat === b.lat && a.lon === b.lon));
   if (saved && ((!from && !to) || (samePlace(from, saved.from) && samePlace(to, saved.to)))) {
     tripFrom = saved.from; tripTo = saved.to;
@@ -1335,6 +1500,7 @@ $("show-lirr").addEventListener("change", () => { if (focusLine && isLirr(focusL
 $("near-me").addEventListener("click", nearMe);
 $("panel-toggle").addEventListener("click", () => setPanel($("map-panel").classList.contains("collapsed")));
 initSheet();
+initNearby();
 $("trip-from").addEventListener("input", () => renderTripSearch("from"));
 $("trip-to").addEventListener("input", () => renderTripSearch("to"));
 for (const which of ["from", "to"]) {
@@ -1367,7 +1533,8 @@ $("trip-share").addEventListener("click", shareTrip);
 document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode, !tripModes.has(b.dataset.mode))));
 $("line-pick").addEventListener("change", (event) => setFocus(event.target.value || null));
 $("trip-back").addEventListener("click", closeTripDetail);
-$("trip-start").addEventListener("click", () => startJourney());
+$("trip-start").addEventListener("click", () => openNavigation());
+document.querySelectorAll(".travel-btn").forEach((b) => b.addEventListener("click", () => setTravel(b.dataset.travel)));
 $("station-back").addEventListener("click", closeStationPanel);
 $("show-trains").addEventListener("change", (event) => setTrains(event.target.checked));
 $("trip-commute").addEventListener("click", toggleCommute);

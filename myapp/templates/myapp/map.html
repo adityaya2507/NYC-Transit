@@ -30,17 +30,21 @@
       <div id="map-panel-body" class="map-panel-body defer-until-ready">
         <section id="trip-planner" class="trip-planner" aria-labelledby="trip-title">
           <h2 id="trip-title" class="section-title" data-i18n="trip.title">Directions</h2>
+          <div class="travel-modes" role="group" aria-label="How to travel" data-i18n-aria="mode.label">
+            <button class="travel-btn" type="button" data-travel="transit" aria-pressed="true"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/train-front.svg' %}')" aria-hidden="true"></span><span data-i18n="mode.transit">Subway + walking</span></button>
+            <button class="travel-btn" type="button" data-travel="walk" aria-pressed="false"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/footprints.svg' %}')" aria-hidden="true"></span><span data-i18n="mode.walk">Walking</span></button>
+          </div>
           <div class="trip-fields">
             <div class="trip-field">
               <label for="trip-from" data-i18n="trip.from">From</label>
-              <input id="trip-from" class="field" type="search" placeholder="Start station" data-i18n-placeholder="trip.fromPlaceholder" autocomplete="off">
+              <input id="trip-from" class="field" type="search" placeholder="Your location, an address or a place" data-i18n-placeholder="nav.fromPlaceholder" autocomplete="off">
               <button id="trip-here" class="text-btn trip-here" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/navigation.svg' %}')" aria-hidden="true"></span><span data-i18n="trip.myLocation">My location</span></button>
               <div id="trip-from-results" class="map-results"></div>
             </div>
             <button id="trip-swap" class="icon-btn trip-swap" type="button" aria-label="Swap start and destination" data-i18n-aria="trip.swap"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-down-up.svg' %}')" aria-hidden="true"></span></button>
             <div class="trip-field">
               <label for="trip-to" data-i18n="trip.toLabel">To</label>
-              <input id="trip-to" class="field" type="search" placeholder="Destination station" data-i18n-placeholder="trip.toPlaceholder" autocomplete="off">
+              <input id="trip-to" class="field" type="search" placeholder="Where to? Address, place or station" data-i18n-placeholder="nav.toPlaceholder" autocomplete="off">
               <div id="trip-to-results" class="map-results"></div>
             </div>
           </div>
@@ -59,6 +63,10 @@
           </details>
           <label class="filter"><input type="checkbox" id="trip-step-free"> <span data-i18n="trip.stepFree">Step-free stations only (elevators, no stairs)</span></label>
           <div id="plan-quick" class="plan-quick" hidden></div>
+          <details id="nearby-box" class="nearby-box">
+            <summary><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/map-pin.svg' %}')" aria-hidden="true"></span><span data-i18n="near.title">Nearby</span></summary>
+            <div id="nearby-slot"></div>
+          </details>
           <div id="trip-results" class="trip-results" aria-live="polite"></div>
         </section>
 
@@ -68,7 +76,7 @@
             <h2 id="trip-detail-title" class="trip-detail-title"></h2>
             <button id="trip-share" class="icon-btn" type="button" aria-label="Share this trip" data-i18n-aria="trip.share"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/share-2.svg' %}')" aria-hidden="true"></span></button>
           </div>
-          <button id="trip-start" class="btn primary journey-start" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/navigation.svg' %}')" aria-hidden="true"></span><span data-i18n="journey.start">Start journey</span></button>
+          <button id="trip-start" class="btn primary journey-start" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/navigation.svg' %}')" aria-hidden="true"></span><span data-i18n="nav.start">Start navigation</span></button>
           <div id="trip-detail-body" aria-live="polite"></div>
           <button id="trip-commute" class="btn" type="button" aria-pressed="false" hidden data-i18n="commute.save">Save as my commute</button>
         </section>
