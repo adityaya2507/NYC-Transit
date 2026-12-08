@@ -130,7 +130,7 @@ class TypoSearchTests(SimpleTestCase):
         with patch.object(geocode, "fetch_geosearch", side_effect=geosearch), \
                 patch.object(geocode, "fetch", return_value={"features": []}):
             data = self.client.get("/api/geocode/", {"q": "Fort Tyron"}).json()
-        self.assertEqual(data["results"][0]["name"], "Ft Tryon Park")
+        self.assertEqual(data["results"][0]["name"], "Fort Tryon Park")
         self.assertEqual(data["corrected"], "Fort Tryon")
 
     def test_slow_photon_doesnt_hold_up_suggestions(self):
