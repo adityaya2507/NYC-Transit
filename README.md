@@ -97,6 +97,8 @@ Node dependencies are test-only. There is no production frontend build step. The
 - [Design system](docs/design-system.md): brand, colour and type tokens, icons, components, live vs estimated.
 - [Quality audit, December 2026](docs/audit-2026-12.md): performance, accessibility, security and browser test results.
 - [Moving the database to Neon](docs/neon-migration.md): the one-time copy (migration 0005) and how to roll back.
+- [Line dashboards and analytics](docs/lines-and-analytics.md): route diagram, schedule matching, data collection, official MTA figures.
+- [Security, privacy and performance](docs/security-and-performance.md): December review, rate limits, your-data export / delete, before / after timings.
 
 - [Firebase setup and APIs](docs/task-6-setup.md)
 - [Station catalog, favorites API and migration](docs/task-6-stations.md)
