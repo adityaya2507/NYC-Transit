@@ -149,6 +149,7 @@ def save_alerts(parsed):
         if to_update:
             ServiceAlert.objects.bulk_update(to_update, fields + ["fetched_at"], batch_size=BULK_BATCH)
         ServiceAlert.objects.exclude(alert_id__in=ids).delete()
+    forget_alerts()
     return len(items)
 
 
@@ -158,6 +159,28 @@ def sync_alerts():
     if not parsed:
         raise ValueError("the MTA feed had no alerts (empty response or changed format)")
     return save_alerts(parsed)
+
+
+ALERTS_CACHE_SECONDS = 20  # alerts change at most once a minute (the refresh cooldown)
+_alerts_cache = {"at": 0.0, "alerts": None}
+
+
+def all_alerts():
+    """Every stored alert, shared between requests for a few seconds. The database may be far
+    away (Neon): one round trip per page instead of several makes the Lines and Status pages
+    hundreds of milliseconds faster. Saving new alerts clears it."""
+    import sys
+    import time as _time
+
+    ttl = 0 if "test" in sys.argv[1:2] else ALERTS_CACHE_SECONDS  # tests change alerts between calls
+    now = _time.monotonic()
+    if _alerts_cache["alerts"] is None or now - _alerts_cache["at"] > ttl:
+        _alerts_cache.update(alerts=list(ServiceAlert.objects.all()), at=now)
+    return _alerts_cache["alerts"]
+
+
+def forget_alerts():
+    _alerts_cache.update(alerts=None, at=0.0)
 
 
 def route_statuses():
@@ -171,7 +194,7 @@ def route_statuses():
     now = dj_timezone.now()
     blank = {"status": "Good Service", "alerts": 0, "upcoming": 0, "notices": 0}
     result = {r: dict(blank) for r in SUBWAY_ROUTES}
-    for alert in ServiceAlert.objects.all():
+    for alert in all_alerts():
         if alert.is_expired(now):
             continue
         label = alert.alert_type or "Service Change"

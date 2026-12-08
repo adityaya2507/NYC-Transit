@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from . import planned, timetable
 from . import transit as tr
-from .mta import SUBWAY_ROUTES, route_statuses
+from .mta import SUBWAY_ROUTES, all_alerts, route_statuses
 from .models import ServiceAlert
 
 NEW_YORK = ZoneInfo("America/New_York")
@@ -34,6 +34,7 @@ def _context(page, **extra):
 
 
 def lines_page(request):
+    warm_up()  # someone looking at the network will likely open a line next
     return render(request, "myapp/lines.html", _context("lines"))
 
 
@@ -373,6 +374,32 @@ def diagram(route):
     return out
 
 
+_warmed = set()
+
+
+def warm_up():
+    """Work out every line's patterns and diagram in the background once per timetable build
+    and day, so the first visitor to a line page (or the comparison) doesn't wait for it."""
+    import threading
+
+    table = timetable.current()
+    if table is None or timetable.downloads_allowed() is False:
+        return
+    key = (table.built, timezone.now().astimezone(NEW_YORK).date())
+    if key in _warmed:
+        return
+    _warmed.add(key)
+
+    def run():
+        for route in SUBWAY_ROUTES:
+            try:
+                diagram(route)
+            except Exception:  # a bad line mustn't stop the others; the page will retry it
+                pass
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 def _boroughs(rows):
     seen = []
     for r in rows:
@@ -448,12 +475,13 @@ def line_api(request, route):
     route = route.upper()
     if route not in SUBWAY_ROUTES:
         return JsonResponse({"error": "Unknown line."}, status=404)
+    warm_up()
     warning = refresh_if_stale()
     now = timezone.now()
     statuses = route_statuses()
     status = statuses.get(route, {"status": "Good Service", "alerts": 0, "upcoming": 0, "notices": 0})
     group = group_of(route)
-    alerts = [_alert_dict(a) for a in ServiceAlert.objects.all() if set(group) & set(a.route_list) and a.is_active(now)]
+    alerts = [_alert_dict(a) for a in all_alerts() if set(group) & set(a.route_list) and a.is_active(now)]
     today = now.astimezone(NEW_YORK)
     start = today.replace(hour=0, minute=0, second=0, microsecond=0)
     upcoming = [e for e in planned.occurrences(start, start + timedelta(days=PLANNED_AHEAD_DAYS), route=route)
@@ -519,7 +547,7 @@ def live_api(request, route):
         "route": route, "updated": now.isoformat(), "now": int(now.timestamp()),
         "status": statuses.get(route, {"status": "Good Service"}),
         "sister_status": {r: statuses.get(r, {}).get("status", "Good Service") for r in group if r != route},
-        "alerts": [_alert_dict(a) for a in ServiceAlert.objects.all() if set(group) & set(a.route_list) and a.is_active(now)],
+        "alerts": [_alert_dict(a) for a in all_alerts() if set(group) & set(a.route_list) and a.is_active(now)],
         "trains": trains_now, "feeds": feeds,
         "live": _live_summary(route, trains_now, feeds, None),
     })
@@ -608,7 +636,7 @@ def board_api(request, route):
     group = group_of(route)
     sid = data["station"]["id"]
     data["alerts"] = [
-        _alert_dict(a) for a in ServiceAlert.objects.all()
+        _alert_dict(a) for a in all_alerts()
         if set(group) & set(a.route_list) and a.is_active(now) and a.alert_type != "Station Notice"
     ]
     for a in data["alerts"]:

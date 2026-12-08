@@ -2,7 +2,7 @@ from django.urls import path
 
 from . import middleware
 from . import walking
-from . import arrivals, favorites, geocode, lines, map_data, planned, push, reliability, stations, trains, transit, views
+from . import account, arrivals, favorites, geocode, lines, map_data, planned, push, reliability, stations, trains, transit, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -44,4 +44,5 @@ urlpatterns = [
     path("api/push/key/", push.push_key_api, name="push-key"),
     path("api/push/subscriptions/", push.push_subscriptions_api, name="push-subscriptions"),
     path("api/push/run/", push.push_run_api, name="push-run"),
+    path("api/me/", account.me_api, name="me"),
 ]

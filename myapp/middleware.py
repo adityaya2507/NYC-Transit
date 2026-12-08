@@ -77,3 +77,44 @@ def csp_report(request):
         RECENT.append(entry)
         del RECENT[:-10]
     return HttpResponse(status=204)
+
+
+# ---------- rate limits for the API ----------
+
+from django.core.cache import cache  # noqa: E402
+from django.http import JsonResponse  # noqa: E402
+
+# (path prefix, requests allowed per visitor per minute). First match wins. The trip planner
+# and departure boards do real work per request; everything else is cheap or cached.
+RATE_LIMITS = [
+    ("/api/trip/", 60),
+    ("/api/lines/compare/", 40),
+    ("/api/push/run/", 20),
+    ("/api/me/", 20),
+    ("/api/", 600),  # generous: a campus or office shares one address
+]
+RATE_WINDOW_SECONDS = 60
+
+
+class RateLimitMiddleware:
+    """Fixed-window limit per visitor (IP) and API area, kept in Django's cache (per worker).
+    Over the limit: 429 with Retry-After, so a script hammering the API can't starve real users."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        path = request.path
+        if path.startswith("/api/") and path != "/api/health/":
+            from .geocode import client_ip
+
+            prefix, limit = next((p, n) for p, n in RATE_LIMITS if path.startswith(p))
+            window = int(time.time() // RATE_WINDOW_SECONDS)
+            key = f"rl:{prefix}:{client_ip(request)}:{window}"
+            count = cache.get(key, 0) + 1
+            cache.set(key, count, RATE_WINDOW_SECONDS)
+            if count > limit:
+                response = JsonResponse({"error": "Too many requests. Try again in a minute."}, status=429)
+                response["Retry-After"] = str(RATE_WINDOW_SECONDS - int(time.time()) % RATE_WINDOW_SECONDS)
+                return response
+        return self.get_response(request)

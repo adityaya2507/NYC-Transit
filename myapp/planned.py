@@ -11,11 +11,14 @@ from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from django.http import JsonResponse
+import json
+
+from django.core.serializers.json import DjangoJSONEncoder
+from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 
 from .models import ServiceAlert
-from .mta import INFO_ONLY_TYPES, SUBWAY_ROUTES
+from .mta import INFO_ONLY_TYPES, SUBWAY_ROUTES, all_alerts
 from .stations import catalog
 
 NEW_YORK = ZoneInfo("America/New_York")
@@ -83,7 +86,7 @@ def occurrences(start, end, route=None, borough=None, kind=None, include_now=Tru
     """Calendar entries (one per alert time window) that overlap [start, end)."""
     route = (route or "").upper() or None
     entries = []
-    for alert in ServiceAlert.objects.all():
+    for alert in all_alerts():
         routes = alert.route_list
         if route and route not in routes:
             continue
@@ -137,7 +140,7 @@ def statuses_at(moment, exclude_info=True):
     best = {}
     moment = moment.astimezone(NEW_YORK)
     far = moment - timezone.now() > UNPLANNED_HORIZON
-    for alert in ServiceAlert.objects.all():
+    for alert in all_alerts():
         if exclude_info and alert.alert_type in INFO_ONLY_TYPES:
             continue
         if far and not _is_planned(alert):
@@ -178,6 +181,25 @@ def planned_api(request):
     from .views import refresh_if_stale
 
     warning = refresh_if_stale()
+    # The same question asked again before the alerts change gets the same answer, without
+    # recomputing every alert's time windows (the calendar asks this on every visit).
+    key = (request.GET.urlencode(), id(all_alerts()), timezone.now().astimezone(NEW_YORK).date(), warning)
+    body = _answers.get(key)
+    if body is None:
+        body = _planned_body(request, warning)
+        if len(_answers) > ANSWERS_KEPT:
+            _answers.clear()
+        _answers[key] = body
+    response = HttpResponse(body, content_type="application/json")
+    response["Cache-Control"] = "public, max-age=60"
+    return response
+
+
+ANSWERS_KEPT = 64
+_answers = {}
+
+
+def _planned_body(request, warning):
     today = timezone.now().astimezone(NEW_YORK).date()
     first = _date(request.GET.get("from"), today)
     last = _date(request.GET.get("to"), first + timedelta(days=DEFAULT_DAYS - 1))
@@ -211,14 +233,12 @@ def planned_api(request):
                     if r not in day["routes"]:
                         day["routes"].append(r)
             d += timedelta(days=1)
-    response = JsonResponse({
+    return json.dumps({
         "from": first.isoformat(), "to": last.isoformat(), "warning": warning,
         "count": len(entries), "entries": entries, "days": days,
         "boroughs": BOROUGHS, "kinds": KINDS,
         "source": "MTA service alerts (their time windows), refreshed at most once a minute",
-    })
-    response["Cache-Control"] = "public, max-age=60"
-    return response
+    }, cls=DjangoJSONEncoder)
 
 
 # ---------- the trip planner ----------
