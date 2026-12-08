@@ -199,6 +199,153 @@ def _stop_list(ids):
     return [{"id": sid, "name": stations[sid]["name"], "lines": stations[sid]["lines"]} for sid in ids if sid in stations]
 
 
+# ---------- strip maps (the Stops page) ----------
+
+# When a line stops somewhere, in the MTA's own words for strip maps.
+SERVICE_ALL = "all_times"
+SERVICE_NO_NIGHTS = "no_late_nights"
+SERVICE_NIGHTS = "late_nights"
+SERVICE_RUSH = "rush_hours"
+SERVICE_WEEKDAYS = "weekdays"
+SERVICE_PART = "part_time"
+LATE_NIGHT_HOURS = range(0, 6)
+RUSH_HOURS = (6, 7, 8, 9, 15, 16, 17, 18, 19)
+
+
+def complex_transfers(station_id, route=None):
+    """Lines you can change to at a station without leaving the system: its own lines, plus
+    stations joined to it by an in-station passage (e.g. Times Sq to 42 St-Port Authority).
+    Returns ({route, ...}, [names of joined stations with a different name])."""
+    stations = _stations()
+    me = stations.get(station_id)
+    if not me:
+        return set(), []
+    lines_here = set(me.get("lines", []))
+    joined = []
+    _, _, walks = _graph()
+    for other, _minutes, inside in walks.get(station_id, ()):
+        if not inside or other not in stations:
+            continue
+        lines_here.update(stations[other].get("lines", []))
+        if stations[other]["name"] != me["name"] and stations[other]["name"] not in joined:
+            joined.append(stations[other]["name"])
+    lines_here.discard(route)
+    return lines_here, joined
+
+
+def _reference_days(table, today=None):
+    """A weekday, a Saturday and a Sunday the timetable covers (nearest from today)."""
+    from datetime import date, timedelta
+
+    from . import timetable as tt
+
+    today = today or date.today()
+    found = {}
+    for n in range(0, 21):
+        day = today + timedelta(days=n)
+        kind = "weekday" if day.weekday() < 5 else "saturday" if day.weekday() == 5 else "sunday"
+        if kind not in found and tt._active_services(table.services, day):
+            found[kind] = day
+        if len(found) == 3:
+            break
+    return found
+
+
+def service_times(route, table):
+    """{station id: SERVICE_*} for one route from the real timetable: does it stop there at all
+    times, all times except late nights, late nights only, rush hours only, weekdays only?"""
+    from . import timetable as tt
+
+    days = _reference_days(table)
+    if not days:
+        return {}
+    # station -> {"weekday": set(hours), "saturday": ..., "sunday": ...}
+    hours = {}
+    for kind, day in days.items():
+        active = tt._active_services(table.services, day)
+        for p in table.patterns:
+            if p["route"] != route:
+                continue
+            starts = [s for sid in active for s in p["trips"].get(sid, ())]
+            if not starts:
+                continue
+            for i, sid in enumerate(p["stops"]):
+                bucket = hours.setdefault(sid, {}).setdefault(kind, set())
+                for start in starts:
+                    bucket.add(((start + p["offsets"][i]) % tt.DAY_SECONDS) // 3600)
+    result = {}
+    for sid, by_day in hours.items():
+        weekday = by_day.get("weekday", set())
+        weekend = by_day.get("saturday", set()) | by_day.get("sunday", set())
+        every = weekday | weekend
+        nights = any(h in LATE_NIGHT_HOURS for h in every)
+        days_ = any(h not in LATE_NIGHT_HOURS for h in every)
+        if nights and days_ and weekend:
+            result[sid] = SERVICE_ALL
+        elif days_ and not nights and weekend:
+            result[sid] = SERVICE_NO_NIGHTS
+        elif nights and not days_:
+            result[sid] = SERVICE_NIGHTS
+        elif weekday and not weekend and weekday <= set(RUSH_HOURS) | set(LATE_NIGHT_HOURS):
+            result[sid] = SERVICE_RUSH
+        elif weekday and not weekend:
+            result[sid] = SERVICE_WEEKDAYS
+        else:
+            result[sid] = SERVICE_PART
+    return result
+
+
+def _ada(sid):
+    note = (_stations().get(sid) or {}).get("accessibility", "")
+    if note == "ADA accessible" or (_stations().get(sid) or {}).get("accessible"):
+        return "full"
+    if "partial" in note.lower():
+        return "partial"
+    return "none"
+
+
+@lru_cache(maxsize=64)
+def _strip_map(route, built):
+    """line_stops() plus what a strip map shows at every stop (cached per timetable build)."""
+    from . import timetable as tt
+
+    data = line_stops(route)
+    if data is None:
+        return None
+    table = tt._state["table"] if built else None
+    times = service_times(route, table) if table is not None else {}
+    ends = set()
+    for pattern in lines().get(route, []):
+        if pattern["stops"]:
+            ends.update((pattern["stops"][0], pattern["stops"][-1]))
+
+    def enrich(stop):
+        transfers, joined = complex_transfers(stop["id"], route)
+        station = _stations().get(stop["id"]) or {}
+        return {**stop, "transfers": sorted(transfers, key=_line_sort_key), "joined": joined, "ada": _ada(stop["id"]),
+                "outage_names": station.get("outage_names", [station.get("name", "")]),
+                "service": times.get(stop["id"], SERVICE_ALL if not times else SERVICE_PART), "terminal": stop["id"] in ends}
+
+    return {
+        **data,
+        "stops": [enrich(s) for s in data["stops"]],
+        "branches": [{**b, "stops": [enrich(s) for s in b["stops"]]} for b in data["branches"]],
+        "service_known": bool(times),
+    }
+
+
+def _line_sort_key(route):
+    order = "1234567ACEBDFMGJZLNQRWS"
+    return (order.index(route[0]) if route[0] in order else 99, route)
+
+
+def strip_map(route):
+    from . import timetable as tt
+
+    table = tt._state["table"]
+    return _strip_map(route, table.built if table is not None else None)
+
+
 @lru_cache(maxsize=1)
 def lirr_with_transfers():
     """LIRR stations, each with the subway lines you can change to nearby (for the map and search)."""
@@ -703,10 +850,13 @@ def exits_api(request, station_id):
 
 @require_GET
 def line_api(request, route):
-    """GET /api/line/<route>/ -> every stop in order, with branches."""
-    data = line_stops(route.upper())
+    """GET /api/line/<route>/ -> every stop in order, with branches, transfers, accessibility and
+    (from the timetable) when the line stops there."""
+    data = strip_map(route.upper())
     if data is None:
         return JsonResponse({"error": "Unknown line."}, status=404)
     response = JsonResponse(data)
-    response["Cache-Control"] = "public, max-age=3600"
+    # Before the timetable has loaded there are no service times yet: don't keep that answer long.
+    subway = not is_lirr(route.upper())
+    response["Cache-Control"] = "public, max-age=3600" if (data["service_known"] or not subway) else "public, max-age=60"
     return response

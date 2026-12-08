@@ -1,0 +1,67 @@
+/* Stations, station pages and the Stops strip maps.
+   Loaded after site.css by stops.html, station.html and the Stations page; uses site.css tokens. */
+
+/* ---------- strip maps (Stops page) ---------- */
+
+.strip-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
+.strip-map { min-width: 0; }
+.strip { list-style: none; margin: 0; padding: 0; position: relative; }
+.strip::before { /* the line itself */
+  content: ""; position: absolute; left: 21px; top: 14px; bottom: 14px; width: 10px; border-radius: 5px;
+  background: var(--line);
+}
+.strip-branch { margin-left: 26px; }
+.strip-branch::before { top: -18px; }
+.strip-stop { position: relative; }
+.strip-link {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 0 10px;
+  min-height: 44px; padding: 6px 10px 6px 0; border-radius: 12px; color: inherit; text-decoration: none;
+}
+.strip-link:hover, .strip-link:focus-visible { background: var(--surface-2); }
+.strip-text { display: grid; gap: 2px; min-width: 0; }
+.strip-name { font-weight: 650; overflow-wrap: anywhere; }
+.strip-stop.terminal .strip-name { font-weight: 820; font-stretch: 105%; font-size: 1.05rem; }
+.strip-joined { font-size: .82rem; }
+.strip-facts { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.strip-facts:empty { display: none; }
+.strip-tag { font-size: .74rem; font-weight: 700; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.strip-tag.svc-late_nights { background: #1b2640; color: #dbe4ff; }
+.strip-tag.svc-rush_hours, .strip-tag.svc-weekdays { background: var(--planned-bg); color: var(--planned); }
+.strip-alert { font-size: .74rem; font-weight: 750; padding: 2px 8px; border-radius: 999px; }
+.strip-alert.bad { background: var(--bad-bg); color: var(--bad); }
+.strip-alert.planned { background: var(--planned-bg); color: var(--planned); }
+.strip-ada { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--accent); color: #fff; }
+.strip-ada .icon { width: 15px; height: 15px; }
+.strip-ada.partial { background: var(--surface-3); color: var(--accent); }
+.strip-transfers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; max-width: 200px; }
+.strip-transfers .bullet { width: 22px; height: 22px; font-size: .78rem; }
+
+/* markers: what the train does at that stop (shape AND a text tag, never colour alone) */
+.strip-mark {
+  justify-self: center; position: relative; z-index: 1; box-sizing: border-box;
+  width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3.5px solid #111;
+}
+.strip-mark.terminal, .strip-stop.terminal .strip-mark { width: 24px; height: 24px; border-width: 4.5px; }
+.strip-mark.svc-no_late_nights { background: linear-gradient(90deg, #111 50%, #fff 50%); }
+.strip-mark.svc-late_nights { background: #111; border-color: #fff; box-shadow: 0 0 0 2px #111; }
+.strip-mark.svc-rush_hours { border-radius: 3px; transform: rotate(45deg) scale(.85); }
+.strip-mark.svc-weekdays { border-radius: 4px; }
+.strip-mark.svc-part_time { border-style: dashed; }
+.strip-end { margin: 6px 0 6px 6px; font-weight: 650; }
+.strip-now { display: grid; gap: 8px; margin: 4px 0 14px; }
+.strip-disruptions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.strip-disruptions li { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border-left: 4px solid var(--bad); font-size: .94rem; }
+.strip-disruptions li.planned { border-left-color: var(--planned-mark); }
+.strip-legend { position: sticky; top: calc(var(--header-h) + 12px); padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.strip-legend ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.strip-legend li { display: flex; align-items: center; gap: 10px; font-size: .9rem; }
+.strip-legend .strip-mark, .strip-legend .bullet, .strip-legend .strip-ada { flex: none; }
+.strip-legend .meta { margin-top: 8px; font-size: .8rem; }
+@media (max-width: 900px) {
+  .strip-body { grid-template-columns: minmax(0, 1fr); }
+  .strip-legend { position: static; order: -1; }
+  .strip-transfers { max-width: 120px; }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .strip-mark { background: #fff; }
+}

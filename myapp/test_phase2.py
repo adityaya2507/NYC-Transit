@@ -537,3 +537,51 @@ class TripApiTests(TestCase):
             data = self.client.get("/api/trains/").json()
         self.assertEqual(data["trains"], [])
         self.assertTrue(data["estimated"])
+
+
+class StripMapTests(SimpleTestCase):
+    """The Stops page's strip maps: when each line stops where, transfers, accessibility."""
+
+    def setUp(self):
+        from datetime import date
+
+        self.table = table()
+        self.real_reference_days = tr._reference_days
+        mock.patch.object(tr, "_reference_days", lambda tb, today=None: self.real_reference_days(tb, date(2017, 7, 10))).start()
+        mock.patch.dict(timetable._state, {"table": self.table}).start()
+        self.addCleanup(mock.patch.stopall)
+        tr._strip_map.cache_clear()
+
+    def by_name(self, route):
+        data = tr.strip_map(route)
+        return data, {s["name"]: s for s in data["stops"] + [x for b in data["branches"] for x in b["stops"]]}
+
+    def test_service_times_follow_the_timetable(self):
+        z, _ = self.by_name("Z")
+        self.assertTrue(z["service_known"])
+        self.assertEqual({s["service"] for s in z["stops"]}, {tr.SERVICE_RUSH})  # the Z runs rush hours only
+        six, _ = self.by_name("6")
+        self.assertEqual({s["service"] for s in six["stops"]}, {tr.SERVICE_ALL})
+
+    def test_transfers_accessibility_and_ends(self):
+        data, stops = self.by_name("2")
+        park = stops["Park Place"]
+        self.assertIn("Chambers St", park["joined"])  # in-station passage to the A/C/E
+        self.assertTrue({"A", "C", "E"} <= set(park["transfers"]))
+        self.assertNotIn("2", park["transfers"])
+        self.assertEqual(stops["Times Sq-42 St"]["ada"], "full")
+        self.assertTrue(stops["Wakefield-241 St"]["terminal"])
+        self.assertFalse(stops["96 St"]["terminal"])
+        self.assertTrue(all(s["outage_names"] for s in data["stops"]))
+
+    def test_api_caches_briefly_until_the_timetable_is_loaded(self):
+        with mock.patch.dict(timetable._state, {"table": None}):
+            tr._strip_map.cache_clear()
+            response = self.client.get("/api/line/2/")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["service_known"])
+        self.assertEqual(response["Cache-Control"], "public, max-age=60")
+        tr._strip_map.cache_clear()
+        response = self.client.get("/api/line/2/")
+        self.assertTrue(response.json()["service_known"])
+        self.assertEqual(response["Cache-Control"], "public, max-age=3600")
