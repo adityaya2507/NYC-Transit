@@ -1555,3 +1555,5 @@ body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
 .account-data-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--rule)); }
 .btn.danger:hover { background: var(--bad-bg); }
+.sign-line-link { display: inline-flex; border-radius: 50%; transition: transform var(--fast) var(--ease); }
+.sign-line-link:hover, .sign-line-link:focus-visible { transform: translateY(-2px); }

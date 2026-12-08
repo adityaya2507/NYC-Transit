@@ -136,7 +136,7 @@ export function createBoard({ route, mount, stations, initial, onStation }) {
     if (data.live) {
       parts.push(t("ld.liveFrom", { sec: (data.feed_age ?? 0) + since }));
     } else {
-      parts.push(t(data.timetable ? "ld.noLiveTimetable" : "arrivals.unavailable"));
+      parts.push(t(data.stale ? "ld.offlineBoard" : data.timetable ? "ld.noLiveTimetable" : "arrivals.unavailable"));
     }
     parts.push(t("ld.refreshIn", { sec: Math.max(0, Math.round((REFRESH_MS - (Date.now() - fetchedAt)) / 1000)) }));
     foot.replaceChildren(el("span", `lb-dot${data.live ? " live" : ""}`), document.createTextNode(parts.join(" · ")));
@@ -147,6 +147,12 @@ export function createBoard({ route, mount, stations, initial, onStation }) {
     try {
       const fresh = await getJSON(`/api/lines/${encodeURIComponent(route)}/board/?station=${encodeURIComponent(station)}`, { retries: 0 });
       if (fresh.station.id !== station) return;
+      if (fresh.stale) { // a saved copy while offline: drop the old live predictions, keep the timetable
+        fresh.live = false;
+        for (const dir of Object.keys(fresh.departures)) {
+          fresh.departures[dir] = fresh.departures[dir].filter((d) => d.source === "scheduled" && d.at > Date.now() / 1000);
+        }
+      }
       data = fresh;
       fetchedAt = Date.now();
       segButtons();

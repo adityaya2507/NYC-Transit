@@ -46,7 +46,15 @@ let arrivalsFailed = false;
 // ---------- sign + actions ----------
 
 function renderSign() {
-  $("sign-lines").replaceChildren(...station.lines.map((r) => bullet(r)));
+  // Each bullet opens that line's dashboard (live route, departures, reliability).
+  $("sign-lines").replaceChildren(...station.lines.map((r) => {
+    const a = document.createElement("a");
+    a.href = `/lines/${encodeURIComponent(r)}/`;
+    a.className = "sign-line-link";
+    a.setAttribute("aria-label", longName(r));
+    a.append(bullet(r));
+    return a;
+  }));
 }
 
 function linkButton(href, iconName, text, external = false) {
@@ -86,7 +94,7 @@ function renderLines() {
   const chips = station.lines.filter((route) => severity(statuses[route]?.status) !== "good").map((route) => {
     const status = statuses[route]?.status;
     const link = el("a", `board-chip ${severity(status)}`);
-    link.href = `/lines/?route=${encodeURIComponent(route)}`;
+    link.href = `/lines/${encodeURIComponent(route)}/`;
     link.append(bullet(route, "small"), el("span", null, statusWord(status)));
     link.setAttribute("aria-label", t("line.showDetails", { name: longName(route), status: statusWord(status) }));
     return link;

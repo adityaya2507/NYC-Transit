@@ -140,6 +140,8 @@ export function render(container, opts) {
     h.append(el("b", null, t(`ld.kindShort.${kind}`)));
     if (c.dirs.length === 1) h.append(icon(c.dirs[0] === "N" ? "arrow-up" : "arrow-down"));
     h.title = columnTitle(c);
+    h.setAttribute("role", "img");
+    h.setAttribute("aria-label", columnTitle(c));
     return h;
   });
   const colWrap = el("span", "ld-head-cols");

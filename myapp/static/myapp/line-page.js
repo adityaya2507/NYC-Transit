@@ -100,6 +100,10 @@ function renderStatus() {
     return span;
   }));
   const upd = new Date((live || data).updated);
+  if ((live || data).stale) {
+    $("lh-updated").replaceChildren(el("span", "lb-dot"), document.createTextNode(t("ld.savedCopy", { time: fmtTime(upd) })));
+    return;
+  }
   const age = (live || data).live?.feed_age;
   $("lh-updated").replaceChildren(el("span", `lb-dot${age != null ? " live" : ""}`),
     document.createTextNode(age != null ? t("lh.updatedLive", { time: fmtTime(upd), sec: age }) : t("lx.updated", { time: fmtTime(upd) })));
@@ -511,6 +515,7 @@ function startBoard() {
 async function loadAll() {
   try {
     data = await getJSON(`/api/lines/${encodeURIComponent(ROUTE)}/`, { timeout: 30000 });
+    if (data.stale) data.trains = null; // a saved copy (offline): old train positions would mislead
   } catch (err) {
     if (!data) $("lp-now").replaceChildren(el("p", "bad", t("lx.loadFailed")));
     return;
@@ -530,7 +535,8 @@ async function loadLive() {
   if (!data) return;
   try {
     const fresh = await getJSON(`/api/lines/${encodeURIComponent(ROUTE)}/live/`, { retries: 0 });
-    clockSkew = fresh.now - Date.now() / 1000;
+    if (fresh.stale) { fresh.trains = null; fresh.live = {}; } // saved copy while offline: nothing in it is live
+    else clockSkew = fresh.now - Date.now() / 1000;
     live = fresh;
   } catch (_) {
     return;

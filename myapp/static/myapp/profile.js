@@ -173,7 +173,7 @@ function renderCommute() {
 function lineChip(route, note) {
   const status = statuses[route]?.status;
   const a = el("a", `line-row ${severity(status)}`);
-  a.href = `/lines/?route=${encodeURIComponent(route)}`;
+  a.href = `/lines/${encodeURIComponent(route)}/`;
   const text = el("span", "line-row-text");
   text.append(el("span", "line-row-status", statusWord(status)));
   if (note) text.append(el("span", "line-row-note", note));
