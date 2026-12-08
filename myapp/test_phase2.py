@@ -449,6 +449,34 @@ class TrainPositionTests(SimpleTestCase):
             self.assertEqual(trains.all_trains(now=now, routes=["1"])["trains"], [])
 
 
+class TrainsPayloadTests(SimpleTestCase):
+    """The map asks only for trains in view, with track detail to match the zoom."""
+
+    def test_simplify_keeps_ends_and_shape(self):
+        straight = [[40.0 + i * 0.001, -73.9] for i in range(20)]
+        self.assertEqual(trains.simplify(straight, 0.0001), [straight[0], straight[-1]])
+        bend = [[40.0, -73.9], [40.001, -73.9], [40.002, -73.9], [40.002, -73.899], [40.002, -73.898]]
+        out = trains.simplify(bend, 0.0001)
+        self.assertEqual(out[0], bend[0])
+        self.assertEqual(out[-1], bend[-1])
+        self.assertIn([40.002, -73.9], out)  # the corner survives
+        self.assertEqual(trains.simplify(bend, 0), bend)
+
+    def test_bbox_and_tolerance_from_the_api(self):
+        now = int(time.time())
+        data = {"trips": [_trip(now)], "vehicles": {}, "index": {}, "timestamp": now}
+        with mock.patch("myapp.arrivals.feed_data", return_value=data):
+            everything = self.client.get("/api/trains/", {"routes": "1"}).json()["trains"]
+            self.assertTrue(everything)
+            lat, lon = everything[0]["path"][0]
+            inside = self.client.get("/api/trains/", {"routes": "1", "bbox": f"{lat - .01},{lon - .01},{lat + .01},{lon + .01}"}).json()
+            outside = self.client.get("/api/trains/", {"routes": "1", "bbox": "40.50,-74.25,40.51,-74.24"}).json()
+            junk = self.client.get("/api/trains/", {"routes": "1", "bbox": "x", "tol": "nope"}).json()
+        self.assertEqual(len(inside["trains"]), len(everything))
+        self.assertEqual(outside["trains"], [])
+        self.assertEqual(len(junk["trains"]), len(everything))  # bad parameters are ignored
+
+
 class FeedCacheTests(SimpleTestCase):
     def setUp(self):
         arrivals._cache.clear()

@@ -11,6 +11,8 @@ import { clockText, minutesUntil } from "./trip.js";
 const L = window.L;
 const POLL_MS = 20 * 1000;
 const TICK_MS = 1000;
+const VIEW_PADDING = 0.5; // ask for trains half a screen beyond each edge, so panning finds them already there
+const MOVE_REFETCH_MS = 400;
 const MIN_ZOOM_LETTERS = 13; // below this, trains are plain dots
 const NEXT_STOPS_SHOWN = 5;
 const SMALL_DOT_ZOOM = 12; // zoomed further out than this, trains are tiny dots
@@ -169,10 +171,19 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
     }
   }
 
+  /** Ask only for trains around what's on screen, with track detail to match the zoom. */
+  function viewQuery() {
+    const b = map.getBounds().pad(VIEW_PADDING);
+    const zoom = map.getZoom();
+    const tol = zoom >= 15 ? 0 : zoom >= 13 ? 0.00005 : zoom >= 11 ? 0.0002 : 0.0006;
+    const r = (x) => x.toFixed(4);
+    return `bbox=${r(b.getSouth())},${r(b.getWest())},${r(b.getNorth())},${r(b.getEast())}&tol=${tol}`;
+  }
+
   async function poll() {
     if (!enabled || document.hidden) return;
     try {
-      const data = await getJSON("/api/trains/");
+      const data = await getJSON(`/api/trains/?${viewQuery()}`);
       trains = data.trains || [];
       feeds = data.feeds || {};
       place();
@@ -209,6 +220,13 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
     setTimeout(() => map.getContainer().classList.remove("trains-still"), 50);
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && enabled) poll(); });
+  // The view changed: fetch the trains there (once the map settles).
+  let moveTimer = null;
+  map.on("moveend", () => {
+    if (!enabled) return;
+    clearTimeout(moveTimer);
+    moveTimer = setTimeout(poll, MOVE_REFETCH_MS);
+  });
 
   return {
     start, stop,

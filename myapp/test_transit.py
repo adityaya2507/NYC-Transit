@@ -399,3 +399,21 @@ class SmarterRoutingTests(SimpleTestCase):
         data = self.client.get(url, HTTP_HOST="localhost").json()
         self.assertEqual(data["to"]["name"], "Times Square")
         self.assertTrue(all("A" not in o["routes"] for o in data["options"]))
+
+
+class GeocodeRateLimitTests(SimpleTestCase):
+    def test_a_fake_forwarded_header_cannot_dodge_the_limit(self):
+        from django.core.cache import cache
+        from django.test import RequestFactory
+
+        from myapp import geocode
+
+        cache.clear()
+        factory = RequestFactory()
+        # Render appends the real address last; the client controls everything before it.
+        spoofed = [factory.get("/api/geocode/", {"q": "x"}, HTTP_X_FORWARDED_FOR=f"10.0.0.{i}, 203.0.113.7") for i in range(geocode.RATE_LIMIT + 1)]
+        self.assertEqual(geocode.client_ip(spoofed[0]), "203.0.113.7")
+        results = [geocode._over_limit(r) for r in spoofed]
+        self.assertFalse(any(results[:-1]))
+        self.assertTrue(results[-1])
+        self.assertEqual(geocode.client_ip(factory.get("/", REMOTE_ADDR="198.51.100.2")), "198.51.100.2")

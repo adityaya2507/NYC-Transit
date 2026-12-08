@@ -24,6 +24,7 @@ STOPPED_AT = 1  # GTFS-rt VehicleStopStatus
 DEFAULT_HOP_SECONDS = 120
 TERMINAL_SHOWN_SECONDS = 120  # a train at its first stop shows up this long before it leaves
 COORD_DECIMALS = 5
+MAX_TOLERANCE = 0.002  # degrees (~200 m): the coarsest path simplification a client may ask for
 
 
 def _pattern_path(route, a, b):
@@ -107,7 +108,38 @@ def estimate(trip, vehicle, by_gtfs, now):
     }
 
 
-def all_trains(now=None, routes=None):
+def simplify(path, tolerance):
+    """Ramer-Douglas-Peucker: drop track points closer than `tolerance` degrees to the line
+    through their neighbours. 0 keeps every point."""
+    if tolerance <= 0 or len(path) < 3:
+        return path
+    keep = [False] * len(path)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(path) - 1)]
+    while stack:
+        i, j = stack.pop()
+        (ay, ax), (by, bx) = path[i], path[j]
+        dx, dy = bx - ax, by - ay
+        norm = (dx * dx + dy * dy) ** 0.5 or 1e-12
+        far, at = 0.0, None
+        for k in range(i + 1, j):
+            py, px = path[k]
+            d = abs(dy * (px - ax) - dx * (py - ay)) / norm
+            if d > far:
+                far, at = d, k
+        if at is not None and far > tolerance:
+            keep[at] = True
+            stack += [(i, at), (at, j)]
+    return [p for p, k in zip(path, keep) if k]
+
+
+def in_box(train, box):
+    """Is any point of the train's path inside box = (south, west, north, east)?"""
+    s, w, n, e = box
+    return any(s <= lat <= n and w <= lon <= e for lat, lon in train["path"])
+
+
+def all_trains(now=None, routes=None, box=None, tolerance=0.0):
     from .arrivals import FEEDS, LIRR_FEED, feed_age, feed_data
 
     now = now or time.time()
@@ -131,16 +163,32 @@ def all_trains(now=None, routes=None):
             if routes and route not in routes:
                 continue
             train = estimate(trip, data["vehicles"].get(trip["id"]), by_gtfs, now)
-            if train:
+            if train and (box is None or in_box(train, box)):
                 train["stale"] = stale
+                if tolerance:
+                    train["path"] = simplify(train["path"], tolerance)
                 trains.append(train)
     return {"trains": trains, "feeds": feeds, "updated": int(now), "estimated": True}
 
 
 @require_GET
 def trains_api(request):
-    """GET /api/trains/ (optionally ?routes=A,C) -> estimated positions of every tracked train."""
+    """GET /api/trains/ -> estimated positions of every tracked train. Optional:
+    ?routes=A,C            only those lines
+    ?bbox=s,w,n,e          only trains on track inside that box (the map sends its view, padded)
+    ?tol=0.0002            simplify track paths to that many degrees (coarser when zoomed out)"""
     routes = [r for r in request.GET.get("routes", "").upper().split(",") if r]
-    response = JsonResponse(all_trains(routes=routes or None))
+    box = None
+    try:
+        parts = [float(x) for x in request.GET.get("bbox", "").split(",")]
+        if len(parts) == 4 and parts[0] < parts[2] and parts[1] < parts[3]:
+            box = tuple(parts)
+    except ValueError:
+        box = None
+    try:
+        tolerance = min(MAX_TOLERANCE, max(0.0, float(request.GET.get("tol", 0))))
+    except ValueError:
+        tolerance = 0.0
+    response = JsonResponse(all_trains(routes=routes or None, box=box, tolerance=tolerance))
     response["Cache-Control"] = "no-store"
     return response

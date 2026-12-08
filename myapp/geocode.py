@@ -138,9 +138,17 @@ def search(query, full=False):
     return results
 
 
+def client_ip(request):
+    """The visitor's address. Render's proxy *appends* the address it saw to X-Forwarded-For,
+    so the last entry is the trustworthy one; earlier entries are whatever the client sent
+    (taking the first let anyone dodge the rate limit by sending a fake header)."""
+    forwarded = [part.strip() for part in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if part.strip()]
+    return forwarded[-1] if forwarded else (request.META.get("REMOTE_ADDR") or "?")
+
+
 def _over_limit(request):
     """Simple fixed-window limit per visitor (IP), kept in Django's cache."""
-    ip = (request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get("REMOTE_ADDR") or "?").split(",")[0].strip()
+    ip = client_ip(request)
     bucket = f"geocode:{ip}:{int(time.time() // RATE_WINDOW_SECONDS)}"
     count = cache.get(bucket, 0) + 1
     cache.set(bucket, count, RATE_WINDOW_SECONDS)
