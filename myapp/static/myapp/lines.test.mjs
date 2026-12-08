@@ -1,0 +1,33 @@
+// Lines pages: status categories, and every Lines string has an English text.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { LINES_STRINGS } from "./i18n-lines.js";
+import { category, severityClass, TRUNKS } from "./lines-common.js";
+
+test("statuses sort into good, delays, suspended, planned and info", () => {
+  assert.equal(category("Good Service"), "good");
+  assert.equal(category("Delays"), "delays");
+  assert.equal(category("Part Suspended"), "suspended");
+  assert.equal(category("Planned - Part Suspended"), "planned");
+  assert.equal(category("Station Notice"), "info");
+  assert.equal(severityClass("suspended"), "bad");
+});
+
+test("every line is on the board exactly once", () => {
+  const all = TRUNKS.flatMap((g) => g.lines);
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(all.length, 26);
+});
+
+test("every key the Lines pages use has English text", () => {
+  const used = new Set();
+  for (const f of ["lines.js", "line-page.js", "planned.js", "lines-common.js"]) {
+    const src = readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
+    for (const m of src.matchAll(/\bt\("([a-z][\w.]+)"/g)) used.add(m[1]);
+    for (const m of src.matchAll(/\btn\("([a-z][\w.]+)"/g)) { used.add(`${m[1]}.one`); used.add(`${m[1]}.other`); }
+  }
+  const shared = ["live", "refresh", "problemsTitle", "arrivals.now", "arrivals.unavailable", "trip.min", "trains.atStation", "access.full", "station.allLines", "station.line", "trip.toward"];
+  const missing = [...used].filter((k) => !(k in LINES_STRINGS.en) && !shared.includes(k));
+  assert.deepEqual(missing, []);
+});
