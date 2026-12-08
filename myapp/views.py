@@ -179,6 +179,11 @@ def profile_page(request):
     return render(request, "myapp/profile.html", _page_context("profile"))
 
 
+def stations_page(request):
+    """GET /stations/ -> find a station: search, near you, saved stations, elevators out, A-Z."""
+    return render(request, "myapp/stations.html", _page_context("stations"))
+
+
 def dashboard(request, page="lines"):
     """GET /  -> the service status dashboard page (Task 5). Data loads from the APIs above."""
     return render(request, "myapp/dashboard.html", _page_context(page))

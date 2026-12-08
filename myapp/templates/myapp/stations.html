@@ -1,0 +1,62 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  {% include "myapp/_head.html" %}
+  <link rel="stylesheet" href="{% static 'myapp/stations.css' %}">
+  <title>Stations · NYC Transit Hub</title>
+</head>
+<body data-page="stations">
+  {% include "myapp/_header.html" %}
+
+  <main id="main" class="stations-page">
+    <section class="stations-hero" aria-labelledby="stations-title">
+      <h1 id="stations-title" data-i18n="stations.title">Find a station</h1>
+      <p class="page-description" data-i18n="stations.intro">Live departures, exits, elevators and transfers for all 493 subway stations.</p>
+      <form id="stations-form" class="stations-search" role="search" autocomplete="off">
+        <label for="stations-q" class="visually-hidden" data-i18n="stations.searchLabel">Station name</label>
+        <span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/search.svg' %}')" aria-hidden="true"></span>
+        <input id="stations-q" class="stations-input" type="search" placeholder="Search by name, e.g. Union Sq" data-i18n-placeholder="stations.placeholder" enterkeyhint="search">
+      </form>
+      <div class="stations-filters">
+        <label class="stations-filter">
+          <span data-i18n="stations.line">Line</span>
+          <select id="stations-line" class="field"><option value="" data-i18n="stations.anyLine">Any line</option></select>
+        </label>
+        <label class="stations-filter">
+          <span data-i18n="stations.borough">Borough</span>
+          <select id="stations-borough" class="field"><option value="" data-i18n="stations.anyBorough">Any borough</option></select>
+        </label>
+        <label class="hub-toggle stations-stepfree"><input type="checkbox" id="stations-step-free"> <span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/accessibility.svg' %}')" aria-hidden="true"></span><span data-i18n="home.stepFree">Step-free</span></label>
+      </div>
+    </section>
+
+    <section id="stations-results" class="hub-card stations-results" aria-labelledby="results-title" aria-live="polite" hidden>
+      <div class="hub-card-head"><h2 id="results-title"></h2></div>
+      <div id="results-list" class="stations-list"></div>
+    </section>
+
+    <div class="stations-grid">
+      <section id="stations-near" class="hub-card" aria-labelledby="near-title">
+        <div class="hub-card-head"><h2 id="near-title" data-i18n="home.nearby">Near you</h2></div>
+        <div id="near-body" aria-live="polite"></div>
+      </section>
+      <section id="stations-saved" class="hub-card" aria-labelledby="saved-title" hidden>
+        <div class="hub-card-head"><h2 id="saved-title" data-i18n="yourStations">Your stations</h2></div>
+        <div id="saved-body" aria-live="polite"></div>
+      </section>
+      <section id="stations-elevators" class="hub-card" aria-labelledby="elevators-title">
+        <div class="hub-card-head"><h2 id="elevators-title" data-i18n="stations.elevatorsTitle">Elevators out right now</h2></div>
+        <div id="elevators-body" aria-live="polite"><div class="skeleton skeleton-line"></div></div>
+      </section>
+    </div>
+
+    <section class="hub-card stations-directory" aria-labelledby="directory-title">
+      <div class="hub-card-head"><h2 id="directory-title" data-i18n="stations.directory">All stations by borough</h2></div>
+      <div id="directory"><div class="skeleton skeleton-card"></div></div>
+    </section>
+  </main>
+
+  {% include "myapp/_end.html" %}
+  <script type="module" src="{% static 'myapp/stations-page.js' %}"></script>
+</body>
+</html>

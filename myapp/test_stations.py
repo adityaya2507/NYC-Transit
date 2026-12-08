@@ -92,3 +92,13 @@ class StatusPagesTests(TestCase):
             self.assertContains(response, f'data-page="{page}"')
             self.assertContains(response, 'class="main-nav" aria-label="Main"')
             self.assertContains(response, 'href="/map/"')
+
+
+class StationsFinderTests(TestCase):
+    def test_stations_page_is_a_station_finder(self):
+        response = self.client.get("/stations/")
+        self.assertContains(response, "myapp/stations-page.js")
+        self.assertContains(response, 'id="stations-q"')
+        self.assertContains(response, 'id="elevators-body"')
+        self.assertNotContains(response, "myapp/dashboard.js")  # no line-status summary here
+        self.assertNotContains(response, "reliability")
