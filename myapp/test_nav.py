@@ -93,3 +93,59 @@ class NearbyTests(SimpleTestCase):
         self.assertEqual(self.client.get("/api/nearby/", {"lat": "40.69", "lon": "-73.98", "kind": "casino"}).status_code, 400)
         with patch.object(places_api, "fetch_overpass", side_effect=OSError("busy")):
             self.assertEqual(self.client.get("/api/nearby/", {"lat": "40.69", "lon": "-73.98", "kind": "park"}).status_code, 503)
+
+
+from . import geocode, spelling  # noqa: E402
+
+
+class SpellingTests(SimpleTestCase):
+    def test_common_typos_are_corrected(self):
+        cases = {
+            "Fort Tyron": "Fort Tryon", "Fort Tyron Park": "Fort Tryon Park", "Brooklyn Brige": "Brooklyn Bridge",
+            "Grand Centrl": "Grand Central", "Washngton Square": "Washington Square", "Barclys Center": "Barclays Center",
+            "Prospect Prak": "Prospect Park", "Yanke Stadium": "Yankee Stadium",
+        }
+        for typed, meant in cases.items():
+            self.assertEqual(spelling.correct(typed), meant, typed)
+
+    def test_correct_text_is_left_alone(self):
+        for text in ("55 Clark Street", "Times Square", "NYU Tandon", "Central Park", "350 5th Ave"):
+            self.assertIsNone(spelling.correct(text), text)
+
+
+class TypoSearchTests(SimpleTestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        geocode._answers.clear()
+        geocode._photon_paused_until[0] = 0
+        cache.clear()
+
+    def test_a_misspelt_place_is_found_and_the_correction_is_reported(self):
+        fort_tryon = {"features": [{"geometry": {"coordinates": [-73.9319, 40.8618]},
+                                    "properties": {"name": "FT TRYON PARK", "borough": "Manhattan", "layer": "venue"}}]}
+
+        def geosearch(text):
+            return fort_tryon if "tryon" in text.lower() else {"features": []}
+
+        with patch.object(geocode, "fetch_geosearch", side_effect=geosearch), \
+                patch.object(geocode, "fetch", return_value={"features": []}):
+            data = self.client.get("/api/geocode/", {"q": "Fort Tyron"}).json()
+        self.assertEqual(data["results"][0]["name"], "Ft Tryon Park")
+        self.assertEqual(data["corrected"], "Fort Tryon")
+
+    def test_slow_photon_doesnt_hold_up_suggestions(self):
+        import time as _time
+        clark = {"features": [{"geometry": {"coordinates": [-73.99333, 40.69785]},
+                               "properties": {"name": "55 CLARK STREET", "borough": "Brooklyn", "layer": "address"}}]}
+
+        def slow(_):
+            _time.sleep(5)
+            return {"features": []}
+
+        with patch.object(geocode, "fetch_geosearch", return_value=clark), patch.object(geocode, "fetch", side_effect=slow):
+            started = _time.time()
+            data = self.client.get("/api/geocode/", {"q": "55 Clark Street"}).json()
+            took = _time.time() - started
+        self.assertEqual(data["results"][0]["name"], "55 Clark Street")
+        self.assertLess(took, 3.5)
+        self.assertGreater(geocode._photon_paused_until[0], _time.time())  # skipped for a while

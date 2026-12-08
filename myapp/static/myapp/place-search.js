@@ -1,0 +1,248 @@
+// One search box for trip ends, used by the homepage and the planner: type an address, a
+// business, a park, a university, a landmark, a station or "40.69, -73.99" and pick from the
+// suggestions, or just press Enter for the top one. You never have to know which station is
+// near a place: the planner works that out.
+//   /api/geocode/?q=           suggestions while typing (NYC GeoSearch + Photon, typo-tolerant)
+//   /api/geocode/?q=&full=1    a fuller search when nothing matched (Nominatim; on Enter only)
+
+import { bullet, el, icon } from "./components.js";
+import { t } from "./i18n.js";
+import { getJSON } from "./shell.js";
+import { getPlaces } from "./places.js";
+import "./i18n-nav.js";
+
+const RECENT_KEY = "nyc-transit-recent-searches";
+const MAX_RECENT = 8;
+const DELAY_MS = 220;
+const MIN_CHARS = 2;
+const MAX_PLACES = 6;
+const MAX_STATIONS = 3;
+const SEARCH_TIMEOUT_MS = 9000;
+const NYC = { south: 40.48, north: 40.93, west: -74.27, east: -73.68 };
+const STATION_WORDS = /\b(station|stn|subway|stop)\b/i;
+
+let uid = 0;
+
+// ---------- recent searches (this device only) ----------
+
+export function recentSearches() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").filter((p) => p && p.name); } catch (_) { return []; }
+}
+
+export function rememberSearch(place) {
+  if (!place || place.here) return;
+  const clean = place.id ? { id: place.id, name: place.name } : { name: place.name, label: place.label || "", lat: place.lat, lon: place.lon };
+  const same = (p) => (clean.id ? p.id === clean.id : !p.id && Math.abs(p.lat - clean.lat) < 1e-5 && Math.abs(p.lon - clean.lon) < 1e-5);
+  const list = [clean, ...recentSearches().filter((p) => !same(p))].slice(0, MAX_RECENT);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (_) {}
+}
+
+export function clearRecentSearches() { try { localStorage.removeItem(RECENT_KEY); } catch (_) {} }
+
+/** "40.6979, -73.9933" (or with a space instead of the comma) -> a point inside NYC, else null. */
+export function parseCoordinates(text) {
+  const m = /^\s*(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)\s*$/.exec(text || "");
+  if (!m) return null;
+  const lat = Number(m[1]), lon = Number(m[2]);
+  if (lat < NYC.south || lat > NYC.north || lon < NYC.west || lon > NYC.east) return null;
+  return { lat, lon, name: `${lat.toFixed(5)}, ${lon.toFixed(5)}` };
+}
+
+const normal = (s) => s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Stations whose name matches every word typed (so "clark st station" finds Clark St). */
+export function matchStations(stations, query) {
+  const words = normal(query.replace(STATION_WORDS, " ")).split(" ").filter(Boolean)
+    .map((w) => ({ street: "st", avenue: "av", ave: "av", square: "sq", saint: "st" }[w] || w));
+  if (!words.length) return [];
+  return stations
+    .map((s) => ({ s, name: normal(s.name) }))
+    .filter(({ name }) => words.every((w) => name.split(" ").some((part) => part.startsWith(w))))
+    .sort((a, b) => Number(!a.name.startsWith(words[0])) - Number(!b.name.startsWith(words[0])) || a.name.length - b.name.length)
+    .map(({ s }) => s);
+}
+
+/**
+ * Turn an input into a place search box.
+ * opts: {input, results, stations: () => [...], allowHere, onPick(place), onHere(), onClear()}
+ * Returns {pickTop(): Promise<boolean>, close(), refresh()}.
+ */
+export function attachPlaceSearch({ input, results, stations = () => [], allowHere = false, onPick, onHere, onClear }) {
+  const listId = `place-list-${(uid += 1)}`;
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false");
+  input.setAttribute("aria-controls", listId);
+  input.setAttribute("autocomplete", "off");
+  input.setAttribute("autocapitalize", "off");
+  input.setAttribute("spellcheck", "false");
+  results.id = results.id || listId;
+  let items = []; // [{place, kind}] in display order
+  let active = -1;
+  let timer = null;
+  let pending = null; // the newest geocode request: {query, promise}
+  let seq = 0;
+  let lastCorrected = "";
+
+  const setOpen = (open) => input.setAttribute("aria-expanded", String(open));
+
+  function option(label, sub, iconName, lines, place, kind) {
+    const b = el("button", `station-result place-option ${kind}`);
+    b.type = "button";
+    b.id = `${listId}-${items.length}`;
+    b.setAttribute("role", "option");
+    b.tabIndex = -1;
+    b.append(icon(iconName));
+    const text = el("span");
+    text.append(el("strong", null, label));
+    if (sub) text.append(el("span", "meta", sub));
+    b.append(text);
+    if (lines?.length) {
+      const box = el("span", "station-lines");
+      lines.forEach((r) => box.append(bullet(r)));
+      b.append(box);
+    }
+    b.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus in the input
+    b.addEventListener("click", () => choose(items.findIndex((i) => i.button === b)));
+    items.push({ place, kind, button: b });
+    return b;
+  }
+
+  function choose(index) {
+    const item = items[index];
+    if (!item) return false;
+    close();
+    if (item.kind === "here") { onHere?.(); return true; }
+    if (item.kind === "clear") { clearRecentSearches(); render(); input.focus(); return true; }
+    input.value = item.place.name;
+    rememberSearch(item.place);
+    onPick(item.place);
+    return true;
+  }
+
+  function highlight(i) {
+    items.forEach((item, n) => item.button.setAttribute("aria-selected", String(n === i)));
+    active = i;
+    if (i >= 0 && items[i]) {
+      input.setAttribute("aria-activedescendant", items[i].button.id);
+      items[i].button.scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
+  }
+
+  function close() {
+    results.replaceChildren();
+    items = [];
+    active = -1;
+    setOpen(false);
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  function show(nodes) {
+    results.setAttribute("role", "listbox");
+    results.replaceChildren(...nodes);
+    setOpen(nodes.length > 0);
+    highlight(-1);
+  }
+
+  // Empty box: your location, home/work, recent searches.
+  function renderStart() {
+    items = [];
+    const nodes = [];
+    if (allowHere) nodes.push(option(t("trip.myLocation"), t("nav.hereHint"), "navigation", null, null, "here"));
+    const saved = getPlaces();
+    if (saved.home) nodes.push(option(t("places.home"), saved.home.name, "house", null, saved.home, "saved"));
+    if (saved.work) nodes.push(option(t("places.work"), saved.work.name, "briefcase", null, saved.work, "saved"));
+    const recent = recentSearches();
+    if (recent.length) {
+      nodes.push(el("p", "result-group", t("search.recent")));
+      recent.forEach((p) => nodes.push(option(p.name, p.label || (p.id ? t("search.station") : ""), "history", null, p, "recent")));
+      nodes.push(option(t("search.clearRecent"), "", "x", null, null, "clear"));
+    }
+    show(document.activeElement === input ? nodes : []);
+  }
+
+  function stationOptions(query) {
+    return matchStations(stations(), query).slice(0, MAX_STATIONS)
+      .map((s) => option(s.name, t("search.station"), "train-front", s.lines, { id: s.id, name: s.name }, "station"));
+  }
+
+  function renderResults(query, places, loading) {
+    items = [];
+    const nodes = [];
+    const point = parseCoordinates(query);
+    if (point) nodes.push(option(point.name, t("search.coordinates"), "locate-fixed", null, point, "place"));
+    if (allowHere && /^(my|cur|here)/i.test(query)) nodes.push(option(t("trip.myLocation"), t("nav.hereHint"), "navigation", null, null, "here"));
+    const stationFirst = STATION_WORDS.test(query);
+    const stationNodes = stationOptions(query);
+    const placeNodes = (places || []).slice(0, MAX_PLACES).map((p) => option(p.name, p.label, p.kind === "address" ? "map-pin" : "map-pin", null,
+      { name: p.name, label: p.label, lat: p.lat, lon: p.lon }, "place"));
+    if (stationFirst) nodes.push(...stationNodes);
+    if (placeNodes.length && lastCorrected && !loading) nodes.push(el("p", "result-group search-corrected", t("search.corrected", { text: lastCorrected })));
+    nodes.push(...placeNodes);
+    if (loading) nodes.push(el("p", "meta place-loading", t("search.searching")));
+    if (!stationFirst) nodes.push(...stationNodes);
+    if (!loading && !nodes.length) nodes.push(el("p", "meta", t("trip.noPlaces")));
+    show(nodes);
+    if (nodes.length && !loading) highlight(items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
+  }
+
+  function geocode(query, full = false) {
+    const promise = getJSON(`/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}`, { timeout: SEARCH_TIMEOUT_MS, retries: 0 })
+      .then((d) => { if (!full) lastCorrected = d.corrected || ""; return d.results || []; }).catch(() => []);
+    if (!full) pending = { query, promise };
+    return promise;
+  }
+
+  function render() {
+    const query = input.value.trim();
+    clearTimeout(timer);
+    if (!query) { pending = null; renderStart(); return; }
+    renderResults(query, [], query.length >= MIN_CHARS && !parseCoordinates(query));
+    if (query.length < MIN_CHARS || parseCoordinates(query)) return;
+    const mine = ++seq;
+    timer = setTimeout(async () => {
+      const places = await geocode(query);
+      if (mine === seq && input.value.trim() === query && document.activeElement === input) renderResults(query, places, false);
+    }, DELAY_MS);
+  }
+
+  /** Enter: the highlighted suggestion, else the best match (waiting for it), else a fuller search. */
+  async function pickTop() {
+    if (active >= 0 && items[active] && items[active].kind !== "clear") return choose(active);
+    const query = input.value.trim();
+    if (!query) return false;
+    const point = parseCoordinates(query);
+    if (point) { input.value = point.name; onPick(point); return true; }
+    clearTimeout(timer);
+    let places = pending?.query === query ? await pending.promise : await geocode(query);
+    const stationFirst = STATION_WORDS.test(query);
+    const stationsFound = matchStations(stations(), query);
+    if (stationFirst && stationsFound.length) places = [];
+    if (!places.length && !stationsFound.length) places = await geocode(query, true);
+    const pick = places[0] ? { name: places[0].name, label: places[0].label, lat: places[0].lat, lon: places[0].lon }
+      : stationsFound[0] ? { id: stationsFound[0].id, name: stationsFound[0].name } : null;
+    if (input.value.trim() !== query) return false;
+    if (!pick) { renderResults(query, [], false); return false; }
+    close();
+    input.value = pick.name;
+    rememberSearch(pick);
+    onPick(pick);
+    return true;
+  }
+
+  input.addEventListener("input", () => { onClear?.(); render(); });
+  input.addEventListener("focus", () => { if (!input.value.trim()) renderStart(); else render(); });
+  input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) close(); }, 150));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!items.length) render();
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      highlight(items.length ? (active + step + items.length) % items.length : -1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      pickTop();
+    } else if (e.key === "Escape") close();
+  });
+  return { pickTop, close, refresh: render };
+}

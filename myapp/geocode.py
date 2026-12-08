@@ -115,24 +115,54 @@ def merge(first, second):
     return merged
 
 
+PHOTON_GRACE_SECONDS = 1.5  # after GeoSearch answers, wait this much longer for Photon
+PHOTON_QUICK_TIMEOUT = 4
+PHOTON_PAUSE_SECONDS = 60  # after Photon times out or fails, skip it for a minute
+_photon_paused_until = [0.0]
+_pool = None
+
+
+def _executor():
+    global _pool
+    if _pool is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="geocode")
+    return _pool
+
+
 def quick_search(query):
     """Autocomplete: GeoSearch and Photon at the same time; addresses first when the text
-    starts with a number, places first otherwise. Raises OSError only if both fail."""
-    from concurrent.futures import ThreadPoolExecutor
+    starts with a number, places first otherwise. Raises OSError only if both fail.
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        nyc = pool.submit(lambda: simplify_geosearch(fetch_geosearch(query)))
-        osm = pool.submit(lambda: simplify(fetch(query)))
-        answers = {}
-        for name, future in (("nyc", nyc), ("osm", osm)):
-            try:
-                answers[name] = future.result(timeout=TIMEOUT_SECONDS + 1)
-            except Exception:  # noqa: BLE001 - one provider down is fine
-                answers[name] = None
+    Photon (the public OpenStreetMap instance) is sometimes slow from servers, so suggestions
+    don't wait for it: once GeoSearch has answered, Photon gets PHOTON_GRACE_SECONDS more, and
+    after a timeout or error it is skipped for PHOTON_PAUSE_SECONDS."""
+    from concurrent.futures import TimeoutError as FutureTimeout
+    from concurrent.futures import wait
+
+    pool = _executor()
+    nyc = pool.submit(lambda: simplify_geosearch(fetch_geosearch(query)))
+    use_photon = time.time() >= _photon_paused_until[0]
+    osm = pool.submit(lambda: simplify(fetch(query))) if use_photon else None
+    answers = {"nyc": None, "osm": None}
+    try:
+        answers["nyc"] = nyc.result(timeout=TIMEOUT_SECONDS + 1)
+    except Exception:  # noqa: BLE001 - one provider down is fine
+        pass
+    if osm is not None:
+        grace = PHOTON_GRACE_SECONDS if answers["nyc"] is not None else PHOTON_QUICK_TIMEOUT
+        done, _ = wait([osm], timeout=grace)
+        try:
+            if done:
+                answers["osm"] = osm.result(timeout=0)
+            else:
+                raise FutureTimeout()
+        except Exception:  # noqa: BLE001
+            _photon_paused_until[0] = time.time() + PHOTON_PAUSE_SECONDS
     if answers["nyc"] is None and answers["osm"] is None:
         raise OSError("address search unavailable")
-    nyc, osm = answers["nyc"] or [], answers["osm"] or []
-    first, second = (nyc, osm) if query[:1].isdigit() else (osm, nyc)
+    nyc_places, osm_places = answers["nyc"] or [], answers["osm"] or []
+    first, second = (nyc_places, osm_places) if query[:1].isdigit() else (osm_places, nyc_places)
     return merge(first, second)[:MAX_RESULTS]
 
 

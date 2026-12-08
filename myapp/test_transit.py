@@ -328,6 +328,7 @@ class GeocodeTests(SimpleTestCase):
     def setUp(self):
         from . import geocode
         geocode._answers.clear()
+        geocode._photon_paused_until[0] = 0
 
     def test_places_in_nyc_only_and_deduplicated(self):
         from . import geocode
@@ -436,6 +437,7 @@ class AutocompleteTests(SimpleTestCase):
 
         from . import geocode
         geocode._answers.clear()
+        geocode._photon_paused_until[0] = 0
         cache.clear()
         self.geocode = geocode
 
@@ -466,6 +468,7 @@ class AutocompleteTests(SimpleTestCase):
             data = self.client.get("/api/geocode/", {"q": "350 5th"}, HTTP_HOST="localhost").json()
         self.assertEqual(data["results"][0]["name"], "350 5 Avenue")
         g._answers.clear()
+        g._photon_paused_until[0] = 0
         with patch.object(g, "fetch", side_effect=OSError("down")), patch.object(g, "fetch_geosearch", return_value=address_only):
             data = self.client.get("/api/geocode/", {"q": "350 5th av"}, HTTP_HOST="localhost").json()
         self.assertEqual([p["name"] for p in data["results"]], ["350 5 Avenue"])

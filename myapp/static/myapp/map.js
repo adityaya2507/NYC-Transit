@@ -22,6 +22,7 @@ import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg,
 import { savedNav, startNavigation } from "./nav-live.js";
 import { distanceM } from "./nav-core.js";
 import { nearbyPicker, reverseGeocode } from "./nearby.js";
+import { attachPlaceSearch } from "./place-search.js";
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 
@@ -77,9 +78,6 @@ let nearbyCenter = null; // a spot picked on the map for "What's nearby"
 let openWalkWhenPlanned = false; // picked a nearby place: show its walking directions straight away
 let picker = null;
 const tripExclude = new Set(); // lines to avoid
-const GEOCODE_DELAY_MS = 350; // wait for a pause in typing before searching addresses
-const GEOCODE_MIN_CHARS = 3;
-const geocodeTimers = {};
 let tripFrom = null; // {id, name} or {here: {lat, lon}}
 let tripTo = null;
 let tripResult = null;
@@ -623,10 +621,6 @@ function drawTrip() {
   }
 }
 
-function tripField(which) {
-  return { input: $(`trip-${which}`), results: $(`trip-${which}-results`) };
-}
-
 /** A trip end is {id, name} (a station) or {lat, lon, name, here?} (an address, a landmark, or you). */
 const placeName = (p) => (p ? (p.here ? t("trip.myLocation") : p.name) : "");
 const isPoint = (p) => p && !p.id && Number.isFinite(p.lat);
@@ -765,57 +759,6 @@ function renderQuickPicks() {
     list.append(button);
   });
   box.replaceChildren(chips, list);
-}
-
-function renderTripSearch(which) {
-  const { input, results } = tripField(which);
-  if (which === "from") tripFrom = null; else tripTo = null;
-  const query = input.value.trim();
-  const found = query ? searchStations(stations, query).slice(0, MAX_RESULTS) : [];
-  results.replaceChildren(...found.map((station) => {
-    const button = el("button", "station-result");
-    button.type = "button";
-    button.append(el("strong", null, station.name));
-    const lines = el("span", "station-lines");
-    station.lines.forEach((r) => lines.append(bullet(r)));
-    button.append(lines);
-    button.addEventListener("click", () => (which === "from" ? setTripFrom : setTripTo)({ id: station.id, name: station.name }));
-    return button;
-  }));
-  // Addresses and landmarks (NYU Tandon, 350 5th Ave...): quick suggestions after a pause in
-  // typing, and a fuller search on Enter or the "Search places" button.
-  clearTimeout(geocodeTimers[which]);
-  if (query.length < GEOCODE_MIN_CHARS) return;
-  const more = el("button", "text-btn search-places", t("trip.searchPlaces", { query }));
-  more.type = "button";
-  more.addEventListener("click", () => searchPlaces(which, query, true));
-  results.append(more);
-  geocodeTimers[which] = setTimeout(() => searchPlaces(which, query, false), GEOCODE_DELAY_MS);
-}
-
-async function searchPlaces(which, query, full) {
-  const { input, results } = tripField(which);
-  let places = [];
-  try { places = (await getJSON(`/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}`)).results || []; } catch (_) { places = []; }
-  if (input.value.trim() !== query) return;
-  results.querySelectorAll(".place-group").forEach((n) => n.remove());
-  if (!places.length) {
-    if (full) results.append(el("p", "meta place-group", t("trip.noPlaces")));
-    return;
-  }
-  const group = el("div", "place-group");
-  group.append(el("p", "result-group", t("trip.places")), ...places.map((place) => {
-    const button = el("button", "station-result place-result");
-    button.type = "button";
-    button.append(icon("map-pin"));
-    const text = el("span");
-    text.append(el("strong", null, place.name));
-    if (place.label) text.append(el("span", "meta", place.label));
-    button.append(text);
-    button.addEventListener("click", () => (which === "from" ? setTripFrom : setTripTo)({ lat: place.lat, lon: place.lon, name: place.name }));
-    return button;
-  }));
-  results.querySelector(".search-places")?.before(group);
 }
 
 function useMyLocation() {
@@ -1501,14 +1444,16 @@ $("near-me").addEventListener("click", nearMe);
 $("panel-toggle").addEventListener("click", () => setPanel($("map-panel").classList.contains("collapsed")));
 initSheet();
 initNearby();
-$("trip-from").addEventListener("input", () => renderTripSearch("from"));
-$("trip-to").addEventListener("input", () => renderTripSearch("to"));
-for (const which of ["from", "to"]) {
-  $(`trip-${which}`).addEventListener("keydown", (event) => {
-    const query = event.target.value.trim();
-    if (event.key === "Enter" && query.length >= GEOCODE_MIN_CHARS) { event.preventDefault(); searchPlaces(which, query, true); }
-  });
-}
+const tripSearch = {
+  from: attachPlaceSearch({
+    input: $("trip-from"), results: $("trip-from-results"), stations: () => stations, allowHere: true,
+    onPick: (place) => setTripFrom(place), onHere: useMyLocation, onClear: () => { tripFrom = null; },
+  }),
+  to: attachPlaceSearch({
+    input: $("trip-to"), results: $("trip-to-results"), stations: () => stations,
+    onPick: (place) => setTripTo(place), onClear: () => { tripTo = null; },
+  }),
+};
 $("trip-here").addEventListener("click", useMyLocation);
 $("trip-swap").addEventListener("click", () => {
   const [from, to] = [tripFrom, tripTo];

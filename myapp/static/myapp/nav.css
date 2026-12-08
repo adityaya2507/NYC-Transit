@@ -131,3 +131,10 @@ body.navigating #map { position: fixed; inset: 0; }
   .nav-sheet { grid-column: 1; grid-row: 2; align-self: end; margin: 0 16px 16px; border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { #map.nav-rotated, .nav-ctl .icon { transition: none; } }
+
+/* ---------- place search suggestions ---------- */
+.place-option[aria-selected="true"] { background: var(--surface-2); outline: 2px solid var(--ink); outline-offset: -2px; }
+.place-option .icon { width: 18px; height: 18px; flex: none; }
+.place-option.here strong { color: #1a73e8; }
+.search-corrected { text-transform: none !important; letter-spacing: 0 !important; font-style: italic; }
+.place-loading { padding: 6px 10px; margin: 0; }

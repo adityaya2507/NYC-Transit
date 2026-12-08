@@ -10,11 +10,11 @@ import { bullet, el, icon, routeText, statusWord } from "./components.js";
 import { GOOD_SERVICE, nearest, severity, walkMinutes } from "./geo.js";
 import { getLang, t, tStatus } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
-import { searchStations } from "./stations.js";
 import { departuresFor, firstRide, getArrivals, lineBadge, loadCommute, optionCard, planTrip } from "./trip.js";
 import { loadFavorites, onFavoritesChange, savedStations } from "./favorites.js";
 import { getPlaces, getPrefs, planUrl, recentTrips } from "./places.js";
 import "./i18n-nav.js";
+import { attachPlaceSearch } from "./place-search.js";
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 60 * 1000;
@@ -22,9 +22,6 @@ const DEPARTURES_MS = 30 * 1000;
 const NEARBY_COUNT = 3;
 const TRAINS_PER_STATION = 4;
 const MAX_ALERTS = 4;
-const MAX_RESULTS = 6;
-const GEOCODE_DELAY_MS = 350;
-const GEOCODE_MIN_CHARS = 3;
 // Big interchanges, for a quick look at departures before the rider shares a location.
 const BUSY_HUBS = ["317", "402", "406", "338", "172", "164"];
 const LOCATION_KEY = "nyc-transit-located"; // the rider has shared their location here before
@@ -37,7 +34,6 @@ let here = null; // {lat, lon}
 let from = null; // null = my location; else {id, name} | {lat, lon, name}
 let to = null;
 let user = null;
-const timers = {};
 const pending = new Set(["status", "alerts"]); // what the page waits for before it calls itself ready
 
 function settled(part) {
@@ -49,77 +45,16 @@ const timeOfDay = (hour = new Date().getHours()) => (hour < 5 ? "night" : hour <
 
 // ---------- trip search ----------
 
-function setEnd(which, place) {
-  if (which === "from") from = place; else to = place;
-  $(`hub-${which}`).value = place ? place.name : "";
-  $(`hub-${which}-results`).replaceChildren();
-  if (which === "to" && place) $("hub-form").requestSubmit?.();
-}
-
-function resultButton(label, sub, iconName, lines, onPick) {
-  const button = el("button", "station-result");
-  button.type = "button";
-  if (iconName) button.append(icon(iconName));
-  const text = el("span");
-  text.append(el("strong", null, label));
-  if (sub) text.append(el("span", "meta", sub));
-  button.append(text);
-  if (lines) {
-    const box = el("span", "station-lines");
-    lines.forEach((r) => box.append(bullet(r)));
-    button.append(box);
-  }
-  button.addEventListener("click", onPick);
-  return button;
-}
-
-function renderSearch(which) {
-  const input = $(`hub-${which}`);
-  const results = $(`hub-${which}-results`);
-  if (which === "from") from = null; else to = null;
-  const query = input.value.trim();
-  clearTimeout(timers[`geo-${which}`]);
-  if (!query) {
-    // Empty field: offer your saved places.
-    const places = getPlaces();
-    const picks = [];
-    if (which === "from") picks.push(resultButton(t("home.fromHere"), null, "navigation", null, () => setEnd("from", null)));
-    if (places.home) picks.push(resultButton(t("places.home"), places.home.name, "house", null, () => setEnd(which, places.home)));
-    if (places.work) picks.push(resultButton(t("places.work"), places.work.name, "briefcase", null, () => setEnd(which, places.work)));
-    results.replaceChildren(...(document.activeElement === input ? picks : []));
-    return;
-  }
-  const found = searchStations(stations, query).slice(0, MAX_RESULTS);
-  results.replaceChildren(...found.map((s) => resultButton(s.name, s.borough, null, s.lines, () => setEnd(which, { id: s.id, name: s.name }))));
-  if (query.length < GEOCODE_MIN_CHARS) return;
-  timers[`geo-${which}`] = setTimeout(() => searchPlaces(which, query), GEOCODE_DELAY_MS);
-}
-
-async function searchPlaces(which, query) {
-  let places = [];
-  try { places = (await getJSON(`/api/geocode/?q=${encodeURIComponent(query)}`, { timeout: 8000, retries: 0 })).results || []; } catch (_) { return; }
-  if ($(`hub-${which}`).value.trim() !== query || !places.length) return;
-  const results = $(`hub-${which}-results`);
-  results.querySelectorAll(".place-group").forEach((n) => n.remove());
-  const group = el("div", "place-group");
-  group.append(el("p", "result-group", t("trip.places")), ...places.slice(0, 4).map((p) =>
-    resultButton(p.name, p.label, "map-pin", null, () => setEnd(which, { lat: p.lat, lon: p.lon, name: p.name }))));
-  results.append(group);
-}
-
-function bestGuess(which) {
-  // Enter without picking: take the top station match.
-  const query = $(`hub-${which}`).value.trim();
-  if (!query) return null;
-  const match = searchStations(stations, query)[0];
-  return match ? { id: match.id, name: match.name } : null;
-}
-
-function submit(event) {
+async function submit(event) {
   event.preventDefault();
-  if ($("hub-from").value.trim() && !from) from = bestGuess("from");
-  if (!to) to = bestGuess("to");
-  if (!to) { $("hub-to").focus(); toast(t("home.pickDestination")); return; }
+  // Typed but didn't pick a suggestion: take the best match for the text (never a station guess).
+  if ($("hub-from").value.trim() && !from && !(await search.from.pickTop())) { $("hub-from").focus(); return; }
+  if (!to && !(await search.to.pickTop())) { $("hub-to").focus(); toast(t("home.pickDestination")); return; }
+  go();
+}
+
+function go() {
+  if (!to) return;
   window.location.href = planUrl(from, to, { step_free: $("hub-step-free").checked ? "1" : "", travel: $("hub-walk").checked ? "walk" : "" });
 }
 
@@ -491,12 +426,20 @@ async function maybeLocate() {
   if (granted) locate(); else renderNearbyPrompt();
 }
 
-for (const which of ["from", "to"]) {
-  $(`hub-${which}`).addEventListener("input", () => renderSearch(which));
-  $(`hub-${which}`).addEventListener("focus", () => renderSearch(which));
-}
+const search = {
+  from: attachPlaceSearch({
+    input: $("hub-from"), results: $("hub-from-results"), stations: () => stations, allowHere: true,
+    onPick: (place) => { from = place; $("hub-to").focus(); },
+    onHere: () => { from = null; $("hub-from").value = ""; $("hub-to").focus(); }, // empty From means "here"
+    onClear: () => { from = null; },
+  }),
+  to: attachPlaceSearch({
+    input: $("hub-to"), results: $("hub-to-results"), stations: () => stations,
+    onPick: (place) => { to = place; go(); }, onClear: () => { to = null; },
+  }),
+};
 document.addEventListener("click", (event) => {
-  if (!event.target.closest(".hub-field")) ["from", "to"].forEach((w) => $(`hub-${w}-results`).replaceChildren());
+  if (!event.target.closest(".hub-field")) { search.from.close(); search.to.close(); }
 });
 $("hub-swap").addEventListener("click", () => {
   const [a, b] = [from, to];
