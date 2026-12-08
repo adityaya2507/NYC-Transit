@@ -1,13 +1,15 @@
 from django.urls import path
 
 from . import middleware
-from . import arrivals, favorites, geocode, map_data, push, reliability, stations, trains, transit, views
+from . import arrivals, favorites, geocode, lines, map_data, planned, push, reliability, stations, trains, transit, views
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("plan/", views.plan_page, name="plan"),
     path("profile/", views.profile_page, name="profile"),
-    path("lines/", views.dashboard, {"page": "lines"}, name="line-status"),
+    path("lines/", lines.lines_page, name="line-status"),
+    path("lines/planned/", lines.planned_page, name="planned"),
+    path("lines/<str:route>/", lines.line_page, name="line-page"),
     path("stations/", views.stations_page, name="station-status"),
     path("map/", views.map_page, name="map"),
     path("stops/", views.stops_page, name="stops"),
@@ -24,6 +26,8 @@ urlpatterns = [
     path("api/trains/", trains.trains_api, name="trains"),
     path("api/health/", views.health_api, name="health"),
     path("api/reliability/", reliability.reliability_api, name="reliability"),
+    path("api/lines/<str:route>/", lines.line_api, name="line-detail"),
+    path("api/planned/", planned.planned_api, name="planned-calendar"),
     path("api/csp-report/", middleware.csp_report, name="csp-report"),
     path("api/alerts/", views.alerts_api, name="alerts"),
     path("api/status/", views.status_api, name="status"),

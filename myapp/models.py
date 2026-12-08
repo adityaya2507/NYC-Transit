@@ -22,6 +22,7 @@ class ServiceAlert(models.Model):
     # EVERY time window the alert applies to: [[start_epoch, end_epoch], ...]
     # (planned work often lists many nights/weekends). None = open ended.
     periods = models.JSONField(default=list, blank=True)
+    stops = models.JSONField(default=list, blank=True)  # GTFS stop ids the alert names (for boroughs / stations)
     fetched_at = models.DateTimeField(auto_now=True)  # when WE last saved it
 
     class Meta:

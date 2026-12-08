@@ -817,6 +817,8 @@ def trip_api(request):
     except Exception:  # live alerts are a bonus here; plan without them if the database is unhappy
         problems = {}
     depart, arrive_by = _when(get.get("depart")), _when(get.get("arrive_by"))
+    from . import planned as planned_work  # a later trip plans with the alerts scheduled for then
+    problems = planned_work.problems_for_trip(depart, arrive_by, problems)
     common = dict(
         goal=goal, start=start, location=location, prefer=get.get("prefer") or None,
         step_free=get.get("step_free") in ("1", "true"), goal_point=goal_point,
@@ -841,7 +843,7 @@ def trip_api(request):
         result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
         result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
         result["fare"] = FARE_DOLLARS
-        return JsonResponse(result)
+        return JsonResponse(planned_work.annotate_trip(result))
     result = plan_trip(
         goal, start=start, location=location, prefer=get.get("prefer") or None,
         step_free=get.get("step_free") in ("1", "true"), modes=modes, goal_point=goal_point,
@@ -856,7 +858,7 @@ def trip_api(request):
     result["fare"] = FARE_DOLLARS
     result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
     result["timed"] = False
-    return JsonResponse(result)
+    return JsonResponse(planned_work.annotate_trip(result))
 
 
 @require_GET

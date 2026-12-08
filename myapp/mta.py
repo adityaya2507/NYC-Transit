@@ -81,6 +81,11 @@ def parse_alerts(payload):
             }
         )
         mercury = alert.get("transit_realtime.mercury_alert") or {}
+        # Stations the alert names (GTFS stop ids, without the N/S platform suffix).
+        stops = sorted({
+            e["stop_id"].rstrip("NS") if e["stop_id"][-1:] in ("N", "S") and len(e["stop_id"]) > 1 else e["stop_id"]
+            for e in alert.get("informed_entity", []) if e.get("stop_id")
+        })
 
         # Keep EVERY time window, not just the first one.
         periods = [
@@ -103,6 +108,7 @@ def parse_alerts(payload):
                 "start_time": start_time,
                 "end_time": end_time,
                 "periods": periods,
+                "stops": stops,
             }
         )
     return alerts

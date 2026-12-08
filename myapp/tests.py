@@ -201,7 +201,7 @@ class DashboardPageTests(TestCase):
         response = self.client.get("/lines/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "NYC Transit Hub")
-        self.assertContains(response, "myapp/dashboard.js")
+        self.assertContains(response, "myapp/lines.js")  # the network dashboard
 
     def test_home_page_loads(self):
         response = self.client.get("/")

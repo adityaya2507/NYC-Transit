@@ -1,0 +1,247 @@
+"""Planned service changes: the MTA's alerts laid out on a calendar.
+
+Every MTA alert lists the time windows it applies to ("active periods": often many nights
+or weekends). This module turns those windows into calendar entries that can be filtered
+by date, line, borough and kind of change, and answers "what will be different at this
+time?" for the trip planner, so a trip for Saturday knows about Saturday's planned work.
+
+GET /api/planned/?from=2026-12-08&to=2026-12-21&route=F&borough=Brooklyn&kind=suspended
+"""
+from datetime import date, datetime, time, timedelta
+from functools import lru_cache
+from zoneinfo import ZoneInfo
+
+from django.http import JsonResponse
+from django.utils import timezone
+
+from .models import ServiceAlert
+from .mta import INFO_ONLY_TYPES, SUBWAY_ROUTES
+from .stations import catalog
+
+NEW_YORK = ZoneInfo("America/New_York")
+DEFAULT_DAYS = 14
+MAX_DAYS = 62
+MAX_ENTRIES = 1500
+OPEN_ENDED_DAYS = 30  # an alert with no end is drawn up to this far ahead
+BOROUGHS = ["Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island"]
+
+# Kinds of change, from the MTA's alert types (e.g. "Planned - Part Suspended").
+KINDS = ["suspended", "stops_skipped", "reroute", "station", "delays", "other"]
+
+
+def kind_of(alert_type):
+    text = (alert_type or "").lower()
+    if "suspend" in text or "no trains" in text or "no scheduled" in text:
+        return "suspended"
+    if "skip" in text or "bypass" in text:
+        return "stops_skipped"
+    if any(w in text for w in ("reroute", "express to local", "local to express", "service change", "detour", "extra transfer")):
+        return "reroute"
+    if "station" in text or "closed" in text or "elevator" in text:
+        return "station"
+    if "delay" in text or "slow" in text:
+        return "delays"
+    return "other"
+
+
+@lru_cache(maxsize=1)
+def _stop_index():
+    """GTFS stop id -> (station id, name, borough)."""
+    index = {}
+    for s in catalog()["stations"]:
+        for g in s["gtfs_stop_ids"]:
+            index[g] = (s["id"], s["name"], s.get("borough", ""))
+    return index
+
+
+def _stations_of(alert):
+    seen, out = set(), []
+    for stop in alert.stops or []:
+        hit = _stop_index().get(stop)
+        if hit and hit[0] not in seen:
+            seen.add(hit[0])
+            out.append({"id": hit[0], "name": hit[1], "borough": hit[2]})
+    return out
+
+
+def _windows(alert, horizon_end):
+    """[(start, end)] as aware datetimes; open ends clipped to horizon_end."""
+    out = []
+    for start, end in alert.periods or []:
+        s = datetime.fromtimestamp(start, tz=NEW_YORK) if start else None
+        e = datetime.fromtimestamp(end, tz=NEW_YORK) if end else horizon_end
+        if s is None:
+            s = alert.start_time.astimezone(NEW_YORK) if alert.start_time else e
+        out.append((s, e))
+    if not out and alert.start_time:
+        out.append((alert.start_time.astimezone(NEW_YORK),
+                    alert.end_time.astimezone(NEW_YORK) if alert.end_time else horizon_end))
+    return out
+
+
+def occurrences(start, end, route=None, borough=None, kind=None, include_now=True):
+    """Calendar entries (one per alert time window) that overlap [start, end)."""
+    route = (route or "").upper() or None
+    entries = []
+    for alert in ServiceAlert.objects.all():
+        routes = alert.route_list
+        if route and route not in routes:
+            continue
+        if not any(r in SUBWAY_ROUTES for r in routes):
+            continue
+        k = kind_of(alert.alert_type)
+        if kind and k != kind:
+            continue
+        stations = _stations_of(alert)
+        boroughs = sorted({s["borough"] for s in stations if s["borough"]})
+        if borough and borough not in boroughs:
+            continue
+        planned = (alert.alert_type or "").startswith("Planned") or alert.alert_type in INFO_ONLY_TYPES
+        if not planned and not include_now:
+            continue
+        for s, e in _windows(alert, end + timedelta(days=OPEN_ENDED_DAYS)):
+            if e <= start or s >= end:
+                continue
+            entries.append({
+                "id": alert.alert_id,
+                "type": alert.alert_type or "Service Change",
+                "kind": k,
+                "planned": planned,
+                "header": alert.header,
+                "description": alert.description,
+                "routes": [r for r in routes if r in SUBWAY_ROUTES],
+                "start": s.isoformat(),
+                "end": e.isoformat(),
+                "open_ended": e >= end + timedelta(days=OPEN_ENDED_DAYS) - timedelta(seconds=1),
+                "weekend": s.weekday() >= 4 and (e - s) >= timedelta(hours=20),
+                "overnight": s.hour >= 20 and (e - s) <= timedelta(hours=12),
+                "stations": stations,
+                "boroughs": boroughs,
+            })
+            if len(entries) >= MAX_ENTRIES:
+                break
+    entries.sort(key=lambda x: (x["start"], x["routes"][:1], x["id"]))
+    return entries
+
+
+def statuses_at(moment, exclude_info=True):
+    """{route: alert type} for alerts in effect at `moment` (a datetime). Worst kind wins."""
+    rank = {"suspended": 0, "stops_skipped": 1, "reroute": 2, "delays": 3, "other": 4, "station": 5}
+    best = {}
+    moment = moment.astimezone(NEW_YORK)
+    for alert in ServiceAlert.objects.all():
+        if exclude_info and alert.alert_type in INFO_ONLY_TYPES:
+            continue
+        if not any(s <= moment < e for s, e in _windows(alert, moment + timedelta(days=1))):
+            continue
+        k = kind_of(alert.alert_type)
+        for route in alert.route_list:
+            if route not in best or rank[k] < rank[kind_of(best[route])]:
+                best[route] = alert.alert_type or "Service Change"
+    return best
+
+
+def affecting(routes, start, end):
+    """Alerts that apply to any of `routes` at some time in [start, end] (for one trip)."""
+    hits = []
+    for entry in occurrences(start, end + timedelta(seconds=1)):
+        if set(entry["routes"]) & set(routes):
+            hits.append({k: entry[k] for k in ("id", "type", "kind", "header", "routes", "start", "end")})
+    seen, out = set(), []
+    for h in hits:
+        if h["id"] not in seen:
+            seen.add(h["id"])
+            out.append(h)
+    return out
+
+
+def _date(value, default):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def planned_api(request):
+    """GET /api/planned/ -> calendar entries in a date range, with per-day counts."""
+    from .views import refresh_if_stale
+
+    warning = refresh_if_stale()
+    today = timezone.now().astimezone(NEW_YORK).date()
+    first = _date(request.GET.get("from"), today)
+    last = _date(request.GET.get("to"), first + timedelta(days=DEFAULT_DAYS - 1))
+    if last < first:
+        first, last = last, first
+    last = min(last, first + timedelta(days=MAX_DAYS - 1))
+    start = datetime.combine(first, time.min, tzinfo=NEW_YORK)
+    end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=NEW_YORK)
+    borough = request.GET.get("borough") or None
+    if borough and borough not in BOROUGHS:
+        borough = None
+    kind = request.GET.get("kind") or None
+    if kind and kind not in KINDS:
+        kind = None
+    entries = occurrences(start, end, route=request.GET.get("route"), borough=borough, kind=kind,
+                          include_now=request.GET.get("planned_only") not in ("1", "true"))
+    days = {}
+    d = first
+    while d <= last:
+        days[d.isoformat()] = {"count": 0, "routes": []}
+        d += timedelta(days=1)
+    for e in entries:
+        s = max(datetime.fromisoformat(e["start"]), start)
+        f = min(datetime.fromisoformat(e["end"]), end)
+        d = s.date()
+        while datetime.combine(d, time.min, tzinfo=NEW_YORK) < f and d <= last:
+            day = days.get(d.isoformat())
+            if day is not None:
+                day["count"] += 1
+                for r in e["routes"]:
+                    if r not in day["routes"]:
+                        day["routes"].append(r)
+            d += timedelta(days=1)
+    response = JsonResponse({
+        "from": first.isoformat(), "to": last.isoformat(), "warning": warning,
+        "count": len(entries), "entries": entries, "days": days,
+        "boroughs": BOROUGHS, "kinds": KINDS,
+        "source": "MTA service alerts (their time windows), refreshed at most once a minute",
+    })
+    response["Cache-Control"] = "public, max-age=60"
+    return response
+
+
+# ---------- the trip planner ----------
+
+FUTURE_AFTER = timedelta(minutes=30)  # trips further ahead than this use the alerts in effect then
+
+
+def problems_for_trip(depart, arrive_by, current):
+    """Line problems to plan with: right now for trips leaving now, the scheduled ones for later trips."""
+    moment = depart or arrive_by
+    if moment is None or abs(moment - timezone.now()) < FUTURE_AFTER:
+        return current
+    try:
+        return statuses_at(moment)
+    except Exception:
+        return current
+
+
+def annotate_trip(result):
+    """Add "planned_work" to each option: alerts in effect on its lines while you'd ride them."""
+    for option in (result or {}).get("options", []):
+        rides = [leg for leg in option.get("legs", []) if leg.get("kind") == "ride"]
+        if not rides:
+            continue
+        try:
+            if all("depart" in leg for leg in rides):
+                start = datetime.fromtimestamp(rides[0]["depart"], tz=NEW_YORK)
+                end = datetime.fromtimestamp(rides[-1]["arrive"], tz=NEW_YORK)
+            else:
+                start = timezone.now()
+                end = start + timedelta(minutes=option.get("minutes") or 30)
+            option["planned_work"] = [
+                h for h in affecting({leg["route"] for leg in rides}, start, end) if h["kind"] != "station"
+            ][:5]
+        except Exception:
+            option["planned_work"] = []
+    return result
