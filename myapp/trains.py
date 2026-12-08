@@ -55,7 +55,7 @@ def _previous_station(route, direction, station_id):
     return None, DEFAULT_HOP_SECONDS
 
 
-def estimate(trip, vehicle, by_gtfs, now):
+def estimate(trip, vehicle, by_gtfs, now, upcoming=UPCOMING_SHOWN):
     """One train's estimated position, or None if it isn't running yet / is done."""
     route = ROUTE_NAMES.get(trip["route"], trip["route"])
     ahead = []
@@ -103,7 +103,10 @@ def estimate(trip, vehicle, by_gtfs, now):
         "leave": int(leave),
         "reach": int(reach),
         "path": [[round(p[0], COORD_DECIMALS), round(p[1], COORD_DECIMALS)] for p in path],
-        "upcoming": [{"id": sid, "name": tr.station_name(sid), "at": int(a)} for sid, a, _ in ahead[:UPCOMING_SHOWN]],
+        "upcoming": [{"id": sid, "name": tr.station_name(sid), "at": int(a)} for sid, a, _ in ahead[:upcoming]],
+        "remaining": len(ahead),
+        "origin": trip.get("origin"),
+        "date": trip.get("date"),
         "reported": (vehicle or {}).get("at"),
     }
 
@@ -139,7 +142,7 @@ def in_box(train, box):
     return any(s <= lat <= n and w <= lon <= e for lat, lon in train["path"])
 
 
-def all_trains(now=None, routes=None, box=None, tolerance=0.0):
+def all_trains(now=None, routes=None, box=None, tolerance=0.0, upcoming=UPCOMING_SHOWN):
     from .arrivals import FEEDS, LIRR_FEED, feed_age, feed_data
 
     now = now or time.time()
@@ -162,7 +165,7 @@ def all_trains(now=None, routes=None, box=None, tolerance=0.0):
             route = ROUTE_NAMES.get(trip["route"], trip["route"])
             if routes and route not in routes:
                 continue
-            train = estimate(trip, data["vehicles"].get(trip["id"]), by_gtfs, now)
+            train = estimate(trip, data["vehicles"].get(trip["id"]), by_gtfs, now, upcoming)
             if train and (box is None or in_box(train, box)):
                 train["stale"] = stale
                 if tolerance:

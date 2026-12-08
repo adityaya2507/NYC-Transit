@@ -1,54 +1,79 @@
 """How reliable each line has been: built from our own record of the MTA's feeds.
 
-Every sync (at most once a minute, and at least every 10 minutes thanks to the push-alert
-cron) can write a snapshot of every line's status, no more often than SNAPSHOT_EVERY. From
-those snapshots we work out, per line and for the whole network:
+Collection. Every sync (at most once a minute, and at least every 10 minutes thanks to the
+push-alert cron) can write a snapshot of every line's status, no more often than SNAPSHOT_EVERY.
+Right after, a background thread reads all eight subway feeds once and adds three measurements
+to the same snapshot (so a user's request never waits for them):
 
+- "_headway": per line, the median gap between the trains predicted at its busiest platform.
+  Half the gap is the average wait for someone who turns up at a random time.
+- "_trains": per line, how many trains the feed is tracking.
+- "_delay": per line, [median seconds behind schedule, share 5+ min behind, trains matched],
+  from matching live trains to their timetable trip (see schedule.py).
+
+From those snapshots we work out, per line and for the whole network:
 - problem share: the share of snapshots in which the line had delays or a service change,
 - disruptions: runs of consecutive problem snapshots, how many and how long they lasted,
-- a time series (by hour or by day) for charts,
-- observed waits: each snapshot also stores, per line, the median gap between the trains
-  the live feeds predicted at the line's busiest station. Half the gap is the average wait
-  for someone who turns up at a random time.
+- time series, a weekday x hour heatmap, and peak / off-peak / weekend comparisons.
 
-None of this is the MTA's own on-time performance (that needs train-by-train data). The API
-says what each number measures, how many observations it rests on, and returns
-"enough": false instead of a number until there are enough of them.
+None of this is the MTA's own on-time performance; official monthly figures come from
+official.py. Every number says how many observations it rests on, and comes back as null
+instead of a number until there are enough of them.
 
 GET /api/reliability/?days=30            network + every line
 GET /api/reliability/?days=7&route=F     adds the F's disruption list and series
 """
+import logging
 import statistics
+import threading
 import time
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
+from django.db import close_old_connections
 from django.http import JsonResponse
 from django.utils import timezone
 
 from .models import StatusSnapshot
 
+NEW_YORK = ZoneInfo("America/New_York")
 SNAPSHOT_EVERY = timedelta(minutes=5)
 SNAPSHOT_DAYS = 90
 MIN_SNAPSHOTS = 12  # fewer than this (an hour's worth) and we don't call it a statistic
 MIN_HEADWAY_SAMPLES = 12
 MIN_SERIES_SNAPSHOTS = 3  # a chart point needs at least this many snapshots behind it
+MIN_CELL_SNAPSHOTS = 3  # a heatmap cell needs this many
+MIN_SEGMENT_SNAPSHOTS = 12  # peak / off-peak / weekend comparisons need this many
 GAP_BREAKS_EPISODE = timedelta(minutes=30)  # no snapshots for this long: we don't know, so an episode ends
 GOOD = {"Good Service"}
 PLANNED_PREFIX = "Planned"
-HEADWAY_KEY = "_headway"  # stored inside the snapshot's JSON next to the statuses
+META_PREFIX = "_"  # snapshot keys that aren't lines
+HEADWAY_KEY = "_headway"
+TRAINS_KEY = "_trains"
+DELAY_KEY = "_delay"
 FEED_FRESH_SECONDS = 120
 HEADWAY_WINDOW_SECONDS = 60 * 60
 MIN_TRAINS_FOR_HEADWAY = 3
+RUSH_HOURS = set(range(6, 10)) | set(range(16, 20))  # the MTA's peak: 6-10 AM and 4-8 PM on weekdays
+CACHE_SECONDS = 60
+
+log = logging.getLogger(__name__)
 
 
-def _observed_headways(now_epoch=None):
-    """{route: median seconds between predicted trains at its busiest platform}, from feeds already
+def is_line(key):
+    return not key.startswith(META_PREFIX)
+
+
+# ---------- collection ----------
+
+def _observed_headways(now_epoch=None, cache=None):
+    """{route: median seconds between predicted trains at its busiest platform}, from feeds
     downloaded in the last two minutes (never downloads anything itself)."""
     from . import arrivals
 
     now_epoch = now_epoch or time.time()
     per_route = {}
-    for feed, (fetched, data) in list(arrivals._cache.items()):
+    for feed, (fetched, data) in list((cache if cache is not None else arrivals._cache).items()):
         if now_epoch - fetched > FEED_FRESH_SECONDS or feed == arrivals.LIRR_FEED:
             continue
         index = data.get("index", data) if isinstance(data, dict) else {}
@@ -68,23 +93,96 @@ def _observed_headways(now_epoch=None):
     return out
 
 
-def record(statuses, now=None, headways=None):
+def measure(now_epoch=None, feeds=None, table=None):
+    """Read every subway feed once and measure each line: (headways, trains, delays).
+    `feeds` = {feed: parsed data} for tests; otherwise they're fetched (in parallel)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import arrivals, schedule
+    from . import transit as tr
+    from .timetable import ROUTE_NAMES
+
+    now_epoch = now_epoch or time.time()
+    if feeds is None:
+        names = [f for f in arrivals.FEEDS if f != arrivals.LIRR_FEED]
+
+        def get(feed):
+            try:
+                return feed, arrivals.feed_data(feed)
+            except Exception:
+                return feed, None
+
+        with ThreadPoolExecutor(max_workers=len(names)) as pool:
+            feeds = {f: d for f, d in pool.map(get, names) if d is not None}
+    headways = _observed_headways(now_epoch, {f: (now_epoch, d) for f, d in feeds.items()})
+    by_gtfs = {g: s["id"] for s in tr.catalog()["stations"] for g in s["gtfs_stop_ids"]}
+    trains, delays = {}, {}
+    for data in feeds.values():
+        for trip in data.get("trips", []):
+            route = ROUTE_NAMES.get(trip["route"], trip["route"])
+            ahead = [(sid, arr) for sid, _dep, arr in trip["stops"] if arr >= now_epoch - 30]
+            if not ahead:
+                continue
+            trains[route] = trains.get(route, 0) + 1
+            station = by_gtfs.get(ahead[0][0].rstrip("NS"))
+            scheduled = schedule.scheduled_at(route, trip["dir"], trip.get("origin"), trip.get("date"), station, table)
+            delay = schedule.delay_seconds(ahead[0][1], scheduled)
+            if delay is not None:
+                delays.setdefault(route, []).append(delay)
+    delay_stats = {
+        r: [int(statistics.median(d)), round(sum(1 for x in d if x >= schedule.LATE_SECONDS) / len(d), 3), len(d)]
+        for r, d in delays.items()
+    }
+    return headways, trains, delay_stats
+
+
+def _measure_into(snapshot_id):
+    """Background: add the feed measurements to a snapshot that was just written."""
+    try:
+        headways, trains, delays = measure()
+        snap = StatusSnapshot.objects.get(pk=snapshot_id)
+        data = dict(snap.statuses)
+        if headways:
+            data[HEADWAY_KEY] = headways
+        if trains:
+            data[TRAINS_KEY] = trains
+        if delays:
+            data[DELAY_KEY] = delays
+        snap.statuses = data
+        snap.save(update_fields=["statuses"])
+    except Exception:
+        log.exception("snapshot measurement failed")
+    finally:
+        close_old_connections()
+
+
+def record(statuses, now=None, headways=None, background=True):
     """Save a snapshot if the last one is old enough. Returns True if one was written."""
     now = now or timezone.now()
     last = StatusSnapshot.objects.only("taken_at").first()
     if last and now - last.taken_at < SNAPSHOT_EVERY:
         return False
     data = {r: s.get("status", "") for r, s in statuses.items()}
-    try:
-        gaps = headways if headways is not None else _observed_headways()
-    except Exception:  # live feeds are a bonus here
-        gaps = {}
-    if gaps:
-        data[HEADWAY_KEY] = gaps
-    StatusSnapshot.objects.create(taken_at=now, statuses=data)
+    if headways is not None:  # given (tests): no feed reading
+        if headways:
+            data[HEADWAY_KEY] = headways
+        StatusSnapshot.objects.create(taken_at=now, statuses=data)
+    else:
+        snap = StatusSnapshot.objects.create(taken_at=now, statuses=data)
+        from .timetable import downloads_allowed  # same switch: no network in tests
+
+        if not downloads_allowed():
+            pass
+        elif background:
+            threading.Thread(target=_measure_into, args=(snap.pk,), daemon=True).start()
+        else:
+            _measure_into(snap.pk)
     StatusSnapshot.objects.filter(taken_at__lt=now - timedelta(days=SNAPSHOT_DAYS)).delete()
+    _cache.clear()
     return True
 
+
+# ---------- reading ----------
 
 def kind(status):
     if not status or status in GOOD:
@@ -94,8 +192,23 @@ def kind(status):
     return "bad"
 
 
+_cache = {}  # (days, newest snapshot) -> rows
+
+
 def _rows(since):
     return list(StatusSnapshot.objects.filter(taken_at__gte=since).order_by("taken_at").values_list("taken_at", "statuses"))
+
+
+def rows_for(days, now=None):
+    """Snapshots of the last `days` days, shared between requests for a minute."""
+    now = now or timezone.now()
+    newest = StatusSnapshot.objects.order_by("-taken_at").values_list("pk", "taken_at").first()
+    key = (days, int(now.timestamp() // CACHE_SECONDS), newest, StatusSnapshot.objects.count())
+    if key not in _cache:
+        if len(_cache) > 8:
+            _cache.clear()
+        _cache[key] = _rows(now - timedelta(days=days))
+    return _cache[key]
 
 
 def _episodes(rows, route):
@@ -126,10 +239,26 @@ def _minutes(delta):
     return round(delta.total_seconds() / 60)
 
 
-def summary(days=30, now=None, route=None, bucket=None):
+def _delays(rows):
+    """{route: [(median seconds, late share, n)]} across snapshots."""
+    out = {}
+    for _, statuses in rows:
+        for r, v in (statuses.get(DELAY_KEY) or {}).items():
+            out.setdefault(r, []).append(v)
+    return out
+
+
+def _delay_summary(samples):
+    """Average over snapshots of the per-snapshot median delay and late share."""
+    if len(samples) < MIN_SERIES_SNAPSHOTS:
+        return None, None, sum(s[2] for s in samples)
+    return (round(statistics.mean(s[0] for s in samples) / 60, 1),
+            round(statistics.mean(s[1] for s in samples), 3), sum(s[2] for s in samples))
+
+
+def summary(days=30, now=None, route=None, bucket=None, rows=None):
     now = now or timezone.now()
-    since = now - timedelta(days=days)
-    rows = _rows(since)
+    rows = rows if rows is not None else rows_for(days, now)
     lines, waits = {}, {}
     for _, statuses in rows:
         for r, status in statuses.items():
@@ -137,15 +266,19 @@ def summary(days=30, now=None, route=None, bucket=None):
                 for wr, gap in (status or {}).items():
                     waits.setdefault(wr, []).append(gap)
                 continue
+            if not is_line(r):
+                continue
             entry = lines.setdefault(r, {"samples": 0, "good": 0, "planned": 0, "bad": 0})
             entry["samples"] += 1
             entry[kind(status)] += 1
+    delays = _delays(rows)
     out = {}
     for r, e in lines.items():
         n = e["samples"]
         eps = _episodes(rows, r)
         durations = [_minutes(en - st) for st, en, _ in eps]
         gaps = waits.get(r, [])
+        median_late, late_share, matched = _delay_summary(delays.get(r, []))
         out[r] = {
             "samples": n,
             "good_share": round(e["good"] / n, 3),
@@ -157,16 +290,21 @@ def summary(days=30, now=None, route=None, bucket=None):
             "headway_samples": len(gaps),
             "observed_wait_min": round(statistics.mean(gaps) / 2 / 60, 1) if len(gaps) >= MIN_HEADWAY_SAMPLES else None,
             "observed_headway_min": round(statistics.median(gaps) / 60, 1) if len(gaps) >= MIN_HEADWAY_SAMPLES else None,
+            "delay_median_min": median_late,
+            "late_share": late_share,
+            "trains_matched": matched,
         }
     first = StatusSnapshot.objects.order_by("taken_at").values_list("taken_at", flat=True).first()
     network = None
     if rows:
-        shares = [sum(1 for r, s in st.items() if r != HEADWAY_KEY and kind(s) == "bad") / max(1, sum(1 for r in st if r != HEADWAY_KEY)) for _, st in rows]
-        all_eps = sum(v["disruptions"] for v in out.values())
+        def bad_count(st):
+            return sum(1 for r, s in st.items() if is_line(r) and kind(s) == "bad")
+
+        shares = [bad_count(st) / max(1, sum(1 for r in st if is_line(r))) for _, st in rows]
         network = {
             "problem_share": round(statistics.mean(shares), 3),
-            "lines_affected_avg": round(statistics.mean(sum(1 for r, s in st.items() if r != HEADWAY_KEY and kind(s) == "bad") for _, st in rows), 1),
-            "disruptions": all_eps,
+            "lines_affected_avg": round(statistics.mean(bad_count(st) for _, st in rows), 1),
+            "disruptions": sum(v["disruptions"] for v in out.values()),
         }
     result = {
         "days": days,
@@ -176,6 +314,7 @@ def summary(days=30, now=None, route=None, bucket=None):
         "covered_hours": round((rows[-1][0] - rows[0][0]).total_seconds() / 3600, 1) if len(rows) > 1 else 0,
         "method": "share of status snapshots (every ~5-10 min) in which the line had delays or service changes",
         "wait_method": "half the median gap between predicted trains at each line's busiest platform, from the live feeds at each snapshot",
+        "delay_method": "live trains matched to their timetable trip at each snapshot; minutes behind schedule at the next stop",
         "network": network,
         "lines": out,
     }
@@ -192,21 +331,24 @@ def summary(days=30, now=None, route=None, bucket=None):
 
 
 def series(rows, bucket="day", route=None):
-    """[{"t": iso start of bucket, "n": snapshots, "network": share, "line": share}] for charts.
+    """[{"t": iso start of bucket, "n": snapshots, "network": share, "line": share, "wait", "late"}].
     Buckets with too few snapshots get null values (a gap, not a guess)."""
-    from zoneinfo import ZoneInfo
-
-    tz = ZoneInfo("America/New_York")
     buckets = {}
     for taken, statuses in rows:
-        local = taken.astimezone(tz)
+        local = taken.astimezone(NEW_YORK)
         key = local.replace(minute=0, second=0, microsecond=0) if bucket == "hour" else local.replace(hour=0, minute=0, second=0, microsecond=0)
-        b = buckets.setdefault(key, {"n": 0, "bad": 0, "lines": 0, "line_bad": 0, "line_n": 0, "waits": []})
+        b = buckets.setdefault(key, {"n": 0, "bad": 0, "lines": 0, "line_bad": 0, "line_n": 0, "waits": [], "late": []})
         b["n"] += 1
         for r, s in statuses.items():
             if r == HEADWAY_KEY:
                 if route and route in (s or {}):
                     b["waits"].append(s[route])
+                continue
+            if r == DELAY_KEY:
+                if route and route in (s or {}):
+                    b["late"].append(s[route])
+                continue
+            if not is_line(r):
                 continue
             b["lines"] += 1
             if kind(s) == "bad":
@@ -222,8 +364,74 @@ def series(rows, bucket="day", route=None):
         if route:
             point["line"] = round(b["line_bad"] / b["line_n"], 3) if ok and b["line_n"] else None
             point["wait"] = round(statistics.mean(b["waits"]) / 2 / 60, 1) if len(b["waits"]) >= MIN_SERIES_SNAPSHOTS else None
+            enough = len(b["late"]) >= MIN_SERIES_SNAPSHOTS
+            point["delay"] = round(statistics.mean(x[0] for x in b["late"]) / 60, 1) if enough else None
+            point["late"] = round(statistics.mean(x[1] for x in b["late"]), 3) if enough else None
         out.append(point)
     return out
+
+
+def segment_of(local):
+    """'peak' (weekday rush hours), 'offpeak' (other weekday hours) or 'weekend'."""
+    if local.weekday() >= 5:
+        return "weekend"
+    return "peak" if local.hour in RUSH_HOURS else "offpeak"
+
+
+def analytics(route, days=30, now=None, rows=None):
+    """One line in depth: weekday x hour heatmap, peak / off-peak / weekend, disruption timeline.
+    Cells and segments without enough snapshots are null, with their counts."""
+    now = now or timezone.now()
+    rows = rows if rows is not None else rows_for(days, now)
+    cells = {}  # (weekday, hour) -> [n, bad]
+    segs = {s: {"n": 0, "bad": 0, "waits": [], "late": []} for s in ("peak", "offpeak", "weekend")}
+    for taken, statuses in rows:
+        if route not in statuses:
+            continue
+        local = taken.astimezone(NEW_YORK)
+        bad = kind(statuses[route]) == "bad"
+        c = cells.setdefault((local.weekday(), local.hour), [0, 0])
+        c[0] += 1
+        c[1] += bad
+        seg = segs[segment_of(local)]
+        seg["n"] += 1
+        seg["bad"] += bad
+        gap = (statuses.get(HEADWAY_KEY) or {}).get(route)
+        if gap:
+            seg["waits"].append(gap)
+        late = (statuses.get(DELAY_KEY) or {}).get(route)
+        if late:
+            seg["late"].append(late)
+    heatmap = [
+        {"day": d, "hour": h, "n": cells.get((d, h), [0, 0])[0],
+         "share": round(cells[(d, h)][1] / cells[(d, h)][0], 3) if cells.get((d, h), [0])[0] >= MIN_CELL_SNAPSHOTS else None}
+        for d in range(7) for h in range(24)
+    ]
+    segments = {}
+    for name, s in segs.items():
+        enough = s["n"] >= MIN_SEGMENT_SNAPSHOTS
+        median_late, late_share, matched = _delay_summary(s["late"])
+        segments[name] = {
+            "n": s["n"],
+            "problem_share": round(s["bad"] / s["n"], 3) if enough else None,
+            "wait_min": round(statistics.mean(s["waits"]) / 2 / 60, 1) if len(s["waits"]) >= MIN_HEADWAY_SAMPLES else None,
+            "wait_samples": len(s["waits"]),
+            "delay_median_min": median_late,
+            "late_share": late_share,
+            "trains_matched": matched,
+        }
+    eps = _episodes(rows, route)
+    return {
+        "route": route,
+        "days": days,
+        "snapshots": len(rows),
+        "from": rows[0][0].isoformat() if rows else None,
+        "to": rows[-1][0].isoformat() if rows else None,
+        "heatmap": heatmap,
+        "min_cell": MIN_CELL_SNAPSHOTS,
+        "segments": segments,
+        "timeline": [{"start": s.isoformat(), "end": e.isoformat(), "minutes": _minutes(e - s), "status": st} for s, e, st in eps],
+    }
 
 
 def reliability_api(request):
