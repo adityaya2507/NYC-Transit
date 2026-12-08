@@ -27,6 +27,8 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from . import spelling
+
 PHOTON_URL = "https://photon.komoot.io/api/"
 GEOSEARCH_URL = "https://geosearch.planninglabs.nyc/v2/autocomplete"
 SAME_PLACE_KM = 0.08  # two answers this close with similar names are the same place
@@ -248,12 +250,24 @@ def geocode_api(request):
         return JsonResponse({"results": []})
     if _over_limit(request):
         return JsonResponse({"error": "Too many searches, try again in a minute.", "results": []}, status=429)
-    try:
-        full = request.GET.get("full") == "1"
-        results = search(query, full=full)
-    except (OSError, ValueError, KeyError):
+    full = request.GET.get("full") == "1"
+    corrected = spelling.correct(query)
+    results, failed = [], 0
+    # A misspelt word ("Fort Tyron") finds nothing at the address services: search the corrected
+    # text too, and put its answers first.
+    for text in ([corrected] if corrected else []) + [query]:
+        try:
+            found = search(text, full=full)
+        except (OSError, ValueError, KeyError):
+            failed += 1
+            continue
+        results = merge(results, found) if results else found
+    if failed and not results and failed == (2 if corrected else 1):
         return JsonResponse({"error": "Address search is unavailable right now.", "results": []}, status=503)
     source = "© OpenStreetMap contributors" if full else "NYC GeoSearch (NYC Planning) · © OpenStreetMap contributors"
-    response = JsonResponse({"results": results, "source": source})
+    payload = {"results": results[:MAX_RESULTS], "source": source}
+    if corrected and results:
+        payload["corrected"] = corrected
+    response = JsonResponse(payload)
     response["Cache-Control"] = "public, max-age=3600"
     return response

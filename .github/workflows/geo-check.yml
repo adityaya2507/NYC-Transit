@@ -14,10 +14,10 @@ jobs:
           mkdir out
           for q in "Fort Tyron" "Fort Tryon Park" "Central Park" "55 Clark Street" "NYU Tandon" "Times Square" "Joes Pizza" "Brooklyn Brige" "Washington Sq Park" "Grand Centrl"; do
             f=$(echo "$q" | tr ' ' '_')
-            curl -s -A "$UA" -G "https://photon.komoot.io/api/" --data-urlencode "q=$q" --data-urlencode "limit=6" --data-urlencode "bbox=-74.27,40.48,-73.68,40.93" -o "out/photon_$f.json" -w "photon $q %{http_code}\n"
-            curl -s -A "$UA" -G "https://photon.komoot.io/api/" --data-urlencode "q=$q" --data-urlencode "limit=6" --data-urlencode "lat=40.73" --data-urlencode "lon=-73.95" -o "out/photonbias_$f.json" -w "photonbias $q %{http_code}\n"
-            curl -s -A "$UA" -G "https://geosearch.planninglabs.nyc/v2/autocomplete" --data-urlencode "text=$q" -o "out/gsauto_$f.json" -w "gsauto $q %{http_code}\n"
-            curl -s -A "$UA" -G "https://geosearch.planninglabs.nyc/v2/search" --data-urlencode "text=$q" -o "out/gssearch_$f.json" -w "gssearch $q %{http_code}\n"
+            curl -s -m 8 -A "$UA" -G "https://photon.komoot.io/api/" --data-urlencode "q=$q" --data-urlencode "limit=6" --data-urlencode "bbox=-74.27,40.48,-73.68,40.93" -o "out/photon_$f.json" -w "photon $q %{http_code}\n"
+            curl -s -m 8 -A "$UA" -G "https://photon.komoot.io/api/" --data-urlencode "q=$q" --data-urlencode "limit=6" --data-urlencode "lat=40.73" --data-urlencode "lon=-73.95" -o "out/photonbias_$f.json" -w "photonbias $q %{http_code}\n"
+            curl -s -m 8 -A "$UA" -G "https://geosearch.planninglabs.nyc/v2/autocomplete" --data-urlencode "text=$q" -o "out/gsauto_$f.json" -w "gsauto $q %{http_code}\n"
+            curl -s -m 8 -A "$UA" -G "https://geosearch.planninglabs.nyc/v2/search" --data-urlencode "text=$q" -o "out/gssearch_$f.json" -w "gssearch $q %{http_code}\n"
           done
           python3 - <<'PY'
           import json,glob,os
@@ -31,7 +31,7 @@ jobs:
                   names.append(f"{p.get('name') or p.get('label')} [{p.get('osm_value') or p.get('layer')}] {p.get('borough') or p.get('city') or p.get('state')} {c[1]:.4f},{c[0]:.4f}")
               lines.append(f"{os.path.basename(f)}: " + " | ".join(names))
           open("report.txt","w").write("\n".join(lines))
-          print("\n".join(lines))
+          print("\n".join(lines), flush=True)
           PY
       - run: |
           git init -q pub && cd pub && cp ../report.txt . && git add . && git -c user.name=adityaya2507 -c user.email=ab.mahajan25@gmail.com commit -qm report
