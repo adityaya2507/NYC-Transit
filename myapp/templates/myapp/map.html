@@ -3,6 +3,7 @@
 <head>
   <link rel="stylesheet" href="{% static 'myapp/vendor/leaflet/leaflet.css' %}">
   {% include "myapp/_head.html" %}
+  <link rel="stylesheet" href="{% static 'myapp/nav.css' %}">
   <title>{% if page == "plan" %}Plan a trip{% else %}Explore the live map{% endif %} · NYC Transit Hub</title>
 </head>
 <body data-page="{{ page|default:"map" }}"{% if page == "plan" %} data-tripping="1"{% endif %}>

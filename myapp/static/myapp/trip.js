@@ -9,6 +9,7 @@ import { severity } from "./geo.js";
 import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
+import { isStreetWalk, walkDetails } from "./walk.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
@@ -363,8 +364,9 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
         inside ? t("trip.howInside", { min: minutes })
           : outside ? t(leg.transfer ? "trip.howOutside" : "trip.howOutsideEnd", { min: minutes })
           : t("map.walk", { min: minutes })));
+      if (isStreetWalk(leg)) body.append(walkDetails(leg));
       if (Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
-        // From where you are to the station: hand the street-by-street part to a maps app.
+        // Also offer a maps app, for live navigation on the phone.
         const link = el("a", "btn small");
         link.href = `${WALK_DIRECTIONS_URL}&origin=${leg.from.lat},${leg.from.lon}&destination=${leg.to.lat},${leg.to.lon}`;
         link.target = "_blank";

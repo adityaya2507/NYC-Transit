@@ -9,6 +9,8 @@ import { distanceKm, severity } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil } from "./trip.js";
+import { doorText } from "./walk.js";
+import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-journey";
 const STATUS_POLL_MS = 60 * 1000;
@@ -75,8 +77,11 @@ export function runJourney(container, opts) {
   const { option } = opts;
   const stages = stagesOf(option);
   const timed = isTimed(option);
-  let index = timed ? stageAt(stages, Date.now() / 1000) : 0;
-  let manual = false;
+  // "I'm on the train": the rider's word beats the timetable. shift = how late (s) they
+  // boarded compared with the plan, so stop-by-stop progress follows the train they're on.
+  let shift = Number.isFinite(opts.shift) ? opts.shift : 0;
+  let manual = Number.isInteger(opts.index);
+  let index = manual ? Math.min(opts.index, stages.length - 1) : timed ? stageAt(stages, Date.now() / 1000) : 0;
   let statuses = opts.statuses || {};
   let departures = null; // minutes until trains for the next ride
   let watchId = null;
@@ -125,7 +130,7 @@ export function runJourney(container, opts) {
     }
     const ride = stage.kind === "ride" ? stage.leg : (stage.kind !== "arrived" ? nextRideFrom(index)?.leg : null);
     if (stage.kind === "ride") {
-      const { next, left } = rideProgress(stage.leg, now);
+      const { next, left } = rideProgress(stage.leg, now - shift);
       if (next) card.append(el("p", "journey-big", t("journey.nextStop", { place: next.name })));
       card.append(el("p", "meta", tn("journey.stopsLeft", Math.max(1, left))));
     } else if (ride) {
@@ -144,6 +149,10 @@ export function runJourney(container, opts) {
     } else if (stage.kind === "arrived" && option.exits?.length) {
       card.append(el("p", "meta", t("exit.title", { place: stage.leg.to?.name || "", n: option.exits.length })));
     }
+    if (stage.kind === "walk" && (stage.leg.entrance || stage.leg.exit)) {
+      card.append(el("p", "meta", stage.leg.exit ? doorText(stage.leg.exit, false) : doorText(stage.leg.entrance, true)));
+    }
+    if (stages[index + 1]?.kind === "ride") card.append(boardBox(stages[index + 1]));
     if (stage.kind === "change") card.append(el("p", "meta", stage.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(index)?.leg.toward?.[0] || "" })));
 
     const trouble = problem();
@@ -187,6 +196,29 @@ export function runJourney(container, opts) {
     end.addEventListener("click", () => { stop(); opts.onEnd(); });
     parts.push(end);
     container.replaceChildren(...parts);
+  }
+
+  /** Before a ride: "I'm on the train" jumps to the ride; "Missed it?" plans again from here. */
+  function boardBox(rideStage) {
+    const box = el("div", "journey-board");
+    const on = el("button", "btn primary small", t("journey.onTrain"));
+    on.type = "button";
+    on.prepend(icon("train-front"));
+    on.addEventListener("click", () => {
+      const now = Date.now() / 1000;
+      shift = Number.isFinite(rideStage.leg.depart) ? Math.max(0, now - rideStage.leg.depart) : 0;
+      manual = true;
+      go(index + 1);
+      opts.onBoarded?.(rideStage.leg);
+    });
+    box.append(on, el("p", "meta", t("journey.onTrainHint")));
+    if (index > 0 || stages[index].kind !== "walk") {
+      const missed = el("button", "text-btn", t("journey.missed"));
+      missed.type = "button";
+      missed.addEventListener("click", () => opts.onReroute(rerouteFrom(), null));
+      box.append(missed);
+    }
+    return box;
   }
 
   /** The whole trip as a timeline: what to do at each step, when, and whether that time is live. */
@@ -258,7 +290,7 @@ export function runJourney(container, opts) {
     const stage = stages[index];
     if (here) return { lat: here.lat, lon: here.lon, name: t("trip.myLocation"), here: true };
     if (stage.kind === "ride") {
-      const { next } = rideProgress(stage.leg, Date.now() / 1000);
+      const { next } = rideProgress(stage.leg, Date.now() / 1000 - shift);
       if (next) return { id: next.id, name: next.name };
     }
     const target = stage.target?.id ? stage.target : nextRideFrom(index)?.leg.from;
@@ -267,7 +299,7 @@ export function runJourney(container, opts) {
 
   function go(i) {
     index = Math.max(0, Math.min(stages.length - 1, i));
-    saveJourney({ option, to: opts.to, from: opts.from, index });
+    saveJourney({ option, to: opts.to, from: opts.from, index, manual, shift });
     departures = null;
     loadDepartures();
     opts.onStage?.(stages[index]);

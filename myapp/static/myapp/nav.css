@@ -1,0 +1,28 @@
+/* Door-to-door navigation: walking directions, entrances/exits, journey "I'm on the train",
+   and the map's click-anywhere menu. Uses the design tokens from site.css. */
+
+.walk-details { display: grid; gap: 6px; margin: 6px 0 8px; }
+.walk-door { display: flex; align-items: flex-start; gap: 10px; padding: 6px 8px; border-radius: 8px;
+  background: var(--surface); color: inherit; text-decoration: none; }
+.walk-door:hover { outline: 1px solid var(--rule); }
+.walk-door .icon { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+.walk-door span { display: grid; gap: 1px; }
+.walk-door .meta, .walk-details p.meta { margin: 0; font-size: .82rem; }
+.walk-estimated { font-style: italic; }
+.walk-steps summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; padding: 4px 0; }
+.walk-steps summary .icon { width: 16px; height: 16px; }
+.walk-step-list { margin: 4px 0 0; padding-left: 1.4em; display: grid; gap: 6px; }
+.walk-step-list li { display: flex; justify-content: space-between; gap: 12px; }
+.walk-step-list li .meta { margin: 0; white-space: nowrap; font-size: .82rem; }
+.walk-credit { font-size: .75rem !important; }
+
+.journey-board { display: grid; gap: 4px; margin-top: 8px; }
+.journey-board .btn { justify-self: start; }
+
+.map-context { display: grid; gap: 4px; min-width: 190px; }
+.map-context h3 { margin: 0 0 2px; font-size: .95rem; }
+.map-context .meta { margin: 0 0 4px; font-size: .78rem; }
+.map-context button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0;
+  border-radius: 8px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.map-context button:hover, .map-context button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.map-context .icon { width: 16px; height: 16px; flex: none; }

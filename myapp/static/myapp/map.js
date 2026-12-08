@@ -18,6 +18,8 @@ import {
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
+import { isStreetWalk, walkForLeg } from "./walk.js";
+import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 
 const L = window.L;
@@ -161,6 +163,7 @@ function drawLines() {
       opacity: 1,
       ...(visible ? {} : { renderer: dimRenderer }),
       interactive: !tripOption,
+      bubblingMouseEvents: false, // a click on a line is about the line, not "directions to here"
       lineCap: "round",
       lineJoin: "round",
     });
@@ -224,7 +227,7 @@ function stationStyle(station) {
 function drawStations() {
   if (!markers.size) {
     for (const station of stations) {
-      const marker = L.circleMarker([station.lat, station.lon], stationStyle(station));
+      const marker = L.circleMarker([station.lat, station.lon], { ...stationStyle(station), bubblingMouseEvents: false });
       marker.bindTooltip(station.name, { direction: "top", offset: [0, -6] });
       if (station.kind === "lirr") {
         marker.bindPopup(() => popupFor(station), { maxWidth: 300 });
@@ -589,7 +592,15 @@ function drawTrip() {
     if (leg.kind === "walk" && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
       // Dotted line for walks to and from stations, with a dot where you start and a pin where you end.
       const walk = [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
-      L.polyline(walk, { color: cssVar("--ink"), weight: 4, opacity: 0.8, dashArray: "2 9", lineCap: "round", interactive: false }).addTo(tripLayer);
+      const dotted = L.polyline(walk, { color: cssVar("--ink"), weight: 4, opacity: 0.8, dashArray: "2 9", lineCap: "round", interactive: false }).addTo(tripLayer);
+      if (isStreetWalk(leg)) {
+        // Swap the straight dotted line for the street route once the walking router answers.
+        const drawnFor = tripOption;
+        walkForLeg(leg).then((route) => {
+          if (tripOption !== drawnFor || route.estimated || !(route.geometry?.length > 1)) return;
+          dotted.setLatLngs(route.geometry);
+        }).catch(() => { /* keep the straight line */ });
+      }
       const end = leg.final ? walk[1] : walk[0];
       const html = leg.final ? '<div class="trip-end-pin"></div>' : '<div class="you-are-here"></div>';
       if (leg.final || !leg.from.id) {
@@ -624,6 +635,35 @@ function setTripTo(value) {
   $("trip-to").value = placeName(value);
   $("trip-to-results").replaceChildren();
   maybePlan();
+}
+
+// Click (or long-press) anywhere on the map: directions from or to that spot.
+const PLACE_MENU_ZOOM = 15; // zoomed out, a plain click just closes things; right-click always works
+const PLACE_NEAR_COUNT = 3;
+const CLOSE_CLICK_MS = 300;
+
+function placeMenu(latlng) {
+  if (!stations.length) return;
+  const spot = { lat: +latlng.lat.toFixed(5), lon: +latlng.lng.toFixed(5) };
+  const seen = new Set(); // a complex can be several station entries with one name
+  const close = nearest(stations, spot, PLACE_NEAR_COUNT * 5).filter(({ station }) => !seen.has(station.name) && seen.add(station.name)).slice(0, PLACE_NEAR_COUNT);
+  const place = { ...spot, name: close.length ? t("map.ctx.pin", { place: close[0].station.name }) : `${spot.lat}, ${spot.lon}` };
+  const box = el("div", "map-context");
+  box.append(el("h3", null, t("map.ctx.title")), el("p", "meta", place.name));
+  const action = (iconName, label, run) => {
+    const button = el("button");
+    button.type = "button";
+    button.append(icon(iconName), el("span", null, label));
+    button.addEventListener("click", () => { map.closePopup(); run(); });
+    box.append(button);
+  };
+  action("navigation", t("map.ctx.from"), () => setTripFrom(place));
+  action("map-pin", t("map.ctx.to"), () => setTripTo(place));
+  for (const { station, km } of close) {
+    action("train-front", `${station.name} · ${t("map.walk", { min: walkMinutes(km) })}`, () => openStation(station));
+  }
+  L.popup({ className: "map-context-popup", maxWidth: 280, autoPanPadding: [24, 24] }).setLatLng(latlng).setContent(box).openOn(map);
+  box.querySelector("button")?.focus({ preventScroll: true });
 }
 
 // Saved places and recent trips, one tap away while the trip isn't complete yet.
@@ -925,6 +965,8 @@ function startJourney(option = tripOption, resumed = null) {
     option,
     to: resumed?.to || tripTo,
     from: resumed?.from || tripFrom,
+    index: resumed?.manual ? resumed.index : undefined,
+    shift: resumed?.shift,
     statuses,
     onEnd: () => { journey = null; journeyDot?.remove(); journeyDot = null; showPanelSection(); redraw(); },
     onReroute: (from, avoid) => {
@@ -1230,6 +1272,13 @@ async function start() {
   labelsLayer.addTo(map);
   if (window.matchMedia(MOBILE).matches) setPanel(false); // phones: map first, panel one tap away
   map.on("zoomend", () => { drawLines(); drawStations(); }); // lanes are measured in pixels
+  map.on("contextmenu", (e) => placeMenu(e.latlng)); // right-click, or a long press on a phone
+  let popupClosedAt = 0; // a click that just closed a popup shouldn't open the menu
+  map.on("popupclose", () => { popupClosedAt = Date.now(); });
+  map.on("click", (e) => {
+    if (Date.now() - popupClosedAt < CLOSE_CLICK_MS) return;
+    if (document.body.dataset.tripping === "1" || map.getZoom() >= PLACE_MENU_ZOOM) placeMenu(e.latlng);
+  });
 
   try {
     const data = await getJSON("/api/map/");
