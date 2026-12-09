@@ -181,6 +181,7 @@ export const NAV_STRINGS = {
     "walk.otherWay": "Another way",
     "bus.changeTo": "Change to the {line} bus",
     "bus.getOff": "Get off at {place}",
+    "near.searching": "Searching OpenStreetMap… (can take up to 30 s)",
   },
   es: {
     "walk.enterAt": "Entra por {place}",
@@ -358,6 +359,7 @@ export const NAV_STRINGS = {
     "walk.otherWay": "Otra ruta",
     "bus.changeTo": "Cambia al autobús {line}",
     "bus.getOff": "Bájate en {place}",
+    "near.searching": "Buscando en OpenStreetMap… (puede tardar hasta 30 s)",
   },
   zh: {
     "walk.enterAt": "从{place}进站",
@@ -535,6 +537,7 @@ export const NAV_STRINGS = {
     "walk.otherWay": "另一条路",
     "bus.changeTo": "换乘 {line} 路公交",
     "bus.getOff": "在{place}下车",
+    "near.searching": "正在搜索OpenStreetMap…（最多可能需要30秒）",
   },
   bn: {
     "walk.enterAt": "{place} দিয়ে ঢুকুন",
@@ -712,6 +715,7 @@ export const NAV_STRINGS = {
     "walk.otherWay": "অন্য পথ",
     "bus.changeTo": "{line} বাসে বদলান",
     "bus.getOff": "{place}-এ নামুন",
+    "near.searching": "OpenStreetMap-এ খোঁজা হচ্ছে… (৩০ সেকেন্ড পর্যন্ত লাগতে পারে)",
   },
   ht: {
     "walk.enterAt": "Antre pa {place}",
@@ -889,6 +893,7 @@ export const NAV_STRINGS = {
     "walk.otherWay": "Yon lòt wout",
     "bus.changeTo": "Chanje pou bis {line}",
     "bus.getOff": "Desann nan {place}",
+    "near.searching": "N ap chèche nan OpenStreetMap… (sa ka pran jiska 30 s)",
   },
   ru: {
     "walk.enterAt": "Вход: {place}",
@@ -1066,6 +1071,7 @@ export const NAV_STRINGS = {
     "walk.otherWay": "Другой путь",
     "bus.changeTo": "Пересадка на автобус {line}",
     "bus.getOff": "Выходите на {place}",
+    "near.searching": "Ищем в OpenStreetMap… (до 30 с)",
   },
 };
 

@@ -17,7 +17,7 @@ CSP = "; ".join([
     # www.google.com: Google sign-in pings it (cleardot.gif) from the page
     # photon.komoot.io / Overpass: place suggestions and nearby places come straight from the
     # browser (both refuse requests from cloud servers); only the typed text or the map point is sent
-    "connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://apis.google.com https://www.google.com https://photon.komoot.io https://overpass-api.de https://overpass.private.coffee",
+    "connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://apis.google.com https://www.google.com https://photon.komoot.io https://overpass-api.de https://overpass.private.coffee https://maps.mail.ru",
     "frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
     "worker-src 'self'",
     "manifest-src 'self'",

@@ -19,9 +19,11 @@ export const kindIcon = (kind) => KIND_ICONS[kind] || "map-pin";
 
 // OpenStreetMap places straight from the browser: the public Overpass servers refuse requests from
 // cloud hosts like ours, but serve browsers. Same small query the server would send, cached here.
-const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const RADIUS_M = 700;
-const OVERPASS_TIMEOUT_MS = 12000;
+const OVERPASS_TIMEOUT_MS = 30000; // public Overpass can be slow at busy times
+const HEDGE_AFTER_MS = 6000; // no answer yet: also ask the other public servers, first answer wins
 const FILTERS = {
   subway: ['node["railway"="subway_entrance"]'],
   cafe: ['nwr["amenity"="cafe"]'],
@@ -66,19 +68,29 @@ async function overpassNearby(kind, here) {
   if (memo.has(key)) return memo.get(key).map((p) => ({ ...p, distance_m: Math.round(metres(here, p)) })).sort((a, b) => a.distance_m - b.distance_m);
   const around = `(around:${RADIUS_M},${spot.lat},${spot.lon})`;
   const query = `[out:json][timeout:10];(${FILTERS[kind].map((f) => `${f}${around};`).join("")});out center 75;`;
-  let last = null;
-  for (const url of OVERPASS) {
+  const controllers = [];
+  const ask = (url) => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), OVERPASS_TIMEOUT_MS);
-    try {
-      const res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: query }), signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
-      if (!res.ok) throw new Error(String(res.status));
-      const places = simplifyOverpass(await res.json(), kind, spot);
-      memo.set(key, places);
-      return places.map((p) => ({ ...p, distance_m: Math.round(metres(here, p)) })).sort((a, b) => a.distance_m - b.distance_m);
-    } catch (error) { last = error; } finally { clearTimeout(timer); }
+    controllers.push(ctrl);
+    return fetch(url, { method: "POST", body: new URLSearchParams({ data: query }), signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" })
+      .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.json(); });
+  };
+  const deadline = setTimeout(() => controllers.forEach((c) => c.abort()), OVERPASS_TIMEOUT_MS);
+  try {
+    // Ask the main server; if it's slow (or says no), ask the other public servers too.
+    const first = ask(OVERPASS[0]);
+    const hedge = new Promise((resolve) => {
+      const timer = setTimeout(resolve, HEDGE_AFTER_MS);
+      first.catch(() => { clearTimeout(timer); resolve(); });
+    }).then(() => Promise.any(OVERPASS.slice(1).map(ask)));
+    const payload = await Promise.any([first, hedge]);
+    const places = simplifyOverpass(payload, kind, spot);
+    memo.set(key, places);
+    return places.map((p) => ({ ...p, distance_m: Math.round(metres(here, p)) })).sort((a, b) => a.distance_m - b.distance_m);
+  } finally {
+    clearTimeout(deadline);
+    controllers.forEach((c) => c.abort());
   }
-  throw last || new Error("overpass");
 }
 
 const at = (p) => `lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}`;
@@ -117,7 +129,7 @@ export function nearbyPicker({ getCenter, onPick, onResults }) {
     chips.querySelectorAll(".nearby-chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.kind === k)));
     if (!k) { list.replaceChildren(); onResults?.([], null); return; }
     const mine = ++seq;
-    list.replaceChildren(el("div", "skeleton skeleton-row"), el("div", "skeleton skeleton-row"));
+    list.replaceChildren(el("p", "meta", t("near.searching")), el("div", "skeleton skeleton-row"), el("div", "skeleton skeleton-row"));
     const here = center || await getCenter();
     if (mine !== seq) return;
     if (!here) { list.replaceChildren(el("p", "meta", t("near.needLocation"))); return; }
