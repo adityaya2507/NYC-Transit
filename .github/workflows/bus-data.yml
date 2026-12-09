@@ -1,0 +1,44 @@
+name: Rebuild bus schedule data
+
+# Push a branch named data-bus-* to rebuild myapp/data/bus.json.gz from the MTA's bus GTFS
+# (the machine that edits this repo can't download it, and Render is too small to compile it).
+# The result is pushed to bus-out-<run number> for review; nothing goes to main from here.
+on:
+  push:
+    branches: ["data-bus-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Compile
+        env:
+          TIMETABLE_DOWNLOAD: "0"
+        run: python manage.py build_bus_data
+      - name: Check the Q43 and Q46 (Jamaica - Bellerose) are in
+        run: |
+          python - <<'PY'
+          import gzip, json
+          d = json.load(gzip.open("myapp/data/bus.json.gz", "rt"))
+          for r in ("Q43", "Q46", "B63", "M15", "Bx12", "S79-SBS"):
+              n = sum(1 for p in d["patterns"] if p["route"] == r)
+              print(r, n, "patterns")
+          print("services", len(d["services"]), "dates", min(s["start"] for s in d["services"].values() if s["start"]), max(s["end"] for s in d["services"].values() if s["end"]))
+          PY
+      - name: Publish
+        run: |
+          git config user.name adityaya2507
+          git config user.email ab.mahajan25@gmail.com
+          git checkout -b "bus-out-${{ github.run_number }}"
+          git add -f myapp/data/bus.json.gz
+          git commit -m "Rebuild bus.json.gz from the MTA bus GTFS feeds"
+          git push -q origin "bus-out-${{ github.run_number }}"

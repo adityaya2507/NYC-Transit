@@ -1,0 +1,341 @@
+"""MTA buses for the trip planner: every route in the five boroughs, from the MTA's free static
+GTFS feeds (no key). Live bus positions (MTA Bus Time) need a key and aren't used yet, so bus
+legs are always "scheduled".
+
+Building (GitHub Actions, see .github/workflows/bus-data.yml -> `manage.py build_bus_data`):
+the feeds are ~100 MB of zips, far too much for Render's 0.1 CPU, so they're compiled once into
+data/bus.json.gz. Bus schedules give every trip its own running times, so trips on the same
+stops are grouped by the hour they start, each group gets its typical (median) running time,
+and neighbouring hours with nearly the same times share one group. Times are then within a
+minute or two of the printed schedule, which is about how exactly buses keep to it anyway.
+
+Using it: loaded on the first trip that needs it (not at start-up), then the planner asks for
+just the bus lines that stop near the trip's start or end, so each search stays small.
+"""
+import csv
+import gzip
+import io
+import json
+import logging
+import math
+import threading
+import time
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+BUNDLED_PATH = Path(__file__).with_name("data") / "bus.json.gz"
+FEEDS = {  # borough feeds + MTA Bus Company; first URL that works wins
+    "bx": ["https://rrgtfsfeeds.s3.amazonaws.com/gtfs_bx.zip", "http://web.mta.info/developers/data/nyct/bus/google_transit_bronx.zip"],
+    "b": ["https://rrgtfsfeeds.s3.amazonaws.com/gtfs_b.zip", "http://web.mta.info/developers/data/nyct/bus/google_transit_brooklyn.zip"],
+    "m": ["https://rrgtfsfeeds.s3.amazonaws.com/gtfs_m.zip", "http://web.mta.info/developers/data/nyct/bus/google_transit_manhattan.zip"],
+    "q": ["https://rrgtfsfeeds.s3.amazonaws.com/gtfs_q.zip", "http://web.mta.info/developers/data/nyct/bus/google_transit_queens.zip"],
+    "si": ["https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip", "http://web.mta.info/developers/data/nyct/bus/google_transit_staten_island.zip"],
+    "busco": ["https://rrgtfsfeeds.s3.amazonaws.com/gtfs_busco.zip", "http://web.mta.info/developers/data/busco/google_transit.zip"],
+}
+ROUND_SECONDS = 30
+MERGE_SECONDS = 90  # neighbouring hours whose running times differ by less than this share a group
+NODE_PREFIX = "bus:"
+BUS_BLUE = "#0039A6"
+DAY_SECONDS = 24 * 3600
+
+# Planning
+NEAR_END_METRES = 650  # bus stops this close to a trip's start or end are worth a look
+NEAR_END_STOPS = 12
+TO_SUBWAY_METRES = 400  # a bus stop this close to a subway station is a transfer
+BUS_TO_BUS_METRES = 200  # and to another bus stop
+WALK_M_PER_MIN = 80
+GRID = 0.005  # ~500 m cells for finding stops near a point
+
+
+# ---------- building (GitHub Actions) ----------
+
+def _seconds(clock):
+    h, m, s = (int(x) for x in clock.split(":"))
+    return h * 3600 + m * 60 + s
+
+
+def _csv(zf, name):
+    return csv.DictReader(io.TextIOWrapper(zf.open(name), encoding="utf-8-sig", newline=""))
+
+
+def _title(name):
+    words = []
+    for w in name.replace("/", " / ").split():
+        if w == "/":
+            words.append("/")
+        elif w.isupper() and len(w) > 2 and not w[:1].isdigit():
+            words.append(w.capitalize())
+        elif w.isupper() and w in ("AV", "ST", "RD", "PL", "LN", "DR", "BL", "PK", "SQ", "CT"):
+            words.append(w.capitalize())
+        else:
+            words.append(w.lower() if w[:1].isdigit() else w)
+    return " ".join(words).replace(" / ", "/")
+
+
+def _median(values):
+    values = sorted(values)
+    return values[len(values) // 2]
+
+
+def compile_feeds(feeds):
+    """feeds: {key: ZipFile} -> the compact bus table (dict)."""
+    stops, routes, services = {}, {}, {}
+    groups = defaultdict(list)  # (route, dir, stops) -> [(service, start, offsets)]
+    signs = defaultdict(Counter)
+    for key, zf in feeds.items():
+        route_names = {}
+        for row in _csv(zf, "routes.txt"):
+            name = (row.get("route_short_name") or row["route_id"]).strip()
+            route_names[row["route_id"]] = name
+            color = row.get("route_color") or ""
+            routes.setdefault(name, {"color": f"#{color}" if color else BUS_BLUE, "name": row.get("route_long_name", "")})
+        trips = {}
+        for row in _csv(zf, "trips.txt"):
+            trips[row["trip_id"]] = (route_names.get(row["route_id"], row["route_id"]), row.get("direction_id", "0"),
+                                     f"{key}:{row['service_id']}", row.get("trip_headsign", ""))
+        for row in _csv(zf, "stops.txt"):
+            stops.setdefault(row["stop_id"], [_title(row["stop_name"]), round(float(row["stop_lat"]), 6), round(float(row["stop_lon"]), 6)])
+        names = zf.namelist()
+        if "calendar.txt" in names:
+            for row in _csv(zf, "calendar.txt"):
+                days = "".join(row[d] for d in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"))
+                services[f"{key}:{row['service_id']}"] = {"days": days, "start": row["start_date"], "end": row["end_date"], "add": [], "remove": []}
+        if "calendar_dates.txt" in names:
+            for row in _csv(zf, "calendar_dates.txt"):
+                entry = services.setdefault(f"{key}:{row['service_id']}", {"days": "0000000", "start": "", "end": "", "add": [], "remove": []})
+                entry["add" if row["exception_type"] == "1" else "remove"].append(row["date"])
+
+        def finish(trip_id, rows):
+            info = trips.get(trip_id)
+            if info is None or len(rows) < 2:
+                return
+            route, direction, service, sign = info
+            rows.sort()
+            seq = [stop for _, _, stop in rows]
+            start = rows[0][1]
+            offsets = [round((t - start) / ROUND_SECONDS) * ROUND_SECONDS for _, t, _ in rows]
+            for i in range(1, len(offsets)):  # never earlier than the stop before
+                offsets[i] = max(offsets[i], offsets[i - 1])
+            gkey = (route, direction, tuple(seq))
+            groups[gkey].append((service, start, offsets))
+            signs[gkey][sign] += 1
+
+        current, rows, done, leftovers = None, [], set(), defaultdict(list)
+        for row in _csv(zf, "stop_times.txt"):
+            trip_id = row["trip_id"]
+            if trip_id != current:
+                if current is not None:
+                    if current in done:
+                        leftovers[current].extend(rows)
+                    else:
+                        finish(current, rows)
+                        done.add(current)
+                current, rows = trip_id, []
+            clock = row.get("departure_time") or row.get("arrival_time")
+            if clock and trip_id in trips:
+                rows.append((int(row["stop_sequence"]), _seconds(clock), row["stop_id"]))
+        if current is not None:
+            finish(current, rows)
+        if leftovers:
+            log.warning("bus %s: %d trips weren't contiguous in stop_times", key, len(leftovers))
+        log.info("bus %s: %d trips, %d groups so far", key, len(trips), len(groups))
+
+    patterns = []
+    for gkey, trips in groups.items():
+        route, direction, seq = gkey
+        trips.sort(key=lambda x: x[1])
+        by_hour = defaultdict(list)
+        for trip in trips:
+            by_hour[trip[1] // 3600].append(trip)
+        runs = []  # [(profile, [trips])]
+        for hour in sorted(by_hour):
+            bucket = by_hour[hour]
+            profile = [_median([t[2][i] for t in bucket]) for i in range(len(seq))]
+            if runs and max(abs(a - b) for a, b in zip(runs[-1][0], profile)) <= MERGE_SECONDS:
+                runs[-1][1].extend(bucket)
+                merged = runs[-1][1]
+                runs[-1] = ([_median([t[2][i] for t in merged]) for i in range(len(seq))], merged)
+            else:
+                runs.append((profile, list(bucket)))
+        headsign = signs[gkey].most_common(1)[0][0]
+        for profile, members in runs:
+            for i in range(1, len(profile)):
+                profile[i] = max(profile[i], profile[i - 1])
+            starts = defaultdict(list)
+            for service, start, _ in members:
+                starts[service].append(start)
+            patterns.append({"route": route, "dir": direction, "stops": list(seq), "offsets": profile, "headsign": headsign,
+                             "trips": {s: sorted(v) for s, v in starts.items()}})
+    used = {sid for p in patterns for sid in p["stops"]}
+    return {
+        "built": datetime.now().isoformat(timespec="seconds"),
+        "sources": sorted(feeds),
+        "services": services,
+        "stops": {sid: v for sid, v in stops.items() if sid in used},
+        "routes": routes,
+        "patterns": patterns,
+    }
+
+
+def save(table, path=BUNDLED_PATH):
+    path = Path(path)
+    with gzip.open(path, "wt", encoding="utf-8", compresslevel=9) as f:
+        json.dump(table, f, separators=(",", ":"))
+
+
+# ---------- using it ----------
+
+def node(stop_id):
+    return f"{NODE_PREFIX}{stop_id}"
+
+
+def is_node(sid):
+    return isinstance(sid, str) and sid.startswith(NODE_PREFIX)
+
+
+def _metres(a, b):
+    k = math.pi / 180
+    return 6371000 * math.hypot((b[0] - a[0]) * k, (b[1] - a[1]) * k * math.cos(a[0] * k))
+
+
+def _active(services, day):
+    stamp = day.strftime("%Y%m%d")
+    weekday = day.weekday()
+    out = set()
+    for sid, s in services.items():
+        if stamp in s["remove"]:
+            continue
+        if stamp in s["add"] or (s["days"][weekday] == "1" and (not s["start"] or s["start"] <= stamp <= s["end"])):
+            out.add(sid)
+    return out
+
+
+class Buses:
+    def __init__(self, table):
+        self.built = table.get("built")
+        self.services = table["services"]
+        self.stops = table["stops"]  # id -> [name, lat, lon]
+        self.routes = table["routes"]
+        self.patterns = table["patterns"]
+        self.at_stop = defaultdict(list)  # stop -> [pattern index]
+        self.grid = defaultdict(list)
+        for i, p in enumerate(self.patterns):
+            for sid in set(p["stops"]):
+                self.at_stop[sid].append(i)
+        for sid, (_, lat, lon) in self.stops.items():
+            self.grid[(int(lat / GRID), int(lon / GRID))].append(sid)
+        starts = [s["start"] for s in self.services.values() if s["start"]]
+        ends = [s["end"] for s in self.services.values() if s["end"]]
+        self.first = min(starts) if starts else None
+        self.last = max(ends) if ends else None
+        self._days = {}
+
+    # where
+    def near(self, point, metres, limit=None):
+        lat, lon = point
+        cells = int(metres / 500) + 1
+        ci, cj = int(lat / GRID), int(lon / GRID)
+        found = []
+        for di in range(-cells, cells + 1):
+            for dj in range(-cells, cells + 1):
+                for sid in self.grid.get((ci + di, cj + dj), ()):
+                    s = self.stops[sid]
+                    d = _metres(point, (s[1], s[2]))
+                    if d <= metres:
+                        found.append((d, sid))
+        found.sort()
+        return found[:limit] if limit else found
+
+    def place(self, stop_id):
+        name, lat, lon = self.stops[stop_id]
+        return {"id": None, "name": name, "lat": lat, "lon": lon, "bus_stop": stop_id}
+
+    # when
+    def reference_day(self, day):
+        """The day whose service to use: `day` itself, or (when the bundled schedule doesn't reach it)
+        the nearest day of the same weekday it does cover."""
+        if _active(self.services, day) or not self.first:
+            return day, True
+        first = datetime.strptime(self.first, "%Y%m%d").date()
+        last = datetime.strptime(self.last, "%Y%m%d").date()
+        ref = day
+        if day < first:
+            ref = first + timedelta(days=(day.weekday() - first.weekday()) % 7)
+        elif day > last:
+            ref = last - timedelta(days=(last.weekday() - day.weekday()) % 7)
+        return ref, False
+
+    def starts(self, pattern_index, day):
+        """Sorted trip starts for one pattern on a service day (with last night's late trips)."""
+        key = day.isoformat()
+        if key not in self._days:
+            if len(self._days) > 3:
+                self._days.clear()
+            ref, _ = self.reference_day(day)
+            prev, _ = self.reference_day(day - timedelta(days=1))
+            self._days[key] = (_active(self.services, ref), _active(self.services, prev), {})
+        today, yesterday, cache = self._days[key]
+        if pattern_index not in cache:
+            p = self.patterns[pattern_index]
+            run = p["offsets"][-1]
+            out = [s for sid in today for s in p["trips"].get(sid, ())]
+            out += [s - DAY_SECONDS for sid in yesterday for s in p["trips"].get(sid, ()) if s + run >= DAY_SECONDS]
+            out.sort()
+            cache[pattern_index] = out
+        return cache[pattern_index]
+
+    def side(self, pattern, i):
+        """Which way the bus is heading at stop i: 'north', 'east', ... (US buses stop at the right curb,
+        so that's the side of the street you wait on: the northbound side, and so on)."""
+        stops = pattern["stops"]
+        a = self.stops[stops[i]]
+        b = self.stops[stops[min(i + 1, len(stops) - 1)]] if i + 1 < len(stops) else self.stops[stops[i]]
+        if a is b and i > 0:
+            a, b = self.stops[stops[i - 1]], a
+        dlat, dlon = b[1] - a[1], (b[2] - a[2]) * math.cos(math.radians(a[1]))
+        if abs(dlat) < 1e-9 and abs(dlon) < 1e-9:
+            return ""
+        angle = (math.degrees(math.atan2(dlon, dlat)) + 360) % 360
+        return ["north", "east", "south", "west"][int(((angle + 45) % 360) // 90)]
+
+
+_state = {"buses": None, "loading": False, "error": None}
+_lock = threading.Lock()
+
+
+def load(path=BUNDLED_PATH):
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return Buses(json.load(f))
+
+
+def current(wait_seconds=0.0):
+    """The loaded bus schedule, or None. Starts loading in the background on first use; waits up
+    to `wait_seconds` for it (the first trip after a restart that needs a bus waits once)."""
+    with _lock:
+        if _state["buses"] is None and not _state["loading"] and _state["error"] is None and BUNDLED_PATH.exists():
+            _state["loading"] = True
+
+            def work():
+                try:
+                    _state["buses"] = load()
+                except Exception as error:  # noqa: BLE001
+                    _state["error"] = str(error)
+                    log.warning("buses: could not load %s: %s", BUNDLED_PATH, error)
+                finally:
+                    _state["loading"] = False
+
+            threading.Thread(target=work, name="buses", daemon=True).start()
+    deadline = time.time() + wait_seconds
+    while _state["buses"] is None and _state["loading"] and time.time() < deadline:
+        time.sleep(0.1)
+    return _state["buses"]
+
+
+def status():
+    b = _state["buses"]
+    return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],
+            "built": b.built if b else None, "patterns": len(b.patterns) if b else 0,
+            "covers": [b.first, b.last] if b else None}
