@@ -1,8 +1,7 @@
 """The LIRR timetable for the trip planner, from the MTA's free LIRR GTFS (no key).
 
-The feed is small (~2 MB), so like the subway timetable it is downloaded and compiled in the
-background (at most once a day) on the server; data/lirr.json.gz, built by the bus-data
-workflow, is the fallback until then. Route and station ids match data/transit.json's LIRR part
+The schedule comes from data/lirr.json.gz, built by the data-bus-* workflow (compiling the feed on
+Render's 0.1 CPU starved the server, so it only refreshes itself when LIRR_DOWNLOAD=1). Route and station ids match data/transit.json's LIRR part
 ("LIRR-<route_id>", "L<stop_id>"), so the rest of the app already knows the stations and lines.
 
 LIRR trains need their own ticket (not OMNY/MetroCard), so the planner only offers them by
@@ -112,7 +111,10 @@ def current():
                     except Exception as error:  # noqa: BLE001
                         log.warning("lirr: could not read %s: %s", path, error)
         fresh = RUNTIME_PATH.exists() and time.time() - RUNTIME_PATH.stat().st_mtime < MAX_AGE_SECONDS
-        if fresh or _state["loading"] or not timetable.downloads_allowed():
+        # Compiling the feed takes the whole CPU for a while: on Render's 0.1 CPU that starves the
+        # health check and Render restarts the server. So the server only refreshes it when
+        # LIRR_DOWNLOAD=1; otherwise the bundled file (rebuilt by the data-bus-* workflow) is used.
+        if fresh or _state["loading"] or not timetable.downloads_allowed() or os.environ.get("LIRR_DOWNLOAD") != "1":
             return _state["table"]
         _state["loading"] = True
 
