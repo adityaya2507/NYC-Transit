@@ -289,10 +289,18 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     # (an LIRR station there only adds a pointless walk via the LIRR terminal).
     lirr_requested = bool(modes) and tr.LIRR in modes
     lirr_ready = lirr_timetable.current() is not None
-    # Without the LIRR timetable, from or to a place start and end at subway stations only
-    # (an LIRR station there would only add a pointless walk via the LIRR terminal).
-    lirr = {} if lirr_ready else tr.lirr_stations()
-    starts = [(sid, m * 60) for sid, m in tr._start_points(start, location, step_free, skip=lirr) if start is not None or sid not in lirr]
+    # From or to a place: the nearest subway stations, plus (once the LIRR timetable is in) the
+    # nearest LIRR stations too. Picked separately, so LIRR stations never crowd out the subway.
+    lirr = tr.lirr_stations()
+    subway_only = set(tr._stations()) - set(lirr)
+
+    def near(station_id, point):
+        found = tr._start_points(station_id, point, step_free, skip=lirr)
+        if station_id is None and lirr_ready:
+            found += tr._start_points(None, point, step_free, skip=subway_only)
+        return found
+
+    starts = [(sid, m * 60) for sid, m in near(start, location) if start is not None or lirr_ready or sid not in lirr]
     if step_free and start is not None:  # also skip platforms whose elevator is out right now
         keep = set(tr.step_free_ends([sid for sid, _ in starts], blocked))
         starts = [(sid, w) for sid, w in starts if sid in keep]
@@ -300,7 +308,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         goals = {sid: 0 for sid in (tr.step_free_ends(tr._siblings(goal), blocked) if step_free else tr._siblings(goal))}
         end_label = None
     else:
-        goals = {sid: m * 60 for sid, m in tr._start_points(None, goal_point, step_free, skip=lirr)}
+        goals = {sid: m * 60 for sid, m in near(None, goal_point)}
         end_label = tr._point_label(goal_point, goal_name)
     start_label = {"id": start, "name": stations[start]["name"]} if start else tr._point_label(location, start_name)
     if not starts or not goals:
