@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from . import buses as bus
+from . import lirr as lirr_timetable
 from . import router, timetable
 from . import transit as tr
 
@@ -25,6 +26,7 @@ NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min 
 FAR_WALK_SECONDS = 10 * 60  # an end this far from the subway: wait for the bus schedule to load
 BUS_LOAD_WAIT_SECONDS = 25
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
+LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 
 
 def _live_trips(day, now):
@@ -108,11 +110,28 @@ class Context:
         if live and abs(moment.timestamp() - now) < LIVE_WINDOW_SECONDS:
             trips, cutoff, self.live_used, self.live_missing = _live_trips(self.day, now)
         self.routes = router.build_routes(table, self.day, trips, cutoff)
+        self.routes += _lirr_routes(self.day)
         self.serving = router.index_routes(self.routes)
         self.walks = tr._graph()[2]
 
     def epoch(self, seconds):
         return int(self.midnight + seconds)
+
+
+def _lirr_routes(day):
+    """The day's LIRR trains as router routes (none until the LIRR timetable has loaded)."""
+    table = lirr_timetable.current()
+    if table is None:
+        return []
+    out = []
+    for pattern, starts in zip(table.patterns, table.starts_for(day)):
+        if not starts:
+            continue
+        if "_ndir" not in pattern:  # the station data's direction (N = towards the end of its stop list)
+            pattern["_ndir"] = tr.direction_between(pattern["route"], pattern["stops"][0], pattern["stops"][-1]) or ""
+        out.append(router.Route(pattern["route"], pattern["_ndir"], pattern["stops"], pattern["offsets"], starts,
+                                pattern.get("headsign", ""), index=pattern["index"], mode="lirr"))
+    return out
 
 
 CONTEXT_TTL_SECONDS = 30  # same as the live feeds: rebuilding the trains list more often gains nothing
@@ -252,7 +271,7 @@ def _bus_ride_leg(r, i, k):
 
 def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=False, goal_point=None,
                start_name=None, goal_name=None, exclude=(), problems=None, depart=None, arrive_by=None,
-               table=None, live=True):
+               table=None, live=True, modes=None):
     """Like transit.plan_trip, with real times. depart / arrive_by are datetimes (default: now)."""
     table = table or timetable.current()
     if table is None:
@@ -268,7 +287,11 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     blocked, elevators_known = _blocked_stations() if step_free else (set(), True)
     # The timetable has no LIRR: from or to a place, start and end at subway stations only
     # (an LIRR station there only adds a pointless walk via the LIRR terminal).
-    lirr = tr.lirr_stations()
+    lirr_requested = bool(modes) and tr.LIRR in modes
+    lirr_ready = lirr_timetable.current() is not None
+    # Without the LIRR timetable, from or to a place start and end at subway stations only
+    # (an LIRR station there would only add a pointless walk via the LIRR terminal).
+    lirr = {} if lirr_ready else tr.lirr_stations()
     starts = [(sid, m * 60) for sid, m in tr._start_points(start, location, step_free, skip=lirr) if start is not None or sid not in lirr]
     if step_free and start is not None:  # also skip platforms whose elevator is out right now
         keep = set(tr.step_free_ends([sid for sid, _ in starts], blocked))
@@ -289,8 +312,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     ends = {sid for sid, _ in starts} | set(goals)  # your own start and end are always allowed (with a warning)
     boardable = (lambda sid: sid in ends or (tr.is_step_free(sid) and sid not in blocked)) if step_free else None
 
-    def allowed(skip=()):
-        return lambda route: not tr.is_lirr(route) and route not in excluded and route not in closed and route not in skip
+    def allowed(skip=(), with_lirr=lirr_requested and lirr_ready):
+        return lambda route: (with_lirr or not tr.is_lirr(route)) and route not in excluded and route not in closed and route not in skip
 
     moment = (arrive_by or depart or datetime.now(timetable.NEW_YORK))
     if arrive_by is not None:
@@ -343,6 +366,12 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         extra_runs.append(router.Options(allowed=allowed(set(routes_of(fastest)) - {prefer}), boardable=boardable))
     for options in extra_runs:
         candidates += run(depart_seconds, options)
+    if lirr_ready and not lirr_requested:
+        # The LIRR, offered only when it's clearly quicker (it needs its own ticket).
+        best_without = min(j["arrive"] for j in candidates)
+        candidates += [j for j in run(depart_seconds, router.Options(allowed=allowed(with_lirr=True), boardable=boardable))
+                       if any(p[0] == "ride" and p[1].mode == "lirr" for p in j["parts"])
+                       and j["arrive"] <= best_without - LIRR_MIN_SAVING_SECONDS]
     nearest = min(w for _, w in starts)
     close = [(sid, w) for sid, w in starts if w <= nearest + NEAREST_ONLY_EXTRA_SECONDS]
     if len(close) < len(starts):

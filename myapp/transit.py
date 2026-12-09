@@ -884,10 +884,11 @@ def trip_api(request):
         exclude=exclude, problems=problems,
     )
     result = None
-    if LIRR not in modes:
+    from . import lirr as lirr_timetable
+    if LIRR not in modes or lirr_timetable.current() is not None:  # LIRR trips need its timetable
         from . import planner, timetable
         try:
-            result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by)
+            result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by, modes=modes)
         except Exception:  # never let the new engine take trip planning down
             import logging
             logging.getLogger(__name__).exception("timed planner failed; using typical times")

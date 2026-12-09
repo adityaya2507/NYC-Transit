@@ -1,4 +1,4 @@
-name: Rebuild bus schedule data
+name: Rebuild bus and LIRR schedule data
 
 # Push a branch named data-bus-* to rebuild myapp/data/bus.json.gz from the MTA's bus GTFS
 # (the machine that edits this repo can't download it, and Render is too small to compile it).
@@ -23,7 +23,9 @@ jobs:
       - name: Compile
         env:
           TIMETABLE_DOWNLOAD: "0"
-        run: python manage.py build_bus_data
+        run: |
+          python manage.py build_bus_data
+          python manage.py build_lirr_data
       - name: Check the Q43 and Q46 (Jamaica - Bellerose) are in
         run: |
           python - <<'PY'
@@ -39,6 +41,6 @@ jobs:
           git config user.name adityaya2507
           git config user.email ab.mahajan25@gmail.com
           git checkout -b "bus-out-${{ github.run_number }}"
-          git add -f myapp/data/bus.json.gz
-          git commit -m "Rebuild bus.json.gz from the MTA bus GTFS feeds"
+          git add -f myapp/data/bus.json.gz myapp/data/lirr.json.gz
+          git commit -m "Rebuild bus.json.gz and lirr.json.gz from the MTA GTFS feeds"
           git push -q origin "bus-out-${{ github.run_number }}"
