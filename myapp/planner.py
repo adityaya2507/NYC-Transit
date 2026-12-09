@@ -262,7 +262,8 @@ def _bus_ride_leg(r, i, k):
     heading = schedule.side(r.pattern, i) if schedule and hasattr(r, "pattern") else ""
     return {
         "kind": "ride", "mode": "bus", "route": r.route, "also": [], "direction": r.direction,
-        "toward": [r.headsign], "from": _place(r.stops[i]), "to": _place(r.stops[k]),
+        "toward": [bus._title(r.headsign) if r.headsign.isupper() or " via " in r.headsign else r.headsign],
+        "from": _place(r.stops[i]), "to": _place(r.stops[k]),
         "stops": stops, "minutes": round((r.offsets[k] - r.offsets[i]) / 60, 1),
         "shape": [[s["lat"], s["lon"]] for s in stops], "color": info.get("color") or bus.BUS_BLUE,
         "route_name": info.get("name", ""), "heading": heading,

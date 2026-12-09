@@ -347,7 +347,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       // Changing trains in the same station: same platform, or the other side.
       const next = option.legs.slice(i + 1).find((l) => l.kind === "ride");
       mark.append(icon("arrow-down-up"));
-      if (next) body.append(withLines("trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
+      if (next) body.append(withLines(next.mode === "bus" ? "bus.changeTo" : "trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
       const how = leg.how === "bus_stop" ? t("bus.waitHere", { place: leg.at?.name || "" })
         : leg.how === "same_platform"
           ? t("trip.howSame")
@@ -401,7 +401,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       }
       const exit = el("div", "trip-exit");
       const exitTitle = el("h3", "trip-step-title");
-      exitTitle.append(icon("log-out"), document.createTextNode(t("trip.exitAt", { place: leg.to.name })));
+      exitTitle.append(icon("log-out"), document.createTextNode(t(leg.mode === "bus" ? "bus.getOff" : "trip.exitAt", { place: leg.to.name })));
       exit.append(exitTitle);
       if (leg.stops.length > 2) exit.append(el("p", "meta", t("trip.after", { place: leg.stops[leg.stops.length - 2].name })));
       exit.append(stopsTimeline(leg, next, statuses));

@@ -179,6 +179,8 @@ export const NAV_STRINGS = {
     "nav.settings": "Settings",
     "near.hours": "Hours (from OpenStreetMap): {hours}",
     "walk.otherWay": "Another way",
+    "bus.changeTo": "Change to the {line} bus",
+    "bus.getOff": "Get off at {place}",
   },
   es: {
     "walk.enterAt": "Entra por {place}",
@@ -354,6 +356,8 @@ export const NAV_STRINGS = {
     "nav.settings": "Ajustes",
     "near.hours": "Horario (de OpenStreetMap): {hours}",
     "walk.otherWay": "Otra ruta",
+    "bus.changeTo": "Cambia al autobús {line}",
+    "bus.getOff": "Bájate en {place}",
   },
   zh: {
     "walk.enterAt": "从{place}进站",
@@ -529,6 +533,8 @@ export const NAV_STRINGS = {
     "nav.settings": "设置",
     "near.hours": "营业时间（来自OpenStreetMap）：{hours}",
     "walk.otherWay": "另一条路",
+    "bus.changeTo": "换乘 {line} 路公交",
+    "bus.getOff": "在{place}下车",
   },
   bn: {
     "walk.enterAt": "{place} দিয়ে ঢুকুন",
@@ -704,6 +710,8 @@ export const NAV_STRINGS = {
     "nav.settings": "সেটিংস",
     "near.hours": "সময় (OpenStreetMap থেকে): {hours}",
     "walk.otherWay": "অন্য পথ",
+    "bus.changeTo": "{line} বাসে বদলান",
+    "bus.getOff": "{place}-এ নামুন",
   },
   ht: {
     "walk.enterAt": "Antre pa {place}",
@@ -879,6 +887,8 @@ export const NAV_STRINGS = {
     "nav.settings": "Paramèt",
     "near.hours": "Lè (dapre OpenStreetMap): {hours}",
     "walk.otherWay": "Yon lòt wout",
+    "bus.changeTo": "Chanje pou bis {line}",
+    "bus.getOff": "Desann nan {place}",
   },
   ru: {
     "walk.enterAt": "Вход: {place}",
@@ -1054,6 +1064,8 @@ export const NAV_STRINGS = {
     "nav.settings": "Настройки",
     "near.hours": "Часы работы (OpenStreetMap): {hours}",
     "walk.otherWay": "Другой путь",
+    "bus.changeTo": "Пересадка на автобус {line}",
+    "bus.getOff": "Выходите на {place}",
   },
 };
 
