@@ -115,6 +115,9 @@
 .lx-compare-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 20px 0 8px; }
 .lx-compare-head h3 { margin: 0; font-size: 1rem; }
 .lx-sort { max-width: 260px; }
+/* Hold the hero's space while its numbers load, so the line list below doesn't jump (layout shift). */
+#lx-headline:empty { min-height: 1.6em; }
+.lx-health:empty { min-height: 150px; min-width: min(100%, 420px); }
 .lx-method { margin-top: 14px; }
 
 .chart { margin: 0; }

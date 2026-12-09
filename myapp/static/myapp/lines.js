@@ -263,6 +263,7 @@ function renderAnalytics() {
   const compareHead = el("div", "lx-compare-head");
   compareHead.append(el("h3", null, t("lx.an.compare")));
   const sort = el("select", "field lx-sort");
+  sort.setAttribute("aria-label", t("lx.an.compare")); // the visible heading isn't tied to the control
   [["problem", "lx.an.sortProblems"], ["duration", "lx.an.sortDuration"], ["wait", "lx.an.sortWait"]].forEach(([v, k]) => {
     const o = el("option", null, t(k)); o.value = v; sort.append(o);
   });

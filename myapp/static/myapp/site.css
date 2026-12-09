@@ -1417,7 +1417,10 @@ body[data-page="lines"] #commute { display: none !important; }
 }
 
 /* sub-navigation inside a section (Status: lines / every stop) */
-.subnav { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface-3); justify-self: start; width: max-content; max-width: 100%; }
+/* In a grid, "width: max-content" made the page as wide as the tabs on phones: shrink to fit and scroll instead. */
+.subnav { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface-3); justify-self: start; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav a { flex: none; }
 .subnav a { padding: 8px 16px; min-height: 36px; display: inline-flex; align-items: center; border-radius: 999px; color: var(--muted); font-weight: 650; text-decoration: none; font-size: .92rem; }
 .subnav a:hover { color: var(--ink); }
 .subnav a[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
