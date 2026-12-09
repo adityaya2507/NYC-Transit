@@ -38,3 +38,17 @@ test('city answers and OpenStreetMap places merge without repeating a place', as
   const addr = [{ name: '55 Clark Street', label: 'Brooklyn', lat: 40.69785, lon: -73.99333 }];
   assert.equal(mergePlaces(addr, osm, '55 clark')[0].name, '55 Clark Street');
 });
+
+test('nearby places from OpenStreetMap: named only, nearest first, hours only when listed', async () => {
+  const { simplifyOverpass } = await import('./nearby.js');
+  const here = { lat: 40.6979, lon: -73.9933 };
+  const places = simplifyOverpass({ elements: [
+    { type: 'node', lat: 40.6990, lon: -73.9933, tags: { amenity: 'cafe', name: 'Far' } },
+    { type: 'way', center: { lat: 40.6980, lon: -73.9933 }, tags: { amenity: 'cafe', name: 'Near', opening_hours: 'Mo-Fr 07:00-18:00', 'addr:housenumber': '1', 'addr:street': 'Clark Street' } },
+    { type: 'node', lat: 40.6981, lon: -73.9933, tags: { amenity: 'cafe' } },
+  ] }, 'cafe', here);
+  assert.deepEqual(places.map((p) => p.name), ['Near', 'Far']);
+  assert.equal(places[0].hours, 'Mo-Fr 07:00-18:00');
+  assert.equal(places[0].label, '1 Clark Street');
+  assert.equal(places[1].hours, undefined);
+});

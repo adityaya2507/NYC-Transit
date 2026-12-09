@@ -17,6 +17,70 @@ const SHOWN = 8;
 export const walkText = (place) => `${t("near.walk", { min: Math.max(1, Math.round(place.distance_m / WALK_M_PER_MIN)) })} · ${distanceText(place.distance_m)}`;
 export const kindIcon = (kind) => KIND_ICONS[kind] || "map-pin";
 
+// OpenStreetMap places straight from the browser: the public Overpass servers refuse requests from
+// cloud hosts like ours, but serve browsers. Same small query the server would send, cached here.
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+const RADIUS_M = 700;
+const OVERPASS_TIMEOUT_MS = 12000;
+const FILTERS = {
+  subway: ['node["railway"="subway_entrance"]'],
+  cafe: ['nwr["amenity"="cafe"]'],
+  restaurant: ['nwr["amenity"~"^(restaurant|fast_food)$"]'],
+  grocery: ['nwr["shop"~"^(supermarket|convenience|greengrocer|grocery)$"]'],
+  pharmacy: ['nwr["amenity"="pharmacy"]', 'nwr["shop"="chemist"]'],
+  park: ['nwr["leisure"~"^(park|playground|garden)$"]["name"]'],
+  atm: ['nwr["amenity"~"^(atm|bank)$"]'],
+  restroom: ['nwr["amenity"="toilets"]'],
+};
+const memo = new Map();
+
+function metres(a, b) {
+  const k = Math.PI / 180;
+  return 6371000 * Math.hypot((b.lat - a.lat) * k, (b.lon - a.lon) * k * Math.cos(a.lat * k));
+}
+
+/** Overpass elements -> [{name, label, lat, lon, distance_m, hours?}], named only, nearest first. */
+export function simplifyOverpass(payload, kind, here) {
+  const seen = new Set();
+  const out = [];
+  for (const e of payload?.elements || []) {
+    const lat = e.lat ?? e.center?.lat;
+    const lon = e.lon ?? e.center?.lon;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const tags = e.tags || {};
+    let name = tags.name || (kind !== "subway" ? tags.brand : null);
+    if (kind === "subway") name = name || tags.ref || t("near.kind.subway");
+    if (!name) continue;
+    const key = `${name.toLowerCase()}|${lat.toFixed(4)}|${lon.toFixed(4)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label = [tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" ");
+    out.push({ name, label, lat, lon, kind, distance_m: Math.round(metres(here, { lat, lon })), ...(tags.opening_hours ? { hours: tags.opening_hours } : {}) });
+  }
+  return out.sort((a, b) => a.distance_m - b.distance_m).slice(0, 25);
+}
+
+async function overpassNearby(kind, here) {
+  const spot = { lat: Math.round(here.lat * 1000) / 1000, lon: Math.round(here.lon * 1000) / 1000 };
+  const key = `${kind}|${spot.lat}|${spot.lon}`;
+  if (memo.has(key)) return memo.get(key).map((p) => ({ ...p, distance_m: Math.round(metres(here, p)) })).sort((a, b) => a.distance_m - b.distance_m);
+  const around = `(around:${RADIUS_M},${spot.lat},${spot.lon})`;
+  const query = `[out:json][timeout:10];(${FILTERS[kind].map((f) => `${f}${around};`).join("")});out center 75;`;
+  let last = null;
+  for (const url of OVERPASS) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), OVERPASS_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: query }), signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!res.ok) throw new Error(String(res.status));
+      const places = simplifyOverpass(await res.json(), kind, spot);
+      memo.set(key, places);
+      return places.map((p) => ({ ...p, distance_m: Math.round(metres(here, p)) })).sort((a, b) => a.distance_m - b.distance_m);
+    } catch (error) { last = error; } finally { clearTimeout(timer); }
+  }
+  throw last || new Error("overpass");
+}
+
 const at = (p) => `lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}`;
 
 /** The address at a point ({name, label, lat, lon}) or null. Never throws. */
@@ -59,8 +123,11 @@ export function nearbyPicker({ getCenter, onPick, onResults }) {
     if (!here) { list.replaceChildren(el("p", "meta", t("near.needLocation"))); return; }
     let places;
     try {
-      places = (await getJSON(`/api/nearby/?${at(here)}&kind=${k}`, { timeout: 15000 })).places || [];
+      places = await overpassNearby(k, here);
     } catch (_) {
+      try { places = (await getJSON(`/api/nearby/?${at(here)}&kind=${k}`, { timeout: 15000 })).places || []; } catch (__) { places = null; }
+    }
+    if (places === null) {
       if (mine === seq) list.replaceChildren(el("p", "meta", t("near.failed")));
       return;
     }
