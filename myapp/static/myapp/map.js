@@ -991,9 +991,16 @@ function walkIsFaster() {
   return walk.arrive_at <= best + WALK_FASTER_SLACK_S;
 }
 
+const WALK_MUCH_FASTER_S = 20 * 60; // a transit option arriving this much later than walking isn't worth showing
+
 function renderTripOptions() {
   const box = $("trip-results");
   const walk = tripResult?.walk;
+  if (walk && tripResult?.options?.length && !tripResult.walk_only && tripWhen().mode === "now") {
+    // e.g. 1 AM in Whitestone: the buses have stopped and the "transit" plan is a 2-hour hike via the 7.
+    const kept = tripResult.options.filter((o) => arrivalOf(o, isTimed(o) ? 0 : firstWait(o, o.departures)) <= walk.arrive_at + WALK_MUCH_FASTER_S);
+    if (kept.length !== tripResult.options.length) tripResult = { ...tripResult, options: kept, hidden_slower: tripResult.options.length - kept.length };
+  }
   if (walk && (tripResult.walk_only || !tripResult.options?.length)) {
     // The best way, then up to two other reasonable ways the walking router found.
     box.replaceChildren(walkCard(walk, { faster: false, onOpen: () => openTripDetail(walk) }),

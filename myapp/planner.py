@@ -6,6 +6,7 @@ train leaves, when you get off, how long you wait between trains. Live predictio
 replace the schedule for trains the MTA is tracking; everything else is the schedule,
 and each ride says which one it is.
 """
+import bisect
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -25,6 +26,11 @@ ARRIVE_BY_STEPS = 9  # binary search: 3 h down to ~20 s
 NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min of the closest
 FAR_WALK_SECONDS = 10 * 60  # an end this far from the subway: wait for the bus schedule to load
 BUS_LOAD_WAIT_SECONDS = 25
+MAX_BUS_PATTERNS_PER_END = 140  # bus patterns running near each end (a pattern is one route, one time band)
+BUS_WINDOW_BEFORE_SECONDS = 30 * 60
+BUS_FALLBACK_METRES = 4000
+BUS_FALLBACK_STOPS = 6
+BUS_WINDOW_AFTER_SECONDS = 3 * 3600
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 
@@ -179,7 +185,7 @@ def _walk_minutes_m(metres):
     return max(1.0, round(metres / bus.WALK_M_PER_MIN, 1))
 
 
-def _bus_extras(ctx, location, goal_point, far):
+def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
     """Bus lines that stop near the trip's start or end, ready for the router:
     (routes, start nodes, goal nodes, extra walks {node: [(other, minutes, "bus")]})."""
     if location is None and goal_point is None:
@@ -187,19 +193,43 @@ def _bus_extras(ctx, location, goal_point, far):
     schedule = bus.current(wait_seconds=BUS_LOAD_WAIT_SECONDS if far else 0)
     if schedule is None:
         return None
-    near_start = schedule.near(location, bus.NEAR_END_METRES, bus.NEAR_END_STOPS) if location else []
-    near_goal = schedule.near(goal_point, bus.NEAR_END_METRES, bus.NEAR_END_STOPS) if goal_point else []
-    chosen = []
-    for _, sid in sorted(near_start + near_goal):
-        for pi in schedule.at_stop.get(sid, ()):
-            if pi not in chosen and not bus.is_express(schedule.patterns[pi].route):
-                chosen.append(pi)
-    chosen = chosen[:MAX_BUS_PATTERNS]
+    def near_end(point):
+        # No stop within a short walk (the far end of the Rockaways, say): look further out.
+        if point is None:
+            return []
+        return schedule.near(point, bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or \
+            schedule.near(point, BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
+
+    near_start = near_end(location)
+    near_goal = near_end(goal_point)
+    # A route is split into many patterns by time of day, so keep only patterns with a trip around
+    # the time of travel, and give the start and the end a fair share each (a busy hub at one end
+    # mustn't crowd out the only buses at the other).
+    lo = (at_seconds - BUS_WINDOW_BEFORE_SECONDS) if at_seconds is not None else None
+    hi = (at_seconds + BUS_WINDOW_AFTER_SECONDS) if at_seconds is not None else None
+
+    def running(pi):
+        starts = schedule.starts(pi, ctx.day)
+        if not starts or lo is None:
+            return bool(starts)
+        run = schedule.patterns[pi].offsets[-1]
+        i = bisect.bisect_left(starts, lo - run)
+        return i < len(starts) and starts[i] <= hi
+
+    def pick(near_list):
+        out = []
+        for _, sid in sorted(near_list):
+            for pi in schedule.at_stop.get(sid, ()):
+                if pi not in out and not bus.is_express(schedule.patterns[pi].route) and running(pi):
+                    out.append(pi)
+                    if len(out) >= MAX_BUS_PATTERNS_PER_END:
+                        return out
+        return out
+
+    chosen = list(dict.fromkeys(pick(near_start) + pick(near_goal)))
     routes = []
     for pi in chosen:
         starts = schedule.starts(pi, ctx.day)
-        if not starts:
-            continue
         p = schedule.patterns[pi]
         r = router.Route(p.route, p.dir, [bus.node(x) for x in p.stops], p.offsets, starts, p.headsign, mode="bus")
         r.pattern = p
@@ -333,7 +363,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     # Buses near the start or end (an address far from the subway may only be reachable by bus).
     far = (location is not None and min((w for _, w in starts), default=0) > FAR_WALK_SECONDS) or \
           (goal_point is not None and min(goals.values(), default=0) > FAR_WALK_SECONDS)
-    extras = _bus_extras(ctx, location if start is None else None, goal_point if goal is None else None, far)
+    extras = _bus_extras(ctx, location if start is None else None, goal_point if goal is None else None, far,
+                         at_seconds=timetable.service_day(moment)[1])
     routes_all, serving_all, walks_all = _merge_network(ctx, extras)
     if extras:
         starts = starts + extras[1]

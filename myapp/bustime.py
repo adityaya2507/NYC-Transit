@@ -228,7 +228,11 @@ def vehicle_details(vehicle_id):
                 if name and (not stops or stops[-1]["name"] != name):
                     stops.append({"name": name, "at": int(at.timestamp()) if at else None,
                                   "away": call.get("Extensions", {}).get("Distances", {}).get("PresentableDistance", "")})
-            return {"route": _text(journey.get("PublishedLineName")), "toward": _text(journey.get("DestinationName")),
+            from .buses import _title
+
+            for stop in stops:
+                stop["name"] = _title(stop["name"])
+            return {"route": _text(journey.get("PublishedLineName")), "toward": _title(_text(journey.get("DestinationName"))),
                     "next_stops": stops[:NEXT_STOPS], "progress": _text(journey.get("ProgressStatus"))}
     return None
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 INF = float("inf")
 MAX_ROUNDS = 5  # four changes is plenty for anywhere in the city
 CHANGE_SECONDS = 120  # getting from one train to another in the same station
-STREET_WALK_TOLL_SECONDS = 600  # walking out of the system mid-trip means paying again
+STREET_WALK_TOLL_SECONDS = 1200  # walking out of the system mid-trip means paying again
 
 
 @dataclass

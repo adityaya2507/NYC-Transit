@@ -69,6 +69,14 @@ export function startNavigation(opts) {
   let watchId = null;
   let wakeLock = null;
   let departures = null;
+  const alerted = new Set(); // one spoken alert per stage and kind (approaching, next stop, missed)
+  const MISSED_AFTER_S = 180;
+  function alertOnce(id, text) {
+    if (alerted.has(id)) return;
+    alerted.add(id);
+    say(text);
+    try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
+  }
   let rerouting = false;
   let gpsProblem = "";
   let manualStep = 0; // without GPS you can step through the turns
@@ -487,6 +495,14 @@ export function startNavigation(opts) {
       const scheduled = Number.isFinite(s.leg.depart) ? Math.max(0, Math.round((s.leg.depart - Date.now() / 1000) / 60)) : null;
       const mins = live ?? scheduled;
       head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t("journey.trainNow") : t("journey.trainIn", { min: mins })), line);
+      const isBus = s.leg.mode === "bus";
+      if (mins !== null && mins <= 2) alertOnce(`near:${index}`, t(isBus ? "alert.busNear" : "alert.trainNear", { line: s.leg.route, min: mins }));
+      // The planned departure went by a while ago and nothing live says it's still coming: offer a new plan.
+      const late = Number.isFinite(s.leg.depart) && Date.now() / 1000 - s.leg.depart > MISSED_AFTER_S && live === undefined;
+      if (late) {
+        sub.append(el("span", "nav-warn", t("alert.maybeMissed", { line: s.leg.route })));
+        alertOnce(`missed:${index}`, t("alert.maybeMissed", { line: s.leg.route }));
+      }
       sub.append(el("span", null, `${s.leg.from?.name || ""} · ${tn("trip.stops", Math.max(1, (s.leg.stops?.length || 2) - 1))}`));
       if (s.leg.mode === "bus") {
         if (s.leg.heading) sub.append(el("span", null, t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })));
@@ -500,6 +516,10 @@ export function startNavigation(opts) {
       const { next, left } = rideProgress(s.leg, Date.now() / 1000 - shift);
       head.append(el("p", "nav-dist", tn("journey.stopsLeft", Math.max(1, left))), el("p", "nav-text", t("journey.getOff", { place: s.leg.to?.name || "" })));
       if (next) sub.append(el("span", null, t("nav.nextStopEstimated", { place: next.name })));
+      if (left <= 1) {
+        sub.append(el("span", "nav-warn", t("alert.yourStopNext", { place: s.leg.to?.name || "" })));
+        alertOnce(`off:${index}`, t("alert.yourStopNext", { place: s.leg.to?.name || "" }));
+      } else if (left === 2) alertOnce(`two:${index}`, t("alert.twoStops", { place: s.leg.to?.name || "" }));
       if (fix && Number.isFinite(s.leg.to?.lat) && fix.accuracy < 60 && distanceM(fix, s.leg.to) < NEAR_STATION_M) sub.append(el("span", "nav-warn", t("nav.atStation", { place: s.leg.to.name })));
       const exit = option.legs.slice(s.index + 1).find((l) => l.exit)?.exit;
       if (exit) sub.append(el("span", null, doorText(exit, false)));
