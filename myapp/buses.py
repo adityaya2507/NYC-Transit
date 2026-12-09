@@ -12,8 +12,11 @@ minute or two of the printed schedule, which is about how exactly buses keep to 
 Using it: loaded on the first trip that needs it (not at start-up), then the planner asks for
 just the bus lines that stop near the trip's start or end, so each search stays small.
 """
+import base64
 import csv
 import gzip
+import sys
+from array import array
 import io
 import json
 import logging
@@ -169,15 +172,30 @@ def compile_feeds(feeds):
                 starts[service].append(start)
             patterns.append({"route": route, "dir": direction, "stops": list(seq), "offsets": profile, "headsign": headsign,
                              "trips": {s: sorted(v) for s, v in starts.items()}})
-    used = {sid for p in patterns for sid in p["stops"]}
+    used = sorted({sid for p in patterns for sid in p["stops"]})
+    index = {sid: i for i, sid in enumerate(used)}
     return {
         "built": datetime.now().isoformat(timespec="seconds"),
+        "format": 2,  # numbers packed as base64 int32 arrays: ~8x less memory once loaded
         "sources": sorted(feeds),
         "services": services,
-        "stops": {sid: v for sid, v in stops.items() if sid in used},
+        "stop_ids": used,
+        "stops": {sid: stops[sid] for sid in used},
         "routes": routes,
-        "patterns": patterns,
+        "patterns": [{"route": p["route"], "dir": p["dir"], "headsign": p["headsign"],
+                      "stops": _pack([index[x] for x in p["stops"]]), "offsets": _pack(p["offsets"]),
+                      "trips": {svc: _pack(v) for svc, v in p["trips"].items()}} for p in patterns],
     }
+
+
+def _pack(numbers):
+    return base64.b64encode(array("i", numbers).tobytes()).decode("ascii")
+
+
+def _unpack(text):
+    out = array("i")
+    out.frombytes(base64.b64decode(text))
+    return out
 
 
 def save(table, path=BUNDLED_PATH):
@@ -223,18 +241,62 @@ def _active(services, day):
     return out
 
 
+class Pattern:
+    """One bus stop pattern; numbers in compact arrays (there are ~9,000 of these)."""
+    __slots__ = ("route", "dir", "headsign", "stop_index", "offsets", "trips", "stops")
+
+    def __init__(self, raw, stop_ids):
+        intern = sys.intern
+        self.route, self.dir, self.headsign = intern(raw["route"]), intern(raw["dir"]), intern(raw["headsign"])
+        if isinstance(raw["offsets"], str):  # format 2: packed
+            self.stop_index = _unpack(raw["stops"])
+            self.offsets = _unpack(raw["offsets"])
+            self.trips = {intern(svc): _unpack(v) for svc, v in raw["trips"].items()}
+        else:  # format 1: plain lists of stop ids
+            lookup = {sid: i for i, sid in enumerate(stop_ids)}
+            self.stop_index = array("i", [lookup[x] for x in raw["stops"]])
+            self.offsets = array("i", raw["offsets"])
+            self.trips = {intern(svc): array("i", v) for svc, v in raw["trips"].items()}
+        self.stops = _StopIds(self.stop_index, stop_ids)
+
+    def __getitem__(self, key):  # p["route"], p["stops"]... like the plain dicts used to be
+        return getattr(self, key)
+
+
+class _StopIds:
+    """p.stops as stop ids, without keeping a list of strings per pattern."""
+    __slots__ = ("index", "ids")
+
+    def __init__(self, index, ids):
+        self.index, self.ids = index, ids
+
+    def __len__(self):
+        return len(self.index)
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return [self.ids[x] for x in self.index[i]]
+        return self.ids[self.index[i]]
+
+    def __iter__(self):
+        return (self.ids[x] for x in self.index)
+
+
 class Buses:
     def __init__(self, table):
         self.built = table.get("built")
         self.services = table["services"]
-        self.stops = table["stops"]  # id -> [name, lat, lon]
+        self.stops = {sys.intern(k): tuple(v) for k, v in table["stops"].items()}  # id -> (name, lat, lon)
+        self.stop_ids = [sys.intern(x) for x in (table.get("stop_ids") or sorted({x for p in table["patterns"] for x in p["stops"]}))]
         self.routes = table["routes"]
-        self.patterns = table["patterns"]
-        self.at_stop = defaultdict(list)  # stop -> [pattern index]
+        self.patterns = [Pattern(raw, self.stop_ids) for raw in table["patterns"]]
+        table["patterns"] = None  # let the raw JSON go
+        at_stop = defaultdict(list)  # stop -> [pattern index]
         self.grid = defaultdict(list)
         for i, p in enumerate(self.patterns):
-            for sid in set(p["stops"]):
-                self.at_stop[sid].append(i)
+            for x in set(p.stop_index):
+                at_stop[self.stop_ids[x]].append(i)
+        self.at_stop = {sid: array("i", v) for sid, v in at_stop.items()}
         for sid, (_, lat, lon) in self.stops.items():
             self.grid[(int(lat / GRID), int(lon / GRID))].append(sid)
         starts = [s["start"] for s in self.services.values() if s["start"]]
@@ -290,9 +352,9 @@ class Buses:
         today, yesterday, cache = self._days[key]
         if pattern_index not in cache:
             p = self.patterns[pattern_index]
-            run = p["offsets"][-1]
-            out = [s for sid in today for s in p["trips"].get(sid, ())]
-            out += [s - DAY_SECONDS for sid in yesterday for s in p["trips"].get(sid, ()) if s + run >= DAY_SECONDS]
+            run = p.offsets[-1]
+            out = [s for sid in today for s in p.trips.get(sid, ())]
+            out += [s - DAY_SECONDS for sid in yesterday for s in p.trips.get(sid, ()) if s + run >= DAY_SECONDS]
             out.sort()
             cache[pattern_index] = out
         return cache[pattern_index]

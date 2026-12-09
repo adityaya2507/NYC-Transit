@@ -192,7 +192,7 @@ def _bus_extras(ctx, location, goal_point, far):
     chosen = []
     for _, sid in sorted(near_start + near_goal):
         for pi in schedule.at_stop.get(sid, ()):
-            if pi not in chosen and not bus.is_express(schedule.patterns[pi]["route"]):
+            if pi not in chosen and not bus.is_express(schedule.patterns[pi].route):
                 chosen.append(pi)
     chosen = chosen[:MAX_BUS_PATTERNS]
     routes = []
@@ -201,7 +201,7 @@ def _bus_extras(ctx, location, goal_point, far):
         if not starts:
             continue
         p = schedule.patterns[pi]
-        r = router.Route(p["route"], p["dir"], [bus.node(x) for x in p["stops"]], p["offsets"], starts, p["headsign"], mode="bus")
+        r = router.Route(p.route, p.dir, [bus.node(x) for x in p.stops], p.offsets, starts, p.headsign, mode="bus")
         r.pattern = p
         routes.append(r)
     if not routes:

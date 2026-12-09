@@ -289,3 +289,16 @@ class LirrTripTests(SimpleTestCase):
         for o in options:
             if o["lirr"]:
                 self.assertLessEqual(o["arrive_at"], best_other - planner.LIRR_MIN_SAVING_SECONDS)
+
+
+class BusDataFormatTests(SimpleTestCase):
+    def test_packed_numbers_round_trip_and_stay_small(self):
+        from array import array
+        packed = buses._pack([0, 30, 90, 86400 + 600])
+        self.assertEqual(list(buses._unpack(packed)), [0, 30, 90, 87000])
+        schedule = buses.current(wait_seconds=60)
+        p = schedule.patterns[0]
+        self.assertIsInstance(p.offsets, array)
+        self.assertEqual(len(p.stops), len(p.offsets))
+        self.assertIn(p.stops[0], schedule.stops)
+        self.assertEqual(p["route"], p.route)  # the planner may read patterns either way
