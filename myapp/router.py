@@ -30,6 +30,7 @@ class Route:
     headsign: str = ""
     live: bool = False
     index: dict = field(default_factory=dict)
+    mode: str = "subway"  # or "bus"
 
     def __post_init__(self):
         if not self.index:

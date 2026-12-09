@@ -13,7 +13,9 @@ const M_PER_MI = 1609.344;
 const FEET_UNTIL_M = 0.1 * M_PER_MI; // under a tenth of a mile, say feet
 const FEET_ROUND = 50;
 const WALK_TIMEOUT_MS = 9000;
-const MAP_POINT_URL = "https://www.google.com/maps/search/?api=1&query=";
+const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const MINI_MAX_ZOOM = 18;
+const ROUTE_BLUE = "#1a73e8";
 const KIND_ICONS = { elevator: "accessibility", ramp: "accessibility", escalator: "move-up-right" };
 
 const answers = new Map(); // "lat,lon>lat,lon" -> Promise<walk>
@@ -77,11 +79,24 @@ export function doorText(door, entering = true) {
   return t(entering ? "walk.enterAt" : "walk.exitAt", { place: where });
 }
 
+/** "NE corner, 6th Ave & 50th St" */
+export const exitLabel = (exit) => (exit.streets ? t("exit.corner", { corner: exit.corner, streets: exit.streets }) : t("exit.side", { corner: exit.corner }));
+
+/**
+ * Show a spot (or a walking route) on the app's own map. The planner page listens for this; on
+ * other pages it opens the planner's map at that spot. Never sends anyone to another maps app.
+ */
+export function showOnMap({ lat, lon, label = "", route = null }) {
+  const event = new CustomEvent("nyc:show-on-map", { detail: { lat, lon, label, route }, cancelable: true });
+  if (window.dispatchEvent(event) && Number.isFinite(lat)) {
+    window.location.href = `/plan/?focus=${lat},${lon}&focus_name=${encodeURIComponent(label)}`;
+  }
+}
+
 function doorLine(door, entering) {
-  const line = el("a", "walk-door");
-  line.href = `${MAP_POINT_URL}${door.lat},${door.lon}`;
-  line.target = "_blank";
-  line.rel = "noopener";
+  const line = el("button", "walk-door");
+  line.type = "button";
+  line.addEventListener("click", () => showOnMap({ lat: door.lat, lon: door.lon, label: doorText(door, entering) }));
   line.append(icon(KIND_ICONS[door.kind] || (entering ? "log-in" : "log-out")));
   const text = el("span");
   text.append(el("strong", null, doorText(door, entering)));
@@ -94,7 +109,7 @@ function doorLine(door, entering) {
  * The street part of a walk leg: which entrance/exit, then (once loaded) distance, a
  * collapsible turn-by-turn list and the map credit. onRoute(walk) lets the map draw the line.
  */
-export function walkDetails(leg, { onRoute } = {}) {
+export function walkDetails(leg, { onRoute, legIndex = null, map = false } = {}) {
   const box = el("div", "walk-details");
   if (leg.exit) box.append(doorLine(leg.exit, false));
   if (leg.entrance) box.append(doorLine(leg.entrance, true));
@@ -131,8 +146,61 @@ export function walkDetails(leg, { onRoute } = {}) {
     fix.rel = "noopener";
     credit.append(fix);
     box.append(credit);
+    if (map) box.append(miniMap(walk, leg), walkActions(walk, legIndex));
     onRoute?.(walk);
   }).catch(() => { status.textContent = t("walk.failed"); });
+  return box;
+}
+
+/** "Show on map" and "Start navigation" for one walk. */
+function walkActions(walk, legIndex) {
+  const row = el("div", "walk-actions");
+  const show = el("button", "btn small");
+  show.type = "button";
+  show.append(icon("map"), document.createTextNode(t("walk.showOnMap")));
+  show.addEventListener("click", () => showOnMap({ route: walk.geometry }));
+  row.append(show);
+  if (Number.isInteger(legIndex)) {
+    const go = el("button", "btn small primary");
+    go.type = "button";
+    go.append(icon("navigation"), document.createTextNode(t("nav.start")));
+    go.addEventListener("click", () => window.dispatchEvent(new CustomEvent("nyc:navigate-walk", { detail: { legIndex } })));
+    row.append(go);
+  }
+  return row;
+}
+
+/**
+ * A small map of the walk inside the trip step: the street route in blue, where you start and
+ * end. Built only when it scrolls into view (Leaflet is on the planner page).
+ */
+function miniMap(walk, leg) {
+  const box = el("div", "walk-minimap");
+  box.setAttribute("role", "img");
+  box.setAttribute("aria-label", t("walk.mapLabel", { place: leg.to?.name || "" }));
+  const L = window.L;
+  if (!L || !(walk.geometry?.length > 1)) { box.hidden = true; return box; }
+  const build = () => {
+    if (box.dataset.built) return;
+    box.dataset.built = "1";
+    const mini = L.map(box, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+      boxZoom: false, keyboard: false, tap: false, touchZoom: false });
+    L.tileLayer(TILE_URL, { maxZoom: MINI_MAX_ZOOM, attribution: "© OpenStreetMap" }).addTo(mini);
+    const line = walk.estimated ? { dashArray: "2 10" } : {};
+    L.polyline(walk.geometry, { color: "#0b4bb3", weight: 8, opacity: 0.9, interactive: false }).addTo(mini);
+    L.polyline(walk.geometry, { color: ROUTE_BLUE, weight: 5, interactive: false, ...line }).addTo(mini);
+    const dot = (p, cls) => L.marker(p, { icon: L.divIcon({ className: "", html: `<span class="mini-dot ${cls}"></span>`, iconSize: [14, 14] }), interactive: false, keyboard: false }).addTo(mini);
+    dot(walk.geometry[0], "start");
+    dot(walk.geometry[walk.geometry.length - 1], "end");
+    mini.fitBounds(walk.geometry, { padding: [16, 16], maxZoom: MINI_MAX_ZOOM - 1 });
+    box.addEventListener("click", () => showOnMap({ route: walk.geometry }));
+  };
+  if ("IntersectionObserver" in window) {
+    const seen = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); build(); }
+    });
+    requestAnimationFrame(() => seen.observe(box));
+  } else requestAnimationFrame(build);
   return box;
 }
 

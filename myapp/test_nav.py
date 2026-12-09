@@ -192,3 +192,68 @@ class FarFromTheSubwayTests(SimpleTestCase):
         starts = transit._start_points(None, near_times_square)
         self.assertTrue(starts)
         self.assertTrue(all(minutes <= transit.walk_minutes(transit.START_RADIUS_KM) for _, minutes in starts))
+
+
+from . import buses  # noqa: E402
+
+
+class BusTripTests(SimpleTestCase):
+    """Clark St -> 84-42 250 St, Bellerose: the subway to Jamaica, then the Q43/Q46 bus (not an hour's walk)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(Path(__file__).parent / "testdata" / "timetable_2017.json.gz"))
+        cls.schedule = buses.current(wait_seconds=60)
+
+    def plan(self, hour=17):
+        # The test subway timetable is from 2017; the bus schedule uses the same weekday from its own dates.
+        when = datetime(2017, 7, 12, hour, 0, tzinfo=lines.NEW_YORK)
+        with patch("myapp.timetable.current", return_value=self.table):
+            return planner.plan_timed(start=CLARK_ST, goal_point=BELLEROSE_ADDRESS, goal_name="84-42 250 Street", depart=when, live=False)
+
+    def test_bundled_bus_schedule_loads(self):
+        self.assertIsNotNone(self.schedule)
+        self.assertGreater(len(self.schedule.patterns), 5000)
+        self.assertTrue(any(p["route"] == "Q43" for p in self.schedule.patterns))
+
+    def test_clark_st_to_bellerose_takes_the_subway_then_a_jamaica_bus(self):
+        for hour in (8, 17, 22):
+            option = self.plan(hour)["options"][0]
+            rides = [leg for leg in option["legs"] if leg["kind"] == "ride"]
+            buses_ridden = [leg for leg in rides if leg.get("mode") == "bus"]
+            self.assertTrue(buses_ridden, f"{hour}:00 no bus")
+            last = buses_ridden[-1]
+            self.assertIn(last["route"], {"Q43", "Q46", "Q1", "Q36"}, hour)
+            self.assertEqual(rides[0].get("mode", "subway"), "subway")
+            final = option["legs"][-1]
+            self.assertEqual(final["kind"], "walk")
+            self.assertLess(final["minutes"], 10, hour)  # not an hour-long walk any more
+            self.assertLess(option["minutes"], 130, hour)
+
+    def test_bus_legs_look_like_subway_legs(self):
+        option = self.plan()["options"][0]
+        leg = next(l for l in option["legs"] if l.get("mode") == "bus")
+        for key in ("route", "toward", "from", "to", "stops", "minutes", "shape", "depart", "arrive", "color", "heading"):
+            self.assertIn(key, leg)
+        self.assertGreater(len(leg["stops"]), 3)
+        self.assertTrue(all("time" in s and s["name"] for s in leg["stops"]))
+        self.assertIn(leg["heading"], {"north", "east", "south", "west"})
+        self.assertIsNone(leg["from"]["id"])  # a bus stop, so walking maps treat it as a street place
+        self.assertEqual(option["exits"], [])  # no subway exits when the trip ends by bus
+
+    def test_express_buses_are_left_out(self):
+        for option in self.plan()["options"]:
+            for leg in option["legs"]:
+                if leg.get("mode") == "bus":
+                    self.assertFalse(buses.is_express(leg["route"]), leg["route"])
+
+    def test_a_date_outside_the_bus_schedule_uses_the_same_weekday_inside_it(self):
+        from datetime import date
+        ref, exact = self.schedule.reference_day(date(2017, 7, 12))  # a Wednesday
+        self.assertFalse(exact)
+        self.assertEqual(ref.weekday(), 2)
+
+    def test_without_bus_data_the_trip_still_works(self):
+        with patch("myapp.buses.current", return_value=None):
+            self.assertTrue(self.plan()["options"])

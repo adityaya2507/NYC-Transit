@@ -343,3 +343,23 @@ The app guides you door to door along real streets; the subway is optional.
   OpenStreetMap's tile server, whose policy is fine for light use; heavy traffic would need a tile
   provider or self-hosted tiles. If walking traffic outgrows the public router, the cheapest reliable
   option is a small self-hosted OSRM or Valhalla server for New York (about $10–20 a month).
+
+## Buses (December 2026)
+
+- **Data:** `myapp/data/bus.json.gz` (~1 MB) holds every MTA bus route (399 routes, 13,465 stops) from
+  the free static GTFS feeds (five boroughs + MTA Bus Company). It's built in GitHub Actions: push a
+  branch named `data-bus-*` and `.github/workflows/bus-data.yml` runs `manage.py build_bus_data` and
+  pushes the file to `bus-out-<n>`; copy it to main. The schedule covers about three months
+  (currently 2026-10-08 to 2027-01-02): rebuild it each MTA "pick" (quarterly). After its last date the
+  planner uses the same weekday from inside the schedule.
+- **Compacting:** each bus trip has its own running times, so trips over the same stops are grouped by
+  the hour they start with a typical (median) running time; neighbouring hours within 90 s share a
+  group. Planned times are within a minute or two of the printed schedule.
+- **Planning:** loaded on the first trip that needs it (not at start-up; ~0.2 s on a laptop). For each
+  trip only the bus lines stopping within 650 m of an address start or end are added to the RAPTOR
+  search, with free walking transfers to subway stations within 400 m and other bus stops within
+  200 m. Express buses (BM, BxM, QM, SIM, X: premium fare) are left out. Bus legs have the stop name,
+  which side of the street to wait on (buses stop at the right-hand curb, so "eastbound side"), the
+  stops with scheduled times, and a line on the map in bus blue.
+- **Live bus times** need an MTA Bus Time key (free, but it needs a sign-up). Until there is one, bus
+  legs say "scheduled". `/api/health/` reports `buses` (loaded, patterns, dates covered).

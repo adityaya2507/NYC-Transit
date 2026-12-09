@@ -138,3 +138,20 @@ body.navigating #map { position: fixed; inset: 0; }
 .place-option.here strong { color: #1a73e8; }
 .search-corrected { text-transform: none !important; letter-spacing: 0 !important; font-style: italic; }
 .place-loading { padding: 6px 10px; margin: 0; }
+
+/* ---------- buses ---------- */
+.bullet.bus { border-radius: 6px; width: auto; min-width: 2.6em; padding: 0 .35em; }
+.bullet.bus .bullet-label { font-size: .78em; letter-spacing: -.01em; }
+.bus-stop-line { display: flex; align-items: center; gap: 6px; }
+.bus-stop-line .icon { width: 16px; height: 16px; flex: none; }
+
+/* ---------- walks on our own map ---------- */
+button.walk-door, button.exit-item { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+button.exit-item { background: none; color: inherit; padding: 0; display: flex; gap: 10px; align-items: flex-start; }
+button.exit-item:hover strong, button.exit-item:focus-visible strong { text-decoration: underline; }
+.walk-minimap { height: 170px; border-radius: 10px; overflow: hidden; border: 1px solid var(--rule); cursor: zoom-in; }
+.walk-minimap .leaflet-control-attribution { font-size: 9px; }
+.mini-dot { display: block; width: 14px; height: 14px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
+.mini-dot.start { background: #1a73e8; }
+.mini-dot.end { background: #c62828; }
+.walk-actions { display: flex; flex-wrap: wrap; gap: 8px; }

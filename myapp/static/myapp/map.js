@@ -20,7 +20,7 @@ import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
-import { distanceM } from "./nav-core.js";
+import { distanceM, navStages } from "./nav-core.js";
 import { nearbyPicker, reverseGeocode } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
 import "./i18n-nav.js";
@@ -617,7 +617,8 @@ function drawTrip() {
     }
     if (leg.kind !== "ride" || !leg.shape.length) continue;
     L.polyline(leg.shape, { color: cssVar("--surface"), weight: TRIP_WEIGHT + 4, opacity: 1, interactive: false, lineCap: "round" }).addTo(tripLayer);
-    L.polyline(leg.shape, { color: LINE_COLORS[leg.route] || "#808183", weight: TRIP_WEIGHT, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
+    L.polyline(leg.shape, { color: leg.mode === "bus" ? (leg.color || "#0039A6") : LINE_COLORS[leg.route] || "#808183", weight: TRIP_WEIGHT,
+      ...(leg.mode === "bus" ? { dashArray: "1 0" } : {}), opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
   }
 }
 
@@ -1061,6 +1062,31 @@ function openNavigation(option = tripOption, resumed = null) {
   redraw();
 }
 
+// "Start navigation" on one walk of the open trip: navigation from that walk on.
+window.addEventListener("nyc:navigate-walk", (event) => {
+  if (!tripOption) return;
+  const stage = navStages(tripOption).findIndex((s) => s.index === event.detail.legIndex);
+  openNavigation(tripOption, { stage: Math.max(0, stage) });
+});
+
+// "Show on map" from a trip step, an exit or an entrance: our own map, never another app.
+let focusLayer = null;
+function showSpot({ lat, lon, label, route }) {
+  focusLayer?.remove();
+  focusLayer = L.layerGroup().addTo(map);
+  if (route?.length > 1) {
+    L.polyline(route, { color: "#0b4bb3", weight: 10, opacity: 0.9, interactive: false }).addTo(focusLayer);
+    L.polyline(route, { color: "#1a73e8", weight: 6, interactive: false }).addTo(focusLayer);
+    map.fitBounds(route, { padding: [40, 40], maxZoom: 18 });
+  } else if (Number.isFinite(lat)) {
+    const pin = L.marker([lat, lon], { icon: L.divIcon({ className: "", html: '<div class="trip-end-pin"></div>', iconSize: [18, 18] }), keyboard: false }).addTo(focusLayer);
+    if (label) pin.bindTooltip(label, { permanent: true, direction: "top", offset: [0, -10] });
+    map.setView([lat, lon], 18);
+  }
+  if (isPhone()) setPanel(false);
+}
+window.addEventListener("nyc:show-on-map", (event) => { event.preventDefault(); showSpot(event.detail); });
+
 // ---------- journey mode ----------
 
 function startJourney(option = tripOption, resumed = null) {
@@ -1418,6 +1444,8 @@ async function start() {
   setTripping(Boolean(from || to));
   renderQuickPicks();
   if (params.get("travel") === "walk") setTravel("walk", false);
+  const focus = (params.get("focus") || "").split(",").map(Number);
+  if (focus.length === 2 && focus.every(Number.isFinite)) setTimeout(() => showSpot({ lat: focus[0], lon: focus[1], label: params.get("focus_name") || "" }), 300);
   if (from || to || MODE === "plan") {
     setPanel(true);
     if (from) { tripFrom = from; $("trip-from").value = placeName(from); }

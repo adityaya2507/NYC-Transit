@@ -48,3 +48,9 @@ test('every navigation string exists in every language', () => {
     for (const key of keys) assert.ok(STRINGS[lang][key], `${lang} ${key}`);
   }
 });
+
+test('bus routes are told apart from subway lines', async () => {
+  const { isBus } = await import('./components.js');
+  for (const r of ['Q43', 'B63', 'Bx12', 'M15-SBS', 'S79-SBS', 'QM68', 'X27', 'SIM1C']) assert.ok(isBus(r), r);
+  for (const r of ['A', 'Q', 'M', '7X', 'SI', 'GS', 'FS', 'H', 'S', 'L']) assert.ok(!isBus(r), r);
+});

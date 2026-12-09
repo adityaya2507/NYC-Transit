@@ -137,6 +137,7 @@ def health_api(request):
     response = JsonResponse({
         "ok": ok,
         "timetable": table,
+        "buses": __import__("myapp.buses", fromlist=["status"]).status(),
         "feed_ages": feeds,
         "database": database,
         "version": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,

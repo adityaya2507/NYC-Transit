@@ -134,7 +134,7 @@ export function startNavigation(opts) {
       }
       if (leg.kind === "ride" && leg.shape?.length) {
         L.polyline(leg.shape, { color: "#fff", weight: 10, opacity: 0.9, interactive: false }).addTo(markers);
-        L.polyline(leg.shape, { color: LINE_COLORS[leg.route] || "#808183", weight: 6, opacity: 1, interactive: false }).addTo(markers);
+        L.polyline(leg.shape, { color: leg.mode === "bus" ? (leg.color || "#0039A6") : LINE_COLORS[leg.route] || "#808183", weight: 6, opacity: 1, interactive: false }).addTo(markers);
       }
     }
   }
@@ -272,7 +272,11 @@ export function startNavigation(opts) {
   function stageSpeech() {
     const s = stage();
     switch (s.kind) {
-      case "board": return t("nav.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "", stops: s.leg.stops?.length ? s.leg.stops.length - 1 : "" });
+      case "board": if (s.leg.mode === "bus") {
+        return t("bus.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "" })
+          + (s.leg.heading ? ` ${t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })}` : "");
+      }
+        return t("nav.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "", stops: s.leg.stops?.length ? s.leg.stops.length - 1 : "" });
       case "ride": return t("nav.sayRide", { place: s.leg.to?.name || "" });
       case "change": return s.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: s.leg.to?.name || "" });
       default: return "";
@@ -413,8 +417,11 @@ export function startNavigation(opts) {
       const mins = live ?? scheduled;
       head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t("journey.trainNow") : t("journey.trainIn", { min: mins })), line);
       sub.append(el("span", null, `${s.leg.from?.name || ""} · ${tn("trip.stops", Math.max(1, (s.leg.stops?.length || 2) - 1))}`));
-      sub.append(el("span", "meta", t("nav.undergroundNote")));
-      actions.append(button(t("journey.onTrain"), () => {
+      if (s.leg.mode === "bus") {
+        if (s.leg.heading) sub.append(el("span", null, t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })));
+        sub.append(el("span", "meta", t("bus.scheduleNote")));
+      } else sub.append(el("span", "meta", t("nav.undergroundNote")));
+      actions.append(button(t(s.leg.mode === "bus" ? "bus.onBus" : "journey.onTrain"), () => {
         shift = Number.isFinite(s.leg.depart) ? Math.max(0, Date.now() / 1000 - s.leg.depart) : 0;
         go(index + 1);
       }, "primary"), button(t("journey.missed"), replanHere));

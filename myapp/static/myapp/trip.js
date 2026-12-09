@@ -9,14 +9,12 @@ import { severity } from "./geo.js";
 import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
-import { isStreetWalk, walkDetails } from "./walk.js";
+import { exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
 const ARRIVALS_SHOWN = 4; // per direction on a station page
 const MS_PER_MIN = 60 * 1000;
-const WALK_DIRECTIONS_URL = "https://www.google.com/maps/dir/?api=1&travelmode=walking";
-const MAP_POINT_URL = "https://www.google.com/maps/search/?api=1&query=";
 const EXITS_SHOWN = 6; // the rest sit behind "Show all exits"
 const EXIT_ICONS = { elevator: "accessibility", escalator: "move-up-right", ramp: "accessibility" };
 
@@ -299,9 +297,11 @@ function stopsTimeline(leg, nextRide, statuses) {
   const middle = leg.stops.slice(1, -1);
   const row = (stop, cls) => {
     const li = el("li", cls);
-    const link = el("a", null, stop.name);
-    link.href = `/station/${encodeURIComponent(stop.id)}/`;
-    li.append(link);
+    if (stop.id) {
+      const link = el("a", null, stop.name);
+      link.href = `/station/${encodeURIComponent(stop.id)}/`;
+      li.append(link);
+    } else li.append(el("span", null, stop.name)); // a bus stop
     if (Number.isFinite(stop.time)) li.append(el("span", "meta", clockText(fromEpoch(stop.time))));
     else if (stop.min) li.append(el("span", "meta", t("trip.min", { min: Math.round(stop.min) })));
     return li;
@@ -330,7 +330,7 @@ function stopsTimeline(leg, nextRide, statuses) {
   return list;
 }
 
-const boardTitle = (leg, statuses) => withLines("trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title");
+const boardTitle = (leg, statuses) => withLines(leg.mode === "bus" ? "bus.board" : "trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title");
 
 /** The full step-by-step view for one option. `departures` = {legIndex: [minutes]}. */
 export function optionSteps(option, { statuses, alerts, departures = {}, fare, when = { mode: "now" } }) {
@@ -348,9 +348,10 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const next = option.legs.slice(i + 1).find((l) => l.kind === "ride");
       mark.append(icon("arrow-down-up"));
       if (next) body.append(withLines("trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
-      const how = leg.how === "same_platform"
-        ? t("trip.howSame")
-        : t("trip.howOther", { place: next?.toward?.[0] || "" });
+      const how = leg.how === "bus_stop" ? t("bus.waitHere", { place: leg.at?.name || "" })
+        : leg.how === "same_platform"
+          ? t("trip.howSame")
+          : t("trip.howOther", { place: next?.toward?.[0] || "" });
       body.append(el("p", "trip-how", how), el("p", "meta", isTimed(option)
         ? t("trip.waitMin", { min: Math.round(leg.minutes) }) : t("trip.aboutMin", { min: duration(leg.minutes) })));
       elapsed += leg.minutes;
@@ -364,24 +365,24 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
         inside ? t("trip.howInside", { min: minutes })
           : outside ? t(leg.transfer ? "trip.howOutside" : "trip.howOutsideEnd", { min: minutes })
           : t("map.walk", { min: minutes })));
-      if (isStreetWalk(leg)) body.append(walkDetails(leg));
-      if (Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
-        // Also offer a maps app, for live navigation on the phone.
-        const link = el("a", "btn small");
-        link.href = `${WALK_DIRECTIONS_URL}&origin=${leg.from.lat},${leg.from.lon}&destination=${leg.to.lat},${leg.to.lon}`;
-        link.target = "_blank";
-        link.rel = "noopener";
-        link.append(icon("footprints"), document.createTextNode(t("trip.walkDirections")));
-        body.append(link);
-      }
+      // The walk on the app's own map: entrance/exit, a small map of the route, turn-by-turn and
+      // "Start navigation" from this step (walks between two stations stay text only).
+      if (isStreetWalk(leg)) body.append(walkDetails(leg, { legIndex: i, map: true }));
       elapsed += leg.minutes;
     } else {
       const next = option.legs.slice(i + 1).find((l) => l.kind === "ride");
       mark.append(bullet(leg.route));
       body.append(boardTitle(leg, statuses));
       body.append(el("p", "meta", t("trip.toward", { place: leg.toward.join(` ${t("trip.or")} `) })));
+      if (leg.mode === "bus") {
+        const stop = el("p", "trip-how bus-stop-line");
+        stop.append(icon("map-pin"), document.createTextNode(leg.heading
+          ? t("bus.stopSide", { place: leg.from.name, side: t(`bus.side.${leg.heading}`) })
+          : t("bus.stop", { place: leg.from.name })));
+        body.append(stop);
+      }
       const subwayRidesBefore = option.legs.slice(0, i).some((l) => l.kind === "ride" && !isLirr(l.route));
-      body.append(el("p", "meta", isLirr(leg.route) ? t("trip.lirrTicket")
+      body.append(el("p", "meta", leg.mode === "bus" && !subwayRidesBefore ? t("bus.fare", { fare: fareText(fare) }) : isLirr(leg.route) ? t("trip.lirrTicket")
         : subwayRidesBefore ? t("trip.freeTransfer") : t("trip.fare", { fare: fareText(fare) })));
       const box = advisoryBox(rideRoutes(leg), alerts);
       if (box) body.append(box);
@@ -390,7 +391,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const leaving = when.mode === "now" && !isTimed(option) ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
       if (isTimed(option) && Number.isFinite(leg.depart)) {
         const at = el("p", `trip-live ${leg.live ? "live" : "scheduled"}`);
-        at.append(icon("clock"), document.createTextNode(t(leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
+        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? "bus.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
         body.append(at);
       }
       if (leaving) {
@@ -436,10 +437,11 @@ export function exitList(exits, place, open = true) {
   exits.forEach((exit, i) => {
     const li = el("li", exit.kind === "elevator" ? "elevator" : "");
     li.hidden = i >= EXITS_SHOWN;
-    const link = el("a", "exit-item");
-    link.href = `${MAP_POINT_URL}${exit.lat},${exit.lon}`;
-    link.target = "_blank";
-    link.rel = "noopener";
+    const link = el("button", "exit-item");
+    link.type = "button";
+    // Looks like the link it replaced on every page (the station page doesn't load nav.css).
+    Object.assign(link.style, { width: "100%", border: "0", background: "none", font: "inherit", textAlign: "left", cursor: "pointer" });
+    link.addEventListener("click", () => showOnMap({ lat: exit.lat, lon: exit.lon, label: exitLabel(exit) }));
     link.append(icon(EXIT_ICONS[exit.kind] || "log-out"));
     const text = el("span");
     text.append(el("strong", null, exit.streets ? t("exit.corner", { corner: exit.corner, streets: exit.streets }) : t("exit.side", { corner: exit.corner })));
@@ -463,7 +465,7 @@ export function exitList(exits, place, open = true) {
 export async function loadDepartures(option) {
   const result = {};
   await Promise.all(option.legs.map(async (leg, i) => {
-    if (leg.kind !== "ride") return;
+    if (leg.kind !== "ride" || !leg.from?.id) return; // bus stops: live bus times need an MTA Bus Time key
     try { result[i] = departuresFor(leg, await getArrivals(leg.from.id)); } catch (_) { /* no live data */ }
   }));
   return result;

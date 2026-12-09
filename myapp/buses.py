@@ -188,6 +188,16 @@ def save(table, path=BUNDLED_PATH):
 
 # ---------- using it ----------
 
+import re  # noqa: E402
+
+EXPRESS = re.compile(r"^(BM|BxM|BXM|QM|SIM|X)\d", re.I)  # premium-fare express buses
+
+
+def is_express(route):
+    """Express buses cost a premium fare (no free transfer from the subway), so trips skip them."""
+    return bool(EXPRESS.match(route or ""))
+
+
 def node(stop_id):
     return f"{NODE_PREFIX}{stop_id}"
 

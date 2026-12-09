@@ -37,6 +37,9 @@ export const LIRR_LINES = {
   "LIRR-12": ["City Terminal Zone", "#4D5357", "CTZ"],
 };
 export const isLirr = (route) => Object.hasOwn(LIRR_LINES, route);
+/** MTA bus routes: B63, Bx12, M15-SBS, Q43, S79-SBS, QM68... (subway lines never mix letters and digits like this). */
+export const isBus = (route) => /^(B|Bx|BX|M|Q|S|X|BM|BxM|QM|SIM)\d/.test(String(route || ""));
+export const BUS_COLOR = "#0039A6";
 for (const [route, [, color]] of Object.entries(LIRR_LINES)) LINE_COLORS[route] = color;
 export const DARK_TEXT_LINES = ["N", "Q", "R", "W", "LIRR-1", "LIRR-2", "LIRR-3", "LIRR-5", "LIRR-6", "LIRR-8"]; // light bullets need black letters
 export const DISPLAY_NAMES = { GS: "S", FS: "S", H: "S", SI: "SIR" }; // the feed's ids vs what riders call them
@@ -66,6 +69,7 @@ export function bullet(route, size = "") {
   if (DARK_TEXT_LINES.includes(base)) node.classList.add("dark-text");
   if (shortName(base).length > 1) node.classList.add("wide");
   if (isLirr(base)) node.classList.add("lirr");
+  if (isBus(base)) { node.classList.add("bus"); node.style.setProperty("--line", /SBS$/.test(base) ? "#00A1DE" : BUS_COLOR); }
   node.append(el("span", "bullet-label", shortName(base)));
   node.setAttribute("role", "img");
   node.setAttribute("aria-label", express ? t("line.express", { route: base }) : longName(route));

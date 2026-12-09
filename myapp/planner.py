@@ -10,6 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+from . import buses as bus
 from . import router, timetable
 from . import transit as tr
 
@@ -21,6 +22,9 @@ MAX_SLACK_SHARE = 0.5
 ARRIVE_BY_WINDOW_SECONDS = 3 * 3600
 ARRIVE_BY_STEPS = 9  # binary search: 3 h down to ~20 s
 NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min of the closest
+FAR_WALK_SECONDS = 10 * 60  # an end this far from the subway: wait for the bus schedule to load
+BUS_LOAD_WAIT_SECONDS = 25
+MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
 
 
 def _live_trips(day, now):
@@ -129,6 +133,123 @@ def _context(table, moment, live):
     return ctx
 
 
+# ---------- buses ----------
+
+_station_grid = {}
+
+
+def _stations_near(point, metres):
+    """[(station id, metres)] for subway stations (not LIRR) within `metres` of point."""
+    if not _station_grid:
+        lirr = tr.lirr_stations()
+        for s in tr.catalog()["stations"]:
+            if "lat" in s and s["id"] not in lirr:
+                _station_grid.setdefault((int(s["lat"] / bus.GRID), int(s["lon"] / bus.GRID)), []).append(s)
+    ci, cj = int(point[0] / bus.GRID), int(point[1] / bus.GRID)
+    out = []
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            for s in _station_grid.get((ci + di, cj + dj), ()):
+                d = bus._metres(point, (s["lat"], s["lon"]))
+                if d <= metres:
+                    out.append((s["id"], d))
+    return out
+
+
+def _walk_minutes_m(metres):
+    return max(1.0, round(metres / bus.WALK_M_PER_MIN, 1))
+
+
+def _bus_extras(ctx, location, goal_point, far):
+    """Bus lines that stop near the trip's start or end, ready for the router:
+    (routes, start nodes, goal nodes, extra walks {node: [(other, minutes, "bus")]})."""
+    if location is None and goal_point is None:
+        return None
+    schedule = bus.current(wait_seconds=BUS_LOAD_WAIT_SECONDS if far else 0)
+    if schedule is None:
+        return None
+    near_start = schedule.near(location, bus.NEAR_END_METRES, bus.NEAR_END_STOPS) if location else []
+    near_goal = schedule.near(goal_point, bus.NEAR_END_METRES, bus.NEAR_END_STOPS) if goal_point else []
+    chosen = []
+    for _, sid in sorted(near_start + near_goal):
+        for pi in schedule.at_stop.get(sid, ()):
+            if pi not in chosen and not bus.is_express(schedule.patterns[pi]["route"]):
+                chosen.append(pi)
+    chosen = chosen[:MAX_BUS_PATTERNS]
+    routes = []
+    for pi in chosen:
+        starts = schedule.starts(pi, ctx.day)
+        if not starts:
+            continue
+        p = schedule.patterns[pi]
+        r = router.Route(p["route"], p["dir"], [bus.node(x) for x in p["stops"]], p["offsets"], starts, p["headsign"], mode="bus")
+        r.pattern = p
+        routes.append(r)
+    if not routes:
+        return None
+    walks = {}
+    used = {x for r in routes for x in r.stops}
+    for n in used:
+        name, lat, lon = schedule.stops[n[len(bus.NODE_PREFIX):]]
+        for station, d in _stations_near((lat, lon), bus.TO_SUBWAY_METRES):
+            m = _walk_minutes_m(d)
+            walks.setdefault(n, []).append((station, m, "bus"))
+            walks.setdefault(station, []).append((n, m, "bus"))
+        for d, other in schedule.near((lat, lon), bus.BUS_TO_BUS_METRES):
+            o = bus.node(other)
+            if o != n and o in used:
+                walks.setdefault(n, []).append((o, _walk_minutes_m(d), "bus"))
+    starts = [(bus.node(sid), _walk_minutes_m(d) * 60) for d, sid in near_start]
+    goals = {bus.node(sid): _walk_minutes_m(d) * 60 for d, sid in near_goal}
+    return routes, starts, goals, walks
+
+
+def _merge_network(ctx, extras):
+    """The day's subway network plus this trip's buses (the shared parts are never changed)."""
+    if not extras:
+        return ctx.routes, ctx.serving, ctx.walks
+    routes = ctx.routes + extras[0]
+    serving = dict(ctx.serving)
+    base = len(ctx.routes)
+    for ri, r in enumerate(extras[0], start=base):
+        for i, sid in enumerate(r.stops):
+            serving[sid] = serving.get(sid, []) + [(ri, i)]
+    walks = dict(ctx.walks)
+    for sid, extra in extras[3].items():
+        walks[sid] = list(walks.get(sid, ())) + extra
+    return routes, serving, walks
+
+
+def _place(n):
+    if bus.is_node(n):
+        schedule = bus.current()
+        return schedule.place(n[len(bus.NODE_PREFIX):]) if schedule else {"id": None, "name": ""}
+    return tr._place(n)
+
+
+def _name(n):
+    return _place(n)["name"] if bus.is_node(n) else tr.station_name(n)
+
+
+def _bus_ride_leg(r, i, k):
+    """A bus ride in the same shape as a subway ride leg."""
+    schedule = bus.current()
+    stops = []
+    for x in range(i, k + 1):
+        place = _place(r.stops[x])
+        stops.append({"id": None, "name": place["name"], "lat": place["lat"], "lon": place["lon"],
+                      "min": round((r.offsets[x] - r.offsets[i]) / 60, 1)})
+    info = (schedule.routes.get(r.route) if schedule else None) or {}
+    heading = schedule.side(r.pattern, i) if schedule and hasattr(r, "pattern") else ""
+    return {
+        "kind": "ride", "mode": "bus", "route": r.route, "also": [], "direction": r.direction,
+        "toward": [r.headsign], "from": _place(r.stops[i]), "to": _place(r.stops[k]),
+        "stops": stops, "minutes": round((r.offsets[k] - r.offsets[i]) / 60, 1),
+        "shape": [[s["lat"], s["lon"]] for s in stops], "color": info.get("color") or bus.BUS_BLUE,
+        "route_name": info.get("name", ""), "heading": heading,
+    }
+
+
 def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=False, goal_point=None,
                start_name=None, goal_name=None, exclude=(), problems=None, depart=None, arrive_by=None,
                table=None, live=True):
@@ -177,9 +298,22 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     if not table.covers(timetable.service_day(moment)[0]):
         return None  # the timetable doesn't reach this date: fall back to typical times
     ctx = _context(table, moment, live)
+    # Buses near the start or end (an address far from the subway may only be reachable by bus).
+    far = (location is not None and min((w for _, w in starts), default=0) > FAR_WALK_SECONDS) or \
+          (goal_point is not None and min(goals.values(), default=0) > FAR_WALK_SECONDS)
+    extras = _bus_extras(ctx, location if start is None else None, goal_point if goal is None else None, far)
+    routes_all, serving_all, walks_all = _merge_network(ctx, extras)
+    if extras:
+        starts = starts + extras[1]
+        goals = {**goals, **{n: w for n, w in extras[2].items() if n not in goals}}
+        if boardable is not None:
+            old_boardable = boardable
+            boardable = lambda sid: bus.is_node(sid) or old_boardable(sid)  # every MTA bus kneels and has a ramp
 
     def run(at_seconds, options, starts_=starts):
-        return router.raptor(ctx.routes, ctx.serving, ctx.walks, starts_, goals, at_seconds, options)
+        if options.boardable is not None and options.boardable is not boardable:
+            options.boardable = boardable
+        return router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
 
     base_options = router.Options(allowed=allowed(), boardable=boardable)
     if arrive_by is not None:
@@ -290,8 +424,11 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         option["arrive_at"] = ctx.epoch(j["arrive"])
         option["minutes"] = round((j["arrive"] - _leave(j)) / 60)
         option["live"] = any(leg.get("live") for leg in rides)
-        last_station = next((leg["to"]["id"] for leg in reversed(legs) if leg["to"].get("id")), None)
-        option["exits"] = tr.exits_for(last_station or "", step_free)
+        last_ride = rides[-1] if rides else None
+        last_station = None if last_ride and last_ride.get("mode") == "bus" else next(
+            (leg["to"]["id"] for leg in reversed(legs) if leg.get("to", {}).get("id")), None)
+        option["exits"] = tr.exits_for(last_station, step_free) if last_station else []
+        option["bus"] = any(leg.get("mode") == "bus" for leg in rides)
         options.append(option)
     if not options:
         return []
@@ -338,8 +475,10 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
     pending_walks = []
     start = parts[0]
     if start[0] == "start" and start[2] and start_label.get("id") is None:
-        legs.append({"kind": "walk", "from": start_label, "to": tr._place(start[1]), "minutes": round(start[2] / 60, 1),
-                     "entrance": tr.door(start[1], start_label, step_free=step_free)})
+        walk = {"kind": "walk", "from": start_label, "to": _place(start[1]), "minutes": round(start[2] / 60, 1)}
+        if not bus.is_node(start[1]):
+            walk["entrance"] = tr.door(start[1], start_label, step_free=step_free)
+        legs.append(walk)
     for p in parts[1:]:
         if p[0] == "walk":
             pending_walks.append(p)
@@ -347,9 +486,12 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         _, r, trip, i, k = p
         depart, arrive = r.starts[trip] + r.offsets[i], r.starts[trip] + r.offsets[k]
         board = r.stops[i]
-        visited = [(sid, (r.offsets[x] - r.offsets[i]) / 60) for x, sid in enumerate(r.stops[i:k + 1], start=i)]
-        leg = tr._ride_leg(r.route, r.direction, visited)
-        sign = r.headsign or tr.station_name(r.stops[-1])
+        if r.mode == "bus":
+            leg = _bus_ride_leg(r, i, k)
+        else:
+            visited = [(sid, (r.offsets[x] - r.offsets[i]) / 60) for x, sid in enumerate(r.stops[i:k + 1], start=i)]
+            leg = tr._ride_leg(r.route, r.direction, visited)
+        sign = r.headsign or _name(r.stops[-1])
         leg.update({
             "toward": [sign], "depart": ctx.epoch(depart), "arrive": ctx.epoch(arrive), "live": r.live,
             "minutes": round((arrive - depart) / 60, 1),
@@ -361,9 +503,22 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
             walked = False
             for w in pending_walks:
                 a, b = w[1], w[2]
+                minutes = round((w[4] - w[3]) / 60, 1)
+                if bus.is_node(a) or bus.is_node(b):
+                    # between the subway and a bus stop: a street walk, with the station exit/entrance
+                    walk = {"kind": "walk", "from": _place(a), "to": _place(b), "minutes": minutes, "to_bus": bus.is_node(b)}
+                    if not bus.is_node(a):
+                        walk["exit"] = tr.door(a, walk["to"], entering=False, step_free=step_free)
+                    if not bus.is_node(b):
+                        walk["entrance"] = tr.door(b, walk["from"], step_free=step_free)
+                    if bus.is_node(a) and bus.is_node(b):
+                        walk["between_stops"] = True
+                    legs.append(walk)
+                    ready = w[4]
+                    walked = True
+                    continue
                 if tr.same_complex(a, b) and tr.station_name(a) == tr.station_name(b):
                     continue  # one station under two ids: part of the change of trains
-                minutes = round((w[4] - w[3]) / 60, 1)
                 legs.append({"kind": "walk", "from": {"id": a, "name": tr.station_name(a)}, "to": {"id": b, "name": tr.station_name(b)},
                              "minutes": minutes, "transfer": True, "how": tr.WALK_INSIDE if w[5] else tr.WALK_OUTSIDE})
                 ready = w[4]
@@ -373,18 +528,24 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
                 legs.append(leg)
                 prev_ride = (leg, arrive)
                 continue
-            how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM
-            legs.append({"kind": "transfer", "at": {"id": board, "name": tr.station_name(board)},
+            if r.mode == "bus" or prev_ride[0].get("mode") == "bus":
+                how = "bus_stop"
+            else:
+                how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM
+            at = _place(board) if bus.is_node(board) else {"id": board, "name": tr.station_name(board)}
+            legs.append({"kind": "transfer", "at": at,
                          "minutes": round(max(0, depart - ready) / 60, 1), "how": how})
         pending_walks = []
         legs.append(leg)
         prev_ride = (leg, arrive)
     if end_label is not None and j["final_walk"]:
-        legs.append({"kind": "walk", "from": tr._place(j["goal"]), "to": end_label, "minutes": round(j["final_walk"] / 60, 1), "final": True,
-                     "exit": tr.door(j["goal"], end_label, entering=False, step_free=step_free)})
-    elif prev_ride and j["goal"] != prev_ride[0]["to"]["id"] and pending_walks:
+        walk = {"kind": "walk", "from": _place(j["goal"]), "to": end_label, "minutes": round(j["final_walk"] / 60, 1), "final": True}
+        if not bus.is_node(j["goal"]):
+            walk["exit"] = tr.door(j["goal"], end_label, entering=False, step_free=step_free)
+        legs.append(walk)
+    elif prev_ride and j["goal"] != prev_ride[0]["to"].get("id") and pending_walks:
         w = pending_walks[-1]
-        if tr.station_name(w[1]) != tr.station_name(w[2]):
-            legs.append({"kind": "walk", "from": {"id": w[1], "name": tr.station_name(w[1])}, "to": tr._place(w[2]),
-                         "minutes": round((w[4] - w[3]) / 60, 1)})
+        if _name(w[1]) != _name(w[2]):
+            legs.append({"kind": "walk", "from": _place(w[1]) if bus.is_node(w[1]) else {"id": w[1], "name": tr.station_name(w[1])},
+                         "to": _place(w[2]), "minutes": round((w[4] - w[3]) / 60, 1)})
     return legs
