@@ -167,3 +167,28 @@ class SamePlaceNamesTests(SimpleTestCase):
     def test_fort_rather_than_ft(self):
         payload = self.features(("FT TRYON PARK", 40.8621, -73.9323), ("FORT TRYON PARK", 40.8621, -73.9323))
         self.assertEqual([p["name"] for p in geocode.simplify_geosearch(payload, "Fort Tryon")], ["Fort Tryon Park"])
+
+
+from datetime import datetime  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from . import lines, planner, timetable  # noqa: E402
+
+BELLEROSE_ADDRESS = (40.734, -73.717)  # 84-42 250 St: over 2 km from any subway station
+CLARK_ST = "334"
+
+
+class FarFromTheSubwayTests(SimpleTestCase):
+    def test_an_address_far_from_any_station_still_gets_a_route(self):
+        table = timetable.Timetable(timetable._read(Path(__file__).parent / "testdata" / "timetable_2017.json.gz"))
+        with patch("myapp.timetable.current", return_value=table):
+            when = datetime(2017, 7, 12, 22, 0, tzinfo=lines.NEW_YORK)
+            answer = planner.plan_timed(start=CLARK_ST, goal_point=BELLEROSE_ADDRESS, goal_name="84-42 250 Street", depart=when)
+        self.assertTrue(answer["options"])
+        self.assertEqual(answer["options"][0]["legs"][-1]["kind"], "walk")
+
+    def test_nearby_stations_are_still_preferred(self):
+        near_times_square = (40.7570, -73.9870)
+        starts = transit._start_points(None, near_times_square)
+        self.assertTrue(starts)
+        self.assertTrue(all(minutes <= transit.walk_minutes(transit.START_RADIUS_KM) for _, minutes in starts))

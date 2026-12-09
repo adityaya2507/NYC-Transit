@@ -44,6 +44,8 @@ STREET_WALK_KM = 0.6  # any two stations this close: you can walk between them o
 OUT_OF_SYSTEM_PENALTY_MIN = 10.0  # walking out to another station mid-trip means paying again
 START_RADIUS_KM = 2.0  # from a place, walk at most this far to a station (about 30 min)
 START_CHOICES = 8
+FAR_RADIUS_KM = 8.0  # with nothing within START_RADIUS_KM, still walk to a station up to this far
+FAR_CHOICES = 3
 PREFER_PENALTY_MIN = 8.0  # "prefer the 3": every other line counts as this much slower
 ALT_PENALTY_MIN = 10.0  # to find a different option, lines already offered count as slower
 MAX_OPTION_RATIO = 1.6  # don't offer an option much slower than the best one
@@ -661,8 +663,9 @@ def step_free_ends(ids, blocked=()):
     return good or ids
 
 
-def _start_points(station_id=None, point=None, step_free=False):
-    """[(station, walk minutes)] to begin from: the station (and same-named ones), or stations near a point."""
+def _start_points(station_id=None, point=None, step_free=False, skip=()):
+    """[(station, walk minutes)] to begin from: the station (and same-named ones), or stations near a point
+    (leaving out the station ids in `skip`, e.g. LIRR stations when planning by subway)."""
     if station_id is not None:
         siblings = _siblings(station_id)
         return [(sid, 0.0) for sid in (step_free_ends(siblings) if step_free else siblings)]
@@ -670,10 +673,15 @@ def _start_points(station_id=None, point=None, step_free=False):
     # station's far entrance can be much closer than its centre (and vice versa).
     shortlist = sorted(
         (distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in _stations().values()
-        if "lat" in s and (not step_free or is_step_free(s["id"]))
+        if "lat" in s and s["id"] not in skip and (not step_free or is_step_free(s["id"]))
     )[:START_CHOICES * 2]
     measured = sorted((nearest_entrance(sid, point, step_free)[1], sid) for _, sid in shortlist)[:START_CHOICES]
-    return [(sid, walk_minutes(km)) for km, sid in measured if km <= START_RADIUS_KM]
+    near = [(sid, walk_minutes(km)) for km, sid in measured if km <= START_RADIUS_KM]
+    if near:
+        return near
+    # Places far from the subway (eastern Queens, much of Staten Island): no station within an
+    # easy walk. Plan with the closest few anyway, so the answer is a long walk, not "no route".
+    return [(sid, walk_minutes(km)) for km, sid in measured[:FAR_CHOICES] if km <= FAR_RADIUS_KM]
 
 
 def door(station_id, place, entering=True, step_free=False):
