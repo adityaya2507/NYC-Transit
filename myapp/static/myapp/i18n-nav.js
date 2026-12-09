@@ -234,6 +234,7 @@ export const NAV_STRINGS = {
     "places.college": "College",
     "home.setCollege": "Set College",
     "map.resizePanel": "Resize the planner",
+    "trains.zoomToSee": "zoom in to see them",
   },
   es: {
     "walk.enterAt": "Entra por {place}",
@@ -464,6 +465,7 @@ export const NAV_STRINGS = {
     "places.college": "Universidad",
     "home.setCollege": "Fijar universidad",
     "map.resizePanel": "Cambiar el ancho del planificador",
+    "trains.zoomToSee": "acerque el mapa para verlos",
   },
   zh: {
     "walk.enterAt": "从{place}进站",
@@ -694,6 +696,7 @@ export const NAV_STRINGS = {
     "places.college": "学校",
     "home.setCollege": "设置学校",
     "map.resizePanel": "调整规划面板宽度",
+    "trains.zoomToSee": "放大即可查看",
   },
   bn: {
     "walk.enterAt": "{place} দিয়ে ঢুকুন",
@@ -924,6 +927,7 @@ export const NAV_STRINGS = {
     "places.college": "কলেজ",
     "home.setCollege": "কলেজ সেট করুন",
     "map.resizePanel": "পরিকল্পনা প্যানেলের প্রস্থ বদলান",
+    "trains.zoomToSee": "দেখতে জুম করুন",
   },
   ht: {
     "walk.enterAt": "Antre pa {place}",
@@ -1154,6 +1158,7 @@ export const NAV_STRINGS = {
     "places.college": "Inivèsite",
     "home.setCollege": "Mete inivèsite",
     "map.resizePanel": "Chanje lajè planifikatè a",
+    "trains.zoomToSee": "rapwoche pou wè yo",
   },
   ru: {
     "walk.enterAt": "Вход: {place}",
@@ -1384,6 +1389,7 @@ export const NAV_STRINGS = {
     "places.college": "Учёба",
     "home.setCollege": "Указать учёбу",
     "map.resizePanel": "Изменить ширину панели",
+    "trains.zoomToSee": "приблизьте, чтобы увидеть",
   },
 };
 

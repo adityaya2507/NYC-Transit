@@ -16,6 +16,7 @@ const MOVE_REFETCH_MS = 400;
 const MIN_ZOOM_LETTERS = 13; // below this, trains are plain dots
 const NEXT_STOPS_SHOWN = 5;
 const SMALL_DOT_ZOOM = 12; // zoomed further out than this, trains are tiny dots
+const HIDE_BELOW_ZOOM = 11; // city-wide view: no train dots at all (the lines and their status say enough)
 const SECONDS_PER_MIN = 60;
 
 /** [lat, lon] a share `f` (0..1) of the way along `path`, measured by distance. */
@@ -67,7 +68,7 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
     const dark = DARK_TEXT_LINES.includes(train.route);
     const letter = zoomedIn() ? shortName(train.route) : "";
     const cls = `train-marker${train.stale ? " stale" : ""}${train.status === "at_station" ? " stopped" : ""}${letter ? "" : " dot"}${train.express ? " express" : ""}`;
-    const size = letter ? 20 : map.getZoom() >= SMALL_DOT_ZOOM ? 9 : 6;
+    const size = letter ? 20 : map.getZoom() >= SMALL_DOT_ZOOM ? 9 : 5;
     // An arrow shows which way the train is heading (turned to follow the track on every tick).
     const arrow = letter && train.status !== "at_station" ? '<i class="train-dir" aria-hidden="true"></i>' : "";
     return L.divIcon({
@@ -214,7 +215,10 @@ export function createTrainLayer(map, { visibleRoutes = () => true, onStation = 
 
   // Positions are recomputed in screen space after a zoom; don't animate that jump.
   map.on("zoomstart", () => map.getContainer().classList.add("trains-still"));
+  const farOut = () => map.getContainer().classList.toggle("trains-far", map.getZoom() < HIDE_BELOW_ZOOM);
+  farOut();
   map.on("zoomend", () => {
+    farOut();
     markers.forEach((m) => { m.trainKey = ""; });
     place();
     setTimeout(() => map.getContainer().classList.remove("trains-still"), 50);

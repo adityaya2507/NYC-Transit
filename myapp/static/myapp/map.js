@@ -1547,7 +1547,9 @@ async function start() {
     visibleRoutes: (route) => (tripOption ? tripOption.legs.some((l) => l.kind === "ride" && l.route === route) : lineVisible(route)),
     onStation: (id) => { const s = byId.get(id); if (s) { map.closePopup(); openStation(s); } },
   });
-  trainLayer.onUpdate(({ count, ok }) => { $("trains-status").textContent = ok ? trainCountText(count) : t("trains.unavailable"); });
+  trainLayer.onUpdate(({ count, ok }) => {
+    $("trains-status").textContent = !ok ? t("trains.unavailable") : map.getZoom() < 11 ? `${trainCountText(count)} · ${t("trains.zoomToSee")}` : trainCountText(count);
+  });
   initLayers();
   stationsLayer.addTo(map);
   labelsLayer.addTo(map);

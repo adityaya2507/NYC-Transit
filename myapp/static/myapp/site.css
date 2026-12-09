@@ -1131,7 +1131,8 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
   border-radius: 6px; background: var(--c); color: var(--fg);
   font: 800 11px/1 var(--font); box-shadow: 0 0 0 2px var(--sign), 0 3px 8px rgb(0 0 0 / 0.4);
 }
-.train-marker.dot span { border-radius: 3px; box-shadow: 0 0 0 1.5px var(--sign); }
+.train-marker.dot span { border-radius: 3px; box-shadow: 0 0 0 1px var(--surface); }
+.trains-far .train-marker { display: none; } /* zoomed right out: trains appear as you zoom in */
 .train-marker.stopped span { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
 .train-marker.dot.stopped span { box-shadow: 0 0 0 1.5px var(--surface); }
 .train-marker.stale span { background: var(--surface); color: var(--c); box-shadow: 0 0 0 2px var(--c); opacity: 0.7; }
