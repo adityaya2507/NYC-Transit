@@ -49,7 +49,7 @@
 .chip b { font-variant-numeric: tabular-nums; color: var(--muted); }
 .chip:hover { border-color: var(--rule-strong); }
 .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.chip[aria-pressed="true"] b { color: inherit; opacity: .75; }
+.chip[aria-pressed="true"] b { color: inherit; opacity: 1; }
 .chip.good::before, .chip.bad::before, .chip.planned::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
 .chip.bad::before { background: var(--bad); }
 .chip.planned::before { background: var(--planned-mark); }

@@ -39,7 +39,7 @@
   --accent-soft: #E8F0FD;
   --accent-ink: #FFFFFF;
   --good: #187A3E;  --good-bg: #E6F4EA;
-  --live: #1A9B4B;
+  --live: #157A3C;
   --bad: #C2261A;   --bad-bg: #FCEBE9;
   --planned: #935600; --planned-mark: #E89B00; --planned-bg: #FFF3DC;
   --estimate: #6A4FD8; --estimate-soft: #EFEBFF;
@@ -526,7 +526,7 @@ body[data-page="stations"] .layout { grid-template-areas: "overview details"; gr
 .station-sign .meta { color: var(--muted); font-size: var(--fs-body); margin: 0; }
 .station-sign .detail-actions .btn { min-height: 34px; padding: 6px 12px; border-radius: 999px; font-size: var(--fs-subhead); }
 .station-sign .detail-actions .btn:first-child { background: var(--accent); border-color: var(--accent); color: #fff; }
-.station-sign .detail-actions .save { color: #fff; border-color: rgb(255 255 255 / .35); }
+
 .station-sign .detail-actions .save.on { color: var(--star); border-color: var(--star); }
 
 .station-layout {
@@ -1246,7 +1246,7 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
   background: var(--surface); box-shadow: var(--shadow-lift); border: 1px solid var(--rule);
 }
 .hub-search-foot {
-  display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 12px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 10px 10px 12px;
   border-top: 1px solid var(--rule);
 }
 .hub-toggle {
@@ -1429,20 +1429,19 @@ body[data-page="plan"] #trip-title { display: none; }
 .profile { max-width: 1180px; margin: 0 auto; padding: clamp(16px, 3vw, 36px) var(--gutter) 40px; display: grid; gap: clamp(16px, 2vw, 24px); }
 .profile-hero {
   display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: clamp(20px, 3vw, 32px);
-  border-radius: var(--radius-lg); background: var(--hero); color: #fff; box-shadow: var(--shadow-lift);
+  border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); border: 1px solid var(--rule);
 }
-.profile-hero .meta { color: #B9C6EA; max-width: 62ch; }
-.profile-hero h1 { font-size: var(--fs-title1); font-weight: 600; ; letter-spacing: -.02em; line-height: 1.05; }
+.profile-hero .meta { color: var(--muted); max-width: 62ch; }
+.profile-hero h1 { font-size: var(--fs-title2); font-weight: var(--fw-semibold); letter-spacing: -.02em; line-height: 1.15; }
 .profile-hero-text { flex: 1 1 320px; display: grid; gap: 6px; }
 .profile-avatar {
-  display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; flex: none;
-  background: rgb(255 255 255 / .12) center / cover no-repeat; color: #fff;
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; flex: none;
+  background: var(--surface-2) center / cover no-repeat; color: var(--muted);
 }
 .profile-avatar .icon { width: 30px; height: 30px; }
 .profile-initial { font-size: var(--fs-title2); font-weight: 600; }
 .profile-account { display: flex; gap: 8px; }
-.profile-account .btn:not(.primary) { background: rgb(255 255 255 / .1); color: #fff; border-color: rgb(255 255 255 / .2); }
-.profile-account .btn.primary { background: #fff; color: var(--night); border-color: #fff; }
+
 .profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 1.6vw, 20px); align-items: start; }
 .profile-grid > #places { grid-row: span 2; }
 .places-list { display: grid; gap: 8px; }
