@@ -391,3 +391,43 @@ Live bus times (`myapp/bustime.py`, `/api/bus-arrivals/?stop=&route=`): MTA Bus 
 StopMonitoring, used when the `MTA_BUS_TIME_KEY` environment variable is set on Render (the key
 stays on the server). Answers are cached 30 s per stop. Without a key the endpoint says
 `{"live": false}` and bus legs keep their scheduled times.
+
+## External API audit (December 2026)
+
+Every outside service, how often we call it, and what happens when it fails. Keys never reach the browser:
+`MTA_BUS_TIME_KEY` lives only in Render's environment and is read in `bustime.key()`; no response includes it (tested).
+
+| Service | Called from | Cache / dedup | Rate limit protection | When it fails |
+|---|---|---|---|---|
+| MTA subway GTFS-RT (8 feeds) | server, `arrivals.py` | 30 s per feed, shared by all visitors | one fetch per feed per 30 s | trips fall back to the timetable; cards say "Scheduled" |
+| MTA Bus Time SIRI StopMonitoring | server, `bustime.arrivals` | 30 s per stop | `/api/` 600/min per IP | `{"live": false}`; schedule shown |
+| MTA Bus Time GTFS-RT vehiclePositions | server, `bustime.fleet` | whole fleet once per 30 s, single-flight lock | one call per 30 s for the whole site | last good fleet kept; buses older than 3 min dropped; map says "couldn't load" |
+| MTA Bus Time SIRI VehicleMonitoring | server, `bustime.vehicle_details` (tap on a bus) | 30 s per vehicle, max 1,000 entries | only on tap | popup keeps the short version |
+| OSRM (walking routes) | server, `walking.py` | key rounded to ~10 m, in-flight dedupe | pause after 3 failures | straight dotted line marked "estimated" |
+| NYC GeoSearch | server, `geocode.py` | per query | — | Photon (browser) still answers |
+| Photon (search suggestions) | browser | — | 60 s pause after a failure (server side) | GeoSearch results only |
+| Overpass (nearby places) | browser | — | hedged: 3 mirrors, 30 s cap | "couldn't load nearby places" |
+| OSM tiles | browser | browser cache | — | lines drawn on a plain map |
+
+Freshness rules: anything live says where it came from and how old it is (bus popups: "Position reported 40 s ago · MTA Bus Time");
+nothing cached is ever presented as live. Bus markers older than 90 s are drawn faded and dashed.
+
+Map layers (`map-layers.js`) only request data when zoomed in: live buses from zoom 13 (grouped into counted bubbles below 15),
+bus stops and subway entrances from zoom 16 (the server refuses wider boxes). Polling pauses when the tab is hidden.
+
+## Fares (`myapp/fares.py`)
+
+Researched from MTA pages, December 2026: $3.00 subway and local/SBS bus, $7.25 express bus. One free transfer within 2 hours
+(subway↔bus, bus↔bus); leaving the subway and re-entering is a new fare, except the out-of-system pairs (Lexington Av/59 St ↔
+Lexington Av/63 St, Junius St ↔ Livonia Av). Local → express pays the $4.25 difference; express → local is free.
+OMNY weekly cap: $35, or $67 including express buses. LIRR is a separate ticket, not counted. Each card shows the trip total
+and each ride says what it costs. The router adds a 20-minute penalty for leaving the system mid-trip, so a free in-station
+transfer wins unless the street walk is much faster.
+
+## Multimodal routing notes
+
+Bus patterns are split by time of day in the GTFS (a route has ~27 patterns), so the planner keeps only patterns with a trip
+from 30 minutes before to 3 hours after the departure and gives the start and the end up to 140 each. Before this, a busy hub
+at one end (Parkchester: 237 patterns) crowded out the only buses at the other. If no stop is within 650 m, it searches 4 km.
+Not modelled yet: the Staten Island Ferry, AirTrain JFK, the NYC Ferry and Citi Bike, so Staten Island ↔ Manhattan and
+airport terminals get poor or no answers. Express buses are excluded from routing (their fares are still computed correctly).
