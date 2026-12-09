@@ -85,7 +85,9 @@ let tripFrom = null; // {id, name} or {here: {lat, lon}}
 let tripTo = null;
 let tripResult = null;
 let tripOption = null; // the option being shown step by step
-let tripPreview = null; // with the list showing: the option drawn on the map (top one, or the one hovered)
+let tripPreview = null;
+let fittedFor = null;
+const shownTrip = () => tripOption || tripPreview; // what the map highlights (other lines dimmed) // with the list showing: the option drawn on the map (top one, or the one hovered)
 let tripDepartures = {};
 const tripLayer = L.layerGroup();
 let statuses = {};
@@ -160,8 +162,8 @@ function drawLines() {
   const routes = [...new Set([...Object.keys(paths), ...Object.keys(shapes)])];
   const drawn = [];
   for (const route of routes) {
-    if (isLirr(route) && !showLirr() && focusLine !== route && !tripOption) continue;
-    const visible = lineVisible(route) && !tripOption;
+    if (isLirr(route) && !showLirr() && focusLine !== route && !shownTrip()) continue;
+    const visible = lineVisible(route) && !shownTrip();
     stretchesFor(route).forEach((stretch, i) => {
       drawn.push({ route, visible, main: i === 0, points: offsetLine(stretch, (LANE[route] || 0) * laneGapPx(weight)) });
     });
@@ -178,18 +180,18 @@ function drawLines() {
       weight,
       opacity: 1,
       ...(visible ? {} : { renderer: dimRenderer }),
-      interactive: !tripOption,
+      interactive: !shownTrip(),
       bubblingMouseEvents: false, // a click on a line is about the line, not "directions to here"
       lineCap: "round",
       lineJoin: "round",
     });
-    if (!tripOption) {
+    if (!shownTrip()) {
       line.bindTooltip(lineLabel(route), { sticky: true });
       line.on("click", () => setFocus(focusLine === route ? null : route));
     }
     line.addTo(linesLayer);
   }
-  if (zoom >= LABEL_MIN_ZOOM && !tripOption) drawLineLabels(drawn.filter((d) => d.visible));
+  if (zoom >= LABEL_MIN_ZOOM && !shownTrip()) drawLineLabels(drawn.filter((d) => d.visible));
 }
 
 /** A line bullet at each end of every line, so you can tell which line is which. */
@@ -225,7 +227,7 @@ function stationRadius() {
 function stationStyle(station) {
   const kind = stationSeverity(station, statuses);
   const stepFree = $("step-free").checked && station.accessibility === STEP_FREE;
-  const onFocus = tripOption ? tripStations().has(station.id) : !focusLine || station.lines.includes(focusLine);
+  const onFocus = shownTrip() ? tripStations().has(station.id) : !focusLine || station.lines.includes(focusLine);
   const onVisible = station.lines.some(lineVisible);
   const shown = onFocus && onVisible;
   if (station.kind === "lirr" && !showLirr() && !shown) return { radius: 0, opacity: 0, fillOpacity: 0 };
@@ -599,7 +601,7 @@ function renderLinePicker() {
 
 // ---------- directions ----------
 
-const tripStations = () => new Set((tripOption?.legs || []).flatMap((l) => (l.stops || []).map((s) => s.id).concat(l.to?.id ? [l.to.id] : [])));
+const tripStations = () => new Set((shownTrip()?.legs || []).flatMap((l) => (l.stops || []).map((s) => s.id).concat(l.to?.id ? [l.to.id] : [])));
 
 function drawTrip() {
   tripLayer.clearLayers();
@@ -998,7 +1000,7 @@ const WALK_MUCH_FASTER_S = 20 * 60; // a transit option arriving this much later
 
 function renderTripOptions() {
   const box = $("trip-results");
-  if (tripPreview) { tripPreview = null; drawTrip(); }
+  if (tripPreview) { tripPreview = null; redraw(); }
   const walk = tripResult?.walk;
   if (walk && tripResult?.options?.length && !tripResult.walk_only && tripWhen().mode === "now") {
     // e.g. 1 AM in Whitestone: the buses have stopped and the "transit" plan is a 2-hour hike via the 7.
@@ -1039,14 +1041,23 @@ function renderTripOptions() {
   // Draw the top option's route straight away (bus and train lines, walks), and whichever card is hovered.
   const options = tripResult?.options || [];
   tripPreview = options[0] || null;
+  const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
+  if (fittedFor !== where && options.length) { fittedFor = where; fitTrip(tripPreview); } // a new trip only, not refreshes
   cards.slice(0).forEach((card) => {
     const option = card.__option;
     if (!option) return;
-    const preview = () => { if (tripPreview !== option) { tripPreview = option; drawTrip(); } };
+    const preview = () => { if (tripPreview !== option) { tripPreview = option; redraw(); } };
     card.addEventListener("mouseenter", preview);
     card.addEventListener("focus", preview);
   });
-  drawTrip();
+  redraw();
+}
+
+/** Zoom the map to a whole trip (start, every stop, end), leaving room for the panel. */
+function fitTrip(option) {
+  if (!option) return;
+  const pts = option.legs.flatMap((l) => [l.from, l.to, ...(l.stops || [])]).filter((p) => Number.isFinite(p?.lat)).map((p) => [p.lat, p.lon]);
+  if (pts.length > 1) map.fitBounds(pts, { ...panelPadding(), maxZoom: 16 });
 }
 
 async function openTripDetail(option) {
