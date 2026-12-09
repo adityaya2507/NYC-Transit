@@ -1252,7 +1252,7 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
 .hub-toggle {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px;
   border-radius: 999px; border: 1px solid var(--rule-strong); color: var(--muted);
-  font-weight: var(--fw-medium); font-size: var(--fs-footnote); cursor: pointer;
+  font-weight: var(--fw-medium); font-size: var(--fs-footnote); cursor: pointer; white-space: nowrap;
 }
 .hub-toggle .icon { width: 15px; height: 15px; }
 .hub-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
