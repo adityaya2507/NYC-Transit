@@ -17,6 +17,7 @@ from django.views.decorators.http import require_GET
 
 from .map_data import distance_km
 from .stations import catalog
+from .fares import trip_fare
 
 TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
@@ -708,6 +709,7 @@ def _metrics(legs, problems):
         "stops": sum(len(leg["stops"]) - 1 for leg in rides),
         "disrupted": sorted({r for r in routes if problems.get(r) and problems[r] not in GOOD_STATUSES}),
         "lirr": any(is_lirr(r) for r in routes),
+        "fare": trip_fare(legs),  # OMNY full fare with the free/step-up transfer rules (fares.py)
     }
 
 

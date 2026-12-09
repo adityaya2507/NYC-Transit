@@ -235,7 +235,8 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   if (timed) facts.push(leaveText(option));
   else if (when.mode === "arrive") facts.push(t("trip.leaveBy", { time: clockText(times.leave) }));
   facts.push(t("trip.eta", { time: clockText(times.arrive) }));
-  facts.push(option.lirr ? t("trip.plusLirr", { fare: fareText(fare) }) : fareText(fare));
+  const total = option.fare?.total ?? fare; // OMNY fare with the free-transfer rules (fares.py)
+  facts.push(option.lirr ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total));
   card.append(el("p", "meta", facts.join(" · ")));
   if (timed) card.append(sourceTag(option));
   const more = [];
@@ -382,8 +383,16 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
         body.append(stop);
       }
       const subwayRidesBefore = option.legs.slice(0, i).some((l) => l.kind === "ride" && !isLirr(l.route));
-      body.append(el("p", "meta", leg.mode === "bus" && !subwayRidesBefore ? t("bus.fare", { fare: fareText(fare) }) : isLirr(leg.route) ? t("trip.lirrTicket")
-        : subwayRidesBefore ? t("trip.freeTransfer") : t("trip.fare", { fare: fareText(fare) })));
+      // What you pay boarding this ride: the fare, nothing (free transfer), or an express step-up.
+      const paid = leg.fare_paid;
+      const fareLine = isLirr(leg.route) ? t("trip.lirrTicket")
+        : paid === 0 ? t("trip.freeTransfer")
+          : Number.isFinite(paid) && i > 0 && option.legs.slice(0, i).some((l) => l.kind === "ride" && l.fare_paid > 0) && paid < 7.25 && leg.mode === "bus" && /^(BM|BxM|QM|SIM|X)\d/.test(leg.route)
+            ? t("fare.stepUp", { fare: fareText(paid) })
+            : Number.isFinite(paid) && option.legs.slice(0, i).some((l) => l.kind === "ride" && l.fare_paid > 0) ? t("fare.newFare", { fare: fareText(paid) })
+              : leg.mode === "bus" ? t("bus.fare", { fare: fareText(Number.isFinite(paid) ? paid : fare) })
+                : t("trip.fare", { fare: fareText(Number.isFinite(paid) ? paid : fare) });
+      body.append(el("p", "meta", fareLine));
       const box = advisoryBox(rideRoutes(leg), alerts);
       if (box) body.append(box);
       const work = plannedWorkBox({ planned_work: (option.planned_work || []).filter((w) => w.routes.includes(leg.route)) });
