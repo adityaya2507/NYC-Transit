@@ -42,12 +42,17 @@ CACHE_SIZE = 2000
 CACHE_SECONDS = 7 * 24 * 3600
 RATE_LIMIT = 40
 RATE_WINDOW_SECONDS = 60
-COORD_DECIMALS = 5
+COORD_DECIMALS = 5  # route geometry and turn points
+KEY_DECIMALS = 4  # ~10 m: requests this close share one route (and one call to the shared router)
+FAILURES_TO_PAUSE = 3  # after this many failures in a row...
+PAUSE_SECONDS = 60  # ...answer with estimates for a minute instead of piling onto a struggling router
 
 _answers = OrderedDict()
 _lock = threading.Lock()  # serialises calls to the router (held while waiting for it)
 _cache_lock = threading.Lock()
 _last = [0.0]
+_inflight = {}  # key -> threading.Event: identical requests wait for the first one's answer
+_health = {"failures": 0, "paused_until": 0.0}
 
 
 def km_between(a, b):
@@ -64,7 +69,7 @@ def parse_point(text):
     west, south, east, north = NYC_BBOX
     if not (south - 0.05 <= lat <= north + 0.05 and west - 0.05 <= lon <= east + 0.05):
         return None
-    return round(lat, COORD_DECIMALS), round(lon, COORD_DECIMALS)
+    return round(lat, KEY_DECIMALS), round(lon, KEY_DECIMALS)
 
 
 def estimate(a, b):
@@ -79,8 +84,13 @@ def estimate(a, b):
 def fetch(a, b):
     """Raw OSRM foot route (network call), spaced at least GAP_SECONDS from the last one."""
     url = f"{OSRM_FOOT_URL}{a[1]},{a[0]};{b[1]},{b[0]}?overview=full&geometries=geojson&steps=true"
+    if time.time() < _health["paused_until"]:
+        raise TimeoutError("walking router paused after failures")
     deadline = time.time() + MAX_WAIT_SECONDS
-    with _lock:  # one at a time, the whole server
+    # One at a time, the whole server; a visitor never queues longer than MAX_WAIT_SECONDS.
+    if not _lock.acquire(timeout=MAX_WAIT_SECONDS):
+        raise TimeoutError("walking router busy")
+    try:
         wait = GAP_SECONDS - (time.time() - _last[0])
         if wait > 0:
             if time.time() + wait > deadline:
@@ -89,9 +99,19 @@ def fetch(a, b):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-                return json.loads(response.read())
+                data = json.loads(response.read())
+            _health["failures"] = 0
+            return data
+        except Exception:
+            _health["failures"] += 1
+            if _health["failures"] >= FAILURES_TO_PAUSE:
+                _health["paused_until"] = time.time() + PAUSE_SECONDS
+                _health["failures"] = 0
+            raise
         finally:
             _last[0] = time.time()
+    finally:
+        _lock.release()
 
 
 def simplify_route(data):
@@ -127,18 +147,30 @@ def walk(a, b):
     now = time.time()
     with _cache_lock:
         hit = _answers.get(key)
-    if hit and now - hit[0] < CACHE_SECONDS:
-        return hit[1]
+        if hit and now - hit[0] < CACHE_SECONDS:
+            return hit[1]
+        waiting = _inflight.get(key)
+        if waiting is None:
+            _inflight[key] = threading.Event()
+    if waiting is not None:  # someone is already asking the router for this exact walk
+        waiting.wait(MAX_WAIT_SECONDS + TIMEOUT_SECONDS)
+        with _cache_lock:
+            hit = _answers.get(key)
+        return hit[1] if hit else estimate(a, b)
     try:
-        result = simplify_route(fetch(a, b))
-    except (OSError, ValueError, KeyError, TimeoutError):
-        return estimate(a, b)  # not cached: try the router again next time
-    with _cache_lock:
-        _answers[key] = (now, result)
-        _answers.move_to_end(key)
-        while len(_answers) > CACHE_SIZE:
-            _answers.popitem(last=False)
-    return result
+        try:
+            result = simplify_route(fetch(a, b))
+        except (OSError, ValueError, KeyError, TimeoutError):
+            return estimate(a, b)  # not cached: try the router again next time
+        with _cache_lock:
+            _answers[key] = (now, result)
+            _answers.move_to_end(key)
+            while len(_answers) > CACHE_SIZE:
+                _answers.popitem(last=False)
+        return result
+    finally:
+        with _cache_lock:
+            _inflight.pop(key).set()
 
 
 def _over_limit(request):

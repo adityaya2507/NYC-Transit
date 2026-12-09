@@ -57,3 +57,39 @@ class WalkingTests(SimpleTestCase):
     def test_no_route_answer_is_an_estimate(self):
         with patch.object(walking, "fetch", return_value={"code": "NoRoute", "routes": []}):
             self.assertTrue(self.client.get("/api/walk/", {"from": TIMES_SQ, "to": GRAND_CENTRAL}).json()["estimated"])
+
+
+class WalkingRouterCareTests(SimpleTestCase):
+    """The shared public router: one call per walk, no queue pile-up, a pause after repeated failures."""
+
+    def setUp(self):
+        walking._answers.clear()
+        walking._health.update(failures=0, paused_until=0.0)
+        cache.clear()
+
+    def test_identical_requests_at_once_share_one_call(self):
+        import threading
+        import time as _time
+
+        def slow(a, b):
+            _time.sleep(0.3)
+            return OSRM_SAMPLE
+
+        results = []
+        with patch.object(walking, "fetch", side_effect=slow) as fetch:
+            threads = [threading.Thread(target=lambda: results.append(walking.walk((40.758, -73.9855), (40.7527, -73.9772)))) for _ in range(5)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(fetch.call_count, 1)
+        self.assertTrue(all(not r["estimated"] for r in results))
+
+    def test_repeated_failures_pause_the_router(self):
+        import urllib.request
+        with patch.object(urllib.request, "urlopen", side_effect=OSError("down")) as urlopen, \
+                patch.object(walking, "GAP_SECONDS", 0):
+            for i in range(walking.FAILURES_TO_PAUSE + 2):
+                walking.walk((40.758, -73.9855 + i / 1000), (40.7527, -73.9772))
+        self.assertEqual(urlopen.call_count, walking.FAILURES_TO_PAUSE)  # then estimates, no more calls
+        self.assertGreater(walking._health["paused_until"], 0)

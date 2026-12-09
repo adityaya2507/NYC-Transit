@@ -130,6 +130,22 @@ def current():
     return _state["table"]
 
 
+def reference_day(table, day):
+    """`day`, or (when the LIRR schedule doesn't reach it) the nearest same weekday it covers."""
+    if table.covers(day):
+        return day
+    from datetime import datetime as _dt, timedelta
+    # The LIRR feed lists its days in calendar_dates (no ranges), so look at both.
+    dates = [x["start"] for x in table.services.values() if x["start"]] + [x["end"] for x in table.services.values() if x["end"]]
+    dates += [d for x in table.services.values() for d in x["add"]]
+    if not dates:
+        return day
+    first, last = _dt.strptime(min(dates), "%Y%m%d").date(), _dt.strptime(max(dates), "%Y%m%d").date()
+    if day < first:
+        return first + timedelta(days=(day.weekday() - first.weekday()) % 7)
+    return last - timedelta(days=(last.weekday() - day.weekday()) % 7)
+
+
 def status():
     t = _state["table"]
     return {"ready": t is not None, "loading": _state["loading"], "error": _state["error"],

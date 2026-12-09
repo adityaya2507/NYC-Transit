@@ -138,6 +138,7 @@ def health_api(request):
         "ok": ok,
         "timetable": table,
         "buses": __import__("myapp.buses", fromlist=["status"]).status(),
+        "lirr": __import__("myapp.lirr", fromlist=["status"]).status(),
         "feed_ages": feeds,
         "database": database,
         "version": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,

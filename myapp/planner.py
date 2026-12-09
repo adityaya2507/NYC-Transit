@@ -124,7 +124,7 @@ def _lirr_routes(day):
     if table is None:
         return []
     out = []
-    for pattern, starts in zip(table.patterns, table.starts_for(day)):
+    for pattern, starts in zip(table.patterns, table.starts_for(lirr_timetable.reference_day(table, day))):
         if not starts:
             continue
         if "_ndir" not in pattern:  # the station data's direction (N = towards the end of its stop list)
@@ -520,6 +520,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         else:
             visited = [(sid, (r.offsets[x] - r.offsets[i]) / 60) for x, sid in enumerate(r.stops[i:k + 1], start=i)]
             leg = tr._ride_leg(r.route, r.direction, visited)
+            if r.mode == "lirr":
+                leg["mode"] = "lirr"
         sign = r.headsign or _name(r.stops[-1])
         leg.update({
             "toward": [sign], "depart": ctx.epoch(depart), "arrive": ctx.epoch(arrive), "live": r.live,

@@ -363,3 +363,12 @@ The app guides you door to door along real streets; the subway is optional.
   stops with scheduled times, and a line on the map in bus blue.
 - **Live bus times** need an MTA Bus Time key (free, but it needs a sign-up). Until there is one, bus
   legs say "scheduled". `/api/health/` reports `buses` (loaded, patterns, dates covered).
+
+## LIRR in the timed planner (December 2026)
+
+`myapp/lirr.py` compiles the free LIRR GTFS (~2 MB) into the same format as the subway timetable. The
+server refreshes it in the background at most once a day; `data/lirr.json.gz` (built by the same
+`data-bus-*` workflow) is the fallback. LIRR trains join each day's network. With the LIRR switched
+on (`modes=subway,lirr`) they're always considered; otherwise an LIRR trip is only offered when it
+arrives at least 10 minutes before the best subway/bus trip, because it needs its own ticket.
+Live LIRR times aren't used in planning yet (the LIRR feed is free; a later step).

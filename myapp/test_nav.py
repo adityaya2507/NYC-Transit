@@ -257,3 +257,35 @@ class BusTripTests(SimpleTestCase):
     def test_without_bus_data_the_trip_still_works(self):
         with patch("myapp.buses.current", return_value=None):
             self.assertTrue(self.plan()["options"])
+
+
+class LirrTripTests(SimpleTestCase):
+    """The LIRR in the timed planner: always with modes=lirr, unasked only when it saves 10+ minutes."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(Path(__file__).parent / "testdata" / "timetable_2017.json.gz"))
+        buses.current(wait_seconds=60)
+
+    def plan(self, modes, hour=17):
+        from . import lirr
+        when = datetime(2017, 7, 12, hour, 0, tzinfo=lines.NEW_YORK)
+        with patch("myapp.timetable.current", return_value=self.table), patch.object(timetable, "downloads_allowed", return_value=False):
+            self.assertIsNotNone(lirr.current())
+            return planner.plan_timed(start=CLARK_ST, goal_point=BELLEROSE_ADDRESS, goal_name="84-42 250 Street",
+                                      depart=when, live=False, modes=modes)
+
+    def test_with_the_lirr_on_bellerose_is_reached_by_the_hempstead_branch(self):
+        options = self.plan({"subway", "lirr"})["options"]
+        lirr_rides = [leg for o in options for leg in o["legs"] if leg["kind"] == "ride" and leg.get("mode") == "lirr"]
+        self.assertTrue(lirr_rides)
+        self.assertEqual(lirr_rides[0]["to"]["name"], "Bellerose")
+        self.assertTrue(lirr_rides[0]["route"].startswith("LIRR-"))
+
+    def test_unasked_the_lirr_only_appears_when_clearly_quicker(self):
+        options = self.plan(None)["options"]
+        best_other = min(o["arrive_at"] for o in options if not o["lirr"])
+        for o in options:
+            if o["lirr"]:
+                self.assertLessEqual(o["arrive_at"], best_other - planner.LIRR_MIN_SAVING_SECONDS)
