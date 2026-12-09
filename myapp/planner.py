@@ -22,6 +22,7 @@ LIVE_MAX_AGE_SECONDS = 5 * 60  # older feeds are ignored (and the trip says "sch
 SIMILAR_SLACK_SECONDS = 120  # an extra change has to save more than this to be worth showing
 MAX_SLACK_SECONDS = 15 * 60
 MAX_SLACK_SHARE = 0.5
+VARIETY_SLACK_SECONDS = 30 * 60  # a different kind of trip (no LIRR, subway only, by bus) may be this much slower
 ARRIVE_BY_WINDOW_SECONDS = 3 * 3600
 ARRIVE_BY_STEPS = 9  # binary search: 3 h down to ~20 s
 NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min of the closest
@@ -406,6 +407,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         extra_runs.append(router.Options(allowed=allowed(disrupted), boardable=boardable))
     if prefer and prefer not in routes_of(fastest):
         extra_runs.append(router.Options(allowed=allowed(set(routes_of(fastest)) - {prefer}), boardable=boardable))
+    bus_routes = {r.route for r in routes_all if r.mode == "bus"}
+    if bus_routes:
+        extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
     for options in extra_runs:
         candidates += run(depart_seconds, options)
     if lirr_ready and not lirr_requested:
@@ -477,17 +481,23 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         return all(x <= y for x, y in zip(a, b)) and a != b
 
     kept = [j for j in kept if not any(beats(o, j) for o in kept if o is not j)]
+    sensible = list(kept)  # no pointless changes, nothing strictly worse: the pool for "other kinds" below
     best = min(j["arrive"] for j in kept)
     leave = max(_leave(j) for j in kept)
     duration = best - min(_leave(j) for j in kept)
     limit = best + min(MAX_SLACK_SECONDS, max(8 * 60, duration * MAX_SLACK_SHARE))
     kept = [j for j in kept if j["arrive"] <= limit]
-    # The LIRR costs a separate ticket: when it wins, still show the best bus/subway way to compare price.
-    rail = lambda j: any(p[0] == "ride" and p[1].mode == "lirr" for p in j["parts"])
-    if kept and all(rail(j) for j in kept):
-        cheaper = [j for j in found if not rail(j)]
-        if cheaper:
-            kept.append(min(cheaper, key=lambda j: (j["arrive"], j["rides"])))
+    # Show a real choice, not just near-copies of the fastest: the best trip without the LIRR (its own,
+    # dearer ticket), the best by subway alone, and the best using a bus, if they're not far off.
+    modes = lambda j: {p[1].mode for p in j["parts"] if p[0] == "ride"}
+    kinds = [lambda j: "lirr" not in modes(j), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j)]
+    reach = best + VARIETY_SLACK_SECONDS
+    for kind in kinds:
+        if any(kind(j) for j in kept):
+            continue
+        pool = [j for j in sensible if kind(j) and j["arrive"] <= reach]
+        if pool:
+            kept.append(min(pool, key=lambda j: (j["arrive"], j["rides"])))
     options, by_routes = [], set()
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)
@@ -517,6 +527,22 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     walking = min(options, key=lambda o: (o["walk_m"], o["arrive_at"]))
     if walking["walk_m"] < fastest["walk_m"] - 50:
         walking["labels"].append(tr.LEAST_WALKING)
+    # Say what makes the other kinds worth a look.
+    fare_of = lambda o: (o.get("fare") or {}).get("total")
+    ride_modes = lambda o: {leg.get("mode") or "subway" for leg in o["legs"] if leg["kind"] == "ride"}
+    priced = [o for o in options if fare_of(o) is not None and not (o.get("fare") or {}).get("lirr_unpriced")]
+    if priced and fare_of(fastest) is not None:
+        cheap = min(priced, key=lambda o: (fare_of(o), o["arrive_at"]))
+        if fare_of(cheap) < fare_of(fastest) or (fastest.get("fare") or {}).get("lirr_unpriced") and cheap is not fastest:
+            cheap["labels"].append("cheapest")
+    if ride_modes(fastest) != {"subway"}:
+        subway = [o for o in options if ride_modes(o) == {"subway"}]
+        if subway:
+            min(subway, key=lambda o: o["arrive_at"])["labels"].append("subway_only")
+    if "bus" not in ride_modes(fastest):
+        by_bus = [o for o in options if "bus" in ride_modes(o)]
+        if by_bus:
+            min(by_bus, key=lambda o: o["arrive_at"])["labels"].append("by_bus")
     if fastest["disrupted"]:
         calm = [o for o in options if not o["disrupted"]]
         if calm:

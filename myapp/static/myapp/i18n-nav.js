@@ -223,6 +223,9 @@ export const NAV_STRINGS = {
     "fare.free": "free",
     "lirr.cityTicket.peak": "LIRR ticket {fare} (peak) · TrainTime app or station machine; no free transfer to the subway",
     "lirr.cityTicket.offPeak": "LIRR ticket {fare} (off-peak) · TrainTime app or station machine; no free transfer to the subway",
+    "trip.label.cheapest": "Cheapest",
+    "trip.label.subway_only": "Subway only",
+    "trip.label.by_bus": "By bus",
   },
   es: {
     "walk.enterAt": "Entra por {place}",
@@ -442,6 +445,9 @@ export const NAV_STRINGS = {
     "fare.free": "gratis",
     "lirr.cityTicket.peak": "Boleto del LIRR {fare} (hora pico) · app TrainTime o máquina; sin transbordo gratis al metro",
     "lirr.cityTicket.offPeak": "Boleto del LIRR {fare} (fuera de hora pico) · app TrainTime o máquina; sin transbordo gratis al metro",
+    "trip.label.cheapest": "Más barata",
+    "trip.label.subway_only": "Solo metro",
+    "trip.label.by_bus": "En autobús",
   },
   zh: {
     "walk.enterAt": "从{place}进站",
@@ -661,6 +667,9 @@ export const NAV_STRINGS = {
     "fare.free": "免费",
     "lirr.cityTicket.peak": "长岛铁路车票 {fare}（高峰）· TrainTime 应用或售票机；换乘地铁不免费",
     "lirr.cityTicket.offPeak": "长岛铁路车票 {fare}（非高峰）· TrainTime 应用或售票机；换乘地铁不免费",
+    "trip.label.cheapest": "最便宜",
+    "trip.label.subway_only": "仅地铁",
+    "trip.label.by_bus": "乘公交",
   },
   bn: {
     "walk.enterAt": "{place} দিয়ে ঢুকুন",
@@ -880,6 +889,9 @@ export const NAV_STRINGS = {
     "fare.free": "বিনামূল্যে",
     "lirr.cityTicket.peak": "LIRR টিকিট {fare} (পিক) · TrainTime অ্যাপ বা মেশিন; সাবওয়েতে বিনামূল্যে ট্রান্সফার নেই",
     "lirr.cityTicket.offPeak": "LIRR টিকিট {fare} (অফ-পিক) · TrainTime অ্যাপ বা মেশিন; সাবওয়েতে বিনামূল্যে ট্রান্সফার নেই",
+    "trip.label.cheapest": "সবচেয়ে সস্তা",
+    "trip.label.subway_only": "শুধু সাবওয়ে",
+    "trip.label.by_bus": "বাসে",
   },
   ht: {
     "walk.enterAt": "Antre pa {place}",
@@ -1099,6 +1111,9 @@ export const NAV_STRINGS = {
     "fare.free": "gratis",
     "lirr.cityTicket.peak": "Tikè LIRR {fare} (lè pik) · aplikasyon TrainTime oswa machin; pa gen transfè gratis pou tren anba tè",
     "lirr.cityTicket.offPeak": "Tikè LIRR {fare} (pa lè pik) · aplikasyon TrainTime oswa machin; pa gen transfè gratis pou tren anba tè",
+    "trip.label.cheapest": "Pi bon mache",
+    "trip.label.subway_only": "Tren anba tè sèlman",
+    "trip.label.by_bus": "Pa bis",
   },
   ru: {
     "walk.enterAt": "Вход: {place}",
@@ -1318,6 +1333,9 @@ export const NAV_STRINGS = {
     "fare.free": "бесплатно",
     "lirr.cityTicket.peak": "Билет LIRR {fare} (час пик) · приложение TrainTime или автомат; бесплатной пересадки на метро нет",
     "lirr.cityTicket.offPeak": "Билет LIRR {fare} (не час пик) · приложение TrainTime или автомат; бесплатной пересадки на метро нет",
+    "trip.label.cheapest": "Дешевле всего",
+    "trip.label.subway_only": "Только метро",
+    "trip.label.by_bus": "На автобусе",
   },
 };
 

@@ -283,6 +283,14 @@ class LirrTripTests(SimpleTestCase):
         self.assertEqual(lirr_rides[0]["to"]["name"], "Bellerose")
         self.assertTrue(lirr_rides[0]["route"].startswith("LIRR-"))
 
+    def test_an_lirr_trip_always_comes_with_a_cheaper_bus_or_subway_choice(self):
+        for modes in ({"subway", "lirr"}, None):
+            options = self.plan(modes)["options"]
+            if any(o["lirr"] for o in options):
+                others = [o for o in options if not o["lirr"]]
+                self.assertTrue(others, "only LIRR options shown")
+                self.assertTrue(all(o["fare"]["total"] == 3.0 for o in others))
+
     def test_unasked_the_lirr_only_appears_when_clearly_quicker(self):
         options = self.plan(None)["options"]
         best_other = min(o["arrive_at"] for o in options if not o["lirr"])
