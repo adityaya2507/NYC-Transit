@@ -189,3 +189,21 @@ dialog.nav-settings::backdrop { background: rgb(0 0 0 / .45); }
 .nearby-pin.cafe { background: #8d5524; } .nearby-pin.restaurant { background: #e8710a; } .nearby-pin.grocery { background: #188038; }
 .nearby-pin.pharmacy { background: #c5221f; } .nearby-pin.park { background: #0b8043; } .nearby-pin.subway { background: #0039a6; }
 .nearby-hours { font-size: .78rem; }
+
+/* ---------- live buses, bus stops, subway entrances (map-layers.js) ---------- */
+.bus-marker { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 22px; padding: 0 5px;
+  border-radius: 6px; background: #0039a6; color: #fff; font: 700 11px/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+.bus-marker.stale { opacity: .5; border-style: dashed; }
+.bus-marker.focus { background: #0057e7; }
+.bus-dir { position: absolute; inset: -9px 0 auto 0; margin: auto; width: 0; height: 0; transform-origin: 50% 20px;
+  border: 5px solid transparent; border-bottom: 7px solid #0039a6; border-top: 0; }
+.bus-cluster { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 50px; height: 28px; border-radius: 14px;
+  background: rgb(0 57 166 / .85); color: #fff; font: 700 12px/1.05 system-ui, sans-serif; border: 2px solid #fff; cursor: zoom-in; }
+.bus-cluster span { font-size: 8px; font-weight: 600; opacity: .9; white-space: nowrap; overflow: hidden; max-width: 46px; text-overflow: ellipsis; }
+.bus-popup { font-size: 14px; }
+.bus-popup .bus-next { margin: 6px 0; padding-left: 18px; }
+.bus-popup .bus-next li { margin: 2px 0; }
+.entrance-pin { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 3px;
+  background: #1a7f37; color: #fff; font: 800 10px/1 system-ui, sans-serif; border: 1.5px solid #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+.entrance-pin.elevator { background: var(--accent, #0a6cbd); }
+.entrance-pin.exit-only { background: #b42318; }

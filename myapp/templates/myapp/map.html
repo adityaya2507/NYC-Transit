@@ -107,6 +107,12 @@
           <label class="filter"><input type="checkbox" id="only-problems"> <span data-i18n="map.onlyProblems">Only lines with problems</span></label>
           <label class="filter"><input type="checkbox" id="show-lirr"> <span data-i18n="lirr.show">Show the LIRR (Long Island Rail Road)</span></label>
           <label class="filter"><input type="checkbox" id="step-free"> <span data-i18n="map.stepFree">Highlight step-free stations</span></label>
+          <label class="filter"><input type="checkbox" id="layer-buses"> <span data-i18n="layers.buses">Live buses</span></label>
+          <p id="buses-status" class="meta trains-status" aria-live="polite"></p>
+          <label class="filter"><input type="checkbox" id="layer-stops"> <span data-i18n="layers.stops">Bus stops (zoom in)</span></label>
+          <label class="filter"><input type="checkbox" id="layer-entrances"> <span data-i18n="layers.entrances">Subway entrances (zoom in)</span></label>
+          <label class="filter"><input type="checkbox" id="layer-nearby"> <span data-i18n="layers.nearby">Nearby places</span></label>
+          <label class="filter"><input type="checkbox" id="layer-walks"> <span data-i18n="layers.walks">Walking routes</span></label>
         </div>
         <div>
           <button id="near-me" class="btn" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/locate-fixed.svg' %}')" aria-hidden="true"></span><span data-i18n="map.nearMe">Stations near me</span></button>

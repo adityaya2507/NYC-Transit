@@ -112,3 +112,170 @@ def bus_arrivals_api(request):
                              "source": "MTA Bus Time"})
     response["Cache-Control"] = "public, max-age=20"
     return response
+
+
+# ---------- live bus positions (whole fleet, one fetch per 30 s for the whole site) ----------
+
+from google.transit import gtfs_realtime_pb2  # noqa: E402
+
+VEHICLES_URL = "https://gtfsrt.prod.obanyc.com/vehiclePositions"
+SIRI_VEHICLE_URL = "https://bustime.mta.info/api/siri/vehicle-monitoring.json"
+VEHICLES_CACHE_SECONDS = 30
+STALE_SECONDS = 180  # a bus not heard from for 3 minutes is dropped
+MAX_VEHICLES_PER_VIEW = 400
+NEXT_STOPS = 5
+
+_fleet = {"at": 0.0, "vehicles": [], "error": None}
+_fleet_lock = threading.Lock()  # one fetch at a time; everyone else gets the cached fleet
+
+
+def fetch_vehicle_positions():
+    request = urllib.request.Request(f"{VEHICLES_URL}?{urllib.parse.urlencode({'key': key()})}",
+                                     headers={"User-Agent": "NYC-Transit-Hub (student project)"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        message = gtfs_realtime_pb2.FeedMessage()
+        message.ParseFromString(response.read())
+    out = []
+    for entity in message.entity:
+        if not entity.HasField("vehicle"):
+            continue
+        v = entity.vehicle
+        if not v.HasField("position"):
+            continue
+        route = v.trip.route_id.split("_")[-1] if v.trip.route_id else ""
+        out.append({
+            "id": v.vehicle.id or entity.id, "route": route, "dir": v.trip.direction_id if v.trip.HasField("direction_id") else None,
+            "lat": round(v.position.latitude, 6), "lon": round(v.position.longitude, 6),
+            "bearing": round(v.position.bearing) if v.position.HasField("bearing") else None,
+            "stop": v.stop_id.split("_")[-1] if v.stop_id else None, "at": int(v.timestamp) if v.timestamp else None,
+        })
+    return out
+
+
+def fleet():
+    """Every bus's last reported position, refreshed at most every 30 s (single flight)."""
+    now = time.time()
+    if now - _fleet["at"] < VEHICLES_CACHE_SECONDS:
+        return _fleet["vehicles"]
+    with _fleet_lock:
+        if time.time() - _fleet["at"] < VEHICLES_CACHE_SECONDS:  # someone else just did it
+            return _fleet["vehicles"]
+        try:
+            _fleet["vehicles"] = fetch_vehicle_positions()
+            _fleet["error"] = None
+        except (OSError, ValueError) as error:
+            _fleet["error"] = str(error)  # keep the last good fleet (positions age out below)
+        _fleet["at"] = time.time()
+    return _fleet["vehicles"]
+
+
+def _bbox(text):
+    try:
+        w, s, e, n = (float(x) for x in text.split(","))
+    except (AttributeError, ValueError):
+        return None
+    return (w, s, e, n) if w < e and s < n and (e - w) < 1.0 and (n - s) < 1.0 else None
+
+
+@require_GET
+def buses_api(request):
+    """GET /api/buses/?bbox=w,s,e,n[&route=Q43] -> live buses in view (reported positions)."""
+    box = _bbox(request.GET.get("bbox", ""))
+    route = request.GET.get("route", "").strip().upper()
+    if not box:
+        return JsonResponse({"error": "Give bbox=west,south,east,north (under 1 degree)."}, status=400)
+    if not key():
+        return JsonResponse({"live": False, "buses": [], "reason": "no key"})
+    from . import buses as schedule_module
+
+    schedule = schedule_module.current()
+    now = time.time()
+    w, s, e, n = box
+    found = []
+    for v in fleet():
+        if not (w <= v["lon"] <= e and s <= v["lat"] <= n):
+            continue
+        if route and v["route"].upper() != route:
+            continue
+        age = now - v["at"] if v["at"] else None
+        if age is not None and age > STALE_SECONDS:
+            continue
+        stop = schedule.stops.get(v["stop"]) if schedule and v["stop"] else None
+        found.append({**v, "age_s": None if age is None else round(max(0, age)), "next_stop": stop[0] if stop else None})
+        if len(found) >= MAX_VEHICLES_PER_VIEW:
+            break
+    response = JsonResponse({"live": True, "buses": found, "fetched_at": int(_fleet["at"]), "error": _fleet["error"],
+                             "source": "MTA Bus Time"})
+    response["Cache-Control"] = "public, max-age=15"
+    return response
+
+
+def vehicle_details(vehicle_id):
+    params = {"key": key(), "VehicleRef": vehicle_id, "VehicleMonitoringDetailLevel": "calls", "version": "2"}
+    request = urllib.request.Request(f"{SIRI_VEHICLE_URL}?{urllib.parse.urlencode(params)}",
+                                     headers={"User-Agent": "NYC-Transit-Hub (student project)"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        payload = json.loads(response.read())
+    deliveries = payload.get("Siri", {}).get("ServiceDelivery", {}).get("VehicleMonitoringDelivery", [])
+    for delivery in deliveries:
+        for activity in delivery.get("VehicleActivity", []):
+            journey = activity.get("MonitoredVehicleJourney", {})
+            calls = [journey.get("MonitoredCall", {})] + journey.get("OnwardCalls", {}).get("OnwardCall", [])
+            stops = []
+            for call in calls:
+                name = _text(call.get("StopPointName"))
+                at = _when(call.get("ExpectedArrivalTime") or "")
+                if name and (not stops or stops[-1]["name"] != name):
+                    stops.append({"name": name, "at": int(at.timestamp()) if at else None,
+                                  "away": call.get("Extensions", {}).get("Distances", {}).get("PresentableDistance", "")})
+            return {"route": _text(journey.get("PublishedLineName")), "toward": _text(journey.get("DestinationName")),
+                    "next_stops": stops[:NEXT_STOPS], "progress": _text(journey.get("ProgressStatus"))}
+    return None
+
+
+_details = {}
+
+
+@require_GET
+def bus_api(request, vehicle_id):
+    """GET /api/bus/<vehicle>/ -> destination and the next stops with predicted times (cached 30 s)."""
+    if not key():
+        return JsonResponse({"live": False}, status=200)
+    if not vehicle_id.replace("_", "").replace("-", "").replace(" ", "").isalnum() or len(vehicle_id) > 40:
+        return JsonResponse({"error": "Bad vehicle id."}, status=400)
+    hit = _details.get(vehicle_id)
+    if hit and time.time() - hit[0] < CACHE_SECONDS:
+        info = hit[1]
+    else:
+        try:
+            info = vehicle_details(vehicle_id)
+        except (OSError, ValueError):
+            return JsonResponse({"live": False, "error": "Bus Time unavailable"}, status=503)
+        if len(_details) > 1000:
+            _details.clear()
+        _details[vehicle_id] = (time.time(), info)
+    if info is None:
+        return JsonResponse({"live": True, "found": False})
+    return JsonResponse({"live": True, "found": True, **info})
+
+
+@require_GET
+def bus_stops_api(request):
+    """GET /api/bus-stops/?bbox= -> scheduled bus stops in view (with the routes that stop there)."""
+    from . import buses as schedule_module
+
+    box = _bbox(request.GET.get("bbox", ""))
+    if not box or (box[2] - box[0]) > 0.06:
+        return JsonResponse({"error": "Zoom in: bbox under 0.06 degrees wide.", "stops": []}, status=400)
+    schedule = schedule_module.current(wait_seconds=20)
+    if schedule is None:
+        return JsonResponse({"stops": []}, status=503)
+    w, s, e, n = box
+    out = []
+    for sid, (name, lat, lon) in schedule.stops.items():
+        if w <= lon <= e and s <= lat <= n:
+            routes = sorted({schedule.patterns[p].route for p in schedule.at_stop.get(sid, ())})
+            out.append({"id": sid, "name": name, "lat": lat, "lon": lon, "routes": routes})
+    response = JsonResponse({"stops": out[:600]})
+    response["Cache-Control"] = "public, max-age=86400"
+    return response

@@ -10,13 +10,14 @@ const BADGE = "/static/myapp/icons/badge-96.png";
 // Live things (train times, alerts, trips) always come from the network; if it's down we show
 // the last copy we have and the page says how old it is. Nothing cached is shown as live.
 
-const CACHE = "nyc-transit-v8"; // bump to drop old copies after a big change
+const CACHE = "nyc-transit-v9"; // bump to drop old copies after a big change
 const PRECACHE = [
   "/", "/plan/", "/map/", "/lines/", "/stops/", "/stations/", "/profile/",
   "/api/map/", "/api/stations/",
   "/static/myapp/site.css", "/static/myapp/map.js", "/static/myapp/trip.js", "/static/myapp/components.js",
   "/static/myapp/i18n.js", "/static/myapp/shell.js", "/static/myapp/geo.js", "/static/myapp/stations.js",
-  "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js", "/static/myapp/journey.js",
+  "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js",
+  "/static/myapp/map-layers.js", "/static/myapp/journey.js",
   "/static/myapp/home.js", "/static/myapp/profile.js", "/static/myapp/places.js", "/static/myapp/brand/logo-mark.svg",
   "/static/myapp/stations.css", "/static/myapp/stations-page.js",
   "/static/myapp/lines.css", "/static/myapp/lines.js", "/static/myapp/lines-common.js", "/static/myapp/i18n-lines.js",

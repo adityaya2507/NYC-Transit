@@ -1,0 +1,215 @@
+// Extra map layers, each switched on/off by the rider and drawn only when zoomed in enough to
+// be readable: live buses (MTA Bus Time, reported positions), bus stops (with live arrivals),
+// and subway entrances/exits. Buses are grouped into clusters until zoomed in.
+
+import { el } from "./components.js";
+import { t } from "./i18n.js";
+import { getJSON } from "./shell.js";
+import "./i18n-nav.js";
+
+const L = window.L;
+const BUS_MIN_ZOOM = 13;
+const BUS_SINGLE_ZOOM = 15; // below this, nearby buses are clustered
+const CLUSTER_PX = 56;
+const STOPS_MIN_ZOOM = 16;
+const ENTRANCES_MIN_ZOOM = 16;
+const BUS_POLL_MS = 20000;
+const STALE_S = 90; // older reports are drawn faded and say how old they are
+const GLIDE_MS = 1500; // a reported move is animated, not jumped
+const PAD = 0.15;
+const KEY = "nyc-transit-map-layers";
+
+export function savedLayers() {
+  try { return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (_) {
+    return { buses: false, stops: false, entrances: false, nearby: true, walks: true };
+  }
+}
+export function saveLayers(state) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} }
+
+const bbox = (map, pad = PAD) => {
+  const b = map.getBounds().pad(pad);
+  return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((x) => x.toFixed(4)).join(",");
+};
+const ago = (s) => (s < 60 ? t("buses.secAgo", { n: Math.round(s) }) : t("buses.minAgo", { n: Math.round(s / 60) }));
+const clock = (epoch) => new Date(epoch * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/** Live buses: reported positions, gliding between reports, clustered when zoomed out. */
+export function createBusLayer(map, { onStatus, route = null } = {}) {
+  const layer = L.layerGroup();
+  const markers = new Map(); // id -> {marker, bus}
+  let clusters = L.layerGroup().addTo(layer);
+  let timer = null;
+  let on = false;
+  let only = route;
+  let last = [];
+  let seq = 0;
+
+  function icon(bus) {
+    const stale = bus.age_s != null && bus.age_s > STALE_S;
+    const arrow = Number.isFinite(bus.bearing) ? `<span class="bus-dir" style="transform:rotate(${bus.bearing}deg)"></span>` : "";
+    return L.divIcon({ className: "", html: `<div class="bus-marker${stale ? " stale" : ""}${only ? " focus" : ""}">${arrow}<b>${bus.route}</b></div>`, iconSize: [44, 22], iconAnchor: [22, 11] });
+  }
+
+  function glide(marker, to) {
+    const from = marker.getLatLng();
+    const start = performance.now();
+    const step = (now) => {
+      const f = Math.min(1, (now - start) / GLIDE_MS);
+      marker.setLatLng([from.lat + (to[0] - from.lat) * f, from.lng + (to[1] - from.lng) * f]);
+      if (f < 1) requestAnimationFrame(step);
+    };
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) marker.setLatLng(to); else requestAnimationFrame(step);
+  }
+
+  async function details(bus, marker) {
+    const box = el("div", "bus-popup");
+    box.append(el("strong", null, t("buses.title", { route: bus.route })),
+      el("p", "meta", `${bus.age_s != null ? t("buses.reported", { ago: ago(bus.age_s) }) : ""}${bus.next_stop ? ` · ${t("buses.nextStop", { place: bus.next_stop })}` : ""}`));
+    marker.bindPopup(box, { maxWidth: 280 }).openPopup();
+    try {
+      const info = await getJSON(`/api/bus/${encodeURIComponent(bus.id)}/`, { timeout: 8000, retries: 0 });
+      if (!info.found) return;
+      box.replaceChildren(el("strong", null, `${t("buses.title", { route: info.route || bus.route })} → ${info.toward}`));
+      const list = el("ol", "bus-next");
+      for (const s of info.next_stops) list.append(el("li", null, `${s.name}${s.at ? ` · ${clock(s.at)}` : ""}${s.away ? ` (${s.away})` : ""}`));
+      box.append(list, el("p", "meta", `${t("buses.reported", { ago: ago(bus.age_s || 0) })} · MTA Bus Time`));
+      marker.getPopup()?.update();
+    } catch (_) { /* keep the short version */ }
+  }
+
+  function draw() {
+    clusters.clearLayers();
+    const z = map.getZoom();
+    const seen = new Set();
+    if (z < BUS_SINGLE_ZOOM && !only) {
+      // Group buses that would overlap on screen into one bubble with a count.
+      markers.forEach(({ marker }) => layer.removeLayer(marker));
+      markers.clear();
+      const cells = new Map();
+      for (const bus of last) {
+        const p = map.latLngToLayerPoint([bus.lat, bus.lon]);
+        const k = `${Math.floor(p.x / CLUSTER_PX)}:${Math.floor(p.y / CLUSTER_PX)}`;
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(bus);
+      }
+      cells.forEach((group) => {
+        const lat = group.reduce((a, b) => a + b.lat, 0) / group.length;
+        const lon = group.reduce((a, b) => a + b.lon, 0) / group.length;
+        const routes = [...new Set(group.map((b) => b.route))].slice(0, 3).join(" ");
+        const m = L.marker([lat, lon], { icon: L.divIcon({ className: "", html: `<div class="bus-cluster"><b>${group.length}</b><span>${routes}</span></div>`, iconSize: [52, 30], iconAnchor: [26, 15] }), keyboard: false });
+        m.on("click", () => map.setView([lat, lon], BUS_SINGLE_ZOOM));
+        m.bindTooltip(t("buses.cluster", { n: group.length }), { direction: "top" });
+        clusters.addLayer(m);
+      });
+      return;
+    }
+    for (const bus of last) {
+      seen.add(bus.id);
+      const known = markers.get(bus.id);
+      if (known) {
+        if (known.bus.lat !== bus.lat || known.bus.lon !== bus.lon) glide(known.marker, [bus.lat, bus.lon]);
+        known.marker.setIcon(icon(bus));
+        known.bus = bus;
+      } else {
+        const marker = L.marker([bus.lat, bus.lon], { icon: icon(bus), keyboard: true, title: t("buses.title", { route: bus.route }) });
+        marker.on("click", () => details(markers.get(bus.id)?.bus || bus, marker));
+        layer.addLayer(marker);
+        markers.set(bus.id, { marker, bus });
+      }
+    }
+    markers.forEach((entry, id) => { if (!seen.has(id)) { layer.removeLayer(entry.marker); markers.delete(id); } }); // stale or out of view
+  }
+
+  async function refresh() {
+    if (!on) return;
+    if (map.getZoom() < BUS_MIN_ZOOM && !only) { last = []; draw(); onStatus?.(t("buses.zoomIn")); return; }
+    const mine = ++seq;
+    try {
+      const data = await getJSON(`/api/buses/?bbox=${bbox(map)}${only ? `&route=${encodeURIComponent(only)}` : ""}`, { timeout: 10000, retries: 0 });
+      if (mine !== seq || !on) return;
+      if (!data.live) { onStatus?.(t("buses.noKey")); return; }
+      last = data.buses;
+      draw();
+      onStatus?.(t("buses.count", { n: last.length }));
+    } catch (_) { onStatus?.(t("buses.failed")); }
+  }
+
+  const onMove = () => { clearTimeout(timer); timer = setTimeout(() => { refresh(); schedule(); }, 400); };
+  function schedule() { clearTimeout(timer); timer = setTimeout(() => { if (document.visibilityState === "visible") refresh(); schedule(); }, BUS_POLL_MS); }
+
+  return {
+    set(value) {
+      on = value;
+      if (on) { layer.addTo(map); map.on("moveend", onMove); refresh(); schedule(); } else {
+        map.off("moveend", onMove); clearTimeout(timer); layer.remove(); onStatus?.("");
+      }
+    },
+    focusRoute(r) { only = r || null; markers.forEach(({ marker }) => layer.removeLayer(marker)); markers.clear(); if (on) refresh(); },
+    get on() { return on; },
+  };
+}
+
+/** Bus stops (zoomed in): tap for the next buses there. */
+export function createStopLayer(map, { onDirections } = {}) {
+  const layer = L.layerGroup();
+  let on = false;
+  let seq = 0;
+  async function refresh() {
+    layer.clearLayers();
+    if (!on || map.getZoom() < STOPS_MIN_ZOOM) return;
+    const mine = ++seq;
+    let data;
+    try { data = await getJSON(`/api/bus-stops/?bbox=${bbox(map, 0.05)}`, { timeout: 25000, retries: 0 }); } catch (_) { return; }
+    if (mine !== seq) return;
+    for (const stop of data.stops || []) {
+      const m = L.circleMarker([stop.lat, stop.lon], { radius: 5, color: "#fff", weight: 2, fillColor: "#0039a6", fillOpacity: 1, bubblingMouseEvents: false });
+      m.bindTooltip(`${stop.name} · ${stop.routes.join(" ")}`, { direction: "top" });
+      m.on("click", async () => {
+        const box = el("div", "bus-popup");
+        box.append(el("strong", null, stop.name), el("p", "meta", stop.routes.join(", ")));
+        const go = el("button", "btn small", t("map.ctx.to"));
+        go.type = "button";
+        go.addEventListener("click", () => { map.closePopup(); onDirections?.({ lat: stop.lat, lon: stop.lon, name: stop.name }); });
+        box.append(go);
+        m.bindPopup(box).openPopup();
+        try {
+          const live = await getJSON(`/api/bus-arrivals/?stop=${encodeURIComponent(stop.id)}`, { timeout: 8000, retries: 0 });
+          if (live.live && live.minutes.length) box.insertBefore(el("p", "trip-live live", t("bus.live", { list: live.minutes.join(", ") })), go);
+        } catch (_) { /* schedule only */ }
+      });
+      layer.addLayer(m);
+    }
+  }
+  const onMove = () => refresh();
+  return {
+    set(value) { on = value; if (on) { layer.addTo(map); map.on("moveend", onMove); refresh(); } else { map.off("moveend", onMove); layer.remove(); } },
+    get on() { return on; },
+  };
+}
+
+/** Subway entrances and exits (zoomed in), from MTA data. */
+export function createEntranceLayer(map) {
+  const layer = L.layerGroup();
+  let on = false;
+  let seq = 0;
+  async function refresh() {
+    layer.clearLayers();
+    if (!on || map.getZoom() < ENTRANCES_MIN_ZOOM) return;
+    const mine = ++seq;
+    let data;
+    try { data = await getJSON(`/api/entrances/?bbox=${bbox(map, 0.05)}`, { timeout: 10000, retries: 0 }); } catch (_) { return; }
+    if (mine !== seq) return;
+    for (const x of data.entrances || []) {
+      const icon = L.divIcon({ className: "", html: `<span class="entrance-pin ${x.kind}${x.entry ? "" : " exit-only"}">M</span>`, iconSize: [16, 16] });
+      const m = L.marker([x.lat, x.lon], { icon, keyboard: false });
+      const where = x.streets ? t("exit.corner", { corner: x.corner, streets: x.streets }) : t("exit.side", { corner: x.corner });
+      m.bindTooltip(`${x.name}: ${where} · ${t(`exit.kind.${x.kind}`)}${x.entry ? "" : ` · ${t("map.exitOnly")}`}`, { direction: "top" });
+      layer.addLayer(m);
+    }
+  }
+  const onMove = () => refresh();
+  return {
+    set(value) { on = value; if (on) { layer.addTo(map); map.on("moveend", onMove); refresh(); } else { map.off("moveend", onMove); layer.remove(); } },
+    get on() { return on; },
+  };
+}

@@ -344,3 +344,109 @@ class LiveBusTimeTests(SimpleTestCase):
         self.assertEqual(self.client.get("/api/bus-arrivals/", {"stop": "x"}).status_code, 400)
         with patch.dict("os.environ", {"MTA_BUS_TIME_KEY": "test"}), patch.object(bustime, "fetch_stop", side_effect=OSError("down")):
             self.assertEqual(self.client.get("/api/bus-arrivals/", {"stop": "1"}).status_code, 503)
+
+
+from . import fares  # noqa: E402
+
+
+class FareTests(SimpleTestCase):
+    """OMNY full fare: one free subway<->bus / bus<->bus transfer in 2 h, express step-up, no free re-entry."""
+
+    @staticmethod
+    def ride(route, mode=None, at=0):
+        return {"kind": "ride", "route": route, **({"mode": mode} if mode else {}), "depart": at, "arrive": at + 600}
+
+    def total(self, legs):
+        return fares.trip_fare(legs)["total"]
+
+    def test_subway_changes_and_one_bus_transfer_are_free(self):
+        self.assertEqual(self.total([self.ride("2"), {"kind": "transfer"}, self.ride("F", at=900)]), 3.00)
+        self.assertEqual(self.total([self.ride("2"), {"kind": "walk", "to_bus": True}, self.ride("Q43", "bus", at=2000)]), 3.00)
+        self.assertEqual(self.total([self.ride("B63", "bus"), self.ride("B41", "bus", at=1500)]), 3.00)
+
+    def test_a_second_transfer_or_a_late_one_is_a_new_fare(self):
+        legs = [self.ride("B63", "bus"), self.ride("2", at=1000), self.ride("Q43", "bus", at=3000)]
+        self.assertEqual(self.total(legs), 6.00)
+        self.assertEqual([l["fare_paid"] for l in legs], [3.0, 0.0, 3.0])
+        self.assertEqual(self.total([self.ride("Q43", "bus"), self.ride("F", at=3 * 3600)]), 6.00)
+
+    def test_walking_out_of_the_subway_and_back_in_costs_again_except_the_free_pairs(self):
+        out = {"kind": "walk", "how": "outside", "transfer": True, "from": {"name": "Borough Hall"}, "to": {"name": "Jay St-MetroTech"}}
+        self.assertEqual(self.total([self.ride("2"), out, self.ride("A", at=900)]), 6.00)
+        free = {"kind": "walk", "how": "outside", "transfer": True, "from": {"name": "Lexington Av/59 St"}, "to": {"name": "Lexington Av/63 St"}}
+        self.assertEqual(self.total([self.ride("4"), free, self.ride("F", at=900)]), 3.00)
+
+    def test_express_buses_and_the_lirr(self):
+        self.assertEqual(self.total([self.ride("QM5", "bus")]), 7.25)
+        self.assertEqual(self.total([self.ride("2"), self.ride("QM5", "bus", at=1500)]), 7.25)  # $3 + $4.25 step-up
+        self.assertEqual(self.total([self.ride("X27", "bus"), self.ride("R", at=3000)]), 7.25)  # free after
+        trip = fares.trip_fare([self.ride("2"), self.ride("LIRR-2", "lirr", at=1000), self.ride("Q46", "bus", at=3000)])
+        self.assertEqual(trip["total"], 3.00)
+        self.assertTrue(trip["lirr"])
+        self.assertEqual(fares.trip_fare([self.ride("QM5", "bus")])["cap"], 67.00)
+
+
+class LiveBusPositionTests(SimpleTestCase):
+    """Live buses on the map: one fleet fetch shared by everyone, key kept server-side, stale buses dropped."""
+
+    def setUp(self):
+        bustime._fleet.update({"at": 0.0, "vehicles": [], "error": None})
+
+    def fleet(self):
+        import time as _time
+        now = int(_time.time())
+        return [{"id": "MTA NYCT_1", "route": "Q43", "dir": 0, "lat": 40.72, "lon": -73.75, "bearing": 90, "stop": None, "at": now - 20},
+                {"id": "MTA NYCT_2", "route": "Q1", "dir": 1, "lat": 40.721, "lon": -73.751, "bearing": None, "stop": None, "at": now - 600},
+                {"id": "MTA NYCT_3", "route": "B41", "dir": 1, "lat": 40.65, "lon": -73.95, "bearing": None, "stop": None, "at": now - 5}]
+
+    def test_no_key_no_call(self):
+        with patch.dict("os.environ", {"MTA_BUS_TIME_KEY": ""}), patch.object(bustime, "fetch_vehicle_positions") as fetch:
+            data = self.client.get("/api/buses/", {"bbox": "-73.8,40.7,-73.7,40.75"}).json()
+        self.assertFalse(data["live"])
+        fetch.assert_not_called()
+
+    def test_in_view_fresh_only_and_cached(self):
+        with patch.dict("os.environ", {"MTA_BUS_TIME_KEY": "secret-key"}), \
+                patch.object(bustime, "fetch_vehicle_positions", return_value=self.fleet()) as fetch:
+            first = self.client.get("/api/buses/", {"bbox": "-73.8,40.7,-73.7,40.75"})
+            second = self.client.get("/api/buses/", {"bbox": "-74.0,40.6,-73.9,40.7"}).json()
+        data = first.json()
+        self.assertEqual([b["route"] for b in data["buses"]], ["Q43"])  # Q1 is 10 minutes old; B41 out of view
+        self.assertEqual([b["route"] for b in second["buses"]], ["B41"])
+        self.assertEqual(fetch.call_count, 1)  # one fetch serves every visitor for 30 s
+        self.assertNotIn("secret-key", first.content.decode())
+
+    def test_bad_bbox(self):
+        self.assertEqual(self.client.get("/api/buses/", {"bbox": "nonsense"}).status_code, 400)
+        self.assertEqual(self.client.get("/api/buses/", {"bbox": "-75,40,-72,42"}).status_code, 400)
+
+    def test_vehicle_details(self):
+        payload = {"Siri": {"ServiceDelivery": {"VehicleMonitoringDelivery": [{"VehicleActivity": [{"MonitoredVehicleJourney": {
+            "PublishedLineName": ["Q43"], "DestinationName": ["Floral Park"],
+            "MonitoredCall": {"StopPointName": ["Hillside Av/Springfield Blvd"], "ExpectedArrivalTime": "2026-12-09T08:00:00-05:00"},
+            "OnwardCalls": {"OnwardCall": [{"StopPointName": ["Hillside Av/226 St"]}]}}}]}]}}}
+        bustime._details.clear()
+
+        class Raw:
+            def __init__(self, body): self.body = body
+            def read(self): return self.body
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        import json as _json
+        with patch.dict("os.environ", {"MTA_BUS_TIME_KEY": "k"}), \
+                patch("urllib.request.urlopen", return_value=Raw(_json.dumps(payload).encode())):
+            data = self.client.get("/api/bus/MTA_NYCT_1/").json()
+        self.assertTrue(data["found"])
+        self.assertEqual(data["toward"], "Floral Park")
+        self.assertEqual([s["name"] for s in data["next_stops"]], ["Hillside Av/Springfield Blvd", "Hillside Av/226 St"])
+
+
+class MapLayerDataTests(SimpleTestCase):
+    def test_entrances_in_view(self):
+        data = self.client.get("/api/entrances/", {"bbox": "-73.99,40.68,-73.97,40.69"}).json()
+        self.assertTrue(data["entrances"])
+        self.assertTrue(all(-73.99 <= e["lon"] <= -73.97 for e in data["entrances"]))
+
+    def test_entrances_need_zoom(self):
+        self.assertEqual(self.client.get("/api/entrances/", {"bbox": "-74.1,40.6,-73.8,40.9"}).status_code, 400)

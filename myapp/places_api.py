@@ -245,3 +245,25 @@ def nearby_api(request):
                              "source": "© OpenStreetMap contributors (Overpass API)"})
     response["Cache-Control"] = "public, max-age=600"
     return response
+
+
+@require_GET
+def entrances_api(request):
+    """GET /api/entrances/?bbox=w,s,e,n -> subway entrances and exits in view (MTA data)."""
+    from .transit import load_exits, station_name
+
+    try:
+        w, s, e, n = (float(x) for x in request.GET.get("bbox", "").split(","))
+    except ValueError:
+        return JsonResponse({"error": "Give bbox=west,south,east,north."}, status=400)
+    if e - w > 0.06 or n - s > 0.06:
+        return JsonResponse({"error": "Zoom in.", "entrances": []}, status=400)
+    out = []
+    for sid, exits in load_exits()["exits"].items():
+        for x in exits:
+            if w <= x["lon"] <= e and s <= x["lat"] <= n:
+                out.append({"station": sid, "name": station_name(sid), "lat": x["lat"], "lon": x["lon"], "kind": x["kind"],
+                            "corner": x.get("corner"), "streets": x.get("streets"), "entry": x.get("entry", True)})
+    response = JsonResponse({"entrances": out[:500]})
+    response["Cache-Control"] = "public, max-age=86400"
+    return response

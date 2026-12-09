@@ -17,6 +17,7 @@ import {
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
+import { createBusLayer, createStopLayer, createEntranceLayer, savedLayers, saveLayers } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
@@ -101,6 +102,10 @@ const TRAINS_KEY = "nyc-transit-show-trains";
 const STATION_REFRESH_MS = 30 * 1000;
 const COUNTDOWN_TICK_MS = 10 * 1000;
 let trainLayer = null;
+const layersState = savedLayers();
+let busLayer = null;
+let stopLayer = null;
+let entranceLayer = null;
 let journey = null; // the running journey (journey.js), if any
 let journeyDot = null;
 let stationPanel = null; // {id, timers}
@@ -598,7 +603,7 @@ function drawTrip() {
   tripLayer.clearLayers();
   if (!tripOption) return;
   for (const leg of tripOption.legs) {
-    if (leg.kind === "walk" && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
+    if (leg.kind === "walk" && layersState.walks && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
       // Dotted line for walks to and from stations, with a dot where you start and a pin where you end.
       const walk = [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
       const dotted = L.polyline(walk, { color: cssVar("--ink"), weight: 4, opacity: 0.8, dashArray: "2 9", lineCap: "round", interactive: false }).addTo(tripLayer);
@@ -665,7 +670,7 @@ let nearbyLayer = null;
 function showNearbyOnMap(places, kind, here) {
   nearbyLayer?.remove();
   nearbyLayer = null;
-  if (!places.length) return;
+  if (!places.length || !layersState.nearby) return;
   nearbyLayer = L.layerGroup().addTo(map);
   const pts = [];
   for (const place of places) {
@@ -1161,6 +1166,23 @@ function startJourney(option = tripOption, resumed = null) {
   redraw();
 }
 
+// ---------- extra layers: live buses, bus stops, subway entrances, nearby, walks ----------
+
+function initLayers() {
+  busLayer = createBusLayer(map, { onStatus: (text) => { $("buses-status").textContent = text; } });
+  stopLayer = createStopLayer(map, { onDirections: (place) => setTripTo(place) });
+  entranceLayer = createEntranceLayer(map);
+  const apply = { buses: (on) => busLayer.set(on), stops: (on) => stopLayer.set(on), entrances: (on) => entranceLayer.set(on),
+    nearby: (on) => { if (!on) nearbyLayer?.remove(); }, walks: () => redraw() };
+  for (const [name, set] of Object.entries(apply)) {
+    const box = $(`layer-${name}`);
+    if (!box) continue;
+    box.checked = !!layersState[name];
+    if (layersState[name] && name !== "walks" && name !== "nearby") set(true);
+    box.addEventListener("change", () => { layersState[name] = box.checked; saveLayers(layersState); set(box.checked); });
+  }
+}
+
 // ---------- trains on the map ----------
 
 function setTrains(on) {
@@ -1435,6 +1457,7 @@ async function start() {
     onStation: (id) => { const s = byId.get(id); if (s) { map.closePopup(); openStation(s); } },
   });
   trainLayer.onUpdate(({ count, ok }) => { $("trains-status").textContent = ok ? trainCountText(count) : t("trains.unavailable"); });
+  initLayers();
   stationsLayer.addTo(map);
   labelsLayer.addTo(map);
   if (window.matchMedia(MOBILE).matches) setPanel(false); // phones: map first, panel one tap away
