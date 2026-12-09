@@ -649,12 +649,11 @@ function nearbyCentre() {
   if (isPoint(tripFrom)) return Promise.resolve(tripFrom);
   if (tripFrom?.id) { const s = byId.get(tripFrom.id); if (s) return Promise.resolve(s); }
   return new Promise((resolve) => {
-    if (!("geolocation" in navigator)) { resolve(null); return; }
-    navigator.geolocation.getCurrentPosition((position) => {
+    locate().then((position) => {
       const here = { here: true, lat: position.coords.latitude, lon: position.coords.longitude, name: t("trip.myLocation") };
       if (!tripFrom) setTripFrom(here);
       resolve(here);
-    }, () => resolve(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    }, (err) => { if (err) locationError(err); resolve(null); });
   });
 }
 
@@ -761,16 +760,32 @@ function renderQuickPicks() {
   box.replaceChildren(chips, list);
 }
 
+const GEO_DENIED = 1; // GeolocationPositionError codes
+const LOCATION_HELP_MS = 12000;
+const GPS_OPTIONS = { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 };
+const WIFI_OPTIONS = { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 };
+
+/** Say why "My location" failed: blocked (and how to unblock) or just slow / unavailable. */
+function locationError(err) {
+  toast(t(err?.code === GEO_DENIED ? "map.locationBlocked" : err?.code ? "map.locationSlow" : "map.noLocation"), LOCATION_HELP_MS);
+}
+
+/** Your position: GPS first, then (laptops without GPS often time out) once more at Wi-Fi accuracy. */
+function locate() {
+  return new Promise((resolve, reject) => {
+    if (!("geolocation" in navigator)) { reject(null); return; }
+    navigator.geolocation.getCurrentPosition(resolve, (err) => {
+      if (err.code === GEO_DENIED) { reject(err); return; }
+      navigator.geolocation.getCurrentPosition(resolve, reject, WIFI_OPTIONS);
+    }, GPS_OPTIONS);
+  });
+}
+
 function useMyLocation() {
-  if (!("geolocation" in navigator)) { toast(t("map.noLocation")); return; }
   $("trip-here").disabled = true;
-  navigator.geolocation.getCurrentPosition((position) => {
-    $("trip-here").disabled = false;
+  locate().then((position) => {
     setTripFrom({ here: true, lat: position.coords.latitude, lon: position.coords.longitude, name: t("trip.myLocation") });
-  }, () => {
-    $("trip-here").disabled = false;
-    toast(t("map.noLocation"));
-  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  }, locationError).finally(() => { $("trip-here").disabled = false; });
 }
 
 // The trip lives in the address bar, so a link to it can be shared (except "my location").
@@ -1240,10 +1255,8 @@ function setPanel(open, full = false) {
 }
 
 function nearMe() {
-  if (!("geolocation" in navigator)) { toast(t("map.noLocation")); return; }
   $("near-me").disabled = true;
-  navigator.geolocation.getCurrentPosition((position) => {
-    $("near-me").disabled = false;
+  locate().then((position) => {
     const here = { lat: position.coords.latitude, lon: position.coords.longitude };
     const close = nearest(stations, here, NEAR_COUNT);
     if (youAreHere) youAreHere.remove();
@@ -1257,10 +1270,7 @@ function nearMe() {
       el("p", "meta", t("map.nearTitle")),
       ...close.map(({ station, km }) => stationButton(station, t("map.walk", { min: walkMinutes(km) }))),
     );
-  }, () => {
-    $("near-me").disabled = false;
-    toast(t("map.noLocation"));
-  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  }, locationError).finally(() => { $("near-me").disabled = false; });
 }
 
 // ---------- loading ----------

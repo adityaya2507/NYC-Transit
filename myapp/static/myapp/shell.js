@@ -8,12 +8,12 @@ import { registerServiceWorker } from "./push.js";
 const TOAST_MS = 5000;
 let toastTimer = null;
 
-export function toast(text) {
+export function toast(text, ms = TOAST_MS) {
   const node = document.getElementById("toast");
   node.textContent = text;
   node.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (node.hidden = true), TOAST_MS);
+  toastTimer = setTimeout(() => (node.hidden = true), ms);
 }
 
 function selectOption(select, value) {
