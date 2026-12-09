@@ -52,7 +52,7 @@ export const longName = (route) =>
   : route === "6X" || route === "7X" ? t("line.express", { route: route[0] })
   : Object.hasOwn(LINE_NAMES, route) ? t(`line.${route}`) : t("line.name", { route });
 // Our own icons (brand/icons/), drawn in the same 24px, 2px-stroke style as the Lucide set.
-export const BRAND_ICONS = new Set(["activity", "arrow-right", "board", "briefcase", "chart", "chevron-down", "cloud-off", "compass",
+export const BRAND_ICONS = new Set(["college", "activity", "arrow-right", "board", "briefcase", "chart", "chevron-down", "cloud-off", "compass",
   "elevator", "history", "house", "hub", "moon", "settings-2", "signal", "sparkle", "sun", "user-round"]);
 export const iconUrl = (name) => new URL(`./${BRAND_ICONS.has(name) ? "brand/icons" : "vendor/lucide"}/${name}.svg`, import.meta.url).href;
 export function icon(name) {

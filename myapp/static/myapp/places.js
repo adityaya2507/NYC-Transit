@@ -10,7 +10,7 @@ const LINES_KEY = "nyc-transit-line-use";
 const PREFS_KEY = "nyc-transit-prefs";
 export const MAX_RECENT = 12;
 const MAX_OTHER_PLACES = 8;
-export const PLACE_KINDS = ["home", "work"];
+export const PLACE_KINDS = ["home", "work", "college"];
 
 function read(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (_) { return fallback; }
@@ -35,7 +35,7 @@ export const samePlace = (a, b) => Boolean(a && b && (a.id ? a.id === b.id : !b.
 
 export function getPlaces() {
   const data = read(PLACES_KEY, {});
-  return { home: data.home || null, work: data.work || null, other: Array.isArray(data.other) ? data.other : [] };
+  return { home: data.home || null, work: data.work || null, college: data.college || null, other: Array.isArray(data.other) ? data.other : [] };
 }
 
 export function setPlace(kind, place, label = "") {

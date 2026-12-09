@@ -11,6 +11,7 @@ import { clearCommute, loadCommute } from "./trip.js";
 import { favoriteRoutes, isPending, loadFavorites, onFavoritesChange, savedStations, stationPending, toggleFavorite, toggleStation } from "./favorites.js";
 import { getIdToken, signIn, signOut } from "./auth.js";
 import { disablePush, enablePush, pushSupport } from "./push.js";
+import "./i18n-nav.js"; // College and other newer wording
 import {
   PLACE_KINDS, clearHistory, frequentLines, getPlaces, getPrefs, planUrl, recentTrips, removePlace, setPlace, setPrefs,
 } from "./places.js";
@@ -51,7 +52,7 @@ function renderAccount() {
 
 function placeRow(kind, place, index = -1) {
   const row = el("div", "place-row");
-  const iconName = kind === "home" ? "house" : kind === "work" ? "briefcase" : "star";
+  const iconName = { home: "house", work: "briefcase", college: "college" }[kind] || "star";
   const label = kind === "other" ? (place.label || place.name) : t(`places.${kind}`);
   const text = el("div", "place-text");
   text.append(el("strong", null, label), el("span", "meta", place ? place.name : t("profile.notSet")));
@@ -86,7 +87,7 @@ function placeRow(kind, place, index = -1) {
 
 function renderPlaces() {
   const places = getPlaces();
-  const rows = [placeRow("home", places.home), placeRow("work", places.work), ...places.other.map((p, i) => placeRow("other", p, i))];
+  const rows = [placeRow("home", places.home), placeRow("work", places.work), placeRow("college", places.college), ...places.other.map((p, i) => placeRow("other", p, i))];
   const add = el("button", "text-btn add-place");
   add.type = "button";
   add.append(icon("plus"), el("span", null, t("profile.addPlace")));

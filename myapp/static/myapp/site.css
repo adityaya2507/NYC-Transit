@@ -575,6 +575,20 @@ body[data-page="map"] .footer { display: none; }
 .map-panel-head { padding: 14px 16px 10px; display: grid; gap: 10px; }
 .map-panel-head h1 { font-size: var(--fs-title3); font-weight: var(--fw-semibold); line-height: 1.2; letter-spacing: -.015em; }
 .map-panel-body { padding: 4px 16px 16px; overflow-y: auto; display: grid; gap: 16px; align-content: start; overscroll-behavior: contain; }
+/* Desktop: the planner can be collapsed to its title and dragged wider or narrower. */
+@media (min-width: 761px) {
+  .map-panel { width: min(var(--panel-w, 380px), calc(100% - 24px)); }
+  .map-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .map-panel .map-panel-toggle { display: inline-flex; }
+  .map-panel.collapsed { bottom: auto; }
+  .map-panel.collapsed .map-panel-body, .map-panel.collapsed .panel-resize { display: none; }
+  .panel-resize {
+    position: absolute; top: 0; right: -6px; bottom: 0; width: 12px; z-index: 2; cursor: ew-resize; border: 0; padding: 0; background: none;
+  }
+  .panel-resize::after { content: ""; position: absolute; top: 50%; left: 4px; width: 4px; height: 36px; margin-top: -18px; border-radius: 2px; background: var(--rule-strong); opacity: 0; transition: opacity var(--fast); }
+  .map-panel:hover .panel-resize::after, .panel-resize:focus-visible::after, .panel-resize.dragging::after { opacity: 1; }
+}
+@media (max-width: 760px) { .panel-resize { display: none; } }
 body[data-page="plan"] .trip-planner > .section-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .map-search { position: relative; }
 .map-search .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
@@ -608,6 +622,10 @@ body[data-page="plan"] .trip-planner > .section-title { position: absolute; widt
 .map-style-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
 .map-style-dark { background: #1c1f24; }
 .map-style-lines .leaflet-tile-pane { display: none; } /* just the subway, like a schematic */
+/* Light mode: a quieter street map so the subway lines and your route lead (labels stay sharp).
+   "Street map" style keeps the full-colour map. */
+:root[data-theme="light"] .map-style-auto .leaflet-tile-pane { filter: saturate(.45) brightness(1.03) contrast(.97); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .map-style-auto .leaflet-tile-pane { filter: saturate(.45) brightness(1.03) contrast(.97); } }
 .map-style-lines { background: var(--surface) !important; }
 .leaflet-popup-content-wrapper { border-radius: var(--radius-md); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .leaflet-popup-tip { background: var(--surface); }
@@ -1278,6 +1296,14 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
 .hub-shortcut .icon { width: 16px; height: 16px; color: var(--accent); }
 .hub-shortcut:hover { background: var(--surface-2); }
 
+/* Wide screens: live departures near you fill the space beside the search. */
+.hub-hero > .hub-nearby { margin-top: 16px; }
+@media (min-width: 960px) { /* same 12 columns as the cards below, so every edge lines up */
+  .hub-hero { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+  .hub-hero-inner { grid-column: span 7; max-width: none; }
+  .hub-hero > .hub-nearby { grid-column: span 5; margin-top: 0; }
+}
+
 /* ---------- cards ---------- */
 .hub-grid {
   display: grid; align-items: start; gap: 16px; margin-top: 24px;
@@ -1291,9 +1317,9 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
 .hub-card[hidden] { display: none; }
 .hub-status { grid-column: span 7; }
 .hub-commute { grid-column: span 5; }
-.hub-nearby { grid-column: span 7; }
-.hub-alerts { grid-column: span 5; }
-.hub-saved, .hub-recent { grid-column: span 6; }
+
+.hub-alerts { grid-column: span 7; }
+.hub-saved, .hub-recent { grid-column: span 5; }
 .hub-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .hub-card-head h2 { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-headline); font-weight: var(--fw-semibold); letter-spacing: -.01em; }
 .hub-more { display: inline-flex; align-items: center; gap: 0; color: var(--accent); font-weight: var(--fw-regular); font-size: var(--fs-body); text-decoration: none; white-space: nowrap; }
@@ -1351,16 +1377,18 @@ html.a11y-contrast :focus-visible { outline: 3px solid var(--accent) !important;
 .departure-times strong { font-weight: 600; color: var(--live); }
 .departure-times span { color: var(--muted); font-size: var(--fs-subhead); }
 
-.hub-recent-list { display: grid; gap: 6px; }
+.hub-recent-list { display: grid; gap: 0; margin: -4px 0; }
 .hub-recent-trip {
-  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm);
-  color: inherit; text-decoration: none; background: var(--surface-2);
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 4px; border-radius: 0;
+  color: inherit; text-decoration: none; background: none; border-top: 1px solid var(--rule);
   transition: background-color var(--fast);
 }
-.hub-recent-trip:hover { background: var(--surface-3); }
-.hub-recent-trip > span:not(.icon) { display: grid; flex: 1; min-width: 0; }
-.hub-recent-trip .meta { margin: 0; }
-.hub-recent-trip strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-recent-list > .hub-recent-trip:first-child { border-top: 0; }
+.hub-recent-trip:hover { background: var(--surface-2); }
+.hub-recent-trip > .icon { width: 16px; height: 16px; color: var(--faint); flex: none; }
+.hub-recent-trip > span:not(.icon) { display: flex; align-items: baseline; gap: 6px; flex: 1; min-width: 0; }
+.hub-recent-trip .meta { margin: 0; font-size: var(--fs-footnote); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hub-recent-trip strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); font-size: var(--fs-body); flex: none; max-width: 60%; }
 
 .card-error {
   display: grid; justify-items: start; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm);
@@ -1462,7 +1490,7 @@ body[data-page="plan"] #trip-title { display: none; }
 .place-form-foot { display: flex; gap: 10px; align-items: center; }
 .place-form-foot .field { flex: 1; }
 .commute-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-headline); }
-.sub-title { font-size: var(--fs-footnote); font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.sub-title { font-size: var(--fs-footnote); font-weight: var(--fw-medium); letter-spacing: 0; color: var(--muted); }
 .line-saved { display: inline-flex; align-items: center; gap: 4px; }
 .icon-btn.small { width: 32px; height: 32px; min-height: 32px; }
 .pref-list { display: grid; gap: 4px; }
@@ -1496,12 +1524,15 @@ body[data-page="stations"] .headline-read,
 body[data-page="lines"] #commute { display: none !important; }
 
 .hub-status-headline + .hub-meter { margin-top: 2px; }
-.hub-hubs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.hub-hubs { display: grid; grid-template-columns: 1fr; gap: 0; }
 .hub-hub {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px;
-  border-radius: var(--radius-sm); background: var(--surface-2); color: inherit; text-decoration: none; font-size: var(--fs-body);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 2px;
+  border-top: 1px solid var(--rule); color: inherit; text-decoration: none; font-size: var(--fs-body);
 }
-.hub-hub:hover { background: var(--surface-3); }
+.hub-hubs > .hub-hub:first-child { border-top: 0; }
+@media (min-width: 960px) { .hub-hero .hub-hub:nth-child(n+5) { display: none; } } /* keep the card level with the search */
+.hub-hub strong { font-weight: var(--fw-medium); }
+.hub-hub:hover { background: var(--surface-2); }
 .hub-hub .hub-bullets { justify-content: flex-end; }
 @media (max-width: 760px) {
   .hub-feature { grid-template-columns: auto 1fr; column-gap: 14px; padding: 14px 16px; }
@@ -1652,3 +1683,9 @@ body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
 .btn.danger:hover { background: var(--bad-bg); }
 .sign-line-link { display: inline-flex; border-radius: 50%; transition: transform var(--fast) var(--ease); }
 .sign-line-link:hover, .sign-line-link:focus-visible { transform: translateY(-2px); }
+
+/* Phones: pinch to zoom, so the +/- buttons go (as in Apple Maps); the layer and full-screen buttons stay. */
+@media (max-width: 760px) and (pointer: coarse) {
+  .leaflet-control-zoom { display: none; }
+  .leaflet-bar a, .leaflet-touch .leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
+}

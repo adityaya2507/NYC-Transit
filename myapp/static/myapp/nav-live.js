@@ -31,6 +31,10 @@ const HEADING_MIN_MOVE_M = 4; // compute a heading from two fixes at least this 
 const ARRIVALS_POLL_MS = 30000;
 const TICK_MS = 10000;
 const FRESH_FIX_MS = 30000;
+const WEAK_ACCURACY_M = 50; // worse than this: say the GPS is weak (and don't reroute on it)
+const STALE_FIX_MS = 20000; // no fix for this long: grey dot, "last known position"
+const PROGRESS_STEP_M = 3; // redraw the walked/remaining split after moving this far
+const ROUTE_DONE = "#9aa3ad";
 const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "fr-HT", ru: "ru-RU" };
 const ARROWS = {
   left: "corner-up-left", right: "corner-up-right", "slight left": "arrow-up-left", "slight right": "arrow-up-right",
@@ -85,6 +89,12 @@ export function startNavigation(opts) {
   let smoothed = null;
   let shown = null; // where the dot is drawn (snapped to the route when you're on it)
   let nextMarker = null;
+  let routeCum = null; // cumulative metres along the walking route
+  let doneLine = null; // the part already walked, greyed out
+  let restLines = []; // casing + blue for the part still to walk
+  let arrowMarks = []; // [{d, marker}] direction arrows, hidden once passed
+  let progressAt = -Infinity;
+  let lastRaw = null;
   const spoken = new Set();
   const offState = {};
   const timers = [];
@@ -169,19 +179,39 @@ export function startNavigation(opts) {
 
   function drawRoute() {
     routeLayer?.remove();
+    progressAt = -Infinity;
     if (!route) return;
-    routeLayer = L.layerGroup([
-      L.polyline(route.geometry, { color: ROUTE_CASING, weight: 11, opacity: 0.9, interactive: false, lineCap: "round", lineJoin: "round" }),
+    routeCum = cumulative(route.geometry);
+    doneLine = L.polyline([], { color: ROUTE_DONE, weight: 7, opacity: 0.75, interactive: false, lineCap: "round", lineJoin: "round" });
+    restLines = [
+      L.polyline(route.geometry, { color: ROUTE_CASING, weight: 11, opacity: 0.95, interactive: false, lineCap: "round", lineJoin: "round" }),
       L.polyline(route.geometry, { color: ROUTE_BLUE, weight: 7, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round", ...(route.estimated ? { dashArray: "2 12" } : {}) }),
-    ]).addTo(layer);
+    ];
+    routeLayer = L.layerGroup([doneLine, ...restLines]).addTo(layer);
     // Little arrows along the way, so the direction is clear at a glance.
-    const cum = cumulative(route.geometry);
-    for (let d = ARROW_EVERY_M / 2; d < cum[cum.length - 1] - 10; d += ARROW_EVERY_M) {
-      const at = pointAlong(route.geometry, d, cum);
-      const deg = routeBearing(route.geometry, d, cum);
-      L.marker(at, { icon: L.divIcon({ className: "", html: `<span class="nav-route-arrow" style="transform:rotate(${deg}deg)"></span>`, iconSize: [14, 14] }),
+    arrowMarks = [];
+    for (let d = ARROW_EVERY_M / 2; d < routeCum[routeCum.length - 1] - 10; d += ARROW_EVERY_M) {
+      const at = pointAlong(route.geometry, d, routeCum);
+      const deg = routeBearing(route.geometry, d, routeCum);
+      const marker = L.marker(at, { icon: L.divIcon({ className: "", html: `<span class="nav-route-arrow" style="transform:rotate(${deg}deg)"></span>`, iconSize: [14, 14] }),
         interactive: false, keyboard: false }).addTo(routeLayer);
+      arrowMarks.push({ d, marker });
     }
+  }
+
+  /** Grey out the part of the walk already done; the blue line starts where you are. */
+  function showProgress(along) {
+    if (!route || !routeCum || Math.abs(along - progressAt) < PROGRESS_STEP_M) return;
+    progressAt = along;
+    const line = route.geometry;
+    const split = pointAlong(line, along, routeCum);
+    const done = [];
+    const rest = [split];
+    for (let i = 0; i < line.length; i += 1) (routeCum[i] <= along ? done : rest).push(line[i]);
+    done.push(split);
+    doneLine.setLatLngs(done.length > 1 ? done : []);
+    restLines.forEach((l) => l.setLatLngs(rest.length > 1 ? rest : []));
+    arrowMarks.forEach(({ d, marker }) => marker.setOpacity(d < along + 8 ? 0 : 1));
   }
 
   function overview() {
@@ -353,6 +383,7 @@ export function startNavigation(opts) {
     const c = position.coords;
     gpsProblem = "";
     const raw = { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: Date.now() };
+    lastRaw = raw; // what the phone said last, even if the jump filter holds it back
     const walking = stage().kind === "walk";
     // Walking between tall buildings, fixes jump: hold a jump until a second fix agrees, and blend
     // fixes by how accurate each one is. On a bus or train, take fixes as they come.
@@ -376,6 +407,7 @@ export function startNavigation(opts) {
     } else if (gpsHeading !== null) heading = blendHeading(heading, gpsHeading);
     dot.setLatLng([shown.lat, shown.lon]);
     accuracyCircle.setLatLng([fix.lat, fix.lon]).setRadius(Math.max(3, fix.accuracy || 0));
+    markDot();
     if (!layer.hasLayer(dot)) { accuracyCircle.addTo(layer); dot.addTo(layer); }
     rotate();
     centre(true);
@@ -384,9 +416,25 @@ export function startNavigation(opts) {
     else render();
   }
 
+  /** The dot says how much to trust it: weak (wide circle) or stale (grey, "last known position"). */
+  function gpsState() {
+    const latest = lastRaw || fix;
+    if (!latest) return "";
+    if (Date.now() - latest.at > STALE_FIX_MS) return "stale";
+    if (Number.isFinite(latest.accuracy) && latest.accuracy > WEAK_ACCURACY_M) return "weak";
+    return "";
+  }
+  function markDot() {
+    const state = gpsState();
+    const box = dot.getElement()?.querySelector(".nav-dot");
+    if (box) { box.classList.toggle("stale", state === "stale"); box.classList.toggle("weak", state === "weak"); }
+    accuracyCircle.setStyle({ opacity: state === "stale" ? 0.15 : 0.4, fillOpacity: state === "stale" ? 0.05 : 0.12 });
+  }
+
   function walkUpdate() {
     const p = project(route.geometry, fix);
     const g = guidance(route, p.along);
+    showProgress(shown?.snapped ? shown.along : p.along);
     const end = route.geometry[route.geometry.length - 1];
     if (arrived(distanceM(fix, end), fix.accuracy) || (g.remaining < 10 && p.offset < 25)) {
       const s = stage();
@@ -415,7 +463,10 @@ export function startNavigation(opts) {
     }
     const cue = g.step ? announcement(spoken, g.next, g.toNext) : null;
     if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what: stepText(g.step, placeName(stage().leg.to)) }));
-    if (cue === "now") say(stepText(g.step, placeName(stage().leg.to)));
+    if (cue === "now") {
+      say(stepText(g.step, placeName(stage().leg.to)));
+      try { navigator.vibrate?.(180); } catch (_) {} // a tap on the wrist/pocket at the turn (Android; iPhone browsers ignore it)
+    }
     render(g, off.off);
   }
 
@@ -536,6 +587,11 @@ export function startNavigation(opts) {
       head.append(pin, words);
     }
     if (gpsProblem) sub.append(el("span", "nav-warn", gpsProblem));
+    else if (s.kind === "walk" || s.kind === "arrived") {
+      const state = gpsState();
+      if (state === "stale") sub.append(el("span", "nav-warn", t("nav.gpsStale")));
+      else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
+    }
     banner.classList.toggle("off-route", !!off);
     banner.replaceChildren(head, sub);
 
@@ -551,6 +607,15 @@ export function startNavigation(opts) {
       if (walkLeft > 0) facts.push(t("nav.walkLeft", { dist: distanceText(walkLeft) }));
       facts.push(t("trip.eta", { time: clockText(new Date(eta * 1000)) }));
       summary.append(el("span", "meta", facts.join(" · ")));
+      // The next ride, so you know what you're walking to.
+      const nextBoard = stages.slice(index).find((x) => x.kind === "board");
+      if (nextBoard && s.kind !== "ride") {
+        const line = el("p", "nav-next-ride");
+        const when = Number.isFinite(nextBoard.leg.depart) ? ` · ${clockText(new Date((nextBoard.leg.depart + shift) * 1000))}` : "";
+        line.append(document.createTextNode(`${t("nav.nextRide")} `), bullet(nextBoard.leg.route),
+          document.createTextNode(` ${t("trip.toward", { place: nextBoard.leg.toward?.[0] || "" })} · ${nextBoard.leg.from?.name || ""}${when}`));
+        summary.append(line);
+      }
     }
     const end = button(t("nav.end"), () => { stop(); opts.onEnd?.(); }, "danger");
     const steps = el("details", "nav-steps");
@@ -623,9 +688,14 @@ export function startNavigation(opts) {
   keepAwake();
   startWatching();
   timers.push(setInterval(() => { if (stage().kind !== "walk" || !fix) render(); }, TICK_MS));
+  let lastState = "";
+  timers.push(setInterval(() => { // GPS going quiet (indoors, underground): say so instead of pretending
+    const now = gpsState();
+    if (now !== lastState) { lastState = now; markDot(); render(); }
+  }, 5000));
   timers.push(setInterval(loadDepartures, ARRIVALS_POLL_MS));
   go(index, { speak: false });
   if (settings.orientation === "heading") setHeadingUp(true);
   say(stages[index].kind === "walk" ? t("nav.starting", { place: placeName(lastTo()) }) : stageSpeech());
-  return { stop, stage: () => stage(), state: () => ({ index, fix, route, follow, headingUp }) };
+  return { stop, stage: () => stage(), state: () => ({ index, fix, route, follow, headingUp, walked: progressAt, doneLength: doneLine?.getLatLngs().length || 0 }) };
 }

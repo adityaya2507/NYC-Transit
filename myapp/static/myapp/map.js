@@ -158,7 +158,7 @@ function drawLines() {
   labelsLayer.clearLayers();
   const outline = { good: cssVar("--surface"), info: cssVar("--surface"), bad: cssVar("--bad"), planned: cssVar("--planned-mark") };
   const zoom = map.getZoom();
-  const weight = zoom >= 13 ? LINE_WEIGHT : SMALL_ZOOM_WEIGHT;
+  const weight = lineWeight(zoom);
   const routes = [...new Set([...Object.keys(paths), ...Object.keys(shapes)])];
   const drawn = [];
   for (const route of routes) {
@@ -172,7 +172,7 @@ function drawLines() {
   // outline never covers a line. Problem lines get a red or amber outline.
   for (const { route, visible, points } of drawn) {
     if (!visible) continue;
-    L.polyline(points, { color: outline[lineSeverity(route)], weight: weight + CASING_EXTRA, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(linesLayer);
+    L.polyline(points, { color: outline[lineSeverity(route)], weight: weight + (zoom >= 13 ? CASING_EXTRA : 1.5), opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(linesLayer);
   }
   for (const { route, visible, points } of drawn) {
     const line = L.polyline(points, {
@@ -219,9 +219,22 @@ function drawLineLabels(drawn) {
   }
 }
 
+/** Lines thin out as you zoom out, so the city-wide view stays a map, not a tangle. */
+function lineWeight(zoom) {
+  return zoom >= 15 ? LINE_WEIGHT + 1 : zoom >= 13 ? LINE_WEIGHT : zoom >= 12 ? SMALL_ZOOM_WEIGHT : zoom >= 11 ? 2 : 1.5;
+}
+
 function stationRadius() {
   const zoom = map.getZoom();
-  return zoom >= 15 ? 7 : zoom >= 13 ? 5 : zoom >= 12 ? 4 : 3;
+  return zoom >= 15 ? 7 : zoom >= 13 ? 5 : zoom >= 12 ? 3.5 : 3;
+}
+
+/** Zoomed out, only the big interchanges get a dot; zoom in and the rest appear. A station on
+ *  your trip, on a line you picked, or with a problem always shows. */
+function stationShownAtZoom(station, zoom) {
+  if (zoom >= 13) return true;
+  const lines = station.lines.length;
+  return zoom >= 12 ? lines >= 2 : lines >= 4;
 }
 
 function stationStyle(station) {
@@ -231,6 +244,8 @@ function stationStyle(station) {
   const onVisible = station.lines.some(lineVisible);
   const shown = onFocus && onVisible;
   if (station.kind === "lirr" && !showLirr() && !shown) return { radius: 0, opacity: 0, fillOpacity: 0 };
+  const pinned = (shownTrip() && tripStations().has(station.id)) || (focusLine && station.lines.includes(focusLine)) || kind !== "good";
+  if (!pinned && !stationShownAtZoom(station, map.getZoom())) return { radius: 0, opacity: 0, fillOpacity: 0, weight: 0 };
   const stroke = kind === "bad" ? cssVar("--bad") : kind === "planned" ? cssVar("--planned-mark") : stepFree ? cssVar("--accent") : cssVar("--ink");
   return {
     radius: stationRadius() + (kind === "good" ? 0 : 1),
@@ -1114,6 +1129,7 @@ function openNavigation(option = tripOption, resumed = null) {
   if (isPhone()) setPanel(false);
   map.removeLayer(tripLayer); // navigation draws its own route
   const back = () => { if (!map.hasLayer(tripLayer)) tripLayer.addTo(map); };
+  window.nycNavState = () => navigation?.state?.(); // read-only, for tests and debugging
   navigation = startNavigation({
     map, L, option, from: resumed?.from || tripFrom, to: resumed?.to || tripTo,
     stage: resumed?.stage, shift: resumed?.shift,
@@ -1355,6 +1371,47 @@ function initSheet() {
   });
 }
 
+// Desktop: drag the planner's right edge (or use the arrow keys on it) to make it wider or narrower.
+const PANEL_W_KEY = "nyc-transit-panel-width";
+const PANEL_MIN_W = 320;
+const PANEL_MAX_W = 560;
+function initPanelResize() {
+  const panel = $("map-panel");
+  const handle = el("div", "panel-resize");
+  handle.setAttribute("role", "separator");
+  handle.setAttribute("aria-orientation", "vertical");
+  handle.setAttribute("aria-label", t("map.resizePanel"));
+  handle.setAttribute("aria-valuemin", String(PANEL_MIN_W));
+  handle.setAttribute("aria-valuemax", String(PANEL_MAX_W));
+  handle.tabIndex = 0;
+  const apply = (w, keep = true) => {
+    const width = Math.round(Math.max(PANEL_MIN_W, Math.min(PANEL_MAX_W, w)));
+    panel.style.setProperty("--panel-w", `${width}px`);
+    handle.setAttribute("aria-valuenow", String(width));
+    if (keep) { try { localStorage.setItem(PANEL_W_KEY, String(width)); } catch (_) {} }
+    map?.invalidateSize({ pan: false });
+  };
+  let saved = 380;
+  try { saved = Number(localStorage.getItem(PANEL_W_KEY)) || 380; } catch (_) {}
+  apply(saved, false);
+  handle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    handle.classList.add("dragging");
+    const left = panel.getBoundingClientRect().left;
+    const move = (ev) => apply(ev.clientX - left);
+    const up = () => { handle.classList.remove("dragging"); handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", up); };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+  });
+  handle.addEventListener("keydown", (e) => {
+    const now = Number(handle.getAttribute("aria-valuenow")) || 380;
+    if (e.key === "ArrowRight") { apply(now + 20); e.preventDefault(); }
+    if (e.key === "ArrowLeft") { apply(now - 20); e.preventDefault(); }
+  });
+  panel.append(handle);
+}
+
 function setPanel(open, full = false) {
   if (isPhone()) {
     const max = $("map-panel").parentElement.clientHeight;
@@ -1476,6 +1533,7 @@ function addMapControls() {
 async function start() {
   map = L.map("map", { zoomControl: false, preferCanvas: true, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM })
     .setView(NYC_CENTER, START_ZOOM);
+  initPanelResize();
   L.control.zoom({ position: "topright" }).addTo(map);
   addMapControls();
   map.createPane("dimmed").style.opacity = String(DIM_OPACITY);

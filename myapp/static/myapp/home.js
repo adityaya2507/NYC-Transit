@@ -75,6 +75,8 @@ function renderShortcuts() {
     : chip("house", t("home.setHome"), "/profile/#places"));
   chips.push(places.work ? chip("briefcase", t("places.work"), planUrl(null, places.work), places.work.name)
     : chip("briefcase", t("home.setWork"), "/profile/#places"));
+  chips.push(places.college ? chip("college", t("places.college"), planUrl(null, places.college), places.college.name)
+    : chip("college", t("home.setCollege"), "/profile/#places"));
   places.other.slice(0, 2).forEach((p) => chips.push(chip("star", p.label || p.name, planUrl(null, p), p.name)));
   chips.push(chip("signal", t("home.liveTrains"), "/map/"));
   chips.push(chip("board", t("home.departures"), "/stations/"));

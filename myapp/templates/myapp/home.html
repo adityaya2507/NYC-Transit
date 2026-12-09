@@ -56,6 +56,13 @@
         </form>
         <div id="hub-shortcuts" class="hub-shortcuts" aria-label="Shortcuts" data-i18n-aria="home.shortcuts"></div>
       </div>
+      <section id="hub-nearby" class="hub-card hub-nearby" aria-labelledby="hub-nearby-title">
+        <div class="hub-card-head">
+          <h2 id="hub-nearby-title" data-i18n="home.nearby">Near you</h2>
+          <a class="hub-more" href="/map/"><span data-i18n="nav.explore">Explore</span><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/chevron-right.svg' %}')" aria-hidden="true"></span></a>
+        </div>
+        <div id="hub-nearby-body" aria-live="polite"></div>
+      </section>
     </section>
 
     <div class="hub-grid">
@@ -75,13 +82,7 @@
         <div id="hub-commute-body" aria-live="polite"></div>
       </section>
 
-      <section id="hub-nearby" class="hub-card hub-nearby" aria-labelledby="hub-nearby-title">
-        <div class="hub-card-head">
-          <h2 id="hub-nearby-title" data-i18n="home.nearby">Near you</h2>
-          <a class="hub-more" href="/map/"><span data-i18n="nav.explore">Explore</span><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/chevron-right.svg' %}')" aria-hidden="true"></span></a>
-        </div>
-        <div id="hub-nearby-body" aria-live="polite"></div>
-      </section>
+
 
       <section id="hub-alerts" class="hub-card hub-alerts" aria-labelledby="hub-alerts-title">
         <div class="hub-card-head">

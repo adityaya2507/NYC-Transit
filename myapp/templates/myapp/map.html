@@ -31,19 +31,19 @@
         <section id="trip-planner" class="trip-planner" aria-labelledby="trip-title">
           <h2 id="trip-title" class="section-title" data-i18n="trip.title">Directions</h2>
           <div class="travel-modes" role="group" aria-label="How to travel" data-i18n-aria="mode.label">
-            <button class="travel-btn" type="button" data-travel="transit" aria-pressed="true"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/train-front.svg' %}')" aria-hidden="true"></span><span data-i18n="mode.transit">Subway + walking</span></button>
+            <button class="travel-btn" type="button" data-travel="transit" aria-pressed="true"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/train-front.svg' %}')" aria-hidden="true"></span><span data-i18n="mode.transit">Transit</span></button>
             <button class="travel-btn" type="button" data-travel="walk" aria-pressed="false"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/footprints.svg' %}')" aria-hidden="true"></span><span data-i18n="mode.walk">Walking</span></button>
           </div>
           <div class="trip-fields">
             <div class="trip-field">
               <label for="trip-from" data-i18n="trip.from">From</label>
-              <input id="trip-from" class="field" type="search" placeholder="Your location, an address or a place" data-i18n-placeholder="nav.fromPlaceholder" autocomplete="off">
+              <input id="trip-from" class="field" type="search" placeholder="Start: address or place" data-i18n-placeholder="nav.fromPlaceholder" autocomplete="off">
               <button id="trip-here" class="text-btn trip-here" type="button" title="My location" data-i18n-title="trip.myLocation"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/navigation.svg' %}')" aria-hidden="true"></span><span data-i18n="trip.myLocation">My location</span></button>
               <div id="trip-from-results" class="map-results"></div>
             </div>
             <div class="trip-field">
               <label for="trip-to" data-i18n="trip.toLabel">To</label>
-              <input id="trip-to" class="field" type="search" placeholder="Where to? Address, place or station" data-i18n-placeholder="nav.toPlaceholder" autocomplete="off">
+              <input id="trip-to" class="field" type="search" placeholder="Where to?" data-i18n-placeholder="nav.toPlaceholder" autocomplete="off">
               <div id="trip-to-results" class="map-results"></div>
             </div>
             <button id="trip-swap" class="icon-btn trip-swap" type="button" aria-label="Swap start and destination" data-i18n-aria="trip.swap"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-down-up.svg' %}')" aria-hidden="true"></span></button>

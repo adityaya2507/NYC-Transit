@@ -213,3 +213,20 @@ dialog.nav-settings::backdrop { background: rgb(0 0 0 / .45); }
 .entrance-pin.exit-only { background: #b42318; }
 .bullet.ferry { border-radius: 6px; font-size: .7em; padding: 0 .35em; }
 .trip-route-words { margin: 4px 0 6px; font-size: var(--fs-body); font-weight: 500; color: var(--ink); }
+
+/* GPS honesty: a weak fix gets a softer dot, a stale one goes grey ("last known position"). */
+.nav-dot.weak .nav-dot-core { background: #5b9bf0; }
+.nav-dot.stale .nav-dot-core { background: #9aa3ad; box-shadow: 0 0 0 1px rgb(0 0 0 / .15); }
+.nav-dot.stale .nav-dot-cone { display: none; }
+.nav-next-ride { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 0; font-size: var(--fs-footnote); color: var(--muted); }
+.nav-next-ride .bullet { width: 18px; height: 18px; font-size: 11px; }
+/* While navigating, live buses, trains and nearby pins step back so the blue line leads. */
+body.navigating .bus-marker, body.navigating .bus-cluster, body.navigating .train-marker,
+body.navigating .nearby-pin, body.navigating .entrance-pin { opacity: .35; }
+
+/* One-handed on a phone: the map buttons sit low on the right, within thumb reach, just above the panel. */
+@media (max-width: 760px) {
+  .nav-side { align-self: end; margin: 0 10px 12px 0; gap: 8px; }
+  .nav-ctl { width: 46px; height: 46px; }
+  .nav-sheet .nav-actions .btn, .nav-sheet > .btn { min-height: 48px; }
+}
