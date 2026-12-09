@@ -70,6 +70,14 @@ export function bullet(route, size = "") {
   if (shortName(base).length > 1) node.classList.add("wide");
   if (isLirr(base)) node.classList.add("lirr");
   if (isBus(base)) { node.classList.add("bus"); node.style.setProperty("--line", /SBS$/.test(base) ? "#00A1DE" : BUS_COLOR); }
+  if (base === "SIF") { // Staten Island Ferry
+    node.classList.add("ferry", "wide");
+    node.style.setProperty("--line", "#f47b20");
+    node.append(el("span", "bullet-label", t("ferry.short")));
+    node.setAttribute("role", "img");
+    node.setAttribute("aria-label", t("ferry.name"));
+    return node;
+  }
   node.append(el("span", "bullet-label", shortName(base)));
   node.setAttribute("role", "img");
   node.setAttribute("aria-label", express ? t("line.express", { route: base }) : longName(route));

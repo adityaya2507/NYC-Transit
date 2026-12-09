@@ -450,3 +450,31 @@ class MapLayerDataTests(SimpleTestCase):
 
     def test_entrances_need_zoom(self):
         self.assertEqual(self.client.get("/api/entrances/", {"bbox": "-74.1,40.6,-73.8,40.9"}).status_code, 400)
+
+
+class StatenIslandFerryTests(SimpleTestCase):
+    """The ferry follows NYC DOT's published pattern and is free."""
+
+    def test_weekday_rush_and_overnight(self):
+        from datetime import date
+        from myapp import ferry
+        sg = ferry.departures(ferry.RUSH_FROM_ST_GEORGE, weekday=True)
+        mins = [s // 60 for s in sg]
+        self.assertIn(0, mins)
+        self.assertIn(30, mins)  # every 30 minutes overnight
+        self.assertIn(7 * 60 + 15, mins)  # every 15 minutes 7-9 AM from St. George
+        self.assertEqual(sorted(mins), mins)
+        weekend = [s // 60 for s in ferry.departures(ferry.RUSH_FROM_ST_GEORGE, weekday=False)]
+        self.assertEqual(len(weekend), 48)
+        routes = ferry.routes(date(2026, 12, 9))
+        self.assertEqual({r.stops[0] for r in routes}, {ferry.ST_GEORGE, ferry.WHITEHALL})
+        self.assertTrue(all(r.mode == "ferry" for r in routes))
+
+    def test_free_and_keeps_the_transfer(self):
+        from myapp.fares import trip_fare
+        legs = [{"kind": "ride", "mode": "bus", "route": "S44", "depart": 0},
+                {"kind": "ride", "mode": "ferry", "route": "SIF", "depart": 1800},
+                {"kind": "ride", "route": "1", "depart": 4000}]
+        fare = trip_fare(legs)
+        self.assertEqual(fare["total"], 3.0)  # bus, free ferry, free transfer to the subway
+        self.assertEqual(legs[1]["fare_paid"], 0.0)

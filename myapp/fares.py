@@ -26,6 +26,8 @@ OUT_OF_SYSTEM_FREE = [{"Lexington Av/59 St", "Lexington Av/63 St"}, {"Junius St"
 def _kind(leg):
     if leg.get("mode") == "lirr" or str(leg.get("route", "")).startswith("LIRR-"):
         return "lirr"
+    if leg.get("mode") == "ferry":
+        return "ferry"
     if leg.get("mode") == "bus":
         return "express" if buses.is_express(leg.get("route")) else "bus"
     return "subway"
@@ -50,6 +52,9 @@ def trip_fare(legs):
         kind = _kind(leg)
         depart = leg.get("depart")
         before = total
+        if kind == "ferry":
+            leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            continue
         if kind == "lirr":
             leg["fare_paid"] = None  # its own ticket
             lirr = True

@@ -162,7 +162,7 @@ export function startNavigation(opts) {
       }
       if (leg.kind === "ride" && leg.shape?.length) {
         L.polyline(leg.shape, { color: "#fff", weight: 10, opacity: 0.9, interactive: false }).addTo(markers);
-        L.polyline(leg.shape, { color: leg.mode === "bus" ? (leg.color || "#0039A6") : LINE_COLORS[leg.route] || "#808183", weight: 6, opacity: 1, interactive: false }).addTo(markers);
+        L.polyline(leg.shape, { color: leg.mode === "bus" || leg.mode === "ferry" ? (leg.color || "#0039A6") : LINE_COLORS[leg.route] || "#808183", weight: 6, opacity: 1, interactive: false }).addTo(markers);
       }
     }
   }
@@ -508,7 +508,7 @@ export function startNavigation(opts) {
         if (s.leg.heading) sub.append(el("span", null, t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })));
         sub.append(el("span", "meta", t("bus.scheduleNote")));
       } else sub.append(el("span", "meta", t("nav.undergroundNote")));
-      actions.append(button(t(s.leg.mode === "bus" ? "bus.onBus" : "journey.onTrain"), () => {
+      actions.append(button(t(s.leg.mode === "bus" ? "bus.onBus" : s.leg.mode === "ferry" ? "ferry.onBoat" : "journey.onTrain"), () => {
         shift = Number.isFinite(s.leg.depart) ? Math.max(0, Date.now() / 1000 - s.leg.depart) : 0;
         go(index + 1);
       }, "primary"), button(t("journey.missed"), replanHere));

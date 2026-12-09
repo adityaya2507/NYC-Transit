@@ -331,7 +331,8 @@ function stopsTimeline(leg, nextRide, statuses) {
   return list;
 }
 
-const boardTitle = (leg, statuses) => withLines(leg.mode === "bus" ? "bus.board" : "trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title");
+const boardTitle = (leg, statuses) => (leg.mode === "ferry" ? el("h3", "trip-step-title", t("ferry.board"))
+  : withLines(leg.mode === "bus" ? "bus.board" : "trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title"));
 
 /** The full step-by-step view for one option. `departures` = {legIndex: [minutes]}. */
 export function optionSteps(option, { statuses, alerts, departures = {}, fare, when = { mode: "now" } }) {
@@ -385,7 +386,8 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const subwayRidesBefore = option.legs.slice(0, i).some((l) => l.kind === "ride" && !isLirr(l.route));
       // What you pay boarding this ride: the fare, nothing (free transfer), or an express step-up.
       const paid = leg.fare_paid;
-      const fareLine = isLirr(leg.route) ? t("trip.lirrTicket")
+      if (leg.mode === "ferry") body.append(el("p", "meta", t("ferry.typical")));
+      const fareLine = leg.mode === "ferry" ? t("ferry.free") : isLirr(leg.route) ? t("trip.lirrTicket")
         : paid === 0 ? t("trip.freeTransfer")
           : Number.isFinite(paid) && i > 0 && option.legs.slice(0, i).some((l) => l.kind === "ride" && l.fare_paid > 0) && paid < 7.25 && leg.mode === "bus" && /^(BM|BxM|QM|SIM|X)\d/.test(leg.route)
             ? t("fare.stepUp", { fare: fareText(paid) })
@@ -400,7 +402,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const leaving = when.mode === "now" && !isTimed(option) ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
       if (isTimed(option) && Number.isFinite(leg.depart)) {
         const at = el("p", `trip-live ${leg.live ? "live" : "scheduled"}`);
-        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? "bus.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
+        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? "bus.at" : leg.mode === "ferry" ? "ferry.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
         body.append(at);
       }
       if (leg.mode === "bus" && Array.isArray(departures[i]) && departures[i].length) {

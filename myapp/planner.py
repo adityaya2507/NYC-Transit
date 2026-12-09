@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 
 from . import buses as bus
 from . import lirr as lirr_timetable
+from . import ferry
 from . import router, timetable
 from . import transit as tr
 
@@ -117,6 +118,7 @@ class Context:
             trips, cutoff, self.live_used, self.live_missing = _live_trips(self.day, now)
         self.routes = router.build_routes(table, self.day, trips, cutoff)
         self.routes += _lirr_routes(self.day)
+        self.routes += ferry.routes(self.day)  # free, 24/7, published (not live) times
         self.serving = router.index_routes(self.routes)
         self.walks = tr._graph()[2]
 
@@ -557,6 +559,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         board = r.stops[i]
         if r.mode == "bus":
             leg = _bus_ride_leg(r, i, k)
+        elif r.mode == "ferry":
+            leg = ferry.ride_leg(r, tr._place)
         else:
             visited = [(sid, (r.offsets[x] - r.offsets[i]) / 60) for x, sid in enumerate(r.stops[i:k + 1], start=i)]
             leg = tr._ride_leg(r.route, r.direction, visited)

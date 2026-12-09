@@ -207,3 +207,4 @@ dialog.nav-settings::backdrop { background: rgb(0 0 0 / .45); }
   background: #1a7f37; color: #fff; font: 800 10px/1 system-ui, sans-serif; border: 1.5px solid #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
 .entrance-pin.elevator { background: var(--accent, #0a6cbd); }
 .entrance-pin.exit-only { background: #b42318; }
+.bullet.ferry { border-radius: 6px; font-size: .7em; padding: 0 .35em; }

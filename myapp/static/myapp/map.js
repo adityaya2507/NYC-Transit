@@ -623,7 +623,7 @@ function drawTrip() {
     }
     if (leg.kind !== "ride" || !leg.shape.length) continue;
     L.polyline(leg.shape, { color: cssVar("--surface"), weight: TRIP_WEIGHT + 4, opacity: 1, interactive: false, lineCap: "round" }).addTo(tripLayer);
-    L.polyline(leg.shape, { color: leg.mode === "bus" ? (leg.color || "#0039A6") : LINE_COLORS[leg.route] || "#808183", weight: TRIP_WEIGHT,
+    L.polyline(leg.shape, { color: leg.mode === "bus" || leg.mode === "ferry" ? (leg.color || "#0039A6") : LINE_COLORS[leg.route] || "#808183", weight: TRIP_WEIGHT,
       ...(leg.mode === "bus" ? { dashArray: "1 0" } : {}), opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
   }
 }
