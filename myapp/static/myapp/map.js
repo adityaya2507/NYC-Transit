@@ -6,7 +6,7 @@
 //   /api/line/<r>/   every stop on a line, in order (when you tap a line)
 //   /api/trip/       directions between two stations (trip.js)
 
-import { LINE_COLORS, LINE_ORDER, LIRR_LINES, accessibilityText, bullet, el, icon, isLirr, longName, routeText, statusWord } from "./components.js";
+import { iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, accessibilityText, bullet, el, icon, isLirr, longName, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
@@ -21,7 +21,7 @@ import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
 import { distanceM, navStages } from "./nav-core.js";
-import { nearbyPicker, reverseGeocode } from "./nearby.js";
+import { kindIcon, nearbyPicker, reverseGeocode, walkText } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
 import { navSettings, openNavSettings } from "./nav-settings.js";
 import "./i18n-nav.js";
@@ -659,15 +659,41 @@ function nearbyCentre() {
   });
 }
 
+let nearbyLayer = null;
+
+/** Nearby places on the map too: a marker per place, tap for walking directions. */
+function showNearbyOnMap(places, kind, here) {
+  nearbyLayer?.remove();
+  nearbyLayer = null;
+  if (!places.length) return;
+  nearbyLayer = L.layerGroup().addTo(map);
+  const pts = [];
+  for (const place of places) {
+    const marker = L.marker([place.lat, place.lon], {
+      icon: L.divIcon({ className: "", html: `<span class="nearby-pin ${kind}"><span class="icon" style="--icon:url('${iconUrl(kindIcon(kind))}')"></span></span>`, iconSize: [30, 30], iconAnchor: [15, 30] }),
+      title: place.name, keyboard: true,
+    }).addTo(nearbyLayer);
+    marker.bindTooltip(`${place.name} · ${walkText(place)}`, { direction: "top", offset: [0, -28] });
+    marker.on("click", () => picker && pickNearby(place));
+    pts.push([place.lat, place.lon]);
+  }
+  if (here) pts.push([here.lat, here.lon]);
+  map.fitBounds(pts, { padding: [40, 40], maxZoom: 17 });
+}
+
+function pickNearby(place) {
+  if (!tripFrom && nearbyCenter) setTripFrom({ ...nearbyCenter });
+  setTravel("walk", false);
+  openWalkWhenPlanned = true;
+  nearbyLayer?.remove();
+  setTripTo({ lat: place.lat, lon: place.lon, name: place.name, label: place.label });
+}
+
 function initNearby() {
   picker = nearbyPicker({
     getCenter: nearbyCentre,
-    onPick: (place) => {
-      if (!tripFrom && nearbyCenter) setTripFrom({ ...nearbyCenter });
-      setTravel("walk", false);
-      openWalkWhenPlanned = true;
-      setTripTo(place);
-    },
+    onResults: showNearbyOnMap,
+    onPick: pickNearby,
   });
   $("nearby-slot").replaceChildren(picker.element);
 }
@@ -964,7 +990,9 @@ function renderTripOptions() {
   const box = $("trip-results");
   const walk = tripResult?.walk;
   if (walk && (tripResult.walk_only || !tripResult.options?.length)) {
-    box.replaceChildren(walkCard(walk, { faster: false, onOpen: () => openTripDetail(walk) }));
+    // The best way, then up to two other reasonable ways the walking router found.
+    box.replaceChildren(walkCard(walk, { faster: false, onOpen: () => openTripDetail(walk) }),
+      ...(walk.alternatives || []).map((alt) => walkCard(alt, { onOpen: () => openTripDetail(alt) })));
     return;
   }
   if (!tripResult?.options.length) {

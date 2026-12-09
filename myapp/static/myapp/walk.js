@@ -46,6 +46,7 @@ export function fetchWalk(from, to) {
 }
 
 export const walkForLeg = (leg) => {
+  if (leg?.route?.geometry) return Promise.resolve(leg.route); // a chosen other way
   const ends = walkEnds(leg);
   return ends ? fetchWalk(ends.from, ends.to) : Promise.reject(new Error("no ends"));
 };
@@ -218,13 +219,14 @@ const clock = (date) => date.toLocaleTimeString(locale(), { hour: "numeric", min
 const plainPoint = (p) => ({ id: null, name: p.name || "", lat: p.lat, lon: p.lon });
 
 /** A trip option that is just a walk, in the same shape the planner's options have. */
-export function walkOption(from, to, walk) {
+export function walkOption(from, to, walk, { other = false } = {}) {
   const minutes = Math.max(1, Math.round(walk.duration_s / 60));
   const now = Date.now() / 1000;
   return {
     walk_only: true, minutes, labels: ["walk"], transfers: 0, stops: 0, walk_m: Math.round(walk.distance_m),
     leave_at: now, arrive_at: now + walk.duration_s, estimated: !!walk.estimated,
-    legs: [{ kind: "walk", from: plainPoint(from), to: plainPoint(to), minutes, final: true }],
+    legs: [{ kind: "walk", from: plainPoint(from), to: plainPoint(to), minutes, final: true, ...(other ? { route: walk } : {}) }],
+    other, alternatives: other ? [] : (walk.alternatives || []).map((alt) => walkOption(from, to, alt, { other: true })),
   };
 }
 
@@ -236,6 +238,7 @@ export function walkCard(option, { faster = false, onOpen } = {}) {
   top.append(el("strong", "trip-minutes", duration(option.minutes)));
   const tags = el("span", "trip-tags");
   if (faster) tags.append(el("span", "trip-tag fastest", t("walk.faster")));
+  if (option.other) tags.append(el("span", "trip-tag", t("walk.otherWay")));
   top.append(tags);
   const what = el("p", "walk-option-what");
   what.append(icon("footprints"), el("span", null, t("walk.only")));

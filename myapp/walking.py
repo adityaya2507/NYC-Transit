@@ -83,7 +83,7 @@ def estimate(a, b):
 
 def fetch(a, b):
     """Raw OSRM foot route (network call), spaced at least GAP_SECONDS from the last one."""
-    url = f"{OSRM_FOOT_URL}{a[1]},{a[0]};{b[1]},{b[0]}?overview=full&geometries=geojson&steps=true"
+    url = f"{OSRM_FOOT_URL}{a[1]},{a[0]};{b[1]},{b[0]}?overview=full&geometries=geojson&steps=true&alternatives=true"
     if time.time() < _health["paused_until"]:
         raise TimeoutError("walking router paused after failures")
     deadline = time.time() + MAX_WAIT_SECONDS
@@ -114,11 +114,22 @@ def fetch(a, b):
         _lock.release()
 
 
+MAX_ALTERNATIVES = 2
+ALTERNATIVE_MAX_EXTRA = 1.3  # other ways at most 30% longer than the best are worth showing
+
+
 def simplify_route(data):
-    """OSRM response -> what the app needs: distance, time, the line to draw, and the steps."""
+    """OSRM response -> what the app needs: distance, time, the line to draw, and the steps,
+    plus up to two reasonable other ways ("alternatives") from the same answer."""
     if data.get("code") != "Ok" or not data.get("routes"):
         raise ValueError(data.get("code") or "no route")
-    route = data["routes"][0]
+    best = _one_route(data["routes"][0])
+    others = [_one_route(r) for r in data["routes"][1:1 + MAX_ALTERNATIVES]]
+    best["alternatives"] = [o for o in others if o["duration_s"] <= best["duration_s"] * ALTERNATIVE_MAX_EXTRA]
+    return best
+
+
+def _one_route(route):
     steps = []
     for leg in route.get("legs", []):
         for step in leg.get("steps", []):

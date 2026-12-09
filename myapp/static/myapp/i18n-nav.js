@@ -177,6 +177,8 @@ export const NAV_STRINGS = {
     "set.locHow": "Your location is used only while navigating or when you tap My location, and stays on this device.",
     "set.limits": "Browsers pause GPS when the page isn't on screen or the phone is locked, so keep this page open while navigating. Voice needs the phone's sound on.",
     "nav.settings": "Settings",
+    "near.hours": "Hours (from OpenStreetMap): {hours}",
+    "walk.otherWay": "Another way",
   },
   es: {
     "walk.enterAt": "Entra por {place}",
@@ -350,6 +352,8 @@ export const NAV_STRINGS = {
     "set.locHow": "Tu ubicación solo se usa al navegar o al tocar Mi ubicación, y se queda en este dispositivo.",
     "set.limits": "Los navegadores pausan el GPS si la página no está en pantalla o el teléfono está bloqueado: mantén esta página abierta al navegar. La voz necesita el sonido activado.",
     "nav.settings": "Ajustes",
+    "near.hours": "Horario (de OpenStreetMap): {hours}",
+    "walk.otherWay": "Otra ruta",
   },
   zh: {
     "walk.enterAt": "从{place}进站",
@@ -523,6 +527,8 @@ export const NAV_STRINGS = {
     "set.locHow": "仅在导航或点击“我的位置”时使用您的位置，且只保存在本设备。",
     "set.limits": "页面不在屏幕上或手机锁屏时浏览器会暂停GPS，导航时请保持此页面打开。语音需要打开声音。",
     "nav.settings": "设置",
+    "near.hours": "营业时间（来自OpenStreetMap）：{hours}",
+    "walk.otherWay": "另一条路",
   },
   bn: {
     "walk.enterAt": "{place} দিয়ে ঢুকুন",
@@ -696,6 +702,8 @@ export const NAV_STRINGS = {
     "set.locHow": "অবস্থান শুধু নেভিগেশনে বা আমার অবস্থান চাপলে ব্যবহার হয়, এবং এই ডিভাইসেই থাকে।",
     "set.limits": "পেজ স্ক্রিনে না থাকলে বা ফোন লক থাকলে ব্রাউজার GPS থামায়, তাই নেভিগেশনের সময় এই পেজ খোলা রাখুন। ভয়েসের জন্য সাউন্ড চালু রাখুন।",
     "nav.settings": "সেটিংস",
+    "near.hours": "সময় (OpenStreetMap থেকে): {hours}",
+    "walk.otherWay": "অন্য পথ",
   },
   ht: {
     "walk.enterAt": "Antre pa {place}",
@@ -869,6 +877,8 @@ export const NAV_STRINGS = {
     "set.locHow": "Nou sèvi ak kote w ye sèlman pandan navigasyon oswa lè w peze Kote m ye, e li rete sou aparèy sa a.",
     "set.limits": "Navigatè yo kanpe GPS la lè paj la pa sou ekran an oswa telefòn nan fèmen, kidonk kite paj sa a louvri. Vwa a bezwen son telefòn nan.",
     "nav.settings": "Paramèt",
+    "near.hours": "Lè (dapre OpenStreetMap): {hours}",
+    "walk.otherWay": "Yon lòt wout",
   },
   ru: {
     "walk.enterAt": "Вход: {place}",
@@ -1042,6 +1052,8 @@ export const NAV_STRINGS = {
     "set.locHow": "Местоположение используется только во время навигации или по кнопке «Моё местоположение» и остаётся на устройстве.",
     "set.limits": "Браузеры останавливают GPS, когда страница не на экране или телефон заблокирован, — держите страницу открытой. Для голоса нужен звук.",
     "nav.settings": "Настройки",
+    "near.hours": "Часы работы (OpenStreetMap): {hours}",
+    "walk.otherWay": "Другой путь",
   },
 };
 

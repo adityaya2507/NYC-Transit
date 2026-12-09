@@ -183,3 +183,9 @@ dialog.nav-settings::backdrop { background: rgb(0 0 0 / .45); }
 .nav-route-arrow::before { content: ""; display: block; margin: 2px auto 0; width: 0; height: 0;
   border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid #fff; opacity: .95; }
 #map.nav-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) !important; }
+.nearby-pin { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  background: #1a73e8; border: 2px solid #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
+.nearby-pin .icon { width: 16px; height: 16px; transform: rotate(45deg); background-color: #fff; }
+.nearby-pin.cafe { background: #8d5524; } .nearby-pin.restaurant { background: #e8710a; } .nearby-pin.grocery { background: #188038; }
+.nearby-pin.pharmacy { background: #c5221f; } .nearby-pin.park { background: #0b8043; } .nearby-pin.subway { background: #0039a6; }
+.nearby-hours { font-size: .78rem; }

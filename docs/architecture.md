@@ -373,3 +373,16 @@ with `LIRR_DOWNLOAD=1`.) Rebuild it with the bus data when the LIRR changes its 
 on (`modes=subway,lirr`) they're always considered; otherwise an LIRR trip is only offered when it
 arrives at least 10 minutes before the best subway/bus trip, because it needs its own ticket.
 Live LIRR times aren't used in planning yet (the LIRR feed is free; a later step).
+
+## Free services: limits and what to do if usage grows (December 2026)
+
+| Service | Used for | Limit / policy | How the app respects it | If usage grows |
+|---|---|---|---|---|
+| FOSSGIS OSRM foot (routing.openstreetmap.de) | walking routes | ~1 request/s, fair use, attribution | one call at a time server-wide, ≤4 s queue, identical requests share a call, 10 m/7-day cache, pause 60 s after 3 failures, labelled estimate otherwise | self-host OSRM or Valhalla for NY (~2 GB RAM, ~$10–20/month VPS) or OpenRouteService/GraphHopper free keys (need sign-up) |
+| NYC GeoSearch (NYC Planning) | address/place search | public, no stated limit | cached, per-visitor rate limit | same; it's NYC's own service |
+| Photon (photon.komoot.io) | businesses/places while typing | fair use; refuses cloud servers | asked from the visitor's browser, 2.5 s timeout | self-host Photon (needs ~100 GB disk for planet; a US extract is smaller) |
+| Nominatim (OSM) | full search on Enter only | 1 req/s, no autocomplete | only on Enter, cached | as Photon |
+| Overpass API | nearby places | <10,000 queries/day, light queries | 700 m radius, rounded points, 1 h cache, 1.1 s spacing | self-host Overpass for NY, or precompute POIs into a file nightly |
+| OSM tile server | street map tiles | light use only, attribution | browser cache, no prefetch | OpenFreeMap (free, vector) or self-hosted PMTiles (see docs/map-engine.md) |
+| MTA GTFS / GTFS-RT | subway, bus, LIRR schedules and live trains | free, no key | compiled offline (buses, LIRR) or once a day (subway) | — |
+| MTA Bus Time | live bus positions | free key (needs sign-up) | **not used yet** | add the key as `MTA_BUS_TIME_KEY` |

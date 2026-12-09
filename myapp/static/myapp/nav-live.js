@@ -258,7 +258,8 @@ export function startNavigation(opts) {
     const start = fromPoint || ends.from;
     const forIndex = index;
     try {
-      const walk = await fetchWalk(start, ends.to);
+      // The way you picked (an "other way"), unless you've since left it.
+      const walk = !fromPoint && s.leg.route?.geometry ? s.leg.route : await fetchWalk(start, ends.to);
       if (forIndex !== index) return;
       route = walk.estimated || !(walk.geometry?.length > 1) ? straightRoute(start, ends.to) : { ...walk, _cum: null, _at: null };
     } catch (_) {

@@ -93,3 +93,16 @@ class WalkingRouterCareTests(SimpleTestCase):
                 walking.walk((40.758, -73.9855 + i / 1000), (40.7527, -73.9772))
         self.assertEqual(urlopen.call_count, walking.FAILURES_TO_PAUSE)  # then estimates, no more calls
         self.assertGreater(walking._health["paused_until"], 0)
+
+
+class AlternativeWalkTests(SimpleTestCase):
+    def test_reasonable_other_ways_come_along(self):
+        import copy
+        alt = copy.deepcopy(OSRM_SAMPLE["routes"][0])
+        alt["duration"] = 900  # a little longer: shown
+        far = copy.deepcopy(alt)
+        far["duration"] = 2000  # much longer: not shown
+        data = walking.simplify_route({"code": "Ok", "routes": [OSRM_SAMPLE["routes"][0], alt, far]})
+        self.assertEqual(len(data["alternatives"]), 1)
+        self.assertEqual(data["alternatives"][0]["duration_s"], 900)
+        self.assertTrue(data["alternatives"][0]["steps"])

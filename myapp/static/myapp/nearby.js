@@ -14,6 +14,9 @@ const KIND_ICONS = { subway: "train-front", cafe: "coffee", restaurant: "utensil
 const WALK_M_PER_MIN = 80;
 const SHOWN = 8;
 
+export const walkText = (place) => `${t("near.walk", { min: Math.max(1, Math.round(place.distance_m / WALK_M_PER_MIN)) })} · ${distanceText(place.distance_m)}`;
+export const kindIcon = (kind) => KIND_ICONS[kind] || "map-pin";
+
 const at = (p) => `lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}`;
 
 /** The address at a point ({name, label, lat, lon}) or null. Never throws. */
@@ -25,7 +28,7 @@ export async function reverseGeocode(point) {
  * The nearby picker: kind chips, then a list. getCenter() resolves to {lat, lon} (or null when
  * we can't know where you are); onPick(place) is called with the chosen place.
  */
-export function nearbyPicker({ getCenter, onPick }) {
+export function nearbyPicker({ getCenter, onPick, onResults }) {
   const box = el("div", "nearby");
   const chips = el("div", "nearby-chips");
   chips.setAttribute("role", "group");
@@ -48,7 +51,7 @@ export function nearbyPicker({ getCenter, onPick }) {
   async function show(k, center = null) {
     kind = k;
     chips.querySelectorAll(".nearby-chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.kind === k)));
-    if (!k) { list.replaceChildren(); return; }
+    if (!k) { list.replaceChildren(); onResults?.([], null); return; }
     const mine = ++seq;
     list.replaceChildren(el("div", "skeleton skeleton-row"), el("div", "skeleton skeleton-row"));
     const here = center || await getCenter();
@@ -62,6 +65,7 @@ export function nearbyPicker({ getCenter, onPick }) {
       return;
     }
     if (mine !== seq) return;
+    onResults?.(places.slice(0, SHOWN), k, here);
     if (!places.length) { list.replaceChildren(el("p", "meta", t("near.none"))); return; }
     const ul = el("ul", "nearby-results");
     places.slice(0, SHOWN).forEach((place) => {
@@ -69,7 +73,9 @@ export function nearbyPicker({ getCenter, onPick }) {
       const b = el("button", "nearby-item");
       b.type = "button";
       const words = el("span");
-      words.append(el("strong", null, place.name), el("span", "meta", [place.label, t("near.walk", { min: Math.max(1, Math.round(place.distance_m / WALK_M_PER_MIN)) }), distanceText(place.distance_m)].filter(Boolean).join(" · ")));
+      words.append(el("strong", null, place.name), el("span", "meta", [place.label, walkText(place)].filter(Boolean).join(" · ")));
+      // Only what OpenStreetMap lists: its own opening-hours text, never a guess or a rating.
+      if (place.hours) words.append(el("span", "meta nearby-hours", t("near.hours", { hours: place.hours })));
       b.append(icon(KIND_ICONS[k] || "map-pin"), words, icon("footprints"));
       b.addEventListener("click", () => onPick({ lat: place.lat, lon: place.lon, name: place.name, label: place.label }));
       li.append(b);
