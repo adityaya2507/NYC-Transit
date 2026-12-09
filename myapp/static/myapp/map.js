@@ -244,7 +244,8 @@ function stationStyle(station) {
   const onVisible = station.lines.some(lineVisible);
   const shown = onFocus && onVisible;
   if (station.kind === "lirr" && !showLirr() && !shown) return { radius: 0, opacity: 0, fillOpacity: 0 };
-  const pinned = (shownTrip() && tripStations().has(station.id)) || (focusLine && station.lines.includes(focusLine)) || kind !== "good";
+  // A problem shows on the line's own outline (red/amber), so it doesn't pin every station on that line.
+  const pinned = (shownTrip() && tripStations().has(station.id)) || (focusLine && station.lines.includes(focusLine));
   if (!pinned && !stationShownAtZoom(station, map.getZoom())) return { radius: 0, opacity: 0, fillOpacity: 0, weight: 0 };
   const stroke = kind === "bad" ? cssVar("--bad") : kind === "planned" ? cssVar("--planned-mark") : stepFree ? cssVar("--accent") : cssVar("--ink");
   return {
