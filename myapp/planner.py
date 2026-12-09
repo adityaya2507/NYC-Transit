@@ -407,6 +407,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         extra_runs.append(router.Options(allowed=allowed(disrupted), boardable=boardable))
     if prefer and prefer not in routes_of(fastest):
         extra_runs.append(router.Options(allowed=allowed(set(routes_of(fastest)) - {prefer}), boardable=boardable))
+    if lirr_requested and lirr_ready:
+        extra_runs.append(router.Options(allowed=allowed(with_lirr=False), boardable=boardable))  # to compare with the LIRR
     bus_routes = {r.route for r in routes_all if r.mode == "bus"}
     if bus_routes:
         extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
@@ -465,9 +467,12 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     if not found:
         return []
     # Each extra change has to save more than two minutes, or the simpler trip wins.
+    # A trip on the LIRR (its own ticket) never pushes out one that doesn't need it.
+    rail = lambda j: any(p[0] == "ride" and p[1].mode == "lirr" for p in j["parts"])
+    comparable = lambda o, j: rail(j) or not rail(o)
     kept = []
     for j in found:
-        if any(o["rides"] < j["rides"] and o["arrive"] <= j["arrive"] + SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) for o in found):
+        if any(comparable(o, j) and o["rides"] < j["rides"] and o["arrive"] <= j["arrive"] + SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) for o in found):
             continue
         kept.append(j)
     # Drop a trip when another one leaves no earlier, arrives no later, with no more changes or walking.
@@ -480,7 +485,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         b = (j["arrive"], -_leave(j), j["rides"], walking(j))
         return all(x <= y for x, y in zip(a, b)) and a != b
 
-    kept = [j for j in kept if not any(beats(o, j) for o in kept if o is not j)]
+    kept = [j for j in kept if not any(comparable(o, j) and beats(o, j) for o in kept if o is not j)]
     sensible = list(kept)  # no pointless changes, nothing strictly worse: the pool for "other kinds" below
     best = min(j["arrive"] for j in kept)
     leave = max(_leave(j) for j in kept)

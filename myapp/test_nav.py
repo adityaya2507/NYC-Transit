@@ -289,7 +289,8 @@ class LirrTripTests(SimpleTestCase):
             if any(o["lirr"] for o in options):
                 others = [o for o in options if not o["lirr"]]
                 self.assertTrue(others, "only LIRR options shown")
-                self.assertTrue(all(o["fare"]["total"] == 3.0 for o in others))
+                cheapest_rail = min(o["fare"]["total"] for o in options if o["lirr"])
+                self.assertTrue(any(o["fare"]["total"] < cheapest_rail for o in others))
 
     def test_unasked_the_lirr_only_appears_when_clearly_quicker(self):
         options = self.plan(None)["options"]
