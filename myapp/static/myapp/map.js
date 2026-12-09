@@ -15,6 +15,7 @@ import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
+  notOnlyTrains,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBusLayer, createStopLayer, createEntranceLayer, savedLayers, saveLayers } from "./map-layers.js";
@@ -1015,7 +1016,7 @@ function renderTripOptions() {
   const warnings = (tripResult.not_step_free || []).map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
   const when = tripWhen();
   const basis = el("p", "meta trip-basis", t(!tripResult.timed ? "trip.basisTypical"
-    : tripResult.options.some((o) => o.live) ? "trip.basisLive" : "trip.basisScheduled"));
+    : tripResult.options.some((o) => o.live) ? "trip.basisLive" : tripResult.options.every(notOnlyTrains) ? "trip.basisPublished" : "trip.basisScheduled"));
   const faster = walkIsFaster();
   const cards = tripResult.options.map((option) => optionCard(faster ? { ...option, labels: (option.labels || []).filter((l) => l !== "fastest") } : option, {
     statuses, alerts, departures: option.departures, fare: tripResult.fare, when,

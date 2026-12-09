@@ -202,6 +202,9 @@ export function leaveText(option, now = Date.now()) {
   return minutes <= 30 ? t("trip.leaveIn", { min: minutes }) : t("trip.leaveAt", { time: clockText(fromEpoch(option.leave_at)) });
 }
 
+/** True when a trip rides a bus or the ferry, so "no live prediction for these trains" would be wrong. */
+export const notOnlyTrains = (option) => option.legs.some((l) => l.kind === "ride" && (l.mode === "bus" || l.mode === "ferry"));
+
 /** A small "Live" or "Scheduled" tag: where the first train's time comes from. */
 export function sourceTag(option) {
   const ride = firstRide(option);
@@ -209,7 +212,8 @@ export function sourceTag(option) {
   const tag = el("p", `source-tag ${live ? "live" : "scheduled"}`);
   tag.append(el("span", "source-dot"), document.createTextNode(live
     ? t("trip.liveTrain", { time: clockText(fromEpoch(ride.depart)) })
-    : t("trip.scheduledTrain", { time: clockText(fromEpoch(ride?.depart ?? option.leave_at)) })));
+    : ride?.mode === "bus" || ride?.mode === "ferry" ? t(`${ride.mode}.at`, { time: clockText(fromEpoch(ride.depart)) })
+      : t("trip.scheduledTrain", { time: clockText(fromEpoch(ride?.depart ?? option.leave_at)) })));
   tag.title = t(live ? "trip.liveHelp" : "trip.scheduledHelp");
   return tag;
 }
@@ -435,7 +439,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
   const lastLeg = option.legs[option.legs.length - 1];
   body.append(el("h3", "trip-step-title", t("trip.arrive", { place: lastLeg.to?.name || "" })));
   body.append(el("p", "meta", t("trip.eta", { time: clockText(tripTimes(option, firstLeaving, when).arrive) })));
-  if (isTimed(option)) body.append(el("p", "meta source-note", t(option.live ? "trip.basisLive" : "trip.basisScheduled")));
+  if (isTimed(option)) body.append(el("p", "meta source-note", t(option.live ? "trip.basisLive" : notOnlyTrains(option) ? "trip.basisPublished" : "trip.basisScheduled")));
   if (option.exits?.length) body.append(exitList(option.exits, lastLeg.to?.name || ""));
   arrive.append(mark, body);
   steps.append(arrive);

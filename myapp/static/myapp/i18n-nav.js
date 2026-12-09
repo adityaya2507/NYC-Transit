@@ -216,6 +216,7 @@ export const NAV_STRINGS = {
     "ferry.free": "Free",
     "ferry.at": "Boat at {time} (scheduled)",
     "ferry.onBoat": "I'm on the ferry",
+    "trip.basisPublished": "Times come from published timetables (MTA, NYC DOT). No live prediction for this trip yet.",
   },
   es: {
     "walk.enterAt": "Entra por {place}",
@@ -428,6 +429,7 @@ export const NAV_STRINGS = {
     "ferry.free": "Gratis",
     "ferry.at": "Barco a las {time} (horario)",
     "ferry.onBoat": "Estoy en el ferry",
+    "trip.basisPublished": "Los horarios vienen de los horarios publicados (MTA, NYC DOT). Aún no hay predicción en vivo para este viaje.",
   },
   zh: {
     "walk.enterAt": "从{place}进站",
@@ -640,6 +642,7 @@ export const NAV_STRINGS = {
     "ferry.free": "免费",
     "ferry.at": "{time} 开船（时刻表）",
     "ferry.onBoat": "我已上船",
+    "trip.basisPublished": "时间来自公布的时刻表（MTA、NYC DOT）。此行程暂无实时预测。",
   },
   bn: {
     "walk.enterAt": "{place} দিয়ে ঢুকুন",
@@ -852,6 +855,7 @@ export const NAV_STRINGS = {
     "ferry.free": "বিনামূল্যে",
     "ferry.at": "{time}-এ নৌকা (সময়সূচি)",
     "ferry.onBoat": "আমি ফেরিতে আছি",
+    "trip.basisPublished": "সময় প্রকাশিত সময়সূচি থেকে (MTA, NYC DOT)। এই যাত্রার জন্য এখনো লাইভ পূর্বাভাস নেই।",
   },
   ht: {
     "walk.enterAt": "Antre pa {place}",
@@ -1064,6 +1068,7 @@ export const NAV_STRINGS = {
     "ferry.free": "Gratis",
     "ferry.at": "Bato a {time} (orè)",
     "ferry.onBoat": "Mwen sou feri a",
+    "trip.basisPublished": "Lè yo soti nan orè pibliye yo (MTA, NYC DOT). Poko gen prediksyon an dirèk pou vwayaj sa a.",
   },
   ru: {
     "walk.enterAt": "Вход: {place}",
@@ -1276,6 +1281,7 @@ export const NAV_STRINGS = {
     "ferry.free": "Бесплатно",
     "ferry.at": "Паром в {time} (по расписанию)",
     "ferry.onBoat": "Я на пароме",
+    "trip.basisPublished": "Время по опубликованным расписаниям (MTA, NYC DOT). Онлайн-прогноза для этой поездки пока нет.",
   },
 };
 
