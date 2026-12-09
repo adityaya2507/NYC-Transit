@@ -22,7 +22,8 @@ LIVE_MAX_AGE_SECONDS = 5 * 60  # older feeds are ignored (and the trip says "sch
 SIMILAR_SLACK_SECONDS = 120  # an extra change has to save more than this to be worth showing
 MAX_SLACK_SECONDS = 15 * 60
 MAX_SLACK_SHARE = 0.5
-VARIETY_SLACK_SECONDS = 30 * 60  # a different kind of trip (no LIRR, subway only, by bus) may be this much slower
+VARIETY_SLACK_SECONDS = 30 * 60
+EXTRA_SEARCH_BUDGET_SECONDS = 4.0  # optional searches stop after this (Render's free plan has 0.1 CPU)  # a different kind of trip (no LIRR, subway only, by bus) may be this much slower
 ARRIVE_BY_WINDOW_SECONDS = 3 * 3600
 ARRIVE_BY_STEPS = 9  # binary search: 3 h down to ~20 s
 NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min of the closest
@@ -389,6 +390,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     else:
         depart_seconds = timetable.service_day(moment)[1]
 
+    started = time.monotonic()
     found = run(depart_seconds, base_options)
     if not found and closed:  # only a suspended line goes there
         found = run(depart_seconds, router.Options(allowed=lambda r: not tr.is_lirr(r) and r not in excluded, boardable=boardable))
@@ -407,12 +409,16 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         extra_runs.append(router.Options(allowed=allowed(disrupted), boardable=boardable))
     if prefer and prefer not in routes_of(fastest):
         extra_runs.append(router.Options(allowed=allowed(set(routes_of(fastest)) - {prefer}), boardable=boardable))
-    if lirr_requested and lirr_ready:
+    # Extra searches only when they can change what's shown (the server has a tenth of a CPU):
+    fastest_modes = {p[1].mode for p in fastest["parts"] if p[0] == "ride"}
+    if lirr_requested and lirr_ready and "lirr" in fastest_modes:
         extra_runs.append(router.Options(allowed=allowed(with_lirr=False), boardable=boardable))  # to compare with the LIRR
     bus_routes = {r.route for r in routes_all if r.mode == "bus"}
-    if bus_routes:
+    if bus_routes and "bus" in fastest_modes and not far:
         extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
     for options in extra_runs:
+        if time.monotonic() - started > EXTRA_SEARCH_BUDGET_SECONDS:
+            break  # on a slow moment, answer with what we have rather than stall the server
         candidates += run(depart_seconds, options)
     if lirr_ready and not lirr_requested:
         # The LIRR, offered only when it's clearly quicker (it needs its own ticket).
