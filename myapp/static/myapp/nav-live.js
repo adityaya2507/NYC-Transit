@@ -11,8 +11,10 @@ import { clockText, departuresFor, getArrivals } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  announcement, arrived, bearing, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute,
+  announcement, arrived, bearing, blendHeading, cameraZoom, cumulative, distanceM, filterFix, guidance, navStages,
+  offRouteCheck, pointAlong, project, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
 } from "./nav-core.js";
+import { navSettings, openNavSettings, paced } from "./nav-settings.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-nav";
@@ -21,6 +23,8 @@ const MAX_AGE_MS = 4 * 60 * 60 * 1000;
 const FOLLOW_ZOOM = 18;
 const ROUTE_BLUE = "#1a73e8";
 const ROUTE_CASING = "#0b4bb3";
+const ARROW_EVERY_M = 70; // direction arrows along the walking route
+const LOOK_AHEAD_M = 25; // the camera looks a little ahead of you on the route
 const NEAR_STATION_M = 150; // above ground this close to your stop: "Off the train?"
 const HEADING_MIN_MOVE_M = 4; // compute a heading from two fixes at least this far apart
 const ARRIVALS_POLL_MS = 30000;
@@ -67,6 +71,11 @@ export function startNavigation(opts) {
   let rerouting = false;
   let gpsProblem = "";
   let manualStep = 0; // without GPS you can step through the turns
+  let settings = navSettings();
+  const fixFilter = {}; // GPS jump filter (walking only)
+  let smoothed = null;
+  let shown = null; // where the dot is drawn (snapped to the route when you're on it)
+  let nextMarker = null;
   const spoken = new Set();
   const offState = {};
   const timers = [];
@@ -108,6 +117,16 @@ export function startNavigation(opts) {
     muteBtn.setAttribute("aria-pressed", String(now));
   });
   muteBtn.setAttribute("aria-pressed", String(muted()));
+  control("settings", t("nav.settings"), () => openNavSettings());
+  const onSettings = () => {
+    settings = navSettings();
+    muteBtn.replaceChildren(icon(muted() ? "volume-x" : "volume-2"));
+    muteBtn.setAttribute("aria-pressed", String(muted()));
+    map.getContainer().classList.toggle("nav-dark", settings.look === "dark");
+    if ((settings.orientation === "heading") !== headingUp) setHeadingUp(settings.orientation === "heading");
+    render();
+  };
+  window.addEventListener("nyc:nav-settings", onSettings);
   compassBtn.setAttribute("aria-pressed", "false");
 
   map.on("dragstart", onDrag);
@@ -146,6 +165,14 @@ export function startNavigation(opts) {
       L.polyline(route.geometry, { color: ROUTE_CASING, weight: 11, opacity: 0.9, interactive: false, lineCap: "round", lineJoin: "round" }),
       L.polyline(route.geometry, { color: ROUTE_BLUE, weight: 7, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round", ...(route.estimated ? { dashArray: "2 12" } : {}) }),
     ]).addTo(layer);
+    // Little arrows along the way, so the direction is clear at a glance.
+    const cum = cumulative(route.geometry);
+    for (let d = ARROW_EVERY_M / 2; d < cum[cum.length - 1] - 10; d += ARROW_EVERY_M) {
+      const at = pointAlong(route.geometry, d, cum);
+      const deg = routeBearing(route.geometry, d, cum);
+      L.marker(at, { icon: L.divIcon({ className: "", html: `<span class="nav-route-arrow" style="transform:rotate(${deg}deg)"></span>`, iconSize: [14, 14] }),
+        interactive: false, keyboard: false }).addTo(routeLayer);
+    }
   }
 
   function overview() {
@@ -158,7 +185,15 @@ export function startNavigation(opts) {
 
   function centre(animate) {
     if (!fix || !follow) return;
-    map.setView([fix.lat, fix.lon], Math.max(map.getZoom(), FOLLOW_ZOOM - 1), { animate: !!animate });
+    const here = shown || fix;
+    let target = [here.lat, here.lon];
+    let zoom = Math.max(map.getZoom(), FOLLOW_ZOOM - 1);
+    if (stage().kind === "walk" && route && routeFor === index && shown?.snapped) {
+      const g = guidance(route, shown.along);
+      zoom = cameraZoom(g.toNext); // closer in as a turn comes up
+      target = pointAlong(route.geometry, Math.min(g.total, shown.along + LOOK_AHEAD_M));
+    }
+    map.setView(target, zoom, { animate: !!animate, duration: 0.6 });
   }
 
   // Heading-up: rotate an oversized map so it can turn without showing empty corners.
@@ -240,6 +275,10 @@ export function startNavigation(opts) {
 
   function go(i, { speak = true } = {}) {
     index = Math.max(0, Math.min(stages.length - 1, i));
+    // A new stage (out of the subway, off a bus): don't let old fixes drag the dot back.
+    smoothed = null;
+    fixFilter.last = null;
+    fixFilter.held = null;
     route = null;
     routeLayer?.remove();
     departures = null;
@@ -296,12 +335,29 @@ export function startNavigation(opts) {
   function onFix(position) {
     const c = position.coords;
     gpsProblem = "";
-    const now = { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: Date.now() };
-    if (Number.isFinite(c.heading) && c.speed > 0.3) heading = c.heading;
-    else if (lastFix && distanceM(lastFix, now) >= HEADING_MIN_MOVE_M) heading = bearing(lastFix, now);
-    if (!lastFix || distanceM(lastFix, now) >= HEADING_MIN_MOVE_M) lastFix = now;
-    fix = now;
-    dot.setLatLng([fix.lat, fix.lon]);
+    const raw = { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: Date.now() };
+    const walking = stage().kind === "walk";
+    // Walking between tall buildings, fixes jump: hold a jump until a second fix agrees, and blend
+    // fixes by how accurate each one is. On a bus or train, take fixes as they come.
+    const now = walking ? filterFix(fixFilter, raw) : raw;
+    if (!now) return;
+    smoothed = walking ? smooth(smoothed, now) : { ...now };
+    const moving = Number.isFinite(c.speed) ? c.speed > STILL_MS : lastFix && distanceM(lastFix, smoothed) >= HEADING_MIN_MOVE_M;
+    let gpsHeading = null;
+    if (Number.isFinite(c.heading) && moving) gpsHeading = c.heading;
+    else if (lastFix && distanceM(lastFix, smoothed) >= HEADING_MIN_MOVE_M) gpsHeading = bearing(lastFix, smoothed);
+    if (!lastFix || distanceM(lastFix, smoothed) >= HEADING_MIN_MOVE_M) lastFix = smoothed;
+    fix = smoothed;
+    shown = { lat: fix.lat, lon: fix.lon };
+    if (walking && route && routeFor === index) {
+      // On the route: draw the dot on it and point it along the street (steadier than GPS heading).
+      const snap = snapToRoute(route.geometry, fix, fix.accuracy);
+      if (snap.snapped) {
+        shown = snap;
+        if (moving) heading = blendHeading(heading, routeBearing(route.geometry, snap.along));
+      } else if (gpsHeading !== null) heading = blendHeading(heading, gpsHeading);
+    } else if (gpsHeading !== null) heading = blendHeading(heading, gpsHeading);
+    dot.setLatLng([shown.lat, shown.lon]);
     accuracyCircle.setLatLng([fix.lat, fix.lon]).setRadius(Math.max(3, fix.accuracy || 0));
     if (!layer.hasLayer(dot)) { accuracyCircle.addTo(layer); dot.addTo(layer); }
     rotate();
@@ -325,7 +381,7 @@ export function startNavigation(opts) {
       return;
     }
     const off = offRouteCheck(offState, p.offset, fix.accuracy, Date.now());
-    if (off.reroute && !rerouting) {
+    if (off.reroute && !rerouting && settings.reroute) {
       rerouting = true;
       say(t("nav.rerouting"));
       render(g, true);
@@ -358,7 +414,7 @@ export function startNavigation(opts) {
     // Walk the remaining stages forward in time from now.
     let tS = Date.now() / 1000;
     const s = stage();
-    if (s.kind === "walk") tS += g ? g.remainingS : (route ? route.duration_s : s.leg.minutes * 60);
+    if (s.kind === "walk") tS += paced(g ? g.remainingS : (route ? route.duration_s : s.leg.minutes * 60));
     stages.slice(index + (s.kind === "walk" ? 1 : 0)).forEach((x) => {
       if (x === s && x.kind === "ride") {
         const arrive = Number.isFinite(x.leg.arrive) ? x.leg.arrive + shift : null;
@@ -367,7 +423,8 @@ export function startNavigation(opts) {
       }
       if (x.kind === "board") { if (Number.isFinite(x.leg.depart)) tS = Math.max(tS, x.leg.depart + shift); }
       else if (x.kind === "ride") tS += Number.isFinite(x.leg.arrive) && Number.isFinite(x.leg.depart) ? x.leg.arrive - x.leg.depart : x.leg.minutes * 60;
-      else if (x.kind === "walk" || x.kind === "change") tS += (x.leg.minutes || 0) * 60;
+      else if (x.kind === "walk") tS += paced((x.leg.minutes || 0) * 60);
+      else if (x.kind === "change") tS += (x.leg.minutes || 0) * 60;
     });
     return tS;
   }
@@ -390,6 +447,11 @@ export function startNavigation(opts) {
         if (!g && fix && routeFor === index) g = guidance(route, project(route.geometry, fix).along);
         if (!g) g = guidance(route, manualAlong());
         const step = g.step;
+        if (step?.at && step.type !== "arrive") {
+          nextMarker = nextMarker || L.circleMarker(step.at, { radius: 9, color: "#fff", weight: 3, fillColor: ROUTE_CASING, fillOpacity: 1, interactive: false });
+          nextMarker.setLatLng(step.at);
+          if (!layer.hasLayer(nextMarker)) nextMarker.addTo(layer);
+        } else nextMarker?.remove();
         const arrow = el("span", "nav-arrow");
         arrow.append(icon(arrowFor(step)));
         const words = el("div");
@@ -514,6 +576,8 @@ export function startNavigation(opts) {
     window.speechSynthesis?.cancel();
     try { wakeLock?.release(); } catch (_) {}
     document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("nyc:nav-settings", onSettings);
+    map.getContainer().classList.remove("nav-dark");
     map.off("dragstart", onDrag);
     if (headingUp) setHeadingUp(false);
     layer.remove();
@@ -525,12 +589,14 @@ export function startNavigation(opts) {
   }
 
   // ---------- go ----------
+  map.getContainer().classList.toggle("nav-dark", settings.look === "dark");
   drawStageMarkers();
   keepAwake();
   startWatching();
   timers.push(setInterval(() => { if (stage().kind !== "walk" || !fix) render(); }, TICK_MS));
   timers.push(setInterval(loadDepartures, ARRIVALS_POLL_MS));
   go(index, { speak: false });
+  if (settings.orientation === "heading") setHeadingUp(true);
   say(stages[index].kind === "walk" ? t("nav.starting", { place: placeName(lastTo()) }) : stageSpeech());
   return { stop, stage: () => stage(), state: () => ({ index, fix, route, follow, headingUp }) };
 }

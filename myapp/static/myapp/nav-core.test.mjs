@@ -102,3 +102,53 @@ test('trip stages: street walks, boarding, riding, changes, arrival', () => {
   const walkOnly = { legs: [{ kind: 'walk', final: true, from: { id: null, lat: 1, lon: 1 }, to: { id: null, lat: 1.01, lon: 1 } }] };
   assert.deepEqual(navStages(walkOnly).map((s) => s.kind), ['walk', 'arrived']);
 });
+
+test('GPS jumps are held until a second fix agrees; poor fixes are ignored', async () => {
+  const { filterFix } = await import('./nav-core.js');
+  const state = {};
+  const fix = (lat, lon, at, accuracy = 8) => ({ lat, lon, at, accuracy });
+  assert.ok(filterFix(state, fix(40.7560, -73.9870, 0)));
+  assert.ok(filterFix(state, fix(40.75605, -73.9870, 2000))); // ~5.5 m in 2 s: walking
+  assert.equal(filterFix(state, fix(40.7580, -73.9870, 3000)), null); // 220 m in 1 s: a jump
+  assert.ok(filterFix(state, fix(40.75801, -73.9870, 4000))); // ...but it agrees with itself: accept
+  assert.equal(filterFix(state, fix(40.7581, -73.9870, 5000, 300)), null); // vague fix
+});
+
+test('smoothing trusts sharp fixes more than vague ones', async () => {
+  const { smooth, distanceM } = await import('./nav-core.js');
+  const prev = { lat: 40.756, lon: -73.987, accuracy: 10, at: 0 };
+  const sharp = smooth(prev, { lat: 40.7562, lon: -73.987, accuracy: 5, at: 1000 });
+  const vague = smooth(prev, { lat: 40.7562, lon: -73.987, accuracy: 60, at: 1000 });
+  assert.ok(distanceM(prev, sharp) > distanceM(prev, vague) * 3);
+  assert.ok(sharp.accuracy < 10);
+});
+
+test('the dot snaps to the route when plainly on it, and the camera zooms in near turns', async () => {
+  const { snapToRoute, routeBearing, blendHeading, cameraZoom } = await import('./nav-core.js');
+  const line = [[40.7560, -73.9870], [40.7578, -73.9870], [40.7578, -73.9850]];
+  const near = snapToRoute(line, { lat: 40.7569, lon: -73.98710 }, 10); // ~8 m off
+  assert.ok(near.snapped);
+  assert.ok(Math.abs(near.lon - -73.9870) < 1e-6);
+  assert.ok(!snapToRoute(line, { lat: 40.7569, lon: -73.9880 }, 10).snapped); // a block away
+  assert.ok(Math.abs(routeBearing(line, 50) - 0) < 2);
+  assert.ok(Math.abs(routeBearing(line, 260) - 90) < 2);
+  assert.ok(Math.abs(blendHeading(350, 10, 0.5) - 0) < 0.01);
+  assert.equal(cameraZoom(30), 19);
+  assert.equal(cameraZoom(500), 17);
+});
+
+test('metric distances', async () => {
+  const { distanceText } = await import('./walk.js');
+  const { setLang } = await import('./i18n.js');
+  setLang('en');
+  assert.equal(distanceText(123, 'metric'), '120 m');
+  assert.equal(distanceText(1530, 'metric'), '1.5 km');
+  assert.equal(distanceText(123, 'imperial'), '400 ft');
+});
+
+test('smoothing starts over when a fix is far beyond what the old estimate allows', async () => {
+  const { smooth } = await import('./nav-core.js');
+  const before = { lat: 40.7560, lon: -73.9870, accuracy: 8, at: 0 };
+  const after = smooth(before, { lat: 40.6840, lon: -73.9780, accuracy: 10, at: 20000 }); // 8 km later, off the train
+  assert.equal(after.lat, 40.6840);
+});

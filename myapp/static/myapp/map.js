@@ -23,6 +23,7 @@ import { savedNav, startNavigation } from "./nav-live.js";
 import { distanceM, navStages } from "./nav-core.js";
 import { nearbyPicker, reverseGeocode } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
+import { navSettings, openNavSettings } from "./nav-settings.js";
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 
@@ -1518,6 +1519,9 @@ $("line-pick").addEventListener("change", (event) => setFocus(event.target.value
 $("trip-back").addEventListener("click", closeTripDetail);
 $("trip-start").addEventListener("click", () => openNavigation());
 document.querySelectorAll(".travel-btn").forEach((b) => b.addEventListener("click", () => setTravel(b.dataset.travel)));
+$("nav-settings-open").addEventListener("click", () => openNavSettings());
+// Step-free by default (Navigation settings), unless the link says otherwise.
+if (navSettings().stepFree && !new URLSearchParams(window.location.search).has("step_free")) $("trip-step-free").checked = true;
 $("station-back").addEventListener("click", closeStationPanel);
 $("show-trains").addEventListener("change", (event) => setTrains(event.target.checked));
 $("trip-commute").addEventListener("click", toggleCommute);

@@ -155,3 +155,31 @@ button.exit-item:hover strong, button.exit-item:focus-visible strong { text-deco
 .mini-dot.start { background: #1a73e8; }
 .mini-dot.end { background: #c62828; }
 .walk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- navigation settings ---------- */
+.nav-settings-open { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.nav-settings-open .icon { width: 16px; height: 16px; }
+dialog.nav-settings { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); padding: 0; border: 0;
+  border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 20px 50px rgb(0 0 0 / .35); z-index: 1300; }
+dialog.nav-settings::backdrop { background: rgb(0 0 0 / .45); }
+.nav-settings-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--surface); }
+.nav-settings-head h2 { margin: 0; font-size: 1.15rem; }
+.nav-settings-form { display: grid; gap: 14px; padding: 14px 16px 18px; }
+.nav-settings fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.nav-settings legend { font-weight: 700; margin-bottom: 4px; }
+.nav-settings .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+.nav-settings .seg input { position: absolute; opacity: 0; pointer-events: none; }
+.nav-settings .seg label { flex: 1 1 auto; text-align: center; padding: 8px 10px; border-radius: 9px; cursor: pointer; font-weight: 600; min-height: 40px; display: grid; place-items: center; }
+.nav-settings .seg input:checked + label { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+.nav-settings .seg input:focus-visible + label { outline: 2px solid var(--ink); }
+.set-toggle { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; cursor: pointer; }
+.set-toggle input { width: 20px; height: 20px; margin: 2px 0 0; }
+.set-toggle span { display: grid; gap: 2px; }
+.set-toggle .meta, .set-location .meta, .set-limits { margin: 0; font-size: .85rem; }
+.set-location { display: grid; gap: 4px; }
+
+/* ---------- route arrows, dark look ---------- */
+.nav-route-arrow { display: block; width: 14px; height: 14px; }
+.nav-route-arrow::before { content: ""; display: block; margin: 2px auto 0; width: 0; height: 0;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid #fff; opacity: .95; }
+#map.nav-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) !important; }

@@ -7,6 +7,7 @@ import { el, icon } from "./components.js";
 import { duration, locale, t } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-nav.js";
+import { navSettings } from "./nav-settings.js";
 
 const FT_PER_M = 3.28084;
 const M_PER_MI = 1609.344;
@@ -49,7 +50,14 @@ export const walkForLeg = (leg) => {
   return ends ? fetchWalk(ends.from, ends.to) : Promise.reject(new Error("no ends"));
 };
 
-export function distanceText(metres) {
+const METRES_ROUND = 10;
+
+/** "400 ft" / "0.7 mi", or "120 m" / "1.2 km" with metric units (Navigation settings). */
+export function distanceText(metres, units = navSettings().units) {
+  if (units === "metric") {
+    if (metres < 1000) return t("walk.m", { n: Math.max(METRES_ROUND, Math.round(metres / METRES_ROUND) * METRES_ROUND) });
+    return t("walk.km", { n: (metres / 1000).toFixed(1) });
+  }
   if (metres < FEET_UNTIL_M) return t("walk.ft", { n: Math.max(FEET_ROUND, Math.round((metres * FT_PER_M) / FEET_ROUND) * FEET_ROUND) });
   return t("walk.mi", { n: (metres / M_PER_MI).toFixed(1) });
 }

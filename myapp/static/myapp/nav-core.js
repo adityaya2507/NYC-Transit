@@ -154,3 +154,96 @@ export function navStages(option) {
   stages.push({ kind: "arrived", leg: legs[legs.length - 1], index: legs.length });
   return stages;
 }
+
+// ---------- GPS clean-up for walking (Manhattan's tall buildings make fixes jump) ----------
+
+export const MAX_WALK_SPEED_MS = 4; // faster than a run between two fixes: probably a jump...
+export const JUMP_CONFIRM_M = 25; // ...unless the next fix agrees with it (then you really moved)
+export const BAD_ACCURACY_M = 120; // fixes worse than this are ignored while we have a better one
+export const SNAP_MIN_M = 15; // show the dot on the route when it's this close (or within its accuracy, up to 35 m)
+export const SNAP_MAX_M = 35;
+export const STILL_MS = 0.6; // slower than this, GPS headings are noise
+
+/**
+ * Decide what to do with a new fix while walking: accept it, or hold it as a possible jump.
+ * state = {last, held}; returns the fix to use, or null to ignore this one.
+ */
+export function filterFix(state, fix) {
+  const last = state.last;
+  if (!last) { state.last = fix; return fix; }
+  if (fix.accuracy > BAD_ACCURACY_M && last.accuracy <= BAD_ACCURACY_M && fix.at - last.at < 30000) return null;
+  const seconds = Math.max(1, (fix.at - last.at) / 1000);
+  const jumped = distanceM(last, fix) / seconds > MAX_WALK_SPEED_MS && distanceM(last, fix) > Math.max(fix.accuracy, last.accuracy);
+  if (jumped) {
+    const held = state.held;
+    state.held = fix;
+    if (!held || distanceM(held, fix) > JUMP_CONFIRM_M) return null; // wait for a second opinion
+  }
+  state.held = null;
+  state.last = fix;
+  return fix;
+}
+
+/**
+ * Blend a new fix with the previous estimate, trusting each by its accuracy (a simple Kalman
+ * step): a sharp fix moves the dot almost all the way, a vague one only nudges it.
+ */
+export function smooth(prev, fix, walkMs = 1.4) {
+  if (!prev) return { ...fix };
+  const dt = Math.max(0, (fix.at - prev.at) / 1000);
+  const varPrev = prev.accuracy ** 2 + (walkMs * dt) ** 2; // we may have walked since
+  // Far outside what the old estimate allows (after a ride, a long gap): start again from the fix.
+  if (distanceM(prev, fix) > 3 * Math.sqrt(varPrev) + fix.accuracy) return { ...fix };
+  const varFix = Math.max(1, fix.accuracy) ** 2;
+  const k = varPrev / (varPrev + varFix);
+  return {
+    lat: prev.lat + k * (fix.lat - prev.lat),
+    lon: prev.lon + k * (fix.lon - prev.lon),
+    accuracy: Math.sqrt((varPrev * varFix) / (varPrev + varFix)),
+    at: fix.at,
+  };
+}
+
+/** Snap a point onto the route when it's plainly on it: {lat, lon, snapped}. */
+export function snapToRoute(line, point, accuracy, cum = cumulative(line)) {
+  const p = project(line, point, cum);
+  const limit = Math.min(SNAP_MAX_M, Math.max(SNAP_MIN_M, accuracy || 0));
+  if (p.offset > limit) return { lat: point.lat, lon: point.lon, snapped: false, along: p.along, offset: p.offset };
+  const at = pointAlong(line, p.along, cum);
+  return { lat: at[0], lon: at[1], snapped: true, along: p.along, offset: p.offset };
+}
+
+/** The point `along` metres from the start of the line. */
+export function pointAlong(line, along, cum = cumulative(line)) {
+  for (let i = 1; i < line.length; i += 1) {
+    if (cum[i] >= along) {
+      const seg = cum[i] - cum[i - 1] || 1;
+      const f = (along - cum[i - 1]) / seg;
+      return [lat(line[i - 1]) + f * (lat(line[i]) - lat(line[i - 1])), lon(line[i - 1]) + f * (lon(line[i]) - lon(line[i - 1]))];
+    }
+  }
+  const end = line[line.length - 1];
+  return [lat(end), lon(end)];
+}
+
+/** The route's own direction at `along` (steady, unlike GPS or compass headings). */
+export function routeBearing(line, along, cum = cumulative(line)) {
+  const ahead = pointAlong(line, Math.min(cum[cum.length - 1], along + 8), cum);
+  const here = pointAlong(line, Math.max(0, along - 2), cum);
+  return bearing(here, ahead);
+}
+
+/** Circular average for headings, so 350° and 10° blend to 0°, not 180°. */
+export function blendHeading(prev, next, weight = 0.35) {
+  if (!Number.isFinite(prev)) return next;
+  if (!Number.isFinite(next)) return prev;
+  const diff = ((next - prev + 540) % 360) - 180;
+  return (prev + weight * diff + 360) % 360;
+}
+
+/** How close to zoom: in tight near a turn, wider on a long straight. */
+export function cameraZoom(toNextM) {
+  if (toNextM <= 60) return 19;
+  if (toNextM <= 250) return 18;
+  return 17;
+}
