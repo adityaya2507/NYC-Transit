@@ -482,6 +482,12 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     duration = best - min(_leave(j) for j in kept)
     limit = best + min(MAX_SLACK_SECONDS, max(8 * 60, duration * MAX_SLACK_SHARE))
     kept = [j for j in kept if j["arrive"] <= limit]
+    # The LIRR costs a separate ticket: when it wins, still show the best bus/subway way to compare price.
+    rail = lambda j: any(p[0] == "ride" and p[1].mode == "lirr" for p in j["parts"])
+    if kept and all(rail(j) for j in kept):
+        cheaper = [j for j in found if not rail(j)]
+        if cheaper:
+            kept.append(min(cheaper, key=lambda j: (j["arrive"], j["rides"])))
     options, by_routes = [], set()
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)

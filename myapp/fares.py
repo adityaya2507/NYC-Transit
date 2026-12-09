@@ -23,6 +23,70 @@ WEEKLY_CAP_EXPRESS = 67.00
 OUT_OF_SYSTEM_FREE = [{"Lexington Av/59 St", "Lexington Av/63 St"}, {"Junius St", "Livonia Av"}]
 
 
+# LIRR inside New York City (CityTicket zones 1 and 3, plus Far Rockaway's same-price ticket). Since
+# 4 January 2026 every one-way LIRR ticket within Brooklyn, Queens and Manhattan costs the CityTicket
+# price (mta.info press release on the 2026 fares). Trips to or from Nassau/Suffolk are zone-priced:
+# we don't have the zone table, so those say "LIRR ticket" without a number rather than guess.
+LIRR_CITY_PEAK = 7.25
+LIRR_CITY_OFF_PEAK = 5.25
+LIRR_CITY_STATIONS = {
+    "Penn Station", "Grand Central", "Atlantic Terminal", "Nostrand Avenue", "East New York", "Hunterspoint Avenue",
+    "Long Island City", "Woodside", "Forest Hills", "Kew Gardens", "Jamaica", "Mets-Willets Point",
+    "Flushing Main Street", "Murray Hill", "Broadway", "Auburndale", "Bayside", "Douglaston", "Little Neck",
+    "Hollis", "Queens Village", "St. Albans", "Locust Manor", "Laurelton", "Rosedale", "Far Rockaway",
+}
+CITY_TERMINALS = {"Penn Station", "Grand Central", "Atlantic Terminal", "Hunterspoint Avenue", "Long Island City"}
+# Zone 1 (City Terminal Zone) and Zone 4 (inner Nassau), from MTA's 2026 fare documents. Zone 1 <-> Zone 4 one-way:
+# $13.50 peak, $10.00 off-peak (LIRR station fares chart, effective 4 January 2026). Other zone pairs aren't priced.
+LIRR_ZONE_1 = {"Penn Station", "Grand Central", "Atlantic Terminal", "Nostrand Avenue", "East New York",
+               "Hunterspoint Avenue", "Long Island City", "Woodside", "Forest Hills", "Kew Gardens", "Jamaica", "Mets-Willets Point"}
+LIRR_ZONE_4 = {"Belmont Park", "Bellerose", "Stewart Manor", "Nassau Boulevard", "Garden City", "Country Life Press",
+               "Hempstead", "Floral Park", "New Hyde Park", "Merillon Avenue", "Mineola", "East Williston", "Great Neck",
+               "Manhasset", "Plandome", "Port Washington", "Gibson", "Hewlett", "Woodmere", "Cedarhurst", "Lawrence",
+               "Inwood", "Lynbrook", "Valley Stream", "Westwood", "Malverne", "Lakeview", "Hempstead Gardens",
+               "West Hempstead", "Elmont-UBS Arena"}
+LIRR_ZONE_1_4 = (13.50, 10.00)  # (peak, off-peak)
+
+
+def _lon(place):
+    if place.get("lon") is not None:
+        return place["lon"]
+    from . import transit
+
+    station = transit.station(place.get("id")) if place.get("id") else None
+    return (station or {}).get("lon") or 0
+
+
+def lirr_peak(leg):
+    """LIRR peak: weekday trains reaching the city terminals 6-10 AM, or leaving them 4-8 PM.
+    Approximated from the ride's own times and direction (toward or away from the terminals)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    if not leg.get("depart"):
+        return False
+    zone = ZoneInfo("America/New_York")
+    leave = datetime.fromtimestamp(leg["depart"], zone)
+    arrive = datetime.fromtimestamp(leg.get("arrive") or leg["depart"], zone)
+    if leave.weekday() >= 5:
+        return False
+    inbound = _lon(leg.get("to", {})) < _lon(leg.get("from", {}))  # heading west, toward the city terminals
+    hour = (arrive if inbound else leave).hour + (arrive if inbound else leave).minute / 60
+    return 6 <= hour < 10 if inbound else 16 <= hour < 20
+
+
+def lirr_price(leg):
+    """(price or None, "peak"/"off_peak")."""
+    peak = lirr_peak(leg)
+    names = {leg.get("from", {}).get("name"), leg.get("to", {}).get("name")}
+    period = "peak" if peak else "off_peak"
+    if names <= LIRR_CITY_STATIONS:
+        return (LIRR_CITY_PEAK if peak else LIRR_CITY_OFF_PEAK), period
+    if len(names) == 2 and names & LIRR_ZONE_1 and names & LIRR_ZONE_4:
+        return LIRR_ZONE_1_4[0 if peak else 1], period
+    return None, ("peak" if peak else "off_peak")
+
+
 def _kind(leg):
     if leg.get("mode") == "lirr" or str(leg.get("route", "")).startswith("LIRR-"):
         return "lirr"
@@ -41,6 +105,8 @@ def trip_fare(legs):
     prev = None  # previous ride: (kind, arrive)
     left_subway = False  # walked out of the subway since the last subway ride
     express = lirr = False
+    lirr_unpriced = False
+    prev_period = None
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
             # Out of the station: a free out-of-system transfer, or else re-entering costs again.
@@ -55,8 +121,26 @@ def trip_fare(legs):
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
             continue
+        if kind == "lirr" and prev and prev[0] == "lirr":
+            leg["fare_paid"], leg["lirr_period"] = 0.0, prev_period  # same ticket: changing trains at Jamaica
+            prev = ("lirr", leg.get("arrive"))
+            continue
         if kind == "lirr":
-            leg["fare_paid"] = None  # its own ticket
+            # One ticket for the whole railroad stretch (changes at Jamaica included): price it end to end.
+            stretch = [leg]
+            for later in legs[legs.index(leg) + 1:]:
+                if later["kind"] == "ride":
+                    if _kind(later) != "lirr":
+                        break
+                    stretch.append(later)
+            whole = {**leg, "to": stretch[-1].get("to", {}), "arrive": stretch[-1].get("arrive")}
+            price, period = lirr_price(whole)  # its own ticket; no transfer to or from OMNY
+            prev_period = period
+            leg["fare_paid"], leg["lirr_period"] = price, period
+            if price is None:
+                lirr_unpriced = True
+            else:
+                total += price
             lirr = True
             prev = ("lirr", leg.get("arrive"))
             continue
@@ -86,4 +170,5 @@ def trip_fare(legs):
         left_subway = False
         prev = (kind, leg.get("arrive"))
     return {"total": round(total, 2), "rides_paid": rides_paid, "express": express, "lirr": lirr,
-            "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes}
+            "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes,
+            "lirr_unpriced": lirr_unpriced}

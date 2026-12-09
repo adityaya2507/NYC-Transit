@@ -478,3 +478,36 @@ class StatenIslandFerryTests(SimpleTestCase):
         fare = trip_fare(legs)
         self.assertEqual(fare["total"], 3.0)  # bus, free ferry, free transfer to the subway
         self.assertEqual(legs[1]["fare_paid"], 0.0)
+
+
+class LirrFareTests(SimpleTestCase):
+    """City LIRR trips cost the CityTicket price; Zone 1 <-> Zone 4 has its own; one ticket across a change at Jamaica."""
+
+    def leg(self, frm, to, hour, minute=0, route="LIRR-10"):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        at = int(datetime(2026, 12, 9, hour, minute, tzinfo=ZoneInfo("America/New_York")).timestamp())  # a Wednesday
+        lon = {"Queens Village": -73.736, "Jamaica": -73.808, "Atlantic Terminal": -73.977, "Bellerose": -73.717}
+        return {"kind": "ride", "mode": "lirr", "route": route, "depart": at, "arrive": at + 1200,
+                "from": {"name": frm, "lon": lon[frm]}, "to": {"name": to, "lon": lon[to]}}
+
+    def test_city_ticket_peak_and_off_peak(self):
+        peak = fares.trip_fare([self.leg("Queens Village", "Atlantic Terminal", 8)])
+        off = fares.trip_fare([self.leg("Queens Village", "Atlantic Terminal", 13)])
+        self.assertEqual((peak["total"], off["total"]), (7.25, 5.25))
+        self.assertFalse(peak["lirr_unpriced"])
+
+    def test_zone_4_and_one_ticket_through_jamaica(self):
+        legs = [self.leg("Bellerose", "Jamaica", 8), self.leg("Jamaica", "Atlantic Terminal", 8, 25, "LIRR-12"),
+                {"kind": "ride", "route": "C", "depart": 0}]
+        legs[2]["depart"] = legs[1]["arrive"] + 300
+        trip = fares.trip_fare(legs)
+        self.assertEqual(trip["total"], 16.50)  # $13.50 peak Zone 4 -> 1, then a full $3 subway fare (no transfer)
+        self.assertEqual([leg["fare_paid"] for leg in legs], [13.50, 0.0, 3.0])
+
+    def test_unknown_zone_says_so(self):
+        leg = self.leg("Queens Village", "Atlantic Terminal", 13)
+        leg["from"] = {"name": "Ronkonkoma", "lon": -73.1}
+        trip = fares.trip_fare([leg])
+        self.assertTrue(trip["lirr_unpriced"])
+        self.assertEqual(trip["total"], 0.0)

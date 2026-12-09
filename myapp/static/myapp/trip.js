@@ -9,6 +9,7 @@ import { severity } from "./geo.js";
 import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
+import "./i18n-nav.js"; // bus, ferry, fare and LIRR wording
 import { exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
@@ -218,6 +219,17 @@ export function sourceTag(option) {
   return tag;
 }
 
+/** "Q36 bus → F train", "LIRR → C train", "Staten Island Ferry": the rides in words, with what each costs. */
+export function routeWords(option) {
+  return option.legs.filter((l) => l.kind === "ride").map((l) => {
+    const name = l.mode === "bus" ? t("mode.bus", { route: l.route })
+      : l.mode === "ferry" ? t("ferry.name")
+        : isLirr(l.route) ? t("mode.lirr")
+          : t("mode.train", { route: l.route });
+    return Number.isFinite(l.fare_paid) ? `${name} (${l.fare_paid === 0 ? t("fare.free") : fareText(l.fare_paid)})` : name;
+  }).join(" → ");
+}
+
 /** One way to get there, as a tappable card. */
 export function optionCard(option, { statuses, alerts, departures, fare, onOpen, best, when = { mode: "now" } }) {
   const labels = option.labels || [];
@@ -239,9 +251,11 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   if (timed) facts.push(leaveText(option));
   else if (when.mode === "arrive") facts.push(t("trip.leaveBy", { time: clockText(times.leave) }));
   facts.push(t("trip.eta", { time: clockText(times.arrive) }));
-  const total = option.fare?.total ?? fare; // OMNY fare with the free-transfer rules (fares.py)
-  facts.push(option.lirr ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total));
+  const total = option.fare?.total ?? fare; // OMNY fare with the free-transfer rules, plus city LIRR tickets (fares.py)
+  const unpriced = option.fare ? option.fare.lirr_unpriced : option.lirr;
+  facts.push(unpriced ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total));
   card.append(el("p", "meta", facts.join(" · ")));
+  card.append(el("p", "trip-route-words", routeWords(option)));
   if (timed) card.append(sourceTag(option));
   const more = [];
   if (option.transfers) more.push(tn("trip.transfers", option.transfers));
@@ -391,7 +405,8 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       // What you pay boarding this ride: the fare, nothing (free transfer), or an express step-up.
       const paid = leg.fare_paid;
       if (leg.mode === "ferry") body.append(el("p", "meta", t("ferry.typical")));
-      const fareLine = leg.mode === "ferry" ? t("ferry.free") : isLirr(leg.route) ? t("trip.lirrTicket")
+      const fareLine = leg.mode === "ferry" ? t("ferry.free")
+        : isLirr(leg.route) ? (Number.isFinite(paid) ? t(`lirr.cityTicket.${leg.lirr_period === "peak" ? "peak" : "offPeak"}`, { fare: fareText(paid) }) : t("trip.lirrTicket"))
         : paid === 0 ? t("trip.freeTransfer")
           : Number.isFinite(paid) && i > 0 && option.legs.slice(0, i).some((l) => l.kind === "ride" && l.fare_paid > 0) && paid < 7.25 && leg.mode === "bus" && /^(BM|BxM|QM|SIM|X)\d/.test(leg.route)
             ? t("fare.stepUp", { fare: fareText(paid) })

@@ -85,6 +85,7 @@ let tripFrom = null; // {id, name} or {here: {lat, lon}}
 let tripTo = null;
 let tripResult = null;
 let tripOption = null; // the option being shown step by step
+let tripPreview = null; // with the list showing: the option drawn on the map (top one, or the one hovered)
 let tripDepartures = {};
 const tripLayer = L.layerGroup();
 let statuses = {};
@@ -602,17 +603,18 @@ const tripStations = () => new Set((tripOption?.legs || []).flatMap((l) => (l.st
 
 function drawTrip() {
   tripLayer.clearLayers();
-  if (!tripOption) return;
-  for (const leg of tripOption.legs) {
+  const shown = tripOption || tripPreview; // the open option, or the top one as a preview
+  if (!shown) return;
+  for (const leg of shown.legs) {
     if (leg.kind === "walk" && layersState.walks && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
       // Dotted line for walks to and from stations, with a dot where you start and a pin where you end.
       const walk = [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
       const dotted = L.polyline(walk, { color: cssVar("--ink"), weight: 4, opacity: 0.8, dashArray: "2 9", lineCap: "round", interactive: false }).addTo(tripLayer);
       if (isStreetWalk(leg)) {
         // Swap the straight dotted line for the street route once the walking router answers.
-        const drawnFor = tripOption;
+        const drawnFor = shown;
         walkForLeg(leg).then((route) => {
-          if (tripOption !== drawnFor || route.estimated || !(route.geometry?.length > 1)) return;
+          if ((tripOption || tripPreview) !== drawnFor || route.estimated || !(route.geometry?.length > 1)) return;
           dotted.setLatLngs(route.geometry);
         }).catch(() => { /* keep the straight line */ });
       }
@@ -996,6 +998,7 @@ const WALK_MUCH_FASTER_S = 20 * 60; // a transit option arriving this much later
 
 function renderTripOptions() {
   const box = $("trip-results");
+  if (tripPreview) { tripPreview = null; drawTrip(); }
   const walk = tripResult?.walk;
   if (walk && tripResult?.options?.length && !tripResult.walk_only && tripWhen().mode === "now") {
     // e.g. 1 AM in Whitestone: the buses have stopped and the "transit" plan is a 2-hour hike via the 7.
@@ -1018,11 +1021,11 @@ function renderTripOptions() {
   const basis = el("p", "meta trip-basis", t(!tripResult.timed ? "trip.basisTypical"
     : tripResult.options.some((o) => o.live) ? "trip.basisLive" : tripResult.options.every(notOnlyTrains) ? "trip.basisPublished" : "trip.basisScheduled"));
   const faster = walkIsFaster();
-  const cards = tripResult.options.map((option) => optionCard(faster ? { ...option, labels: (option.labels || []).filter((l) => l !== "fastest") } : option, {
+  const cards = tripResult.options.map((option) => Object.assign(optionCard(faster ? { ...option, labels: (option.labels || []).filter((l) => l !== "fastest") } : option, {
     statuses, alerts, departures: option.departures, fare: tripResult.fare, when,
     best: !faster && tripResult.options.length > 1 && option === tripResult.options[0] && option.minutes === fastest,
     onOpen: () => openTripDetail(option),
-  }));
+  }), { __option: option }));
   if (walk && when.mode === "now") {
     // Compare walking with the subway, door to door (waiting included), and say which is quicker.
     const card = walkCard(walk, { faster, onOpen: () => openTripDetail(walk) });
@@ -1033,6 +1036,17 @@ function renderTripOptions() {
     if (faster) cards.unshift(card, note); else cards.push(card);
   }
   box.replaceChildren(...warnings, ...cards, basis);
+  // Draw the top option's route straight away (bus and train lines, walks), and whichever card is hovered.
+  const options = tripResult?.options || [];
+  tripPreview = options[0] || null;
+  cards.slice(0).forEach((card) => {
+    const option = card.__option;
+    if (!option) return;
+    const preview = () => { if (tripPreview !== option) { tripPreview = option; drawTrip(); } };
+    card.addEventListener("mouseenter", preview);
+    card.addEventListener("focus", preview);
+  });
+  drawTrip();
 }
 
 async function openTripDetail(option) {

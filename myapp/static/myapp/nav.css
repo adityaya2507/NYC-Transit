@@ -208,3 +208,4 @@ dialog.nav-settings::backdrop { background: rgb(0 0 0 / .45); }
 .entrance-pin.elevator { background: var(--accent, #0a6cbd); }
 .entrance-pin.exit-only { background: #b42318; }
 .bullet.ferry { border-radius: 6px; font-size: .7em; padding: 0 .35em; }
+.trip-route-words { margin: 4px 0 6px; font-size: .9rem; font-weight: 600; color: var(--ink); }
