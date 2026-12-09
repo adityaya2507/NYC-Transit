@@ -230,53 +230,85 @@ export function routeWords(option) {
   }).join(" → ");
 }
 
-/** One way to get there, as a tappable card. */
+/** One way to get there, as a compact card: how long, what it costs, the sequence of rides, and
+ *  when to leave. The whole card opens the trip; "Details" reveals the rest without leaving the list. */
 export function optionCard(option, { statuses, alerts, departures, fare, onOpen, best, when = { mode: "now" } }) {
   const labels = option.labels || [];
-  const card = el("button", `trip-option${labels.includes("fastest") || best ? " best" : ""}`);
-  card.type = "button";
-  const top = el("div", "trip-option-top");
+  const card = el("article", `trip-option${labels.includes("fastest") || best ? " best" : ""}`);
+  const open = el("button", "trip-option-open");
+  open.type = "button";
   const timed = isTimed(option);
   const live = when.mode === "now" && !timed;
-  top.append(el("strong", "trip-minutes", duration(option.minutes + (live ? firstWait(option, departures) : 0))));
-  const tags = el("span", "trip-tags");
-  labels.forEach((label) => tags.append(el("span", `trip-tag ${label}`, t(`trip.label.${label}`))));
-  if (!labels.length && best) tags.append(el("span", "trip-tag fastest", t("trip.fastest")));
-  top.append(tags);
-  card.append(top);
-  const times = tripTimes(option, departures, when);
-  const facts = [];
-  const leaving = live ? departText(departures, minutesToFirstRide(option)) : "";
-  if (leaving) facts.push(leaving);
-  if (timed) facts.push(leaveText(option));
-  else if (when.mode === "arrive") facts.push(t("trip.leaveBy", { time: clockText(times.leave) }));
-  facts.push(t("trip.eta", { time: clockText(times.arrive) }));
+
+  const top = el("div", "trip-option-top");
+  const head = el("span", "trip-option-head");
+  head.append(el("strong", "trip-minutes", duration(option.minutes + (live ? firstWait(option, departures) : 0))));
+  labels.forEach((label) => head.append(el("span", `trip-tag ${label}`, t(`trip.label.${label}`))));
+  if (!labels.length && best) head.append(el("span", "trip-tag fastest", t("trip.fastest")));
   const total = option.fare?.total ?? fare; // OMNY fare with the free-transfer rules, plus city LIRR tickets (fares.py)
   const unpriced = option.fare ? option.fare.lirr_unpriced : option.lirr;
-  facts.push(unpriced ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total));
-  card.append(el("p", "meta", facts.join(" · ")));
-  card.append(el("p", "trip-route-words", routeWords(option)));
-  if (timed) card.append(sourceTag(option));
-  const more = [];
-  if (option.transfers) more.push(tn("trip.transfers", option.transfers));
-  if (option.stops) more.push(tn("trip.stops", option.stops));
-  if (option.walk_m) more.push(t("trip.walkDistance", { distance: distanceText(option.walk_m) }));
-  if (more.length) card.append(el("p", "meta trip-more", more.join(" · ")));
-  card.append(legChips(option, statuses));
+  top.append(head, el("span", "trip-fare", unpriced ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total)));
+  open.append(top, legChips(option, statuses));
+
+  const times = tripTimes(option, departures, when);
+  const when_ = el("p", "trip-when-line");
+  if (timed) {
+    const tag = sourceTag(option); // "Live · train at 10:41" / "Scheduled · ..."
+    when_.append(...tag.childNodes);
+    when_.classList.add(tag.classList.contains("live") ? "live" : "scheduled");
+    when_.title = tag.title;
+  } else {
+    const leaving = live ? departText(departures, minutesToFirstRide(option)) : when.mode === "arrive" ? t("trip.leaveBy", { time: clockText(times.leave) }) : "";
+    if (leaving) when_.append(document.createTextNode(leaving));
+  }
+  const eta = el("span", "trip-eta", t("trip.eta", { time: clockText(times.arrive) }));
+  if (when_.childNodes.length) when_.append(el("span", "trip-sep", "·"));
+  when_.append(eta);
+  open.append(when_);
+  card.append(open);
+
+  // Alerts stay visible (they can change the decision); everything else goes behind "Details".
   const notes = advisories(optionRoutes(option), alerts);
+  const flags = el("div", "trip-flags");
   if (notes.length) {
-    const line = el("p", "trip-advisory");
+    const line = el("span", "trip-flag is-alert");
     line.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", notes.length)));
-    card.append(line);
+    flags.append(line);
   }
   if (option.planned_work?.length) {
-    // Scheduled changes on these lines while you'd ride them (for trips planned for later).
-    const line = el("p", "trip-advisory trip-planned-work");
+    const line = el("span", "trip-flag planned");
     line.append(icon("calendar"), document.createTextNode(tn("trip.plannedWork", option.planned_work.length)));
     line.title = option.planned_work.map((w) => w.header).join("\n");
-    card.append(line);
+    flags.append(line);
   }
-  card.addEventListener("click", onOpen);
+  const more = el("div", "trip-option-more");
+  more.id = `trip-more-${Math.random().toString(36).slice(2, 9)}`;
+  more.hidden = true;
+  more.append(el("p", "trip-route-words", routeWords(option)));
+  const facts = [];
+  if (option.transfers) facts.push(tn("trip.transfers", option.transfers));
+  if (option.stops) facts.push(tn("trip.stops", option.stops));
+  if (option.walk_m) facts.push(t("trip.walkDistance", { distance: distanceText(option.walk_m) }));
+  if (facts.length) more.append(el("p", "trip-more", facts.join(" · ")));
+  notes.forEach((a) => {
+    const n = el("p", "trip-more-alert");
+    n.append(routeText(a.header));
+    more.append(n);
+  });
+  const toggle = el("button", "trip-details-toggle");
+  toggle.type = "button";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", more.id);
+  toggle.append(el("span", null, t("trip.details")), icon("chevron-down"));
+  toggle.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const opened = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(opened));
+    more.hidden = !opened;
+  });
+  flags.append(toggle);
+  card.append(flags, more);
+  open.addEventListener("click", onOpen);
   return card;
 }
 

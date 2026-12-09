@@ -38,31 +38,38 @@
             <div class="trip-field">
               <label for="trip-from" data-i18n="trip.from">From</label>
               <input id="trip-from" class="field" type="search" placeholder="Your location, an address or a place" data-i18n-placeholder="nav.fromPlaceholder" autocomplete="off">
-              <button id="trip-here" class="text-btn trip-here" type="button"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/navigation.svg' %}')" aria-hidden="true"></span><span data-i18n="trip.myLocation">My location</span></button>
+              <button id="trip-here" class="text-btn trip-here" type="button" title="My location" data-i18n-title="trip.myLocation"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/navigation.svg' %}')" aria-hidden="true"></span><span data-i18n="trip.myLocation">My location</span></button>
               <div id="trip-from-results" class="map-results"></div>
             </div>
-            <button id="trip-swap" class="icon-btn trip-swap" type="button" aria-label="Swap start and destination" data-i18n-aria="trip.swap"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-down-up.svg' %}')" aria-hidden="true"></span></button>
             <div class="trip-field">
               <label for="trip-to" data-i18n="trip.toLabel">To</label>
               <input id="trip-to" class="field" type="search" placeholder="Where to? Address, place or station" data-i18n-placeholder="nav.toPlaceholder" autocomplete="off">
               <div id="trip-to-results" class="map-results"></div>
             </div>
+            <button id="trip-swap" class="icon-btn trip-swap" type="button" aria-label="Swap start and destination" data-i18n-aria="trip.swap"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/arrow-down-up.svg' %}')" aria-hidden="true"></span></button>
           </div>
-          <div class="trip-when">
-            <select id="trip-when" class="field" aria-label="When" data-i18n-aria="trip.when">
-              <option value="now" data-i18n="trip.leaveNow">Leave now</option>
-              <option value="depart" data-i18n="trip.departAt">Depart at</option>
-              <option value="arrive" data-i18n="trip.arriveBy">Arrive by</option>
-            </select>
-            <input id="trip-time" class="field" type="time" hidden aria-label="Time" data-i18n-aria="trip.time">
+          <div class="trip-options-row">
+            <div class="trip-when">
+              <select id="trip-when" class="field" aria-label="When" data-i18n-aria="trip.when">
+                <option value="now" data-i18n="trip.leaveNow">Leave now</option>
+                <option value="depart" data-i18n="trip.departAt">Depart at</option>
+                <option value="arrive" data-i18n="trip.arriveBy">Arrive by</option>
+              </select>
+              <input id="trip-time" class="field" type="time" hidden aria-label="Time" data-i18n-aria="trip.time">
+            </div>
+            <details class="trip-more-options">
+              <summary data-i18n="trip.moreOptions">Options</summary>
+              <div class="trip-more-options-body">
+                <label class="trip-prefer"><span data-i18n="trip.prefer">Prefer</span> <select id="trip-prefer" class="field"><option value="" data-i18n="trip.anyLine">Any line</option></select></label>
+                <label class="filter"><input type="checkbox" id="trip-step-free"> <span data-i18n="trip.stepFree">Step-free stations only (elevators, no stairs)</span></label>
+                <details class="trip-avoid">
+                  <summary><span data-i18n="trip.avoid">Avoid lines</span> <span id="trip-exclude-count"></span></summary>
+                  <div id="trip-exclude" class="line-chips avoid-chips"></div>
+                </details>
+                <button type="button" id="nav-settings-open" class="text-btn nav-settings-open"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/settings.svg' %}')" aria-hidden="true"></span><span data-i18n="set.open">Navigation settings</span></button>
+              </div>
+            </details>
           </div>
-          <label class="trip-prefer"><span data-i18n="trip.prefer">Prefer</span> <select id="trip-prefer" class="field"><option value="" data-i18n="trip.anyLine">Any line</option></select></label>
-          <details class="trip-avoid">
-            <summary><span data-i18n="trip.avoid">Avoid lines</span> <span id="trip-exclude-count"></span></summary>
-            <div id="trip-exclude" class="line-chips avoid-chips"></div>
-          </details>
-          <label class="filter"><input type="checkbox" id="trip-step-free"> <span data-i18n="trip.stepFree">Step-free stations only (elevators, no stairs)</span></label>
-          <button type="button" id="nav-settings-open" class="text-btn nav-settings-open"><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/settings.svg' %}')" aria-hidden="true"></span><span data-i18n="set.open">Navigation settings</span></button>
           <div id="plan-quick" class="plan-quick" hidden></div>
           <details id="nearby-box" class="nearby-box">
             <summary><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/map-pin.svg' %}')" aria-hidden="true"></span><span data-i18n="near.title">Nearby</span></summary>

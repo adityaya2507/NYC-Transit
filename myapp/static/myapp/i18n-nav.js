@@ -226,6 +226,8 @@ export const NAV_STRINGS = {
     "trip.label.cheapest": "Cheapest",
     "trip.label.subway_only": "Subway only",
     "trip.label.by_bus": "By bus",
+    "trip.details": "Details",
+    "trip.moreOptions": "Options",
   },
   es: {
     "walk.enterAt": "Entra por {place}",
@@ -448,6 +450,8 @@ export const NAV_STRINGS = {
     "trip.label.cheapest": "Más barata",
     "trip.label.subway_only": "Solo metro",
     "trip.label.by_bus": "En autobús",
+    "trip.details": "Detalles",
+    "trip.moreOptions": "Opciones",
   },
   zh: {
     "walk.enterAt": "从{place}进站",
@@ -670,6 +674,8 @@ export const NAV_STRINGS = {
     "trip.label.cheapest": "最便宜",
     "trip.label.subway_only": "仅地铁",
     "trip.label.by_bus": "乘公交",
+    "trip.details": "详情",
+    "trip.moreOptions": "选项",
   },
   bn: {
     "walk.enterAt": "{place} দিয়ে ঢুকুন",
@@ -892,6 +898,8 @@ export const NAV_STRINGS = {
     "trip.label.cheapest": "সবচেয়ে সস্তা",
     "trip.label.subway_only": "শুধু সাবওয়ে",
     "trip.label.by_bus": "বাসে",
+    "trip.details": "বিস্তারিত",
+    "trip.moreOptions": "বিকল্প",
   },
   ht: {
     "walk.enterAt": "Antre pa {place}",
@@ -1114,6 +1122,8 @@ export const NAV_STRINGS = {
     "trip.label.cheapest": "Pi bon mache",
     "trip.label.subway_only": "Tren anba tè sèlman",
     "trip.label.by_bus": "Pa bis",
+    "trip.details": "Detay",
+    "trip.moreOptions": "Opsyon",
   },
   ru: {
     "walk.enterAt": "Вход: {place}",
@@ -1336,6 +1346,8 @@ export const NAV_STRINGS = {
     "trip.label.cheapest": "Дешевле всего",
     "trip.label.subway_only": "Только метро",
     "trip.label.by_bus": "На автобусе",
+    "trip.details": "Подробнее",
+    "trip.moreOptions": "Параметры",
   },
 };
 

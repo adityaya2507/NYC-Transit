@@ -232,21 +232,23 @@ export function walkOption(from, to, walk, { other = false } = {}) {
 
 /** The card for a walking-only option: time, distance, arrival; "Walking is faster" when it is. */
 export function walkCard(option, { faster = false, onOpen } = {}) {
-  const card = el("button", `trip-option walk-option${faster ? " best" : ""}`);
-  card.type = "button";
+  const card = el("article", `trip-option walk-option${faster ? " best" : ""}`);
+  const open = el("button", "trip-option-open");
+  open.type = "button";
   const top = el("div", "trip-option-top");
-  top.append(el("strong", "trip-minutes", duration(option.minutes)));
-  const tags = el("span", "trip-tags");
-  if (faster) tags.append(el("span", "trip-tag fastest", t("walk.faster")));
-  if (option.other) tags.append(el("span", "trip-tag", t("walk.otherWay")));
-  top.append(tags);
+  const head = el("span", "trip-option-head");
+  head.append(el("strong", "trip-minutes", duration(option.minutes)));
+  if (faster) head.append(el("span", "trip-tag fastest", t("walk.faster")));
+  if (option.other) head.append(el("span", "trip-tag", t("walk.otherWay")));
+  top.append(head);
   const what = el("p", "walk-option-what");
   what.append(icon("footprints"), el("span", null, t("walk.only")));
-  card.append(top, what, el("p", "meta", t("walk.onlyFacts", {
+  open.append(top, what, el("p", "trip-when-line", t("walk.onlyFacts", {
     dist: distanceText(option.walk_m), time: clock(new Date(option.arrive_at * 1000)),
   })));
-  if (option.estimated) card.append(el("p", "meta walk-estimated", t("walk.estimated")));
-  card.addEventListener("click", () => onOpen?.());
+  if (option.estimated) open.append(el("p", "trip-when-line walk-estimated", t("walk.estimated")));
+  open.addEventListener("click", () => onOpen?.());
+  card.append(open);
   return card;
 }
 
