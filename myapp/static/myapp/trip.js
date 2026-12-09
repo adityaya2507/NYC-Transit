@@ -394,6 +394,11 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
         at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? "bus.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
         body.append(at);
       }
+      if (leg.mode === "bus" && Array.isArray(departures[i]) && departures[i].length) {
+        const bus = el("p", "trip-live live");
+        bus.append(icon("clock"), document.createTextNode(t("bus.live", { list: departures[i].map((m) => (m <= 0 ? t("bus.now") : `${m}`)).join(", ") })));
+        body.append(bus);
+      }
       if (leaving) {
         const live = el("p", "trip-live");
         live.append(icon("clock"), document.createTextNode(rides ? t("trip.nextThere", { text: leaving }) : leaving));
@@ -462,10 +467,18 @@ export function exitList(exits, place, open = true) {
 }
 
 /** Live departures for every ride in an option: {legIndex: [minutes]}. Failures just leave gaps. */
-export async function loadDepartures(option) {
+export async function loadDepartures(option, { busOnly = false } = {}) {
   const result = {};
   await Promise.all(option.legs.map(async (leg, i) => {
-    if (leg.kind !== "ride" || !leg.from?.id) return; // bus stops: live bus times need an MTA Bus Time key
+    if (leg.kind === "ride" && leg.mode === "bus" && leg.from?.bus_stop) {
+      // Live bus times (MTA Bus Time, when the server has a key); otherwise the schedule stays.
+      try {
+        const live = await getJSON(`/api/bus-arrivals/?stop=${encodeURIComponent(leg.from.bus_stop)}&route=${encodeURIComponent(leg.route)}`, { timeout: 8000, retries: 0 });
+        if (live.live) result[i] = live.minutes;
+      } catch (_) { /* no live bus times */ }
+      return;
+    }
+    if (busOnly || leg.kind !== "ride" || !leg.from?.id) return;
     try { result[i] = departuresFor(leg, await getArrivals(leg.from.id)); } catch (_) { /* no live data */ }
   }));
   return result;

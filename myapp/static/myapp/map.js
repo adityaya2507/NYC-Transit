@@ -1038,8 +1038,10 @@ async function openTripDetail(option) {
     .concat(Number.isFinite(l.from?.lat) ? [[l.from.lat, l.from.lon]] : [])
     .concat(Number.isFinite(l.to?.lat) ? [[l.to.lat, l.to.lon]] : []));
   if (points.length) map.flyToBounds(points, { ...panelPadding(), maxZoom: 15, duration: reducedMotion() ? 0 : 0.8 });
-  if (isTimed(option) || option.walk_only) return;
-  tripDepartures = await loadDepartures(option);
+  if (option.walk_only) return;
+  // Timed trips have their train times already; live bus times (Bus Time) still help.
+  if (isTimed(option) && !option.legs.some((l) => l.mode === "bus")) return;
+  tripDepartures = await loadDepartures(option, { busOnly: isTimed(option) });
   if (tripOption === option) renderTripDetail();
 }
 

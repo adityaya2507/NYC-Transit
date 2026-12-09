@@ -3,6 +3,7 @@ from django.urls import path
 from . import middleware
 from . import walking
 from . import places_api
+from . import bustime
 from . import account, arrivals, favorites, geocode, lines, map_data, planned, push, reliability, stations, trains, transit, views
 
 urlpatterns = [
@@ -26,6 +27,7 @@ urlpatterns = [
     path("api/walk/", walking.walk_api, name="walk"),
     path("api/reverse/", places_api.reverse_api, name="reverse"),
     path("api/nearby/", places_api.nearby_api, name="nearby"),
+    path("api/bus-arrivals/", bustime.bus_arrivals_api, name="bus_arrivals"),
     path("api/line/<str:route>/", transit.line_api, name="line"),
     path("api/exits/<str:station_id>/", transit.exits_api, name="exits"),
     path("api/arrivals/", arrivals.arrivals_api, name="arrivals"),

@@ -386,3 +386,8 @@ Live LIRR times aren't used in planning yet (the LIRR feed is free; a later step
 | OSM tile server | street map tiles | light use only, attribution | browser cache, no prefetch | OpenFreeMap (free, vector) or self-hosted PMTiles (see docs/map-engine.md) |
 | MTA GTFS / GTFS-RT | subway, bus, LIRR schedules and live trains | free, no key | compiled offline (buses, LIRR) or once a day (subway) | — |
 | MTA Bus Time | live bus positions | free key (needs sign-up) | **not used yet** | add the key as `MTA_BUS_TIME_KEY` |
+
+Live bus times (`myapp/bustime.py`, `/api/bus-arrivals/?stop=&route=`): MTA Bus Time SIRI
+StopMonitoring, used when the `MTA_BUS_TIME_KEY` environment variable is set on Render (the key
+stays on the server). Answers are cached 30 s per stop. Without a key the endpoint says
+`{"live": false}` and bus legs keep their scheduled times.

@@ -7,6 +7,7 @@
 
 import { LINE_COLORS, bullet, el, icon } from "./components.js";
 import { getLang, t, tn } from "./i18n.js";
+import { getJSON } from "./shell.js";
 import { clockText, departuresFor, getArrivals } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
@@ -302,6 +303,13 @@ export function startNavigation(opts) {
 
   async function loadDepartures() {
     const s = stage();
+    if (s.kind === "board" && s.leg.mode === "bus" && s.leg.from?.bus_stop) {
+      try {
+        const live = await getJSON(`/api/bus-arrivals/?stop=${encodeURIComponent(s.leg.from.bus_stop)}&route=${encodeURIComponent(s.leg.route)}`, { timeout: 8000, retries: 0 });
+        if (live.live) { departures = live.minutes; render(); }
+      } catch (_) { /* scheduled times only */ }
+      return;
+    }
     if (s.kind !== "board" || !s.leg.from?.id) return;
     try {
       departures = departuresFor(s.leg, await getArrivals(s.leg.from.id));

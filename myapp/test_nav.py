@@ -302,3 +302,45 @@ class BusDataFormatTests(SimpleTestCase):
         self.assertEqual(len(p.stops), len(p.offsets))
         self.assertIn(p.stops[0], schedule.stops)
         self.assertEqual(p["route"], p.route)  # the planner may read patterns either way
+
+
+from . import bustime  # noqa: E402
+
+
+class LiveBusTimeTests(SimpleTestCase):
+    """MTA Bus Time: used when MTA_BUS_TIME_KEY is set; otherwise the schedule stays and nothing breaks."""
+
+    def setUp(self):
+        bustime._cache.clear()
+
+    @staticmethod
+    def siri(*visits):
+        return {"Siri": {"ServiceDelivery": {"StopMonitoringDelivery": [{"MonitoredStopVisit": [
+            {"MonitoredVehicleJourney": {"PublishedLineName": [route], "DestinationName": [toward],
+                                         "MonitoredCall": {"ExpectedArrivalTime": at.isoformat(),
+                                                           "Extensions": {"Distances": {"StopsFromCall": 2, "PresentableDistance": "2 stops away"}}}}}
+            for route, toward, at in visits]}]}}}
+
+    def test_without_a_key_it_says_so_and_calls_nothing(self):
+        with patch.dict("os.environ", {"MTA_BUS_TIME_KEY": ""}), patch.object(bustime, "fetch_stop") as fetch:
+            data = self.client.get("/api/bus-arrivals/", {"stop": "503094", "route": "Q43"}).json()
+        self.assertFalse(data["live"])
+        fetch.assert_not_called()
+
+    def test_minutes_for_the_route_asked_for(self):
+        from datetime import datetime, timedelta, timezone
+        now = datetime.now(timezone.utc)
+        payload = self.siri(("Q43", "Floral Park", now + timedelta(minutes=4)), ("Q1", "Bellerose", now + timedelta(minutes=2)),
+                            ("Q43", "Floral Park", now + timedelta(minutes=12, seconds=20)))
+        with patch.dict("os.environ", {"MTA_BUS_TIME_KEY": "test"}), patch.object(bustime, "fetch_stop", return_value=payload) as fetch:
+            data = self.client.get("/api/bus-arrivals/", {"stop": "503094", "route": "Q43"}).json()
+            self.client.get("/api/bus-arrivals/", {"stop": "503094", "route": "Q43"})
+        self.assertTrue(data["live"])
+        self.assertEqual(data["minutes"], [4, 12])
+        self.assertEqual(data["next"]["proximity"], "2 stops away")
+        self.assertEqual(fetch.call_count, 1)  # cached for 30 s
+
+    def test_bad_stop_and_outage(self):
+        self.assertEqual(self.client.get("/api/bus-arrivals/", {"stop": "x"}).status_code, 400)
+        with patch.dict("os.environ", {"MTA_BUS_TIME_KEY": "test"}), patch.object(bustime, "fetch_stop", side_effect=OSError("down")):
+            self.assertEqual(self.client.get("/api/bus-arrivals/", {"stop": "1"}).status_code, 503)
