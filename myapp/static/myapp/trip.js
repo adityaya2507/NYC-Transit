@@ -609,12 +609,14 @@ export function routeSummary(option, { statuses, alerts, departures, fare, when 
   const notes = option.walk_only ? [] : advisories(optionRoutes(option), alerts);
   notes.forEach((a) => {
     const n = el("p", "rs-alert");
-    n.append(icon("triangle-alert"), routeText(a.header));
+    const words = el("span");
+    words.append(routeText(a.header));
+    n.append(icon("triangle-alert"), words);
     box.append(n);
   });
   if (option.planned_work?.length) {
     const n = el("p", "rs-alert planned");
-    n.append(icon("calendar"), document.createTextNode(tn("trip.plannedWork", option.planned_work.length)));
+    n.append(icon("calendar"), el("span", null, tn("trip.plannedWork", option.planned_work.length)));
     box.append(n);
   }
   const row = el("div", "rs-actions");
