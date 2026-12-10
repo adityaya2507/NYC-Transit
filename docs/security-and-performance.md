@@ -21,7 +21,11 @@
 - Saved places, trip history and preferences stay in the browser (`localStorage`); "Clear everything on this device" removes them.
 - On the server: your account (Firebase id, email), saved lines and stations, and devices with alerts on.
 - `GET /api/me/` downloads all of that as JSON (push endpoints shortened; device keys never included). `DELETE /api/me/` deletes the account and everything attached to it. Both are buttons on the profile page when signed in.
-- Location is used only in the page and never sent to or stored on the server.
+- Location (updated 10 Dec 2026): GPS during navigation stays in the page. Trip ends (a place you
+  typed, or your location when you plan "from here") are sent to the server to plan the trip and
+  walking routes; they are not stored in the database and not written to the access log (the log
+  has the path without its query string, the status, the size and the time). Walking-route and
+  nearby-place caches key on points rounded to ~10 m / ~100 m and keep them in memory only.
 
 ## Offline
 
@@ -40,3 +44,27 @@ The service worker answers from its saved copy only when the network fails or is
 | First visit to an unvisited line | 3–4 s | ~0.5 s | background warm-up after each deploy / day |
 
 Right after a deploy the server spends 1–2 minutes loading the timetable and precomputing; requests in that window are slower. On Render's free plan the server sleeps after 15 idle minutes, so the first request after that waits for it to start (≈30–60 s); the GitHub cron keeps it awake most of the time. Fixing that fully needs a paid instance.
+
+## Security review pass (10 Dec 2026, NYC Transit Hub 2.0)
+
+| Area | Checked | Result |
+| --- | --- | --- |
+| Content-Security-Policy | Enforced by default since c7dd155 (`CSP_ENFORCE=0` only as an emergency switch); reports to `/api/csp-report/` | OK |
+| Admin | `/admin/` login rate limit, `no-store`, `noindex`; `ADMIN_ENABLED=0` or `ADMIN_ALLOWED_IPS` to close it | OK; see manual steps |
+| Push run endpoint | `/api/push/run/` only sends what's due; `PUSH_RUN_TOKEN` restricts it to the scheduled job | set the token (manual) |
+| Rate limits | Unchanged; the load test gives each local request its own forwarded address, which only works without Render's proxy (Render appends the real address, which is what's used) | OK |
+| New inputs this session | `avoid` (whitelisted kinds), `max_walk` (clamped 200–3,000 m), `?ask=` (parsed only in the browser, capped at 200 characters, never sent to the server as text) | OK, tested |
+| New on-device data | Last 5 trip plans (12 h) for offline use: cleared with "Clear history" and "Clear everything" | OK |
+| Child build process | Runs our own fixed code (`python -c` with a constant string), no user input | OK |
+| Dependencies | `pip-audit -r requirements.txt` on 10 Dec: no known vulnerabilities | OK |
+| Logs | Access log has no query strings, client addresses or user agents (219d2f2) | OK |
+| Firebase | The web API key is public by design; restrict it in Google Cloud to the site's domain and the Identity Toolkit API | manual |
+
+### Manual security configuration still to do (Aditya)
+
+1. Render → Environment: set `PUSH_RUN_TOKEN` to a long random value, and the same value as the GitHub Actions secret the push workflow sends.
+2. Render → Environment: `ADMIN_ENABLED=0` unless the Django admin is needed (or `ADMIN_ALLOWED_IPS`).
+3. Google Cloud console → Credentials → the Firebase browser key: HTTP referrer restriction to `nyc-transit-hub-bwtw.onrender.com/*` (and localhost for development), API restriction to Identity Toolkit + Token Service.
+4. Firebase console → Authentication → Authorized domains: only the Render domain (and localhost).
+5. GitHub → Settings → Rules: require the "CI and Deploy" and "Browser tests" checks on `main`.
+6. Neon: confirm the database user has a strong password and the connection string is only in Render.
