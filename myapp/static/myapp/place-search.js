@@ -112,9 +112,11 @@ export function placeDetail(place, near = null) {
   const parts = [];
   const category = place.category && !["place", "address"].includes(place.category) ? t(`search.kind.${place.category}`) : "";
   if (category && !category.startsWith("search.kind.")) parts.push(category);
+  if (place.near) parts.push(t("search.near", { place: place.near }));
   if (place.label) parts.push(place.label);
   const km = Number.isFinite(place.km) ? place.km : near ? metres(near, place) / 1000 : null;
   if (km != null) parts.push(km < 1 ? `${Math.max(50, Math.round(km * 20) * 50)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`);
+  if (place.station?.name) parts.push(t("search.station.near", { name: place.station.name, dist: place.station.m < 1000 ? `${Math.max(50, Math.round(place.station.m / 50) * 50)} m` : `${(place.station.m / 1000).toFixed(1)} km` }));
   return parts.join(" · ");
 }
 
@@ -368,8 +370,9 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     // Businesses and other OpenStreetMap places come from Photon, asked by the browser itself.
     const osm = full ? Promise.resolve(null) : photonSearch(query, area).then((r) => r, () => null);
     const promise = Promise.all([server, osm]).then(([d, places]) => {
-      const merged = mergePlaces(d.results, places || [], query, !!d.corrected);
-      if (area && !d.corrected) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
+      const serverKnows = !!d.corrected || (d.results || []).some((p) => p.near || p.matched);
+      const merged = mergePlaces(d.results, places || [], query, serverKnows);
+      if (area && !serverKnows) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
       // Only call it a problem when it changes what the rider sees.
       lastProblem = merged.length ? "" : d.problem || (d.status === "no_match_partial" ? "partial" : "");
       return merged;

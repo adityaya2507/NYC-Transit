@@ -712,3 +712,55 @@ class JuniorsIsNotAtypoTests(SimpleTestCase):
             data = self.client.get("/api/geocode/", {"q": "Juniors Restaurant"}).json()
         self.assertEqual(data["results"][0]["name"], "Junior's Restaurant")
         self.assertNotIn("corrected", data)
+
+
+class NameAndPlaceTests(SimpleTestCase):
+    """A business typed with where it is: find the place, then the business near it."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        geocode.reset_providers()
+        cache.clear()
+
+    @staticmethod
+    def feature(name, lat, lon, **props):
+        return {"geometry": {"coordinates": [lon, lat]}, "properties": {"name": name, "state": "New York", **props}}
+
+    def test_the_splits_found_without_a_list_of_exceptions(self):
+        split = geocode.split_name_and_place
+        self.assertEqual(split("Shake Shack Madison Square Park")[0], ("Shake Shack", "Madison Square Park"))
+        self.assertEqual(split("MTA headquarters 2 Broadway")[0], ("MTA headquarters", "2 Broadway"))
+        self.assertEqual(split("pizza near Union Square"), [("pizza", "Union Square")])
+        self.assertEqual(split("Starbucks Astoria"), [("Starbucks", "Astoria")])
+
+    def test_business_near_a_park(self):
+        park = self.feature("Madison Square Park", 40.7420, -73.9880, osm_key="leisure", osm_value="park")
+        near_branch = self.feature("Shake Shack", 40.7414, -73.9882, osm_key="amenity", osm_value="fast_food")
+        far_branch = self.feature("Shake Shack", 40.6920, -73.9890, osm_key="amenity", osm_value="fast_food")
+
+        def photon(text, near=None, *_):
+            if text == "Madison Square Park":
+                return {"features": [park]}
+            if text == "Shake Shack":
+                return {"features": [far_branch, near_branch]}
+            return {"features": []}
+
+        with patch.object(geocode, "fetch", side_effect=photon), patch.object(geocode, "fetch_geosearch", return_value={"features": []}), \
+                patch.object(geocode.spelling, "correct", return_value=None):
+            data = self.client.get("/api/geocode/", {"q": "Shake Shack Madison Square Park"}).json()
+        top = data["results"][0]
+        self.assertEqual(top["name"], "Shake Shack")
+        self.assertAlmostEqual(top["lat"], 40.7414, places=3)
+        self.assertEqual(top["near"], "Madison Square Park")
+
+    def test_unknown_business_at_a_known_address_offers_the_address(self):
+        address = {"geometry": {"coordinates": [-74.0128, 40.7043]}, "properties": {"name": "2 BROADWAY", "borough": "Manhattan", "layer": "address"}}
+
+        def geosearch(text, *_):
+            return {"features": [address]} if text == "2 Broadway" else {"features": []}
+
+        with patch.object(geocode, "fetch_geosearch", side_effect=geosearch), patch.object(geocode, "fetch", return_value={"features": []}), \
+                patch.object(geocode.spelling, "correct", return_value=None):
+            data = self.client.get("/api/geocode/", {"q": "MTA headquarters 2 Broadway"}).json()
+        self.assertEqual(data["results"][0]["name"], "2 Broadway")
+        self.assertIn("station", data["results"][0])  # nearest subway station and distance

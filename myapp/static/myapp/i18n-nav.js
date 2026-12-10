@@ -6,6 +6,8 @@ import { STRINGS } from "./i18n.js";
 
 export const NAV_STRINGS = {
   en: {
+    "search.near": "near {place}",
+    "search.station.near": "{name} station, {dist}",
     "preview.showOnMap": "Show on map",
     "walk.basis": "Walking times are estimates from the walking router.",
     "preview.summary": "Chosen route",
@@ -304,6 +306,8 @@ export const NAV_STRINGS = {
     "trains.zoomToSee": "zoom in to see them",
   },
   es: {
+    "search.near": "cerca de {place}",
+    "search.station.near": "estación {name}, {dist}",
     "preview.showOnMap": "Ver en el mapa",
     "walk.basis": "Los tiempos a pie son estimaciones del servicio de rutas.",
     "preview.summary": "Ruta elegida",
@@ -602,6 +606,8 @@ export const NAV_STRINGS = {
     "trains.zoomToSee": "acerque el mapa para verlos",
   },
   zh: {
+    "search.near": "{place} 附近",
+    "search.station.near": "{name} 站，{dist}",
     "preview.showOnMap": "在地图上显示",
     "walk.basis": "步行时间为步行路线服务的估算。",
     "preview.summary": "已选路线",
@@ -900,6 +906,8 @@ export const NAV_STRINGS = {
     "trains.zoomToSee": "放大即可查看",
   },
   bn: {
+    "search.near": "{place}-এর কাছে",
+    "search.station.near": "{name} স্টেশন, {dist}",
     "preview.showOnMap": "মানচিত্রে দেখান",
     "walk.basis": "হাঁটার সময় রুট সার্ভিসের অনুমান।",
     "preview.summary": "বাছাই করা রুট",
@@ -1198,6 +1206,8 @@ export const NAV_STRINGS = {
     "trains.zoomToSee": "দেখতে জুম করুন",
   },
   ht: {
+    "search.near": "toupre {place}",
+    "search.station.near": "estasyon {name}, {dist}",
     "preview.showOnMap": "Montre sou kat la",
     "walk.basis": "Tan pou mache se estimasyon sèvis wout la.",
     "preview.summary": "Wout ou chwazi",
@@ -1496,6 +1506,8 @@ export const NAV_STRINGS = {
     "trains.zoomToSee": "rapwoche pou wè yo",
   },
   ru: {
+    "search.near": "рядом с {place}",
+    "search.station.near": "станция {name}, {dist}",
     "preview.showOnMap": "Показать на карте",
     "walk.basis": "Время пешком — оценка сервиса маршрутов.",
     "preview.summary": "Выбранный маршрут",

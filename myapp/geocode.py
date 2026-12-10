@@ -17,6 +17,7 @@ To be a good citizen of free services we:
 - never send anything about the user, only the text they typed.
 """
 import json
+import re
 import socket
 import threading
 import time
@@ -483,6 +484,95 @@ ALIASES = {
 }
 
 
+# ---------- understanding what was typed ----------
+
+CONNECTORS = (" near ", " at ", " in ", " by ", " on ", " @ ", ", ")
+POSTAL = re.compile(r"^(1[01]\d{3})$")  # NYC ZIP codes are 100xx-104xx and 110xx-116xx
+NEAR_PLACE_KM = 1.5  # a business "at" a place must be this close to it
+
+
+def good_match(results, query):
+    """True when some answer contains every word typed (or is the address typed)."""
+    return any(_match_rank(p["name"], query) <= 2 for p in results[:MAX_RESULTS])
+
+
+def split_name_and_place(query):
+    """'Shake Shack Madison Square Park' -> ('Shake Shack', 'Madison Square Park'),
+    'MTA headquarters 2 Broadway' -> ('MTA headquarters', '2 Broadway'),
+    'pizza near Union Square' -> ('pizza', 'Union Square'). Candidates, most likely first; the
+    caller checks each place against the address services, so nothing is hard-coded."""
+    low = f" {query.lower()} "
+    for word in CONNECTORS:
+        i = low.find(word)
+        if 0 < i:
+            name, place = query[: i - 1].strip(" ,"), query[i - 1 + len(word):].strip(" ,")
+            if name and place:
+                return [(name, place)]
+    words = query.split()
+    if len(words) == 2:
+        return [(words[0], words[1])]  # "Starbucks Astoria"
+    if len(words) < 2:
+        return []
+    found = []
+    # A house number starts the place: "... 2 Broadway", "... 350 5th Ave".
+    for k in range(1, len(words) - 1):
+        if words[k][:1].isdigit() and not words[0][:1].isdigit():
+            found.append((" ".join(words[:k]), " ".join(words[k:])))
+            break
+    # Otherwise the last two to four words may name the place.
+    for size in (3, 2, 4):
+        if len(words) - size >= 1:
+            found.append((" ".join(words[:-size]), " ".join(words[-size:])))
+    seen, unique = set(), []
+    for pair in found:
+        if pair not in seen:
+            seen.add(pair)
+            unique.append(pair)
+    return unique[:4]
+
+
+def search_name_near_place(query, near=None, report=None):
+    """For 'business + place' text that found nothing as a whole: find the place, then the
+    business close to it. If only the place is found, offer the place (an address the rider
+    typed is a fine destination). Returns [] when no reading of the text works."""
+    for name, place_text in split_name_and_place(query):
+        try:
+            places = search(place_text, near=near, report=report)
+        except (OSError, ValueError, KeyError):
+            continue
+        place = next((p for p in places if _match_rank(p["name"], place_text) <= 1), None)
+        if not place:
+            continue
+        spot = (place["lat"], place["lon"])
+        try:
+            found = search(name, near=spot, report=report)
+        except (OSError, ValueError, KeyError):
+            found = []
+        close = [dict(p) for p in found if _distance_km(p, spot) <= NEAR_PLACE_KM and _match_rank(p["name"], name) <= 2]
+        close.sort(key=lambda p: _distance_km(p, spot))
+        for p in close:
+            p["near"] = place["name"]
+        return close + [dict(place, matched="place")] if close else [dict(place, matched="place")]
+    return []
+
+
+def add_transit_access(results):
+    """The nearest subway station to each answer, and roughly how far ('Jackson Hts-Roosevelt Av, 300 m')."""
+    try:
+        from .stations import catalog
+        stations = [s for s in catalog()["stations"] if s.get("lat") is not None]
+    except Exception:  # noqa: BLE001 - the answer is still useful without it
+        return results
+    for place in results:
+        best = min(stations, key=lambda s: (s["lat"] - place["lat"]) ** 2 + ((s["lon"] - place["lon"]) * 0.76) ** 2, default=None)
+        if not best:
+            continue
+        metres = round(_distance_km(place, (best["lat"], best["lon"])) * 1000)
+        if metres <= 1500:
+            place["station"] = {"id": best["id"], "name": best["name"], "lines": best.get("lines", [])[:6], "m": metres}
+    return results
+
+
 def _near(request):
     """Optional ?near=lat,lon (the rider's area) inside NYC, for ranking a chain's branches."""
     try:
@@ -529,6 +619,13 @@ def geocode_api(request):
         typed = sorted(typed, key=lambda p: _match_rank(p["name"], query))
         results = merge(typed, found_for.get(corrected) or [])
         corrected = None
+    if not full and not (corrected and results) and not good_match(results, query) and len(query.split()) >= 2:
+        # "Shake Shack Madison Square Park", "MTA headquarters 2 Broadway", "pizza near Union Sq":
+        # find the place, then the business near it.
+        split = search_name_near_place(query, near=near, report=report)
+        if split:
+            results = merge(split, results)
+            corrected = None
     if not results and failed == (2 if corrected else 1):
         # Every provider failed: say whether they timed out or are down, never "no places".
         kind = "timeout" if "timeout" in report.values() else "outage"
@@ -538,7 +635,7 @@ def geocode_api(request):
         return response
     source = "© OpenStreetMap contributors" if full else "NYC GeoSearch (NYC Planning) · © OpenStreetMap contributors"
     degraded = sorted(name for name, state in report.items() if state in ("timeout", "error", "paused"))
-    payload = {"results": results[:MAX_RESULTS], "source": source,
+    payload = {"results": add_transit_access([dict(p) for p in results[:MAX_RESULTS]]), "source": source,
                "status": "ok" if results else "no_match"}
     if degraded and not results:
         payload["status"] = "no_match_partial"  # some providers were down: the place may still exist
