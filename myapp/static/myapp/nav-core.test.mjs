@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  announcement, arrived, bearing, compassPoint, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute, turnList,
+  announcement, arrived, bearing, compassPoint, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute, turnList, upcomingStops,
 } from './nav-core.js';
 
 // An L-shaped walk: 200 m north up 7th Ave, then ~170 m east along W 44th St.
@@ -164,4 +164,18 @@ test('the full instruction list: distances between turns, passed / next / ahead'
   assert.deepEqual(turnList(route, 300).map((r) => r.state), ['done', 'done', 'next']);
   assert.deepEqual(turnList({ steps: [] }), []);
   assert.deepEqual(turnList(null), []);
+});
+
+test('upcoming stops on a ride: the next few with times, and your stop', () => {
+  const leg = { stops: [0, 1, 2, 3, 4, 5, 6].map((n) => ({ name: `S${n}`, time: 1000 + n * 100 })) };
+  const rows = upcomingStops(leg, 1150);
+  assert.deepEqual(rows.map((r) => r.name), ['S2', 'S3', 'S4', 'S6']);
+  assert.equal(rows[0].time, 1200);
+  assert.ok(rows[3].yours && rows[3].gap);
+  assert.deepEqual(upcomingStops(leg, 1450).map((r) => r.name), ['S5', 'S6']);
+  assert.ok(!upcomingStops(leg, 1450)[1].gap);
+  assert.deepEqual(upcomingStops(leg, 9999).map((r) => r.name), ['S6']);
+  const untimed = upcomingStops({ stops: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] }, 0);
+  assert.deepEqual(untimed.map((r) => [r.name, r.time]), [['B', null], ['C', null]]);
+  assert.deepEqual(upcomingStops({ stops: [{ name: 'A' }] }, 0), []);
 });

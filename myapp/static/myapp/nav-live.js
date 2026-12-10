@@ -13,7 +13,7 @@ import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
   announcement, arrived, bearing, blendHeading, cameraZoom, cumulative, distanceM, filterFix, guidance, navStages,
-  offRouteCheck, pointAlong, project, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList,
+  offRouteCheck, pointAlong, project, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
 import "./i18n-nav.js";
@@ -620,6 +620,19 @@ export function startNavigation(opts) {
       const { next, left } = rideProgress(s.leg, Date.now() / 1000 - shift);
       head.append(el("p", "nav-dist", tn("journey.stopsLeft", Math.max(1, left))), el("p", "nav-text", t("journey.getOff", { place: s.leg.to?.name || "" })));
       if (next) sub.append(el("span", null, t("nav.nextStopEstimated", { place: next.name })));
+      // The next few stops with their times (schedule times moved by how late you boarded), and yours.
+      const coming = upcomingStops(s.leg, Date.now() / 1000 - shift);
+      if (coming.length > 1) {
+        const list = el("ol", "nav-coming");
+        list.setAttribute("aria-label", t("nav.comingStops"));
+        coming.forEach((r) => {
+          if (r.gap) list.append(el("li", "gap", "⋮"));
+          const li = el("li", r.yours ? "yours" : "");
+          li.append(el("span", null, r.name), el("span", "meta", Number.isFinite(r.time) ? `~${clockText(new Date((r.time + shift) * 1000))}` : ""));
+          list.append(li);
+        });
+        sub.append(list);
+      }
       if (left <= 1) {
         sub.append(el("span", "nav-warn", t("alert.yourStopNext", { place: s.leg.to?.name || "" })));
         alertOnce(`off:${index}`, t("alert.yourStopNext", { place: s.leg.to?.name || "" }));

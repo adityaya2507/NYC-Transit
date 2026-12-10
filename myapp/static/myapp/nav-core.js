@@ -112,6 +112,24 @@ export function turnList(route, along = 0) {
 }
 
 /**
+ * The next stops of a ride from `nowSeconds` (stop times from the timetable or bus schedule, shifted by
+ * the caller if the ride left late): the next `count`, plus your stop if it's further on
+ * (`gap: true` before it). Untimed rides get no times.
+ */
+export function upcomingStops(leg, nowSeconds, count = 3) {
+  const stops = leg?.stops || [];
+  if (stops.length < 2) return [];
+  const timed = stops.every((s) => Number.isFinite(s.time));
+  let i = timed ? stops.findIndex((s) => s.time > nowSeconds) : 1;
+  if (i === -1) i = stops.length - 1;
+  i = Math.max(1, i);
+  const row = (s, k, gap = false) => ({ name: s.name, time: timed ? s.time : null, yours: k === stops.length - 1, gap });
+  const out = stops.slice(i, i + count).map((s, k) => row(s, i + k));
+  if (i + count < stops.length) out.push(row(stops[stops.length - 1], stops.length - 1, i + count < stops.length - 1));
+  return out;
+}
+
+/**
  * Off-route detector with patience: call with each fix; it says when to reroute.
  * state = {count, lastReroute}; returns {off, reroute}
  */
