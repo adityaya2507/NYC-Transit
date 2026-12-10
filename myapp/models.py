@@ -127,3 +127,37 @@ class StatusSnapshot(models.Model):
 
     def __str__(self):
         return f"{self.taken_at:%Y-%m-%d %H:%M} ({len(self.statuses)} lines)"
+
+
+class Feedback(models.Model):
+    """A rider's report. No account, address or IP is stored; the trip only if they ticked the box."""
+
+    KINDS = [
+        ("route", "Incorrect route"), ("business", "Missing business or place"), ("entrance", "Wrong station entrance"),
+        ("exit", "Wrong exit"), ("bus_stop", "Wrong bus stop"), ("arrival", "Inaccurate arrival time"),
+        ("navigation", "Navigation problem"), ("accessibility", "Accessibility issue"), ("bug", "Something else / a bug"),
+    ]
+    kind = models.CharField(max_length=20, choices=KINDS)
+    message = models.TextField(max_length=2000)
+    page = models.CharField(max_length=200, blank=True)  # the path, without its query string
+    lang = models.CharField(max_length=5, blank=True)
+    journey = models.JSONField(null=True, blank=True)  # only with consent: from, to, the rides
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.message[:60]}"
+
+
+class DailyCount(models.Model):
+    """Privacy-conscious usage numbers: one counter per day and event name, nothing per person."""
+
+    day = models.DateField(db_index=True)
+    name = models.CharField(max_length=40)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = [("day", "name")]
+        ordering = ["-day", "name"]

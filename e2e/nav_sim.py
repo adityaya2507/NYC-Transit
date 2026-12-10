@@ -171,6 +171,22 @@ with sync_playwright() as p:
     check("no page errors (assistant)", not errs, "; ".join(errs[:2]))
     ctx.close()
 
+    # 4d. Report a problem: the trip goes along only when the box is ticked.
+    ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    mock(pg); sent = []
+    pg.route("**/api/feedback/", lambda r: (sent.append(r.request.post_data_json), r.fulfill(status=201, json={"ok": True})))
+    pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector(".route-summary", timeout=15000)
+    pg.evaluate("() => document.getElementById('trip-report').click()")
+    pg.select_option("#fb-kind", "entrance"); pg.fill("#fb-message", "That entrance is closed")
+    pg.locator(".feedback-form button[type=submit]").click(); pg.wait_for_timeout(500)
+    pg.evaluate("() => document.getElementById('trip-report').click()")
+    pg.select_option("#fb-kind", "route"); pg.fill("#fb-message", "Odd route"); pg.check("#fb-consent")
+    pg.locator(".feedback-form button[type=submit]").click(); pg.wait_for_timeout(500)
+    check("feedback: no trip without consent, trip with it", len(sent) == 2 and "journey" not in sent[0] and sent[1].get("consent") is True
+          and sent[1]["journey"]["to"]["id"] == "338" and sent[0]["page"] == "/plan/", json.dumps(sent)[:160])
+    check("no page errors (feedback)", not errs, "; ".join(errs[:2]))
+    ctx.close()
+
     # 5. Subway trip: walk -> board -> underground (no GPS) -> off -> walk -> arrive; missed train.
     def subway_trip(bus=False):
         ctx = new_ctx(at=(40.7575, -73.9875)); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))

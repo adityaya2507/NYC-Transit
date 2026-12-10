@@ -29,6 +29,7 @@ import { navSettings, openNavSettings, saveNavSettings } from "./nav-settings.js
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 import { parseRequest } from "./assistant.js";
+import { openFeedback, track } from "./feedback.js";
 
 const L = window.L;
 const NYC_CENTER = [40.73, -73.94];
@@ -1125,12 +1126,14 @@ async function maybePlan() {
     // No connection (or the server is down): the plan kept from earlier for this trip, clearly marked.
     const kept = seq === planSeq ? savedPlan(tripFrom, tripTo) : null;
     if (kept) {
+      track("trip_offline_plan");
       tripResult = kept;
       renderQuickPicks();
       renderTripOptions();
       return;
     }
     if (seq === planSeq) {
+      track("trip_error");
       const retry = el("button", "btn small", t("home.retry"));
       retry.type = "button";
       retry.addEventListener("click", () => { lastPlan = { key: "", at: 0 }; maybePlan(); });
@@ -1144,6 +1147,7 @@ async function maybePlan() {
   // Only the newest request counts: an older answer arriving late must not replace it.
   if (seq !== planSeq || asked.from !== tripFrom || asked.to !== tripTo) return;
   tripResult = result;
+  track(result.options?.length ? "trip_ok" : "trip_none");
   if (result.options?.length) { addRecentTrip(tripFrom, tripTo); savePlan(tripFrom, tripTo, result); }
   renderQuickPicks();
   renderTripOptions();
@@ -1384,6 +1388,7 @@ function closeTripDetail() {
 // ---------- live navigation ----------
 
 function openNavigation(option = tripOption, resumed = null) {
+  if (!resumed) track("nav_start");
   if (!option) return;
   tripOption = option;
   navigation?.stop();
@@ -1969,6 +1974,9 @@ $("trip-back").addEventListener("click", closeTripDetail);
 $("trip-start").addEventListener("click", () => openNavigation());
 document.querySelectorAll(".travel-btn").forEach((b) => b.addEventListener("click", () => setTravel(b.dataset.travel)));
 $("nav-settings-open").addEventListener("click", () => openNavSettings());
+$("trip-report").addEventListener("click", () => openFeedback({
+  journey: tripFrom && tripTo ? { from: tripFrom, to: tripTo, legs: tripOption?.legs || [], basis: tripResult?.basis } : null,
+}));
 
 const MAX_WALK_STEPS = [400, 800, 1200, 1600]; // metres; labelled in the rider's units
 /** The planner's "Leave out" and "Walk at most" choices, from Navigation settings (kept on this device). */

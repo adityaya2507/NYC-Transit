@@ -12,6 +12,7 @@ import { favoriteRoutes, isPending, loadFavorites, onFavoritesChange, savedStati
 import { getIdToken, signIn, signOut } from "./auth.js";
 import { disablePush, enablePush, pushSupport } from "./push.js";
 import "./i18n-nav.js"; // College and other newer wording
+import { openFeedback } from "./feedback.js";
 import {
   PLACE_KINDS, clearHistory, frequentLines, getPlaces, getPrefs, planUrl, recentTrips, removePlace, setPlace, setPrefs,
 } from "./places.js";
@@ -327,6 +328,7 @@ $("pref-step-free").addEventListener("click", () => { setPrefs({ stepFree: !getP
 $("push-toggle").addEventListener("click", togglePush);
 $("profile-sign-in").addEventListener("click", () => signIn().catch((err) => toast(err.message)));
 $("profile-sign-out").addEventListener("click", async () => { if (notifyOn()) { await disablePush().catch(() => {}); setNotify(false); } signOut(); });
+$("profile-report").addEventListener("click", () => openFeedback());
 $("data-clear").addEventListener("click", () => {
   if (!window.confirm(t("profile.clearConfirm"))) return;
   clearHistory();

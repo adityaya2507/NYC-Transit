@@ -1779,3 +1779,4 @@ body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
   body[data-map-mode="preview"] .map-panel-head { display: none; }
 }
 .commute-flip { min-height: 32px; padding: 0 6px; font-size: inherit; }
+.trip-report { margin-top: 8px; } .feedback-text { display: grid; gap: 6px; } .feedback-text textarea { width: 100%; resize: vertical; font: inherit; }

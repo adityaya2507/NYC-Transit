@@ -4,6 +4,7 @@ from . import middleware
 from . import walking
 from . import places_api
 from . import bustime
+from . import feedback
 from . import account, arrivals, favorites, geocode, lines, map_data, planned, push, reliability, stations, trains, transit, views
 
 urlpatterns = [
@@ -54,4 +55,7 @@ urlpatterns = [
     path("api/push/subscriptions/", push.push_subscriptions_api, name="push-subscriptions"),
     path("api/push/run/", push.push_run_api, name="push-run"),
     path("api/me/", account.me_api, name="me"),
+    path("api/feedback/", feedback.feedback_api, name="feedback"),
+    path("api/event/", feedback.event_api, name="event"),
+    path("ops/metrics/", feedback.metrics_page, name="ops-metrics"),
 ]

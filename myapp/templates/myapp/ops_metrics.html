@@ -1,0 +1,38 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Reliability metrics · NYC Transit Hub (staff)</title>
+  <link rel="stylesheet" href="{% static 'myapp/site.css' %}">
+</head>
+<body class="ops-page">
+<main class="page">
+  <h1>Reliability metrics</h1>
+  <p class="meta">Last 30 days. Daily counts only: no accounts, addresses or locations are recorded with them. Staff only.</p>
+  <h2>Trips</h2>
+  <p>Trip plans that failed or found nothing: {% if rates.trip_failure is not None %}<strong>{{ rates.trip_failure }}%</strong>{% else %}no trips counted yet{% endif %}</p>
+  <h2>Daily counts</h2>
+  {% if days %}
+  <div class="ops-table-wrap"><table class="ops-table">
+    <thead><tr><th>Day</th>{% for n in names %}<th>{{ n }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for day, row in grid %}<tr><th>{{ day|date:"M j" }}</th>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}
+      <tr><th>Total</th>{% for t in totals %}<td><strong>{{ t }}</strong></td>{% endfor %}</tr>
+    </tbody>
+  </table></div>
+  {% else %}<p class="meta">Nothing counted yet.</p>{% endif %}
+  <h2>Feedback by kind (30 days)</h2>
+  <ul>{% for label, n in by_kind.items %}<li>{{ label }}: {{ n }}</li>{% endfor %}</ul>
+  <h2>Latest feedback</h2>
+  {% for f in feedback %}
+  <article class="ops-feedback">
+    <p><strong>{{ f.get_kind_display }}</strong> · {{ f.created_at|date:"Y-m-d H:i" }} · {{ f.page }} {% if f.lang %}· {{ f.lang }}{% endif %}</p>
+    <p>{{ f.message|linebreaksbr }}</p>
+    {% if f.journey %}<details><summary>Attached trip (shared with consent)</summary><pre>{{ f.journey|pprint }}</pre></details>{% endif %}
+  </article>
+  {% empty %}<p class="meta">No feedback yet.</p>{% endfor %}
+</main>
+</body>
+</html>

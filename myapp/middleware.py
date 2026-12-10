@@ -93,6 +93,8 @@ RATE_LIMITS = [
     ("/api/lines/compare/", 40),
     ("/api/push/run/", 20),
     ("/api/me/", 20),
+    ("/api/feedback/", 5),  # a few reports a minute is plenty for a person
+    ("/api/event/", 120),
     ("/api/", 600),  # generous: a campus or office shares one address
 ]
 RATE_WINDOW_SECONDS = 60
