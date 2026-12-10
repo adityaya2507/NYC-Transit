@@ -735,6 +735,14 @@ def mark_walk_limit(result, max_walk_m):
     return result
 
 
+SAME_SPOT_KM = 0.15  # two addresses this close: no ride (a short walk at most)
+
+
+def same_spot(a, b):
+    """True when both trip ends are points (lat, lon) within SAME_SPOT_KM of each other."""
+    return bool(a and b) and distance_km(a, b) <= SAME_SPOT_KM
+
+
 def avoid_param(value):
     """An avoid query value ("bus,rail") -> the set of known kinds in it."""
     return {kind for kind in (value or "").lower().split(",") if kind in AVOIDABLE}
@@ -786,6 +794,8 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         return None
     if start is not None and start == goal:
         return {"options": []}
+    if same_spot(location if start is None else None, goal_point if goal is None else None):
+        return {"options": [], "same_place": True}
     starts = _start_points(start, location, step_free)
     if goal is not None:
         goals = {sid: 0.0 for sid in (step_free_ends(_siblings(goal)) if step_free else _siblings(goal))}

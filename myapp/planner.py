@@ -324,6 +324,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         return None
     if start is not None and goal is not None and (start == goal or goal in tr._siblings(start)):
         return {"options": [], "timed": True, "same_place": True}
+    if tr.same_spot(location if start is None else None, goal_point if goal is None else None):
+        return {"options": [], "timed": True, "same_place": True}  # no ride needed: the page offers the walk
     blocked, elevators_known = _blocked_stations() if step_free else (set(), True)
     # The timetable has no LIRR: from or to a place, start and end at subway stations only
     # (an LIRR station there only adds a pointless walk via the LIRR terminal).
