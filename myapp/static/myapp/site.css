@@ -1690,3 +1690,11 @@ body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
   .leaflet-control-zoom { display: none; }
   .leaflet-bar a, .leaflet-touch .leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
 }
+
+/* Search: why nothing came back (offline / services down / slow), distinct from "no places". */
+.place-problem { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); font-size: var(--fs-footnote); line-height: 1.4; }
+.place-problem::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--warn, #B25E00); vertical-align: 1px; }
+.place-loading::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--rule-strong); border-top-color: var(--accent); border-radius: 50%; animation: place-spin 0.8s linear infinite; }
+@keyframes place-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .place-loading::before { animation: none; } }
+.place-option .meta { white-space: normal; }

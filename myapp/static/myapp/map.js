@@ -1630,13 +1630,23 @@ $("near-me").addEventListener("click", nearMe);
 $("panel-toggle").addEventListener("click", () => setPanel($("map-panel").classList.contains("collapsed")));
 initSheet();
 initNearby();
+/** Where to rank search answers around: the trip's start, else the map view when zoomed in. */
+function searchArea(end) {
+  const start = end === "to" ? tripFrom : null;
+  if (start?.here) return start.here;
+  if (Number.isFinite(start?.lat)) return start;
+  if (start?.id) { const s = byId.get(start.id); if (s && Number.isFinite(s.lat)) return s; }
+  if (!map || map.getZoom() < 12) return null;
+  const c = map.getCenter();
+  return { lat: c.lat, lon: c.lng };
+}
 const tripSearch = {
   from: attachPlaceSearch({
-    input: $("trip-from"), results: $("trip-from-results"), stations: () => stations, allowHere: true,
+    input: $("trip-from"), results: $("trip-from-results"), stations: () => stations, allowHere: true, near: () => searchArea("from"),
     onPick: (place) => setTripFrom(place), onHere: useMyLocation, onClear: () => { tripFrom = null; },
   }),
   to: attachPlaceSearch({
-    input: $("trip-to"), results: $("trip-to-results"), stations: () => stations,
+    input: $("trip-to"), results: $("trip-to-results"), stations: () => stations, near: () => searchArea("to"),
     onPick: (place) => setTripTo(place), onClear: () => { tripTo = null; },
   }),
 };

@@ -430,13 +430,14 @@ async function maybeLocate() {
 
 const search = {
   from: attachPlaceSearch({
-    input: $("hub-from"), results: $("hub-from-results"), stations: () => stations, allowHere: true,
+    input: $("hub-from"), results: $("hub-from-results"), stations: () => stations, allowHere: true, near: () => here,
     onPick: (place) => { from = place; $("hub-to").focus(); },
     onHere: () => { from = null; $("hub-from").value = ""; $("hub-to").focus(); }, // empty From means "here"
     onClear: () => { from = null; },
   }),
   to: attachPlaceSearch({
     input: $("hub-to"), results: $("hub-to-results"), stations: () => stations,
+    near: () => (from && Number.isFinite(from.lat) ? from : here), // a chain's branch closest to where you start
     onPick: (place) => { to = place; go(); }, onClear: () => { to = null; },
   }),
 };

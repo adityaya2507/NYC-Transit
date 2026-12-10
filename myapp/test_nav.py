@@ -116,15 +116,14 @@ class SpellingTests(SimpleTestCase):
 class TypoSearchTests(SimpleTestCase):
     def setUp(self):
         from django.core.cache import cache
-        geocode._answers.clear()
-        geocode._photon_paused_until[0] = 0
+        geocode.reset_providers()
         cache.clear()
 
     def test_a_misspelt_place_is_found_and_the_correction_is_reported(self):
         fort_tryon = {"features": [{"geometry": {"coordinates": [-73.9319, 40.8618]},
                                     "properties": {"name": "FT TRYON PARK", "borough": "Manhattan", "layer": "venue"}}]}
 
-        def geosearch(text):
+        def geosearch(text, *_):
             return fort_tryon if "tryon" in text.lower() else {"features": []}
 
         with patch.object(geocode, "fetch_geosearch", side_effect=geosearch), \
@@ -138,7 +137,7 @@ class TypoSearchTests(SimpleTestCase):
         clark = {"features": [{"geometry": {"coordinates": [-73.99333, 40.69785]},
                                "properties": {"name": "55 CLARK STREET", "borough": "Brooklyn", "layer": "address"}}]}
 
-        def slow(_):
+        def slow(*_):
             _time.sleep(5)
             return {"features": []}
 
@@ -148,7 +147,7 @@ class TypoSearchTests(SimpleTestCase):
             took = _time.time() - started
         self.assertEqual(data["results"][0]["name"], "55 Clark Street")
         self.assertLess(took, 3.5)
-        self.assertGreater(geocode._photon_paused_until[0], _time.time())  # skipped for a while
+        self.assertGreater(geocode._breakers["photon"][1], _time.time())  # skipped for a while
 
 
 class SamePlaceNamesTests(SimpleTestCase):
@@ -520,3 +519,81 @@ class LirrFareTests(SimpleTestCase):
         trip = fares.trip_fare([leg])
         self.assertTrue(trip["lirr_unpriced"])
         self.assertEqual(trip["total"], 0.0)
+
+
+class SearchReliabilityTests(SimpleTestCase):
+    """Proper names keep their capitals, Queens addresses keep their hyphen, and the answer says
+    whether nothing matched or the search services were down."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        geocode.reset_providers()
+        cache.clear()
+
+    def test_city_capitals_become_proper_names(self):
+        cases = {"NYU LANGONE HEALTH": "NYU Langone Health", "JFK AIRPORT TERMINAL 4": "JFK Airport Terminal 4",
+                 "MTA HEADQUARTERS": "MTA Headquarters", "69-10 34 AVENUE": "69-10 34th Avenue",
+                 "84-42 250 STREET": "84-42 250th Street", "MCDONALD'S": "McDonald's",
+                 "LAGUARDIA COMMUNITY COLLEGE": "LaGuardia Community College", "EAST 111 STREET": "East 111th Street",
+                 "NYU Tandon School of Engineering": "NYU Tandon School of Engineering"}
+        for raw, nice in cases.items():
+            self.assertEqual(geocode._nice(raw), nice, raw)
+
+    def test_queens_address_keeps_its_hyphen_and_shows_the_neighbourhood(self):
+        payload = {"features": [{"geometry": {"coordinates": [-73.8939, 40.7530]}, "properties": {
+            "name": "69-10 34 AVENUE", "housenumber": "69-10", "street": "34 AVENUE", "neighbourhood": "JACKSON HEIGHTS",
+            "borough": "Queens", "postalcode": "11372", "layer": "address"}}]}
+        with patch.object(geocode, "fetch_geosearch", return_value=payload), patch.object(geocode, "fetch", return_value={"features": []}):
+            data = self.client.get("/api/geocode/", {"q": "69-10 34th Avenue"}).json()
+        top = data["results"][0]
+        self.assertEqual(top["name"], "69-10 34th Avenue")
+        self.assertEqual(top["label"], "Jackson Heights, Queens")
+        self.assertEqual(top["category"], "address")
+        self.assertEqual(data["status"], "ok")
+
+    def test_no_match_is_not_an_outage(self):
+        with patch.object(geocode, "fetch_geosearch", return_value={"features": []}), \
+                patch.object(geocode, "fetch", return_value={"features": []}):
+            response = self.client.get("/api/geocode/", {"q": "zzzqqq nowhere"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "no_match")
+
+    def test_no_match_while_a_provider_is_down_says_so(self):
+        with patch.object(geocode, "fetch_geosearch", side_effect=OSError("down")), \
+                patch.object(geocode, "fetch", return_value={"features": []}):
+            data = self.client.get("/api/geocode/", {"q": "zzzqqq nowhere"}).json()
+        self.assertEqual(data["status"], "no_match_partial")
+        self.assertIn("geosearch", data["degraded"])
+
+    def test_both_down_falls_back_to_nominatim(self):
+        rows = [{"name": "Apollo Theater", "lat": "40.81", "lon": "-73.95", "category": "amenity", "type": "theatre",
+                 "address": {"house_number": "253", "road": "West 125th Street", "suburb": "Harlem"}}]
+        with patch.object(geocode, "fetch_geosearch", side_effect=OSError("down")), \
+                patch.object(geocode, "fetch", side_effect=OSError("down")), \
+                patch.object(geocode, "fetch_full", return_value=rows):
+            data = self.client.get("/api/geocode/", {"q": "apollo theater"}).json()
+        self.assertEqual(data["results"][0]["name"], "Apollo Theater")
+        self.assertEqual(data["results"][0]["category"], "theatre")
+
+    def test_a_failing_provider_is_rested_after_repeated_failures(self):
+        with patch.object(geocode, "fetch_geosearch", side_effect=OSError("down")) as nyc, \
+                patch.object(geocode, "fetch", return_value={"features": []}):
+            self.client.get("/api/geocode/", {"q": "first place"})
+            self.client.get("/api/geocode/", {"q": "second place"})
+            calls = nyc.call_count
+            self.client.get("/api/geocode/", {"q": "third place"})
+        self.assertEqual(nyc.call_count, calls)  # resting: not asked again
+
+    def test_branches_of_a_chain_closest_first(self):
+        def branch(lat, lon, street):
+            return {"geometry": {"coordinates": [lon, lat]}, "properties": {
+                "name": "Joe's Pizza", "osm_key": "amenity", "osm_value": "restaurant", "housenumber": "1", "street": street, "city": "New York"}}
+        photon = {"features": [branch(40.7306, -73.9890, "Carmine Street"), branch(40.7547, -73.9870, "Broadway"),
+                               branch(40.7135, -73.9612, "Bedford Avenue")]}
+        with patch.object(geocode, "fetch", return_value=photon), patch.object(geocode, "fetch_geosearch", return_value={"features": []}):
+            data = self.client.get("/api/geocode/", {"q": "joe's pizza", "near": "40.7140,-73.9610"}).json()
+        first = data["results"][0]
+        self.assertIn("Bedford Avenue", first["label"])
+        self.assertEqual(first["category"], "restaurant")
+        self.assertLess(first["km"], 0.2)
+        self.assertEqual(len([r for r in data["results"] if r["name"] == "Joe's Pizza"]), 3)

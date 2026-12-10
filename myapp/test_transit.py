@@ -327,8 +327,7 @@ PHOTON_SAMPLE = {"features": [
 class GeocodeTests(SimpleTestCase):
     def setUp(self):
         from . import geocode
-        geocode._answers.clear()
-        geocode._photon_paused_until[0] = 0
+        geocode.reset_providers()
 
     def test_places_in_nyc_only_and_deduplicated(self):
         from . import geocode
@@ -357,8 +356,11 @@ class GeocodeTests(SimpleTestCase):
         from . import geocode
         self.assertEqual(self.client.get("/api/geocode/?q=ny", HTTP_HOST="localhost").json()["results"], [])
         with patch.object(geocode, "fetch", side_effect=OSError("down")), \
-                patch.object(geocode, "fetch_geosearch", side_effect=OSError("down")):
-            self.assertEqual(self.client.get("/api/geocode/?q=anything", HTTP_HOST="localhost").status_code, 503)
+                patch.object(geocode, "fetch_geosearch", side_effect=OSError("down")), \
+                patch.object(geocode, "fetch_full", side_effect=OSError("down")):
+            response = self.client.get("/api/geocode/?q=anything", HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["status"], "outage")
 
 
 class SmarterRoutingTests(SimpleTestCase):
@@ -436,14 +438,13 @@ class AutocompleteTests(SimpleTestCase):
         from django.core.cache import cache
 
         from . import geocode
-        geocode._answers.clear()
-        geocode._photon_paused_until[0] = 0
+        geocode.reset_providers()
         cache.clear()
         self.geocode = geocode
 
     def test_geosearch_aliases_collapse_and_names_read_nicely(self):
         places = self.geocode.simplify_geosearch(GEOSEARCH_SAMPLE)
-        self.assertEqual([p["name"] for p in places], ["Barclay's Center", "350 5 Avenue"])
+        self.assertEqual([p["name"] for p in places], ["Barclay's Center", "350 5th Avenue"])
         self.assertEqual(places[0]["label"], "Brooklyn")
 
     def test_merged_without_duplicates_and_without_nominatim(self):
@@ -457,7 +458,7 @@ class AutocompleteTests(SimpleTestCase):
         names = [p["name"] for p in data["results"]]
         self.assertEqual(names[0], "Barclays Center")  # places first for a name
         self.assertNotIn("Barclay's Center", names)  # the same arena again
-        self.assertIn("350 5 Avenue", names)
+        self.assertIn("350 5th Avenue", names)
         self.assertIn("NYC GeoSearch", data["source"])
 
     def test_addresses_first_for_a_number_and_one_provider_down_is_fine(self):
@@ -466,9 +467,8 @@ class AutocompleteTests(SimpleTestCase):
         address_only = {"features": [GEOSEARCH_SAMPLE["features"][2]]}
         with patch.object(g, "fetch", return_value=photon), patch.object(g, "fetch_geosearch", return_value=address_only):
             data = self.client.get("/api/geocode/", {"q": "350 5th"}, HTTP_HOST="localhost").json()
-        self.assertEqual(data["results"][0]["name"], "350 5 Avenue")
-        g._answers.clear()
-        g._photon_paused_until[0] = 0
+        self.assertEqual(data["results"][0]["name"], "350 5th Avenue")
+        g.reset_providers()
         with patch.object(g, "fetch", side_effect=OSError("down")), patch.object(g, "fetch_geosearch", return_value=address_only):
             data = self.client.get("/api/geocode/", {"q": "350 5th av"}, HTTP_HOST="localhost").json()
-        self.assertEqual([p["name"] for p in data["results"]], ["350 5 Avenue"])
+        self.assertEqual([p["name"] for p in data["results"]], ["350 5th Avenue"])

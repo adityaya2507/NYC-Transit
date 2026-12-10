@@ -7,7 +7,6 @@
 
 import { bullet, el, icon } from "./components.js";
 import { t } from "./i18n.js";
-import { getJSON } from "./shell.js";
 import { getPlaces } from "./places.js";
 import "./i18n-nav.js";
 
@@ -26,9 +25,41 @@ const PHOTON_URL = "https://photon.komoot.io/api/";
 const PHOTON_TIMEOUT_MS = 2500;
 const SAME_PLACE_M = 80;
 
+/**
+ * The server search, keeping why it failed: {results, status, problem}. problem is "offline"
+ * (this device has no connection), "slow" (the search services timed out) or "down" (they
+ * answered with an error) — never confused with "no places match".
+ */
+export async function searchServer(url, timeout = SEARCH_TIMEOUT_MS) {
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = setTimeout(() => ctrl?.abort(), timeout);
+  try {
+    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    const results = Array.isArray(data.results) ? data.results : [];
+    if (res.ok) return { ...data, results };
+    if (res.status === 429) return { results, status: "limited", problem: "limited" };
+    return { results, status: data.status || "outage", problem: data.status === "timeout" ? "slow" : "down" };
+  } catch (err) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return { results: [], status: "offline", problem: "offline" };
+    return { results: [], status: "timeout", problem: err?.name === "AbortError" ? "slow" : "offline" };
+  } finally { clearTimeout(timer); }
+}
+
+/** 0 the name starts with what was typed, 1 has every word, 2 otherwise. */
+function rankFor(place, query) {
+  const name = squash(place.name), q = squash(query);
+  if (/^\d/.test(query)) return 0; // addresses: keep the server's order
+  if (name.startsWith(q)) return 0;
+  const words = (query.toLowerCase().match(/[a-z0-9]+/g) || []);
+  return words.every((w) => name.includes(w)) ? 1 : 2;
+}
+
 /** Photon (OpenStreetMap) suggestions, straight from the browser; [] on any trouble. */
-export async function photonSearch(query) {
-  const params = new URLSearchParams({ q: query, limit: "6", bbox: `${NYC.west},${NYC.south},${NYC.east},${NYC.north}`, lat: "40.73", lon: "-73.95" });
+export async function photonSearch(query, near = null) {
+  const params = new URLSearchParams({ q: query, limit: "8", bbox: `${NYC.west},${NYC.south},${NYC.east},${NYC.north}`,
+    lat: String(near?.lat ?? 40.73), lon: String(near?.lon ?? -73.95), ...(near ? { location_bias_scale: "0.3" } : {}) });
   const ctrl = typeof AbortController === "function" ? new AbortController() : null;
   const timer = setTimeout(() => ctrl?.abort(), PHOTON_TIMEOUT_MS);
   try {
@@ -48,9 +79,42 @@ export function simplifyPhoton(payload) {
     const name = p.name || street;
     if (!name) continue;
     const area = p.district || p.locality || p.city || "";
-    out.push({ name, label: [street !== name ? street : "", area].filter(Boolean).join(", "), lat, lon, kind: p.osm_value || "place" });
+    out.push({ name, label: [street !== name ? street : "", area].filter(Boolean).join(", "), lat, lon, kind: p.osm_value || "place",
+      category: categoryOf(p.osm_key, p.osm_value, p.type) });
   }
   return out;
+}
+
+// OpenStreetMap tags -> the categories shown under a suggestion (same table as the server's).
+const CATEGORY_BY_VALUE = {
+  restaurant: "restaurant", fast_food: "restaurant", food_court: "restaurant", cafe: "cafe", bar: "bar", pub: "bar",
+  university: "university", college: "university", school: "school", hospital: "hospital", clinic: "hospital",
+  pharmacy: "pharmacy", museum: "museum", gallery: "museum", arts_centre: "museum", theatre: "theatre", cinema: "cinema",
+  park: "park", garden: "park", playground: "park", nature_reserve: "park", zoo: "attraction", attraction: "attraction",
+  viewpoint: "attraction", monument: "attraction", memorial: "attraction", hotel: "hotel", hostel: "hotel",
+  library: "library", place_of_worship: "worship", stadium: "stadium", sports_centre: "stadium",
+  supermarket: "shop", convenience: "shop", mall: "shop", department_store: "shop", clothes: "shop", bakery: "shop",
+  bank: "bank", station: "station", subway_entrance: "station", bus_station: "station", ferry_terminal: "station",
+  aerodrome: "airport", terminal: "airport", townhall: "government", courthouse: "government", post_office: "government",
+};
+export function categoryOf(key, value, type) {
+  if (CATEGORY_BY_VALUE[value]) return CATEGORY_BY_VALUE[value];
+  if (key === "shop") return "shop";
+  if (key === "place" || key === "boundary" || ["city", "district", "locality"].includes(type)) return "area";
+  if (key === "highway" || type === "street") return "street";
+  if (type === "house") return "address";
+  return "place";
+}
+
+/** "Restaurant · 1 Bedford Avenue, Williamsburg · 0.3 km" (only the parts we know). */
+export function placeDetail(place, near = null) {
+  const parts = [];
+  const category = place.category && !["place", "address"].includes(place.category) ? t(`search.kind.${place.category}`) : "";
+  if (category && !category.startsWith("search.kind.")) parts.push(category);
+  if (place.label) parts.push(place.label);
+  const km = Number.isFinite(place.km) ? place.km : near ? metres(near, place) / 1000 : null;
+  if (km != null) parts.push(km < 1 ? `${Math.max(50, Math.round(km * 20) * 50)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`);
+  return parts.join(" · ");
 }
 
 const metres = (a, b) => {
@@ -116,7 +180,7 @@ export function matchStations(stations, query) {
  * opts: {input, results, stations: () => [...], allowHere, onPick(place), onHere(), onClear()}
  * Returns {pickTop(): Promise<boolean>, close(), refresh()}.
  */
-export function attachPlaceSearch({ input, results, stations = () => [], allowHere = false, onPick, onHere, onClear }) {
+export function attachPlaceSearch({ input, results, stations = () => [], allowHere = false, near = () => null, onPick, onHere, onClear }) {
   const listId = `place-list-${(uid += 1)}`;
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
@@ -132,6 +196,7 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   let pending = null; // the newest geocode request: {query, promise}
   let seq = 0;
   let lastCorrected = "";
+  let lastProblem = ""; // "", "offline", "down", "partial", "slow"
 
   const setOpen = (open) => input.setAttribute("aria-expanded", String(open));
 
@@ -163,10 +228,18 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     close();
     if (item.kind === "here") { onHere?.(); return true; }
     if (item.kind === "clear") { clearRecentSearches(); render(); input.focus(); return true; }
-    input.value = item.place.name;
+    setValue(item.place);
     rememberSearch(item.place);
     onPick(item.place);
     return true;
+  }
+
+  /** A long name shows from its start (not its end), with the whole name and address on hover. */
+  function setValue(place) {
+    input.value = place.name;
+    input.title = [place.name, place.label].filter(Boolean).join(", ");
+    try { input.setSelectionRange(0, 0); } catch (_) {}
+    input.scrollLeft = 0;
   }
 
   function highlight(i) {
@@ -223,24 +296,44 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     if (allowHere && /^(my|cur|here)/i.test(query)) nodes.push(option(t("trip.myLocation"), t("nav.hereHint"), "navigation", null, null, "here"));
     const stationFirst = STATION_WORDS.test(query);
     const stationNodes = stationOptions(query);
-    const placeNodes = (places || []).slice(0, MAX_PLACES).map((p) => option(p.name, p.label, p.kind === "address" ? "map-pin" : "map-pin", null,
+    const area = nearPoint();
+    const placeNodes = (places || []).slice(0, MAX_PLACES).map((p) => option(p.name, placeDetail(p, area), "map-pin", null,
       { name: p.name, label: p.label, lat: p.lat, lon: p.lon }, "place"));
     if (stationFirst) nodes.push(...stationNodes);
     if (placeNodes.length && lastCorrected && !loading) nodes.push(el("p", "result-group search-corrected", t("search.corrected", { text: lastCorrected })));
     nodes.push(...placeNodes);
     if (loading) nodes.push(el("p", "meta place-loading", t("search.searching")));
     if (!stationFirst) nodes.push(...stationNodes);
-    if (!loading && !nodes.length) nodes.push(el("p", "meta", t("trip.noPlaces")));
+    if (!loading && lastProblem && (lastProblem !== "partial" || !placeNodes.length)) {
+      const note = el("p", `meta place-problem is-${lastProblem}`, t(`search.problem.${lastProblem}`));
+      note.setAttribute("role", "status");
+      nodes.push(note);
+    } else if (!loading && !nodes.length) nodes.push(el("p", "meta", t("trip.noPlaces")));
     show(nodes);
     if (nodes.length && !loading) highlight(items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
   }
 
+  /** The area to rank a chain's branches by, rounded to about 1 km: never the rider's exact spot. */
+  function nearPoint() {
+    const p = near?.();
+    if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lon)) return null;
+    if (p.lat < NYC.south || p.lat > NYC.north || p.lon < NYC.west || p.lon > NYC.east) return null;
+    return { lat: Math.round(p.lat * 100) / 100, lon: Math.round(p.lon * 100) / 100 };
+  }
+
   function geocode(query, full = false) {
-    const server = getJSON(`/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}`, { timeout: SEARCH_TIMEOUT_MS, retries: 0 })
-      .then((d) => { if (!full) lastCorrected = d.corrected || ""; return d.results || []; }).catch(() => []);
+    const area = nearPoint();
+    const url = `/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}${area ? `&near=${area.lat},${area.lon}` : ""}`;
+    const server = searchServer(url).then((d) => { if (!full) lastCorrected = d.corrected || ""; return d; });
     // Businesses and other OpenStreetMap places come from Photon, asked by the browser itself.
-    const osm = full ? Promise.resolve([]) : photonSearch(query);
-    const promise = Promise.all([server, osm]).then(([nyc, places]) => mergePlaces(nyc, places, query));
+    const osm = full ? Promise.resolve(null) : photonSearch(query, area).then((r) => r, () => null);
+    const promise = Promise.all([server, osm]).then(([d, places]) => {
+      const merged = mergePlaces(d.results, places || [], query);
+      if (area) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
+      // Only call it a problem when it changes what the rider sees.
+      lastProblem = merged.length ? "" : d.problem || (d.status === "no_match_partial" ? "partial" : "");
+      return merged;
+    });
     if (!full) pending = { query, promise };
     return promise;
   }
@@ -276,7 +369,7 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     if (input.value.trim() !== query) return false;
     if (!pick) { renderResults(query, [], false); return false; }
     close();
-    input.value = pick.name;
+    setValue(pick);
     rememberSearch(pick);
     onPick(pick);
     return true;
@@ -284,7 +377,7 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
 
   input.addEventListener("input", () => { onClear?.(); render(); });
   input.addEventListener("focus", () => { if (!input.value.trim()) renderStart(); else render(); });
-  input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) close(); }, 150));
+  input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) { close(); input.scrollLeft = 0; } }, 150));
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!items.length) render();

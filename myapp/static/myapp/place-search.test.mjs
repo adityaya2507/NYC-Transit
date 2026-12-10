@@ -52,3 +52,31 @@ test('nearby places from OpenStreetMap: named only, nearest first, hours only wh
   assert.equal(places[0].label, '1 Clark Street');
   assert.equal(places[1].hours, undefined);
 });
+
+test("suggestions show the kind of place, its area and how far it is", async () => {
+  const { categoryOf, placeDetail } = await import("./place-search.js");
+  assert.equal(categoryOf("amenity", "restaurant"), "restaurant");
+  assert.equal(categoryOf("shop", "hardware"), "shop");
+  assert.equal(categoryOf("amenity", "university"), "university");
+  const detail = placeDetail({ name: "Joe's Pizza", label: "1 Bedford Avenue, Williamsburg", category: "restaurant", lat: 40.7135, lon: -73.9612 },
+    { lat: 40.714, lon: -73.961 });
+  assert.match(detail, /Restaurant · 1 Bedford Avenue, Williamsburg · \d+ m/);
+  assert.equal(placeDetail({ name: "x", label: "Queens", category: "address", km: 12.4 }), "Queens · 12 km");
+});
+
+test("the server search says whether it was offline, slow, down or simply no match", async () => {
+  const { searchServer } = await import("./place-search.js");
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ results: [], status: "no_match" }) });
+    assert.equal((await searchServer("/api/geocode/?q=x")).problem, undefined);
+    globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({ results: [], status: "outage" }) });
+    assert.equal((await searchServer("/api/geocode/?q=x")).problem, "down");
+    globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({ results: [], status: "timeout" }) });
+    assert.equal((await searchServer("/api/geocode/?q=x")).problem, "slow");
+    globalThis.fetch = (_, opts) => new Promise((_, reject) => opts.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))));
+    assert.equal((await searchServer("/api/geocode/?q=x", 20)).problem, "slow");
+    globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+    assert.equal((await searchServer("/api/geocode/?q=x")).problem, "offline");
+  } finally { globalThis.fetch = realFetch; }
+});

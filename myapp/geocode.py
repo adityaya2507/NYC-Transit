@@ -17,6 +17,7 @@ To be a good citizen of free services we:
 - never send anything about the user, only the text they typed.
 """
 import json
+import socket
 import threading
 import time
 import urllib.parse
@@ -42,6 +43,7 @@ MIN_QUERY_CHARS = 3
 MAX_QUERY_CHARS = 120
 CACHE_SIZE = 500
 CACHE_SECONDS = 24 * 3600
+EMPTY_CACHE_SECONDS = 300  # an empty answer may mean a provider was struggling
 RATE_LIMIT = 30  # searches per visitor...
 RATE_WINDOW_SECONDS = 60  # ...per minute
 USER_AGENT = "NYC-Transit-Hub (student project; https://github.com/adityaya2507/NYC-Transit)"
@@ -51,26 +53,72 @@ _nominatim_lock = threading.Lock()
 _nominatim_last = [0.0]
 
 
-def _get(url):
+def _get(url, timeout=TIMEOUT_SECONDS):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en"})
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read())
 
 
-def fetch(query):
-    """Raw Photon search (network call)."""
-    params = {"q": query, "limit": MAX_RESULTS, "bbox": ",".join(str(v) for v in NYC_BBOX)}
-    return _get(f"{PHOTON_URL}?{urllib.parse.urlencode(params)}")
+def fetch(query, near=None, timeout=TIMEOUT_SECONDS):
+    """Raw Photon search (network call). `near` (lat, lon) ranks closer branches first."""
+    params = {"q": query, "limit": PHOTON_LIMIT, "bbox": ",".join(str(v) for v in NYC_BBOX)}
+    if near:
+        params.update({"lat": near[0], "lon": near[1], "location_bias_scale": 0.3})
+    return _get(f"{PHOTON_URL}?{urllib.parse.urlencode(params)}", timeout)
 
 
-def fetch_geosearch(query):
+def fetch_geosearch(query, near=None, timeout=TIMEOUT_SECONDS):
     """Raw NYC GeoSearch autocomplete (network call)."""
-    return _get(f"{GEOSEARCH_URL}?{urllib.parse.urlencode({'text': query, 'size': 10})}")
+    params = {"text": query, "size": 10}
+    if near:
+        params.update({"focus.point.lat": near[0], "focus.point.lon": near[1]})
+    return _get(f"{GEOSEARCH_URL}?{urllib.parse.urlencode(params)}", timeout)
+
+
+# Names the city's data writes in capitals that must stay that way (or have their own casing).
+KEEP_CASE = {w.lower(): w for w in (
+    "NYU CUNY SUNY JFK LGA EWR MTA NYC NYPD FDNY NYCHA LIRR PATH YMCA YWCA BMCC CCNY LIU FIT SVA "
+    "MLK FDR UN USA US NJ NY PS IS MS JHS HS HHC CVS IKEA TD AMC NBC CBS ABC ESPN UPS USPS DMV II III IV "
+    "MoMA MoMA PS1 SoHo NoHo NoMad TriBeCa DUMBO BAM LaGuardia McCarren"
+).split()}
+KEEP_CASE.update({"momaps1": "MoMA PS1", "tribeca": "Tribeca"})
+
+
+def _nice_word(word):
+    if not word[:1].isalpha():
+        return word.lower()  # "34TH" -> "34th", "69-10" stays
+    if word.lower() in KEEP_CASE:
+        return KEEP_CASE[word.lower()]
+    if "-" in word:
+        return "-".join(_nice_word(part) for part in word.split("-"))
+    low = word.lower()
+    if low.startswith("mc") and len(low) > 3:
+        return "Mc" + low[2:3].upper() + low[3:]  # MCDONALD'S -> McDonald's
+    if len(low) > 2 and low[1] == "'" and low[0] in "od":
+        return low[0].upper() + "'" + low[2:3].upper() + low[3:]  # O'NEILL -> O'Neill
+    return low[:1].upper() + low[1:]
 
 
 def _nice(text):
-    """'350 5 AVENUE' -> '350 5 Avenue', "BARCLAY'S CENTER" -> "Barclay's Center"."""
-    return " ".join(w[:1].upper() + w[1:].lower() if w[:1].isalpha() else w.lower() for w in (text or "").split())
+    """City data comes in capitals: '350 5 AVENUE' -> '350 5 Avenue', 'NYU LANGONE' -> 'NYU Langone',
+    "MCDONALD'S" -> "McDonald's". Text that already has mixed case is left exactly as written."""
+    text = " ".join((text or "").split())
+    if text != text.upper():
+        return text
+    words = [_nice_word(w) for w in text.split()]
+    for i, word in enumerate(words[:-1]):
+        # '34 AVENUE' -> '34th Avenue' (not the house number in '350 5 AVENUE', and never '69-10').
+        if word.isdigit() and words[i + 1].lower() in STREET_TYPES and (i > 0 or len(words) == 2):
+            words[i] = _ordinal(int(word))
+    return " ".join(words)
+
+
+STREET_TYPES = {"street", "avenue", "road", "place", "drive", "terrace", "lane", "court", "boulevard"}
+
+
+def _ordinal(n):
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
 
 
 ABBREVIATIONS = {"ft": "Fort", "pk": "Park", "prk": "Park", "plgd": "Playground", "mt": "Mount"}
@@ -111,8 +159,14 @@ def simplify_geosearch(payload, query=""):
                         for i, w in enumerate(name.split()))
         spot = (round(lat, 4), round(lon, 4))
         rank = (_match_rank(name, query), len(name))
-        place = {"name": name, "label": props.get("borough") or props.get("locality") or "",
-                 "lat": round(lat, 6), "lon": round(lon, 6), "kind": props.get("layer") or "address"}
+        street = " ".join(p for p in (props.get("housenumber"), _nice(props.get("street") or "")) if p)
+        area = _nice(props.get("neighbourhood") or "")
+        borough = props.get("borough") or props.get("locality") or ""
+        layer = props.get("layer") or "address"
+        place = {"name": name, "label": ", ".join(p for p in (area, borough) if p),
+                 "address": ", ".join(p for p in (street if street.lower() != name.lower() else "", area, borough, props.get("postalcode")) if p),
+                 "area": area or borough, "category": "address" if layer in ("address", "street") else "place",
+                 "lat": round(lat, 6), "lon": round(lon, 6), "kind": layer}
         if spot not in best or rank < best[spot][0]:
             best[spot] = (rank, best.get(spot, (None, order))[1], place)
     ordered = sorted(best.values(), key=lambda x: (x[0][0], x[1]))
@@ -144,8 +198,12 @@ def merge(first, second):
 
 PHOTON_GRACE_SECONDS = 1.5  # after GeoSearch answers, wait this much longer for Photon
 PHOTON_QUICK_TIMEOUT = 4
-PHOTON_PAUSE_SECONDS = 60  # after Photon times out or fails, skip it for a minute
-_photon_paused_until = [0.0]
+PHOTON_LIMIT = 10  # enough for several branches of a chain
+GEOSEARCH_TIMEOUT = 4
+RETRY_PAUSE_SECONDS = 0.3
+BREAKER_FAILURES = 2  # this many failures in a row...
+BREAKER_SECONDS = 60  # ...and a provider is skipped for a minute (no hammering a struggling service)
+_breakers = {"geosearch": [0, 0.0], "photon": [0, 0.0], "nominatim": [0, 0.0]}  # name -> [failures, paused until]
 _pool = None
 
 
@@ -157,40 +215,102 @@ def _executor():
     return _pool
 
 
-def quick_search(query):
-    """Autocomplete: GeoSearch and Photon at the same time; addresses first when the text
-    starts with a number, places first otherwise. Raises OSError only if both fail.
+def _available(name):
+    return time.time() >= _breakers[name][1]
 
-    Photon (the public OpenStreetMap instance) is sometimes slow from servers, so suggestions
-    don't wait for it: once GeoSearch has answered, Photon gets PHOTON_GRACE_SECONDS more, and
-    after a timeout or error it is skipped for PHOTON_PAUSE_SECONDS."""
-    from concurrent.futures import TimeoutError as FutureTimeout
+
+def reset_providers():
+    """Forget failures and cached answers (tests; after an outage is fixed)."""
+    _answers.clear()
+    for state in _breakers.values():
+        state[0], state[1] = 0, 0.0
+
+
+def _record(name, ok, now=False):
+    state = _breakers[name]
+    if ok:
+        state[0] = 0
+        return
+    state[0] += 1
+    if now or state[0] >= BREAKER_FAILURES:
+        state[1] = time.time() + BREAKER_SECONDS
+        state[0] = 0
+
+
+def _attempt(name, call, retries=1):
+    """Run a provider call; one quick retry after a dropped connection or a server error (not
+    after a timeout: that would only double the wait). Returns ('ok' | 'timeout' | 'error', result)."""
+    outcome = "error"
+    for attempt in range(retries + 1):
+        try:
+            result = call()
+            _record(name, True)
+            return "ok", result
+        except (socket.timeout, TimeoutError):
+            outcome = "timeout"
+        except (OSError, ValueError, KeyError) as exc:
+            slow = isinstance(getattr(exc, "reason", None), (socket.timeout, TimeoutError))
+            outcome = "timeout" if slow else "error"
+        if outcome == "timeout" or attempt == retries:
+            break
+        time.sleep(RETRY_PAUSE_SECONDS)
+    _record(name, False)
+    return outcome, None
+
+
+def _distance_km(a, near):
+    import math
+    dlat = math.radians(a["lat"] - near[0])
+    dlon = math.radians(a["lon"] - near[1]) * math.cos(math.radians(near[0]))
+    return 6371 * math.hypot(dlat, dlon)
+
+
+def quick_search(query, near=None, report=None):
+    """Autocomplete: GeoSearch and Photon at the same time; addresses first when the text starts
+    with a number, places first otherwise; then closest first among equally good matches.
+    If both are down, Nominatim (one request a second, server-wide) is the fallback.
+    `report` gets each provider's outcome: ok / timeout / error / paused. Raises OSError only if
+    every provider failed (so "no such place" and "search is down" are never confused)."""
     from concurrent.futures import wait
 
+    report = report if report is not None else {}
     pool = _executor()
-    nyc = pool.submit(lambda: simplify_geosearch(fetch_geosearch(query), query))
-    use_photon = time.time() >= _photon_paused_until[0]
-    osm = pool.submit(lambda: simplify(fetch(query))) if use_photon else None
-    answers = {"nyc": None, "osm": None}
-    try:
-        answers["nyc"] = nyc.result(timeout=TIMEOUT_SECONDS + 1)
-    except Exception:  # noqa: BLE001 - one provider down is fine
-        pass
-    if osm is not None:
-        grace = PHOTON_GRACE_SECONDS if answers["nyc"] is not None else PHOTON_QUICK_TIMEOUT
-        done, _ = wait([osm], timeout=grace)
-        try:
-            if done:
-                answers["osm"] = osm.result(timeout=0)
-            else:
-                raise FutureTimeout()
-        except Exception:  # noqa: BLE001
-            _photon_paused_until[0] = time.time() + PHOTON_PAUSE_SECONDS
-    if answers["nyc"] is None and answers["osm"] is None:
-        raise OSError("address search unavailable")
-    nyc_places, osm_places = answers["nyc"] or [], answers["osm"] or []
-    first, second = (nyc_places, osm_places) if query[:1].isdigit() else (osm_places, nyc_places)
-    return merge(first, second)[:MAX_RESULTS]
+    jobs = {}
+    if _available("geosearch"):
+        jobs["geosearch"] = pool.submit(_attempt, "geosearch", lambda: simplify_geosearch(fetch_geosearch(query, near, GEOSEARCH_TIMEOUT), query))
+    else:
+        report["geosearch"] = "paused"
+    if _available("photon"):
+        jobs["photon"] = pool.submit(_attempt, "photon", lambda: simplify(fetch(query, near, PHOTON_QUICK_TIMEOUT)), 0)
+    else:
+        report["photon"] = "paused"
+    answers = {}
+    if "geosearch" in jobs:
+        report["geosearch"], answers["geosearch"] = jobs["geosearch"].result()
+    if "photon" in jobs:
+        grace = PHOTON_GRACE_SECONDS if answers.get("geosearch") is not None else PHOTON_QUICK_TIMEOUT + 1
+        done, _ = wait([jobs["photon"]], timeout=grace)
+        if done:
+            report["photon"], answers["photon"] = jobs["photon"].result()
+        else:
+            report["photon"] = "timeout"
+            _record("photon", False, now=True)  # slow from servers: don't keep waiting on it
+    nyc, osm = answers.get("geosearch"), answers.get("photon")
+    if nyc is None and osm is None:
+        if _available("nominatim"):
+            report["nominatim"], rows = _attempt("nominatim", lambda: simplify_full(fetch_full(query)), 0)
+            if rows is not None:
+                return rows[:MAX_RESULTS]
+        raise OSError("every address search provider failed")
+    nyc, osm = nyc or [], osm or []
+    first, second = (nyc, osm) if query[:1].isdigit() else (osm, nyc)
+    merged = merge(first, second)
+    if near:
+        # Equally good matches (a chain's branches) closest first; better matches still lead.
+        merged.sort(key=lambda p: (_match_rank(p["name"], query) if not query[:1].isdigit() else 0, _distance_km(p, near)))
+        for p in merged:
+            p["km"] = round(_distance_km(p, near), 2)
+    return merged[:MAX_RESULTS + 2]
 
 
 def fetch_full(query):
@@ -217,7 +337,10 @@ def simplify_full(rows):
         area = address.get("suburb") or address.get("neighbourhood") or address.get("city_district") or address.get("city")
         name = row.get("name") or street or row.get("display_name", "").split(",")[0]
         label = ", ".join(p for p in (street if street != name else "", area) if p)
+        borough = address.get("borough") or address.get("county") or ""
         places.append({"name": name, "label": label, "lat": round(float(row["lat"]), 6),
+                       "address": ", ".join(p for p in (street if street != name else "", area, borough, address.get("postcode")) if p),
+                       "area": area or "", "category": category_of(row.get("category"), row.get("type")),
                        "lon": round(float(row["lon"]), 6), "kind": row.get("type") or "place"})
     return _unique(places)
 
@@ -242,14 +365,52 @@ def simplify(payload):
         if not name:
             continue
         label = _label(props)
+        street = " ".join(p for p in (props.get("housenumber"), props.get("street")) if p)
+        area = props.get("district") or props.get("locality") or ""
+        borough = props.get("city") if props.get("city") and props.get("city") != "New York" else props.get("county") or ""
         places.append({
             "name": name,
             "label": label if label != name else (props.get("city") or ""),
+            "address": ", ".join(p for p in (street if street != name else "", area, borough, props.get("postcode")) if p),
+            "area": area or borough,
+            "category": category_of(props.get("osm_key"), props.get("osm_value"), props.get("type")),
             "lat": round(lat, 6),
             "lon": round(lon, 6),
             "kind": props.get("osm_value") or props.get("type") or "place",
         })
     return _unique(places)
+
+
+# OpenStreetMap tags -> the few categories riders recognise (the browser translates them).
+CATEGORY_BY_VALUE = {
+    "restaurant": "restaurant", "fast_food": "restaurant", "food_court": "restaurant",
+    "cafe": "cafe", "coffee_shop": "cafe", "bar": "bar", "pub": "bar", "biergarten": "bar",
+    "university": "university", "college": "university", "school": "school", "kindergarten": "school",
+    "hospital": "hospital", "clinic": "hospital", "doctors": "hospital", "pharmacy": "pharmacy",
+    "museum": "museum", "gallery": "museum", "arts_centre": "museum", "theatre": "theatre", "cinema": "cinema",
+    "park": "park", "garden": "park", "playground": "park", "nature_reserve": "park", "zoo": "attraction",
+    "attraction": "attraction", "viewpoint": "attraction", "monument": "attraction", "memorial": "attraction",
+    "hotel": "hotel", "hostel": "hotel", "library": "library", "place_of_worship": "worship",
+    "stadium": "stadium", "sports_centre": "stadium", "supermarket": "shop", "convenience": "shop",
+    "mall": "shop", "department_store": "shop", "clothes": "shop", "bakery": "shop", "bank": "bank",
+    "station": "station", "subway_entrance": "station", "bus_station": "station", "ferry_terminal": "station",
+    "aerodrome": "airport", "terminal": "airport", "townhall": "government", "courthouse": "government",
+    "post_office": "government", "police": "government", "fire_station": "government",
+}
+
+
+def category_of(key, value, kind=None):
+    if value in CATEGORY_BY_VALUE:
+        return CATEGORY_BY_VALUE[value]
+    if key == "shop":
+        return "shop"
+    if key in ("place", "boundary") or kind in ("city", "district", "locality"):
+        return "area"
+    if key == "highway" or kind == "street":
+        return "street"
+    if kind == "house" or (key == "building" and value in ("yes", "residential", "apartments")):
+        return "address"
+    return "place"
 
 
 def _unique(places):
@@ -263,13 +424,29 @@ def _unique(places):
     return unique
 
 
-def search(query, full=False):
-    key = ("full" if full else "quick", " ".join(query.lower().split()))
+def search(query, full=False, near=None, report=None):
+    """Cached search. `near` is rounded to ~1 km so nearby riders share cache entries; an empty
+    answer is cached for only a few minutes (a provider may have been half-down)."""
+    near = (round(near[0], 2), round(near[1], 2)) if near else None
+    key = ("full" if full else "quick", " ".join(query.lower().split()), near)
     hit = _answers.get(key)
-    if hit and time.time() - hit[0] < CACHE_SECONDS:
+    if hit and time.time() - hit[0] < (CACHE_SECONDS if hit[1] else EMPTY_CACHE_SECONDS):
         _answers.move_to_end(key)
+        if report is not None:
+            report["cache"] = "hit"
         return hit[1]
-    results = simplify_full(fetch_full(query)) if full else quick_search(query)
+    if full:
+        status, rows = _attempt("nominatim", lambda: fetch_full(query), 1)
+        if report is not None:
+            report["nominatim"] = status
+        if rows is None:
+            raise OSError("fuller search unavailable")
+        results = simplify_full(rows)
+        if near:
+            for place in results:
+                place["km"] = round(_distance_km(place, near), 2)
+    else:
+        results = quick_search(query, near, report)
     _answers[key] = (time.time(), results)
     while len(_answers) > CACHE_SIZE:
         _answers.popitem(last=False)
@@ -293,6 +470,16 @@ def _over_limit(request):
     return count > RATE_LIMIT
 
 
+def _near(request):
+    """Optional ?near=lat,lon (the rider's area) inside NYC, for ranking a chain's branches."""
+    try:
+        lat, lon = (float(v) for v in request.GET.get("near", "").split(",")[:2])
+    except ValueError:
+        return None
+    west, south, east, north = NYC_BBOX
+    return (lat, lon) if south <= lat <= north and west <= lon <= east else None
+
+
 @require_GET
 def geocode_api(request):
     """GET /api/geocode/?q=NYU Tandon[&full=1] -> places in NYC matching the text.
@@ -306,23 +493,36 @@ def geocode_api(request):
     if _over_limit(request):
         return JsonResponse({"error": "Too many searches, try again in a minute.", "results": []}, status=429)
     full = request.GET.get("full") == "1"
+    near = _near(request)
     corrected = spelling.correct(query)
-    results, failed = [], 0
+    results, failed, report = [], 0, {}
     # A misspelt word ("Fort Tyron") finds nothing at the address services: search the corrected
     # text too, and put its answers first.
     for text in ([corrected] if corrected else []) + [query]:
         try:
-            found = search(text, full=full)
+            found = search(text, full=full, near=near, report=report)
         except (OSError, ValueError, KeyError):
             failed += 1
             continue
         results = merge(results, found) if results else found
     if not results and failed == (2 if corrected else 1):
-        return JsonResponse({"error": "Address search is unavailable right now.", "results": []}, status=503)
+        # Every provider failed: say whether they timed out or are down, never "no places".
+        kind = "timeout" if "timeout" in report.values() else "outage"
+        response = JsonResponse({"error": "Address search is unavailable right now.", "status": kind,
+                                 "providers": report, "results": []}, status=503)
+        response["Retry-After"] = "10"
+        return response
     source = "© OpenStreetMap contributors" if full else "NYC GeoSearch (NYC Planning) · © OpenStreetMap contributors"
-    payload = {"results": results[:MAX_RESULTS], "source": source}
+    degraded = sorted(name for name, state in report.items() if state in ("timeout", "error", "paused"))
+    payload = {"results": results[:MAX_RESULTS], "source": source,
+               "status": "ok" if results else "no_match"}
+    if degraded and not results:
+        payload["status"] = "no_match_partial"  # some providers were down: the place may still exist
+    if degraded:
+        payload["degraded"] = degraded
     if corrected and results:
         payload["corrected"] = corrected
     response = JsonResponse(payload)
-    response["Cache-Control"] = "public, max-age=3600"
+    # Personalised by `near`, and an empty or degraded answer should be retried soon.
+    response["Cache-Control"] = "public, max-age=3600" if results and not degraded and not near else "private, max-age=60"
     return response
