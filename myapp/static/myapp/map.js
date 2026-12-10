@@ -1181,6 +1181,8 @@ function renderTripOptions() {
   const deps = (o) => (o === chosen ? { ...o.departures, ...tripDepartures } : o.departures);
   const warnings = (tripResult.not_step_free || []).map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
+  if (tripResult.elevator_outages_considered === false) warnings.push(el("p", "trip-advisory", t("a11y.outagesUnknown")));
+  if ("elevator_outages_considered" in tripResult) warnings.push(el("p", "meta a11y-limits", t("a11y.stepFreeLimits")));
   // The summary carries the main action; the Start and Share buttons move in from the template.
   const summary = routeSummary(chosen, {
     statuses, alerts, fare: tripResult.fare, when, departures: chosen.walk_only ? undefined : firstLeaving(chosen),

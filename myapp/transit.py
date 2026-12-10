@@ -1023,6 +1023,8 @@ def trip_api(request):
         return JsonResponse({"error": "Unknown station."}, status=404)
     result["avoid"] = sorted(avoid)
     mark_walk_limit(result, max_walk_m)
+    if common["step_free"]:
+        result["elevator_outages_considered"] = False  # the typical-times planner only knows the ADA list
     stations = _stations()
     result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
     result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
