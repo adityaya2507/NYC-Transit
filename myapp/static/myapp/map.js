@@ -28,6 +28,7 @@ import { attachPlaceSearch } from "./place-search.js";
 import { navSettings, openNavSettings, saveNavSettings } from "./nav-settings.js";
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
+import { parseRequest } from "./assistant.js";
 
 const L = window.L;
 const NYC_CENTER = [40.73, -73.94];
@@ -788,6 +789,62 @@ function setTripFrom(value) {
   maybePlan();
 }
 
+// ---------- the trip assistant (/plan/?ask=...) ----------
+let askAvoid = []; // kinds of transport the request asked to leave out (not saved as preferences)
+let askPick = null; // option label the request asked for
+
+/** Apply a plain-language request with the planner's own controls (assistant.js has the rules). */
+function applyAsk(text) {
+  const ask = parseRequest(text);
+  $("ask-note")?.remove();
+  const note = (key, vars) => {
+    const p = el("p", "trip-advisory ask-note", t(key, vars));
+    p.id = "ask-note";
+    $("trip-results").before(p);
+  };
+  if (!ask) { $("trip-to").value = text; $("trip-to").dispatchEvent(new Event("input", { bubbles: true })); return; }
+  if (ask.kind === "entrance") { note("ask.entrance"); return; }
+  if (ask.kind === "replan") {
+    const last = recentTrips()[0];
+    note("ask.replan");
+    useMyLocation();
+    if (last?.to) setTripTo(last.to);
+    return;
+  }
+  if (ask.kind === "nearby") {
+    setPanel(true);
+    $("nearby-box").open = true;
+    if (ask.at === "destination" && tripTo && Number.isFinite(tripTo.lat)) nearbyCenter = { lat: tripTo.lat, lon: tripTo.lon };
+    picker?.show(ask.nearby, nearbyCenter || undefined);
+    if (ask.note === "unfiltered") note("ask.unfiltered");
+    return;
+  }
+  askAvoid = ask.avoid;
+  askPick = ask.pick;
+  if (ask.stepFree) $("trip-step-free").checked = true;
+  const when = ask.arriveBy || ask.departAt;
+  if (when) {
+    $("trip-when").value = ask.arriveBy ? "arrive" : "depart";
+    $("trip-time").hidden = false;
+    $("trip-time").value = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+  }
+  if (!tripFrom) useMyLocation();
+  if (ask.saved) {
+    const place = getPlaces()[ask.saved];
+    if (place) setTripTo(place);
+    else note("ask.noSaved", { place: t(`places.${ask.saved}`) });
+  } else if (ask.to) {
+    // The place goes through the normal search: the rider picks the right match.
+    setPanel(true);
+    $("trip-to").value = ask.to;
+    $("trip-to").focus();
+    $("trip-to").dispatchEvent(new Event("input", { bubbles: true }));
+  } else if (tripFrom && tripTo) maybePlan();
+  const said = [ask.arriveBy && t("ask.saidBy", { time: clockText(ask.arriveBy) }), ask.departAt && t("ask.saidAt", { time: clockText(ask.departAt) }),
+    ask.stepFree && t("ask.saidStepFree"), ...ask.avoid.map((k) => t(`ask.saidNo.${k}`)), ask.pick && t(`trip.label.${ask.pick}`)].filter(Boolean);
+  if (said.length) note("ask.understood", { what: said.join(" · ") });
+}
+
 function setTripTo(value) {
   tripTo = value;
   setTripping(true);
@@ -1053,7 +1110,9 @@ async function maybePlan() {
   if ([tripFrom, tripTo].some((p) => p?.id && byId.get(p.id)?.kind === "lirr")) setMode("lirr", true, false);
   const modes = [...tripModes];
   const asked = { from: tripFrom, to: tripTo };
-  const request = { prefer, stepFree, modes, exclude: [...tripExclude], when: tripWhen(), ...routingPrefs(navSettings()) };
+  const prefs = routingPrefs(navSettings());
+  if (askAvoid.length) prefs.avoid = [...new Set([...prefs.avoid, ...askAvoid])]; // "without buses" asked for this trip only
+  const request = { prefer, stepFree, modes, exclude: [...tripExclude], when: tripWhen(), ...prefs };
   const key = JSON.stringify([tripFrom, tripTo, request]);
   if (key === lastPlan.key && Date.now() - lastPlan.at < PLAN_DEDUPE_MS && tripResult) { renderTripOptions(); return; }
   lastPlan = { key, at: Date.now() };
@@ -1182,6 +1241,12 @@ function renderTripOptions() {
   const faster = walkIsFaster();
   if (faster) tripResult.options.forEach((o) => { o.labels = (o.labels || []).filter((l) => l !== "fastest"); });
   bestAtLabels(tripResult.options || []);
+  if (askPick) { // "the cheapest way", "less walking": choose that option if the planner found one
+    const wanted = options.find((o) => (o.labels || []).includes(askPick));
+    if (wanted) tripOption = wanted;
+    else toast(t("ask.noSuch"));
+    askPick = null;
+  }
   if (!options.includes(tripOption)) tripOption = options[0];
   const chosen = tripOption;
   tripPreview = chosen;
@@ -1818,6 +1883,7 @@ async function start() {
   setTripping(Boolean(from || to));
   renderQuickPicks();
   if (params.get("travel") === "walk") setTravel("walk", false);
+  if (MODE === "plan" && params.get("ask")) setTimeout(() => applyAsk(params.get("ask").slice(0, 200)), 0);
   const focus = (params.get("focus") || "").split(",").map(Number);
   if (focus.length === 2 && focus.every(Number.isFinite)) setTimeout(() => showSpot({ lat: focus[0], lon: focus[1], label: params.get("focus_name") || "" }), 300);
   if (from || to || MODE === "plan") {

@@ -15,6 +15,7 @@ import { loadFavorites, onFavoritesChange, savedStations } from "./favorites.js"
 import { getPlaces, getPrefs, planUrl, recentTrips } from "./places.js";
 import "./i18n-nav.js";
 import { attachPlaceSearch } from "./place-search.js";
+import { askUrl, parseRequest } from "./assistant.js";
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 60 * 1000;
@@ -47,6 +48,10 @@ const timeOfDay = (hour = new Date().getHours()) => (hour < 5 ? "night" : hour <
 
 async function submit(event) {
   event.preventDefault();
+  // A request in words ("take me home without buses", "get me to JFK before 6 pm") goes to the planner,
+  // which applies it with its own options; plain place names stay searches.
+  const typed = $("hub-to").value.trim();
+  if (!to && !$("hub-from").value.trim() && parseRequest(typed)) { window.location.href = askUrl(typed); return; }
   // Typed but didn't pick a suggestion: take the best match for the text (never a station guess).
   if ($("hub-from").value.trim() && !from && !(await search.from.pickTop())) { $("hub-from").focus(); return; }
   if (!to && !(await search.to.pickTop())) { $("hub-to").focus(); toast(t("home.pickDestination")); return; }
@@ -448,6 +453,11 @@ const search = {
     input: $("hub-to"), results: $("hub-to-results"), stations: () => stations,
     near: () => (from && Number.isFinite(from.lat) ? from : here), // a chain's branch closest to where you start
     onPick: (place) => { to = place; go(); }, onClear: () => { to = null; },
+    onEnter: (text) => {
+      if ($("hub-from").value.trim() || !parseRequest(text)) return false;
+      window.location.href = askUrl(text);
+      return true;
+    },
   }),
 };
 document.addEventListener("click", (event) => {

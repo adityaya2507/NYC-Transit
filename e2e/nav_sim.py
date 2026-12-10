@@ -148,6 +148,29 @@ with sync_playwright() as p:
     check("no page errors (saved plan)", not errs, "; ".join(errs[:2]))
     ctx.close()
 
+    # 4c. The trip assistant: words -> the planner's own options (no answers of its own).
+    ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    asked = []
+    pg.route("**/api/trip/**", lambda r: (asked.append(r.request.url), fake_trip(r)))
+    pg.goto(base + "/plan/"); pg.wait_for_selector("body[data-ready]", timeout=15000)
+    pg.evaluate("() => localStorage.setItem('nyc-transit-places', JSON.stringify({home: {id: '338', name: 'Atlantic Av-Barclays Ctr'}}))")
+    pg.goto(base + "/plan/?from=317&ask=" + "take%20me%20home%20without%20buses%20before%206pm")
+    pg.wait_for_selector(".route-summary", timeout=15000); pg.wait_for_timeout(500)
+    note = pg.locator("#ask-note").inner_text() if pg.locator("#ask-note").count() else ""
+    last = asked[-1] if asked else ""
+    check("assistant: 'take me home without buses before 6pm' plans home, no buses, arrive by", "to=338" in last and "avoid=bus" in last and "arrive_by=" in last
+          and pg.locator("#trip-when").input_value() == "arrive" and "no buses" in note, last[-120:] + " | " + note)
+    check("assistant: leaving out buses wasn't saved as a preference", "avoidBus" not in (pg.evaluate("() => localStorage.getItem('nyc-transit-nav-settings')") or ""))
+    pg.goto(base + "/plan/?from=317&ask=" + "get%20me%20to%20Barclays%20Center%20step-free")
+    pg.wait_for_timeout(1500)
+    check("assistant: a place name goes to the search box for the rider to pick", pg.locator("#trip-to").input_value() == "barclays center"
+          and pg.locator("#trip-step-free").is_checked())
+    pg.goto(base + "/"); pg.wait_for_selector("body[data-ready]", timeout=15000)
+    pg.fill("#hub-to", "find the cheapest way to JFK"); pg.press("#hub-to", "Enter"); pg.wait_for_timeout(1500)
+    check("assistant: a request typed on the home page opens the planner with it", "/plan/?ask=" in pg.url, pg.url[-80:])
+    check("no page errors (assistant)", not errs, "; ".join(errs[:2]))
+    ctx.close()
+
     # 5. Subway trip: walk -> board -> underground (no GPS) -> off -> walk -> arrive; missed train.
     def subway_trip(bus=False):
         ctx = new_ctx(at=(40.7575, -73.9875)); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))

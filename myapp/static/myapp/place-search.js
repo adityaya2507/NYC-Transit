@@ -248,7 +248,7 @@ export function showFullText(input) {
  * opts: {input, results, stations: () => [...], allowHere, onPick(place), onHere(), onClear()}
  * Returns {pickTop(): Promise<boolean>, close(), refresh()}.
  */
-export function attachPlaceSearch({ input, results, stations = () => [], allowHere = false, near = () => null, onPick, onHere, onClear }) {
+export function attachPlaceSearch({ input, results, stations = () => [], allowHere = false, near = () => null, onPick, onHere, onClear, onEnter }) {
   const listId = `place-list-${(uid += 1)}`;
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
@@ -451,6 +451,7 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
       highlight(items.length ? (active + step + items.length) % items.length : -1);
     } else if (e.key === "Enter") {
       e.preventDefault();
+      if (active < 0 && onEnter?.(input.value.trim())) return; // the page took the text (e.g. a request in words)
       pickTop();
     } else if (e.key === "Escape") close();
   });

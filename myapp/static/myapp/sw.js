@@ -10,7 +10,7 @@ const BADGE = "/static/myapp/icons/badge-96.png";
 // Live things (train times, alerts, trips) always come from the network; if it's down we show
 // the last copy we have and the page says how old it is. Nothing cached is shown as live.
 
-const CACHE = "nyc-transit-v13"; // bump to drop old copies after a big change
+const CACHE = "nyc-transit-v14"; // bump to drop old copies after a big change
 // sw.test.mjs checks that every module these pages import is in this list.
 const PRECACHE = [
   "/", "/plan/", "/map/", "/lines/", "/stops/", "/stations/", "/profile/",
@@ -26,7 +26,7 @@ const PRECACHE = [
   "/static/myapp/vendor/leaflet/leaflet.js", "/static/myapp/vendor/leaflet/leaflet.css",
   "/static/myapp/walk.js", "/static/myapp/i18n-nav.js", "/static/myapp/nav.css",
   "/static/myapp/nav-core.js", "/static/myapp/nav-live.js", "/static/myapp/nearby.js", "/static/myapp/place-search.js",
-  "/static/myapp/nav-settings.js", "/static/myapp/stops.js", "/static/myapp/planned.js",
+  "/static/myapp/nav-settings.js", "/static/myapp/stops.js", "/static/myapp/planned.js", "/static/myapp/assistant.js",
 ];
 // Data that changes rarely: show the cached copy at once, refresh it in the background.
 const STALE_OK = [/^\/api\/map\/$/, /^\/api\/line\//, /^\/api\/exits\//];
