@@ -1,9 +1,9 @@
 """Security headers for every page.
 
-The Content-Security-Policy is sent as *Report-Only* for now: browsers log anything it
-would block (the browser tests in e2e/run.py fail on those logs) without breaking the
-site. Google sign-in (Firebase) can't be exercised by the tests, so the policy should
-only be switched to enforcing after a manual sign-in check: set CSP_ENFORCE=1.
+The Content-Security-Policy is enforced. It ran as Report-Only first: no violation reports
+reached the server (Render logs, 7 days) and the browser tests in e2e/run.py, which fail on
+any CSP console message in Chromium, WebKit and Firefox, stayed clean; opening Google sign-in
+produced no reports either. CSP_ENFORCE=0 switches back to Report-Only in an emergency.
 """
 import os
 
@@ -33,7 +33,7 @@ PERMISSIONS = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"
 class SecurityHeadersMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
-        self.enforce = os.environ.get("CSP_ENFORCE") == "1"
+        self.enforce = os.environ.get("CSP_ENFORCE", "1") != "0"
 
     def __call__(self, request):
         response = self.get_response(request)
@@ -120,3 +120,48 @@ class RateLimitMiddleware:
                 response["Retry-After"] = str(RATE_WINDOW_SECONDS - int(time.time()) % RATE_WINDOW_SECONDS)
                 return response
         return self.get_response(request)
+
+
+# ---------- /admin/ ----------
+
+ADMIN_PREFIX = "/admin/"
+ADMIN_LOGIN_ATTEMPTS = 5  # failed-or-not login POSTs per visitor...
+ADMIN_LOGIN_WINDOW_SECONDS = 15 * 60  # ...per 15 minutes
+
+
+class AdminGuardMiddleware:
+    """Extra protection around Django's admin, on top of its own server-side checks (a signed-in,
+    active staff account for every page, CSRF on every form):
+      * ADMIN_ENABLED=0 hides it entirely (404), e.g. when nobody needs it;
+      * ADMIN_ALLOWED_IPS (comma-separated) limits it to those addresses;
+      * at most ADMIN_LOGIN_ATTEMPTS login attempts per visitor per 15 minutes (password guessing);
+      * never cached, never indexed by search engines."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.enabled = os.environ.get("ADMIN_ENABLED", "1") != "0"
+        self.allowed = {ip.strip() for ip in os.environ.get("ADMIN_ALLOWED_IPS", "").split(",") if ip.strip()}
+
+    def __call__(self, request):
+        if not request.path.startswith(ADMIN_PREFIX):
+            return self.get_response(request)
+        from django.http import Http404
+
+        from .geocode import client_ip
+
+        ip = client_ip(request)
+        if not self.enabled or (self.allowed and ip not in self.allowed):
+            raise Http404("Not found")
+        if request.method == "POST" and request.path.startswith(ADMIN_PREFIX + "login"):
+            key = f"admin-login:{ip}:{int(time.time() // ADMIN_LOGIN_WINDOW_SECONDS)}"
+            count = cache.get(key, 0) + 1
+            cache.set(key, count, ADMIN_LOGIN_WINDOW_SECONDS)
+            if count > ADMIN_LOGIN_ATTEMPTS:
+                log.warning("admin login rate-limited for %s", ip)
+                response = HttpResponse("Too many sign-in attempts. Try again in 15 minutes.", status=429, content_type="text/plain")
+                response["Retry-After"] = str(ADMIN_LOGIN_WINDOW_SECONDS)
+                return response
+        response = self.get_response(request)
+        response["Cache-Control"] = "no-store"
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        return response

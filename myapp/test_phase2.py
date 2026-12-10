@@ -550,7 +550,7 @@ class TripApiTests(TestCase):
 
     def test_security_headers_and_compression(self):
         page = self.client.get("/")
-        self.assertIn("default-src 'self'", page["Content-Security-Policy-Report-Only"])
+        self.assertIn("default-src 'self'", page["Content-Security-Policy"])
         self.assertIn("geolocation=(self)", page["Permissions-Policy"])
         self.assertEqual(page["Cross-Origin-Opener-Policy"], "same-origin-allow-popups")
         report = self.client.post("/api/csp-report/", data='{"csp-report": {"violated-directive": "img-src", "blocked-uri": "https://x.test/a.png"}}',

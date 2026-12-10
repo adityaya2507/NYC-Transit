@@ -1,7 +1,7 @@
 """Door-to-door navigation: entrance/exit data covers every MTA entrance and picks the near one."""
 import json
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from . import transit
 from .map_data import distance_km
@@ -597,3 +597,47 @@ class SearchReliabilityTests(SimpleTestCase):
         self.assertEqual(first["category"], "restaurant")
         self.assertLess(first["km"], 0.2)
         self.assertEqual(len([r for r in data["results"] if r["name"] == "Joe's Pizza"]), 3)
+
+
+class AdminSecurityTests(TestCase):
+    """/admin/ needs a staff sign-in (checked by the server), limits password guessing and is
+    never cached or indexed."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_admin_pages_redirect_to_sign_in_and_are_not_cached(self):
+        response = self.client.get("/admin/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/admin/login/", response["Location"])
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertIn("noindex", response["X-Robots-Tag"])
+
+    def test_password_guessing_is_limited(self):
+        from . import middleware
+        codes = [self.client.post("/admin/login/", {"username": "x", "password": "y"}).status_code
+                 for _ in range(middleware.ADMIN_LOGIN_ATTEMPTS + 1)]
+        self.assertNotIn(429, codes[:-1])
+        self.assertEqual(codes[-1], 429)
+
+    def test_admin_can_be_switched_off(self):
+        from . import middleware
+        guard = middleware.AdminGuardMiddleware(lambda r: None)
+        guard.enabled = False
+        from django.http import Http404
+        from django.test import RequestFactory
+        with self.assertRaises(Http404):
+            guard(RequestFactory().get("/admin/"))
+
+    def test_csp_is_enforced_by_default(self):
+        response = self.client.get("/")
+        self.assertIn("Content-Security-Policy", response)
+        self.assertNotIn("Content-Security-Policy-Report-Only", response)
+        self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
+
+    def test_push_run_needs_the_token_when_one_is_set(self):
+        import os
+        with patch.dict(os.environ, {"PUSH_RUN_TOKEN": "s3cret"}):
+            self.assertEqual(self.client.get("/api/push/run/").status_code, 403)
+            self.assertEqual(self.client.get("/api/push/run/", HTTP_X_PUSH_RUN_TOKEN="wrong").status_code, 403)

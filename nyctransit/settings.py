@@ -25,7 +25,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get(
     'DJANGO_SECRET_KEY', 'django-insecure-gcp_9ke+uc684x3*kemlub=2drc5gwv#*yx!szz4c&q+8@6_=d'
 )
-DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
+# On Render (it sets RENDER=true) debug is off unless explicitly turned on, so a missing
+# variable can never expose debug pages in production.
+DEBUG = os.environ.get('DJANGO_DEBUG', '0' if os.environ.get('RENDER') else '1') == '1'
+if not DEBUG and SECRET_KEY.startswith('django-insecure-'):
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured('Set DJANGO_SECRET_KEY: the built-in development key must not be used with DEBUG off.')
 
 ALLOWED_HOSTS = [".elasticbeanstalk.com", ".onrender.com", "localhost", "127.0.0.1"]
 ALLOWED_HOSTS += [h for h in os.environ.get('EXTRA_ALLOWED_HOSTS', '').split(',') if h]
@@ -37,6 +42,12 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 # Google sign-in opens a popup that must be able to report back to this page.
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 60 * 60 * 8  # admin sessions: a working day, not Django's default two weeks
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_CONTENT_TYPE_NOSNIFF = True
 if not DEBUG:
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365
     SESSION_COOKIE_SECURE = True
@@ -61,6 +72,7 @@ MIDDLEWARE = [
     'django.middleware.gzip.GZipMiddleware',  # JSON shrinks ~8x (static files are pre-compressed by whitenoise)
     'myapp.middleware.SecurityHeadersMiddleware',
     'myapp.middleware.RateLimitMiddleware',
+    'myapp.middleware.AdminGuardMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',

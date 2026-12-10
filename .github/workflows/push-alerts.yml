@@ -19,4 +19,6 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Check saved lines and send alerts
-        run: curl --fail --silent --show-error --max-time 120 "${{ vars.SITE_URL }}/api/push/run/"
+        env:
+          TOKEN: ${{ secrets.PUSH_RUN_TOKEN }}  # matches PUSH_RUN_TOKEN on Render (optional)
+        run: curl --fail --silent --show-error --max-time 120 -H "X-Push-Run-Token: $TOKEN" "${{ vars.SITE_URL }}/api/push/run/"

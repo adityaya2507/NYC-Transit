@@ -320,7 +320,8 @@ def main():
             fh.write(summary + "\n")
     if args.strict:
         problems = [p for p in report["pages"] if p["status"] != 200 or p["stuck"] or
-                    any("pageerror" in e for e in p["console_errors"]) or p["horizontal_overflow_px"] > 1]
+                    any("pageerror" in e or "Content Security Policy" in e or "Content-Security-Policy" in e for e in p["console_errors"])
+                    or p["horizontal_overflow_px"] > 1]
         serious = [(p["page"], v["id"]) for p in report["pages"] for v in (p.get("axe") or [])
                    if v["impact"] in ("serious", "critical")]
         failed_scenarios = [s["name"] for runs in report["scenarios"].values() for s in runs if not s["ok"]]

@@ -15,6 +15,7 @@ push off; the "Get alerts" button then falls back to alerts while the tab is ope
 import base64
 import hashlib
 import json
+import os
 import logging
 import threading
 import time
@@ -271,6 +272,13 @@ def push_run_api(request):
     from .mta import route_statuses
     from .views import refresh_if_stale
 
+    # With PUSH_RUN_TOKEN set (Render) only the scheduled job, which sends it, can trigger a run.
+    expected = os.environ.get("PUSH_RUN_TOKEN", "")
+    if expected:
+        import hmac
+        given = request.headers.get("X-Push-Run-Token", "")
+        if not hmac.compare_digest(given.encode(), expected.encode()):
+            return JsonResponse({"error": "Not allowed."}, status=403)
     warning = refresh_if_stale(background_push=False)
     sent = notify_changes(route_statuses())
     return JsonResponse({"enabled": is_enabled(), "sent": sent, "warning": warning})
