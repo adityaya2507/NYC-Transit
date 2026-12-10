@@ -691,3 +691,24 @@ class AliasTests(SimpleTestCase):
             data = self.client.get("/api/geocode/", {"q": "JFK Airport"}).json()
         self.assertEqual(data["results"][0]["name"], "John F. Kennedy International Airport")
         self.assertEqual(data["results"][0]["category"], "airport")
+
+
+class JuniorsIsNotAtypoTests(SimpleTestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        geocode.reset_providers()
+        cache.clear()
+
+    def test_apostrophes_dont_split_names(self):
+        self.assertEqual(geocode._key_words("Junior's Restaurant"), ["juniors", "restaurant"])
+
+    def test_a_place_with_every_typed_word_beats_a_spelling_guess(self):
+        def photon(text, *_):
+            if "Junius" in text:
+                return {"features": [{"geometry": {"coordinates": [-73.73, 40.62]}, "properties": {"name": "Julie's Restaurant", "state": "New York"}}]}
+            return {"features": [{"geometry": {"coordinates": [-73.9817, 40.6901]}, "properties": {"name": "Junior's Restaurant", "state": "New York"}}]}
+        with patch.object(geocode.spelling, "correct", return_value="Junius Restaurant"), \
+                patch.object(geocode, "fetch", side_effect=photon), patch.object(geocode, "fetch_geosearch", return_value={"features": []}):
+            data = self.client.get("/api/geocode/", {"q": "Juniors Restaurant"}).json()
+        self.assertEqual(data["results"][0]["name"], "Junior's Restaurant")
+        self.assertNotIn("corrected", data)

@@ -137,7 +137,8 @@ def _match_rank(name, query):
 
 
 def _key_words(text):
-    words = "".join(c if c.isalnum() else " " for c in (text or "").lower()).split()
+    text = (text or "").lower().replace("'", "").replace("\u2019", "")  # "junior's" = "juniors"
+    words = "".join(c if c.isalnum() else " " for c in text).split()
     return [ABBREVIATIONS.get(w, w).lower() for w in words]
 
 
@@ -520,9 +521,12 @@ def geocode_api(request):
             continue
         results = merge(results, found_for[text]) if results else found_for[text]
     typed = found_for.get(query) or []
-    if corrected and not alias and typed and _match_rank(typed[0]["name"], query) <= 1:
-        # What was typed is a real place ("450 Clarkson Avenue" is not a typo for Classon):
-        # its answers come first and nothing was "corrected".
+    best = lambda places, text: min((_match_rank(p["name"], text) for p in places), default=9)  # noqa: E731
+    if corrected and not alias and typed and best(typed, query) <= best(found_for.get(corrected) or [], corrected):
+        # What was typed matches a real place at least as well as the "correction" does
+        # ("450 Clarkson Avenue" is not a typo for Classon, "Juniors" not for "Junius"): its
+        # answers come first, best matches first, and nothing was "corrected".
+        typed = sorted(typed, key=lambda p: _match_rank(p["name"], query))
         results = merge(typed, found_for.get(corrected) or [])
         corrected = None
     if not results and failed == (2 if corrected else 1):
