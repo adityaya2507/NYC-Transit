@@ -714,15 +714,17 @@ function drawTrip() {
       const straight = [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
       legGeo[i] = straight;
       // Until the walking router answers, a dotted guide; then the street route, solid.
-      const casing = L.polyline(straight, { pane: "tripPane", color: surface, weight: 9, opacity: 0, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
-      const line = L.polyline(straight, { pane: "tripPane", color: walkBlue, weight: 5, opacity: 0.9, dashArray: "1 9", lineCap: "round", lineJoin: "round", interactive: false }).addTo(tripLayer);
+      // Walking is drawn as a chain of blue dots (so it never looks like a blue rail line, e.g. the
+      // LIRR Port Jefferson Branch); until the walking router answers, a thin grey dashed guide.
+      const casing = L.polyline(straight, { pane: "tripPane", color: surface, weight: 10, opacity: 0, dashArray: "0.1 11", interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
+      const line = L.polyline(straight, { pane: "tripPane", color: cssVar("--muted") || "#80868B", weight: 3, opacity: 0.8, dashArray: "6 7", lineCap: "round", lineJoin: "round", interactive: false }).addTo(tripLayer);
       if (isStreetWalk(leg)) {
         const drawnFor = shown;
         walkForLeg(leg).then((route) => {
           if ((tripOption || tripPreview) !== drawnFor || route.estimated || !(route.geometry?.length > 1)) return;
           legGeo[i] = route.geometry;
           casing.setLatLngs(route.geometry).setStyle({ opacity: 1 });
-          line.setLatLngs(route.geometry).setStyle({ dashArray: null, opacity: 1 });
+          line.setLatLngs(route.geometry).setStyle({ color: walkBlue, weight: 6, dashArray: "0.1 11", opacity: 1 });
         }).catch(() => { /* keep the dotted guide: it is not a checked route */ });
       }
       if (leg.final || !leg.from.id) {
