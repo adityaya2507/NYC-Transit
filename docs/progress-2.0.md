@@ -29,14 +29,14 @@ Work is split in two, around the usage reset:
 
 | # | Item | Status | Notes |
 |---|---|---|---|
-| A1 | Route preview: Explore / Preview / Navigation map modes, unrelated layers dimmed | not started | Session A |
-| A2 | Route preview sidebar: summary, Start button, vertical timeline, segment highlight/zoom, compact alternatives with trade-offs | not started | Session A |
-| A3 | Mobile bottom sheet (collapsed / half / full), one-handed Start | not started | Session A |
-| A4 | Route styling: MTA colours, distinct bus colour (no red), transfer markers, arrows, bounds fit for sidebar/sheet | not started | Session A |
-| A5 | Before/after screenshots: desktop planner, mobile planner, selected journey, walking nav | not started | Session A |
-| S1 | Search: generic "name + place" split (Shake Shack Madison Square Park, MTA headquarters 2 Broadway), intersections, postal codes | not started | Session A |
-| S2 | Search: transit access on results, map-based destination pick | not started | |
-| S3 | Search: 150+ query regression suite (first / top-5 accuracy, p50 / p95, provider failures mocked) | not started | Session A |
+| A1 | Route preview: Explore / Preview / Navigation map modes, unrelated layers dimmed | done | `body[data-map-mode]`; network lines faded to 10%, other stations hidden, live buses/stops/entrances and other lines' trains off in preview; eye button brings them back. Commit d4cd534, deployed. |
+| A2 | Route preview sidebar: summary, Start button, vertical timeline, segment highlight/zoom, compact alternatives with trade-offs | done | Summary (time, leave/arrive, fare, walking, changes, live/scheduled, advisories, Start + Share), full timeline, map-pin button per step zooms to it, hover highlights; other ways as compact cards with "4 min slower · $2.90 less · 300 m less walking"; least-walking / fewest-changes labels. Browser tests assert summary + Start + timeline. |
+| A3 | Mobile bottom sheet (collapsed / half / full), one-handed Start | done | Sheet opens at ~300 px with the summary; Start sticks to the bottom of the sheet; mode tabs/quick picks hidden in preview. Needs a real-iPhone check (physical). |
+| A4 | Route styling: MTA colours, distinct bus colour (no red), transfer markers, arrows, bounds fit for sidebar/sheet | done | Buses #0B7A75 everywhere (was the A/C/E blue, sometimes GTFS red); arrows + line labels on each ride; white change rings with tooltips; other options grey underneath; fit uses the sheet's resting height. Dark/light tile filters toned down (raster OSM, no paid styles). |
+| A5 | Before/after screenshots: desktop planner, mobile planner, selected journey, walking nav | done | Sent to Aditya 10 Dec (preview server with real planner output). |
+| S1 | Search: generic "name + place" split (Shake Shack Madison Square Park, MTA headquarters 2 Broadway), intersections, postal codes | partial | Name+place split done and unit-tested (no hard-coded cases); intersections and ZIP codes rely on the providers, measured by the suite. |
+| S2 | Search: transit access on results, map-based destination pick | partial | Nearest station + distance on every server result. Map pick already exists (right-click / long-press menu); not changed. |
+| S3 | Search: 150+ query regression suite (first / top-5 accuracy, p50 / p95, provider failures mocked) | partial | `e2e/search_cases.json` (157 queries, 17 groups) + `e2e/search_suite.py`; provider failures covered by mocked unit tests. Production run: see log. |
 | R1 | Routing: least walking, fewest transfers, avoid bus / commuter rail, max walking, persistent preferences, trade-off text | not started | Session B |
 | R2 | Routing tests across 5 boroughs, airports, long/short trips, overnight/weekend | not started | Session B |
 | N1 | Walking nav: maneuver preview, full instruction list, remaining time/ETA, one-handed controls | not started | Session B |
@@ -59,3 +59,4 @@ Work is split in two, around the usage reset:
 ## Log
 
 - 10 Dec 00:05 (Session A): assignment saved, checklist created.
+- 10 Dec 00:30 (Session A): route-preview redesign merged and deployed (d4cd534); search name+place parsing and the 157-query suite pushed (17c3ce5).
