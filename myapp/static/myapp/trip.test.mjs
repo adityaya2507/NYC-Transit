@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, routingPrefs } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, routingPrefs, serviceText } from './trip.js';
 import { setLang } from './i18n.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
@@ -42,4 +42,15 @@ test('routing preferences from Navigation settings become /api/trip/ options', (
   assert.deepEqual(routingPrefs({ avoidBus: true, avoidFerry: true, maxWalk: '800' }), { avoid: ['bus', 'ferry'], maxWalk: 800 });
   assert.deepEqual(routingPrefs({ avoidRail: true, maxWalk: '' }), { avoid: ['rail'], maxWalk: 0 });
   assert.deepEqual(routingPrefs({ maxWalk: 'nonsense' }).maxWalk, 0);
+});
+
+test('express / local wording comes only from the stopping patterns', () => {
+  setLang('en');
+  assert.equal(serviceText({ route: '2', also: ['3'], service: { type: 'express', skips: 12, local: ['1'] } }),
+    'The 2 runs express here: it skips 12 stations (1 stops at every one).');
+  assert.equal(serviceText({ route: 'A', also: [], service: { type: 'express', skips: 3, local: [] } }), 'The A runs express here: it skips 3 stations.');
+  assert.equal(serviceText({ route: '6', also: [], service: { type: 'local' } }), 'Local: stops at every station on the way.');
+  assert.equal(serviceText({ route: '1', also: ['2'], service: { type: 'local' } }), ''); // the 2 wouldn't stop everywhere
+  assert.equal(serviceText({ route: 'Q43', mode: 'bus', service: { type: 'express', skips: 2 } }), '');
+  assert.equal(serviceText({ route: 'G', also: [] }), '');
 });

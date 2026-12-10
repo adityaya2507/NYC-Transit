@@ -394,6 +394,19 @@ function stopsTimeline(leg, nextRide, statuses) {
 const boardTitle = (leg, statuses) => (leg.mode === "ferry" ? el("h3", "trip-step-title", t("ferry.board"))
   : withLines(leg.mode === "bus" ? "bus.board" : "trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title"));
 
+/** "The 2 runs express here: it skips 12 stations (1 stops at every one)" / "Local: ...", from the
+ * published stopping patterns (transit.service_type). Nothing when the data doesn't say, or when the
+ * step offers several lines (the other ones may not run the same way). */
+export function serviceText(leg) {
+  const s = leg?.service;
+  if (!s || (leg.mode && leg.mode !== "subway")) return "";
+  if (s.type === "express") {
+    const local = (s.local || []).filter((r) => r !== leg.route).join(", ");
+    return local ? t("svc.expressLocal", { line: leg.route, n: s.skips, local }) : t("svc.express", { line: leg.route, n: s.skips });
+  }
+  return s.type === "local" && !(leg.also || []).length ? t("svc.local") : "";
+}
+
 /** The full step-by-step view for one option. `departures` = {legIndex: [minutes]}. */
 export function optionSteps(option, { statuses, alerts, departures = {}, fare, when = { mode: "now" } }) {
   const steps = el("ol", "trip-steps");
@@ -437,6 +450,8 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       mark.append(bullet(leg.route));
       body.append(boardTitle(leg, statuses));
       body.append(el("p", "meta", t("trip.toward", { place: leg.toward.join(` ${t("trip.or")} `) })));
+      const service = serviceText(leg);
+      if (service) body.append(el("p", `trip-how trip-service ${leg.service.type}`, service));
       if (leg.mode === "bus") {
         const stop = el("p", "trip-how bus-stop-line");
         stop.append(icon("map-pin"), document.createTextNode(leg.heading

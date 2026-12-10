@@ -569,6 +569,7 @@ def _ride_leg(route, direction, visited):
         "kind": "ride",
         "route": route,
         "also": also,
+        "service": service_type(route, direction, [sid for sid, _ in visited]),
         "direction": direction,
         "toward": signs,
         "from": {"id": board, "name": station_name(board)},
@@ -577,6 +578,40 @@ def _ride_leg(route, direction, visited):
         "minutes": minutes,
         "shape": shape,
     }
+
+
+def service_type(route, direction, stops):
+    """Express or local, from the published stopping patterns (never guessed from the line's name).
+
+    `stops`: the stations this ride actually stops at, in order. It's "express" when another subway
+    pattern serves both ends in the same direction and stops at every one of our stations plus some
+    we skip; "local" when some other pattern serving both ends skips stations we stop at. Otherwise
+    (nothing else runs between the two, or the patterns don't nest) None: nothing is claimed.
+    """
+    if is_lirr(route) or len(stops) < 2:
+        return None
+    board, exit_ = stops[0], stops[-1]
+    ours = set(stops)
+    skipped, local_lines, faster = set(), set(), False
+    for other, patterns in lines().items():
+        if is_lirr(other):
+            continue
+        for p in patterns:
+            if board not in p["stops"] or exit_ not in p["stops"] or _ordered(p, board, exit_) != direction:
+                continue
+            i, j = sorted((p["stops"].index(board), p["stops"].index(exit_)))
+            theirs = set(p["stops"][i:j + 1])
+            if ours < theirs:
+                skipped |= theirs - ours
+                if other != route:
+                    local_lines.add(other)
+            elif theirs < ours:
+                faster = True
+    if skipped:
+        return {"type": "express", "skips": len(skipped), "local": sorted(local_lines, key=_line_sort_key)}
+    if faster:
+        return {"type": "local"}
+    return None
 
 
 def _legs(path, start_label, end_label=None):
