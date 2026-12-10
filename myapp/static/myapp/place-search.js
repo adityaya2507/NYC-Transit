@@ -75,6 +75,7 @@ export function simplifyPhoton(payload) {
     const [lon, lat] = f.geometry?.coordinates || [];
     if (!(lat >= NYC.south && lat <= NYC.north && lon >= NYC.west && lon <= NYC.east)) continue;
     const p = f.properties || {};
+    if (p.state && p.state !== "New York") continue; // the box around NYC takes in parts of New Jersey
     const street = [p.housenumber, p.street].filter(Boolean).join(" ");
     const name = p.name || street;
     if (!name) continue;

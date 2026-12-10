@@ -165,7 +165,7 @@ def simplify_geosearch(payload, query=""):
         layer = props.get("layer") or "address"
         place = {"name": name, "label": ", ".join(p for p in (area, borough) if p),
                  "address": ", ".join(p for p in (street if street.lower() != name.lower() else "", area, borough, props.get("postalcode")) if p),
-                 "area": area or borough, "category": "address" if layer in ("address", "street") else "place",
+                 "area": area or borough, "category": "address" if layer in ("address", "pad", "street") else "place",
                  "lat": round(lat, 6), "lon": round(lon, 6), "kind": layer}
         if spot not in best or rank < best[spot][0]:
             best[spot] = (rank, best.get(spot, (None, order))[1], place)
@@ -361,6 +361,8 @@ def simplify(payload):
         if not (west <= lon <= east and south <= lat <= north):
             continue
         props = feature.get("properties", {})
+        if props.get("state") and props["state"] != "New York":
+            continue  # the box around the city takes in parts of New Jersey (Newark's "Penn Station")
         name = props.get("name") or " ".join(p for p in (props.get("housenumber"), props.get("street")) if p)
         if not name:
             continue
@@ -470,6 +472,16 @@ def _over_limit(request):
     return count > RATE_LIMIT
 
 
+# What New Yorkers type -> the place's full name (searched first, shown as "results for ...").
+ALIASES = {
+    "jfk": "John F. Kennedy International Airport", "jfk airport": "John F. Kennedy International Airport",
+    "lga": "LaGuardia Airport", "laguardia": "LaGuardia Airport",
+    "msg": "Madison Square Garden", "the met": "Metropolitan Museum of Art", "moma": "Museum of Modern Art",
+    "amnh": "American Museum of Natural History", "wtc": "World Trade Center", "unsq": "Union Square",
+    "penn station": "Pennsylvania Station", "port authority": "Port Authority Bus Terminal",
+}
+
+
 def _near(request):
     """Optional ?near=lat,lon (the rider's area) inside NYC, for ranking a chain's branches."""
     try:
@@ -494,17 +506,25 @@ def geocode_api(request):
         return JsonResponse({"error": "Too many searches, try again in a minute.", "results": []}, status=429)
     full = request.GET.get("full") == "1"
     near = _near(request)
-    corrected = spelling.correct(query)
+    alias = ALIASES.get(" ".join(_key_words(query)))
+    corrected = alias or spelling.correct(query)
     results, failed, report = [], 0, {}
     # A misspelt word ("Fort Tyron") finds nothing at the address services: search the corrected
     # text too, and put its answers first.
+    found_for = {}
     for text in ([corrected] if corrected else []) + [query]:
         try:
-            found = search(text, full=full, near=near, report=report)
+            found_for[text] = search(text, full=full, near=near, report=report)
         except (OSError, ValueError, KeyError):
             failed += 1
             continue
-        results = merge(results, found) if results else found
+        results = merge(results, found_for[text]) if results else found_for[text]
+    typed = found_for.get(query) or []
+    if corrected and not alias and typed and _match_rank(typed[0]["name"], query) <= 1:
+        # What was typed is a real place ("450 Clarkson Avenue" is not a typo for Classon):
+        # its answers come first and nothing was "corrected".
+        results = merge(typed, found_for.get(corrected) or [])
+        corrected = None
     if not results and failed == (2 if corrected else 1):
         # Every provider failed: say whether they timed out or are down, never "no places".
         kind = "timeout" if "timeout" in report.values() else "outage"

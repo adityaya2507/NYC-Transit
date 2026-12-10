@@ -641,3 +641,53 @@ class AdminSecurityTests(TestCase):
         with patch.dict(os.environ, {"PUSH_RUN_TOKEN": "s3cret"}):
             self.assertEqual(self.client.get("/api/push/run/").status_code, 403)
             self.assertEqual(self.client.get("/api/push/run/", HTTP_X_PUSH_RUN_TOKEN="wrong").status_code, 403)
+
+
+class NewJerseyIsNotNycTests(SimpleTestCase):
+    def test_newark_penn_station_is_dropped(self):
+        payload = {"features": [
+            {"geometry": {"coordinates": [-74.1645, 40.7346]}, "properties": {"name": "Penn Station", "state": "New Jersey", "city": "Newark"}},
+            {"geometry": {"coordinates": [-73.9935, 40.7506]}, "properties": {"name": "Penn Station", "state": "New York", "city": "New York"}},
+        ]}
+        self.assertEqual([p["lon"] for p in geocode.simplify(payload)], [-73.9935])
+
+
+class RealNamesAreNotTyposTests(SimpleTestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        geocode.reset_providers()
+        cache.clear()
+
+    def test_an_exact_address_beats_the_spelling_correction(self):
+        def feature(name, lat, lon):
+            return {"geometry": {"coordinates": [lon, lat]}, "properties": {"name": name, "borough": "Brooklyn", "layer": "address"}}
+
+        def geosearch(text, *_):
+            if "classon" in text.lower():
+                return {"features": [feature("450 CLASSON AVENUE", 40.687, -73.960)]}
+            return {"features": [feature("450 CLARKSON AVENUE", 40.6557, -73.9445)]}
+
+        with patch.object(geocode.spelling, "correct", return_value="450 Classon Avenue"), \
+                patch.object(geocode, "fetch_geosearch", side_effect=geosearch), \
+                patch.object(geocode, "fetch", return_value={"features": []}):
+            data = self.client.get("/api/geocode/", {"q": "450 Clarkson Avenue"}).json()
+        self.assertEqual(data["results"][0]["name"], "450 Clarkson Avenue")
+        self.assertNotIn("corrected", data)
+
+
+class AliasTests(SimpleTestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        geocode.reset_providers()
+        cache.clear()
+
+    def test_jfk_finds_the_airport_not_a_parking_lot(self):
+        def photon(text, *_):
+            if "Kennedy" in text:
+                return {"features": [{"geometry": {"coordinates": [-73.7781, 40.6413]}, "properties": {
+                    "name": "John F. Kennedy International Airport", "osm_key": "aeroway", "osm_value": "aerodrome", "state": "New York"}}]}
+            return {"features": [{"geometry": {"coordinates": [-73.80, 40.67]}, "properties": {"name": "JFK Airport Employee Parking", "state": "New York"}}]}
+        with patch.object(geocode, "fetch", side_effect=photon), patch.object(geocode, "fetch_geosearch", return_value={"features": []}):
+            data = self.client.get("/api/geocode/", {"q": "JFK Airport"}).json()
+        self.assertEqual(data["results"][0]["name"], "John F. Kennedy International Airport")
+        self.assertEqual(data["results"][0]["category"], "airport")

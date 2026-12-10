@@ -80,3 +80,13 @@ test("the server search says whether it was offline, slow, down or simply no mat
     assert.equal((await searchServer("/api/geocode/?q=x")).problem, "offline");
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("places in New Jersey are left out even inside the box around NYC", async () => {
+  const { simplifyPhoton } = await import("./place-search.js");
+  const out = simplifyPhoton({ features: [
+    { geometry: { coordinates: [-74.1645, 40.7346] }, properties: { name: "Penn Station", state: "New Jersey" } },
+    { geometry: { coordinates: [-73.9935, 40.7506] }, properties: { name: "Penn Station", state: "New York" } },
+  ] });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].lon, -73.9935);
+});
