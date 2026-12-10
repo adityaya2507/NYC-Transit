@@ -13,7 +13,7 @@ import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
   announcement, arrived, bearing, blendHeading, cameraZoom, cumulative, distanceM, filterFix, guidance, navStages,
-  offRouteCheck, pointAlong, project, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
+  offRouteCheck, pointAlong, project, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
 import "./i18n-nav.js";
@@ -67,6 +67,7 @@ export function startNavigation(opts) {
   let shift = Number.isFinite(opts.shift) ? opts.shift : 0; // s late vs the plan, after "I'm on the train"
   let route = null; // current walking route
   let routeFor = -1;
+  let stepsOpen = false; // "All steps" opened by the rider
   let routeLayer = null;
   let fix = null; // {lat, lon, accuracy, heading, at}
   let lastFix = null;
@@ -671,8 +672,10 @@ export function startNavigation(opts) {
     }
     const end = button(t("nav.end"), () => { stop(); opts.onEnd?.(); }, "danger");
     const steps = el("details", "nav-steps");
+    steps.open = stepsOpen; // the sheet is redrawn every few seconds: keep the list open if it was
+    steps.addEventListener("toggle", () => { stepsOpen = steps.open; });
     const summaryLine = el("summary", null, t("nav.allSteps"));
-    steps.append(summaryLine, stepsList());
+    steps.append(summaryLine, stepsList(g));
     sheet.replaceChildren(summary, actions, steps, end);
     if (option.walk_only || stages.some((x) => x.kind === "walk")) {
       const credit = el("p", "meta nav-credit");
@@ -688,11 +691,31 @@ export function startNavigation(opts) {
     return Math.min(g0.total, at[Math.min(manualStep, at.length - 1)] || 0);
   }
 
-  function stepsList() {
+  /** Every turn of the walk you're on: passed ones struck through, the next one in bold. */
+  function turnsList(g) {
+    const rows = turnList(route, g ? g.total - g.remaining : manualAlong());
+    const list = el("ol", "nav-turn-list");
+    list.setAttribute("aria-label", t("nav.turns"));
+    rows.filter((r) => r.index > 0).forEach((r) => {
+      const li = el("li", r.state);
+      if (r.state === "next") li.setAttribute("aria-current", "step");
+      const arrow = el("span", "nav-turn-arrow");
+      arrow.append(icon(arrowFor(r.step)));
+      li.append(arrow, el("span", "nav-turn-text", stepText(r.step, placeName(stage().leg.to))),
+        el("span", "nav-turn-dist", r.state === "done" ? "" : distanceText(r.state === "next" ? r.aheadM : r.walkM)));
+      list.append(li);
+    });
+    return list;
+  }
+
+  function stepsList(g = null) {
     const list = el("ol", "nav-step-list");
     stages.forEach((x, i) => {
       const li = el("li", i === index ? "current" : i < index ? "done" : "");
-      if (x.kind === "walk") li.textContent = t("trip.walkTo", { place: x.leg.to?.name || "" });
+      if (x.kind === "walk") {
+        li.textContent = t("trip.walkTo", { place: x.leg.to?.name || "" });
+        if (i === index && route?.steps?.length > 1 && routeFor === index) li.append(turnsList(g));
+      }
       else if (x.kind === "board") { li.append(document.createTextNode(`${t("nav.board")} `), bullet(x.leg.route), document.createTextNode(` ${x.leg.from?.name || ""}`)); }
       else if (x.kind === "ride") li.textContent = t("journey.getOff", { place: x.leg.to?.name || "" });
       else if (x.kind === "change") li.textContent = stageSpeechFor(x);

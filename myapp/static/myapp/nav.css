@@ -230,3 +230,12 @@ body.navigating .nearby-pin, body.navigating .entrance-pin { opacity: .35; }
   .nav-ctl { width: 46px; height: 46px; }
   .nav-sheet .nav-actions .btn, .nav-sheet > .btn { min-height: 48px; }
 }
+
+/* The full turn list of the walk you're on (inside "All steps"). */
+.nav-turn-list { list-style: none; margin: 6px 0 2px; padding: 0; display: grid; gap: 2px; font-weight: var(--fw-regular, 400); }
+.nav-turn-list li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; min-height: 36px; padding: 2px 0; border-bottom: 1px solid var(--hairline, rgba(0,0,0,.08)); }
+.nav-turn-list li.done { color: var(--muted, #6b7280); }
+.nav-turn-list li.done .nav-turn-text { text-decoration: line-through; }
+.nav-turn-list li.next { font-weight: 600; }
+.nav-turn-arrow .icon { width: 18px; height: 18px; }
+.nav-turn-dist { font-variant-numeric: tabular-nums; color: var(--muted, #6b7280); font-size: var(--fs-footnote, 13px); }

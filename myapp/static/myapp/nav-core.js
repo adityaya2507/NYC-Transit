@@ -94,6 +94,24 @@ export function guidance(route, along) {
 }
 
 /**
+ * Every manoeuvre of a walking route, for the full instruction list: how far you walk to reach it
+ * (from the previous one), how far it still is from `along`, and whether it's passed, next or ahead.
+ */
+export function turnList(route, along = 0) {
+  const steps = route?.steps || [];
+  if (!steps.length || !route.geometry?.length) return [];
+  const g = guidance(route, along);
+  const at = route._at;
+  return steps.map((step, i) => ({
+    index: i,
+    step,
+    walkM: i === 0 ? 0 : Math.max(0, at[i] - at[i - 1]),
+    aheadM: Math.max(0, at[i] - along),
+    state: i < g.next ? "done" : i === g.next ? "next" : "ahead",
+  }));
+}
+
+/**
  * Off-route detector with patience: call with each fix; it says when to reroute.
  * state = {count, lastReroute}; returns {off, reroute}
  */

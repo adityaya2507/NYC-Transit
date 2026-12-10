@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  announcement, arrived, bearing, compassPoint, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute,
+  announcement, arrived, bearing, compassPoint, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute, turnList,
 } from './nav-core.js';
 
 // An L-shaped walk: 200 m north up 7th Ave, then ~170 m east along W 44th St.
@@ -151,4 +151,17 @@ test('smoothing starts over when a fix is far beyond what the old estimate allow
   const before = { lat: 40.7560, lon: -73.9870, accuracy: 8, at: 0 };
   const after = smooth(before, { lat: 40.6840, lon: -73.9780, accuracy: 10, at: 20000 }); // 8 km later, off the train
   assert.equal(after.lat, 40.6840);
+});
+
+test('the full instruction list: distances between turns, passed / next / ahead', () => {
+  const rows = turnList(route, 50);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((r) => r.state), ['done', 'next', 'ahead']);
+  assert.equal(rows[0].walkM, 0);
+  assert.ok(Math.abs(rows[1].walkM - 200) < 3);
+  assert.ok(Math.abs(rows[2].walkM - 170) < 5);
+  assert.ok(Math.abs(rows[1].aheadM - 150) < 3);
+  assert.deepEqual(turnList(route, 300).map((r) => r.state), ['done', 'done', 'next']);
+  assert.deepEqual(turnList({ steps: [] }), []);
+  assert.deepEqual(turnList(null), []);
 });

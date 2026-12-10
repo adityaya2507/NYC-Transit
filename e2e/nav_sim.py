@@ -90,6 +90,12 @@ with sync_playwright() as p:
     ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     mock(pg); pg.clock.install(); start_walk(pg)
     check("walk starts on a checked street route", state(pg)["verified"])
+    pg.locator(".nav-steps summary").first.click()
+    turns = pg.locator(".nav-turn-list li").all_inner_texts()
+    check("full turn list shows every manoeuvre, the next one marked", len(turns) == 2 and pg.locator(".nav-turn-list li.next").count() == 1
+          and "7th Avenue" in turns[0], " | ".join(turns))
+    pg.clock.run_for(6000)
+    check("the step list stays open while the sheet updates", pg.locator(".nav-steps[open]").count() == 1)
     pg.route("**/api/walk/**", lambda r: r.abort())
     for lon in (-73.9866, -73.9862, -73.9858):
         step_to(pg, ctx, S[0], lon, 12000)
