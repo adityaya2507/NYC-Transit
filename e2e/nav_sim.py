@@ -136,6 +136,18 @@ with sync_playwright() as p:
     check("straight-line guide labelled as not a checked route", "not a checked walking route" in banner(pg), banner(pg)[:160])
     ctx.close()
 
+    # 4b. Connection gone: the plan kept from earlier is shown, marked with its time (never as live).
+    ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    mock(pg)
+    pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector(".route-summary", timeout=15000)
+    pg.unroute("**/api/trip/**"); pg.route("**/api/trip/**", lambda r: r.abort())
+    pg.reload(); pg.wait_for_selector("body[data-ready]", timeout=15000)
+    pg.wait_for_selector(".route-summary", timeout=15000)
+    note = pg.locator(".saved-plan").inner_text() if pg.locator(".saved-plan").count() else ""
+    check("offline: the last plan for this trip is shown, marked with its time", "No connection" in note, note[:120])
+    check("no page errors (saved plan)", not errs, "; ".join(errs[:2]))
+    ctx.close()
+
     # 5. Subway trip: walk -> board -> underground (no GPS) -> off -> walk -> arrive; missed train.
     def subway_trip(bus=False):
         ctx = new_ctx(at=(40.7575, -73.9875)); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))

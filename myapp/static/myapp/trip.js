@@ -36,6 +36,31 @@ export function planTrip({ from, to, lat, lon, prefer, stepFree, modes }) {
 }
 
 /** Plan between two places: {id, name} station, or {lat, lon, name} point (an address, or "my location"). */
+// ---------- the last plans, kept on the device for when the connection drops ----------
+const PLANS_KEY = "nyc-transit-saved-plans";
+export const SAVED_PLAN_MAX_AGE_MS = 12 * 3600 * 1000; // older plans' times are no use
+const SAVED_PLANS = 5;
+const planKey = (from, to) => JSON.stringify([from?.id || [from?.lat, from?.lon], to?.id || [to?.lat, to?.lon]]);
+
+/** Keep a successful plan (the newest few, on this device only). */
+export function savePlan(from, to, result, now = Date.now(), store = globalThis.localStorage) {
+  try {
+    const key = planKey(from, to);
+    const plans = JSON.parse(store.getItem(PLANS_KEY) || "[]").filter((p) => p.key !== key && now - p.at < SAVED_PLAN_MAX_AGE_MS);
+    plans.unshift({ key, at: now, result });
+    store.setItem(PLANS_KEY, JSON.stringify(plans.slice(0, SAVED_PLANS)));
+  } catch (_) { /* storage full or blocked: nothing to keep */ }
+}
+
+/** The plan kept for this trip, marked with when it was made (`saved_at`), or null. */
+export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage) {
+  try {
+    const hit = JSON.parse(store.getItem(PLANS_KEY) || "[]").find((p) => p.key === planKey(from, to));
+    if (!hit || now - hit.at >= SAVED_PLAN_MAX_AGE_MS || !hit.result?.options?.length) return null;
+    return { ...hit.result, saved_at: hit.at };
+  } catch (_) { return null; }
+}
+
 /** The routing choices kept in Navigation settings -> what /api/trip/ takes ({ avoid: [...], maxWalk }). */
 export function routingPrefs(settings = {}) {
   const avoid = [["avoidBus", "bus"], ["avoidRail", "rail"], ["avoidFerry", "ferry"]].filter(([k]) => settings[k]).map(([, v]) => v);

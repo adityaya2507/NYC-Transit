@@ -81,6 +81,7 @@ export function addRecentTrip(from, to, now = Date.now()) {
 export function clearHistory() {
   write(RECENT_KEY, []);
   write(LINES_KEY, {});
+  try { localStorage.removeItem("nyc-transit-saved-plans"); } catch (_) {} // plans kept for offline use (trip.js)
 }
 
 // ---------- lines you use ----------

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, routingPrefs, serviceText } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS } from './trip.js';
 import { setLang } from './i18n.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
@@ -53,4 +53,24 @@ test('express / local wording comes only from the stopping patterns', () => {
   assert.equal(serviceText({ route: '1', also: ['2'], service: { type: 'local' } }), ''); // the 2 wouldn't stop everywhere
   assert.equal(serviceText({ route: 'Q43', mode: 'bus', service: { type: 'express', skips: 2 } }), '');
   assert.equal(serviceText({ route: 'G', also: [] }), '');
+});
+
+test('the last plans are kept on the device and marked when shown again', () => {
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const a = { id: '317' }, b = { lat: 40.7, lon: -73.9, name: 'Somewhere' };
+  assert.equal(savedPlan(a, b, 0, store), null);
+  savePlan(a, b, { options: [{ minutes: 20 }] }, 1000, store);
+  const kept = savedPlan(a, b, 2000, store);
+  assert.equal(kept.saved_at, 1000);
+  assert.equal(kept.options[0].minutes, 20);
+  assert.equal(savedPlan(b, a, 2000, store), null); // the other way round is another trip
+  assert.equal(savedPlan(a, b, 1000 + SAVED_PLAN_MAX_AGE_MS, store), null); // too old
+  for (let i = 0; i < 8; i += 1) savePlan({ id: String(i) }, b, { options: [{}] }, 3000 + i, store);
+  assert.equal(JSON.parse(mem.get('nyc-transit-saved-plans')).length, 5);
+  savePlan(a, b, { options: [] }, 5000, store);
+  assert.equal(savedPlan(a, b, 5001, store), null); // an empty answer is never offered
+  const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+  assert.equal(savedPlan(a, b, 0, broken), null);
+  savePlan(a, b, { options: [{}] }, 0, broken); // doesn't throw
 });

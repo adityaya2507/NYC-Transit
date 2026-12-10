@@ -15,7 +15,7 @@ import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
-  notOnlyTrains, routeSummary, tradeoffText, bestAtLabels, routingPrefs,
+  notOnlyTrains, routeSummary, tradeoffText, bestAtLabels, routingPrefs, savePlan, savedPlan,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers } from "./map-layers.js";
@@ -1063,6 +1063,14 @@ async function maybePlan() {
   try {
     result = await planBetween(tripFrom, tripTo, request);
   } catch (err) {
+    // No connection (or the server is down): the plan kept from earlier for this trip, clearly marked.
+    const kept = seq === planSeq ? savedPlan(tripFrom, tripTo) : null;
+    if (kept) {
+      tripResult = kept;
+      renderQuickPicks();
+      renderTripOptions();
+      return;
+    }
     if (seq === planSeq) {
       const retry = el("button", "btn small", t("home.retry"));
       retry.type = "button";
@@ -1077,7 +1085,7 @@ async function maybePlan() {
   // Only the newest request counts: an older answer arriving late must not replace it.
   if (seq !== planSeq || asked.from !== tripFrom || asked.to !== tripTo) return;
   tripResult = result;
-  if (result.options?.length) addRecentTrip(tripFrom, tripTo);
+  if (result.options?.length) { addRecentTrip(tripFrom, tripTo); savePlan(tripFrom, tripTo, result); }
   renderQuickPicks();
   renderTripOptions();
   walking.then((walk) => {
@@ -1180,6 +1188,7 @@ function renderTripOptions() {
   const when = tripWhen();
   const deps = (o) => (o === chosen ? { ...o.departures, ...tripDepartures } : o.departures);
   const warnings = (tripResult.not_step_free || []).map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
+  if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
   if (tripResult.elevator_outages_considered === false) warnings.push(el("p", "trip-advisory", t("a11y.outagesUnknown")));
   if ("elevator_outages_considered" in tripResult) warnings.push(el("p", "meta a11y-limits", t("a11y.stepFreeLimits")));
