@@ -24,6 +24,7 @@ let uid = 0;
 const PHOTON_URL = "https://photon.komoot.io/api/";
 const PHOTON_TIMEOUT_MS = 2500;
 const SAME_PLACE_M = 80;
+const NEAR_PLACE_M = 1500; // "a business at a place" must be this close to the place
 
 /**
  * The server search, keeping why it failed: {results, status, problem}. problem is "offline"
@@ -45,6 +46,33 @@ export async function searchServer(url, timeout = SEARCH_TIMEOUT_MS) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return { results: [], status: "offline", problem: "offline" };
     return { results: [], status: "timeout", problem: err?.name === "AbortError" ? "slow" : "offline" };
   } finally { clearTimeout(timer); }
+}
+
+/**
+ * Everything the search box does for one query: the server search and Photon from the browser in
+ * parallel; for "business + place" text the business is also looked for near the place the server
+ * found; then the two merged, best first. Returns {places, data} (data = the server's answer).
+ * The search regression suite (e2e/search_suite.py) calls this too, so it measures the real thing.
+ */
+export async function searchPlaces(query, { area = null, full = false } = {}) {
+  const url = `/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}${area ? `&near=${area.lat},${area.lon}` : ""}`;
+  const [server, found] = await Promise.all([searchServer(url), full ? Promise.resolve(null) : photonSearch(query, area).then((r) => r, () => null)]);
+  let data = server;
+  let places = found;
+  if (data.split) {
+    // "Shake Shack Madison Square Park": the server found the place; look for the business near it.
+    const spot = { lat: data.split.lat, lon: data.split.lon };
+    const near = (await photonSearch(data.split.name, spot).catch(() => []))
+      .filter((p) => metres(spot, p) <= NEAR_PLACE_M && squash(p.name).includes(squash(data.split.name).slice(0, 6)))
+      .sort((a, b) => metres(spot, a) - metres(spot, b))
+      .map((p) => ({ ...p, near: data.split.place }));
+    data = { ...data, results: [...near, ...(data.results || [])] };
+    places = [];
+  }
+  const serverKnows = !!data.corrected || (data.results || []).some((p) => p.near || p.matched);
+  const merged = mergePlaces(data.results, places || [], query, serverKnows);
+  if (area && !serverKnows) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
+  return { places: merged, data };
 }
 
 /** 0 the name starts with what was typed, 1 has every word, 2 otherwise. */
@@ -365,17 +393,11 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
 
   function geocode(query, full = false) {
     const area = nearPoint();
-    const url = `/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}${area ? `&near=${area.lat},${area.lon}` : ""}`;
-    const server = searchServer(url).then((d) => { if (!full) lastCorrected = d.corrected || ""; return d; });
-    // Businesses and other OpenStreetMap places come from Photon, asked by the browser itself.
-    const osm = full ? Promise.resolve(null) : photonSearch(query, area).then((r) => r, () => null);
-    const promise = Promise.all([server, osm]).then(([d, places]) => {
-      const serverKnows = !!d.corrected || (d.results || []).some((p) => p.near || p.matched);
-      const merged = mergePlaces(d.results, places || [], query, serverKnows);
-      if (area && !serverKnows) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
+    const promise = searchPlaces(query, { area, full }).then(({ places, data }) => {
+      if (!full) lastCorrected = data.corrected || "";
       // Only call it a problem when it changes what the rider sees.
-      lastProblem = merged.length ? "" : d.problem || (d.status === "no_match_partial" ? "partial" : "");
-      return merged;
+      lastProblem = places.length ? "" : data.problem || (data.status === "no_match_partial" ? "partial" : "");
+      return places;
     });
     if (!full) pending = { query, promise };
     return promise;

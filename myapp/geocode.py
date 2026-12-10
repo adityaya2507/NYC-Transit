@@ -552,8 +552,41 @@ def search_name_near_place(query, near=None, report=None):
         close.sort(key=lambda p: _distance_km(p, spot))
         for p in close:
             p["near"] = place["name"]
-        return close + [dict(place, matched="place")] if close else [dict(place, matched="place")]
+        split = {"name": name, "place": place["name"], "lat": place["lat"], "lon": place["lon"]}
+        return close + [dict(place, matched="place", split=split)]
     return []
+
+
+def fetch_postal(code):
+    """A ZIP code's centre (Nominatim's structured search; one request a second, server-wide)."""
+    params = {"postalcode": code, "countrycodes": "us", "format": "jsonv2", "addressdetails": 1, "limit": 1}
+    with _nominatim_lock:
+        wait = NOMINATIM_GAP_SECONDS - (time.time() - _nominatim_last[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            return _get(f"{NOMINATIM_URL}?{urllib.parse.urlencode(params)}")
+        finally:
+            _nominatim_last[0] = time.time()
+
+
+def search_postal(code):
+    key = ("postal", code, None)
+    hit = _answers.get(key)
+    if hit and time.time() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    west, south, east, north = NYC_BBOX
+    places = []
+    for row in fetch_postal(code) or []:
+        lat, lon = float(row["lat"]), float(row["lon"])
+        if not (south <= lat <= north and west <= lon <= east):
+            continue
+        address = row.get("address", {})
+        area = address.get("suburb") or address.get("neighbourhood") or address.get("city_district") or address.get("city") or ""
+        places.append({"name": f"ZIP {code}", "label": area, "address": ", ".join(p for p in (area, address.get("borough") or address.get("county"), code) if p),
+                       "area": area, "category": "area", "lat": round(lat, 6), "lon": round(lon, 6), "kind": "postcode"})
+    _answers[key] = (time.time(), places)
+    return places
 
 
 def add_transit_access(results):
@@ -602,6 +635,15 @@ def geocode_api(request):
     results, failed, report = [], 0, {}
     # A misspelt word ("Fort Tyron") finds nothing at the address services: search the corrected
     # text too, and put its answers first.
+    if not full and POSTAL.match(query):
+        # "11372" is a ZIP code, not house number 11372 on some street.
+        try:
+            zip_places = search_postal(query)
+        except (OSError, ValueError, KeyError):
+            zip_places = []
+        if zip_places:
+            payload = {"results": add_transit_access(zip_places), "source": "© OpenStreetMap contributors", "status": "ok"}
+            return JsonResponse(payload)
     found_for = {}
     for text in ([corrected] if corrected else []) + [query]:
         try:
@@ -643,6 +685,9 @@ def geocode_api(request):
         payload["degraded"] = degraded
     if corrected and results:
         payload["corrected"] = corrected
+    split = next((p.pop("split") for p in payload["results"] if p.get("split")), None)
+    if split:
+        payload["split"] = split  # the browser also looks for the business near the place
     response = JsonResponse(payload)
     # Personalised by `near`, and an empty or degraded answer should be retried soon.
     response["Cache-Control"] = "public, max-age=3600" if results and not degraded and not near else "private, max-age=60"

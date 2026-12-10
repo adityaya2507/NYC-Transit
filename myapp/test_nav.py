@@ -764,3 +764,19 @@ class NameAndPlaceTests(SimpleTestCase):
             data = self.client.get("/api/geocode/", {"q": "MTA headquarters 2 Broadway"}).json()
         self.assertEqual(data["results"][0]["name"], "2 Broadway")
         self.assertIn("station", data["results"][0])  # nearest subway station and distance
+
+
+class PostalCodeTests(SimpleTestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        geocode.reset_providers()
+        cache.clear()
+
+    def test_a_zip_code_is_an_area_not_a_house_number(self):
+        rows = [{"lat": "40.7516", "lon": "-73.8836", "address": {"suburb": "Jackson Heights", "borough": "Queens", "postcode": "11372"}}]
+        with patch.object(geocode, "fetch_postal", return_value=rows) as postal, patch.object(geocode, "fetch_geosearch") as nyc:
+            data = self.client.get("/api/geocode/", {"q": "11372"}).json()
+        postal.assert_called_once_with("11372")
+        nyc.assert_not_called()
+        self.assertEqual(data["results"][0]["name"], "ZIP 11372")
+        self.assertEqual(data["results"][0]["label"], "Jackson Heights")

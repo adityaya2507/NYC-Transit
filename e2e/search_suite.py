@@ -24,11 +24,10 @@ RUN = """async ({cases, radius}) => {
     const point = ps.parseCoordinates(q);
     if (point) places = [{ ...point, label: '' }];
     else {
-      const [server, osm] = await Promise.all([ps.searchServer('/api/geocode/?q=' + encodeURIComponent(q) + '&_=' + Date.now(), 15000), ps.photonSearch(q)]);
-      status = server.problem || server.status || 'ok';
-      degraded = (server.degraded || []).join('+');
-      const serverKnows = !!server.corrected || (server.results || []).some((p) => p.near || p.matched);
-      places = ps.mergePlaces(server.results || [], osm || [], q, serverKnows);
+      const { places: found, data } = await ps.searchPlaces(q + ' ');
+      status = data.problem || data.status || 'ok';
+      degraded = (data.degraded || []).join('+');
+      places = found;
     }
     const ms = Math.round(performance.now() - t0);
     const right = (p) => norm(`${p.name} ${p.label || ''} ${p.address || ''}`).includes(norm(key)) && (lat === null || km(p, lat, lon) <= radius);

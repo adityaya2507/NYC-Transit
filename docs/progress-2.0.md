@@ -36,7 +36,7 @@ Work is split in two, around the usage reset:
 | A5 | Before/after screenshots: desktop planner, mobile planner, selected journey, walking nav | done | Sent to Aditya 10 Dec (preview server with real planner output). |
 | S1 | Search: generic "name + place" split (Shake Shack Madison Square Park, MTA headquarters 2 Broadway), intersections, postal codes | partial | Name+place split done and unit-tested (no hard-coded cases); intersections and ZIP codes rely on the providers, measured by the suite. |
 | S2 | Search: transit access on results, map-based destination pick | partial | Nearest station + distance on every server result. Map pick already exists (right-click / long-press menu); not changed. |
-| S3 | Search: 150+ query regression suite (first / top-5 accuracy, p50 / p95, provider failures mocked) | partial | `e2e/search_cases.json` (157 queries, 17 groups) + `e2e/search_suite.py`; provider failures covered by mocked unit tests. Production run: see log. |
+| S3 | Search: 150+ query regression suite (first / top-5 accuracy, p50 / p95, provider failures mocked) | done | `e2e/search_cases.json` (157 queries, 17 groups) + `e2e/search_suite.py` (calls the box's own `searchPlaces`); failures mocked in unit tests. Production run 10 Dec 00:50 (f47e616): first 136/157 (87%), top five 146/157 (93%), median 0.49 s, p95 1.29 s; the server's Photon was rested (refused from Render) on 144 queries, covered by the browser's Photon. Misses: ZIP codes 0/5, name+place 4/8, shops 5/10. ZIP codes and browser-side name+place fixed afterwards; re-run the suite after deploy. |
 | R1 | Routing: least walking, fewest transfers, avoid bus / commuter rail, max walking, persistent preferences, trade-off text | not started | Session B |
 | R2 | Routing tests across 5 boroughs, airports, long/short trips, overnight/weekend | not started | Session B |
 | N1 | Walking nav: maneuver preview, full instruction list, remaining time/ETA, one-handed controls | not started | Session B |
@@ -60,3 +60,4 @@ Work is split in two, around the usage reset:
 
 - 10 Dec 00:05 (Session A): assignment saved, checklist created.
 - 10 Dec 00:30 (Session A): route-preview redesign merged and deployed (d4cd534); search name+place parsing and the 157-query suite pushed (17c3ce5).
+- 10 Dec 01:00 (Session A): search suite run on production (87% first, 93% top five). ZIP codes now go to Nominatim's postal search; for business+place text the browser looks for the business near the place the server found.
