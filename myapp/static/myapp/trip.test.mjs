@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, routingPrefs } from './trip.js';
 import { setLang } from './i18n.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
@@ -35,4 +35,11 @@ test('advisories are active, non-notice alerts on the trip\'s lines', () => {
     { active: true, type: 'Delays', routes: ['L'] },
   ];
   assert.equal(advisories(['2', '3', '1'], alerts).length, 1);
+});
+
+test('routing preferences from Navigation settings become /api/trip/ options', () => {
+  assert.deepEqual(routingPrefs({}), { avoid: [], maxWalk: 0 });
+  assert.deepEqual(routingPrefs({ avoidBus: true, avoidFerry: true, maxWalk: '800' }), { avoid: ['bus', 'ferry'], maxWalk: 800 });
+  assert.deepEqual(routingPrefs({ avoidRail: true, maxWalk: '' }), { avoid: ['rail'], maxWalk: 0 });
+  assert.deepEqual(routingPrefs({ maxWalk: 'nonsense' }).maxWalk, 0);
 });

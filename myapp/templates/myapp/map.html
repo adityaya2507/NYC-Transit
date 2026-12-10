@@ -62,6 +62,14 @@
               <div class="trip-more-options-body">
                 <label class="trip-prefer"><span data-i18n="trip.prefer">Prefer</span> <select id="trip-prefer" class="field"><option value="" data-i18n="trip.anyLine">Any line</option></select></label>
                 <label class="filter"><input type="checkbox" id="trip-step-free"> <span data-i18n="trip.stepFree">Step-free stations only (elevators, no stairs)</span></label>
+                <fieldset class="trip-leave-out">
+                  <legend data-i18n="pref.leaveOut">Leave out</legend>
+                  <label class="filter"><input type="checkbox" id="trip-no-bus" data-pref="avoidBus"> <span data-i18n="pref.noBus">Buses</span></label>
+                  <label class="filter"><input type="checkbox" id="trip-no-rail" data-pref="avoidRail"> <span data-i18n="pref.noRail">LIRR (commuter rail)</span></label>
+                  <label class="filter"><input type="checkbox" id="trip-no-ferry" data-pref="avoidFerry"> <span data-i18n="pref.noFerry">Ferry</span></label>
+                </fieldset>
+                <label class="trip-prefer"><span data-i18n="pref.maxWalk">Walk at most</span> <select id="trip-max-walk" class="field"><option value="" data-i18n="pref.anyWalk">Any distance</option></select></label>
+                <p class="meta" data-i18n="pref.saved">Your choices are kept on this device.</p>
                 <details class="trip-avoid">
                   <summary><span data-i18n="trip.avoid">Avoid lines</span> <span id="trip-exclude-count"></span></summary>
                   <div id="trip-exclude" class="line-chips avoid-chips"></div>

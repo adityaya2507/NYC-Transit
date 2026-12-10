@@ -306,8 +306,13 @@ def _bus_ride_leg(r, i, k):
 
 def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=False, goal_point=None,
                start_name=None, goal_name=None, exclude=(), problems=None, depart=None, arrive_by=None,
-               table=None, live=True, modes=None):
-    """Like transit.plan_trip, with real times. depart / arrive_by are datetimes (default: now)."""
+               table=None, live=True, modes=None, avoid=(), max_walk_m=None):
+    """Like transit.plan_trip, with real times. depart / arrive_by are datetimes (default: now).
+
+    `avoid`: kinds of transport not to use ("bus", "rail" = LIRR, "ferry"). `max_walk_m`: walk at most
+    this far to the first stop and from the last one, when any stop is that close (see transit.walk_limit).
+    """
+    avoid = set(avoid or ())
     table = table or timetable.current()
     if table is None:
         return None
@@ -322,8 +327,10 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     blocked, elevators_known = _blocked_stations() if step_free else (set(), True)
     # The timetable has no LIRR: from or to a place, start and end at subway stations only
     # (an LIRR station there only adds a pointless walk via the LIRR terminal).
-    lirr_requested = bool(modes) and tr.LIRR in modes
-    lirr_ready = lirr_timetable.current() is not None
+    lirr_end = any(sid in tr.lirr_stations() for sid in (start, goal) if sid)
+    rail_ok = "rail" not in avoid or lirr_end  # going to an LIRR station means riding the LIRR
+    lirr_requested = bool(modes) and tr.LIRR in modes and rail_ok
+    lirr_ready = rail_ok and lirr_timetable.current() is not None
     # From or to a place: the nearest subway stations, plus (once the LIRR timetable is in) the
     # nearest LIRR stations too. Picked separately, so LIRR stations never crowd out the subway.
     lirr = tr.lirr_stations()
@@ -346,10 +353,13 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         goals = {sid: m * 60 for sid, m in near(None, goal_point)}
         end_label = tr._point_label(goal_point, goal_name)
     start_label = {"id": start, "name": stations[start]["name"]} if start else tr._point_label(location, start_name)
+    rail_station = lambda sid: sid in lirr
+    starts = tr.walk_limit(starts, max_walk_m, seconds=True, group=rail_station)
+    goals = dict(tr.walk_limit(list(goals.items()), max_walk_m, seconds=True, group=rail_station))
     if not starts or not goals:
         return {"options": []}
 
-    excluded = {r.upper() for r in exclude}
+    excluded = {r.upper() for r in exclude} | ({ferry.ROUTE} if "ferry" in avoid else set())
     closed = {r for r, status in problems.items() if status in tr.CLOSED_STATUSES}
     disrupted = {r for r, status in problems.items() if status not in tr.GOOD_STATUSES}
     ends = {sid for sid, _ in starts} | set(goals)  # your own start and end are always allowed (with a warning)
@@ -367,12 +377,13 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     # Buses near the start or end (an address far from the subway may only be reachable by bus).
     far = (location is not None and min((w for _, w in starts), default=0) > FAR_WALK_SECONDS) or \
           (goal_point is not None and min(goals.values(), default=0) > FAR_WALK_SECONDS)
-    extras = _bus_extras(ctx, location if start is None else None, goal_point if goal is None else None, far,
-                         at_seconds=timetable.service_day(moment)[1])
+    extras = None if "bus" in avoid else _bus_extras(
+        ctx, location if start is None else None, goal_point if goal is None else None, far,
+        at_seconds=timetable.service_day(moment)[1])
     routes_all, serving_all, walks_all = _merge_network(ctx, extras)
     if extras:
-        starts = starts + extras[1]
-        goals = {**goals, **{n: w for n, w in extras[2].items() if n not in goals}}
+        starts = starts + tr.walk_limit(extras[1], max_walk_m, seconds=True)
+        goals = {**goals, **{n: w for n, w in tr.walk_limit(list(extras[2].items()), max_walk_m, seconds=True) if n not in goals}}
         if boardable is not None:
             old_boardable = boardable
             boardable = lambda sid: bus.is_node(sid) or old_boardable(sid)  # every MTA bus kneels and has a ramp

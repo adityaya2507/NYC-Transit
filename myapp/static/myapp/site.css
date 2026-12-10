@@ -819,6 +819,9 @@ body[data-page="plan"] .trip-planner > .section-title { position: absolute; widt
 .trip-more-options-body { display: grid; gap: 10px; margin-top: 10px; padding: 12px; border-radius: var(--radius-md); background: var(--surface-2); }
 .trip-prefer { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--fs-subhead); font-weight: var(--fw-regular); }
 .trip-prefer select { background: var(--surface); }
+.trip-leave-out { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.trip-leave-out legend { width: 100%; padding: 0; margin-bottom: 4px; font-size: var(--fs-subhead); }
+.trip-tag.over_walk { background: var(--surface-2); color: var(--ink-2, inherit); }
 .trip-results { display: grid; gap: 8px; }
 .trip-results:empty { display: none; }
 

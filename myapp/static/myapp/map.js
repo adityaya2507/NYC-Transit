@@ -15,7 +15,7 @@ import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
-  notOnlyTrains, routeSummary, tradeoffText, bestAtLabels,
+  notOnlyTrains, routeSummary, tradeoffText, bestAtLabels, routingPrefs,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBusLayer, createStopLayer, createEntranceLayer, savedLayers, saveLayers } from "./map-layers.js";
@@ -25,7 +25,7 @@ import { savedNav, startNavigation } from "./nav-live.js";
 import { distanceM, navStages } from "./nav-core.js";
 import { kindIcon, nearbyPicker, reverseGeocode, walkText } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
-import { navSettings, openNavSettings } from "./nav-settings.js";
+import { navSettings, openNavSettings, saveNavSettings } from "./nav-settings.js";
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 
@@ -1052,7 +1052,7 @@ async function maybePlan() {
   if ([tripFrom, tripTo].some((p) => p?.id && byId.get(p.id)?.kind === "lirr")) setMode("lirr", true, false);
   const modes = [...tripModes];
   const asked = { from: tripFrom, to: tripTo };
-  const request = { prefer, stepFree, modes, exclude: [...tripExclude], when: tripWhen() };
+  const request = { prefer, stepFree, modes, exclude: [...tripExclude], when: tripWhen(), ...routingPrefs(navSettings()) };
   const key = JSON.stringify([tripFrom, tripTo, request]);
   if (key === lastPlan.key && Date.now() - lastPlan.at < PLAN_DEDUPE_MS && tripResult) { renderTripOptions(); return; }
   lastPlan = { key, at: Date.now() };
@@ -1179,6 +1179,7 @@ function renderTripOptions() {
   const when = tripWhen();
   const deps = (o) => (o === chosen ? { ...o.departures, ...tripDepartures } : o.departures);
   const warnings = (tripResult.not_step_free || []).map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
+  if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
   // The summary carries the main action; the Start and Share buttons move in from the template.
   const summary = routeSummary(chosen, {
     statuses, alerts, fare: tripResult.fare, when, departures: chosen.walk_only ? undefined : firstLeaving(chosen),
@@ -1887,13 +1888,31 @@ $("trip-back").addEventListener("click", closeTripDetail);
 $("trip-start").addEventListener("click", () => openNavigation());
 document.querySelectorAll(".travel-btn").forEach((b) => b.addEventListener("click", () => setTravel(b.dataset.travel)));
 $("nav-settings-open").addEventListener("click", () => openNavSettings());
+
+const MAX_WALK_STEPS = [400, 800, 1200, 1600]; // metres; labelled in the rider's units
+/** The planner's "Leave out" and "Walk at most" choices, from Navigation settings (kept on this device). */
+function renderRoutingPrefs() {
+  const s = navSettings();
+  document.querySelectorAll("[data-pref]").forEach((box) => { box.checked = !!s[box.dataset.pref]; });
+  const select = $("trip-max-walk");
+  const any = el("option", null, t("pref.anyWalk"));
+  any.value = "";
+  select.replaceChildren(any, ...MAX_WALK_STEPS.map((m) => { const o = el("option", null, distanceText(m)); o.value = String(m); return o; }));
+  select.value = MAX_WALK_STEPS.includes(Number(s.maxWalk)) ? String(s.maxWalk) : "";
+}
+document.querySelectorAll("[data-pref]").forEach((box) => box.addEventListener("change", () => {
+  saveNavSettings({ [box.dataset.pref]: box.checked });
+  maybePlan();
+}));
+$("trip-max-walk").addEventListener("change", (event) => { saveNavSettings({ maxWalk: event.target.value }); maybePlan(); });
+renderRoutingPrefs();
 // Step-free by default (Navigation settings), unless the link says otherwise.
 if (navSettings().stepFree && !new URLSearchParams(window.location.search).has("step_free")) $("trip-step-free").checked = true;
 $("station-back").addEventListener("click", closeStationPanel);
 $("show-trains").addEventListener("change", (event) => setTrains(event.target.checked));
 $("trip-commute").addEventListener("click", toggleCommute);
 initShell({ onLanguage: () => {
-  renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); renderExcludeChips(); redraw();
+  renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); renderExcludeChips(); renderRoutingPrefs(); redraw();
   if (tripResult && !tripOption) renderTripOptions();
   if (tripFrom?.here) $("trip-from").value = t("trip.myLocation");
   renderQuickPicks();

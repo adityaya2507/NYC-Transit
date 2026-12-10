@@ -36,7 +36,14 @@ export function planTrip({ from, to, lat, lon, prefer, stepFree, modes }) {
 }
 
 /** Plan between two places: {id, name} station, or {lat, lon, name} point (an address, or "my location"). */
-export function planBetween(start, end, { prefer, stepFree, modes, exclude, when } = {}) {
+/** The routing choices kept in Navigation settings -> what /api/trip/ takes ({ avoid: [...], maxWalk }). */
+export function routingPrefs(settings = {}) {
+  const avoid = [["avoidBus", "bus"], ["avoidRail", "rail"], ["avoidFerry", "ferry"]].filter(([k]) => settings[k]).map(([, v]) => v);
+  const maxWalk = Number(settings.maxWalk) > 0 ? Number(settings.maxWalk) : 0;
+  return { avoid, maxWalk };
+}
+
+export function planBetween(start, end, { prefer, stepFree, modes, exclude, when, avoid, maxWalk } = {}) {
   const params = new URLSearchParams();
   if (start.id) params.set("from", start.id);
   else { params.set("lat", start.lat); params.set("lon", start.lon); if (start.name) params.set("from_name", start.name); }
@@ -46,6 +53,8 @@ export function planBetween(start, end, { prefer, stepFree, modes, exclude, when
   if (stepFree) params.set("step_free", "1");
   if (modes?.length) params.set("modes", modes.join(","));
   if (exclude?.length) params.set("exclude", exclude.join(","));
+  if (avoid?.length) params.set("avoid", avoid.join(","));
+  if (maxWalk > 0) params.set("max_walk", String(Math.round(maxWalk)));
   if (when?.time && when.mode === "depart") params.set("depart", Math.round(when.time.getTime() / 1000));
   if (when?.time && when.mode === "arrive") params.set("arrive_by", Math.round(when.time.getTime() / 1000));
   return getJSON(`/api/trip/?${params}`, { timeout: TRIP_TIMEOUT_MS });
@@ -245,6 +254,7 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   head.append(el("strong", "trip-minutes", duration(option.minutes + (live ? firstWait(option, departures) : 0))));
   labels.forEach((label) => head.append(el("span", `trip-tag ${label}`, t(`trip.label.${label}`))));
   if (!labels.length && best) head.append(el("span", "trip-tag fastest", t("trip.fastest")));
+  if (option.over_max_walk) head.append(el("span", "trip-tag over_walk", t("trip.label.over_walk")));
   const total = option.fare?.total ?? fare; // OMNY fare with the free-transfer rules, plus city LIRR tickets (fares.py)
   const unpriced = option.fare ? option.fare.lirr_unpriced : option.lirr;
   top.append(head, el("span", "trip-fare", unpriced ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total)));

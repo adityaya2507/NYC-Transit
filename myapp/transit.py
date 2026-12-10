@@ -685,6 +685,61 @@ def _start_points(station_id=None, point=None, step_free=False, skip=()):
     return [(sid, walk_minutes(km)) for km, sid in measured[:FAR_CHOICES] if km <= FAR_RADIUS_KM]
 
 
+MAX_WALK_CHOICES = (200, 3000)  # metres a rider may set as "walk at most" (about 3 to 40 minutes)
+AVOIDABLE = ("bus", "rail", "ferry")  # kinds of transport a rider can leave out (rail = LIRR)
+
+
+def max_walk_param(value):
+    """A max_walk query value (metres) -> int within MAX_WALK_CHOICES, or None for no limit."""
+    try:
+        metres = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    if metres <= 0:
+        return None
+    return max(MAX_WALK_CHOICES[0], min(MAX_WALK_CHOICES[1], metres))
+
+
+def walk_limit(points, max_walk_m, seconds=False, group=None):
+    """[(stop, walk minutes or seconds)] -> those within max_walk_m on foot.
+
+    When none is that close, all are kept (an honest long walk beats "no route"); the options that
+    walk further than asked are marked by mark_walk_limit, never hidden. `group(stop)` splits the
+    stops into kinds limited separately (LIRR stations must not crowd out the subway, say).
+    """
+    points = list(points)
+    if not max_walk_m or not points:
+        return points
+    limit = walk_minutes(max_walk_m / METERS_PER_KM) * (60 if seconds else 1)
+    kinds = {}
+    for p in points:
+        kinds.setdefault(group(p[0]) if group else None, []).append(p)
+    kept = []
+    for members in kinds.values():
+        kept += [p for p in members if p[1] <= limit] or members
+    return [p for p in points if p in kept]
+
+
+def mark_walk_limit(result, max_walk_m):
+    """Mark options that walk further than the rider's limit and put the ones within it first."""
+    if not result or not max_walk_m:
+        return result
+    result["max_walk_m"] = max_walk_m
+    options = result.get("options") or []
+    for option in options:
+        if option.get("walk_m", 0) > max_walk_m:
+            option["over_max_walk"] = True
+    options.sort(key=lambda o: bool(o.get("over_max_walk")))  # stable: keeps the planner's order otherwise
+    if options and all(o.get("over_max_walk") for o in options):
+        result["max_walk_unmet"] = True
+    return result
+
+
+def avoid_param(value):
+    """An avoid query value ("bus,rail") -> the set of known kinds in it."""
+    return {kind for kind in (value or "").lower().split(",") if kind in AVOIDABLE}
+
+
 def door(station_id, place, entering=True, step_free=False):
     """The entrance (or exit) of station_id nearest to an address/place label, for walk legs."""
     if not place or place.get("lat") is None:
@@ -714,7 +769,7 @@ def _metrics(legs, problems):
 
 
 def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES,
-              goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None):
+              goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None, max_walk_m=None):
     """Up to MAX_OPTIONS meaningfully different ways from A to B.
 
     A is station `start` or point `location`; B is station `goal` or point `goal_point` (lat, lon).
@@ -736,8 +791,9 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         goals = {sid: 0.0 for sid in (step_free_ends(_siblings(goal)) if step_free else _siblings(goal))}
         end_label = None
     else:
-        goals = dict(_start_points(None, goal_point, step_free))
+        goals = dict(walk_limit(_start_points(None, goal_point, step_free), max_walk_m, group=_is_rail_station))
         end_label = _point_label(goal_point, goal_name)
+    starts = walk_limit(starts, max_walk_m, group=_is_rail_station)
     start_label = {"id": start, "name": stations[start]["name"]} if start else _point_label(location, start_name)
     if not starts or not goals:
         return {"options": []}
@@ -858,7 +914,8 @@ def trip_api(request):
     """GET /api/trip/ -> up to four labelled ways to get there.
 
     From: from=<station id>, or lat=&lon= (&from_name=)   To: to=<station id>, or to_lat=&to_lon= (&to_name=)
-    Options: prefer=<line>, exclude=A,C, step_free=1, modes=subway,lirr
+    Options: prefer=<line>, exclude=A,C, step_free=1, modes=subway,lirr, avoid=bus,rail,ferry,
+    max_walk=<metres> (to the first stop and from the last; options over it are marked, never hidden)
     """
     get = request.GET
     goal = get.get("to") or None
@@ -871,6 +928,10 @@ def trip_api(request):
         return JsonResponse({"error": "Give a start (from, or lat and lon) and an end (to, or to_lat and to_lon)."}, status=400)
     modes = {m for m in get.get("modes", SUBWAY).split(",") if m in (SUBWAY, LIRR)} or set(DEFAULT_MODES)
     exclude = [r for r in get.get("exclude", "").split(",") if r]
+    avoid = avoid_param(get.get("avoid"))
+    max_walk_m = max_walk_param(get.get("max_walk"))
+    if "rail" in avoid:
+        modes = (modes - {LIRR}) or set(DEFAULT_MODES)
     try:
         from .mta import route_statuses
         problems = {route: entry["status"] for route, entry in route_statuses().items()}
@@ -890,7 +951,8 @@ def trip_api(request):
     if LIRR not in modes or lirr_timetable.current() is not None:  # LIRR trips need its timetable
         from . import planner, timetable
         try:
-            result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by, modes=modes)
+            result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by, modes=modes,
+                                        avoid=avoid, max_walk_m=max_walk_m)
         except Exception:  # never let the new engine take trip planning down
             import logging
             logging.getLogger(__name__).exception("timed planner failed; using typical times")
@@ -904,15 +966,18 @@ def trip_api(request):
         result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
         result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
         result["fare"] = FARE_DOLLARS
-        return JsonResponse(planned_work.annotate_trip(result))
+        result["avoid"] = sorted(avoid)
+        return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
     result = plan_trip(
         goal, start=start, location=location, prefer=get.get("prefer") or None,
         step_free=get.get("step_free") in ("1", "true"), modes=modes, goal_point=goal_point,
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
-        exclude=exclude, problems=problems,
+        exclude=exclude, problems=problems, max_walk_m=max_walk_m,
     )
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
+    result["avoid"] = sorted(avoid)
+    mark_walk_limit(result, max_walk_m)
     stations = _stations()
     result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
     result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
@@ -944,3 +1009,8 @@ def line_api(request, route):
     subway = not is_lirr(route.upper())
     response["Cache-Control"] = "public, max-age=3600" if (data["service_known"] or not subway) else "public, max-age=60"
     return response
+
+
+def _is_rail_station(station_id):
+    """An LIRR station (walk limits treat them apart from the subway's)."""
+    return station_id in lirr_stations()

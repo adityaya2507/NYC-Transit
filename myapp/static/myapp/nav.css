@@ -41,7 +41,7 @@
 .travel-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Line choices don't apply to a walk. */
 body[data-travel="walk"] .trip-prefer:not(.line-pick), body[data-travel="walk"] .trip-avoid,
-body[data-travel="walk"] #trip-planner .filter, body[data-travel="walk"] .trip-when { display: none; }
+body[data-travel="walk"] #trip-planner .filter, body[data-travel="walk"] .trip-when, body[data-travel="walk"] .trip-leave-out { display: none; }
 
 .walk-option .walk-option-what { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-subhead); color: var(--muted); }
 .walk-option .walk-option-what .icon { width: 15px; height: 15px; }
