@@ -70,7 +70,7 @@ def state(pg):
 
 def start_walk(pg):
     pg.goto(WALK); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(1500)
-    pg.locator(".walk-option").first.click(); pg.wait_for_timeout(800)
+    pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800)
     pg.locator("#trip-start").click(); pg.wait_for_timeout(1500)
 
 
@@ -124,7 +124,7 @@ with sync_playwright() as p:
     mock(pg); pg.unroute("**/api/walk/**"); pg.route("**/api/walk/**", lambda r: r.fulfill(json=est))
     pg.goto(WALK); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(1500)
     pg.evaluate("localStorage.removeItem('nyc-transit-nav')")
-    pg.locator(".walk-option").first.click(); pg.wait_for_timeout(800); pg.locator("#trip-start").click(); pg.wait_for_timeout(2000)
+    pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800); pg.locator("#trip-start").click(); pg.wait_for_timeout(2000)
     st = state(pg)
     check("cold start with router down: straight-line guide", st and st["estimated"])
     check("straight-line guide labelled as not a checked route", "not a checked walking route" in banner(pg), banner(pg)[:160])
@@ -136,7 +136,7 @@ with sync_playwright() as p:
         pg.clock.install()
         mock(pg, "bus" if bus else "subway")
         pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(2500)
-        pg.locator(".trip-option:not(.walk-option)").first.click(); pg.wait_for_timeout(800)
+        pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800)
         pg.locator("#trip-start").click(); pg.wait_for_timeout(1500)
         return ctx, pg, errs
 

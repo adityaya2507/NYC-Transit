@@ -616,16 +616,16 @@ body[data-page="plan"] .trip-planner > .section-title { position: absolute; widt
 .leaflet-container { font: inherit; background: var(--surface-2); }
 /* OpenStreetMap tiles only come in light; in dark mode, invert them into a dim street map. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .map-style-auto .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(.8) contrast(.92) saturate(.5); }
+  :root:not([data-theme="light"]) .map-style-auto .leaflet-tile-pane { filter: invert(1) hue-rotate(205deg) brightness(.74) contrast(.88) saturate(.3); }
 }
-:root[data-theme="dark"] .map-style-auto .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(.8) contrast(.92) saturate(.5); }
+:root[data-theme="dark"] .map-style-auto .leaflet-tile-pane { filter: invert(1) hue-rotate(205deg) brightness(.74) contrast(.88) saturate(.3); }
 .map-style-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
 .map-style-dark { background: #1c1f24; }
 .map-style-lines .leaflet-tile-pane { display: none; } /* just the subway, like a schematic */
 /* Light mode: a quieter street map so the subway lines and your route lead (labels stay sharp).
    "Street map" style keeps the full-colour map. */
-:root[data-theme="light"] .map-style-auto .leaflet-tile-pane { filter: saturate(.45) brightness(1.03) contrast(.97); }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .map-style-auto .leaflet-tile-pane { filter: saturate(.45) brightness(1.03) contrast(.97); } }
+:root[data-theme="light"] .map-style-auto .leaflet-tile-pane { filter: saturate(.32) brightness(1.04) contrast(.94); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .map-style-auto .leaflet-tile-pane { filter: saturate(.32) brightness(1.04) contrast(.94); } }
 .map-style-lines { background: var(--surface) !important; }
 .leaflet-popup-content-wrapper { border-radius: var(--radius-md); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .leaflet-popup-tip { background: var(--surface); }
@@ -1705,3 +1705,63 @@ body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
 .field-full { grid-area: 1 / 1; display: none; pointer-events: none; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; white-space: normal; z-index: 1; }
 .field-wrap.is-long:not(:focus-within) .field-full { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .field-wrap.is-long:not(:focus-within) > input { color: transparent; align-self: stretch; height: auto; }
+
+/* ===== Route preview (a destination chosen): the journey leads, the network steps back ===== */
+:root { --walk: var(--accent); --bus: #0B7A75; }
+.route-summary { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--rule); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow); }
+.rs-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rs-minutes { font-size: var(--fs-large); line-height: 1.05; font-weight: var(--fw-semibold); letter-spacing: var(--tight); }
+.rs-fare { margin-left: auto; font-size: var(--fs-headline); font-weight: var(--fw-semibold); }
+.rs-times { margin: 0; color: var(--muted); font-size: var(--fs-subhead); }
+.rs-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-footnote); }
+.rs-facts li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rs-facts .icon { width: 15px; height: 15px; }
+.rs-facts .is-live { color: var(--live); font-weight: var(--fw-medium); }
+.rs-facts .is-alert { color: var(--planned); white-space: normal; }
+.rs-alert { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bad-bg); color: var(--ink); font-size: var(--fs-footnote); line-height: 1.4; }
+.rs-alert.planned { background: var(--planned-bg); }
+.rs-alert .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--bad); }
+.rs-alert.planned .icon { color: var(--planned); }
+.rs-actions { display: flex; gap: 8px; align-items: stretch; }
+.rs-actions .journey-start { flex: 1; min-height: 48px; margin: 0; font-size: var(--fs-callout); justify-content: center; }
+.rs-actions .icon-btn { width: 48px; height: 48px; flex: none; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); }
+.rs-section { margin: 18px 2px 6px; font-size: var(--fs-subhead); font-weight: var(--fw-semibold); color: var(--muted); }
+.trip-results > .trip-steps { margin-top: 0; }
+.step-zoom-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px 0 -6px 4px; vertical-align: middle; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.step-zoom-btn:hover { background: var(--surface-2); color: var(--accent); }
+.step-zoom-btn .icon { width: 16px; height: 16px; }
+.trip-step.mode-bus > .trip-step-icon .bullet { background: var(--bus); }
+.alt-option .trip-option-open { padding-block: 10px; }
+.alt-option .trip-minutes { font-size: var(--fs-headline); }
+.alt-option .trip-flags { display: none; }
+.trip-tradeoff { margin: 4px 0 0; font-size: var(--fs-footnote); color: var(--ink); font-weight: var(--fw-medium); }
+.trip-results > .btn#trip-commute { margin-top: 12px; }
+
+/* On the map: direction arrows, the line's name on its route, change points */
+.route-arrow { position: relative; display: block; width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; background: var(--c); box-shadow: 0 1px 2px rgb(0 0 0 / .35); transform: rotate(var(--deg)); }
+.route-arrow::before { content: ""; position: absolute; left: 4px; top: 5px; width: 5px; height: 5px; border: solid var(--k, #fff); border-width: 2px 2px 0 0; transform: rotate(-45deg); }
+.route-label { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; transform: translate(-50%, -50%); border: 2px solid #fff; border-radius: 11px; background: var(--c, #808183); color: var(--k, #fff); font: 700 12px/1 var(--font); white-space: nowrap; box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+.route-label.bus { background: var(--bus); border-radius: 6px; }
+.map-whole-btn, .map-context-btn { display: grid; place-items: center; width: 34px; height: 34px; border: 0; background: var(--surface); color: var(--ink); cursor: pointer; }
+.map-context-btn[aria-pressed="true"] { color: var(--accent); }
+.map-whole-btn[hidden], .map-context-btn[hidden] { display: none; }
+
+/* Phones: the sheet shows the journey first; the trip form shrinks to the two places */
+@media (max-width: 760px) {
+  body[data-map-mode="preview"] .travel-modes,
+  body[data-map-mode="preview"] #plan-quick,
+  body[data-map-mode="preview"] #nearby-box { display: none; }
+  body[data-map-mode="preview"] .trip-planner > .section-title,
+  body[data-map-mode="preview"] #trip-title { display: none; }
+  body[data-map-mode="preview"] .trip-fields .field { min-height: 38px; padding-block: 6px; }
+  .route-summary { padding: 12px 14px; gap: 8px; box-shadow: none; }
+  .rs-minutes { font-size: 1.75rem; }
+  /* The main action stays under the thumb while the itinerary scrolls */
+  .rs-actions { position: sticky; bottom: 0; z-index: 2; margin: 0 -14px -12px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--rule); border-radius: 0 0 var(--radius-md) var(--radius-md); }
+}
+@media (max-width: 760px) and (orientation: landscape) and (max-height: 500px) {
+  .rs-minutes { font-size: 1.5rem; }
+}
+@media (max-width: 760px) {
+  body[data-map-mode="preview"] .map-panel-head { display: none; }
+}

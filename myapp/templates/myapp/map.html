@@ -75,7 +75,8 @@
             <summary><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/map-pin.svg' %}')" aria-hidden="true"></span><span data-i18n="near.title">Nearby</span></summary>
             <div id="nearby-slot"></div>
           </details>
-          <div id="trip-results" class="trip-results" aria-live="polite"></div>
+          <p id="trip-status" class="visually-hidden" role="status" aria-live="polite"></p>
+          <div id="trip-results" class="trip-results"></div>
         </section>
 
         <section id="trip-detail" class="trip-detail" hidden aria-labelledby="trip-detail-title">

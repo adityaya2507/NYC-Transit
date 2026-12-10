@@ -5,7 +5,7 @@
 // Location is only used while navigation is open, only on this device, and only after the
 // browser asks you. Voice uses the browser's own text-to-speech and can be muted.
 
-import { LINE_COLORS, bullet, el, icon } from "./components.js";
+import { BUS_COLOR, LINE_COLORS, bullet, el, icon } from "./components.js";
 import { getLang, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, getArrivals } from "./trip.js";
@@ -188,7 +188,7 @@ export function startNavigation(opts) {
       }
       if (leg.kind === "ride" && leg.shape?.length) {
         L.polyline(leg.shape, { color: "#fff", weight: 10, opacity: 0.9, interactive: false }).addTo(markers);
-        L.polyline(leg.shape, { color: leg.mode === "bus" || leg.mode === "ferry" ? (leg.color || "#0039A6") : LINE_COLORS[leg.route] || "#808183", weight: 6, opacity: 1, interactive: false }).addTo(markers);
+        L.polyline(leg.shape, { color: leg.mode === "bus" ? BUS_COLOR : leg.mode === "ferry" ? (leg.color || "#0B4F8A") : LINE_COLORS[leg.route] || "#808183", weight: 6, opacity: 1, interactive: false }).addTo(markers);
       }
     }
   }

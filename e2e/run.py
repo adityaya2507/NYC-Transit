@@ -179,11 +179,14 @@ def scenarios(browser, base, out):
 
     def trip(page):
         page.goto(base + "/plan/?from=317&to=338", wait_until="load")
-        page.wait_for_selector(".trip-option, .option-card, [data-trip-option]", timeout=30_000)
-        cards = page.locator(".trip-option, .option-card, [data-trip-option]")
-        first = cards.first.inner_text()
+        page.wait_for_selector(".route-summary", timeout=30_000)
+        first = page.locator(".route-summary").first.inner_text()
         assert "min" in first, first
-        return f"{cards.count()} options; first: {' '.join(first.split())[:140]}"
+        assert page.locator(".route-summary #trip-start").is_visible(), "Start navigation is not on the route summary"
+        steps = page.locator(".trip-steps > .trip-step").count()
+        assert steps >= 2, f"journey timeline has {steps} steps"
+        others = page.locator(".alt-option").count()
+        return f"chosen + {others} other ways; {steps} steps; summary: {' '.join(first.split())[:120]}"
 
     def step_free(page):
         r = page.request.get(base + "/api/trip/?from=11&to=40&step_free=1")

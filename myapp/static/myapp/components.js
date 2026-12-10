@@ -39,7 +39,7 @@ export const LIRR_LINES = {
 export const isLirr = (route) => Object.hasOwn(LIRR_LINES, route);
 /** MTA bus routes: B63, Bx12, M15-SBS, Q43, S79-SBS, QM68... (subway lines never mix letters and digits like this). */
 export const isBus = (route) => /^(B|Bx|BX|M|Q|S|X|BM|BxM|QM|SIM)\d/.test(String(route || ""));
-export const BUS_COLOR = "#0039A6";
+export const BUS_COLOR = "#0B7A75"; // one colour for local buses, unlike any subway line (and never red)
 for (const [route, [, color]] of Object.entries(LIRR_LINES)) LINE_COLORS[route] = color;
 export const DARK_TEXT_LINES = ["N", "Q", "R", "W", "LIRR-1", "LIRR-2", "LIRR-3", "LIRR-5", "LIRR-6", "LIRR-8"]; // light bullets need black letters
 export const DISPLAY_NAMES = { GS: "S", FS: "S", H: "S", SI: "SIR" }; // the feed's ids vs what riders call them
@@ -53,7 +53,7 @@ export const longName = (route) =>
   : Object.hasOwn(LINE_NAMES, route) ? t(`line.${route}`) : t("line.name", { route });
 // Our own icons (brand/icons/), drawn in the same 24px, 2px-stroke style as the Lucide set.
 export const BRAND_ICONS = new Set(["college", "activity", "arrow-right", "board", "briefcase", "chart", "chevron-down", "cloud-off", "compass",
-  "elevator", "history", "house", "hub", "moon", "settings-2", "signal", "sparkle", "sun", "user-round"]);
+  "elevator", "eye", "history", "house", "hub", "moon", "settings-2", "signal", "sparkle", "sun", "user-round"]);
 export const iconUrl = (name) => new URL(`./${BRAND_ICONS.has(name) ? "brand/icons" : "vendor/lucide"}/${name}.svg`, import.meta.url).href;
 export function icon(name) {
   const node = el("span", `icon icon-${name}`);

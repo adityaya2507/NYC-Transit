@@ -10,7 +10,7 @@ import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
 import "./i18n-nav.js"; // bus, ferry, fare and LIRR wording
-import { exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
+import { distanceText as unitDistance, exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
@@ -392,7 +392,8 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
   const firstLeaving = departures[option.legs.indexOf(firstRide(option))];
   const wait = firstWait(option, firstLeaving);
   option.legs.forEach((leg, i) => {
-    const step = el("li", `trip-step ${leg.kind}`);
+    const step = el("li", `trip-step ${leg.kind}${leg.mode ? ` mode-${leg.mode}` : ""}`);
+    step.dataset.leg = String(i);
     const mark = el("span", "trip-step-icon");
     const body = el("div", "trip-step-body");
     if (leg.kind === "transfer") {
@@ -571,4 +572,85 @@ export function arrivalsBoard(data, statuses) {
     box.append(column);
   }
   return box;
+}
+
+
+// ---------- route preview: the chosen option, summed up ----------
+
+const optionFare = (option, fare) => (option.walk_only ? 0 : option.fare?.total ?? fare);
+
+/**
+ * The chosen way, at a glance: how long, when you arrive, what it costs, how far you walk, how
+ * many changes, whether times are live, and any advisories. `actions` (Start, Share) go inside.
+ */
+export function routeSummary(option, { statuses, alerts, departures, fare, when = { mode: "now" }, actions = [] }) {
+  const box = el("section", "route-summary");
+  box.setAttribute("aria-label", t("preview.summary"));
+  const times = tripTimes(option, departures, when);
+  const head = el("div", "rs-head");
+  const minutes = option.walk_only ? option.minutes
+    : option.minutes + (when.mode === "now" && !isTimed(option) ? firstWait(option, departures) : 0);
+  head.append(el("strong", "rs-minutes", duration(minutes)));
+  (option.labels || []).filter((l) => l !== "walk").forEach((label) => head.append(el("span", `trip-tag ${label}`, t(`trip.label.${label}`))));
+  const total = optionFare(option, fare);
+  if (Number.isFinite(total)) head.append(el("span", "rs-fare", total === 0 ? t("fare.free") : (option.fare?.lirr_unpriced ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total))));
+  box.append(head);
+  box.append(el("p", "rs-times", t("preview.leaveArrive", { leave: clockText(times.leave), arrive: clockText(times.arrive) })));
+  if (!option.walk_only) box.append(legChips(option, statuses));
+  const facts = el("ul", "rs-facts");
+  const fact = (name, text, cls = "") => { const li = el("li", cls); li.append(icon(name), el("span", null, text)); facts.append(li); };
+  if (option.walk_m) fact("footprints", t("preview.walking", { distance: unitDistance(option.walk_m) }));
+  if (!option.walk_only) fact("arrow-down-up", option.transfers ? tn("trip.transfers", option.transfers) : t("preview.noTransfers"));
+  if (!option.walk_only) {
+    const live = option.live || option.legs.some((l) => l.kind === "ride" && l.live);
+    fact("clock", t(live ? "preview.live" : "preview.scheduled"), live ? "is-live" : "is-scheduled");
+  } else if (option.estimated) fact("triangle-alert", t("walk.estimated"), "is-alert");
+  box.append(facts);
+  const notes = option.walk_only ? [] : advisories(optionRoutes(option), alerts);
+  notes.forEach((a) => {
+    const n = el("p", "rs-alert");
+    n.append(icon("triangle-alert"), routeText(a.header));
+    box.append(n);
+  });
+  if (option.planned_work?.length) {
+    const n = el("p", "rs-alert planned");
+    n.append(icon("calendar"), document.createTextNode(tn("trip.plannedWork", option.planned_work.length)));
+    box.append(n);
+  }
+  const row = el("div", "rs-actions");
+  actions.forEach((a) => a && row.append(a));
+  box.append(row);
+  return box;
+}
+
+/** How another option compares with the chosen one: "4 min slower · $2.90 less · 300 m less walking". */
+export function tradeoffText(option, base, { fare, departures, baseDepartures, when = { mode: "now" } } = {}) {
+  if (!base || option === base) return "";
+  const parts = [];
+  const arrive = tripTimes(option, departures, when).arrive.getTime();
+  const baseArrive = tripTimes(base, baseDepartures, when).arrive.getTime();
+  const min = Math.round((arrive - baseArrive) / 60000);
+  if (min <= -1) parts.push(t("trade.faster", { min: -min }));
+  else if (min >= 1) parts.push(t("trade.slower", { min }));
+  const cost = optionFare(option, fare) - optionFare(base, fare);
+  if (Number.isFinite(cost) && Math.abs(cost) >= 0.25) parts.push(t(cost < 0 ? "trade.cheaper" : "trade.pricier", { fare: fareText(Math.abs(cost)) }));
+  const walk = (option.walk_m || 0) - (base.walk_m || 0);
+  if (Math.abs(walk) >= 150) parts.push(t(walk < 0 ? "trade.lessWalk" : "trade.moreWalk", { distance: unitDistance(Math.abs(walk)) }));
+  const changes = (option.transfers || 0) - (base.transfers || 0);
+  if (!option.walk_only && !base.walk_only && changes) parts.push(tn(changes < 0 ? "trade.fewerTransfers" : "trade.moreTransfers", Math.abs(changes)));
+  return parts.length ? parts.join(" · ") : t("trade.similar");
+}
+
+/** Labels for what each option is best at, among the options shown (least walking, fewest changes). */
+export function bestAtLabels(options) {
+  const rides = options.filter((o) => !o.walk_only);
+  if (rides.length < 2) return;
+  const minWalk = Math.min(...rides.map((o) => o.walk_m || 0));
+  const minChanges = Math.min(...rides.map((o) => o.transfers || 0));
+  const walkers = rides.filter((o) => (o.walk_m || 0) === minWalk);
+  const changers = rides.filter((o) => (o.transfers || 0) === minChanges);
+  const add = (o, label) => { if (!(o.labels || []).includes(label)) o.labels = [...(o.labels || []), label]; };
+  // Only when it tells options apart: one clear winner that isn't already the fastest.
+  if (walkers.length === 1 && Math.max(...rides.map((o) => o.walk_m || 0)) - minWalk >= 150 && !(walkers[0].labels || []).includes("fastest")) add(walkers[0], "least_walking");
+  if (changers.length === 1 && !(changers[0].labels || []).includes("fastest")) add(changers[0], "fewest_transfers");
 }

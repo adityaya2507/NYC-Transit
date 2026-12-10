@@ -6,7 +6,7 @@
 //   /api/line/<r>/   every stop on a line, in order (when you tap a line)
 //   /api/trip/       directions between two stations (trip.js)
 
-import { iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, accessibilityText, bullet, el, icon, isLirr, longName, routeText, statusWord } from "./components.js";
+import { BUS_COLOR, iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, accessibilityText, bullet, el, icon, isLirr, longName, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
@@ -15,7 +15,7 @@ import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
-  notOnlyTrains,
+  notOnlyTrains, routeSummary, tradeoffText, bestAtLabels,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBusLayer, createStopLayer, createEntranceLayer, savedLayers, saveLayers } from "./map-layers.js";
@@ -246,6 +246,8 @@ function stationStyle(station) {
   if (station.kind === "lirr" && !showLirr() && !shown) return { radius: 0, opacity: 0, fillOpacity: 0 };
   // A problem shows on the line's own outline (red/amber), so it doesn't pin every station on that line.
   const pinned = (shownTrip() && tripStations().has(station.id)) || (focusLine && station.lines.includes(focusLine));
+  // Route preview: only the journey's own stations, unless the rider asked for the rest.
+  if (shownTrip() && !pinned && !showContext) return { radius: 0, opacity: 0, fillOpacity: 0, weight: 0 };
   if (!pinned && !stationShownAtZoom(station, map.getZoom())) return { radius: 0, opacity: 0, fillOpacity: 0, weight: 0 };
   const stroke = kind === "bad" ? cssVar("--bad") : kind === "planned" ? cssVar("--planned-mark") : stepFree ? cssVar("--accent") : cssVar("--ink");
   return {
@@ -278,7 +280,31 @@ function drawStations() {
   }
 }
 
+/** Explore (the network), preview (one journey, the rest faded) or nav (navigating). */
+function setMapMode() {
+  const mode = navigation ? "nav" : shownTrip() ? "preview" : "explore";
+  const changed = document.body.dataset.mapMode !== mode;
+  document.body.dataset.mapMode = mode;
+  document.body.classList.toggle("show-context", showContext);
+  map?.getPane("dimmed") && (map.getPane("dimmed").style.opacity = String(mode === "explore" ? DIM_OPACITY : showContext ? 0.4 : 0.1));
+  // Live buses, bus stops and entrances crowd a journey: off while previewing unless asked for.
+  const quiet = mode !== "explore" && !showContext;
+  busLayer?.set(!quiet && !!layersState.buses);
+  stopLayer?.set(!quiet && !!layersState.stops);
+  entranceLayer?.set(!quiet && !!layersState.entrances);
+  const toggle = document.getElementById("map-context-btn");
+  if (toggle) {
+    toggle.hidden = mode !== "preview";
+    toggle.setAttribute("aria-pressed", String(showContext));
+    toggle.title = toggle.getAttribute("aria-label");
+  }
+  const whole = document.getElementById("map-whole-btn");
+  if (whole) whole.hidden = mode !== "preview";
+  if (changed && mode === "explore") highlightLayer.clearLayers();
+}
+
 function redraw() {
+  setMapMode();
   trainLayer?.refresh();
   drawLines();
   drawStations();
@@ -416,9 +442,9 @@ function showPanelSection() {
   const travelling = Boolean(journey) && !station;
   $("station-panel").hidden = !station;
   $("journey").hidden = !travelling;
-  $("trip-detail").hidden = station || travelling || !tripOption;
-  $("trip-planner").hidden = station || travelling || Boolean(tripOption);
-  $("explore").hidden = station || travelling || Boolean(tripOption);
+  $("trip-detail").hidden = true; // the chosen way now shows inside the planner (route preview)
+  $("trip-planner").hidden = station || travelling;
+  $("explore").hidden = station || travelling || Boolean(tripResult);
 }
 
 function setStationUrl(id) {
@@ -619,34 +645,134 @@ function renderLinePicker() {
 
 const tripStations = () => new Set((shownTrip()?.legs || []).flatMap((l) => (l.stops || []).map((s) => s.id).concat(l.to?.id ? [l.to.id] : [])));
 
+// ---------- route preview: the chosen journey drawn on the map ----------
+
+// Buses get one colour of their own (not MTA line colours, and never red, which reads as a
+// problem); walking is the app's blue; everything not chosen is grey.
+const legColor = (leg) => (leg.mode === "bus" ? BUS_COLOR : leg.mode === "ferry" ? (leg.color || "#0B4F8A") : LINE_COLORS[leg.route] || "#808183");
+let legGeo = []; // leg index -> [[lat, lon], ...] as drawn (walks upgrade to the street route when it arrives)
+let showContext = false; // the rider asked to see the rest of the network while previewing
+const highlightLayer = L.layerGroup();
+
+/** Bearing in degrees from a to b (for the direction arrows). */
+function bearingOf(a, b) {
+  const k = Math.PI / 180;
+  const y = Math.sin((b[1] - a[1]) * k) * Math.cos(b[0] * k);
+  const x = Math.cos(a[0] * k) * Math.sin(b[0] * k) - Math.sin(a[0] * k) * Math.cos(b[0] * k) * Math.cos((b[1] - a[1]) * k);
+  return (Math.atan2(y, x) / k + 360) % 360;
+}
+
+/** The point a share of the way along a polyline, and the direction there. */
+function alongLine(points, share) {
+  let total = 0;
+  const seg = [];
+  for (let i = 1; i < points.length; i += 1) { const d = distanceM({ lat: points[i - 1][0], lon: points[i - 1][1] }, { lat: points[i][0], lon: points[i][1] }); seg.push(d); total += d; }
+  let goal = total * share;
+  for (let i = 1; i < points.length; i += 1) {
+    if (goal <= seg[i - 1] || i === points.length - 1) {
+      const f = seg[i - 1] ? Math.min(1, goal / seg[i - 1]) : 0;
+      const a = points[i - 1];
+      const b = points[i];
+      return { at: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], bearing: bearingOf(a, b) };
+    }
+    goal -= seg[i - 1];
+  }
+  return { at: points[0], bearing: 0 };
+}
+
+/** Black or white, whichever reads on this colour (the yellow N/Q/R/W needs black). */
+function inkOn(hex) {
+  const n = parseInt((hex || "#808183").replace("#", ""), 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? "#111" : "#fff";
+}
+const arrowIcon = (deg, color) => L.divIcon({ className: "", html: `<span class="route-arrow" style="--deg:${Math.round(deg)}deg;--c:${color};--k:${inkOn(color)}"></span>`, iconSize: [18, 18] });
+
 function drawTrip() {
   tripLayer.clearLayers();
-  const shown = tripOption || tripPreview; // the open option, or the top one as a preview
+  highlightLayer.clearLayers();
+  legGeo = [];
+  const shown = tripOption || tripPreview; // the chosen option, or the top one
   if (!shown) return;
-  for (const leg of shown.legs) {
+  const surface = cssVar("--surface");
+  const walkBlue = cssVar("--walk") || cssVar("--accent");
+  // Other options first, thin and grey, so the chosen one sits on top.
+  for (const other of tripResult?.options || []) {
+    if (other === shown) continue;
+    for (const leg of other.legs) {
+      if (leg.kind === "ride" && leg.shape?.length) {
+        L.polyline(leg.shape, { pane: "tripPane", color: cssVar("--faint") || "#9AA0A6", weight: 4, opacity: 0.55, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
+      }
+    }
+  }
+  const rides = shown.legs.filter((l) => l.kind === "ride");
+  shown.legs.forEach((leg, i) => {
     if (leg.kind === "walk" && layersState.walks && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat)) {
-      // Dotted line for walks to and from stations, with a dot where you start and a pin where you end.
-      const walk = [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
-      const dotted = L.polyline(walk, { color: cssVar("--ink"), weight: 4, opacity: 0.8, dashArray: "2 9", lineCap: "round", interactive: false }).addTo(tripLayer);
+      const straight = [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
+      legGeo[i] = straight;
+      // Until the walking router answers, a dotted guide; then the street route, solid.
+      const casing = L.polyline(straight, { pane: "tripPane", color: surface, weight: 9, opacity: 0, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
+      const line = L.polyline(straight, { pane: "tripPane", color: walkBlue, weight: 5, opacity: 0.9, dashArray: "1 9", lineCap: "round", lineJoin: "round", interactive: false }).addTo(tripLayer);
       if (isStreetWalk(leg)) {
-        // Swap the straight dotted line for the street route once the walking router answers.
         const drawnFor = shown;
         walkForLeg(leg).then((route) => {
           if ((tripOption || tripPreview) !== drawnFor || route.estimated || !(route.geometry?.length > 1)) return;
-          dotted.setLatLngs(route.geometry);
-        }).catch(() => { /* keep the straight line */ });
+          legGeo[i] = route.geometry;
+          casing.setLatLngs(route.geometry).setStyle({ opacity: 1 });
+          line.setLatLngs(route.geometry).setStyle({ dashArray: null, opacity: 1 });
+        }).catch(() => { /* keep the dotted guide: it is not a checked route */ });
       }
-      const end = leg.final ? walk[1] : walk[0];
-      const html = leg.final ? '<div class="trip-end-pin"></div>' : '<div class="you-are-here"></div>';
       if (leg.final || !leg.from.id) {
-        L.marker(end, { icon: L.divIcon({ className: "", html, iconSize: [18, 18] }), title: leg.final ? leg.to.name || "" : t("map.youAreHere"), keyboard: false }).addTo(tripLayer);
+        const end = leg.final ? straight[1] : straight[0];
+        const html = leg.final ? '<div class="trip-end-pin"></div>' : '<div class="you-are-here"></div>';
+        L.marker(end, { pane: "tripMarkers", icon: L.divIcon({ className: "", html, iconSize: [18, 18] }), title: leg.final ? leg.to.name || "" : t("map.youAreHere"), keyboard: false }).addTo(tripLayer);
       }
+      return;
     }
-    if (leg.kind !== "ride" || !leg.shape.length) continue;
-    L.polyline(leg.shape, { color: cssVar("--surface"), weight: TRIP_WEIGHT + 4, opacity: 1, interactive: false, lineCap: "round" }).addTo(tripLayer);
-    L.polyline(leg.shape, { color: leg.mode === "bus" || leg.mode === "ferry" ? (leg.color || "#0039A6") : LINE_COLORS[leg.route] || "#808183", weight: TRIP_WEIGHT,
-      ...(leg.mode === "bus" ? { dashArray: "1 0" } : {}), opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
-  }
+    if (leg.kind !== "ride" || !leg.shape?.length) return;
+    legGeo[i] = leg.shape;
+    const color = legColor(leg);
+    L.polyline(leg.shape, { pane: "tripPane", color: surface, weight: TRIP_WEIGHT + 4, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
+    L.polyline(leg.shape, { pane: "tripPane", color, weight: TRIP_WEIGHT, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(tripLayer);
+    // Direction arrows a third and two thirds of the way, the line's bullet in the middle.
+    if (leg.shape.length > 1) {
+      [0.3, 0.72].forEach((share) => {
+        const { at, bearing } = alongLine(leg.shape, share);
+        L.marker(at, { pane: "tripMarkers", icon: arrowIcon(bearing, color), interactive: false, keyboard: false }).addTo(tripLayer);
+      });
+      const { at } = alongLine(leg.shape, 0.5);
+      const label = leg.mode === "bus" ? `<span class="route-label bus">${leg.route}</span>` : `<span class="route-label" style="--c:${color};--k:${inkOn(color)}">${leg.route}</span>`;
+      L.marker(at, { pane: "tripMarkers", icon: L.divIcon({ className: "", html: label, iconSize: null }), interactive: false, keyboard: false }).addTo(tripLayer);
+    }
+    // Where you board and where you change: a white ring you can tap for what happens there.
+    const first = rides[0] === leg;
+    const prev = rides[rides.indexOf(leg) - 1];
+    const ring = L.circleMarker(leg.shape[0], { pane: "tripMarkers", radius: first ? 6 : 8, color: cssVar("--ink"), weight: 2.5, fillColor: surface, fillOpacity: 1 });
+    const words = first ? t("preview.boardAt", { line: leg.route, place: leg.from?.name || "" })
+      : t("preview.changeAt", { from: prev?.route || "", line: leg.route, place: leg.from?.name || "" });
+    ring.bindTooltip(words, { direction: "top", offset: [0, -8] });
+    ring.on("click", () => { const step = document.querySelector(`.trip-step[data-leg="${i}"]`); step?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }); zoomToLeg(i); });
+    ring.addTo(tripLayer);
+  });
+}
+
+/** Emphasise one part of the journey (a hovered or chosen step). */
+function highlightLeg(i) {
+  highlightLayer.clearLayers();
+  const pts = legGeo[i];
+  if (!pts?.length) return;
+  const leg = shownTrip()?.legs[i];
+  const color = leg?.kind === "walk" ? (cssVar("--walk") || cssVar("--accent")) : legColor(leg || {});
+  L.polyline(pts, { pane: "tripMarkers", color: cssVar("--ink"), weight: TRIP_WEIGHT + 9, opacity: 0.18, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(highlightLayer);
+  L.polyline(pts, { pane: "tripMarkers", color, weight: TRIP_WEIGHT + 2, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(highlightLayer);
+}
+
+function zoomToLeg(i) {
+  const pts = legGeo[i];
+  if (!pts?.length) return;
+  highlightLeg(i);
+  if (pts.length === 1) map.setView(pts[0], 17);
+  else map.flyToBounds(pts, { ...panelPadding(), maxZoom: 17, duration: reducedMotion() ? 0 : 0.6 });
 }
 
 /** A trip end is {id, name} (a station) or {lat, lon, name, here?} (an address, a landmark, or you). */
@@ -1014,109 +1140,167 @@ function walkIsFaster() {
 
 const WALK_MUCH_FASTER_S = 20 * 60; // a transit option arriving this much later than walking isn't worth showing
 
+/** Every way shown for this trip: the transit options, plus walking when it is worth comparing. */
+function shownOptions() {
+  const walk = tripResult?.walk;
+  if (walk && (tripResult.walk_only || !tripResult.options?.length)) return [walk, ...(walk.alternatives || [])];
+  const options = [...(tripResult?.options || [])];
+  if (walk && tripWhen().mode === "now") options[walkIsFaster() ? "unshift" : "push"](walk);
+  return options;
+}
+
+/**
+ * Route preview: the chosen way summed up with a Start button, its full step-by-step journey
+ * (hover or tap a step to see it on the map), then the other ways as compact cards that say
+ * what they trade (time, fare, walking, changes). Tapping one makes it the chosen way.
+ */
 function renderTripOptions() {
   const box = $("trip-results");
-  if (tripPreview) { tripPreview = null; redraw(); }
   const walk = tripResult?.walk;
   if (walk && tripResult?.options?.length && !tripResult.walk_only && tripWhen().mode === "now") {
     // e.g. 1 AM in Whitestone: the buses have stopped and the "transit" plan is a 2-hour hike via the 7.
     const kept = tripResult.options.filter((o) => arrivalOf(o, isTimed(o) ? 0 : firstWait(o, o.departures)) <= walk.arrive_at + WALK_MUCH_FASTER_S);
     if (kept.length !== tripResult.options.length) tripResult = { ...tripResult, options: kept, hidden_slower: tripResult.options.length - kept.length };
   }
-  if (walk && (tripResult.walk_only || !tripResult.options?.length)) {
-    // The best way, then up to two other reasonable ways the walking router found.
-    box.replaceChildren(walkCard(walk, { faster: false, onOpen: () => openTripDetail(walk) }),
-      ...(walk.alternatives || []).map((alt) => walkCard(alt, { onOpen: () => openTripDetail(alt) })));
-    return;
-  }
-  if (!tripResult?.options.length) {
+  const options = shownOptions();
+  if (!options.length) {
+    tripOption = null;
+    tripPreview = null;
     box.replaceChildren(el("p", "meta", t(tripResult?.same_place ? "trip.samePlace" : tripResult?.no_service ? "trip.noService" : "trip.none")));
+    redraw();
     return;
   }
-  const fastest = Math.min(...tripResult.options.map((o) => o.minutes));
-  const warnings = (tripResult.not_step_free || []).map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
-  const when = tripWhen();
-  const basis = el("p", "meta trip-basis", t(!tripResult.timed ? "trip.basisTypical"
-    : tripResult.options.some((o) => o.live) ? "trip.basisLive" : tripResult.options.every(notOnlyTrains) ? "trip.basisPublished" : "trip.basisScheduled"));
   const faster = walkIsFaster();
-  const cards = tripResult.options.map((option) => Object.assign(optionCard(faster ? { ...option, labels: (option.labels || []).filter((l) => l !== "fastest") } : option, {
-    statuses, alerts, departures: option.departures, fare: tripResult.fare, when,
-    best: !faster && tripResult.options.length > 1 && option === tripResult.options[0] && option.minutes === fastest,
-    onOpen: () => openTripDetail(option),
-  }), { __option: option }));
-  if (walk && when.mode === "now") {
-    // Compare walking with the subway, door to door (waiting included), and say which is quicker.
-    const card = walkCard(walk, { faster, onOpen: () => openTripDetail(walk) });
-    const best = Math.min(...tripResult.options.map((o) => arrivalOf(o, isTimed(o) ? 0 : firstWait(o, o.departures))));
-    const note = el("p", "meta walk-compare", t("walk.compare", {
-      walk: duration(walk.minutes), transit: duration(Math.max(1, Math.round((best - Date.now() / 1000) / 60))),
-    }));
-    if (faster) cards.unshift(card, note); else cards.push(card);
-  }
-  box.replaceChildren(...warnings, ...cards, basis);
-  // Draw the top option's route straight away (bus and train lines, walks), and whichever card is hovered.
-  const options = tripResult?.options || [];
-  tripPreview = options[0] || null;
-  const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
-  if (fittedFor !== where && options.length) { fittedFor = where; fitTrip(tripPreview); } // a new trip only, not refreshes
-  cards.slice(0).forEach((card) => {
-    const option = card.__option;
-    if (!option) return;
-    const preview = () => { if (tripPreview !== option) { tripPreview = option; redraw(); } };
-    card.addEventListener("mouseenter", preview);
-    card.addEventListener("focus", preview);
+  if (faster) tripResult.options.forEach((o) => { o.labels = (o.labels || []).filter((l) => l !== "fastest"); });
+  bestAtLabels(tripResult.options || []);
+  if (!options.includes(tripOption)) tripOption = options[0];
+  const chosen = tripOption;
+  tripPreview = chosen;
+  const when = tripWhen();
+  const deps = (o) => (o === chosen ? { ...o.departures, ...tripDepartures } : o.departures);
+  const warnings = (tripResult.not_step_free || []).map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
+  // The summary carries the main action; the Start and Share buttons move in from the template.
+  const summary = routeSummary(chosen, {
+    statuses, alerts, fare: tripResult.fare, when, departures: chosen.walk_only ? undefined : firstLeaving(chosen),
+    actions: [START_BTN, SHARE_BTN],
   });
+  const journeyTitle = el("h3", "rs-section", t("preview.journey"));
+  const steps = optionSteps(chosen, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare, when });
+  wireSteps(steps);
+  const nodes = [...warnings, summary, journeyTitle, steps];
+  const others = options.filter((o) => o !== chosen);
+  if (others.length) {
+    nodes.push(el("h3", "rs-section", t("preview.otherWays")));
+    for (const option of others) {
+      const card = option.walk_only
+        ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
+        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, onOpen: () => chooseOption(option) });
+      card.classList.add("alt-option");
+      const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
+      if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
+      const preview = () => { if (tripPreview !== option) { tripPreview = option; drawTrip(); } };
+      const back = () => { if (tripPreview !== chosen) { tripPreview = chosen; drawTrip(); } };
+      card.addEventListener("mouseenter", preview);
+      card.addEventListener("mouseleave", back);
+      card.__option = option;
+      nodes.push(card);
+    }
+  }
+  nodes.push(el("p", "meta trip-basis", t(chosen.walk_only ? "walk.basis" : !tripResult.timed ? "trip.basisTypical"
+    : chosen.live ? "trip.basisLive" : notOnlyTrains(chosen) ? "trip.basisPublished" : "trip.basisScheduled")));
+  if (!chosen.walk_only && tripFrom?.id && tripTo?.id) nodes.push(COMMUTE_BTN);
+  box.replaceChildren(...nodes);
+  const status = $("trip-status");
+  if (status) status.textContent = `${t("preview.summary")}: ${summary.querySelector(".rs-minutes")?.textContent || ""}, ${summary.querySelector(".rs-times")?.textContent || ""}`;
+  renderCommuteButton();
+  const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
+  if (fittedFor !== where) { // a new trip only, not refreshes
+    fittedFor = where;
+    if (isPhone()) showSheetForPreview();
+    fitTrip(chosen);
+  }
   redraw();
 }
 
-/** Zoom the map to a whole trip (start, every stop, end), leaving room for the panel. */
-function fitTrip(option) {
-  if (!option) return;
-  const pts = option.legs.flatMap((l) => [l.from, l.to, ...(l.stops || [])]).filter((p) => Number.isFinite(p?.lat)).map((p) => [p.lat, p.lon]);
-  if (pts.length > 1) map.fitBounds(pts, { ...panelPadding(), maxZoom: 16 });
+// Start, Share and "Save as my commute" live in the template; the route summary borrows them.
+const START_BTN = document.getElementById("trip-start");
+const SHARE_BTN = document.getElementById("trip-share");
+const COMMUTE_BTN = document.getElementById("trip-commute");
+const firstLeaving = (option) => tripDepartures[option.legs.indexOf(firstRide(option))] || option.departures;
+
+/** Steps on the map: hovering shows a step's part of the route, a tap on its heading zooms to it. */
+function wireSteps(steps) {
+  steps.querySelectorAll(".trip-step[data-leg]").forEach((step) => {
+    const i = Number(step.dataset.leg);
+    step.addEventListener("mouseenter", () => highlightLeg(i));
+    step.addEventListener("mouseleave", () => highlightLayer.clearLayers());
+    const title = step.querySelector(".trip-step-title");
+    if (!title) return;
+    const go = () => { if (isPhone()) setSheet(SHEET_PEEK_PX + 60); zoomToLeg(i); };
+    const button = el("button", "step-zoom-btn");
+    button.type = "button";
+    button.setAttribute("aria-label", `${t("preview.showOnMap")}: ${title.textContent}`);
+    button.title = t("preview.showOnMap");
+    button.append(icon("map-pin"));
+    button.addEventListener("click", (e) => { e.stopPropagation(); go(); });
+    title.append(button);
+  });
 }
 
-async function openTripDetail(option) {
+/** Make another option the chosen one (from its card). */
+function chooseOption(option) {
+  tripOption = option;
+  tripDepartures = {};
+  renderTripOptions();
+  fitTrip(option, true);
+  $("map-panel-body").scrollTop = 0;
+  openTripDetail(option, { quiet: true });
+}
+
+function renderCommuteButton() {
+  const saved = loadCommute();
+  const isCommute = saved && tripFrom?.id && tripTo?.id && saved.from.id === tripFrom.id && saved.to.id === tripTo.id;
+  const button = COMMUTE_BTN;
+  button.hidden = !(tripFrom?.id && tripTo?.id) || !!tripOption?.walk_only;
+  button.textContent = t(isCommute ? "commute.saved" : "commute.save");
+  button.setAttribute("aria-pressed", String(Boolean(isCommute)));
+}
+
+/** Zoom the map to a whole trip (every point drawn), leaving room for the panel or sheet. */
+function fitTrip(option, animate = false) {
+  if (!option) return;
+  const pts = option.legs.flatMap((l) => [l.from, l.to, ...(l.stops || [])]).filter((p) => Number.isFinite(p?.lat)).map((p) => [p.lat, p.lon])
+    .concat(option.legs.flatMap((l) => l.shape || []));
+  if (pts.length < 2) return;
+  const opts = { ...panelPadding(), maxZoom: 16 };
+  if (animate && !reducedMotion()) map.flyToBounds(pts, { ...opts, duration: 0.6 });
+  else map.fitBounds(pts, opts);
+}
+
+/** Load live departures for the chosen option (times the plan doesn't have yet). */
+async function openTripDetail(option, { quiet = false } = {}) {
+  if (!quiet && option !== tripOption) { chooseOption(option); return; }
   tripOption = option;
   recordLines(option.legs.filter((l) => l.kind === "ride").map((l) => l.route));
-  tripDepartures = {};
   closeStationPanel();
   showPanelSection();
-  $("map-panel-body").scrollTop = 0;
-  if (isPhone()) setPanel(true, true);
-  $("trip-detail-title").textContent = t("trip.to", { place: placeName(tripTo) });
-  $("trip-commute").hidden = !!option.walk_only;
-  renderTripDetail();
-  redraw();
-  const points = option.legs.flatMap((l) => (l.shape || [])
-    .concat(Number.isFinite(l.from?.lat) ? [[l.from.lat, l.from.lon]] : [])
-    .concat(Number.isFinite(l.to?.lat) ? [[l.to.lat, l.to.lon]] : []));
-  if (points.length) map.flyToBounds(points, { ...panelPadding(), maxZoom: 15, duration: reducedMotion() ? 0 : 0.8 });
   if (option.walk_only) return;
-  // Timed trips have their train times already; live bus times (Bus Time) still help.
   if (isTimed(option) && !option.legs.some((l) => l.mode === "bus")) return;
-  tripDepartures = await loadDepartures(option, { busOnly: isTimed(option) });
-  if (tripOption === option) renderTripDetail();
+  const got = await loadDepartures(option, { busOnly: isTimed(option) });
+  if (tripOption === option) { tripDepartures = got; renderTripOptions(); }
 }
 
 function renderTripDetail() {
-  if (!tripOption) return;
-  $("trip-detail-body").replaceChildren(
-    readAloudButton(() => `${$("trip-detail-title").textContent}. ${spokenText($("trip-detail-body"))}`),
-    optionSteps(tripOption, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare, when: tripWhen() }),
-  );
-  const saved = loadCommute();
-  const isCommute = saved && tripFrom?.id && tripTo?.id && saved.from.id === tripFrom.id && saved.to.id === tripTo.id;
-  $("trip-commute").hidden = !(tripFrom?.id && tripTo?.id);
-  $("trip-commute").textContent = t(isCommute ? "commute.saved" : "commute.save");
-  $("trip-commute").setAttribute("aria-pressed", String(Boolean(isCommute)));
+  if (tripResult) renderTripOptions();
 }
 
+/** Back to the plain list: no option chosen (the top one is still drawn). */
 function closeTripDetail() {
   if (!tripOption) return;
   tripOption = null;
   showPanelSection();
-  redraw();
+  if (tripResult) renderTripOptions();
+  else redraw();
 }
 
 // ---------- live navigation ----------
@@ -1298,7 +1482,7 @@ function renderPreferOptions() {
 function panelPadding() {
   const panel = $("map-panel").getBoundingClientRect();
   return window.matchMedia(MOBILE).matches
-    ? { paddingTopLeft: [20, 20], paddingBottomRight: [20, panel.height + 20] }
+    ? { paddingTopLeft: [20, 70], paddingBottomRight: [64, (sheetHeight ?? panel.height) + 20] } // the sheet's resting height, not mid-animation
     : { paddingTopLeft: [panel.right + 20, 20], paddingBottomRight: [20, 20] };
 }
 
@@ -1322,6 +1506,13 @@ function setSheet(px) {
   $("map-panel").classList.toggle("collapsed", !open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");
+}
+
+/** Phones: when a journey appears, show its summary and Start button over the bottom of the map. */
+const SHEET_PREVIEW_PX = 300;
+function showSheetForPreview() {
+  const max = $("map-panel").parentElement.clientHeight;
+  setSheet(Math.min(SHEET_PREVIEW_PX, max * SHEET_STOPS[0]));
 }
 
 function snapSheet(px) {
@@ -1522,7 +1713,23 @@ function addMapControls() {
         else shell.requestFullscreen?.().then(() => map.invalidateSize()).catch(() => {});
       });
       full.hidden = !document.fullscreenEnabled;
-      box.append(styles, full);
+      const whole = el("button", "map-whole-btn");
+      whole.id = "map-whole-btn";
+      whole.type = "button";
+      whole.hidden = true;
+      whole.setAttribute("aria-label", t("preview.wholeJourney"));
+      whole.title = t("preview.wholeJourney");
+      whole.append(icon("route"));
+      whole.addEventListener("click", () => { highlightLayer.clearLayers(); fitTrip(shownTrip(), true); });
+      const context = el("button", "map-context-btn");
+      context.id = "map-context-btn";
+      context.type = "button";
+      context.hidden = true;
+      context.setAttribute("aria-label", t("preview.otherTransit"));
+      context.setAttribute("aria-pressed", "false");
+      context.append(icon("eye"));
+      context.addEventListener("click", () => { showContext = !showContext; redraw(); });
+      box.append(styles, whole, context, full);
       return box;
     },
   });
@@ -1542,10 +1749,13 @@ async function start() {
   dimRenderer = L.canvas({ pane: "dimmed" });
   setTiles();
   onThemeChange(() => { setTiles(); redraw(); });
+  map.createPane("tripPane").style.zIndex = "450"; // the chosen journey, above every network line
+  map.createPane("tripMarkers").style.zIndex = "640"; // its arrows, labels and change points
   linesLayer.addTo(map);
   tripLayer.addTo(map);
+  highlightLayer.addTo(map);
   trainLayer = createTrainLayer(map, {
-    visibleRoutes: (route) => (tripOption ? tripOption.legs.some((l) => l.kind === "ride" && l.route === route) : lineVisible(route)),
+    visibleRoutes: (route) => (shownTrip() ? !navigation && (showContext || shownTrip().legs.some((l) => l.kind === "ride" && l.route === route)) : lineVisible(route)),
     onStation: (id) => { const s = byId.get(id); if (s) { map.closePopup(); openStation(s); } },
   });
   trainLayer.onUpdate(({ count, ok }) => {
