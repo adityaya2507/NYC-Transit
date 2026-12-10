@@ -266,7 +266,23 @@ def scenarios(browser, base, out):
         assert "Ferry" in legend and "Bus part" in legend, legend[:200]
         return f"ferry layer: {pins} terminals, kept after reload; legend has walk/bus/ferry/entrance rows"
 
+    def update_notice(page):
+        page.goto(base + "/", wait_until="load")
+        page.wait_for_timeout(2500)  # the service worker installs
+        page.reload(wait_until="load")  # now a worker controls the page
+        page.wait_for_timeout(1000)
+        if not page.evaluate("() => !!navigator.serviceWorker?.controller"):
+            return "skipped: no service worker control in this browser"
+        assert page.locator("#update-banner").count() == 0, "update notice shown without an update"
+        page.evaluate("() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))")
+        page.wait_for_selector("#update-banner", timeout=5000)
+        text = page.locator("#update-banner").inner_text()
+        page.locator("#update-banner .text-btn").click()
+        assert page.locator("#update-banner").count() == 0, "Later didn't dismiss"
+        return " ".join(text.split())
+
     scenario("trip", trip)
+    scenario("update-notice", update_notice)
     scenario("map-layers", map_layers)
     scenario("step-free", step_free)
     scenario("station-board", board)
