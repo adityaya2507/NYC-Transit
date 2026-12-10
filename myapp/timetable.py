@@ -203,7 +203,7 @@ def ensure_loaded(background=True):
 
     def work():
         try:
-            _install(_with_file_lock(download_and_compile))
+            _install(_with_file_lock(build_lowered))
             _state["error"] = None
         except Exception as error:
             _state["error"] = str(error)
@@ -215,6 +215,40 @@ def ensure_loaded(background=True):
     else:
         work()
     return _state["table"]
+
+
+CHILD_NICE = 10  # the build runs at lower CPU priority than the web server
+CHILD_TIMEOUT_SECONDS = 15 * 60
+_CHILD_CODE = (
+    "import os, django; os.nice({nice}); os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'nyctransit.settings'); "
+    "django.setup(); from myapp import timetable; timetable.download_and_compile()"
+)
+
+
+def build_lowered():
+    """Download and compile the timetable in a child process at lower CPU priority, then read its file.
+
+    Render's free instance has a tenth of a CPU. Compiling in a thread of the web process competes
+    with requests for that CPU and for Python's GIL, so the health check could time out and Render
+    restarted the server mid-build. A niced child leaves the web process first in line, and its
+    memory is given back when it exits. TIMETABLE_BUILD_PROCESS=0 builds in-process as before;
+    so does any failure to start the child.
+    """
+    if os.environ.get("TIMETABLE_BUILD_PROCESS", "1") == "0":
+        return download_and_compile()
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parent.parent
+    try:
+        done = subprocess.run([sys.executable, "-c", _CHILD_CODE.format(nice=CHILD_NICE)], cwd=root,
+                              timeout=CHILD_TIMEOUT_SECONDS, capture_output=True, text=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        log.warning("timetable: child build didn't run (%s); building in-process", error)
+        return download_and_compile()
+    if done.returncode != 0:
+        raise RuntimeError(f"timetable build failed: {(done.stderr or '').strip().splitlines()[-1:] or done.returncode}")
+    return _read(RUNTIME_PATH)
 
 
 def downloads_allowed():
