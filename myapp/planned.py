@@ -29,7 +29,7 @@ OPEN_ENDED_DAYS = 30  # an alert with no end is drawn up to this far ahead
 BOROUGHS = ["Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island"]
 
 # Kinds of change, from the MTA's alert types (e.g. "Planned - Part Suspended").
-KINDS = ["suspended", "stops_skipped", "reroute", "station", "delays", "other"]
+KINDS = ["suspended", "stops_skipped", "reroute", "reduced", "station", "delays", "other"]
 
 
 def kind_of(alert_type):
@@ -40,6 +40,8 @@ def kind_of(alert_type):
         return "stops_skipped"
     if any(w in text for w in ("reroute", "express to local", "local to express", "service change", "detour", "extra transfer")):
         return "reroute"
+    if "reduced" in text or "less frequent" in text or "fewer trains" in text:
+        return "reduced"
     if "station" in text or "closed" in text or "elevator" in text:
         return "station"
     if "delay" in text or "slow" in text:
@@ -136,7 +138,7 @@ def _is_planned(alert):
 
 def statuses_at(moment, exclude_info=True):
     """{route: alert type} for alerts in effect at `moment` (a datetime). Worst kind wins."""
-    rank = {"suspended": 0, "stops_skipped": 1, "reroute": 2, "delays": 3, "other": 4, "station": 5}
+    rank = {"suspended": 0, "stops_skipped": 1, "reroute": 2, "reduced": 3, "delays": 3, "other": 4, "station": 5}
     best = {}
     moment = moment.astimezone(NEW_YORK)
     far = moment - timezone.now() > UNPLANNED_HORIZON
@@ -160,7 +162,8 @@ def affecting(routes, start, end):
     far = start - timezone.now() > UNPLANNED_HORIZON
     for entry in occurrences(start, end + timedelta(seconds=1), include_now=not far):
         if set(entry["routes"]) & set(routes):
-            hits.append({k: entry[k] for k in ("id", "type", "kind", "header", "routes", "start", "end")})
+            hits.append({**{k: entry[k] for k in ("id", "type", "kind", "header", "routes", "start", "end")},
+                         "stations": [st["id"] for st in entry["stations"]]})
     seen, out = set(), []
     for h in hits:
         if h["id"] not in seen:
@@ -257,6 +260,26 @@ def problems_for_trip(depart, arrive_by, current):
         return current
 
 
+IMPACT_ORDER = ["your_stops", "line", "elsewhere"]
+SERIOUS_KINDS = {"suspended", "stops_skipped", "reroute"}
+
+
+def journey_impact(hit, rides):
+    """Does an alert touch this journey? "your_stops": it names a station you board, pass or leave
+    at on that line; "elsewhere": it names stations on your line, none of them yours; "line": it
+    names no stations (the whole line, or we can't tell)."""
+    named = set(hit.get("stations") or [])
+    if not named:
+        return "line"
+    for leg in rides:
+        if leg.get("route") not in hit.get("routes", []):
+            continue
+        mine = {s.get("id") for s in leg.get("stops", [])} | {leg.get("from", {}).get("id"), leg.get("to", {}).get("id")}
+        if named & mine:
+            return "your_stops"
+    return "elsewhere"
+
+
 def annotate_trip(result):
     """Add "planned_work" to each option: alerts in effect on its lines while you'd ride them."""
     for option in (result or {}).get("options", []):
@@ -270,9 +293,12 @@ def annotate_trip(result):
             else:
                 start = timezone.now()
                 end = start + timedelta(minutes=option.get("minutes") or 30)
-            option["planned_work"] = [
-                h for h in affecting({leg["route"] for leg in rides}, start, end) if h["kind"] != "station"
-            ][:5]
+            hits = [h for h in affecting({leg["route"] for leg in rides}, start, end) if h["kind"] != "station"]
+            for h in hits:
+                h["affects"] = journey_impact(h, rides)
+            hits.sort(key=lambda h: IMPACT_ORDER.index(h["affects"]))
+            option["planned_work"] = hits[:5]
+            option["disrupted_stops"] = any(h["affects"] == "your_stops" and h["kind"] in SERIOUS_KINDS for h in hits)
         except Exception:
             option["planned_work"] = []
     return result

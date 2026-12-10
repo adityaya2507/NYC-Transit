@@ -318,6 +318,11 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     line.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", notes.length)));
     flags.append(line);
   }
+  if (option.disrupted_stops) {
+    const line = el("span", "trip-flag bad");
+    line.append(icon("triangle-alert"), document.createTextNode(t("trip.disruptedStops")));
+    flags.append(line);
+  }
   if (option.planned_work?.length) {
     const line = el("span", "trip-flag planned");
     line.append(icon("calendar"), document.createTextNode(tn("trip.plannedWork", option.planned_work.length)));
@@ -363,8 +368,10 @@ export function plannedWorkBox(option) {
   const summary = el("summary");
   summary.append(icon("calendar"), document.createTextNode(tn("trip.plannedWork", work.length)));
   box.append(summary);
+  if (work.some((w) => w.affects === "your_stops")) box.open = true; // it's about your ride: don't hide it
   work.forEach((w) => {
-    const p = el("p");
+    const p = el("p", w.affects ? `impact-${w.affects}` : null);
+    if (w.affects) p.append(el("strong", "impact", `${t(`impact.${w.affects}`)}: `));
     p.append(routeText(w.header));
     box.append(p);
   });
