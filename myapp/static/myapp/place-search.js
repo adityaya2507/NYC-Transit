@@ -176,6 +176,42 @@ export function matchStations(stations, query) {
 }
 
 /**
+ * A one-line box can't show "NYU Tandon School of Engineering" on a phone. While the box isn't
+ * being edited, a wrapped copy of the text is shown in its place (the field grows to two lines);
+ * while typing, it's the normal input. Works however the value is set (typed, picked, or set by
+ * other code), since the value setter is watched.
+ */
+export function showFullText(input) {
+  if (!input?.parentNode || typeof document === "undefined" || input.closest?.(".field-wrap")) return () => {};
+  const wrap = el("span", "field-wrap");
+  const full = el("span", "field-full");
+  full.setAttribute("aria-hidden", "true");
+  input.parentNode.insertBefore(wrap, input);
+  wrap.append(input, full);
+  const sync = () => {
+    full.textContent = input.value;
+    const style = getComputedStyle(input);
+    full.style.padding = style.padding;
+    full.style.font = style.font;
+    wrap.classList.remove("is-long");
+    wrap.classList.toggle("is-long", input.value.length > 0 && input.scrollWidth > input.clientWidth + 1);
+  };
+  const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  try {
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get() { return proto.get.call(this); },
+      set(v) { proto.set.call(this, v); queueMicrotask(sync); },
+    });
+  } catch (_) {}
+  input.addEventListener("input", sync);
+  input.addEventListener("blur", sync);
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (document.activeElement !== input) sync(); }).observe(wrap);
+  sync();
+  return sync;
+}
+
+/**
  * Turn an input into a place search box.
  * opts: {input, results, stations: () => [...], allowHere, onPick(place), onHere(), onClear()}
  * Returns {pickTop(): Promise<boolean>, close(), refresh()}.
@@ -190,6 +226,7 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   input.setAttribute("autocapitalize", "off");
   input.setAttribute("spellcheck", "false");
   results.id = results.id || listId;
+  const syncFull = showFullText(input);
   let items = []; // [{place, kind}] in display order
   let active = -1;
   let timer = null;
@@ -240,6 +277,7 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     input.title = [place.name, place.label].filter(Boolean).join(", ");
     try { input.setSelectionRange(0, 0); } catch (_) {}
     input.scrollLeft = 0;
+    syncFull();
   }
 
   function highlight(i) {
