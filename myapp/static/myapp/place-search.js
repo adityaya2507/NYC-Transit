@@ -125,9 +125,10 @@ const metres = (a, b) => {
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** City answers first for addresses; OpenStreetMap places added unless they're the same place again. */
-export function mergePlaces(nyc, osm, query = "") {
-  const first = /^\d/.test(query) ? nyc : [...nyc.filter((p) => squash(p.name).startsWith(squash(query))), ...osm];
-  const rest = /^\d/.test(query) ? osm : nyc.filter((p) => !squash(p.name).startsWith(squash(query)));
+export function mergePlaces(nyc, osm, query = "", serverFirst = false) {
+  const keep = serverFirst || /^\d/.test(query); // an address, or the server matched a known name/alias
+  const first = keep ? nyc : [...nyc.filter((p) => squash(p.name).startsWith(squash(query))), ...osm];
+  const rest = keep ? osm : nyc.filter((p) => !squash(p.name).startsWith(squash(query)));
   const merged = [];
   for (const p of [...first, ...rest]) {
     const k = squash(p.name);
@@ -367,8 +368,8 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     // Businesses and other OpenStreetMap places come from Photon, asked by the browser itself.
     const osm = full ? Promise.resolve(null) : photonSearch(query, area).then((r) => r, () => null);
     const promise = Promise.all([server, osm]).then(([d, places]) => {
-      const merged = mergePlaces(d.results, places || [], query);
-      if (area) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
+      const merged = mergePlaces(d.results, places || [], query, !!d.corrected);
+      if (area && !d.corrected) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
       // Only call it a problem when it changes what the rider sees.
       lastProblem = merged.length ? "" : d.problem || (d.status === "no_match_partial" ? "partial" : "");
       return merged;
