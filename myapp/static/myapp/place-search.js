@@ -313,12 +313,12 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     if (nodes.length && !loading) highlight(items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
   }
 
-  /** The area to rank a chain's branches by, rounded to about 1 km: never the rider's exact spot. */
+  /** The area to rank a chain's branches by, rounded to about 100 m: never the rider’s exact spot. */
   function nearPoint() {
     const p = near?.();
     if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lon)) return null;
     if (p.lat < NYC.south || p.lat > NYC.north || p.lon < NYC.west || p.lon > NYC.east) return null;
-    return { lat: Math.round(p.lat * 100) / 100, lon: Math.round(p.lon * 100) / 100 };
+    return { lat: Math.round(p.lat * 1000) / 1000, lon: Math.round(p.lon * 1000) / 1000 };
   }
 
   function geocode(query, full = false) {

@@ -69,6 +69,10 @@ jobs:
             ${{ inputs.quick && '--quick' || '' }} \
             ${{ env.BASE == 'http://127.0.0.1:8000' && '--strict' || '' }}
 
+      - name: Navigation simulations
+        if: always() && env.BASE == 'http://127.0.0.1:8000'
+        run: python e2e/nav_sim.py "$BASE"
+
       - name: Lighthouse (mobile)
         if: always()
         continue-on-error: true

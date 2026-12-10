@@ -1,0 +1,211 @@
+"""Navigation reliability simulations: a headless phone browser with a fake clock and fake GPS,
+against the real pages and scripts. The trip, walking-route and arrival answers are fixed test data
+(so the checks don't depend on the timetable or OpenStreetMap). These are SIMULATIONS, not
+real-world tests: real GPS underground, real tall-building drift and real phones are not covered.
+
+    python e2e/nav_sim.py http://127.0.0.1:8000     # exits 1 if any check fails
+"""
+import json, os, sys, time
+from urllib.parse import parse_qs, urlparse
+from playwright.sync_api import sync_playwright
+
+base = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+S = (40.7560, -73.9870); E = (40.7578, -73.9850)
+WALK = f"{base}/plan/?from_lat={S[0]}&from_lon={S[1]}&from_name=Start%20corner&to_lat={E[0]}&to_lon={E[1]}&to_name=Bryant%20Park&travel=walk"
+results = {}
+A = {"id": "317", "name": "Times Sq-42 St", "lat": 40.75529, "lon": -73.98760}
+B = {"id": "338", "name": "Atlantic Av-Barclays Ctr", "lat": 40.68446, "lon": -73.97689}
+
+
+def fake_walk(route):
+    q = parse_qs(urlparse(route.request.url).query)
+    fa = [float(x) for x in q["from"][0].split(",")]; ta = [float(x) for x in q["to"][0].split(",")]
+    mid = [fa[0], ta[1]]
+    route.fulfill(json={"estimated": False, "source": "osrm", "distance_m": 310, "duration_s": 250, "geometry": [fa, mid, ta],
+                        "steps": [{"type": "depart", "modifier": "", "name": "West 44th Street", "distance_m": 120, "duration_s": 95, "at": fa},
+                                  {"type": "turn", "modifier": "right", "name": "7th Avenue", "distance_m": 190, "duration_s": 155, "at": mid},
+                                  {"type": "arrive", "modifier": "", "name": "", "distance_m": 0, "duration_s": 0, "at": ta}]})
+
+
+def fake_trip(route, mode="subway"):
+    t0 = int(time.time()) + 240
+    def opt(line, mins, label):
+        ride = {"kind": "ride", "route": line, "mode": mode, "also": [], "direction": "S", "toward": ["Jamaica" if mode == "bus" else "Flatbush Av"],
+                "from": {"id": A["id"], "name": A["name"]}, "to": {"id": B["id"], "name": B["name"]},
+                "stops": [{"id": A["id"], "name": A["name"], "min": 0, "time": t0}, {"id": B["id"], "name": B["name"], "min": mins - 4, "time": t0 + (mins - 4) * 60}],
+                "minutes": mins - 4, "depart": t0, "arrive": t0 + (mins - 4) * 60, "live": False, "shape": [[A["lat"], A["lon"]], [B["lat"], B["lon"]]]}
+        return {"minutes": mins, "labels": [label], "leave_at": t0, "arrive_at": t0 + mins * 60, "transfers": 0, "walk_m": 120, "live": False,
+                "legs": [{"kind": "walk", "from": {"id": None, "name": "Start", "lat": A["lat"] + 0.002, "lon": A["lon"] - 0.002}, "to": {"id": A["id"], "name": A["name"], "lat": A["lat"], "lon": A["lon"]}, "minutes": 4,
+                          "entrance": {"kind": "elevator", "corner": "NW", "streets": "7th Ave & 42nd St", "lat": A["lat"] + 0.0003, "lon": A["lon"] - 0.0002}},
+                         ride,
+                         {"kind": "walk", "from": {"id": B["id"], "name": B["name"], "lat": B["lat"], "lon": B["lon"]}, "to": {"id": None, "name": "Barclays Center", "lat": B["lat"] - 0.0015, "lon": B["lon"] + 0.001}, "minutes": 3, "final": True}]}
+    line = "Q43" if mode == "bus" else "2"
+    route.fulfill(json={"options": [opt(line, 24, "fastest"), opt(line, 27, "fewest_transfers")], "timed": True, "basis": "timetable", "fare": 3.0,
+                        "live_feeds": 8, "live_missing": 0, "from": {"id": A["id"], "name": A["name"]}, "to": {"id": B["id"], "name": B["name"]}})
+
+
+def fake_arrivals(route):
+    now = int(time.time())
+    route.fulfill(json={"arrivals": {"N": [], "S": [{"route": "2", "toward": "Brooklyn", "minutes": 3, "at": now + 180}]},
+                        "updated": now, "available": True, "complete": True, "station": {"id": A["id"], "name": A["name"]}})
+
+
+def mock(pg, mode="subway"):
+    pg.route("**/api/walk/**", fake_walk)
+    pg.route("**/api/trip/**", lambda r: fake_trip(r, mode))
+    pg.route("**/api/arrivals/**", fake_arrivals)
+
+def check(name, ok, detail=""):
+    results[name] = bool(ok)
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{detail}]" if detail else ""))
+
+
+def banner(pg):
+    return pg.locator(".nav-banner").inner_text().replace("\n", " / ")
+
+
+def state(pg):
+    return pg.evaluate("() => { const s = window.nycNavState?.(); return s ? {index: s.index, verified: s.verified, problem: s.routeProblem, n: s.route?.geometry?.length, first: s.route?.geometry?.[0], estimated: !!s.route?.estimated} : null; }")
+
+
+def start_walk(pg):
+    pg.goto(WALK); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(1500)
+    pg.locator(".walk-option").first.click(); pg.wait_for_timeout(800)
+    pg.locator("#trip-start").click(); pg.wait_for_timeout(1500)
+
+
+def step_to(pg, ctx, lat, lon, ms=9000, acc=8):
+    pg.clock.fast_forward(ms); ctx.set_geolocation({"latitude": lat, "longitude": lon, "accuracy": acc}); pg.wait_for_timeout(500)
+
+
+with sync_playwright() as p:
+    chrome = os.environ.get("CHROME_PATH")
+    b = p.chromium.launch(**({"executable_path": chrome} if chrome else {}))
+
+    def new_ctx(perm=True, at=S):
+        return b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block",
+                             geolocation={"latitude": at[0], "longitude": at[1], "accuracy": 8}, permissions=["geolocation"] if perm else [])
+
+    # 1. Wrong turn while the walking router is down: keep the checked route, say so, never a straight line.
+    ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    mock(pg); pg.clock.install(); start_walk(pg)
+    check("walk starts on a checked street route", state(pg)["verified"])
+    pg.route("**/api/walk/**", lambda r: r.abort())
+    for lon in (-73.9866, -73.9862, -73.9858):
+        step_to(pg, ctx, S[0], lon, 12000)
+    for k in range(1, 10):
+        step_to(pg, ctx, S[0] - 0.0001 * k, -73.9858)
+    pg.wait_for_timeout(1500); st = state(pg)
+    check("wrong turn + router down keeps the last checked route", st["verified"] and not st["estimated"], json.dumps(st))
+    check("rider is told the route couldn't be updated", "last checked route" in banner(pg), banner(pg)[:140])
+    check("no page errors (wrong turn)", not errs, "; ".join(errs[:2]))
+
+    # 2. Connection drops mid-walk, then returns.
+    pg.unroute("**/api/walk/**"); pg.route("**/api/walk/**", fake_walk)
+    ctx.set_offline(True); pg.evaluate("window.dispatchEvent(new Event('offline'))"); pg.wait_for_timeout(500)
+    check("offline: guidance continues on the checked route", state(pg)["verified"] and "Offline" in banner(pg), banner(pg)[:140])
+    ctx.set_offline(False); pg.evaluate("window.dispatchEvent(new Event('online'))"); pg.wait_for_timeout(800)
+    check("back online: offline notice cleared", "Offline" not in banner(pg))
+
+    # 3. Accidental refresh mid-walk while routing is unavailable: resume, same stage, checked route.
+    saved = pg.evaluate("JSON.parse(localStorage.getItem('nyc-transit-nav'))")
+    check("trip and checked route saved on the device", saved and saved.get("routes") and len(saved["routes"]["0"]["geometry"]) > 1)
+    pg.unroute("**/api/walk/**"); pg.route("**/api/walk/**", lambda r: r.abort())
+    pg.reload(); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(2500)
+    st = state(pg)
+    check("refresh resumes navigation", st is not None and pg.locator(".nav-screen").count() == 1)
+    check("after refresh with router down: still the checked route", st and st["verified"] and not st["estimated"], json.dumps(st))
+    ctx.close()
+
+    # 4. Router down from the very start (nothing saved): straight-line guide, clearly labelled, dashed.
+    ctx = new_ctx(); pg = ctx.new_page(); pg.clock.install()
+    # What our server answers when OpenStreetMap routing (OSRM) is down: an estimate, flagged.
+    est = {"estimated": True, "distance_m": 260, "duration_s": 250, "geometry": [], "steps": []}
+    mock(pg); pg.unroute("**/api/walk/**"); pg.route("**/api/walk/**", lambda r: r.fulfill(json=est))
+    pg.goto(WALK); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(1500)
+    pg.evaluate("localStorage.removeItem('nyc-transit-nav')")
+    pg.locator(".walk-option").first.click(); pg.wait_for_timeout(800); pg.locator("#trip-start").click(); pg.wait_for_timeout(2000)
+    st = state(pg)
+    check("cold start with router down: straight-line guide", st and st["estimated"])
+    check("straight-line guide labelled as not a checked route", "not a checked walking route" in banner(pg), banner(pg)[:160])
+    ctx.close()
+
+    # 5. Subway trip: walk -> board -> underground (no GPS) -> off -> walk -> arrive; missed train.
+    def subway_trip(bus=False):
+        ctx = new_ctx(at=(40.7575, -73.9875)); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.clock.install()
+        mock(pg, "bus" if bus else "subway")
+        pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(2500)
+        pg.locator(".trip-option:not(.walk-option)").first.click(); pg.wait_for_timeout(800)
+        pg.locator("#trip-start").click(); pg.wait_for_timeout(1500)
+        return ctx, pg, errs
+
+    ctx, pg, errs = subway_trip()
+    nav = pg.evaluate("JSON.parse(localStorage.getItem('nyc-transit-nav'))")
+    ent = nav["option"]["legs"][0]["entrance"]
+    step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
+    check("walk -> board: reaches the platform stage", state(pg)["index"] == 1, banner(pg)[:100])
+    pg.get_by_text("I'm on the train").click(); pg.wait_for_timeout(600)
+    # Underground: no fixes at all for 12 minutes.
+    for _ in range(6):
+        pg.clock.fast_forward(120000); pg.wait_for_timeout(300)
+    check("underground GPS loss: stays on the ride, no false 'missed' alert", state(pg)["index"] == 2 and "has left" not in banner(pg), banner(pg)[:120])
+    pg.get_by_text("I got off").click(); pg.wait_for_timeout(1500)
+    st = state(pg); exit_ = nav["option"]["legs"][2]["from"]
+    near_station = st and st["first"] and abs(st["first"][0] - exit_["lat"]) < 0.002 and abs(st["first"][1] - exit_["lon"]) < 0.002
+    check("ride -> walk: last walk starts at the station, not the stale pre-ride fix", near_station, json.dumps(st))
+    end = nav["option"]["legs"][-1]["to"]
+    step_to(pg, ctx, end["lat"], end["lon"], 15000); step_to(pg, ctx, end["lat"] + 0.00001, end["lon"], 5000); pg.wait_for_timeout(1200)
+    check("walk -> arrived", "arrived" in banner(pg).lower() or "You're here" in banner(pg) or state(pg)["index"] == 4, banner(pg)[:100])
+    check("no page errors (subway trip)", not errs, "; ".join(errs[:2]))
+    ctx.close()
+
+    # Missed train (a): live arrivals keep coming -> the banner moves on to the next train.
+    ctx, pg, errs = subway_trip()
+    nav = pg.evaluate("JSON.parse(localStorage.getItem('nyc-transit-nav'))"); ent = nav["option"]["legs"][0]["entrance"]
+    step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
+    for _ in range(5):
+        pg.clock.fast_forward(120000); ctx.set_geolocation({"latitude": ent["lat"], "longitude": ent["lon"], "accuracy": 15}); pg.wait_for_timeout(400)
+    pg.wait_for_timeout(1500)
+    text = banner(pg)
+    check("missed train with live data: shows the next train", "Train in" in text or "arriving" in text, text[:80])
+    ctx.close()
+    # Missed train (b): no live data -> alert, then "Missed it?" plans again from here.
+    ctx, pg, errs = subway_trip()
+    pg.unroute("**/api/arrivals/**"); pg.route("**/api/arrivals/**", lambda r: r.abort())
+    nav = pg.evaluate("JSON.parse(localStorage.getItem('nyc-transit-nav'))"); ent = nav["option"]["legs"][0]["entrance"]
+    step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
+    for _ in range(5):
+        pg.clock.fast_forward(120000); ctx.set_geolocation({"latitude": ent["lat"], "longitude": ent["lon"], "accuracy": 15}); pg.wait_for_timeout(400)
+    pg.wait_for_timeout(1500)
+    text = banner(pg)
+    check("missed train without live data: rider is told", "has left" in text, text[:160])
+    replans = []
+    pg.on("request", lambda r: replans.append(r.url) if "/api/trip/" in r.url else None)
+    pg.get_by_role("button", name="Missed it").first.click(); pg.wait_for_timeout(2500)
+    check("missed train: a new trip is planned from where you are", replans and pg.locator(".nav-screen").count() == 0, replans[:1])
+    check("no page errors (missed train)", not errs, "; ".join(errs[:2]))
+    ctx.close()
+
+    # Bus: walk -> bus stop -> on the bus -> off -> walk.
+    ctx, pg, errs = subway_trip(bus=True)
+    nav = pg.evaluate("JSON.parse(localStorage.getItem('nyc-transit-nav'))"); ent = nav["option"]["legs"][0]["entrance"]
+    step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
+    text = banner(pg)
+    check("walk -> bus stop: tells you which bus", "Q43" in text and "Bus in" in text and "Train" not in text, text[:120])
+    on = pg.get_by_text("I'm on the bus")
+    (on if on.count() else pg.get_by_text("I'm on the train")).first.click(); pg.wait_for_timeout(600)
+    check("on the bus: ride stage", state(pg)["index"] == 2, banner(pg)[:100])
+    pg.get_by_text("I got off").click(); pg.wait_for_timeout(1500)
+    check("bus -> walk", state(pg)["index"] == 3 and state(pg)["verified"], banner(pg)[:100])
+    check("no page errors (bus trip)", not errs, "; ".join(errs[:2]))
+    ctx.close(); b.close()
+
+print(f"\n{sum(results.values())}/{len(results)} checks passed")
+summary = os.environ.get("GITHUB_STEP_SUMMARY")
+if summary:
+    with open(summary, "a") as f:
+        f.write(f"### Navigation simulations: {sum(results.values())}/{len(results)} passed\n\n")
+        f.write("Simulated (fake GPS and clock, fixed trip data), not real-world.\n\n")
+        f.writelines(f"- {'✅' if ok else '❌'} {name}\n" for name, ok in results.items())
+sys.exit(0 if all(results.values()) else 1)

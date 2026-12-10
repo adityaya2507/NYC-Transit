@@ -425,9 +425,9 @@ def _unique(places):
 
 
 def search(query, full=False, near=None, report=None):
-    """Cached search. `near` is rounded to ~1 km so nearby riders share cache entries; an empty
+    """Cached search. `near` is rounded to ~100 m (no exact positions kept; nearby riders share cache entries); an empty
     answer is cached for only a few minutes (a provider may have been half-down)."""
-    near = (round(near[0], 2), round(near[1], 2)) if near else None
+    near = (round(near[0], 3), round(near[1], 3)) if near else None
     key = ("full" if full else "quick", " ".join(query.lower().split()), near)
     hit = _answers.get(key)
     if hit and time.time() - hit[0] < (CACHE_SECONDS if hit[1] else EMPTY_CACHE_SECONDS):

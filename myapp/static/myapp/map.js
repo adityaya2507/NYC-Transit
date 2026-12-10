@@ -1133,7 +1133,7 @@ function openNavigation(option = tripOption, resumed = null) {
   window.nycNavState = () => navigation?.state?.(); // read-only, for tests and debugging
   navigation = startNavigation({
     map, L, option, from: resumed?.from || tripFrom, to: resumed?.to || tripTo,
-    stage: resumed?.stage, shift: resumed?.shift,
+    stage: resumed?.stage, shift: resumed?.shift, routes: resumed?.routes,
     onEnd: () => { navigation = null; back(); showPanelSection(); redraw(); if (isPhone()) setPanel(true); },
     onReplan: (from) => {
       navigation = null;

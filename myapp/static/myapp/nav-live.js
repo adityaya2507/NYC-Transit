@@ -51,6 +51,9 @@ export function savedNav() {
 function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now() })); } catch (_) {} }
 export function clearNav() { try { localStorage.removeItem(STORE_KEY); } catch (_) {} }
 
+/** "bus" / "boat" / "train": what the rider is waiting for. */
+const vehicle = (leg) => (leg?.mode === "bus" ? "bus" : leg?.mode === "ferry" ? "boat" : "train");
+
 const muted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch (_) { return false; } };
 
 /**
@@ -82,6 +85,10 @@ export function startNavigation(opts) {
     try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
   }
   let rerouting = false;
+  let routeProblem = ""; // "" | "offline" | "down": couldn't get a new walking route, kept the last good one
+  // Checked walking routes per stage, kept with the saved trip so a refresh or a dropped
+  // connection doesn't swap a real route for a straight-line guess.
+  const goodRoutes = { ...(opts.routes || {}) };
   let gpsProblem = "";
   let manualStep = 0; // without GPS you can step through the turns
   let settings = navSettings();
@@ -146,6 +153,15 @@ export function startNavigation(opts) {
     render();
   };
   window.addEventListener("nyc:nav-settings", onSettings);
+  // Connection lost: keep guiding on the route we have. Back: replace a straight-line guide.
+  const onOffline = () => { if (stage().kind === "walk" && route) { routeProblem = "offline"; render(); } };
+  const onOnline = () => {
+    if (stage().kind !== "walk") return;
+    if (route?.estimated) loadRoute(fix && Date.now() - fix.at < FRESH_FIX_MS ? { lat: fix.lat, lon: fix.lon } : null);
+    else if (routeProblem) { routeProblem = ""; render(); }
+  };
+  window.addEventListener("offline", onOffline);
+  window.addEventListener("online", onOnline);
   compassBtn.setAttribute("aria-pressed", "false");
 
   map.on("dragstart", onDrag);
@@ -289,6 +305,21 @@ export function startNavigation(opts) {
     return ends?.to || s.leg.to;
   };
 
+  function persist() {
+    save({ option, from: opts.from, to: opts.to, stage: index, shift, routes: goodRoutes });
+  }
+
+  /** Keep a checked route for this stage (only street routes, never a straight-line guess). */
+  function remember(walk) {
+    if (walk?.estimated || !(walk?.geometry?.length > 1)) return;
+    const { geometry, steps, distance_m: distance, duration_s: duration } = walk;
+    goodRoutes[index] = { geometry, steps, distance_m: distance, duration_s: duration };
+    persist();
+  }
+
+  /** A routing answer we can't use: say why, from the device's point of view. */
+  const problemOf = () => (typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "down");
+
   async function loadRoute(fromPoint) {
     const s = stage();
     if (s.kind !== "walk") return;
@@ -300,10 +331,17 @@ export function startNavigation(opts) {
       // The way you picked (an "other way"), unless you've since left it.
       const walk = !fromPoint && s.leg.route?.geometry ? s.leg.route : await fetchWalk(start, ends.to);
       if (forIndex !== index) return;
-      route = walk.estimated || !(walk.geometry?.length > 1) ? straightRoute(start, ends.to) : { ...walk, _cum: null, _at: null };
+      if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
+      route = { ...walk, _cum: null, _at: null };
+      routeProblem = "";
+      remember(walk);
     } catch (_) {
       if (forIndex !== index) return;
-      route = straightRoute(start, ends.to);
+      // The last checked route for this walk if we have one (saved before a refresh or a lost
+      // connection); only otherwise a straight-line guide, which is always labelled as such.
+      const kept = goodRoutes[forIndex];
+      route = kept ? { ...kept, _cum: null, _at: null } : straightRoute(start, ends.to);
+      routeProblem = problemOf();
     }
     routeFor = forIndex;
     spoken.clear();
@@ -322,7 +360,7 @@ export function startNavigation(opts) {
     route = null;
     routeLayer?.remove();
     departures = null;
-    save({ option, from: opts.from, to: opts.to, stage: index, shift });
+    persist();
     if (stage().kind === "walk") {
       // Start from where you are if we know it freshly and you're not at the walk's start already;
       // a fix from before a ride is stale (no GPS underground), so then start at the station exit.
@@ -451,9 +489,21 @@ export function startNavigation(opts) {
       say(t("nav.rerouting"));
       render(g, true);
       const ends = walkEnds(stage().leg);
-      fetchWalk(fix, ends.to).then((walk) => {
-        route = walk.estimated || !(walk.geometry?.length > 1) ? straightRoute(fix, ends.to) : { ...walk, _cum: null, _at: null };
-      }).catch(() => { route = straightRoute(fix, ends.to); }).finally(() => {
+      const from = { lat: fix.lat, lon: fix.lon };
+      const forIndex = index;
+      (navigator.onLine === false ? Promise.reject(new Error("offline")) : fetchWalk(from, ends.to)).then((walk) => {
+        if (forIndex !== index) return;
+        if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
+        route = { ...walk, _cum: null, _at: null };
+        routeProblem = "";
+        remember(walk);
+      }).catch(() => {
+        if (forIndex !== index) return;
+        // Never trade a checked street route for a straight line: keep it and say so. A
+        // straight-line guide is only refreshed from where you are now.
+        if (route?.estimated) route = straightRoute(from, ends.to);
+        routeProblem = problemOf();
+      }).finally(() => {
         rerouting = false;
         spoken.clear();
         drawRoute();
@@ -527,7 +577,8 @@ export function startNavigation(opts) {
         head.append(arrow, words);
         const after = route.steps?.[g.next + 1];
         if (after && after.type !== "arrive") sub.append(el("span", null, t("nav.then", { what: stepText(after, placeName(s.leg.to)) })));
-        if (route.estimated) sub.append(el("span", "nav-warn", t("nav.estimated")));
+        if (route.estimated) sub.append(el("span", "nav-warn nav-estimated", t("nav.estimated")));
+        else if (routeProblem) sub.append(el("span", "nav-warn nav-kept", t(`nav.kept.${routeProblem}`)));
         if (off) sub.append(el("span", "nav-warn", t(rerouting ? "nav.rerouting" : "nav.offRoute")));
         if (s.leg.entrance && stages[index + 1]?.kind === "board") sub.append(el("span", null, doorText(s.leg.entrance, true)));
         if (!fix) {
@@ -544,13 +595,14 @@ export function startNavigation(opts) {
       line.append(document.createTextNode(`${t("nav.board")} `), bullet(s.leg.route), document.createTextNode(` ${t("trip.toward", { place: s.leg.toward?.join(" / ") || "" })}`));
       const live = (departures || []).find((m) => m >= 0);
       const scheduled = Number.isFinite(s.leg.depart) ? Math.max(0, Math.round((s.leg.depart - Date.now() / 1000) / 60)) : null;
-      const mins = live ?? scheduled;
-      head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t("journey.trainNow") : t("journey.trainIn", { min: mins })), line);
+      // Long past the planned time with nothing live: don't claim it's "arriving now".
+      const overdue = live === undefined && Number.isFinite(s.leg.depart) && Date.now() / 1000 - s.leg.depart > MISSED_AFTER_S;
+      const mins = overdue ? null : live ?? scheduled;
+      head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t(`nav.${vehicle(s.leg)}Now`) : t(`nav.${vehicle(s.leg)}In`, { min: mins })), line);
       const isBus = s.leg.mode === "bus";
       if (mins !== null && mins <= 2) alertOnce(`near:${index}`, t(isBus ? "alert.busNear" : "alert.trainNear", { line: s.leg.route, min: mins }));
       // The planned departure went by a while ago and nothing live says it's still coming: offer a new plan.
-      const late = Number.isFinite(s.leg.depart) && Date.now() / 1000 - s.leg.depart > MISSED_AFTER_S && live === undefined;
-      if (late) {
+      if (overdue) {
         sub.append(el("span", "nav-warn", t("alert.maybeMissed", { line: s.leg.route })));
         alertOnce(`missed:${index}`, t("alert.maybeMissed", { line: s.leg.route }));
       }
@@ -671,6 +723,8 @@ export function startNavigation(opts) {
     try { wakeLock?.release(); } catch (_) {}
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("nyc:nav-settings", onSettings);
+    window.removeEventListener("offline", onOffline);
+    window.removeEventListener("online", onOnline);
     map.getContainer().classList.remove("nav-dark");
     map.off("dragstart", onDrag);
     if (headingUp) setHeadingUp(false);
@@ -697,5 +751,5 @@ export function startNavigation(opts) {
   go(index, { speak: false });
   if (settings.orientation === "heading") setHeadingUp(true);
   say(stages[index].kind === "walk" ? t("nav.starting", { place: placeName(lastTo()) }) : stageSpeech());
-  return { stop, stage: () => stage(), state: () => ({ index, fix, route, follow, headingUp, walked: progressAt, doneLength: doneLine?.getLatLngs().length || 0 }) };
+  return { stop, stage: () => stage(), state: () => ({ index, fix, route, follow, headingUp, walked: progressAt, routeProblem, verified: !!route && !route.estimated, doneLength: doneLine?.getLatLngs().length || 0 }) };
 }
