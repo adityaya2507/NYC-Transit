@@ -10,7 +10,7 @@ import { bullet, el, icon, routeText, statusWord } from "./components.js";
 import { GOOD_SERVICE, nearest, severity, walkMinutes } from "./geo.js";
 import { getLang, t, tStatus } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
-import { departuresFor, firstRide, getArrivals, lineBadge, loadCommute, optionCard, planTrip } from "./trip.js";
+import { commuteDirection, departuresFor, firstRide, getArrivals, lineBadge, loadCommute, optionCard, planTrip } from "./trip.js";
 import { loadFavorites, onFavoritesChange, savedStations } from "./favorites.js";
 import { getPlaces, getPrefs, planUrl, recentTrips } from "./places.js";
 import "./i18n-nav.js";
@@ -296,17 +296,26 @@ function renderNearby() {
 // ---------- your commute ----------
 
 let commuteOption = null;
+let commuteFlipped = false; // "Other way" for this visit
 async function renderCommute() {
-  const saved = loadCommute();
+  const stored = loadCommute();
+  const way = stored ? commuteDirection(stored, new Date(), commuteFlipped) : null;
+  const saved = way ? { from: way.from, to: way.to } : null;
   const body = $("hub-commute-body");
   if (!saved) {
-    $("hub-commute-route").textContent = "";
+    $("hub-commute-route").replaceChildren();
     const link = el("a", "btn small", t("home.setCommute"));
     link.href = "/plan/";
     body.replaceChildren(el("p", "meta", t("home.commuteHint")), link);
     return;
   }
-  $("hub-commute-route").textContent = `${saved.from.name} → ${saved.to.name}`;
+  const flip = el("button", "text-btn commute-flip", t("commute.otherWay"));
+  flip.type = "button";
+  flip.addEventListener("click", () => { commuteFlipped = !commuteFlipped; commuteOption = null; renderCommute(); });
+  $("hub-commute-route").replaceChildren(
+    document.createTextNode(`${t(way.back ? "commute.back" : "commute.out")}: ${saved.from.name} → ${saved.to.name} `), flip);
+  const key = `${saved.from.id}>${saved.to.id}`;
+  if (commuteOption && commuteOption.key !== key) commuteOption = null;
   if (!commuteOption) body.replaceChildren(el("div", "skeleton skeleton-card"));
   try {
     const plan = await planTrip({ from: saved.from.id, to: saved.to.id });
@@ -315,7 +324,7 @@ async function renderCommute() {
     let departures = [];
     const leg = firstRide(option);
     if (!plan.timed && leg) { try { departures = departuresFor(leg, await getArrivals(leg.from.id)); } catch (_) {} }
-    commuteOption = { plan, option, departures };
+    commuteOption = { plan, option, departures, key };
   } catch (err) {
     if (!commuteOption) { cardError("hub-commute-body", t("trip.failed", { error: err.message }), renderCommute); return; }
   }

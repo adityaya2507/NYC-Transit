@@ -1778,3 +1778,4 @@ body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
 @media (max-width: 760px) {
   body[data-map-mode="preview"] .map-panel-head { display: none; }
 }
+.commute-flip { min-height: 32px; padding: 0 6px; font-size: inherit; }

@@ -160,6 +160,14 @@ export function departText(departures, reach = 0) {
 
 // ---------- saved commute (this browser only) ----------
 
+export const COMMUTE_EVENING_HOUR = 12; // from noon the commute card shows the trip back
+
+/** Which way the saved commute runs now: out in the morning, back from noon; `flipped` swaps it. */
+export function commuteDirection(saved, now = new Date(), flipped = false) {
+  const back = (now.getHours() >= COMMUTE_EVENING_HOUR) !== flipped;
+  return back ? { from: saved.to, to: saved.from, back } : { from: saved.from, to: saved.to, back };
+}
+
 export function loadCommute() {
   try { return JSON.parse(localStorage.getItem(COMMUTE_KEY)) || null; } catch (_) { return null; }
 }

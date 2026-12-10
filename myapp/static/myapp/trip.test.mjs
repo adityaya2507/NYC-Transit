@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection } from './trip.js';
 import { setLang } from './i18n.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
@@ -73,4 +73,15 @@ test('the last plans are kept on the device and marked when shown again', () => 
   const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
   assert.equal(savedPlan(a, b, 0, broken), null);
   savePlan(a, b, { options: [{}] }, 0, broken); // doesn't throw
+});
+
+test('the commute runs out in the morning and back from noon, and can be flipped', () => {
+  const saved = { from: { id: 'home' }, to: { id: 'work' } };
+  const at = (h) => new Date(2026, 11, 10, h, 30);
+  assert.deepEqual(commuteDirection(saved, at(8)), { from: saved.from, to: saved.to, back: false });
+  assert.deepEqual(commuteDirection(saved, at(17)), { from: saved.to, to: saved.from, back: true });
+  assert.equal(commuteDirection(saved, at(11)).back, false);
+  assert.equal(commuteDirection(saved, at(12)).back, true);
+  assert.deepEqual(commuteDirection(saved, at(8), true), { from: saved.to, to: saved.from, back: true });
+  assert.equal(commuteDirection(saved, at(18), true).back, false);
 });
