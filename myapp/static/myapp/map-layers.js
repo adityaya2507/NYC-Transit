@@ -20,8 +20,8 @@ const PAD = 0.15;
 const KEY = "nyc-transit-map-layers";
 
 export function savedLayers() {
-  try { return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (_) {
-    return { buses: false, stops: false, entrances: false, nearby: true, walks: true };
+  try { return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (_) {
+    return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false };
   }
 }
 export function saveLayers(state) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} }
@@ -211,5 +211,33 @@ export function createEntranceLayer(map) {
   return {
     set(value) { on = value; if (on) { layer.addTo(map); map.on("moveend", onMove); refresh(); } else { map.off("moveend", onMove); layer.remove(); } },
     get on() { return on; },
+  };
+}
+
+export const FERRY_COLOR = "#f47b20"; // the boats' orange (as in planned ferry rides)
+
+/** The Staten Island Ferry: its two terminals and the crossing, drawn as a dashed straight line (the
+ * boat's real course isn't in our data, and the tooltip says so). `ends` = [{name, lat, lon}, {…}], or a
+ * function giving them (called on each draw). */
+export function createFerryLayer(map, ends) {
+  const layer = L.layerGroup();
+  let on = false;
+  const draw = () => {
+    layer.clearLayers();
+    const at = typeof ends === "function" ? ends() : ends; // the stations may still be loading
+    if (!at || at.length !== 2 || at.some((e) => !Number.isFinite(e?.lat))) return;
+    const line = L.polyline(at.map((e) => [e.lat, e.lon]), { color: FERRY_COLOR, weight: 4, dashArray: "8 8", opacity: 0.9, className: "ferry-line" });
+    line.bindTooltip(`${t("ferry.name")} · ${t("ferry.layerNote")}`, { sticky: true });
+    layer.addLayer(line);
+    for (const e of at) {
+      const icon = L.divIcon({ className: "", html: '<span class="ferry-pin" aria-hidden="true">F</span>', iconSize: [18, 18] });
+      layer.addLayer(L.marker([e.lat, e.lon], { icon, keyboard: false, title: e.name }).bindTooltip(`${e.name} · ${t("ferry.layerNote")}`, { direction: "top" }));
+    }
+  };
+  return {
+    set(value) { on = value; if (on) { draw(); layer.addTo(map); } else layer.remove(); },
+    get on() { return on; },
+    get count() { return layer.getLayers().length; },
+    redraw() { if (on) draw(); },
   };
 }

@@ -18,7 +18,7 @@ import {
   notOnlyTrains, routeSummary, tradeoffText, bestAtLabels, routingPrefs,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
-import { createBusLayer, createStopLayer, createEntranceLayer, savedLayers, saveLayers } from "./map-layers.js";
+import { createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
@@ -110,6 +110,7 @@ const layersState = savedLayers();
 let busLayer = null;
 let stopLayer = null;
 let entranceLayer = null;
+let ferryLayer = null;
 let journey = null; // the running journey (journey.js), if any
 let journeyDot = null;
 let stationPanel = null; // {id, timers}
@@ -1407,7 +1408,9 @@ function initLayers() {
   busLayer = createBusLayer(map, { onStatus: (text) => { $("buses-status").textContent = text; } });
   stopLayer = createStopLayer(map, { onDirections: (place) => setTripTo(place) });
   entranceLayer = createEntranceLayer(map);
-  const apply = { buses: (on) => busLayer.set(on), stops: (on) => stopLayer.set(on), entrances: (on) => entranceLayer.set(on),
+  const terminal = (id, key) => { const s = byId.get(id); return s ? { name: t(key), lat: s.lat, lon: s.lon } : null; };
+  ferryLayer = createFerryLayer(map, () => [terminal("501", "ferry.stGeorge"), terminal("330", "ferry.whitehall")]); // St George / South Ferry
+  const apply = { buses: (on) => busLayer.set(on), stops: (on) => stopLayer.set(on), entrances: (on) => entranceLayer.set(on), ferry: (on) => ferryLayer.set(on),
     nearby: (on) => { if (!on) nearbyLayer?.remove(); }, walks: () => redraw() };
   for (const [name, set] of Object.entries(apply)) {
     const box = $(`layer-${name}`);
@@ -1781,6 +1784,7 @@ async function start() {
     paths = data.paths;
     shapes = data.shapes || {};
     byId = new Map(stations.map((s) => [s.id, s]));
+    ferryLayer?.redraw(); // its terminals are stations
   } catch (err) {
     $("map-message").textContent = t("map.loadFailed", { error: err.message });
     markReady();

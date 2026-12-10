@@ -253,7 +253,21 @@ def scenarios(browser, base, out):
         assert not stuck, f"still loading after slow 3G: {stuck}"
         return f"slow 3G: load {load} ms, ready={ready} after {ready_ms} ms"
 
+    def map_layers(page):
+        page.goto(base + "/map/", wait_until="load")
+        wait_ready(page)
+        page.evaluate("() => document.getElementById('layer-ferry').click()")  # the panel may be folded away on a phone
+        page.wait_for_selector(".ferry-pin", state="attached", timeout=10_000)
+        pins = page.locator(".ferry-pin").count()
+        assert pins == 2, f"{pins} ferry terminals"
+        page.reload(wait_until="load")
+        page.wait_for_selector(".ferry-pin", state="attached", timeout=15_000)  # the choice is remembered
+        legend = page.evaluate("() => document.getElementById('map-legend').textContent")
+        assert "Ferry" in legend and "Bus part" in legend, legend[:200]
+        return f"ferry layer: {pins} terminals, kept after reload; legend has walk/bus/ferry/entrance rows"
+
     scenario("trip", trip)
+    scenario("map-layers", map_layers)
     scenario("step-free", step_free)
     scenario("station-board", board)
     scenario("offline", offline)

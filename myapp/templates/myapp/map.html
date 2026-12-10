@@ -127,6 +127,7 @@
           <p id="buses-status" class="meta trains-status" aria-live="polite"></p>
           <label class="filter"><input type="checkbox" id="layer-stops"> <span data-i18n="layers.stops">Bus stops (zoom in)</span></label>
           <label class="filter"><input type="checkbox" id="layer-entrances"> <span data-i18n="layers.entrances">Subway entrances (zoom in)</span></label>
+          <label class="filter"><input type="checkbox" id="layer-ferry"> <span data-i18n="layers.ferry">Staten Island Ferry</span></label>
           <label class="filter"><input type="checkbox" id="layer-nearby"> <span data-i18n="layers.nearby">Nearby places</span></label>
           <label class="filter"><input type="checkbox" id="layer-walks"> <span data-i18n="layers.walks">Walking routes</span></label>
         </div>
@@ -144,6 +145,10 @@
           <span><b class="legend-train express">7</b><span data-i18n="map.legendExpress">Express train (6 and 7 diamond service)</span></span>
           <span><b class="legend-dir"></b><span data-i18n="map.legendDir">Which way the train is heading</span></span>
           <span><b class="legend-train stale" style="border-radius:5px">A</b><span data-i18n="map.legendStale">Feed is late: position may be out of date</span></span>
+          <span><i class="legend-line" style="--c:var(--walk, #1a73e8)"></i><span data-i18n="map.legendWalk">Walking part of a trip</span></span>
+          <span><i class="legend-line" style="--c:#0B7A75"></i><span data-i18n="map.legendBus">Bus part of a trip</span></span>
+          <span><i class="legend-line dashed" style="--c:#f47b20"></i><span data-i18n="map.legendFerry">Staten Island Ferry (free; published times)</span></span>
+          <span><span class="entrance-pin elevator legend-pin">M</span><span data-i18n="map.legendEntrance">Subway entrance (zoom in)</span></span>
         </details>
         <p class="meta" data-i18n="map.note">Track shapes and travel times come from the MTA's schedule data.</p>
         </div>

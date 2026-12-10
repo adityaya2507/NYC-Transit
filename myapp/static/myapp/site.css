@@ -608,6 +608,10 @@ body[data-page="plan"] .trip-planner > .section-title { position: absolute; widt
 .legend span { display: inline-flex; align-items: center; gap: 10px; }
 .legend i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--c); background: var(--surface); flex: none; }
 .legend i.glow { width: 26px; height: 8px; border: 0; border-radius: 4px; background: var(--c); opacity: .55; }
+.legend i.legend-line { width: 26px; height: 0; border: 0; border-top: 4px solid var(--c); border-radius: 2px; background: none; }
+.legend i.legend-line.dashed { border-top-style: dashed; }
+.legend .legend-pin { flex: none; }
+.ferry-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #f47b20; color: #fff; font: 700 11px/1 var(--font, system-ui); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 .map-panel-toggle { display: none; }
 .sheet-handle { display: none; }
 .near-list { display: grid; gap: 6px; }
