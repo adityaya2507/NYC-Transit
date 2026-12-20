@@ -9,7 +9,9 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - On the branch (99b8169): `python manage.py test myapp`: 392 tests, OK (30 new in
   `myapp/test_step_free_safety.py`). `npm test`: 76/76 pass.
 - Mutation check: removing the outage filter for address starts/ends makes 2 of the new tests fail.
-- Not run: Browser tests workflow (Playwright + Lighthouse; manual, Muse MU-07). The live MTA
+- GitHub Actions on 1da67cf: "CI and Deploy" success, "Browser tests" (Playwright + Lighthouse,
+  local server) success: https://github.com/adityaya2507/NYC-Transit/actions/runs/50690746384
+- The live MTA
   elevator feed can't be reached from the agent sandbox, so outage-name matching was tested on
   sample outages only. Some older tests try the feed and quietly get no data (pre-existing).
 
