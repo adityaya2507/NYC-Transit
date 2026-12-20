@@ -8,7 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-20 by Claude (board created).
+Last updated: 2026-12-20 by Muse (MU-01 claimed).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
@@ -30,7 +30,7 @@ Last updated: 2026-12-20 by Claude (board created).
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
-| MU-01 | **Write up the preliminary audit** (security, competitors, licensing, infrastructure) in the repo, with each finding as a BUGS.md entry or a task | open | Muse | | `docs/audit-muse-2026-12.md`, `docs/BUGS.md` |
+| MU-01 | **Write up the preliminary audit** (security, competitors, licensing, infrastructure) in the repo, with each finding as a BUGS.md entry or a task | in progress | Muse, 2026-12-20 | `muse/mu-01-audit-writeup` | `docs/audit-muse-2026-12.md`, `docs/BUGS.md`, `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/TEST_RESULTS.md`, `docs/CHANGELOG.md` |
 | MU-02 | **Search benchmark** on production: run `e2e/search_suite.py` (157 queries) and extend it with chains/branches (Lucky Strike, Chipotle, Apple Store) and businesses missing from OSM (BUG-02). Report first-hit and top-5 accuracy | open | Muse | | `e2e/search_*`, `docs/TEST_RESULTS.md` |
 | MU-03 | **Provider-policy compliance:** duplicate Photon requests (BUG-08), Nominatim autocomplete use (BUG-09), OSM tile usage (BUG-10, with CL-03), walking-router terms (BUG-11, with CL-04) | open | Muse | | `myapp/geocode.py`, `place-search.js`, `docs/licensing.md` |
 | MU-04 | **Search fixes** from MU-02: missing businesses (provider evaluation incl. Foursquare / Geoapify free tiers; a key needs AD approval), address dashes (BUG-04), intermittent "No places found" (BUG-03) | open | Muse | | `myapp/geocode.py`, `places_api.py`, `place-search.js` |
