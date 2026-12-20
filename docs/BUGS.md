@@ -19,3 +19,9 @@ happened and what should happen. Link the task that fixes it. Statuses: `new` ·
 | BUG-11 | Walking-routing provider restrictions (public router terms / rate limits) | Muse (preliminary audit), 2026-12-20 | new | CL-04 (alternatives), MU-03 (policy) |
 | BUG-12 | GitHub Actions workflows have broader permissions than needed | Muse (preliminary audit), 2026-12-20 | new | MU-05 |
 | BUG-13 | Contradictory documentation between files | Muse (preliminary audit), 2026-12-20 | new: list in MU-01 | MU-06 |
+| BUG-14 | Step-free trips said `elevator_outages_considered: true` when the MTA outage feed was down: `get_outages()` never raises (it returns `[]` and a warning), and the planner ignored the warning | Claude, 2026-12-20 | fixing (CL-12) | CL-12 |
+| BUG-15 | Step-free trips named a stairway as the entrance/exit at accessible stations with no elevator in our entrance data (59 of 164, e.g. 137 St-City College, Fulton St, Grand Central). The typical-times planner ignored step-free for entrances entirely | Claude, 2026-12-20 | fixing (CL-12): no entrance is named instead; data gap remains (BUG-19) | CL-12 |
+| BUG-16 | Step-free trips from or to an address could start or end at a nearby station whose accessible elevator was out, with no warning | Claude, 2026-12-20 | fixing (CL-12) | CL-12 |
+| BUG-17 | Typical-times planner (fallback) ignored elevator outages for step-free trips | Claude, 2026-12-20 | fixing (CL-12) | CL-12 |
+| BUG-18 | Scheduled elevator outages (`isupcomingoutage = Y`) were ignored even for trips planned during them | Claude, 2026-12-20 | fixing (CL-12) | CL-12 |
+| BUG-19 | `myapp/data/exits.json` has no elevator or ramp entrance for 59 fully accessible stations, so step-free trips can't say which entrance to use there | Claude, 2026-12-20 | confirmed | needs a data rebuild (proposed in HANDOFF) |

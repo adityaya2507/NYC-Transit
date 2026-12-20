@@ -3,6 +3,16 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-20 · CL-12 step-free safety · branch claude/cl-12-step-free-safety · Claude
+
+- Baseline on `main` e745910: `python manage.py test myapp`: 362 tests, OK. `npm test`: 76/76 pass.
+- On the branch (99b8169): `python manage.py test myapp`: 392 tests, OK (30 new in
+  `myapp/test_step_free_safety.py`). `npm test`: 76/76 pass.
+- Mutation check: removing the outage filter for address starts/ends makes 2 of the new tests fail.
+- Not run: Browser tests workflow (Playwright + Lighthouse; manual, Muse MU-07). The live MTA
+  elevator feed can't be reached from the agent sandbox, so outage-name matching was tested on
+  sample outages only. Some older tests try the feed and quietly get no data (pre-existing).
+
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
 - `/api/health/` on production: ok, `version` 7f51d9b (= `main`), timetable ready (5,598 patterns),

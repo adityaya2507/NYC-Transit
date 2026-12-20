@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Step-free trips (CL-12): never use a station whose accessible elevator is out (now or scheduled
+  during the trip), also from or to an address and on the typical-times planner. Never name a
+  stairway as the entrance. Say "outages not checked" when the MTA feed is down or stale.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 

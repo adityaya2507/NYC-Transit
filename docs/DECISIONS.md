@@ -4,6 +4,21 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-005 · 2026-12-20 · Step-free trip safety rule · in review (CL-12 PR)
+
+Context: step-free checks were spread across both planners and the entrance picker, and several
+gaps (BUG-14 to BUG-18) could send a wheelchair user somewhere they can't go.
+Decision: `myapp/accessibility.py` is the one place that decides which stations a step-free trip
+may use: fully accessible (MTA list) and accessible elevator working, counting outages scheduled
+for the trip's time. Partially accessible stations count as not step-free. The rider's own start
+and end are allowed, with a warning. Every trip is checked again before it's shown, and failures
+are dropped and logged. `elevator_outages_considered` is true only when the outage list is fresh
+(under 30 min) and every accessible-elevator outage matched a station. Step-free entrances are
+elevators and ramps only, never stairs.
+Consequences: when elevators are out, some step-free trips disappear or get longer, and more
+trips say "outages not checked". That's intended. A street-level elevator outage blocks the whole
+station (or its listed lines), even if another street elevator works. That's conservative.
+
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 
 Aditya (founder, decides), ChatGPT (strategy, review), Claude and Muse (implementation) work
