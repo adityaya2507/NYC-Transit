@@ -93,7 +93,8 @@ Node dependencies are test-only. There is no production frontend build step. The
 ## Documentation
 
 - [Architecture](docs/architecture.md): data pipeline, routing algorithm, live data, caching, security.
-- [Audit and roadmap](docs/roadmap.md): what works, known gaps, what comes next.
+- [AGENTS.md](AGENTS.md): how Aditya, ChatGPT, Claude and Muse work on this repo (tasks in [docs/TASKS.md](docs/TASKS.md), handoff notes in [docs/HANDOFF.md](docs/HANDOFF.md)).
+- [Audit and roadmap](docs/ROADMAP.md): what works, known gaps, what comes next.
 - [Design system](docs/design-system.md): brand, colour and type tokens, icons, components, live vs estimated.
 - [Quality audit, December 2026](docs/audit-2026-12.md): performance, accessibility, security and browser test results.
 - [Moving the database to Neon](docs/neon-migration.md): the one-time copy (migration 0005) and how to roll back.
