@@ -507,6 +507,7 @@ Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged 
   `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
   locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
 
+<<<<<<< HEAD
 ## 2026-12-23 · CL-19 · Claude (Account 1)
 
 - `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
@@ -538,6 +539,13 @@ Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged 
   matches `main` exactly.
 - Not run: Browser tests (Playwright + Lighthouse) and the search suite. No UI or search change.
   The workspace can't reach the MTA feeds or production.
+
+## 2026-12-20 · live frontend & mobile UX audit · 7f51d9b / e745910 · Gemini
+
+- Desktop (`1440×900`, warm Render instance): HTTP `200`, `DOMContentLoaded` 1,022 ms, `load` 1,258 ms, `networkIdle` 1,803 ms. Zero JS console errors across `/`, `/plan/`, `/map/`, `/lines/`, `/stations/`, `/station/389/`, and `/profile/`.
+- Mobile (`390×844`): verified bottom tab bar, Home, Plan (including autocomplete, route preview, and navigation mode), Explore, and Status.
+- Static WCAG contrast check (`site.css` tokens): light `--faint` `#8A9099` is `3.22:1` on `#FFFFFF` / `2.87:1` on `#F1F2F4`; dark `--faint` `#767C85` is `4.19:1` on `#17191C`.
+- Skipped: Django and JS unit suites (docs-only PR, no application code changed); raw XHR status/timing capture unavailable in headless browser surface. See `docs/GEMINI_BACKLOG.md`.
 
 ## 2026-12-20 · production check · 7f51d9b · Claude
 

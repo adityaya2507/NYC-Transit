@@ -116,6 +116,8 @@ deploys, move those lines under the deployed commit and date.
 - Free passages inside a station (Port Authority - Times Sq, 51 St - Lexington Av/53 St) are used as free changes; Herald Sq no longer lists Union Sq's exits (BUG-47).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
+- Docs: Gemini frontend, mobile UX, and map audit + 4-app benchmark + proposed `GM-01`–`GM-12`
+  backlog (`docs/GEMINI_BACKLOG.md`); awaiting review, no app code changed.
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 
