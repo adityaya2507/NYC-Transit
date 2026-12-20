@@ -100,6 +100,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
   locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
 
+## 2026-12-20 · Codex · backend audit on e745910
+
+- Python 3.12, SQLite, `python manage.py test myapp` passed 362, failed 0. Node 24, `npm test` passed 76, failed 0, skipped 0.
+- [Local query counts and synthetic timings](CODEX_BACKLOG.md#local-evidence). No live load, PostgreSQL, browser or search checks for this documentation proposal.
+
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
 - `/api/health/` on production: ok, `version` 7f51d9b (= `main`), timetable ready (5,598 patterns),

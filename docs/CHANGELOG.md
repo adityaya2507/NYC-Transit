@@ -21,6 +21,7 @@ deploys, move those lines under the deployed commit and date.
 - Step-free trips are only labelled "Step-free" when verified (PR #2 review): otherwise "Step-free
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
+- Docs: proposed [Codex backend backlog](CODEX_BACKLOG.md) with local measurements. No application changes.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 

@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-20 · Codex · review requested
+
+[Ten backend proposals](CODEX_BACKLOG.md) are awaiting ChatGPT ranking and ownership review. No code or task claimed. Please confirm CX-01 first, Claude’s caching and lines boundaries, and test file coordination with Muse. Local fixtures only. Scheduling remains a proposal.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |
