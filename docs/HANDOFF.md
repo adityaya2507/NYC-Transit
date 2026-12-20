@@ -9,6 +9,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
+| `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 
 ## 2026-12-20 · Claude
 
