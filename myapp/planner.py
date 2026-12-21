@@ -35,6 +35,8 @@ BUS_FALLBACK_METRES = 4000
 BUS_FALLBACK_STOPS = 6
 BUS_WINDOW_AFTER_SECONDS = 3 * 3600
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
+NEARBY_START_WALK_SECONDS = 8 * 60  # from a station: other lines this close on foot count as alternatives (Clark St -> High St)
+NO_SIBLING_MODES = ("bus", "ferry", "lirr")  # modes whose "same ride" lines aren't looked up (see _same_ride_lines)
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 
 
@@ -412,10 +414,15 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     candidates = list(found)
     fastest = min(found, key=lambda j: (j["arrive"], j["rides"], -_leave(j)))
     routes_of = lambda j: [p[1].route for p in j["parts"] if p[0] == "ride"]
-    first_route, last_route = routes_of(fastest)[0], routes_of(fastest)[-1]
+    # Skip the fastest trip's first (then last) line together with every line making the same ride:
+    # skipping only the 2 just finds the same trip on the 3, which shows as one card ("2 or 3").
+    rides_of = [p for p in fastest["parts"] if p[0] == "ride"]
+    first_lines, last_lines = _same_ride_lines(rides_of[0]), _same_ride_lines(rides_of[-1])
+    # From a station whose only lines are the fastest trip's (Clark St: the 2 and 3), the other
+    # choice starts with a short walk to a nearby station (High St: the A and C).
     extra_runs = [
-        router.Options(allowed=allowed({first_route}), boardable=boardable),
-        router.Options(allowed=allowed({last_route}), boardable=boardable),
+        router.Options(allowed=allowed(first_lines), boardable=boardable),
+        router.Options(allowed=allowed(last_lines), boardable=boardable),
         router.Options(allowed=allowed(), boardable=boardable, street_walks=False),
     ]
     if disrupted & set(routes_of(fastest)):
@@ -429,10 +436,20 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     bus_routes = {r.route for r in routes_all if r.mode == "bus"}
     if bus_routes and "bus" in fastest_modes and not far:
         extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
-    for options in extra_runs:
+    for n, options in enumerate(extra_runs):
         if time.monotonic() - started > EXTRA_SEARCH_BUDGET_SECONDS:
             break  # on a slow moment, answer with what we have rather than stall the server
-        candidates += run(depart_seconds, options)
+        found_now = run(depart_seconds, options)
+        candidates += found_now
+        if n == 0 and not found_now and start is not None:
+            # The rider's station has only the fastest trip's lines (Clark St: the 2 and 3). The other
+            # choice begins with a short walk to a nearby station (High St: the A and C). Searched
+            # separately, so these never hide the station's own alternatives, and tagged: they only
+            # ever fill the "other line" slot in _choose.
+            nearby = _nearby_starts(starts, walks_all, stations, max_walk_m)
+            for j in run(depart_seconds, options, nearby) if nearby else []:
+                j["nearby_start"] = True
+                candidates.append(j)
     if lirr_ready and not lirr_requested:
         # The LIRR, offered only when it's clearly quicker (it needs its own ticket).
         best_without = min(j["arrive"] for j in candidates)
@@ -451,6 +468,40 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         result["not_step_free"] = [stations[sid]["name"] for sid in ends if not tr.is_step_free(sid) or sid in blocked]
         result["elevator_outages_considered"] = elevators_known
     return result
+
+
+def _nearby_starts(starts, walks, stations, max_walk_m):
+    """[(station, walk seconds)]: subway stations a short street walk from the start stations,
+    not already among them (same-complex siblings are). Respects the rider's walk limit."""
+    have = {sid for sid, _ in starts}
+    best = {}
+    for sid, _ in starts:
+        if bus.is_node(sid):
+            continue
+        for other, minutes, inside in walks.get(sid, ()):
+            seconds = minutes * 60
+            if inside or other in have or other not in stations or seconds > NEARBY_START_WALK_SECONDS:
+                continue
+            best[other] = min(seconds, best.get(other, seconds))
+    if not best:
+        return []
+    within = tr.walk_limit(list(best.items()), max_walk_m, seconds=True)
+    limit = tr.walk_minutes(max_walk_m / tr.METERS_PER_KM) * 60 if max_walk_m else None
+    return [(sid, w) for sid, w in within if limit is None or w <= limit]  # never walk further than asked
+
+
+def _same_ride_lines(part):
+    """The ride's line plus the other subway lines making the same ride (the 3 next to a 2), as in
+    transit.plan_trip's alternatives. Buses, ferries and the LIRR: just the line itself."""
+    _, r, _trip, i, k = part
+    if r.mode in NO_SIBLING_MODES:
+        return {r.route}
+    visited = [(sid, (r.offsets[x] - r.offsets[i]) / 60) for x, sid in enumerate(r.stops[i:k + 1], start=i)]
+    try:
+        also = tr._ride_leg(r.route, r.direction, visited)["also"]
+    except (KeyError, ValueError):  # a line the static line list doesn't know: skip just that one
+        also = []
+    return {r.route, *also}
 
 
 def _meta(ctx, table, step_free, elevators_known):
@@ -483,6 +534,12 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if key not in unique or (j["arrive"], -_leave(j)) < (unique[key]["arrive"], -_leave(unique[key])):
             unique[key] = j
     found = sorted(unique.values(), key=lambda j: (j["arrive"], j["rides"]))
+    # Trips that begin with a walk to a nearby station compete only for the "other line" slot below,
+    # so they never push out (or relabel) the trips from the rider's own station.
+    walked_there = [j for j in found if j.get("nearby_start")]
+    found = [j for j in found if not j.get("nearby_start")] or walked_there
+    if found is walked_there:
+        walked_there = []
     if not found:
         return []
     # Each extra change has to save more than two minutes, or the simpler trip wins.
@@ -494,6 +551,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if any(comparable(o, j) and o["rides"] < j["rides"] and o["arrive"] <= j["arrive"] + SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) for o in found):
             continue
         kept.append(j)
+    no_pointless_changes = list(kept) + [
+        j for j in walked_there
+        if not any(o["rides"] < j["rides"] and o["arrive"] <= j["arrive"] + SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) for o in found + walked_there)]
     # Drop a trip when another one leaves no earlier, arrives no later, with no more changes or walking.
     def walking(j):
         start = j["parts"][0]
@@ -522,6 +582,18 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         pool = [j for j in sensible if kind(j) and j["arrive"] <= reach]
         if pool:
             kept.append(min(pool, key=lambda j: (j["arrive"], j["rides"])))
+    # A different line from the start: when every trip kept boards the same line (or one making the
+    # same ride: the 2 or 3), add the best one boarding another (the A from High St), even when it's a
+    # little slower. It's the one to take when that line is delayed. Within the usual slowness limit.
+    first_ride = lambda j: next((p for p in j["parts"] if p[0] == "ride"), None)
+    quickest = min(kept, key=lambda j: (j["arrive"], j["rides"]))
+    if first_ride(quickest) is not None:
+        same_start = _same_ride_lines(first_ride(quickest))
+        if all(first_ride(j) is None or first_ride(j)[1].route in same_start for j in kept):
+            pool = [j for j in no_pointless_changes if not rail(j) and j["arrive"] <= limit
+                    and first_ride(j) is not None and first_ride(j)[1].route not in same_start]
+            if pool:
+                kept.append(min(pool, key=lambda j: (j["arrive"], j["rides"], walking(j))))
     options, by_routes = [], set()
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)
@@ -605,6 +677,13 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         walk = {"kind": "walk", "from": start_label, "to": _place(start[1]), "minutes": round(start[2] / 60, 1)}
         if not bus.is_node(start[1]):
             walk["entrance"] = tr.door(start[1], start_label, step_free=step_free)
+        legs.append(walk)
+    elif start[0] == "start" and start[2] and not bus.is_node(start[1]) and start[1] not in tr._siblings(start_label["id"]):
+        # From a station to a nearby one on foot (see _nearby_starts): out on the street
+        origin = tr._place(start_label["id"])
+        walk = {"kind": "walk", "from": origin, "to": tr._place(start[1]), "minutes": round(start[2] / 60, 1), "how": tr.WALK_OUTSIDE}
+        walk["exit"] = tr.door(start_label["id"], walk["to"], entering=False, step_free=step_free)
+        walk["entrance"] = tr.door(start[1], origin, step_free=step_free)
         legs.append(walk)
     for p in parts[1:]:
         if p[0] == "walk":
