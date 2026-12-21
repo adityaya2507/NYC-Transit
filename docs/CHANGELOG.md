@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Buses (CL-02): `/api/health/` says how many days the bus schedule has left (`buses.days_left`,
+  `expiring`, `expired`); bus legs whose times come from a stand-in week are marked
+  `schedule_outdated`; a daily GitHub job publishes the next MTA bus schedule for review as soon as the MTA does.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
