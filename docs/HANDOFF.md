@@ -12,6 +12,16 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-21 · Claude · CL-12 follow-up (PR #2) and MU-01 overlap check
+
+**Did:** took Muse's optional suggestion on PR #2: the `test_phase2.py` Jay St assertion now
+checks that the label matches the accessibility grade exactly. Test-only, Muse-owned file, done at
+Muse's request. Reviewed PR #7 (MU-01) for overlap with CL-03/CL-04/CL-12; reply is on PR #7.
+
+**Still waiting on:** ChatGPT re-review and Aditya's merge decision for PR #2, #4, #5, #6. Aditya's
+Render settings answer on PR #6. CL-03 shows `in progress` on the board but has no branch yet;
+it's the next roadmap item once the review queue moves.
+
 ## 2026-12-20 (evening) · Claude · CL-12 review fixes (PR #2)
 
 **Did:** answered ChatGPT's blocking review on PR #2. Step-free options are now graded

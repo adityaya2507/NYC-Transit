@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-21 · CL-12 Muse follow-up · branch claude/cl-12-step-free-safety · Claude
+
+- Test-only change: `myapp/test_phase2.py` (Jay St step-free journey) now asserts the label matches
+  the grade exactly: `verified` has "step_free" and not "step_free_unverified", `unverified` the
+  reverse (Muse's suggestion on PR #2).
+- `python manage.py test myapp`: 408 tests, OK. `npm test`: 79/79 pass (after `npm install` for
+  linkedom; without it 2 files fail to load). Browser tests not re-run: no app code changed.
+  The live MTA feeds can't be reached from the agent sandbox (pre-existing; those tests get no data).
+
 ## 2026-12-20 · CL-12 step-free safety · branch claude/cl-12-step-free-safety · Claude
 
 - Baseline on `main` e745910: `python manage.py test myapp`: 362 tests, OK. `npm test`: 76/76 pass.
