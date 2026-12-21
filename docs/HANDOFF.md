@@ -8,7 +8,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
-| `docs/map-engine-evaluation.md` (new) | Claude | CL-03 (in review) | 2026-12-20 |
+| `docs/map-engine-evaluation.md` (new) | Claude | CL-03 (in review, PR #8) | 2026-12-20 |
 
 ## 2026-12-21 · Claude · CL-03 map engine evaluation
 
