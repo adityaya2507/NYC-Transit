@@ -7,6 +7,7 @@ deploys, move those lines under the deployed commit and date.
 
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
+- Docs: MU-01 sanitized independent audit summary, reconciled bug/task board and test evidence.
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 

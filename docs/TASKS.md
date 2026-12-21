@@ -39,6 +39,9 @@ Last updated: 2026-12-20 by Muse (MU-01 claimed).
 | MU-07 | **Regression pass after every merge:** Django + JS suites, Browser tests workflow (Playwright + Lighthouse), record in TEST_RESULTS | open | Muse | | `docs/TEST_RESULTS.md` |
 | MU-08 | Accessibility manual pass (continues X1): VoiceOver / keyboard on planner and navigation | open | Muse | | templates, CSS (claim in HANDOFF) |
 | MU-09 | Licensing review (continues D1/Y1): MTA developer terms, Firebase limits, OSM attribution, items marked "check" in `docs/licensing.md` | open | Muse | | `docs/licensing.md` |
+| MU-10 | **Security remediation programme** from MU-01: defensive hardening and regression tests. Keep sensitive vulnerability details out of the public repo until fixes are merged/deployed. Next Muse task after MU-01, before search reliability | open | Muse | | security-owned files in `AGENTS.md`, tests, `docs/security-and-performance.md` |
+| MU-11 | **Regression invariants** from MU-01: realtime correctness, journey coherence, offline reliability and provider/search budgets, coordinated with component owners | open | Muse | | `myapp/test_*.py`, `e2e/`, `tests/`, `docs/TEST_RESULTS.md` |
+| MU-12 | **Privacy/terms publication** from MU-01: behaviour-accurate deletion/clear/retention wording, attribution and About information | open | Muse | | privacy/terms drafts, templates (claim shared files in HANDOFF) |
 
 ## Aditya: needs a person
 
@@ -48,7 +51,7 @@ Last updated: 2026-12-20 by Muse (MU-01 claimed).
 | AD-02 | Manual security settings from `docs/final-report-2.0.md` § "What Aditya needs to do" (push-run token, ADMIN_ENABLED, Firebase key restriction, branch protection) | open |
 | AD-03 | iPhone tests: `docs/navigation-testing-checklist.md`, the route-preview sheet, home-screen install, update bar | open |
 | AD-04 | Keep-warm: UptimeRobot (free) on the site, or approve a paid instance (CL-07) | open |
-| AD-05 | Onboard Muse: give it this repo and point it at `AGENTS.md` | open |
+| AD-05 | Onboard Muse: give it this repo and point it at `AGENTS.md` | done (2026-12-20) |
 
 ## ChatGPT: strategy and review
 
