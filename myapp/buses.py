@@ -26,6 +26,7 @@ import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +52,10 @@ TO_SUBWAY_METRES = 400  # a bus stop this close to a subway station is a transfe
 BUS_TO_BUS_METRES = 200  # and to another bus stop
 WALK_M_PER_MIN = 80
 GRID = 0.005  # ~500 m cells for finding stops near a point
+
+# Keeping the schedule current (CL-02)
+NEW_YORK = ZoneInfo("America/New_York")
+EXPIRY_WARNING_DAYS = 21  # health says "expiring" this many days before the last day the schedule covers
 
 
 # ---------- building (GitHub Actions) ----------
@@ -406,8 +411,20 @@ def current(wait_seconds=0.0):
     return _state["buses"]
 
 
-def status():
+def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
+    """How long the schedule still lasts: {"days_left", "expiring", "expired"}. `last` is the
+    schedule's final service day as YYYYMMDD (None: unknown). After it, bus times come from a
+    stand-in week (Buses.reference_day), so they're only roughly right; this makes that visible."""
+    if not last:
+        return {"days_left": None, "expiring": False, "expired": False}
+    today = today or datetime.now(NEW_YORK).date()
+    left = (datetime.strptime(last, "%Y%m%d").date() - today).days
+    return {"days_left": left, "expiring": 0 <= left <= warning_days, "expired": left < 0}
+
+
+def status(today=None):
     b = _state["buses"]
     return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],
             "built": b.built if b else None, "patterns": len(b.patterns) if b else 0,
-            "covers": [b.first, b.last] if b else None}
+            "covers": [b.first, b.last] if b else None,
+            **coverage(b.last if b else None, today)}

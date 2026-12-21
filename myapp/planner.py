@@ -540,6 +540,14 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             (leg["to"]["id"] for leg in reversed(legs) if leg.get("to", {}).get("id")), None)
         option["exits"] = tr.exits_for(last_station, step_free) if last_station else []
         option["bus"] = any(leg.get("mode") == "bus" for leg in rides)
+        if option["bus"]:
+            schedule = bus.current()
+            exact = schedule.reference_day(ctx.day)[1] if schedule else True
+            if not exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
+                option["bus_schedule_outdated"] = True
+                for leg in rides:
+                    if leg.get("mode") == "bus":
+                        leg["schedule_outdated"] = True
         options.append(option)
     if not options:
         return []
