@@ -434,7 +434,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         candidates = accessibility.drop_unsafe(candidates, blocked, ends)
     options = _choose(candidates, ctx, start_label, end_label, problems, step_free, prefer, arrive_by)
     result = {"options": options, "timed": True, **_meta(ctx, table, step_free, elevators_known)}
-    if step_free:
+    if step_free:  # grade (and label) every option: verified, unverified or not step-free
+        result["step_free_status"] = accessibility.grade_options(options, blocked, elevators_known)
         result["not_step_free"] = accessibility.not_step_free(options, [sid for sid in (goal, start) if sid], blocked)
         result["elevator_outages_considered"] = elevators_known
     return result
@@ -558,9 +559,6 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         calm = [o for o in options if not o["disrupted"]]
         if calm:
             min(calm, key=lambda o: o["arrive_at"])["labels"].append(tr.AVOIDS_DISRUPTIONS)
-    if step_free:
-        for o in options:
-            o["labels"].append("step_free")
     if arrive_by is not None:  # leave as late as possible
         options.sort(key=lambda o: (o is not fastest, -o["leave_at"]))
     else:

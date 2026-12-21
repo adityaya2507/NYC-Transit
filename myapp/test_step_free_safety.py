@@ -209,7 +209,9 @@ class TimedPlannerTests(TestCase):
     def assertSafe(self, result, blocked, ends):
         self.assertTrue(result["options"])
         for option in result["options"]:
-            self.assertIn("step_free", option["labels"])
+            graded = option["accessibility"]["status"]
+            self.assertIn(graded, (accessibility.VERIFIED, accessibility.UNVERIFIED))
+            self.assertIn(accessibility.GRADE_LABEL[graded], option["labels"])
             for sid, how in every_station_used(option):
                 if sid in ends or buses.is_node(sid):
                     continue
@@ -308,3 +310,151 @@ class TypicalPlannerTests(TestCase):
     def test_api_says_when_they_were_not(self):
         data = self.api([], warning="Could not refresh elevator outages (timeout); no data yet.", age=None)
         self.assertIs(data["elevator_outages_considered"], False)
+
+
+# ---------- CL-12 review (PR #2): grades, fail-closed labels, chosen ends, entrances ----------
+
+ONE_AV = "119"  # 1 Av (L): accessible, with an elevator entrance in our data
+STAIRS_ONLY_STATION = "309"  # 103 St (1): not accessible
+VERIFIED, UNVERIFIED, NOT_STEP_FREE = accessibility.VERIFIED, accessibility.UNVERIFIED, accessibility.NOT_STEP_FREE
+
+
+def ride(frm, to, route="L"):
+    return {"kind": "ride", "route": route, "from": {"id": frm, "name": tr.station_name(frm)},
+            "to": {"id": to, "name": tr.station_name(to)}}
+
+
+class GradeTests(SimpleTestCase):
+    """accessibility.grade / grade_options: only a fully checked option is called step-free."""
+
+    def test_verified_needs_usable_stations_checked_outages_and_known_entrances(self):
+        self.assertEqual(accessibility.grade({"legs": [ride(TIMES_SQ, ONE_AV)]}, set(), True)["status"], VERIFIED)
+
+    def test_unknown_outages_are_never_verified(self):
+        found = accessibility.grade({"legs": [ride(TIMES_SQ, ONE_AV)]}, set(), False)
+        self.assertEqual(found["status"], UNVERIFIED)
+        self.assertEqual(found["reasons"], [accessibility.OUTAGES_UNKNOWN])
+
+    def test_no_known_step_free_entrance_is_unverified(self):
+        found = accessibility.grade({"legs": [ride(CITY_COLLEGE, TIMES_SQ, "1")]}, set(), True)
+        self.assertEqual(found["status"], UNVERIFIED)
+        self.assertEqual(found["stations"][accessibility.ENTRANCE_UNVERIFIED], ["137 St-City College"])
+
+    def test_a_blocked_or_inaccessible_station_is_not_step_free(self):
+        blocked = accessibility.grade({"legs": [ride(TIMES_SQ, ONE_AV)]}, {ONE_AV}, True)
+        self.assertEqual(blocked["status"], NOT_STEP_FREE)
+        self.assertEqual(blocked["stations"][accessibility.STATION_NOT_STEP_FREE], ["1 Av"])
+        stairs = next(s for s in tr._stations() if not tr.is_step_free(s) and s not in tr.lirr_stations())
+        self.assertEqual(accessibility.grade({"legs": [ride(stairs, TIMES_SQ)]}, set(), True)["status"], NOT_STEP_FREE)
+
+    def test_bus_stops_do_not_count_against_a_trip(self):
+        legs = [{"kind": "ride", "mode": "bus", "route": "M15", "from": {"id": "bus:1"}, "to": {"id": "bus:2"}}]
+        with mock.patch("myapp.buses.is_node", side_effect=lambda sid: sid.startswith("bus:")):
+            self.assertEqual(accessibility.grade({"legs": legs}, set(), True)["status"], VERIFIED)
+
+    def test_options_are_labelled_by_grade_and_the_best_goes_first(self):
+        options = [{"legs": [ride(TIMES_SQ, ONE_AV)], "labels": ["fastest", "step_free"]},
+                   {"legs": [ride(CITY_COLLEGE, TIMES_SQ, "1")], "labels": []},
+                   {"legs": [ride(TIMES_SQ, ONE_AV)], "labels": ["least_walking"]}]
+        shown = [options[1], options[0], options[2]]  # the planner put the unverified one first
+        self.assertEqual(accessibility.grade_options(shown, set(), True), VERIFIED)
+        self.assertEqual(shown, [options[0], options[2], options[1]])  # verified first, order kept within a grade
+        self.assertEqual(options[0]["labels"], ["fastest", "step_free"])  # never labelled twice
+        self.assertEqual(options[1]["labels"], ["step_free_unverified"])
+        self.assertEqual(accessibility.grade_options([], set(), True), accessibility.NO_ROUTE)
+
+
+class FailClosedTimedTests(TestCase):
+    """End to end through /api/trip/ on the timetable planner: unknown outages never say step-free."""
+
+    def api(self, outages, warning=None, age=0.0, start=TIMES_SQ, goal=ONE_AV):
+        depart = at(WEEKDAY, 15)
+        with mock.patch("myapp.timetable.current", return_value=table()), \
+                mock.patch("myapp.planner.datetime") as fake, \
+                mock.patch("myapp.mta.route_statuses", return_value={}), feed(outages, warning, age):
+            fake.now.return_value = depart
+            return self.client.get("/api/trip/", {"from": start, "to": goal, "step_free": "1",
+                                                  "depart": int(depart.timestamp())}).json()
+
+    def assertNothingVerified(self, data):
+        self.assertEqual(data["basis"], "timetable")
+        self.assertTrue(data["options"])
+        self.assertIs(data["elevator_outages_considered"], False)
+        self.assertNotEqual(data["step_free_status"], VERIFIED)
+        for option in data["options"]:
+            self.assertNotEqual(option["accessibility"]["status"], VERIFIED)
+            self.assertIn(accessibility.OUTAGES_UNKNOWN, option["accessibility"]["reasons"])
+            self.assertNotIn("step_free", option["labels"])
+
+    def test_checked_outages_and_elevator_entrances_are_verified(self):
+        data = self.api([])
+        self.assertEqual(data["step_free_status"], VERIFIED)
+        self.assertIn("step_free", data["options"][0]["labels"])
+
+    def test_feed_down_is_unverified(self):
+        self.assertNothingVerified(self.api([], warning="Could not refresh elevator outages (timeout); no data yet.", age=None))
+
+    def test_unmatched_outage_is_unverified(self):
+        with self.assertLogs("myapp.accessibility", logging.WARNING):
+            data = self.api([outage("Nowhere Junction")])
+        self.assertNothingVerified(data)
+
+    def test_a_chosen_end_whose_elevator_is_out_is_not_step_free(self):
+        data = self.api([outage("1 Av", lines=["L"])])
+        self.assertEqual(data["step_free_status"], NOT_STEP_FREE)
+        for option in data["options"]:
+            self.assertEqual(option["accessibility"]["status"], NOT_STEP_FREE)
+            self.assertIn("1 Av", option["accessibility"]["stations"][accessibility.STATION_NOT_STEP_FREE])
+            self.assertNotIn("step_free", option["labels"])
+        self.assertIn("1 Av", data["not_step_free"])
+
+
+class FailClosedTypicalTests(TestCase):
+    """The same on the typical-times planner (timetable not loaded)."""
+
+    def api(self, outages, warning=None, age=0.0, start=TIMES_SQ, goal=ONE_AV):
+        with mock.patch("myapp.planner.plan_timed", return_value=None), \
+                mock.patch("myapp.mta.route_statuses", return_value={}), feed(outages, warning, age):
+            return self.client.get("/api/trip/", {"from": start, "to": goal, "step_free": "1"}).json()
+
+    def test_checked_is_verified(self):
+        data = self.api([])
+        self.assertEqual(data["basis"], "typical")
+        self.assertEqual(data["step_free_status"], VERIFIED)
+
+    def test_feed_down_and_unmatched_outages_are_unverified(self):
+        with self.assertLogs("myapp.accessibility", logging.WARNING):
+            unmatched = self.api([outage("Nowhere Junction")])
+        for data in (self.api([], warning="feed down", age=None), unmatched):
+            self.assertIs(data["elevator_outages_considered"], False)
+            self.assertNotEqual(data["step_free_status"], VERIFIED)
+            for option in data["options"]:
+                self.assertNotIn("step_free", option["labels"])
+                self.assertIn(accessibility.OUTAGES_UNKNOWN, option["accessibility"]["reasons"])
+
+    def test_a_chosen_end_whose_elevator_is_out_is_not_step_free(self):
+        data = self.api([outage("1 Av", lines=["L"])])
+        self.assertEqual(data["step_free_status"], NOT_STEP_FREE)
+        for option in data["options"]:
+            self.assertNotIn("step_free", option["labels"])
+            self.assertIn("not_step_free", option["labels"])
+
+    def test_a_chosen_inaccessible_start_is_not_step_free(self):
+        self.assertFalse(tr.is_step_free(STAIRS_ONLY_STATION))
+        data = self.api([], start=STAIRS_ONLY_STATION, goal=TIMES_SQ)
+        self.assertEqual(data["step_free_status"], NOT_STEP_FREE)
+        self.assertIn("103 St", data["not_step_free"])
+        for option in data["options"]:
+            self.assertEqual(option["accessibility"]["stations"][accessibility.STATION_NOT_STEP_FREE], ["103 St"])
+
+    def test_no_known_step_free_entrance_is_unverified(self):
+        data = self.api([], start=CITY_COLLEGE, goal=TIMES_SQ)
+        self.assertEqual(data["step_free_status"], UNVERIFIED)
+        option = data["options"][0]
+        self.assertEqual(option["accessibility"]["reasons"], [accessibility.ENTRANCE_UNVERIFIED])
+        self.assertIn("137 St-City College", option["accessibility"]["stations"][accessibility.ENTRANCE_UNVERIFIED])
+
+    def test_no_option_at_all_says_none(self):
+        with mock.patch("myapp.transit.plan_trip", return_value={"options": []}):
+            data = self.api([])
+        self.assertEqual(data["step_free_status"], accessibility.NO_ROUTE)

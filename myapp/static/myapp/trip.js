@@ -146,6 +146,27 @@ export function tripTimes(option, departures, when = { mode: "now" }) {
 
 export const LABELS = ["fastest", "fewest_transfers", "least_walking", "avoids_disruptions", "step_free"];
 
+// Step-free grades from the server (myapp/accessibility.py, CL-12). Only "verified" is step-free.
+export const STEP_FREE_VERIFIED = "verified";
+const STATION_NOT_STEP_FREE = "station_not_step_free";
+const ENTRANCE_UNVERIFIED = "entrance_unverified";
+
+/**
+ * The step-free warnings to show above a chosen option, as [{ key, text }] (most serious first).
+ * Empty unless the trip was planned step-free. The outage-feed warning (a11y.outagesUnknown) is
+ * shown separately, once per answer.
+ */
+export function stepFreeNotes(result, option) {
+  if (!result || !("step_free_status" in result) || !option || option.walk_only) return [];
+  const notes = [];
+  const grade = option.accessibility || {};
+  const names = (reason) => (grade.stations?.[reason] || []).join(", ");
+  if (result.step_free_status !== STEP_FREE_VERIFIED) notes.push({ key: "a11y.noVerified", text: t("a11y.noVerified") });
+  if (names(STATION_NOT_STEP_FREE)) notes.push({ key: "a11y.stationNotStepFree", text: t("a11y.stationNotStepFree", { stations: names(STATION_NOT_STEP_FREE) }) });
+  if (names(ENTRANCE_UNVERIFIED)) notes.push({ key: "a11y.entranceUnverified", text: t("a11y.entranceUnverified", { stations: names(ENTRANCE_UNVERIFIED) }) });
+  return notes;
+}
+
 export function distanceText(meters) {
   return meters >= 1000 ? t("trip.km", { km: (meters / 1000).toFixed(1) }) : t("trip.m", { m: Math.round(meters / 10) * 10 });
 }

@@ -822,7 +822,7 @@ def _metrics(legs, problems):
 
 def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES,
               goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None, max_walk_m=None,
-              blocked=frozenset()):
+              blocked=frozenset(), elevators_known=True):
     """Up to MAX_OPTIONS meaningfully different ways from A to B.
 
     A is station `start` or point `location`; B is station `goal` or point `goal_point` (lat, lon).
@@ -830,7 +830,8 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
     Several searches run with different Weights (fastest, fewest transfers, least walking,
     avoiding disrupted lines) plus a couple that avoid lines already used, then each option
     is labelled with what it's best at. `blocked`: stations whose accessible elevator is out
-    (step-free trips keep off them, see accessibility.status).
+    (step-free trips keep off them, see accessibility.status); `elevators_known`: whether that list
+    could be trusted (if not, no option is graded verified step-free).
     """
     from . import accessibility
 
@@ -934,16 +935,14 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         calm = [o for o in options if not o["disrupted"]]
         if calm:
             min(calm, key=lambda o: o["minutes"])["labels"].append(AVOIDS_DISRUPTIONS)
-    if step_free:
-        for o in options:
-            o["labels"].append("step_free")
 
     def order(o):
         return (prefer is not None and prefer not in o["routes"], o is not fastest, not o["labels"], _effort(o))
 
     options.sort(key=order)
     result = {"options": options[:MAX_OPTIONS]}
-    if step_free:
+    if step_free:  # grade (and label) every option: verified, unverified or not step-free
+        result["step_free_status"] = accessibility.grade_options(result["options"], blocked, elevators_known)
         result["not_step_free"] = accessibility.not_step_free(result["options"], [sid for sid in (goal, start) if sid], blocked)
     return result
 
@@ -1027,6 +1026,9 @@ def trip_api(request):
         result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
         result["fare"] = FARE_DOLLARS
         result["avoid"] = sorted(avoid)
+        if common["step_free"]:  # say so plainly when there's no step-free option at all
+            from . import accessibility
+            result.setdefault("step_free_status", accessibility.NO_ROUTE)
         return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
@@ -1035,6 +1037,7 @@ def trip_api(request):
         step_free=get.get("step_free") in ("1", "true"), modes=modes, goal_point=goal_point,
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
         exclude=exclude, problems=problems, max_walk_m=max_walk_m, blocked=a11y.blocked,
+        elevators_known=a11y.known,
     )
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
@@ -1042,6 +1045,7 @@ def trip_api(request):
     mark_walk_limit(result, max_walk_m)
     if common["step_free"]:
         result["elevator_outages_considered"] = a11y.known
+        result.setdefault("step_free_status", accessibility.NO_ROUTE)
     stations = _stations()
     result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
     result["from"] = {"id": start, "name": stations[start]["name"]} if start else None

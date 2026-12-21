@@ -4,7 +4,19 @@ check that no planned trip breaks that.
 A step-free trip may only board, get off, change or walk between platforms at a station that is
 on the MTA's fully accessible list and whose accessible elevator is not out of service (the MTA
 elevator/escalator feed, see elevators.py). The trip's own start and end are the exception: the
-rider chose them, so they're allowed, and the answer warns about them (`not_step_free`).
+rider chose them, so the planners may still use them, but then the option is graded
+`not_step_free` (never labelled step-free) and the answer names them (`not_step_free`).
+
+Every option shown on a step-free search carries a grade (`grade_options`):
+- `verified`: every station it uses is usable now, outages were checked, and each station it enters
+  or leaves from the street has an elevator or ramp entrance in our data. Only these get the
+  "step_free" label.
+- `unverified`: no station is known to be unusable, but we couldn't check outages (feed down,
+  stale or unmatched) or we know of no step-free entrance at a station it uses from the street.
+- `not_step_free`: it uses a station a wheelchair user can't use right now (only possible at an
+  end the rider picked).
+The answer's `step_free_status` is the best grade among the options (`none` if there are none),
+so "no verified step-free route" is explicit rather than implied.
 
 The planners use `status()` while searching, and `journey_problems()` / `path_problems()` check
 every trip again before it's shown. If a trip breaks the rule anyway, that's a bug: it's dropped
@@ -30,6 +42,16 @@ STALE_OUTAGES_SECONDS = 30 * 60
 UPCOMING_LOOKAHEAD = timedelta(hours=3)
 ELEVATOR = "Elevator"
 LEVEL_ENTRANCE_KINDS = ("elevator", "ramp")  # entrances a wheelchair user can use
+
+# Grades of a step-free option (best first) and the label each one adds to the option.
+VERIFIED, UNVERIFIED, NOT_STEP_FREE = "verified", "unverified", "not_step_free"
+NO_ROUTE = "none"  # step_free_status when there is no option at all
+GRADE_RANK = {VERIFIED: 0, UNVERIFIED: 1, NOT_STEP_FREE: 2}
+GRADE_LABEL = {VERIFIED: "step_free", UNVERIFIED: "step_free_unverified", NOT_STEP_FREE: "not_step_free"}
+# Why an option isn't verified.
+STATION_NOT_STEP_FREE = "station_not_step_free"  # not on the accessible list, or its elevator is out
+OUTAGES_UNKNOWN = "outages_unknown"  # the outage list was missing, stale or had unmatched entries
+ENTRANCE_UNVERIFIED = "entrance_unverified"  # no elevator/ramp entrance in our data
 
 
 @dataclass
@@ -171,3 +193,75 @@ def not_step_free(options, chosen_ends, blocked):
             if name not in names:
                 names.append(name)
     return names
+
+
+def _ids(leg, *ends):
+    return [sid for end in ends if (sid := (leg.get(end) or {}).get("id"))]
+
+
+def stations_used(option):
+    """Every station id an option boards, gets off, changes or walks at (in order, no repeats)."""
+    found = []
+    for leg in option.get("legs", []):
+        ends = ("from", "to") if leg.get("kind") in ("ride", "walk") else ("at", "from", "to")
+        for sid in _ids(leg, *ends):
+            if sid not in found:
+                found.append(sid)
+    return found
+
+
+def _complex(sid):
+    return tr.load_exits()["complexes"].get(sid, sid)
+
+
+def street_doors(option):
+    """Stations the rider enters or leaves from the street: where the first ride starts, where the
+    last one ends, and both ends of a walk between two stations that aren't one complex. (Changes
+    inside a complex are assumed step-free between accessible platforms: the MTA data doesn't say.)"""
+    legs = option.get("legs", [])
+    rides = [leg for leg in legs if leg.get("kind") == "ride"]
+    found = []
+    if rides:
+        found += _ids(rides[0], "from") + _ids(rides[-1], "to")
+    for leg in legs:
+        if leg.get("kind") == "walk":
+            ids = _ids(leg, "from", "to")
+            if len(ids) == 2 and _complex(ids[0]) != _complex(ids[1]):
+                found += ids
+    return [sid for i, sid in enumerate(found) if sid not in found[:i] and not bus.is_node(sid)]
+
+
+def entrance_known(sid):
+    """Do we know a step-free way in and out of this station? Stations with entrance data need an
+    elevator or ramp in it. Stations with none at all (the LIRR) rely on the agency's own
+    accessible flag, which is already required by usable()."""
+    return bool(tr.exits_for(sid, step_free=True)) or not tr.exits_for(sid)
+
+
+def grade(option, blocked, known):
+    """{"status", "reasons", "stations": {reason: [names]}} for one step-free option."""
+    names = lambda ids: [tr.station_name(sid) for sid in ids]
+    bad = [sid for sid in stations_used(option) if not usable(sid, blocked)]
+    doors = [sid for sid in street_doors(option) if sid not in bad and not entrance_known(sid)]
+    reasons, where = [], {}
+    if bad:
+        reasons.append(STATION_NOT_STEP_FREE)
+        where[STATION_NOT_STEP_FREE] = names(bad)
+    if not known:
+        reasons.append(OUTAGES_UNKNOWN)
+    if doors:
+        reasons.append(ENTRANCE_UNVERIFIED)
+        where[ENTRANCE_UNVERIFIED] = names(doors)
+    status = NOT_STEP_FREE if bad else UNVERIFIED if reasons else VERIFIED
+    return {"status": status, "reasons": reasons, "stations": where}
+
+
+def grade_options(options, blocked, known):
+    """Grade every option (option["accessibility"]), give it its label, put the best-graded first
+    (keeping the planner's order within a grade) and return the answer's step_free_status."""
+    for o in options:
+        o["accessibility"] = grade(o, blocked, known)
+        labels = [label for label in o.get("labels", []) if label not in GRADE_LABEL.values()]
+        o["labels"] = labels + [GRADE_LABEL[o["accessibility"]["status"]]]
+    options.sort(key=lambda o: GRADE_RANK[o["accessibility"]["status"]])
+    return options[0]["accessibility"]["status"] if options else NO_ROUTE

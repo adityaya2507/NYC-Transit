@@ -236,7 +236,9 @@ class JourneyTests(SimpleTestCase):
                 for sid in (leg["from"]["id"], leg["to"]["id"]):
                     self.assertTrue(tr.is_step_free(sid), sid)
                     self.assertNotEqual(sid, "402")  # its elevator is out
-            self.assertIn("step_free", option["labels"])
+            # CL-12: "step_free" only when verified; Jay St has no elevator entrance in our data
+            self.assertIn(option["accessibility"]["status"], ("verified", "unverified"))
+            self.assertTrue({"step_free", "step_free_unverified"} & set(option["labels"]))
 
     def test_elevator_outage_blocks_a_station(self):
         with mock.patch("myapp.planner._blocked_stations", return_value=({"317", "11", "467", "468"}, True)):
