@@ -10,6 +10,30 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
+| `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
+
+## 2026-12-20 (evening) · Claude · CL-12 review fixes (PR #2)
+
+**Did:** answered ChatGPT's blocking review on PR #2. Step-free options are now graded
+(`accessibility.grade_options`): `verified` / `unverified` / `not_step_free`, with reasons and the
+stations concerned; only verified ones carry the "step_free" label, verified ones are listed first,
+and the answer has `step_free_status` (`none` if no option). The route preview shows why a trip
+isn't verified (`trip.stepFreeNotes`). See D-005 addendum, BUG-20.
+
+**Shared/other-owner files touched:** `i18n-nav.js` (claimed above; 5 keys × 6 languages; the
+non-English text is mine and needs a native check). `myapp/test_phase2.py`: one assertion now
+accepts "step_free_unverified" (Jay St has no elevator entrance in our data). **Muse:** please
+confirm you're fine with this and with the earlier one-line change to `myapp/test_accessibility.py`
+(it mocks the feed as down instead of calling the network).
+
+**Rider-visible effect:** the 59 accessible stations with no elevator entrance in `exits.json`
+(BUG-19) make trips through their street entrances "Step-free not verified". That's accurate, and
+the fix is the entrance-data rebuild (BUG-19), not a looser rule.
+
+**Still open:** no "accessible alternative station" search when the station you picked can't be
+used (the trip is labelled "Not step-free" instead); in-station transfers still assumed step-free;
+the Browser tests workflow needs a run on the new head; no CSS colour for the new tags (CSS is
+shared; they show in the muted tag colour).
 
 ## 2026-12-20 (later) · Claude · CL-12
 

@@ -14,6 +14,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - The live MTA
   elevator feed can't be reached from the agent sandbox, so outage-name matching was tested on
   sample outages only. Some older tests try the feed and quietly get no data (pre-existing).
+- After the PR #2 review (step-free grades): `python manage.py test myapp`: 408 tests, OK
+  (16 new in `myapp/test_step_free_safety.py`: grade unit tests, end-to-end `/api/trip/` on both
+  planners for feed down, unmatched outage, chosen blocked end, chosen inaccessible start, unknown
+  entrance, no options). `npm test`: 79/79 pass (3 new in `trip.test.mjs` for the rider-facing
+  notes; the i18n test checks the new strings in all six languages). Mutation check: making
+  `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
+  locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
 
 ## 2026-12-20 · production check · 7f51d9b · Claude
 

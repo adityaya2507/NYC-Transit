@@ -18,6 +18,15 @@ elevators and ramps only, never stairs.
 Consequences: when elevators are out, some step-free trips disappear or get longer, and more
 trips say "outages not checked". That's intended. A street-level elevator outage blocks the whole
 station (or its listed lines), even if another street elevator works. That's conservative.
+Addendum (PR #2 review): a step-free answer never *labels* an option step-free unless it is
+verified. Each option is graded `verified` (every station usable now, outages checked, an elevator
+or ramp entrance known wherever it uses the street), `unverified` (outages unknown, or no known
+step-free entrance) or `not_step_free` (uses a station the rider picked that a wheelchair user
+can't use now). Only `verified` gets the "Step-free" label; the others get "Step-free not
+verified" / "Not step-free", and verified options are listed first. `step_free_status` on the
+answer is the best grade (`none` if there are no options), so "no verified step-free route" is
+explicit. We chose labelling over hiding unverified trips: with the feed down, hiding would leave
+riders with nothing, and the grade plus warning says exactly what wasn't checked.
 
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 
