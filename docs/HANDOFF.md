@@ -10,6 +10,25 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
 
+## 2026-12-21 · Claude · CL-06 (BUG-01)
+
+**Did:** PR #5 on `claude/cl-06-trip-alternatives`. The timed planner now offers a second line
+where one exists. Clark St → Lucky Strike (W 42nd) used to give one card (the 2). Now it gives the
+2/3 and the A/C (walk to High St). Cause: the "another line" search skipped only route `2`, so it
+found the same trip on the `3`, which merges into the same card. Fix in `myapp/planner.py`:
+`_same_ride_lines`, `_nearby_starts`, a "different line" slot in `_choose`, and a first walk leg
+from station to station.
+
+**Not reproduced:** Clark St → Bellerose already gives 2 to 4 options on the 2017 test timetable.
+The workspace can't reach the MTA feed or production, so I couldn't re-check either case on the
+current timetable. Aditya or Muse: please re-check both on the live site after a deploy.
+
+**Overlap:** PR #2 (CL-12) and PR #4 (CL-02) also edit `myapp/planner.py`, in different functions.
+Whichever merges second may need a small rebase. The new step-free test patches
+`planner._blocked_stations` to return `(set(), True)`. If CL-12 changes that return shape, update the patch.
+
+**Issues are disabled** on the repo, so the claim and progress for CL-06 are on PR #5, not on an issue.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
