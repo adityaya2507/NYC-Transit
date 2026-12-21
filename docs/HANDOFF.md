@@ -12,7 +12,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-21 · Claude · CL-08 (BUG-07)
 
-**Did:** a docs-only PR on `claude/cl-08-render-auto-deploy`, `docs/deploy-and-rollback.md`
+**Did:** PR #6 (docs only) on `claude/cl-08-render-auto-deploy`, `docs/deploy-and-rollback.md`
 § Auto-deploy. From the repo side, the CI checks on `main` pass (AWS deploy job skipped, which
 Render counts as passing), no skip keywords, and `render.yaml` sets no trigger. So the cause is in
 Render's settings. Most likely the service is linked by public URL, or the Render GitHub app can't
