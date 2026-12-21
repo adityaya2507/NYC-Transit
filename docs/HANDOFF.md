@@ -10,6 +10,25 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
 
+## 2026-12-21 · Claude · CL-08 (BUG-07)
+
+**Did:** a docs-only PR on `claude/cl-08-render-auto-deploy`, `docs/deploy-and-rollback.md`
+§ Auto-deploy. From the repo side, the CI checks on `main` pass (AWS deploy job skipped, which
+Render counts as passing), no skip keywords, and `render.yaml` sets no trigger. So the cause is in
+Render's settings. Most likely the service is linked by public URL, or the Render GitHub app can't
+see this fork. Proposal D-006: link through the GitHub app, Auto-Deploy "On Commit".
+
+**Needs Aditya (AD-06):** the three dashboard checks in that section. I can't open Render or the
+live site from the workspace. `render.yaml` is unchanged on purpose: adding `autoDeployTrigger`
+would change a production setting on the next Blueprint sync.
+
+**Found:** BUG-21. Scheduled `Push alerts` runs put `check` runs on `main`'s newest commit and
+sometimes fail with 502 while Render wakes up. That only matters if Auto-Deploy is set to
+"After CI Checks Pass". A retry in that workflow would be a workflow change, so Muse (MU-05)
+should do it or agree to it first.
+
+**Numbering:** D-006 and BUG-21 assume the CL-12 branch's D-005 and BUG-14 to BUG-20 merge first.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,

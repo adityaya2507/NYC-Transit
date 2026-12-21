@@ -8,7 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-21 by Claude (CL-08 claimed).
+Last updated: 2026-12-21 by Claude (CL-08 in review).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
@@ -21,7 +21,7 @@ Last updated: 2026-12-21 by Claude (CL-08 claimed).
 | CL-05 | **Self-hosted geocoding infrastructure evaluation** (Pelias / Photon / Nominatim self-hosted: hosting cost, memory, update process, speed). Accuracy and provider terms are Muse's (MU-02, MU-03); write one shared doc | open | Claude (+ Muse for accuracy) | `claude/cl-05-geocoder-infra-eval` | `docs/geocoding-evaluation.md` |
 | CL-06 | **Trip alternatives sometimes show one option** (BUG-01) | open | Claude | | `myapp/planner.py`, `transit.py` |
 | CL-07 | **Cold starts:** first visit after 15 min idle takes 25–40 s (free Render). Options doc: keep-warm pinger vs paid instance vs lighter start-up. Paid needs AD approval | open | Claude | | `docs/performance-and-costs.md`, start-up code |
-| CL-08 | **Render auto-deploy not firing** after green CI (BUG-07). Find the cause (Render setting vs deploy hook), document the fix | in progress | Claude, 2026-12-21 | `claude/cl-08-render-auto-deploy` | `docs/deploy-and-rollback.md`, `docs/BUGS.md`, `docs/DECISIONS.md` (docs only; `render.yaml` left unchanged so no Render setting changes on sync) |
+| CL-08 | **Render auto-deploy not firing** after green CI (BUG-07). Find the cause (Render setting vs deploy hook), document the fix | in review (PR pending); needs AD-06 | Claude, 2026-12-21 | `claude/cl-08-render-auto-deploy` | `docs/deploy-and-rollback.md`, `docs/BUGS.md`, `docs/DECISIONS.md` (docs only; `render.yaml` left unchanged so no Render setting changes on sync) |
 | CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | open | Claude | | `myapp/` new mode modules, `planner.py`, `map-layers.js` |
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
 | CL-11 | Bus: live data features once the key works (continues B1): occupancy, missed-bus recovery | open | Claude | | `bustime.py`, `journey.js` |
@@ -49,6 +49,7 @@ Last updated: 2026-12-21 by Claude (CL-08 claimed).
 | AD-03 | iPhone tests: `docs/navigation-testing-checklist.md`, the route-preview sheet, home-screen install, update bar | open |
 | AD-04 | Keep-warm: UptimeRobot (free) on the site, or approve a paid instance (CL-07) | open |
 | AD-05 | Onboard Muse: give it this repo and point it at `AGENTS.md` | open |
+| AD-06 | Render auto-deploy (CL-08, D-006): run the three dashboard checks in `docs/deploy-and-rollback.md` § Auto-deploy, then link the service through the GitHub app with Auto-Deploy "On Commit" if you approve | open |
 
 ## ChatGPT: strategy and review
 

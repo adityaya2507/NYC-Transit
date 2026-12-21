@@ -4,6 +4,26 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-006 · 2026-12-21 · Render auto-deploy from `main` (CL-08) · proposed (needs Aditya)
+
+**Context:** Render never deploys by itself (BUG-07), so every release waits for someone with
+the Render dashboard. The code can't fix this; the cause is in Render's service settings or the
+Render GitHub app's access to this fork (`docs/deploy-and-rollback.md` § Auto-deploy).
+
+**Options:** (a) link the service to `adityaya2507/NYC-Transit` through the Render GitHub app,
+branch `main`, Auto-Deploy **On Commit**; (b) the same with **After CI Checks Pass**; (c) a deploy
+hook called from GitHub Actions after the tests (needs a repository secret and a workflow change);
+(d) keep Manual Deploy.
+
+**Proposal:** (a). `main` only moves to commits that already passed both workflows on their
+branch, so (b) adds little. (b) could also be held back by a scheduled `Push alerts` failure on the
+newest commit (BUG-21). (c) only if (a) can't be done. If (a) means recreating the service from
+the Blueprint, copy `DJANGO_SECRET_KEY`, `PUSH_VAPID_SECRET` and `DATABASE_URL` over first.
+
+**Consequences:** every merge to `main` goes live within minutes, so reviews before merge matter
+more. Rollback stays as documented (Render → Events → Rollback). No cost. No new provider.
+D-005 is on the CL-12 branch (PR #2); renumber on merge if needed.
+
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 
 Aditya (founder, decides), ChatGPT (strategy, review), Claude and Muse (implementation) work

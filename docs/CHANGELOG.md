@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Docs: why Render doesn't auto-deploy (BUG-07) and what to check and change in the Render dashboard
+  (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
