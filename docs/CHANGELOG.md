@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Docs (CL-05): self-hosted geocoding evaluation (`docs/geocoding-evaluation.md`), proposal D-010. Nothing
+  changes for users.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 

@@ -4,6 +4,27 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-010 · 2026-12-22 · Geocoding: self-hosted Nominatim + Photon on a NYC extract, staged · proposed (needs Aditya)
+
+**Context.** Full search (Enter) and ZIP lookups go to the public Nominatim server, one request a
+second for the whole app; suggestions go to the public Photon server. Both are donated, with no SLA
+(BUG-08, BUG-09 are Muse's policy checks). NYC GeoSearch stays in every option. Full comparison:
+`docs/geocoding-evaluation.md` (CL-05; infrastructure by Claude, accuracy and terms by Muse).
+
+**Options.** A: stay. B: self-hosted Photon only. C: self-hosted Nominatim only. D: self-hosted
+Nominatim with Photon built from it. E: self-hosted Pelias (8 GB minimum, six services, new parser).
+
+**Proposal.** D, in stages: (1) keep A while Muse fixes the policy issues (MU-03); (2) measure a
+NYC-extract build (import time, disk, memory, latency) at no cost, with Muse comparing the search
+suite against production; (3) host it on the same server as the D-008 walking router (one Hetzner
+CX33, 8 GB, €8.49/month + €0.50 IPv4, or a Render private service), **needs Aditya's approval under
+D-002**, with the public servers as fallback.
+
+**Consequences.** Removes the 1 request/s ceiling on Enter searches and takes the donated servers
+out of the normal path. Does **not** add businesses missing from OpenStreetMap (BUG-02). The stage 3
+code change is in `geocode.py`, Muse's file: Muse makes it or agrees in HANDOFF. One more weekly
+rebuild to run (Claude's, together with Valhalla's).
+
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 
 Aditya (founder, decides), ChatGPT (strategy, review), Claude and Muse (implementation) work
