@@ -8,13 +8,13 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-20 by Claude (board created).
+Last updated: 2026-12-22 by Claude (CL-01 claimed).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
-| CL-01 | **Production vs main check.** Production `/api/health/` `version` = `7f51d9b` = `main` HEAD on 2026-12-20. No discrepancy. Add a CI step that compares them after each deploy | open | Claude | `claude/cl-01-deploy-check` | `.github/workflows/` (deploy job only; coordinate with Muse on permissions), `docs/deploy-and-rollback.md` |
+| CL-01 | **Production vs main check.** Production `/api/health/` `version` = `7f51d9b` = `main` HEAD on 2026-12-20. No discrepancy. Add a CI step that compares them after each deploy | in progress | Claude, 2026-12-22 | `claude/cl-01-deploy-check` | `.github/workflows/deploy-check.yml` (new, read-only; existing workflows untouched), `myapp/deploy_check.py` (new), `myapp/test_deploy_check.py` (new), `docs/deploy-and-rollback.md` |
 | CL-02 | **Bus timetable expires 2027-01-02** (health: `buses.covers` = 20261008–20270102, built Dec 9). Rebuild from the newest MTA bus GTFS, rebuild automatically when a feed's end date gets close, warn in health | open | Claude | `claude/cl-02-bus-feed-refresh` | `myapp/buses.py`, feed build scripts, `myapp/views.py` (health) |
 | CL-03 | **Map engine evaluation:** MapLibre GL + OpenFreeMap vs self-hosted NYC PMTiles vs current Leaflet + OSM raster tiles. Compare cost, licence, performance (Lighthouse on /map/ and /plan/), offline, effort. Doc only, then a decision proposal | in progress | Claude, 2026-12-20 | `claude/cl-03-map-engine-eval` | `docs/map-engine-evaluation.md`, `docs/DECISIONS.md` |
 | CL-04 | **Self-hosted pedestrian routing evaluation** (Valhalla, GraphHopper, OSRM foot, on Render vs a small VPS) vs the public router used now: cost, accuracy on NYC walks, licence, rate limits, memory. Doc + proposal only | open | Claude | `claude/cl-04-walk-router-eval` | `docs/walking-router-evaluation.md`, `docs/DECISIONS.md` |
