@@ -8,7 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-20 by Claude (board created).
+Last updated: 2026-12-22 by Claude (CL-07 claimed).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
@@ -20,7 +20,7 @@ Last updated: 2026-12-20 by Claude (board created).
 | CL-04 | **Self-hosted pedestrian routing evaluation** (Valhalla, GraphHopper, OSRM foot, on Render vs a small VPS) vs the public router used now: cost, accuracy on NYC walks, licence, rate limits, memory. Doc + proposal only | open | Claude | `claude/cl-04-walk-router-eval` | `docs/walking-router-evaluation.md`, `docs/DECISIONS.md` |
 | CL-05 | **Self-hosted geocoding infrastructure evaluation** (Pelias / Photon / Nominatim self-hosted: hosting cost, memory, update process, speed). Accuracy and provider terms are Muse's (MU-02, MU-03); write one shared doc | open | Claude (+ Muse for accuracy) | `claude/cl-05-geocoder-infra-eval` | `docs/geocoding-evaluation.md` |
 | CL-06 | **Trip alternatives sometimes show one option** (BUG-01) | open | Claude | | `myapp/planner.py`, `transit.py` |
-| CL-07 | **Cold starts:** first visit after 15 min idle takes 25–40 s (free Render). Options doc: keep-warm pinger vs paid instance vs lighter start-up. Paid needs AD approval | open | Claude | | `docs/performance-and-costs.md`, start-up code |
+| CL-07 | **Cold starts:** first visit after 15 min idle takes 25–40 s (free Render). Options doc: keep-warm pinger vs paid instance vs lighter start-up. Paid needs AD approval | in progress | Claude, 2026-12-22 | `claude/cl-07-cold-starts` | `docs/cold-starts.md` (new), `docs/performance-and-costs.md`, `docs/DECISIONS.md` (proposal only). Doc only: no code, workflow or `render.yaml` change |
 | CL-08 | **Render auto-deploy not firing** after green CI (BUG-07). Find the cause (Render setting vs deploy hook), document the fix | open | Claude | | `docs/deploy-and-rollback.md`, `render.yaml` |
 | CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | open | Claude | | `myapp/` new mode modules, `planner.py`, `map-layers.js` |
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
