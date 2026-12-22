@@ -109,5 +109,19 @@ test('step-free notes: an unverified option under a verified answer still names 
   setLang('en');
   const option = { accessibility: { status: 'unverified', reasons: ['entrance_unverified'], stations: { entrance_unverified: ['Jay St-MetroTech'] } } };
   assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, option).map((n) => n.key), ['a11y.entranceUnverified']);
-  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { walk_only: true }), []);
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { walk_only: true }).map((n) => n.key), ['a11y.streetWalkSteps']);
+});
+
+test('step-free notes: a street walk to or from a station is flagged, because it may use stairs (BUG-32)', () => {
+  setLang('en');
+  const door = { lat: 40.69, lon: -73.99 };
+  const station = { id: 'A41', name: 'Jay St-MetroTech', lat: 40.692, lon: -73.987 };
+  const walk = { kind: 'walk', from: door, to: station, minutes: 4 };
+  const inside = { kind: 'walk', transfer: true, from: station, to: { ...station, id: 'R29' }, minutes: 2 };
+  const verified = { accessibility: { status: 'verified', reasons: [], stations: {} } };
+  const withWalk = { ...verified, legs: [walk, ride] };
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, withWalk).map((n) => n.key), ['a11y.streetWalkSteps']);
+  assert.match(stepFreeNotes({ step_free_status: 'verified' }, withWalk)[0].text, /can't avoid steps/);
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { ...verified, legs: [inside, ride] }), []);
+  assert.deepEqual(stepFreeNotes({ options: [] }, withWalk), []); // not a step-free plan: nothing
 });

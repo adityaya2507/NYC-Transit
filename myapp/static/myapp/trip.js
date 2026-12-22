@@ -157,13 +157,17 @@ const ENTRANCE_UNVERIFIED = "entrance_unverified";
  * shown separately, once per answer.
  */
 export function stepFreeNotes(result, option) {
-  if (!result || !("step_free_status" in result) || !option || option.walk_only) return [];
+  if (!result || !("step_free_status" in result) || !option) return [];
+  // The street walks come from a router whose foot profile uses steps (BUG-32; D-008 would fix it).
+  const streetSteps = { key: "a11y.streetWalkSteps", text: t("a11y.streetWalkSteps") };
+  if (option.walk_only) return [streetSteps];
   const notes = [];
   const grade = option.accessibility || {};
   const names = (reason) => (grade.stations?.[reason] || []).join(", ");
   if (result.step_free_status !== STEP_FREE_VERIFIED) notes.push({ key: "a11y.noVerified", text: t("a11y.noVerified") });
   if (names(STATION_NOT_STEP_FREE)) notes.push({ key: "a11y.stationNotStepFree", text: t("a11y.stationNotStepFree", { stations: names(STATION_NOT_STEP_FREE) }) });
   if (names(ENTRANCE_UNVERIFIED)) notes.push({ key: "a11y.entranceUnverified", text: t("a11y.entranceUnverified", { stations: names(ENTRANCE_UNVERIFIED) }) });
+  if ((option.legs || []).some(isStreetWalk)) notes.push(streetSteps);
   return notes;
 }
 
