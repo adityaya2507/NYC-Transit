@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
 - Buses (CL-02): `/api/health/` says how many days the bus schedule has left (`buses.days_left`,
   `expiring`, `expired`); bus legs whose times come from a stand-in week are marked
   `schedule_outdated`; a daily GitHub job publishes the next MTA bus schedule for review as soon as the MTA does.

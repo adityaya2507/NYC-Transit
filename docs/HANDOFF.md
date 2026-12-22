@@ -18,7 +18,11 @@ feeds **still end 2027-01-02**, so the schedule can't be extended today. Instead
 `claude/cl-02-bus-feed-refresh`):
 - `/api/health/` `buses` now has `days_left`, `expiring` (21 days or fewer) and `expired`.
 - After the last covered day, bus legs carry `schedule_outdated` (option: `bus_schedule_outdated`).
-  The API flags it; the trip card doesn't show it yet (needs an i18n string, a shared file).
+  The API flags it, and (2026-12-22) the trip card, route preview, step times and navigation now say
+  "Bus times estimated" (new strings next to `bus.scheduleNote` in `i18n-nav.js`, a shared file; placed so
+  the code merges cleanly with PR #2).
+- 2026-12-22: `data-bus-5` (run 50965232134) checked again: the MTA bus feed still ends 2027-01-02. Its LIRR
+  rebuild (`bus-out-5`, 883 patterns) ends 2027-02-28 like the bundled one; only a fresher copy.
 - `bus-data.yml` checks every day on `main`. With more than 45 days left it stops in seconds. Closer
   than that it downloads the feeds and, only if the MTA's schedule reaches further, pushes
   `bus-out-<new last day>` once. **Scheduled runs only start after this is merged to `main`.**

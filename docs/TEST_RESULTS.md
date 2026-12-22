@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-22 · CL-02 trip-card follow-up · branch `claude/cl-02-bus-feed-refresh` · Claude
+
+- `python manage.py test myapp`: 370 tests OK. `npm test`: 77/77 (1 new: `busScheduleOutdated`).
+- Rendered `optionCard` and `routeSummary` with an outdated Q43 leg in linkedom: the flag, the note and
+  no contradictory "Scheduled times" line. `git merge-tree` with PR #2: code merges cleanly; only
+  CHANGELOG/HANDOFF/TEST_RESULTS conflict, as before.
+- Bus feed re-check `data-bus-5` (run 50965232134): succeeded; MTA bus feed still ends 2027-01-02.
+
 ## 2026-12-21 · CL-02 branch `claude/cl-02-bus-feed-refresh` · Claude
 
 - `python manage.py test myapp`: 370 tests OK (8 new in `myapp/test_bus_feed.py`). The MTA live
