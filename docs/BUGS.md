@@ -19,3 +19,4 @@ happened and what should happen. Link the task that fixes it. Statuses: `new` ·
 | BUG-11 | Walking-routing provider restrictions (public router terms / rate limits) | Muse (preliminary audit), 2026-12-20 | new | CL-04 (alternatives), MU-03 (policy) |
 | BUG-12 | GitHub Actions workflows have broader permissions than needed | Muse (preliminary audit), 2026-12-20 | new | MU-05 |
 | BUG-13 | Contradictory documentation between files | Muse (preliminary audit), 2026-12-20 | new: list in MU-01 | MU-06 |
+| BUG-34 | After the bus schedule ends (2 Jan), every Friday's buses would be copied from New Year's Day, a Sunday-level holiday schedule with about 37% fewer trips (weekday-only routes missing). Thursdays would get New Year's Eve. The stand-in took the nearest same weekday, holiday or not | Claude, 2026-12-22 | fixing (PR #4) | CL-02 |

@@ -96,3 +96,43 @@ class OutdatedBusTimesTests(SimpleTestCase):
         for option in options:
             self.assertNotIn("bus_schedule_outdated", option)
             self.assertFalse(any(leg.get("schedule_outdated") for leg in option["legs"]))
+
+
+class StandInDayTests(SimpleTestCase):
+    """After the schedule ends, a weekday borrows an ordinary week, never a holiday (New Year's Day
+    runs a Sunday schedule; 28-31 Dec is a school-recess week). Built from a tiny made-up feed."""
+
+    def schedule(self):
+        weekdays = {"days": "1111100", "start": "20261201", "end": "20270102", "add": [], "remove": []}
+        sunday = {"days": "0000001", "start": "20261201", "end": "20270102", "add": ["20261225", "20270101"], "remove": []}
+        b = buses.Buses.__new__(buses.Buses)
+        b.services = {"WKD": dict(weekdays, remove=["20261225", "20270101"]), "SUN": sunday}
+        b.first, b.last, b._stand_ins = "20261201", "20270102", {}
+        return b
+
+    def test_a_friday_after_the_end_skips_new_years_day_and_christmas(self):
+        ref, exact = self.schedule().reference_day(date(2027, 1, 8))
+        self.assertFalse(exact)
+        self.assertEqual(ref, date(2026, 12, 18))  # not 1 Jan (holiday) or 25 Dec (holiday)
+
+    def test_an_ordinary_weekday_is_the_nearest_one(self):
+        self.assertEqual(self.schedule().reference_day(date(2027, 1, 7))[0], date(2026, 12, 31))
+
+    def test_when_every_candidate_is_special_the_nearest_is_used(self):
+        b = self.schedule()
+        for s in b.services.values():
+            s["add"] = s["add"] + ["20261218", "20261211"]  # the four Fridays before 8 Jan are all special
+        self.assertEqual(b.reference_day(date(2027, 1, 8))[0], date(2027, 1, 1))
+
+    def test_inside_the_schedule_nothing_changes(self):
+        self.assertEqual(self.schedule().reference_day(date(2026, 12, 25)), (date(2026, 12, 25), True))
+
+    def test_the_bundled_schedule_gives_fridays_in_january_a_full_weekday(self):
+        schedule = buses.current(wait_seconds=60)
+        self.assertIsNotNone(schedule)
+        ref, exact = schedule.reference_day(date(2027, 1, 8))
+        if exact:
+            self.skipTest("the bundled bus schedule already covers 8 Jan 2027")
+        self.assertEqual(ref.weekday(), 4)
+        stamp = ref.strftime("%Y%m%d")
+        self.assertFalse(any(stamp in s["add"] for s in schedule.services.values()), ref)

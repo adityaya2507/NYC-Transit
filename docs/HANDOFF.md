@@ -23,6 +23,9 @@ feeds **still end 2027-01-02**, so the schedule can't be extended today. Instead
   the code merges cleanly with PR #2).
 - 2026-12-22: `data-bus-5` (run 50965232134) checked again: the MTA bus feed still ends 2027-01-02. Its LIRR
   rebuild (`bus-out-5`, 883 patterns) ends 2027-02-28 like the bundled one; only a fresher copy.
+- 2026-12-22: BUG-34 fixed here: the stand-in week skips days the feed adds special service to (holidays,
+  recess weeks), looking back up to `STAND_IN_WEEKS` (4). `lirr.reference_day` has the same nearest-weekday
+  rule; not urgent (LIRR runs to 28 Feb and the last weeks of Feb are ordinary), not changed.
 - `bus-data.yml` checks every day on `main`. With more than 45 days left it stops in seconds. Closer
   than that it downloads the feeds and, only if the MTA's schedule reaches further, pushes
   `bus-out-<new last day>` once. **Scheduled runs only start after this is merged to `main`.**

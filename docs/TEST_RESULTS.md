@@ -10,6 +10,9 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   no contradictory "Scheduled times" line. `git merge-tree` with PR #2: code merges cleanly; only
   CHANGELOG/HANDOFF/TEST_RESULTS conflict, as before.
 - Bus feed re-check `data-bus-5` (run 50965232134): succeeded; MTA bus feed still ends 2027-01-02.
+- BUG-34 (stand-in day skips holidays): 375 Django tests OK (5 new in `StandInDayTests`). Mutation check:
+  with the holiday skip removed, 2 of them fail. On the bundled data, Mon–Fri 4–8 Jan now borrow
+  21–23 Dec and 17–18 Dec instead of the recess week and 31 Dec / 1 Jan.
 
 ## 2026-12-21 · CL-02 branch `claude/cl-02-bus-feed-refresh` · Claude
 
