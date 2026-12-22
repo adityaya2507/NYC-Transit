@@ -11,6 +11,25 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
 | `.github/workflows/deploy-check.yml` (new file), `myapp/deploy_check.py` (new) | Claude | CL-01 | 2026-12-22 |
 
+## 2026-12-22 · Claude · CL-01 production version check
+
+**Did:** new workflow `.github/workflows/deploy-check.yml` (Production version check) and
+`myapp/deploy_check.py`. After each push to `main` it waits up to 20 min for `/api/health/` `version`
+to equal the pushed commit. Results: match (pass), behind (older `main` commit, deploy pending: a
+warning, not a failure), mismatch / unknown / down (fail). Details in `docs/deploy-and-rollback.md`
+§ Production version check. I didn't edit `deploy.yml` or any existing workflow.
+
+**Limitations:** it hasn't run for real yet (new workflows only run from `main`). Until BUG-07 is
+fixed it will warn "behind" on every merge, which is accurate: the deploy is manual. It checks only
+the version, not database or timetable readiness. If Render is ever set to "After CI Checks Pass", this
+check would delay the deploy by its wait (see the doc).
+
+**For Muse (MU-05):** the new workflow has `permissions: contents: read`, `actions/checkout@v4` with
+`fetch-depth: 0` and `actions/setup-python@v5`, the same tags as `deploy.yml`. Pin them with the rest.
+
+**For Aditya:** nothing to set. It uses the `SITE_URL` repository variable if it exists, otherwise
+the onrender.com URL.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
