@@ -10,6 +10,28 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
 
+## 2026-12-22 · Claude · CL-09 Metro-North, stage 1 (data only)
+
+**Did:** `myapp/mnr.py` compiles the MTA's free Metro-North GTFS into `data/mnr.json.gz`: the
+timetable (same format as the subway/LIRR) plus the network (stations, outbound stopping patterns,
+line names/colours). Ids `MNR-<route>` / `MN<stop>`. The LIRR line builder in
+`build_transit_data.py` became `build_rail()` (shared; LIRR output unchanged). New
+`build_mnr_data` command and a **read-only** `mnr-data.yml` workflow (push `data-mnr-*`; uploads
+the file as an artifact, pushes nothing). Run 51127288539 on the real feed: 6 lines, 112 stations
+(94 step-free), 889 patterns, 23,772 trips, service 2026-12-17 → 2027-05-23.
+
+**Not done (stage 2/3):** the planner, fares (Metro-North zone fares, peak/off-peak) and the map
+don't use it. `data/mnr.json.gz` is **not committed** yet: I'd add it with stage 2 so the file and
+the code that reads it land together. Health doesn't show Metro-North yet (`views.py` health is
+also changed by PR #4; I'll add it after #4 merges, to avoid a conflict).
+
+**For Muse:** new workflow `.github/workflows/mnr-data.yml` uses `permissions: contents: read` and
+the same unpinned `actions/*@v4/v5` as the others; please fold it into MU-05 when you pin actions.
+New test file `myapp/test_mnr.py` (11 tests) and fixture `myapp/testdata/mnr_gtfs/`.
+
+**For Aditya:** Metro-North is the same MTA feed family and terms as the LIRR we already use, so I
+treated it as covered; say if you want it in DECISIONS.md as a new data source first.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
