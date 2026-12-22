@@ -22,7 +22,7 @@ Who asks for walks (all through `walk.js` → `fetchWalk`):
 | `trip.js` / `map.js` trip cards | first and last street walk of each option shown | yes: entrance-to-address pairs repeat |
 | `map.js` `walkFor` | the "just walk" comparison under `WALK_COMPARE_MAX_M` | yes |
 | `nav-live.js` `loadRoute` | entering each walk stage of navigation | partly |
-| `nav-live.js` reroute | every time you leave the route, **from your GPS fix** | **no**: a new start point every time |
+| `nav-live.js` reroute | every time you leave the route, **from your GPS fix** | rarely: only a start within ~10 m of an earlier one (the server keys walks at 4 decimals) |
 
 The trip planner itself (`transit.py`, `planner.py`) never calls the router. Access, egress and
 street transfers are straight line × `WALK_DETOUR` (1.25) at 4.8 km/h.
@@ -32,7 +32,8 @@ street transfers are straight line × `WALK_DETOUR` (1.25) at 4.8 km/h.
 1. **One request a second is the whole app's ceiling.** With the queue limit, the second and
    later visitors in the same second get estimates instead of routes. A trip page needs 2–3
    walks, so roughly one person can open a trip each 2–3 s before estimates start. Navigation
-   reroutes are never cache hits, so walking navigation is what runs out first. That is fine
+   reroutes start from wherever you are, so they rarely hit the cache, and walking navigation
+   is what runs out first. That is fine
    for a beta and not for a launch.
 2. **"No heavy usage" on donated servers (BUG-11).** The policy gives no number, so we can't
    say where heavy starts. Like the OSM tile servers (BUG-10, CL-03), the service can be blocked
@@ -150,9 +151,9 @@ and whether the wheelchair route avoided every `highway=steps` way.
 - Route accuracy on NYC walks for any engine other than today's.
 - openrouteservice's current free-tier numbers (its restrictions page wasn't reachable here);
   Muse to confirm under MU-03.
-- Load on today's router: there is no counter for walks served vs estimates. Adding one to the
-  `/ops/metrics/` daily counters (with `estimated` split out) would show how often visitors already
-  get estimates. Small, in my area; suggested as a follow-up, not done in this doc-only PR.
+- Load on today's router: there was no counter for walks served vs estimates. PR #11 (CL-04b) adds
+  `walk_routed` / `walk_estimated` / `walk_busy` to `/ops/metrics/`; once deployed it gives the real
+  fallback rate.
 
 ## Sources
 

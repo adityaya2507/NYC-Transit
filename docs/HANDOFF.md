@@ -18,8 +18,8 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 `claude/cl-04-walk-router-eval`.
 
 **Found:** BUG-32: step-free trips' street walks can use stairs (OSRM foot profile). CL-12 fixed
-the stations, not the walks. Also: navigation reroutes are never cache hits, so walking
-navigation is the first thing to fall back to estimates under load.
+the stations, not the walks. Also: navigation reroutes rarely hit the cache (they start
+wherever you are), so walking navigation is the first thing to fall back to estimates under load.
 
 **Not measured:** memory/disk/build for a NYC extract and route accuracy. This sandbox can't
 reach Geofabrik or the FOSSGIS servers. The doc has the commands for stage 2.
