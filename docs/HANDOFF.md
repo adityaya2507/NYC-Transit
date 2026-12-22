@@ -13,7 +13,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-22 · Claude · CL-01 production version check
 
-**Did:** new workflow `.github/workflows/deploy-check.yml` (Production version check) and
+**Did (PR #12):** new workflow `.github/workflows/deploy-check.yml` (Production version check) and
 `myapp/deploy_check.py`. After each push to `main` it waits up to 20 min for `/api/health/` `version`
 to equal the pushed commit. Results: match (pass), behind (older `main` commit, deploy pending: a
 warning, not a failure), mismatch / unknown / down (fail). Details in `docs/deploy-and-rollback.md`

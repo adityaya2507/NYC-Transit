@@ -6,7 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - CI: a read-only "Production version check" after every push to `main` says whether production
-  runs that commit, an older one (deploy pending) or one outside `main` (CL-01).
+  runs that commit, an older one (deploy pending) or one outside `main` (CL-01, PR #12).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
