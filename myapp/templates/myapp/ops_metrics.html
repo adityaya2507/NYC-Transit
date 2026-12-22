@@ -13,6 +13,9 @@
   <p class="meta">Last 30 days. Daily counts only: no accounts, addresses or locations are recorded with them. Staff only.</p>
   <h2>Trips</h2>
   <p>Trip plans that failed or found nothing: {% if rates.trip_failure is not None %}<strong>{{ rates.trip_failure }}%</strong>{% else %}no trips counted yet{% endif %}</p>
+  <h2>Walking directions</h2>
+  <p>Walks answered with a straight-line estimate instead of a street route: {% if rates.walk_estimate is not None %}<strong>{{ rates.walk_estimate }}%</strong> (of which the shared router's one-a-second limit or our pause after failures: {{ rates.walk_busy }}%){% else %}no walks counted yet{% endif %}</p>
+  <p class="meta">walk_routed, walk_estimated (router failed or slow) and walk_busy (queued too long, paused or a visitor's limit) are counted by the server and written about once a minute. See docs/walking-router-evaluation.md.</p>
   <h2>Daily counts</h2>
   {% if days %}
   <div class="ops-table-wrap"><table class="ops-table">

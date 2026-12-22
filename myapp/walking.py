@@ -14,13 +14,16 @@ attribution plus a "fix the map" link shown with the route. So this module:
 If the router can't be reached in time, the answer is an *estimate* (straight line times a
 detour factor, no steps) and says so: `"estimated": true, "source": "estimate"`. It never
 pretends an estimate is a routed walk.
+
+Every answer is counted for /ops/metrics/ (walk_routed, walk_estimated, walk_busy): in memory,
+written to the daily counters at most every COUNT_FLUSH_SECONDS, off the request thread.
 """
 import json
 import math
 import threading
 import time
 import urllib.request
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 
 from django.core.cache import cache
 from django.http import JsonResponse
@@ -44,6 +47,7 @@ RATE_LIMIT = 40
 RATE_WINDOW_SECONDS = 60
 COORD_DECIMALS = 5  # route geometry and turn points
 KEY_DECIMALS = 4  # ~10 m: requests this close share one route (and one call to the shared router)
+COUNT_FLUSH_SECONDS = 60  # how often the walk counters are written to the database
 FAILURES_TO_PAUSE = 3  # after this many failures in a row...
 PAUSE_SECONDS = 60  # ...answer with estimates for a minute instead of piling onto a struggling router
 
@@ -53,6 +57,39 @@ _cache_lock = threading.Lock()
 _last = [0.0]
 _inflight = {}  # key -> threading.Event: identical requests wait for the first one's answer
 _health = {"failures": 0, "paused_until": 0.0}
+_tally = Counter()  # walk_routed / walk_estimated / walk_busy since the last flush
+_tally_lock = threading.Lock()
+_flushed = [time.time()]
+
+
+class RouterBusy(TimeoutError):
+    """We didn't ask the shared router (queue too long, or paused after failures)."""
+
+
+def _flush():
+    """Write the walk counters to today's DailyCount rows. Never raises."""
+    with _tally_lock:
+        pending = dict(_tally)
+        _tally.clear()
+    try:
+        from django.db import connection
+        from .feedback import count
+        for name, n in pending.items():
+            count(name, n=n)
+        connection.close()  # this runs on its own thread: don't leave its connection open
+    except Exception:  # counting must never break walking directions
+        pass
+
+
+def note(event):
+    """Count one walk answer; every COUNT_FLUSH_SECONDS, write the counts in the background."""
+    with _tally_lock:
+        _tally[event] += 1
+        due = time.time() - _flushed[0] >= COUNT_FLUSH_SECONDS
+        if due:
+            _flushed[0] = time.time()
+    if due:
+        threading.Thread(target=_flush, daemon=True).start()
 
 
 def km_between(a, b):
@@ -85,16 +122,16 @@ def fetch(a, b):
     """Raw OSRM foot route (network call), spaced at least GAP_SECONDS from the last one."""
     url = f"{OSRM_FOOT_URL}{a[1]},{a[0]};{b[1]},{b[0]}?overview=full&geometries=geojson&steps=true&alternatives=true"
     if time.time() < _health["paused_until"]:
-        raise TimeoutError("walking router paused after failures")
+        raise RouterBusy("walking router paused after failures")
     deadline = time.time() + MAX_WAIT_SECONDS
     # One at a time, the whole server; a visitor never queues longer than MAX_WAIT_SECONDS.
     if not _lock.acquire(timeout=MAX_WAIT_SECONDS):
-        raise TimeoutError("walking router busy")
+        raise RouterBusy("walking router busy")
     try:
         wait = GAP_SECONDS - (time.time() - _last[0])
         if wait > 0:
             if time.time() + wait > deadline:
-                raise TimeoutError("walking router busy")
+                raise RouterBusy("walking router busy")
             time.sleep(wait)
         try:
             request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -159,6 +196,7 @@ def walk(a, b):
     with _cache_lock:
         hit = _answers.get(key)
         if hit and now - hit[0] < CACHE_SECONDS:
+            note("walk_routed")
             return hit[1]
         waiting = _inflight.get(key)
         if waiting is None:
@@ -167,12 +205,18 @@ def walk(a, b):
         waiting.wait(MAX_WAIT_SECONDS + TIMEOUT_SECONDS)
         with _cache_lock:
             hit = _answers.get(key)
+        note("walk_routed" if hit else "walk_estimated")
         return hit[1] if hit else estimate(a, b)
     try:
         try:
             result = simplify_route(fetch(a, b))
+        except RouterBusy:
+            note("walk_busy")
+            return estimate(a, b)
         except (OSError, ValueError, KeyError, TimeoutError):
+            note("walk_estimated")
             return estimate(a, b)  # not cached: try the router again next time
+        note("walk_routed")
         with _cache_lock:
             _answers[key] = (now, result)
             _answers.move_to_end(key)
@@ -199,6 +243,7 @@ def walk_api(request):
     if km_between(a, b) > MAX_WALK_KM:
         return JsonResponse({"error": "That's too far to walk."}, status=400)
     if _over_limit(request):
+        note("walk_busy")
         result = estimate(a, b)
         result["warning"] = "Too many walking routes asked for; showing an estimate."
     else:

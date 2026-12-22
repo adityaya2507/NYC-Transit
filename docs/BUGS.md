@@ -19,3 +19,4 @@ happened and what should happen. Link the task that fixes it. Statuses: `new` ·
 | BUG-11 | Walking-routing provider restrictions (public router terms / rate limits) | Muse (preliminary audit), 2026-12-20 | new | CL-04 (alternatives), MU-03 (policy) |
 | BUG-12 | GitHub Actions workflows have broader permissions than needed | Muse (preliminary audit), 2026-12-20 | new | MU-05 |
 | BUG-13 | Contradictory documentation between files | Muse (preliminary audit), 2026-12-20 | new: list in MU-01 | MU-06 |
+| BUG-33 | Five of the eleven `/ops/metrics/` counters were declared but never recorded: `nav_arrived`, `nav_reroute`, `walk_estimated` (fixed in PR #11), and `search_none`, `search_error` (still nothing sends them; place search is Muse's) | Claude, 2026-12-22 | fixing: nav and walk counters in PR #11; search open | CL-04b (nav, walk), MU-02/MU-04 (search) |

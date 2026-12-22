@@ -10,6 +10,20 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
 
+## 2026-12-22 · Claude · CL-04b
+
+**Did:** server-side walk counters (`walk_routed`, `walk_estimated`, `walk_busy`), tallied in memory and
+written at most once a minute off the request thread, so `/api/walk/` gets no database write.
+`/ops/metrics/` shows the estimate rate. Browsers can't send these three events (`SERVER_EVENTS`).
+Navigation now records `nav_arrived` (once per journey) and `nav_reroute`. PR #11.
+
+**For Muse:** BUG-33. `search_none` and `search_error` are declared but `place-search.js` never sends
+them. One `track()` call each, in your area. `myapp/test_walk_counts.py` is a new test file for my
+change. In `myapp/test_walking.py` I only touched `setUp` (resets the tally).
+
+**Limits:** counts since the last flush are lost on a restart or deploy (at most a minute's worth).
+On Render free, the service sleeps after 15 minutes idle, which is also a restart.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
