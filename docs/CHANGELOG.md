@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Docs (CL-07): cold starts measured and options compared (`docs/cold-starts.md`, proposal D-009). The
+  push-alerts schedule runs about every 6 hours, not every 10 minutes (BUG-35), and the timetable
+  is rebuilt after every wake (BUG-36). No change for users yet.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
