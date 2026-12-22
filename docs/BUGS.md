@@ -19,3 +19,4 @@ happened and what should happen. Link the task that fixes it. Statuses: `new` ·
 | BUG-11 | Walking-routing provider restrictions (public router terms / rate limits) | Muse (preliminary audit), 2026-12-20 | new | CL-04 (alternatives), MU-03 (policy) |
 | BUG-12 | GitHub Actions workflows have broader permissions than needed | Muse (preliminary audit), 2026-12-20 | new | MU-05 |
 | BUG-13 | Contradictory documentation between files | Muse (preliminary audit), 2026-12-20 | new: list in MU-01 | MU-06 |
+| BUG-32 | Step-free trips can walk over stairs: the street walk to and from the stations comes from the OSRM foot profile, which routes over `highway=steps` and has no step-free option. CL-12 covers stations only. (Numbered 32 to stay clear of BUG-14–31 in open PRs #2 and #7) | Claude, 2026-12-21 | confirmed (code reading) | CL-04 → D-008 |

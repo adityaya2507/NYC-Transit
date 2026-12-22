@@ -9,6 +9,30 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
+| `docs/walking-router-evaluation.md` (new) | Claude | CL-04 | 2026-12-21 |
+
+## 2026-12-21 · Claude · CL-04
+
+**Did:** walking router evaluation, `docs/walking-router-evaluation.md`, and proposal D-008
+(self-hosted Valhalla on a NYC extract, staged). Doc only; no app code. Branch
+`claude/cl-04-walk-router-eval`.
+
+**Found:** BUG-32: step-free trips' street walks can use stairs (OSRM foot profile). CL-12 fixed
+the stations, not the walks. Also: navigation reroutes are never cache hits, so walking
+navigation is the first thing to fall back to estimates under load.
+
+**Not measured:** memory/disk/build for a NYC extract and route accuracy. This sandbox can't
+reach Geofabrik or the FOSSGIS servers. The doc has the commands for stage 2.
+
+**For Muse (MU-03):** please confirm (a) whether occasional step-free-only or failover requests
+to FOSSGIS's public Valhalla are within its terms, and (b) openrouteservice's current free-tier
+quota. For MU-11: 30 golden NYC walks (entrance ↔ address) would be the accuracy check for stage 2.
+
+**For Aditya:** D-008 stage 3 needs a server (money and an account). Nothing to do until stage 2
+numbers are in.
+
+**Next for Claude:** a walks-served vs estimates counter in `/ops/metrics/` (small, my area) would
+show today's real fallback rate; not done in this doc-only PR.
 
 ## 2026-12-20 · Claude
 
