@@ -12,7 +12,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-22 · Claude · CL-07 cold starts (docs only)
 
-**Did:** `docs/cold-starts.md` compares options. Proposal D-009 is in `docs/DECISIONS.md` (proposed).
+**Did:** (PR #13) `docs/cold-starts.md` compares options. Proposal D-009 is in `docs/DECISIONS.md` (proposed).
 New bugs: BUG-35 and BUG-36. Corrected the cold-start paragraph in `docs/performance-and-costs.md`.
 No code, workflow or `render.yaml` change.
 
