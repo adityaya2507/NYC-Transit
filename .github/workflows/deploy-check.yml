@@ -1,0 +1,48 @@
+name: Production version check
+
+# CL-01: after main moves, wait for production to run the new commit and say so.
+# It reads `version` from the live site's /api/health/ (GET only; no secrets, changes nothing).
+#   match    -> passes
+#   behind   -> passes with a warning: production still runs an older main commit, i.e. the
+#               deploy hasn't happened (Render's auto-deploy doesn't fire today, BUG-07)
+#   mismatch -> fails: production runs a commit that isn't in main's history
+#   unknown / down -> fails: no version in health, or health unreadable for the whole wait
+# Uses the repository variable SITE_URL when it's set (as push-alerts.yml does).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      wait_minutes:
+        description: "How long to wait for the deploy (0 = check once)"
+        required: false
+        default: "20"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-version-check
+  cancel-in-progress: true  # only the newest main commit matters
+
+jobs:
+  check:
+    name: Production runs main
+    # Copies of this repo shouldn't poll our site unless they set SITE_URL themselves.
+    if: github.repository == 'adityaya2507/NYC-Transit' || vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the check needs main's history to tell "behind" from "mismatch"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compare production's version with this commit
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          WAIT_MINUTES: ${{ inputs.wait_minutes || '20' }}
+        run: python myapp/deploy_check.py --expected "$GITHUB_SHA" --wait-minutes "$WAIT_MINUTES"
