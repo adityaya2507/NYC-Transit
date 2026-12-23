@@ -9,8 +9,34 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
+| `myapp/buses.py`, `build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers and steps only) | Claude | CL-02 | 2026-12-21 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
+
+## 2026-12-21 · Claude · CL-02 bus schedule refresh
+
+**Did:** rebuilt the bus data from the MTA's current feeds (`data-bus-3` → `bus-out-3`): the MTA's
+feeds **still end 2027-01-02**, so the schedule can't be extended today. Instead (branch
+`claude/cl-02-bus-feed-refresh`):
+- `/api/health/` `buses` now has `days_left`, `expiring` (21 days or fewer) and `expired`.
+- After the last covered day, bus legs carry `schedule_outdated` (option: `bus_schedule_outdated`).
+  The API flags it, and (2026-12-22) the trip card, route preview, step times and navigation now say
+  "Bus times estimated" (new strings next to `bus.scheduleNote` in `i18n-nav.js`, a shared file; placed so
+  the code merges cleanly with PR #2).
+- 2026-12-22: `data-bus-5` (run 50965232134) checked again: the MTA bus feed still ends 2027-01-02. Its LIRR
+  rebuild (`bus-out-5`, 883 patterns) ends 2027-02-28 like the bundled one; only a fresher copy.
+- 2026-12-22: BUG-34 fixed here: the stand-in week skips days the feed adds special service to (holidays,
+  recess weeks), looking back up to `STAND_IN_WEEKS` (4). `lirr.reference_day` has the same nearest-weekday
+  rule; not urgent (LIRR runs to 28 Feb and the last weeks of Feb are ordinary), not changed.
+- `bus-data.yml` checks every day on `main`. With more than 45 days left it stops in seconds. Closer
+  than that it downloads the feeds and, only if the MTA's schedule reaches further, pushes
+  `bus-out-<new last day>` once. **Scheduled runs only start after this is merged to `main`.**
+
+**For Aditya:** after 2 Jan, until the MTA publishes the next schedule and it's merged and deployed,
+bus times are estimates from the last covered week. When a `bus-out-2027…` branch appears, merge its
+`bus.json.gz` (and check `lirr.json.gz`) and deploy.
+**For Muse (MU-05):** I changed only triggers and steps in `bus-data.yml`, not `permissions:`.
+Please keep the new steps when you pin actions.
 
 ## 2026-12-21 · Claude · CL-12 follow-up (PR #2) and MU-01 overlap check
 

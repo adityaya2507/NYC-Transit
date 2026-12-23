@@ -37,6 +37,16 @@ test('advisories are active, non-notice alerts on the trip\'s lines', () => {
   assert.equal(advisories(['2', '3', '1'], alerts).length, 1);
 });
 
+import { busScheduleOutdated } from './trip.js'; // imports are hoisted; kept here, away from the main import line
+
+test('bus times from a stand-in week are flagged, walks and subway-only trips are not (CL-02)', () => {
+  assert.equal(busScheduleOutdated({ bus_schedule_outdated: true, legs: [] }), true);
+  assert.equal(busScheduleOutdated({ legs: [{ kind: 'ride', mode: 'bus', schedule_outdated: true }] }), true);
+  assert.equal(busScheduleOutdated({ legs: [{ kind: 'ride', mode: 'bus' }, ride] }), false);
+  assert.equal(busScheduleOutdated({ walk_only: true, bus_schedule_outdated: true }), false);
+  assert.equal(busScheduleOutdated(null), false);
+});
+
 test('routing preferences from Navigation settings become /api/trip/ options', () => {
   assert.deepEqual(routingPrefs({}), { avoid: [], maxWalk: 0 });
   assert.deepEqual(routingPrefs({ avoidBus: true, avoidFerry: true, maxWalk: '800' }), { avoid: ['bus', 'ferry'], maxWalk: 800 });
