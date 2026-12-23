@@ -23,6 +23,18 @@ import { createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer,
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
+import {
+  SHEET_PEEK_PX,
+  SHEET_STOPS,
+  chooseSnapStop,
+  clampSheetHeight,
+  computeSheetPeekPx,
+  computeSheetStops,
+  countVisibleTrains,
+  createSheetDragState,
+  isCoreCityStation,
+  nextKeyboardStop,
+} from "./sheet-logic.js";
 import { distanceM, navStages } from "./nav-core.js";
 import { kindIcon, nearbyPicker, reverseGeocode, walkText } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
@@ -313,9 +325,26 @@ function setMapMode() {
   if (changed && mode === "explore") highlightLayer.clearLayers();
 }
 
+let lastTrainUpdate = { count: 0, ok: false };
+
+function trainRouteVisible(route) {
+  return shownTrip()
+    ? !navigation && (showContext || shownTrip().legs.some((l) => l.kind === "ride" && l.route === route))
+    : lineVisible(route);
+}
+
+function updateTrainStatus() {
+  if (!trainLayer || !trainLayer.isOn()) return;
+  const shown = countVisibleTrains(trainLayer.trains(), trainRouteVisible, lastTrainUpdate.ok, lastTrainUpdate.count);
+  $("trains-status").textContent = !lastTrainUpdate.ok
+    ? t("trains.unavailable")
+    : map.getZoom() < 11 ? `${trainCountText(shown)} · ${t("trains.zoomToSee")}` : trainCountText(shown);
+}
+
 function redraw() {
   setMapMode();
   trainLayer?.refresh();
+  updateTrainStatus();
   drawLines();
   drawStations();
   if (openStationId && !isRailStation(byId.get(openStationId))) markers.get(openStationId)?.setPopupContent(popupFor(byId.get(openStationId)));
@@ -1599,18 +1628,15 @@ function panelPadding() {
     : { paddingTopLeft: [panel.right + 20, 20], paddingBottomRight: [20, 20] };
 }
 
-function fitAll() {
-  // Fit the four-borough subway core (excluding LIRR/MNR and Staten Island Railway's far-south tip) so default zoom lands in NYC, not NJ.
-  const core = stations.filter((s) => !isRailStation(s) && !(s.lines?.length && s.lines.every((l) => l === "SI")));
-  const pts = (core.length ? core : stations.filter((s) => !isRailStation(s))).map((s) => [s.lat, s.lon]);
-  map.fitBounds(pts, { ...panelPadding(), animate: false });
+function fitAll(includeAll = false) {
+  // Fit the four-borough subway core by default (excluding LIRR, MNR/optional rail, and SI-only tip).
+  const core = includeAll ? stations : stations.filter((s) => !isRailStation(s) && isCoreCityStation(s));
+  const pts = (core.length ? core : stations).map((s) => [s.lat, s.lon]);
+  if (pts.length) map.fitBounds(pts, { ...panelPadding(), animate: includeAll && !reducedMotion() });
 }
 
 // ---------- bottom sheet (phones) ----------
 
-const SHEET_PEEK_PX = 150; // minimum peek floor (title + search box)
-const SHEET_STOPS = [0.48, 0.9]; // half and nearly full, as a share of the map's height
-const SHEET_FLICK_PX_MS = 0.45; // upward/downward swipe speed that snaps directly to the next detent
 const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
 let sheetHeight = null;
 
@@ -1618,19 +1644,18 @@ function sheetPeekPx() {
   const handle = $("sheet-handle")?.getBoundingClientRect().height || 0;
   const head = document.querySelector(".map-panel-head");
   const headH = head && getComputedStyle(head).display !== "none" ? head.getBoundingClientRect().height : 0;
-  return Math.max(SHEET_PEEK_PX, Math.ceil(handle + headH + 10));
+  return computeSheetPeekPx(handle, headH, SHEET_PEEK_PX);
 }
 
 function sheetStops() {
   const max = $("map-panel").parentElement.clientHeight;
-  const peek = Math.min(sheetPeekPx(), max * SHEET_STOPS[0]);
-  return [peek, ...SHEET_STOPS.map((f) => f * max)];
+  return computeSheetStops(max, sheetPeekPx(), SHEET_STOPS);
 }
 
 function setSheet(px) {
   const max = $("map-panel").parentElement.clientHeight;
   const peek = Math.min(sheetPeekPx(), max * SHEET_STOPS[0]);
-  sheetHeight = Math.max(peek, Math.min(px, max * SHEET_STOPS[SHEET_STOPS.length - 1]));
+  sheetHeight = clampSheetHeight(px, max, peek, SHEET_STOPS);
   $("map-panel").style.setProperty("--sheet-h", `${sheetHeight}px`);
   const open = sheetHeight > peek + 20;
   $("map-panel").classList.toggle("collapsed", !open);
@@ -1646,16 +1671,7 @@ function showSheetForPreview() {
 }
 
 function snapSheet(px, velocityY = 0) {
-  const stops = sheetStops();
-  if (Math.abs(velocityY) >= SHEET_FLICK_PX_MS) {
-    const dir = velocityY < 0 ? 1 : -1; // negative Y velocity is dragging upward (expand)
-    const target = dir > 0
-      ? stops.find((s) => s > px + 16) ?? stops[stops.length - 1]
-      : [...stops].reverse().find((s) => s < px - 16) ?? stops[0];
-    setSheet(target);
-    return;
-  }
-  setSheet(stops.reduce((best, s) => (Math.abs(s - px) < Math.abs(best - px) ? s : best), stops[0]));
+  setSheet(chooseSnapStop(px, sheetStops(), velocityY));
 }
 
 function initSheet() {
@@ -1663,30 +1679,16 @@ function initSheet() {
   const handle = $("sheet-handle");
   const head = document.querySelector(".map-panel-head");
   const INTERACTIVE_SEL = "input, button, a, select, textarea, summary, label, .map-results";
-  let startY = 0;
-  let startH = 0;
-  let lastY = 0;
-  let lastT = 0;
-  let velocityY = 0;
-  let moved = false;
-  let dragTarget = null;
-  let pointerId = null;
+  const drag = createSheetDragState();
 
-  const endDrag = (event, cancelled = false) => {
-    if (dragTarget === null || event.pointerId !== pointerId) return;
-    const activeTarget = dragTarget;
-    dragTarget = null;
-    pointerId = null;
+  const finishDrag = (target, event, cancelled) => {
+    const result = cancelled
+      ? drag.cancel({ target, pointerId: event.pointerId, stops: sheetStops() })
+      : drag.up({ target, pointerId: event.pointerId, stops: sheetStops(), isHandle: target === handle });
+    if (!result) return;
     panel.classList.remove("dragging");
-    if (activeTarget.hasPointerCapture?.(event.pointerId)) activeTarget.releasePointerCapture(event.pointerId);
-    if (cancelled) { snapSheet(sheetHeight ?? startH, 0); return; }
-    if (moved) { snapSheet(sheetHeight, velocityY); return; }
-    // Only a tap on the dedicated handle cycles peek -> half -> full -> peek.
-    if (activeTarget !== handle) return;
-    const stops = sheetStops();
-    const now = panel.getBoundingClientRect().height;
-    const next = stops.find((s) => s > now + 10) ?? stops[0];
-    setSheet(next);
+    if (target.hasPointerCapture?.(event.pointerId)) target.releasePointerCapture(event.pointerId);
+    if (result.kind !== "ignore") setSheet(result.targetPx);
   };
 
   const bindDrag = (target, skipInteractive) => {
@@ -1694,41 +1696,38 @@ function initSheet() {
     target.addEventListener("pointerdown", (event) => {
       if (!isPhone()) return;
       if (skipInteractive && event.target.closest?.(INTERACTIVE_SEL)) return;
-      startY = lastY = event.clientY;
-      lastT = event.timeStamp || performance.now();
-      velocityY = 0;
-      startH = panel.getBoundingClientRect().height;
-      moved = false;
-      dragTarget = target;
-      pointerId = event.pointerId;
+      const started = drag.down({
+        target,
+        pointerId: event.pointerId,
+        clientY: event.clientY,
+        timeStamp: event.timeStamp || performance.now(),
+        startHeight: panel.getBoundingClientRect().height,
+      });
+      if (!started) return;
       panel.classList.add("dragging");
       target.setPointerCapture?.(event.pointerId);
     });
     target.addEventListener("pointermove", (event) => {
-      if (dragTarget !== target || event.pointerId !== pointerId) return;
-      const nowT = event.timeStamp || performance.now();
-      const dt = Math.max(1, nowT - lastT);
-      velocityY = (event.clientY - lastY) / dt;
-      lastY = event.clientY;
-      lastT = nowT;
-      if (Math.abs(event.clientY - startY) > 4) moved = true;
-      setSheet(startH + (startY - event.clientY));
+      const nextH = drag.move({
+        target,
+        pointerId: event.pointerId,
+        clientY: event.clientY,
+        timeStamp: event.timeStamp || performance.now(),
+      });
+      if (nextH !== null) setSheet(nextH);
     });
-    target.addEventListener("pointerup", (event) => endDrag(event, false));
-    target.addEventListener("pointercancel", (event) => endDrag(event, true));
+    target.addEventListener("pointerup", (event) => finishDrag(target, event, false));
+    target.addEventListener("pointercancel", (event) => finishDrag(target, event, true));
   };
 
   bindDrag(handle, false);
   bindDrag(head, true);
 
   handle.addEventListener("keydown", (event) => {
-    const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
-    if (!step) return;
+    const target = nextKeyboardStop(panel.getBoundingClientRect().height, sheetStops(), event.key);
+    if (target === null) return;
     event.preventDefault();
-    const stops = sheetStops();
-    const now = panel.getBoundingClientRect().height;
-    const index = stops.reduce((bi, s, i) => (Math.abs(s - now) < Math.abs(stops[bi] - now) ? i : bi), 0);
-    setSheet(stops[Math.max(0, Math.min(stops.length - 1, index + step))]);
+    setSheet(target);
   });
 }
 
@@ -1904,7 +1903,14 @@ function addMapControls() {
       context.setAttribute("aria-pressed", "false");
       context.append(icon("eye"));
       context.addEventListener("click", () => { showContext = !showContext; redraw(); });
-      box.append(styles, whole, context, full);
+      const fitNet = el("button", "map-whole-btn");
+      fitNet.id = "map-fit-network-btn";
+      fitNet.type = "button";
+      fitNet.setAttribute("aria-label", t("map.fitNetwork"));
+      fitNet.title = t("map.fitNetwork");
+      fitNet.append(icon("map"));
+      fitNet.addEventListener("click", () => fitAll(true));
+      box.append(styles, whole, context, fitNet, full);
       return box;
     },
   });
@@ -1930,19 +1936,18 @@ async function start() {
   tripLayer.addTo(map);
   highlightLayer.addTo(map);
   trainLayer = createTrainLayer(map, {
-    visibleRoutes: (route) => (shownTrip() ? !navigation && (showContext || shownTrip().legs.some((l) => l.kind === "ride" && l.route === route)) : lineVisible(route)),
+    visibleRoutes: trainRouteVisible,
     onStation: (id) => { const s = byId.get(id); if (s) { map.closePopup(); openStation(s); } },
   });
   trainLayer.onUpdate(({ count, ok }) => {
-    const active = trainLayer.trains();
-    const shown = ok && active.length ? active.filter((tr) => (shownTrip() ? !navigation && (showContext || shownTrip().legs.some((l) => l.kind === "ride" && l.route === tr.route)) : lineVisible(tr.route))).length : count;
-    $("trains-status").textContent = !ok ? t("trains.unavailable") : map.getZoom() < 11 ? `${trainCountText(shown)} · ${t("trains.zoomToSee")}` : trainCountText(shown);
+    lastTrainUpdate = { count, ok };
+    updateTrainStatus();
   });
   initLayers();
   stationsLayer.addTo(map);
   labelsLayer.addTo(map);
   if (window.matchMedia(MOBILE).matches) setPanel(false); // phones: map first, panel one tap away
-  map.on("zoomend", () => { drawLines(); drawStations(); }); // lanes are measured in pixels
+  map.on("zoomend", () => { drawLines(); drawStations(); updateTrainStatus(); }); // lanes are measured in pixels
   map.on("contextmenu", (e) => placeMenu(e.latlng)); // right-click, or a long press on a phone
   let popupClosedAt = 0; // a click that just closed a popup shouldn't open the menu
   map.on("popupclose", () => { popupClosedAt = Date.now(); });

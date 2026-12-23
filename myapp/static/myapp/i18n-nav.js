@@ -386,6 +386,7 @@ export const NAV_STRINGS = {
     "home.setCollege": "Set College",
     "map.resizePanel": "Resize the planner",
     "trains.zoomToSee": "zoom in to see them",
+    "map.fitNetwork": "Fit entire network (incl. Staten Island)",
   },
   es: {
     "search.near": "cerca de {place}",
@@ -768,6 +769,7 @@ export const NAV_STRINGS = {
     "home.setCollege": "Fijar universidad",
     "map.resizePanel": "Cambiar el ancho del planificador",
     "trains.zoomToSee": "acerque el mapa para verlos",
+    "map.fitNetwork": "Ver toda la red (incl. Staten Island)",
   },
   zh: {
     "search.near": "{place} 附近",
@@ -1150,6 +1152,7 @@ export const NAV_STRINGS = {
     "home.setCollege": "设置学校",
     "map.resizePanel": "调整规划面板宽度",
     "trains.zoomToSee": "放大即可查看",
+    "map.fitNetwork": "显示全网（含史泰登岛）",
   },
   bn: {
     "search.near": "{place}-এর কাছে",
@@ -1532,6 +1535,7 @@ export const NAV_STRINGS = {
     "home.setCollege": "কলেজ সেট করুন",
     "map.resizePanel": "পরিকল্পনা প্যানেলের প্রস্থ বদলান",
     "trains.zoomToSee": "দেখতে জুম করুন",
+    "map.fitNetwork": "পুরো নেটওয়ার্ক দেখুন (স্ট্যাটেন আইল্যান্ডসহ)",
   },
   ht: {
     "search.near": "toupre {place}",
@@ -1914,6 +1918,7 @@ export const NAV_STRINGS = {
     "home.setCollege": "Mete inivèsite",
     "map.resizePanel": "Chanje lajè planifikatè a",
     "trains.zoomToSee": "rapwoche pou wè yo",
+    "map.fitNetwork": "Wè tout rezo a (ak Staten Island)",
   },
   ru: {
     "search.near": "рядом с {place}",
@@ -2296,6 +2301,7 @@ export const NAV_STRINGS = {
     "home.setCollege": "Указать учёбу",
     "map.resizePanel": "Изменить ширину панели",
     "trains.zoomToSee": "приблизьте, чтобы увидеть",
+    "map.fitNetwork": "Показать всю сеть (вкл. Статен-Айленд)",
   },
 };
 
