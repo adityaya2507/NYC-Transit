@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
+  with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
 - Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once

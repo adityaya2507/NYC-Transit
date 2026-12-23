@@ -13,6 +13,15 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (reviewing session) · CL-09 PR #17 licensing and live-train fix
+
+**Did** (done by the reviewing Claude session at Aditya's request, under D-011): Metro-North static GTFS and
+GTFS-realtime rows in `docs/licensing.md`; D-012 accepted under D-011 with Muse's conditions; the footer now
+credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated (new `footer.mta`
+key, 6 languages); `trains.py` skips every railroad feed (`RAIL_FEEDS`), so `/api/trains/` no longer
+downloads the Metro-North feed or counts it in its feed status. Test added in `test_phase2.py`.
+**Still open:** MU-09 (MTA terms **check**, naming/IP question) for Muse.
+
 ## 2026-12-21 · Claude · CL-02 bus schedule refresh
 
 **Did:** rebuilt the bus data from the MTA's current feeds (`data-bus-3` → `bus-out-3`): the MTA's
