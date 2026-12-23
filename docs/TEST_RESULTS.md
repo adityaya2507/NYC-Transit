@@ -36,6 +36,29 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   11 of the 16 `test_mnr_fares` tests fail. #50 merged with `main` locally: 558 OK, plus six express corridors
   planned on the 2017 fixture. #44: 446 OK, three JFK trips planned on the fixture.
 
+## 2026-12-23 (evening) · CL-08 PR #6 second review fix · Claude
+
+- Docs only (`docs/deploy-and-rollback.md`, DECISIONS, BUGS, TASKS, HANDOFF, CHANGELOG). Local app suites
+  not re-run, as the reviewer allowed for a docs-only change under D-011. Required GitHub CI runs on the push.
+- Checked by reading GitHub check runs on `main` (no production access from here): `f84ec27` all checks
+  green by 16:40:56 UTC; Production runs main cancelled on `1bae4ac`, `dea3211`, `408b33f`, `4317224`, `ac02e66`.
+
+## 2026-12-23 · CL-08 PR #6 with `main` merged in (latest: fa686ed) · Claude
+
+- Docs only. `python manage.py test myapp`: 622 OK. `npm ci && npm test`: 95 passed, 0 failed (on `main` fa686ed merged in).
+- Earlier merges on this branch: e663a18 (471 OK, npm 82/82), fd5d8dc (513 OK, npm 82/82), 48a9f39 (552 OK, npm 90/90), 37ef6c8 (555 OK, npm 95/95), d9afc73 (571 OK, npm 95/95). Only shared
+  docs conflicted each time, no code. CL-01's text in `deploy-and-rollback.md` uses the new D-006 option letters.
+
+## 2026-12-21 · CL-08 branch (`claude/cl-08-render-auto-deploy`) · Claude
+
+- Docs-only change (no code). `python manage.py test myapp`: 362 tests, OK.
+  `npm test`: 76/76 pass, after `npm ci`. Without `node_modules`, 2 files
+  (`components.test.mjs`, `i18n-render.test.mjs`) fail to load. That's the environment, not the code.
+- MTA feed requests were refused by the workspace network during the Django run. The tests don't
+  depend on them.
+- Not run: Browser tests (no code changed), search suite (Muse's area), and any check on production
+  or the Render dashboard (the workspace can't reach either).
+
 ## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
 
 - Merged one at a time in dependency order, each after an independent review of its updated head and green
