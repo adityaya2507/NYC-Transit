@@ -104,7 +104,13 @@ DIAGNOSE_VARIANTS = [  # (label, bicycle costing options) to see which setting m
     ("use_roads 1.0", {"use_roads": 1.0}),
     ("avoid_bad_surfaces 0", {"avoid_bad_surfaces": 0.0}),
     ("Hybrid, use_roads 1.0, avoid_bad_surfaces 0", {"bicycle_type": "Hybrid", "use_roads": 1.0, "avoid_bad_surfaces": 0.0}),
+    # Run 51330375902: the destination snapped onto the NYC Ferry route (use=ferry) and the bike route took the
+    # ferry from Greenpoint. Citi Bike rides never include a boat:
+    ("use_ferry 0", {"use_ferry": 0.0}),
+    ("use_ferry 0 + snap filter exclude_ferry", {"use_ferry": 0.0}, {"search_filter": {"exclude_ferry": True}}),
+    ("snap filter exclude_ferry only", {}, {"search_filter": {"exclude_ferry": True}}),
 ]
+NO_FERRY = {"use_ferry": 0.0}  # what bikeplan would send (IN-09b)
 DIAGNOSE_NEARBY = [  # the same destination moved onto nearby streets, to separate snapping from routing
     ("Center Blvd & 51st Ave", (40.7429, -73.9597)),
     ("2nd St & 54th Ave", (40.7400, -73.9575)),
@@ -112,8 +118,9 @@ DIAGNOSE_NEARBY = [  # the same destination moved onto nearby streets, to separa
 ]
 
 
-def route_full(a, b, costing, options=None):
-    body = {"locations": [{"lat": a[0], "lon": a[1]}, {"lat": b[0], "lon": b[1]}], "costing": costing, "units": "kilometers"}
+def route_full(a, b, costing, options=None, location=None):
+    body = {"locations": [{"lat": a[0], "lon": a[1], **(location or {})}, {"lat": b[0], "lon": b[1], **(location or {})}],
+            "costing": costing, "units": "kilometers"}
     if options:
         body["costing_options"] = {costing: options}
     return post(f"{VALHALLA}/route", body)[0]
@@ -162,10 +169,13 @@ def diagnose():
             except Exception as error:  # noqa: BLE001
                 out.append(f"locate failed: {error}\n")
         out.append("| Bicycle costing | m | min |\n|---|---|---|")
-        for vlabel, options in DIAGNOSE_VARIANTS:
+        for vlabel, options, *location in DIAGNOSE_VARIANTS:
             try:
-                s = route_full(a, b, "bicycle", options)["trip"]["summary"]
-                out.append(f"| {vlabel} | {s['length'] * 1000:,.0f} | {s['time'] / 60:.1f} |")
+                data = route_full(a, b, "bicycle", options, location[0] if location else None)
+                s = data["trip"]["summary"]
+                ferry = any(m.get("travel_type") == "ferry" or "Ferry" in m.get("instruction", "")
+                            for leg in data["trip"]["legs"] for m in leg["maneuvers"])
+                out.append(f"| {vlabel} | {s['length'] * 1000:,.0f}{' (ferry)' if ferry else ''} | {s['time'] / 60:.1f} |")
             except Exception as error:  # noqa: BLE001
                 out.append(f"| {vlabel} | failed: {error} | |")
         out.append("")
@@ -178,6 +188,17 @@ def diagnose():
             out.append(f"\nReverse direction (destination → origin) by bike: {fmt(back)} m\n")
         except Exception:  # noqa: BLE001
             pass
+    out.append("\n| Trip | bike m (default) | bike m (use_ferry 0) | boat in route (default / use_ferry 0) |\n|---|---|---|---|")
+    for label, a, b in PAIRS:
+        row = []
+        for options in ({}, NO_FERRY):
+            try:
+                data = route_full(a, b, "bicycle", options)
+                boat = any("Ferry" in m.get("instruction", "") for leg in data["trip"]["legs"] for m in leg["maneuvers"])
+                row.append((data["trip"]["summary"]["length"] * 1000, boat))
+            except Exception:  # noqa: BLE001
+                row.append((None, None))
+        out.append(f"| {label} | {fmt(row[0][0])} | {fmt(row[1][0])} | {row[0][1]} / {row[1][1]} |")
     text = "\n".join(out) + "\n"
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
