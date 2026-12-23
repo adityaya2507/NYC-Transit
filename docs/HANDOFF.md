@@ -20,6 +20,10 @@ lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41
 trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
 re-check MTA's notices before July 2027.
 
+## 2026-12-23 · Codex · CX-23
+
+CX-23 skips unconditional callbacks in myapp/router.py when RAPTOR has no corresponding predicate. Transfer times and search limits are unchanged. Isolated draft for Claude Account 1 and Muse per #39. No claim about full-matrix equivalence or observed user latency. Recheck alternatives, accessibility, fares and transfer times on the full fixture before integration. No extra cache or storage.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |

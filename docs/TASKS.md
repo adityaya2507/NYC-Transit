@@ -71,4 +71,4 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 
 ## CX-23 · Codex · 2026-12-23
 
-In progress on `codex/cx-23-routing-benchmark` · Isolated RAPTOR experiment per #39 · myapp/router.py (experiment only), myapp/test_route_benchmark.py and coordination docs.
+[in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-23-routing-benchmark) on `codex/cx-23-routing-benchmark` · Isolated RAPTOR experiment per #39 · myapp/router.py (experiment only), myapp/test_route_benchmark.py and coordination docs.
