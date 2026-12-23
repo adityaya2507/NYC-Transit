@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
 - Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
 - After the bus schedule runs out, estimated bus times come from an ordinary week, not from Christmas or New Year's Day (BUG-34, PR #4).
 - Buses (CL-02): `/api/health/` says how many days the bus schedule has left (`buses.days_left`,

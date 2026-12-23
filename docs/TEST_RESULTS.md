@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
+
+- `python manage.py test myapp`: 421 OK. `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted, no code. The MTA live feeds can't be reached from this machine.
+
 ## 2026-12-23 · PR #4 with `main` 2e0c0d3 merged in (CL-12 + CL-02 together) · Claude
 
 - `python manage.py test myapp`: 421 OK. `npm test`: 80 passed, 0 failed.
