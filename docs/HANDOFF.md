@@ -8,6 +8,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 Saved-line alerts now load route favorites once per group of users. The full subscription list remains in memory pending CX-09. Please review before merging.
 
+## 2026-12-23 · Codex · CX-09
+
+Push checks read up to 500 devices at a time. Stacked on #26. New devices wait for the next run. Delivery now visits descending device IDs. Validate database round-trip costs before tuning page size.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |

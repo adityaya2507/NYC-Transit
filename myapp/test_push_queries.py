@@ -64,3 +64,21 @@ class PushQueryTests(TestCase):
         self.send.side_effect = gone
         self.assertEqual(push.notify_changes({"A": {"status": "Delays"}}), 0)
         self.assertFalse(push.PushSubscription.objects.exists())
+
+    @patch.object(push, "SUBSCRIPTION_BATCH_SIZE", 2)
+    def test_boundary_deletion_and_new_device_during_delivery(self):
+        devices = [self.device(self.user, i, A="Delays") for i in range(5)]
+        seen = []
+
+        def deliver(sub, message):
+            seen.append(sub.pk)
+            if sub.pk == devices[3].pk:
+                sub.delete()
+                self.device(self.user, "new", A="Delays")
+                return push.GONE
+            return push.SENT
+
+        self.send.side_effect = deliver
+        self.assertEqual(push.notify_changes({}), 4)
+        self.assertCountEqual(seen, [device.pk for device in devices])
+        self.assertEqual(push.notify_changes({}), 1)

@@ -16,6 +16,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 76 passed, 0 failed.
 - Browser tests not run: no page or script changed.
 
+## 2026-12-23 · Codex · CX-09
+
+Django 426 passed and JS 81 passed with zero failures. Measured tracemalloc peak bytes around notify_changes for one user with one unchanged saved line. Compared #26 (29da71d) with descending keyset pages at 100, 1,000 and 10,000 devices respectively. Peaks went from 95,595 to 97,914, from 1,023,801 to 920,873 and from 10,374,011 to 1,004,384. At 10k the two elapsed samples increased from 0.541 to 0.730 s and 0.775 to 0.885 s. Each page adds reads. Separate local single-source HTTP bursts of 100, 1k and 10k requests to the push key endpoint hit rate limiting in larger bursts and cannot establish multi-user capacity. Local SQLite and mocked delivery only. No production checks.
+
 ## 2026-12-23 · Codex · CX-01
 
 Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged devices, CaptureQueriesContext around notify_changes measured 101 statements on b74454a and 2 after batching. Local SQLite and mocked delivery only. No production checks.

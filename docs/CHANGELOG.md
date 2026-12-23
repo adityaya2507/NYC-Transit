@@ -7,6 +7,7 @@ deploys, move those lines under the deployed commit and date.
 
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- CX-09 — Push checks read up to 500 devices at a time.
 - CX-01 — Saved-line alerts now load route favorites once per group of users.
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
 - Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
