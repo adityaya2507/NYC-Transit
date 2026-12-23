@@ -226,12 +226,12 @@ def trip_fare(legs):
                 ticket[0]["fare_paid"], ticket[0]["mnr_period"] = price, period
                 for same in ticket[1:]:
                     same["fare_paid"], same["mnr_period"] = (0.0 if price is not None else None), period
-            mnr_done.update(id(l) for l in stretch[1:])  # priced above, ticket by ticket
                 if price is None:
                     mnr_unpriced = True
                 else:
                     total += price
                     rail_tickets += price
+            mnr_done.update(id(l) for l in stretch[1:])  # priced above, ticket by ticket
             mnr = True
             prev = ("mnr", leg.get("arrive"))
             continue
