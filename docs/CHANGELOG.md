@@ -6,6 +6,8 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
+- Step-free trips know the street elevator at 55 more stations (Union Sq, Grand Central, Fulton St, Jay St...) and say which corner it's on, instead of "not verified" (BUG-19, CL-16).
+
 - Metro-North on the map: the Hudson, Harlem and New Haven lines and branches with their stations, behind a
   "Show Metro-North" switch. Tap a station for its lines, nearby subway, step-free status and the next trains (live).
 
