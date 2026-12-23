@@ -9,6 +9,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   `sw-runtime.test.mjs`: kept and shown offline, no prefetch, network first online, opaque not kept, week-old not shown,
   limit with oldest dropped, other hosts untouched, activate keeps the tile cache). Browser tests: CI.
 ## 2026-12-23 · IN-16 LIRR zone fares on `claude/in-16-lirr-zone-fares` · Claude (Account 2)
+## 2026-12-23 (evening) · CL-23 voice guidance on `claude/cl-23-voice-guidance` · Claude (Account 1)
+
+- `python manage.py test myapp`: 622 OK. `npm test`: 105 passed (10 new in `voice.test.mjs`; they fail without `voice.js`).
+- `python e2e/nav_sim.py` against a local server: 36/36. The new voice check uses a fake speech engine that works
+  like the browser's (one sentence at a time, `cancel()` cuts it off). With `main`'s `nav-live.js` it fails:
+  "The subway entrance is on your ahead." is cut off and never heard.
+- Simulated speech, GPS and clock only. Not tried on a phone, with a real voice, or with the screen locked.
+
 ## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
 
 - `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,
