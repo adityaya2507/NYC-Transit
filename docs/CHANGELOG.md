@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Buses are only boarded and left where the MTA's timetable says they stop: express buses pick up only in the
+  outer boroughs, let off only in Manhattan (and the reverse going home), and never stop on highways like the NJ
+  Turnpike or the Gowanus Expressway (IN-10 review).
 - Express buses (BM, BxM, QM, SIM, X) can now be part of a trip, at the express fare, with a regular-fare choice
   shown beside them.
 - Trip plans no longer offer a LIRR or Metro-North train that the MTA's live feed says is cancelled (BUG-41, CL-20). The LIRR and Metro-North schedule data are rebuilt from the MTA's current feeds (23 Dec) with each train's trip id.

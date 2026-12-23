@@ -56,6 +56,8 @@ class ExpressBusTests(Harness):
 
 
 BAY_RIDGE_77 = (40.6293, -74.0255)
+FRESH_MEADOWS = (40.7347, -73.7820)
+FIFTH_AV_42 = (40.7536, -73.9810)
 WALL_ST = (40.7068, -74.0090)
 
 
@@ -75,13 +77,27 @@ class ExpressPricingTests(Harness):
                     self.assertNotIn("n.j.", (end.get("name") or "").lower(), option["routes"])
 
     def test_an_express_bus_leads_only_when_it_saves_enough(self):
-        # Bay Ridge -> Wall St: R + SIM5 is 4 minutes quicker than R -> N -> 3, not the 10 it must be.
-        options = self.plan(BAY_RIDGE_77, WALL_ST)["options"]
+        # Fresh Meadows -> 5 Av/42 St: the QM35 is 6 minutes quicker than Q45 -> F, not the 10 it must be.
+        options = self.plan(FRESH_MEADOWS, FIFTH_AV_42)["options"]
         self.assertFalse(uses_express(options[0]), [o["routes"] for o in options])
         self.assertTrue(any(uses_express(o) for o in options), "the express stays as the alternative")
         with patch.object(planner, "EXPRESS_MIN_SAVING_SECONDS", 0):  # with no bar, the quickest (express) leads
-            self.assertTrue(uses_express(self.plan(BAY_RIDGE_77, WALL_ST)["options"][0]))
+            self.assertTrue(uses_express(self.plan(FRESH_MEADOWS, FIFTH_AV_42)["options"][0]))
 
+    def test_no_express_bus_is_boarded_or_left_where_it_doesnt_stop(self):
+        # Bay Ridge -> Wall St used to board the SIM5 on the Gowanus Expressway (a timing point: no pickup).
+        schedule = buses.current()
+        for a, b in ((BAY_RIDGE_77, WALL_ST), (SI_MALL, TIMES_SQ), (FRESH_MEADOWS, FIFTH_AV_42)):
+            for option in self.plan(a, b)["options"]:
+                for leg in rides(option):
+                    if leg.get("mode") != "bus" or not buses.is_express(leg["route"]):
+                        continue
+                    for end, flags in ((leg["from"], "no_pickup"), (leg["to"], "no_dropoff")):
+                        stop = end.get("bus_stop")
+                        blocked = [p for p in schedule.patterns if p.route == leg["route"] and stop in list(p.stops)
+                                   and all(i in getattr(p, flags) for i, s in enumerate(p.stops) if s == stop)]
+                        served = [p for p in schedule.patterns if p.route == leg["route"] and stop in list(p.stops)]
+                        self.assertLess(len(blocked), len(served) or 1, f"{leg['route']} {flags} at {end.get('name')}")
 
 class BoardingFlagTests(SimpleTestCase):
     """Review of #50: GTFS pickup_type / drop_off_type are honoured (MTA express buses use them at almost
