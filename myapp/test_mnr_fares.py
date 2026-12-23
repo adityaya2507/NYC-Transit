@@ -46,7 +46,7 @@ class StationListTests(_Bundled):
 
 
 class InCityFareTests(_Bundled):
-    def test_grand_central_to_fordham_morning_inbound_is_peak(self):
+    def test_fordham_to_grand_central_morning_inbound_is_peak(self):
         legs = [ride("MN56", "MN1", at(*TUESDAY, 8, 20), route="MNR-2")]
         fare = fares.trip_fare(legs)
         self.assertEqual((legs[0]["fare_paid"], legs[0]["mnr_period"]), (fares.MNR_CITY_PEAK, "peak"))
@@ -91,6 +91,48 @@ class InCityFareTests(_Bundled):
         fare = fares.trip_fare(legs)
         self.assertEqual([l["fare_paid"] for l in legs], [5.25, 0.0])
         self.assertEqual(fare["total"], 5.25)
+
+
+class HolidayTests(_Bundled):
+    """Off-peak all day on the railroad holidays (mta.info/fares-tolls/lirr-metro-north, checked 23 Dec 2026)."""
+
+    def inbound_arriving(self, y, m, d):
+        legs = [ride("MN56", "MN1", at(y, m, d, 8, 15), 20, route="MNR-2")]  # Fordham -> Grand Central, arrives 08:35
+        fares.trip_fare(legs)
+        return legs[0]["fare_paid"], legs[0]["mnr_period"]
+
+    def test_christmas_and_new_years_day_mornings_are_off_peak(self):
+        for day in ((2026, 12, 25), (2027, 1, 1)):
+            self.assertEqual(self.inbound_arriving(*day), (fares.MNR_CITY_OFF_PEAK, "off_peak"), day)
+
+    def test_an_ordinary_weekday_morning_is_still_peak(self):
+        self.assertEqual(self.inbound_arriving(2026, 12, 23), (fares.MNR_CITY_PEAK, "peak"))
+
+    def test_thanksgiving_evening_outbound_is_off_peak(self):
+        legs = [ride("MN1", "MN56", at(2026, 11, 26, 17, 0), route="MNR-2")]
+        fares.trip_fare(legs)
+        self.assertEqual((legs[0]["fare_paid"], legs[0]["mnr_period"]), (fares.MNR_CITY_OFF_PEAK, "off_peak"))
+
+    def test_lirr_peak_trip_on_christmas_is_off_peak(self):
+        def lirr(y, m, d):
+            depart = at(y, m, d, 8, 15)
+            return {"kind": "ride", "mode": "lirr", "depart": depart, "arrive": depart + 20 * 60,
+                    "from": {"name": "Jamaica", "lon": -73.808}, "to": {"name": "Penn Station", "lon": -73.993}}
+        self.assertTrue(fares.lirr_peak(lirr(2026, 12, 23)))
+        self.assertFalse(fares.lirr_peak(lirr(2026, 12, 25)))
+        self.assertEqual(fares.lirr_price(lirr(2026, 12, 25)), (fares.LIRR_CITY_OFF_PEAK, "off_peak"))
+
+    def test_holiday_dates_2026_to_2028(self):
+        from datetime import date
+
+        expected = {
+            2026: ["01-01", "01-19", "02-16", "05-25", "07-04", "09-07", "11-26", "11-27", "12-25"],
+            2027: ["01-01", "01-18", "02-15", "05-31", "07-04", "09-06", "11-25", "11-26", "12-25"],
+            2028: ["01-01", "01-17", "02-21", "05-29", "07-04", "09-04", "11-23", "11-24", "12-25"],
+        }
+        for year, days in expected.items():
+            self.assertEqual(sorted(fares.railroad_off_peak_holidays(year)),
+                             [date(year, int(md[:2]), int(md[3:])) for md in days], year)
 
 
 class OutsideTheCityTests(_Bundled):

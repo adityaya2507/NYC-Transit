@@ -122,6 +122,22 @@ test('step-free notes: an unverified option under a verified answer still names 
   assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { walk_only: true }).map((n) => n.key), ['a11y.streetWalkSteps']);
 });
 
+test('step-free notes: say where the street elevator is when it is not on the map (BUG-19)', () => {
+  setLang('en');
+  const option = { accessibility: { status: 'verified', reasons: [], stations: {}, elevators: [{ station: '14 St-Union Sq', at: ['14 St and 4th Av (NE corner)'] }] }, legs: [ride] };
+  const notes = stepFreeNotes({ step_free_status: 'verified' }, option);
+  assert.deepEqual(notes.map((n) => n.key), ['a11y.elevatorAt']);
+  assert.equal(notes[0].text, '14 St-Union Sq: street elevator at 14 St and 4th Av (NE corner).');
+});
+
+test('step-free notes: an elevator whose outages were not checked may be out of service', () => {
+  setLang('en');
+  const option = { accessibility: { status: 'unverified', reasons: ['outages_unknown'], stations: {}, elevators: [{ station: '14 St-Union Sq', at: ['14 St and 4th Av (NE corner)'], outages_unknown: true }] }, legs: [ride] };
+  const notes = stepFreeNotes({ step_free_status: 'unverified' }, option);
+  assert.deepEqual(notes.map((n) => n.key), ['a11y.noVerified', 'a11y.elevatorAtUnchecked']);
+  assert.match(notes[1].text, /may be out of service/);
+});
+
 test('step-free notes: a street walk to or from a station is flagged, because it may use stairs (BUG-32)', () => {
   setLang('en');
   const door = { lat: 40.69, lon: -73.99 };

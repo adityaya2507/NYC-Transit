@@ -74,7 +74,7 @@ def _observed_headways(now_epoch=None, cache=None):
     now_epoch = now_epoch or time.time()
     per_route = {}
     for feed, (fetched, data) in list((cache if cache is not None else arrivals._cache).items()):
-        if now_epoch - fetched > FEED_FRESH_SECONDS or feed == arrivals.LIRR_FEED:
+        if now_epoch - fetched > FEED_FRESH_SECONDS or feed in arrivals.RAIL_FEEDS:
             continue
         index = data.get("index", data) if isinstance(data, dict) else {}
         for stop_id, items in index.items():
@@ -104,7 +104,7 @@ def measure(now_epoch=None, feeds=None, table=None):
 
     now_epoch = now_epoch or time.time()
     if feeds is None:
-        names = [f for f in arrivals.FEEDS if f != arrivals.LIRR_FEED]
+        names = [f for f in arrivals.FEEDS if f not in arrivals.RAIL_FEEDS]  # subway headways only
 
         def get(feed):
             try:
