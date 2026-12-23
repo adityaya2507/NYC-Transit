@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from . import accessibility
 from . import buses as bus
 from . import lirr as lirr_timetable
+from . import mnr as mnr_timetable
 from . import ferry
 from . import router, timetable
 from . import transit as tr
@@ -39,6 +40,7 @@ BUS_FALLBACK_METRES = 4000
 BUS_FALLBACK_STOPS = 6
 BUS_WINDOW_AFTER_SECONDS = 3 * 3600
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
+RAIL_MODES = ("lirr", "mnr")  # railroads: own ticket and timetable, offered unasked only when clearly quicker
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 
 
@@ -120,6 +122,7 @@ class Context:
             trips, cutoff, cancelled, self.live_used, self.live_missing = _live_trips(self.day, now)
         self.routes = router.build_routes(table, self.day, trips, cutoff, cancelled)
         self.routes += _lirr_routes(self.day)
+        self.routes += _lirr_routes(self.day, mnr_timetable, "mnr")  # Metro-North, same format (CL-09 stage 2)
         self.routes += ferry.routes(self.day)  # free, 24/7, published (not live) times
         self.serving = router.index_routes(self.routes)
         self.walks = tr._graph()[2]
@@ -128,9 +131,10 @@ class Context:
         return int(self.midnight + seconds)
 
 
-def _lirr_routes(day):
-    """The day's LIRR trains as router routes (none until the LIRR timetable has loaded)."""
-    table = lirr_timetable.current()
+def _lirr_routes(day, source=lirr_timetable, mode="lirr"):
+    """The day's railroad trains (LIRR, or Metro-North with source=mnr) as router routes (none until
+    that timetable has loaded)."""
+    table = source.current()
     if table is None:
         return []
     out = []
@@ -140,7 +144,7 @@ def _lirr_routes(day):
         if "_ndir" not in pattern:  # the station data's direction (N = towards the end of its stop list)
             pattern["_ndir"] = tr.direction_between(pattern["route"], pattern["stops"][0], pattern["stops"][-1]) or ""
         out.append(router.Route(pattern["route"], pattern["_ndir"], pattern["stops"], pattern["offsets"], starts,
-                                pattern.get("headsign", ""), index=pattern["index"], mode="lirr"))
+                                pattern.get("headsign", ""), index=pattern["index"], mode=mode))
     return out
 
 
@@ -170,7 +174,7 @@ _station_grid = {}
 def _stations_near(point, metres):
     """[(station id, metres)] for subway stations (not LIRR) within `metres` of point."""
     if not _station_grid:
-        lirr = tr.lirr_stations()
+        lirr = tr.rail_stations()
         for s in tr.catalog()["stations"]:
             if "lat" in s and s["id"] not in lirr:
                 _station_grid.setdefault((int(s["lat"] / bus.GRID), int(s["lon"] / bus.GRID)), []).append(s)
@@ -332,13 +336,14 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     blocked, elevators_known = _blocked_stations(arrive_by or depart) if step_free else (set(), True)
     # The timetable has no LIRR: from or to a place, start and end at subway stations only
     # (an LIRR station there only adds a pointless walk via the LIRR terminal).
-    lirr_end = any(sid in tr.lirr_stations() for sid in (start, goal) if sid)
-    rail_ok = "rail" not in avoid or lirr_end  # going to an LIRR station means riding the LIRR
+    # "LIRR" below means the railroads: the LIRR and Metro-North (same ticket rules, same treatment).
+    lirr_end = any(sid in tr.rail_stations() for sid in (start, goal) if sid)
+    rail_ok = "rail" not in avoid or lirr_end  # going to a railroad station means riding the railroad
     lirr_requested = bool(modes) and tr.LIRR in modes and rail_ok
-    lirr_ready = rail_ok and lirr_timetable.current() is not None
+    lirr_ready = rail_ok and (lirr_timetable.current() is not None or mnr_timetable.current() is not None)
     # From or to a place: the nearest subway stations, plus (once the LIRR timetable is in) the
     # nearest LIRR stations too. Picked separately, so LIRR stations never crowd out the subway.
-    lirr = tr.lirr_stations()
+    lirr = tr.rail_stations()
     subway_only = set(tr._stations()) - set(lirr)
 
     def near(station_id, point):
@@ -371,7 +376,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     boardable = (lambda sid: sid in ends or (tr.is_step_free(sid) and sid not in blocked)) if step_free else None
 
     def allowed(skip=(), with_lirr=lirr_requested and lirr_ready):
-        return lambda route: (with_lirr or not tr.is_lirr(route)) and route not in excluded and route not in closed and route not in skip
+        return lambda route: (with_lirr or not tr.is_rail(route)) and route not in excluded and route not in closed and route not in skip
 
     moment = (arrive_by or depart or datetime.now(timetable.NEW_YORK))
     if arrive_by is not None:
@@ -413,8 +418,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             missed, target, depart_seconds = True, None, now  # too late already: the soonest trips instead
         elif depart_seconds is None:
             if arrive_window < ARRIVE_BY_WIDE_WINDOW_SECONDS:
-                return plan_timed(goal, start, location, prefer, step_free, goal_point, start_name, goal_name, exclude,
-                                  problems, None, arrive_by, table, live, modes, avoid, max_walk_m,
+                return plan_timed(goal=goal, start=start, location=location, prefer=prefer, step_free=step_free, goal_point=goal_point,
+                                  start_name=start_name, goal_name=goal_name, exclude=exclude, problems=problems, arrive_by=arrive_by,
+                                  table=table, live=live, modes=modes, avoid=avoid, max_walk_m=max_walk_m,
                                   arrive_window=ARRIVE_BY_WIDE_WINDOW_SECONDS)
             return {"options": [], "timed": True, "no_service": True}
     else:
@@ -423,7 +429,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     started = time.monotonic()
     found = run(depart_seconds, base_options)
     if not found and closed:  # only a suspended line goes there
-        found = run(depart_seconds, router.Options(allowed=lambda r: not tr.is_lirr(r) and r not in excluded, boardable=boardable))
+        found = run(depart_seconds, router.Options(allowed=lambda r: not tr.is_rail(r) and r not in excluded, boardable=boardable))
     if not found:
         return None  # not reachable on the timetable: let the typical-times planner answer (or say no route)
 
@@ -460,7 +466,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         extra_runs.append(router.Options(allowed=allowed(set(routes_of(fastest)) - {prefer}), boardable=boardable))
     # Extra searches only when they can change what's shown (the server has a tenth of a CPU):
     fastest_modes = {p[1].mode for p in fastest["parts"] if p[0] == "ride"}
-    if lirr_requested and lirr_ready and "lirr" in fastest_modes:
+    if lirr_requested and lirr_ready and fastest_modes & set(RAIL_MODES):
         extra_runs.append(router.Options(allowed=allowed(with_lirr=False), boardable=boardable))  # to compare with the LIRR
     bus_routes = {r.route for r in routes_all if r.mode == "bus"}
     if bus_routes and "bus" in fastest_modes and not far:
@@ -474,7 +480,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         cost = _lateness(target is not None)
         best_without = min(cost(j) for j in candidates)
         candidates += [j for j in search(router.Options(allowed=allowed(with_lirr=True), boardable=boardable))
-                       if any(p[0] == "ride" and p[1].mode == "lirr" for p in j["parts"])
+                       if any(p[0] == "ride" and p[1].mode in RAIL_MODES for p in j["parts"])
                        and cost(j) <= best_without - LIRR_MIN_SAVING_SECONDS]
     nearest = min(w for _, w in starts)
     close = [(sid, w) for sid, w in starts if w <= nearest + NEAREST_ONLY_EXTRA_SECONDS]
@@ -534,7 +540,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         return []
     # Each extra change has to save more than two minutes, or the simpler trip wins.
     # A trip on the LIRR (its own ticket) never pushes out one that doesn't need it.
-    rail = lambda j: any(p[0] == "ride" and p[1].mode == "lirr" for p in j["parts"])
+    rail = lambda j: any(p[0] == "ride" and p[1].mode in RAIL_MODES for p in j["parts"])
     comparable = lambda o, j: rail(j) or not rail(o)
     kept = []
     for j in found:
@@ -561,7 +567,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Show a real choice, not just near-copies of the fastest: the best trip without the LIRR (its own,
     # dearer ticket), the best by subway alone, and the best using a bus, if they're not far off.
     modes = lambda j: {p[1].mode for p in j["parts"] if p[0] == "ride"}
-    kinds = [lambda j: "lirr" not in modes(j), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j)]
+    kinds = [lambda j: not modes(j) & set(RAIL_MODES), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j)]
     reach = best + VARIETY_SLACK_SECONDS
     for kind in kinds:
         if any(kind(j) for j in kept):
@@ -610,10 +616,11 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Say what makes the other kinds worth a look.
     fare_of = lambda o: (o.get("fare") or {}).get("total")
     ride_modes = lambda o: {leg.get("mode") or "subway" for leg in o["legs"] if leg["kind"] == "ride"}
-    priced = [o for o in options if fare_of(o) is not None and not (o.get("fare") or {}).get("lirr_unpriced")]
+    unpriced = lambda o: (o.get("fare") or {}).get("lirr_unpriced") or (o.get("fare") or {}).get("mnr_unpriced")
+    priced = [o for o in options if fare_of(o) is not None and not unpriced(o)]
     if priced and fare_of(fastest) is not None:
         cheap = min(priced, key=lambda o: (fare_of(o), when(o)))
-        if fare_of(cheap) < fare_of(fastest) or (fastest.get("fare") or {}).get("lirr_unpriced") and cheap is not fastest:
+        if fare_of(cheap) < fare_of(fastest) or unpriced(fastest) and cheap is not fastest:
             cheap["labels"].append("cheapest")
     if ride_modes(fastest) != {"subway"}:
         subway = [o for o in options if ride_modes(o) == {"subway"}]
@@ -673,8 +680,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         else:
             visited = [(sid, (r.offsets[x] - r.offsets[i]) / 60) for x, sid in enumerate(r.stops[i:k + 1], start=i)]
             leg = tr._ride_leg(r.route, r.direction, visited)
-            if r.mode == "lirr":
-                leg["mode"] = "lirr"
+            if r.mode in RAIL_MODES:
+                leg["mode"] = r.mode
         sign = r.headsign or _name(r.stops[-1])
         leg.update({
             "toward": [sign], "depart": ctx.epoch(depart), "arrive": ctx.epoch(arrive), "live": r.live,
