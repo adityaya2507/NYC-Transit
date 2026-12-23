@@ -58,3 +58,9 @@ Last updated: 2026-12-22 by Claude (CL-13 claimed).
 |---|---|---|
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
+
+## Codex backend
+
+| ID | Task | Status | Owner / date | Branch | Expected files |
+|---|---|---|---|---|---|
+| CX-01 | Batch push route reads (#3) | in progress | Codex 2026-12-23 | codex/cx-01-push-queries | myapp/push.py, myapp/test_push_queries.py, coordination docs |
