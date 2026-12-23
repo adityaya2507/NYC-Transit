@@ -10,6 +10,9 @@ deploys, move those lines under the deployed commit and date.
   Turnpike or the Gowanus Expressway (IN-10 review).
 - Express buses (BM, BxM, QM, SIM, X) can now be part of a trip, at the express fare, with a regular-fare choice
   shown beside them.
+- Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
+- Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
+- LIRR trips to and from Nassau and Suffolk now show their ticket price (official 2026 zone fares). Jamaica to Nassau Zone 4 now shows $9.00 peak / $6.75 off-peak; it showed $13.50 / $10.00 by mistake (IN-16).
 - Trip plans no longer offer a LIRR or Metro-North train that the MTA's live feed says is cancelled (BUG-41, CL-20). The LIRR and Metro-North schedule data are rebuilt from the MTA's current feeds (23 Dec) with each train's trip id.
 - When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
 - Step-free trips know the street elevator at 55 more stations (Union Sq, Grand Central, Fulton St, Jay St...) and say which corner it's on, instead of "not verified" (BUG-19, CL-16).
@@ -53,6 +56,7 @@ deploys, move those lines under the deployed commit and date.
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
 - Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
+- Changing trains now takes as long as the MTA says at each station (1 minute across the platform, 3 at most stations, up to 7 where it's a long walk), and longer on step-free trips. Some trips show a later, more honest arrival (BUG-45, CL-18).
 - "Arrive by" trips always get there on time, suggest the latest departure, never tell you to leave in the past, and say so when it's too late (BUG-43, CL-17).
 - Trips start and end at the station you picked, not a same-named one a few blocks away, and show the walk when they use one (BUG-42).
 - Free passages inside a station (Port Authority - Times Sq, 51 St - Lexington Av/53 St) are used as free changes; Herald Sq no longer lists Union Sq's exits (BUG-47).

@@ -31,7 +31,9 @@ jobs:
           if [ -s /tmp/corners.csv ] && head -1 /tmp/corners.csv | grep -q "Entrance Latitude"; then
             python manage.py build_exits --entrances /tmp/entrances.json --corners /tmp/corners.csv
           else
-            python manage.py build_exits --entrances /tmp/entrances.json
+            # Without the older CSV a full rebuild would lose every street corner (CL-21): keep the committed
+            # file and only update each exit's kind from the current MTA rows.
+            python manage.py build_exits --entrances /tmp/entrances.json --kinds-only
           fi
           python -c "import json; d=json.load(open('myapp/data/exits.json')); print(len(d['exits']), 'stations,', sum(map(len, d['exits'].values())), 'exits,', len(d['complexes']), 'with complex ids')"
       - name: Publish
