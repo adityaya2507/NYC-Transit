@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Changing trains now takes as long as the MTA says at each station (1 minute across the platform, 3 at most stations, up to 7 where it's a long walk), and longer on step-free trips. Some trips show a later, more honest arrival (BUG-45, CL-18).
 - "Arrive by" trips always get there on time, suggest the latest departure, never tell you to leave in the past, and say so when it's too late (BUG-43, CL-17).
 - Trips start and end at the station you picked, not a same-named one a few blocks away, and show the walk when they use one (BUG-42).
 - Free passages inside a station (Port Authority - Times Sq, 51 St - Lexington Av/53 St) are used as free changes; Herald Sq no longer lists Union Sq's exits (BUG-41).

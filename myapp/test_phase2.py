@@ -319,8 +319,9 @@ class RouteRealismSweep(SimpleTestCase):
             if km is not None and minutes > 0:
                 self.assertLessEqual(km / (minutes / 60), self.MAX_SUBWAY_KMH, f"{leg['route']} {leg['from']['name']} -> {leg['to']['name']}")
             if previous_ride is not None:
-                # a change of trains takes time: never board before the previous train arrives
-                self.assertGreaterEqual(leg["depart"], previous_ride["arrive"] + router.CHANGE_SECONDS - 1
+                # a change of trains takes the time the MTA gives for that station (CL-18)
+                needed = tr.change_seconds(leg["from"]["id"], previous_ride["direction"] == leg["direction"])
+                self.assertGreaterEqual(leg["depart"], previous_ride["arrive"] + needed - 1
                                         if previous_ride["to"]["id"] == leg["from"]["id"] else previous_ride["arrive"])
                 between = legs[legs.index(previous_ride) + 1:i]
                 if previous_ride["to"]["id"] != leg["from"]["id"]:

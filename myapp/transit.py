@@ -22,6 +22,7 @@ from .fares import trip_fare
 TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
 COMPLEXES_PATH = Path(__file__).with_name("data") / "complexes.json"  # the MTA's own list of joined stations
+TRANSFERS_PATH = Path(__file__).with_name("data") / "transfers.json"  # built by build_transfers
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
@@ -35,6 +36,10 @@ WALK_OUTSIDE = "outside"  # leave, walk on the street, tap in again
 NORTH, SOUTH = "N", "S"
 INF = float("inf")
 FARE_DOLLARS = 3.00  # one subway ride, with free transfers inside the system
+SUBWAY_CHANGE_SECONDS = 180  # the MTA's usual time to change trains in a station
+CROSS_PLATFORM_SECONDS = 60  # step off one train and onto the other
+OTHER_CHANGE_SECONDS = 120  # bus stops, the ferry and the LIRR: the MTA's list has only the subway
+STEP_FREE_CHANGE_SECONDS = 120  # waiting for elevators, on top, for every change that isn't across the platform
 TRANSFER_MIN = 4.0  # changing trains: walk to the other platform + wait
 CHANGE_PENALTY_MIN = 5.0  # riders would rather stay on one train: each change counts as this much slower
 MIN_HOP_MIN = 0.5  # no hop between stations is quicker than this
@@ -155,6 +160,35 @@ def exits_for(station_id, step_free=False):
     if step_free:
         found = [e for e in found if e["kind"] in STEP_FREE_ENTRANCE_KINDS]
     return found[:MAX_EXITS]
+
+
+@lru_cache(maxsize=1)
+def _transfers():
+    if not TRANSFERS_PATH.exists():
+        return {"same": {}, "between": {}}
+    return json.loads(TRANSFERS_PATH.read_text())
+
+
+@lru_cache(maxsize=1)
+def _subway_ids():
+    return frozenset(s["id"] for s in catalog()["stations"])
+
+
+def change_seconds(station_id, same_direction=False):
+    """How long to allow for changing trains within one station, by the MTA's own numbers. Its 0 means
+    the other train is across the platform, which is only true going the same way."""
+    listed = _transfers()["same"].get(station_id)
+    if listed is None:  # a subway station the MTA doesn't list, or else a bus stop or the LIRR
+        return SUBWAY_CHANGE_SECONDS if station_id in _subway_ids() else OTHER_CHANGE_SECONDS
+    if listed == 0:
+        return CROSS_PLATFORM_SECONDS if same_direction else SUBWAY_CHANGE_SECONDS
+    return listed
+
+
+def passage_minutes(a, b, walked):
+    """Minutes to change between two joined stations: the MTA's time or the walk, whichever is longer."""
+    listed = _transfers()["between"].get("|".join(sorted((a, b))))
+    return walked if listed is None else max(walked, listed / 60)
 
 
 def same_complex(a, b):
@@ -465,6 +499,8 @@ def _graph():
                 minutes = walk_minutes(km)
                 # "inside": a passage within one complex (free). Otherwise it's a walk on the street.
                 inside = joined
+                if inside:
+                    minutes = passage_minutes(a["id"], b["id"], minutes)
                 walks.setdefault(a["id"], []).append((b["id"], minutes, inside))
                 walks.setdefault(b["id"], []).append((a["id"], minutes, inside))
     return hops, {k: sorted(v) for k, v in served.items()}, walks

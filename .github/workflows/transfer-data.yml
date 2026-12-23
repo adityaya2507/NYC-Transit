@@ -1,7 +1,7 @@
 name: Rebuild transfer times
 
 # Push a branch named data-transfers-* to read the change times in the MTA subway GTFS (transfers.txt).
-# Read-only: prints the rows in the log for review; nothing is pushed.
+# and rebuild myapp/data/transfers.json. Read-only: prints what changed and uploads the file for review.
 on:
   push:
     branches: ["data-transfers-*"]
@@ -12,10 +12,24 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Print transfers.txt
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Download, build, and show what changed
         run: |
           curl -sfL --max-filesize 60000000 "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip" -o gtfs.zip
-          unzip -p gtfs.zip feed_info.txt || true
-          unzip -p gtfs.zip transfers.txt | tr -d '\r' | sed 's/^/ROW /'
+          unzip -p gtfs.zip transfers.txt > transfers.txt
+          python manage.py build_transfers --transfers transfers.txt
+          python -m json.tool myapp/data/transfers.json > new.txt
+          git show HEAD:myapp/data/transfers.json | python -m json.tool > old.txt
+          diff old.txt new.txt || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transfers
+          path: myapp/data/transfers.json
