@@ -24,7 +24,7 @@ jobs:
           start=$(date +%s)
           docker run -d --name valhalla -p 8002:8002 -v "$PWD/custom_files:/custom_files" \
             -e serve_tiles=True -e build_admins=False -e build_time_zones=False -e build_elevation=False \
-            ghcr.io/valhalla/valhalla-scripted:latest
+            ghcr.io/valhalla/valhalla-scripted@sha256:a570b2f9affe48824841211d90993be913864be77d387d11225fb0c7b5bab8de  # pinned: the image run 51331586108 benchmarked
           for i in $(seq 1 360); do curl -sf "http://127.0.0.1:8002/status" >/dev/null && break; sleep 10; done
           curl -sf "http://127.0.0.1:8002/status" || { docker logs --tail 80 valhalla; exit 1; }
           end=$(date +%s)

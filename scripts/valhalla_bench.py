@@ -65,6 +65,9 @@ def osrm(a, b):
         return None, None, None
 
 
+MIN_ROUTED_SHARE = 0.8  # the benchmark fails unless Valhalla routes at least this share of the pairs, each way
+
+
 def fmt(v, digits=0):
     return "—" if v is None else f"{v:,.{digits}f}"
 
@@ -84,14 +87,24 @@ def main():
         rows.append(f"| {label} | {fmt(vw[0])} / {fmt(vw[1], 1)} / {fmt(vw[2])} | {fmt(o[0])} / {fmt(o[1], 1)} / {fmt(o[2])} | "
                     f"{fmt(diff, 1)}% | {fmt(vb[0])} / {fmt(vb[1], 1)} / {fmt(vb[2])} |")
     med = lambda xs: statistics.median(xs) if xs else None
+    need = MIN_ROUTED_SHARE * len(PAIRS)
+    local_ok = len(lat_v) >= need and len(lat_b) >= need
     text = ("### Valhalla (self-hosted, CI) vs OSRM foot (public)\n\n" + "\n".join(rows) + "\n\n"
             f"Median response: Valhalla walk {fmt(med(lat_v))} ms, bike {fmt(med(lat_b))} ms; OSRM foot (over the internet) {fmt(med(lat_o))} ms. "
-            f"Median |walk distance difference|: {fmt(med(diffs), 1)}%. Routed: Valhalla walk {len(lat_v)}/{len(PAIRS)}, "
-            f"bike {len(lat_b)}/{len(PAIRS)}, OSRM {len(lat_o)}/{len(PAIRS)}.\n")
+            f"Median |walk distance difference|: {fmt(med(diffs), 1)}% over {len(diffs)} matched pairs (both routed). "
+            f"Routed: Valhalla walk {len(lat_v)}/{len(PAIRS)}, bike {len(lat_b)}/{len(PAIRS)}, OSRM {len(lat_o)}/{len(PAIRS)}.\n\n"
+            "Response times are end to end: Valhalla over loopback on the runner, OSRM over the internet, so they "
+            "don't compare the engines' speed.\n"
+            + ("" if len(lat_o) == len(PAIRS) else
+               f"\n**External comparison incomplete:** OSRM answered {len(lat_o)}/{len(PAIRS)} (the public router, not ours).\n")
+            + ("" if local_ok else
+               f"\n**FAILED: local Valhalla routed walk {len(lat_v)}, bike {len(lat_b)} of {len(PAIRS)} "
+               f"(need {need:.0f} each).**\n"))
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(text)
+    return local_ok
 
 
 DIAGNOSE = [  # trips whose bike route looked wrong; print why (IN-09b needs sensible bike times)
@@ -207,5 +220,6 @@ def diagnose():
 
 
 if __name__ == "__main__":
-    main()
+    ok = main()
     diagnose()
+    sys.exit(0 if ok else 1)  # a run where the local engine routes nothing must not look successful (Codex, #49)
