@@ -58,3 +58,9 @@ Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 |---|---|---|
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
+
+## Codex CX-11
+
+| ID | Task | Status | Owner / date | Branch | Expected files |
+|---|---|---|---|---|---|
+| CX-11 | Station catalog CPU | in progress | Codex 2026-12-23 | codex/cx-11-station-catalog | myapp/stations.py, myapp/test_station_catalog_perf.py, coordination docs |
