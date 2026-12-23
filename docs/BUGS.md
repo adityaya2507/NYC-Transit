@@ -19,10 +19,7 @@ happened and what should happen. Link the task that fixes it. Statuses: `new` ·
 | BUG-11 | Walking-routing provider restrictions (public router terms / rate limits) | Muse (preliminary audit), 2026-12-20 | new | CL-04 (alternatives), MU-03 (policy) |
 | BUG-12 | GitHub Actions workflows have broader permissions than needed | Muse (preliminary audit), 2026-12-20 | new | MU-05 |
 | BUG-13 | Contradictory documentation between files | Muse (preliminary audit), 2026-12-20 | new: list in MU-01 | MU-06 |
-<<<<<<< HEAD
 | BUG-37 | On daylight-saving days (14 Mar, 7 Nov 2027) every planned trip, live train in the planner and timetable departure would be an hour out all day: `service_day()` gave wall-clock seconds but `midnight_epoch()` counted from real midnight, while GTFS counts from noon minus 12 h. 08:00 on 14 Mar showed as 09:00. Still open after #16: bus overnight shift (`buses.py`, PR #4) and the live cutoff in `planner.py` use a fixed 24 h (only trips before ~03:00 on the change day) | Claude, 2026-12-22 | fixing (CL-13, PR #16) | CL-13 |
-=======
->>>>>>> origin/main
 | BUG-14 | Step-free trips said `elevator_outages_considered: true` when the MTA outage feed was down: `get_outages()` never raises (it returns `[]` and a warning), and the planner ignored the warning | Claude, 2026-12-20 | fixed (2e0c0d3) | CL-12 |
 | BUG-15 | Step-free trips named a stairway as the entrance/exit at accessible stations with no elevator in our entrance data (59 of 164, e.g. 137 St-City College, Fulton St, Grand Central). The typical-times planner ignored step-free for entrances entirely | Claude, 2026-12-20 | fixed (2e0c0d3): no entrance is named instead; data gap remains (BUG-19) | CL-12 |
 | BUG-16 | Step-free trips from or to an address could start or end at a nearby station whose accessible elevator was out, with no warning | Claude, 2026-12-20 | fixed (2e0c0d3) | CL-12 |

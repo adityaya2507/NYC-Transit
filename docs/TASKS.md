@@ -8,10 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-<<<<<<< HEAD
 Last updated: 2026-12-22 by Claude (CL-13 claimed).
-=======
->>>>>>> origin/main
 Last updated: 2026-12-23 by Claude (CL-12 merged).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
