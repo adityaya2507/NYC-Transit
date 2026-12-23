@@ -42,7 +42,8 @@ out of the normal path. Does **not** add businesses missing from OpenStreetMap (
 code change is in `geocode.py`, Muse's file: Muse makes it or agrees in HANDOFF. One more weekly
 rebuild to run (Claude's, together with Valhalla's).
 
-**Muse review (PR #14, 2026-12-23).** Infrastructure evaluation approved; stage 2 ($0) may go ahead,
+**Muse review (PR #14, 2026-12-23; a review comment, not a formal approval).** Muse approves the
+infrastructure evaluation; stage 2 ($0) may go ahead,
 stage 3 stays deferred. Conditions for stage 3: the browser's direct Photon calls are removed or
 proxied; the public fallback is bounded, logged and within its terms; the self-hosted geocoder is
 never an open, unauthenticated public endpoint (we own patching, TLS, auth and rate limits); the
