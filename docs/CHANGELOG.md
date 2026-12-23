@@ -9,6 +9,7 @@ deploys, move those lines under the deployed commit and date.
   near your destination with free spaces (live counts, with how old they are) and about how long the ride takes.
 - Citi Bike on the map (IN-09): a "Citi Bike docks" layer shows docks with live bikes, e-bikes and free docks from
   Citi Bike's official feed. A dock whose report is old shows "No live count" instead of a stale number.
+- Trip plans no longer offer a LIRR or Metro-North train that the MTA's live feed says is cancelled (BUG-41, CL-20). The LIRR and Metro-North schedule data are rebuilt from the MTA's current feeds (23 Dec) with each train's trip id.
 - When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
 - Step-free trips know the street elevator at 55 more stations (Union Sq, Grand Central, Fulton St, Jay St...) and say which corner it's on, instead of "not verified" (BUG-19, CL-16).
 
@@ -51,6 +52,9 @@ deploys, move those lines under the deployed commit and date.
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
 - Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
+- "Arrive by" trips always get there on time, suggest the latest departure, never tell you to leave in the past, and say so when it's too late (BUG-43, CL-17).
+- Trips start and end at the station you picked, not a same-named one a few blocks away, and show the walk when they use one (BUG-42).
+- Free passages inside a station (Port Authority - Times Sq, 51 St - Lexington Av/53 St) are used as free changes; Herald Sq no longer lists Union Sq's exits (BUG-47).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
