@@ -179,7 +179,7 @@ def download_and_compile(path=RUNTIME_PATH):
 
 # ---------- using it ----------
 
-_state = {"table": None, "loading": False, "error": None, "loaded_at": None}
+_state = {"table": None, "loading": False, "error": None, "loaded_at": None, "loaded_path": None}
 _lock = threading.Lock()
 
 
@@ -193,6 +193,12 @@ def _install(table):
     _state["loaded_at"] = time.time()
 
 
+def _candidates():
+    """The timetable files on disk, best first: recent ones before old ones, newest first within each."""
+    paths = [Path(p) for p in (RUNTIME_PATH, BUNDLED_PATH) if Path(p).exists()]
+    return sorted(paths, key=lambda p: (not _recent(p), -p.stat().st_mtime))
+
+
 def _recent(path):
     """Built less than MAX_AGE_SECONDS ago. The bundled file counts too: since D-009 it's compiled during
     each deploy (manage.py build_timetable), so after a wake it's as good as a fresh download."""
@@ -204,14 +210,17 @@ def ensure_loaded(background=True):
     """Load the timetable from disk if there is one; fetch a fresh one in the background if it's old or missing."""
     with _lock:
         if _state["table"] is None:
-            for path in (RUNTIME_PATH, BUNDLED_PATH):
-                if Path(path).exists():
-                    try:
-                        _install(_read(path))
-                        break
-                    except Exception as error:  # a half-written file: ignore it
-                        log.warning("timetable: could not read %s: %s", path, error)
-        fresh = any(_recent(path) for path in (RUNTIME_PATH, BUNDLED_PATH))
+            for path in _candidates():
+                try:
+                    _install(_read(path))
+                    _state["loaded_path"] = path
+                    break
+                except Exception as error:  # a half-written or corrupt file: try the next one
+                    log.warning("timetable: could not read %s: %s", path, error)
+        # Fresh only if the file actually loaded is recent: a recent file that didn't decode, or wasn't the
+        # one picked, says nothing about the table in use (review of #23).
+        loaded = _state.get("loaded_path")
+        fresh = loaded is not None and _recent(loaded)
         if fresh or _state["loading"] or not downloads_allowed():
             return _state["table"]
         _state["loading"] = True
@@ -219,6 +228,7 @@ def ensure_loaded(background=True):
     def work():
         try:
             _install(_with_file_lock(build_lowered))
+            _state["loaded_path"] = RUNTIME_PATH  # build_lowered and the file lock both read the runtime file
             _state["error"] = None
         except Exception as error:
             _state["error"] = str(error)

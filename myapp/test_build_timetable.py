@@ -48,3 +48,41 @@ class FreshnessTests(SimpleTestCase):
                     mock.patch("threading.Thread") as thread, mock.patch.dict(timetable._state, table=None, loading=False):
                 timetable.ensure_loaded()
                 thread.assert_not_called()  # no background download: the deploy's copy is fresh
+
+
+class LoadedPathFreshnessTests(SimpleTestCase):
+    """Review of #23 (Codex): freshness comes from the file actually loaded, and a recent decodable file wins."""
+
+    TABLE = {"built": "t", "source": "", "services": {}, "patterns": []}
+
+    def run_ensure(self, runtime, bundled):
+        with mock.patch.object(timetable, "BUNDLED_PATH", bundled), mock.patch.object(timetable, "RUNTIME_PATH", runtime), \
+                mock.patch.object(timetable, "downloads_allowed", return_value=True), \
+                mock.patch("threading.Thread") as thread, \
+                mock.patch.dict(timetable._state, table=None, loading=False, loaded_path=None):
+            timetable.ensure_loaded()
+            return thread, timetable._state["loaded_path"]
+
+    def age(self, path):
+        old = time.time() - timetable.MAX_AGE_SECONDS - 60
+        os.utime(path, (old, old))
+
+    def test_an_expired_runtime_loses_to_a_recent_bundle_and_nothing_is_downloaded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime, bundled = Path(tmp) / "runtime.json.gz", Path(tmp) / "bundled.json.gz"
+            timetable.save(self.TABLE, runtime)
+            timetable.save(self.TABLE, bundled)
+            self.age(runtime)
+            thread, loaded = self.run_ensure(runtime, bundled)
+            self.assertEqual(loaded, bundled)
+            thread.assert_not_called()
+
+    def test_a_corrupt_recent_bundle_means_the_old_runtime_is_used_and_refreshed_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime, bundled = Path(tmp) / "runtime.json.gz", Path(tmp) / "bundled.json.gz"
+            timetable.save(self.TABLE, runtime)
+            bundled.write_bytes(b"not a gzip file")
+            self.age(runtime)
+            thread, loaded = self.run_ensure(runtime, bundled)
+            self.assertEqual(loaded, runtime)
+            thread.assert_called_once()  # one background refresh
