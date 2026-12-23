@@ -13,8 +13,8 @@ import { clockText, departuresFor, getArrivals } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  announcement, arrived, bearing, blendHeading, cameraZoom, cumulative, distanceM, filterFix, guidance, navStages,
-  offRouteCheck, oncePerJourney, pointAlong, project, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList, upcomingStops,
+  announcement, bearing, blendHeading, cameraZoom, cumulative, distanceM, filterFix, guidance, matchRoute, navStages,
+  offRouteCheck, oncePerJourney, pointAlong, reachedEnd, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
 import "./i18n-nav.js";
@@ -97,6 +97,7 @@ export function startNavigation(opts) {
   let settings = navSettings();
   const fixFilter = {}; // GPS jump filter (walking only)
   let smoothed = null;
+  let walkFix = null; // the last fix used while walking, before smoothing (matchRoute wants those)
   let shown = null; // where the dot is drawn (snapped to the route when you're on it)
   let nextMarker = null;
   let routeCum = null; // cumulative metres along the walking route
@@ -335,7 +336,7 @@ export function startNavigation(opts) {
       const walk = !fromPoint && s.leg.route?.geometry ? s.leg.route : await fetchWalk(start, ends.to);
       if (forIndex !== index) return;
       if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
-      route = { ...walk, _cum: null, _at: null };
+      route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
       routeProblem = "";
       remember(walk);
     } catch (_) {
@@ -343,7 +344,7 @@ export function startNavigation(opts) {
       // The last checked route for this walk if we have one (saved before a refresh or a lost
       // connection); only otherwise a straight-line guide, which is always labelled as such.
       const kept = goodRoutes[forIndex];
-      route = kept ? { ...kept, _cum: null, _at: null } : straightRoute(start, ends.to);
+      route = kept ? { ...kept, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false } : straightRoute(start, ends.to);
       routeProblem = problemOf();
     }
     routeFor = forIndex;
@@ -358,6 +359,7 @@ export function startNavigation(opts) {
     index = Math.max(0, Math.min(stages.length - 1, i));
     // A new stage (out of the subway, off a bus): don't let old fixes drag the dot back.
     smoothed = null;
+    walkFix = null;
     fixFilter.last = null;
     fixFilter.held = null;
     route = null;
@@ -441,10 +443,11 @@ export function startNavigation(opts) {
     else if (lastFix && distanceM(lastFix, smoothed) >= HEADING_MIN_MOVE_M) gpsHeading = bearing(lastFix, smoothed);
     if (!lastFix || distanceM(lastFix, smoothed) >= HEADING_MIN_MOVE_M) lastFix = smoothed;
     fix = smoothed;
+    walkFix = walking ? now : null;
     shown = { lat: fix.lat, lon: fix.lon };
     if (walking && route && routeFor === index) {
       // On the route: draw the dot on it and point it along the street (steadier than GPS heading).
-      const snap = snapToRoute(route.geometry, fix, fix.accuracy);
+      const snap = snapToRoute(route.geometry, fix, fix.accuracy, routeCum || undefined, matchRoute(route, now, fix));
       if (snap.snapped) {
         shown = snap;
         if (moving) heading = blendHeading(heading, routeBearing(route.geometry, snap.along));
@@ -477,11 +480,11 @@ export function startNavigation(opts) {
   }
 
   function walkUpdate() {
-    const p = project(route.geometry, fix);
+    const p = matchRoute(route, walkFix || fix, fix);
     const g = guidance(route, p.along);
     showProgress(shown?.snapped ? shown.along : p.along);
     const end = route.geometry[route.geometry.length - 1];
-    if (arrived(distanceM(fix, end), fix.accuracy) || (g.remaining < 10 && p.offset < 25)) {
+    if (reachedEnd(route, fix, p)) {
       const s = stage();
       const next = stages[index + 1];
       if (next?.kind === "board" && s.leg.entrance) {
@@ -502,7 +505,7 @@ export function startNavigation(opts) {
       (navigator.onLine === false ? Promise.reject(new Error("offline")) : fetchWalk(from, ends.to)).then((walk) => {
         if (forIndex !== index) return;
         if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
-        route = { ...walk, _cum: null, _at: null };
+        route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
         routeProblem = "";
         remember(walk);
       }).catch(() => {
@@ -570,7 +573,7 @@ export function startNavigation(opts) {
       if (!route) {
         head.append(el("p", "nav-dist", ""), el("p", "nav-text", t("walk.loading")));
       } else {
-        if (!g && fix && routeFor === index) g = guidance(route, project(route.geometry, fix).along);
+        if (!g && fix && routeFor === index) g = guidance(route, matchRoute(route, walkFix || fix, fix).along);
         if (!g) g = guidance(route, manualAlong());
         const step = g.step;
         if (step?.at && step.type !== "arrive") {
