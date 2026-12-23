@@ -24,6 +24,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
 - Not run: Browser tests (no page changed), search suite (search untouched).
 
+## 2026-12-23 · Codex · CX-13
+
+PostgreSQL 16.2 custom-format dump and transaction restore to an empty second database passed. Full Django suite with NYC_RECOVERY_DRILL=1 passed 428 tests. JS 81 passed. No launch of external services. No production checks.
+
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 
 - `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.

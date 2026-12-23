@@ -63,4 +63,4 @@ Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
-| CX-13 | Database recovery rehearsal | in progress | Codex 2026-12-23 | codex/cx-13-recovery | docs/database-recovery.md, myapp/test_recovery.py, coordination docs |
+| CX-13 | Database recovery rehearsal | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-13-recovery) | Codex 2026-12-23 | codex/cx-13-recovery | docs/database-recovery.md, myapp/test_recovery.py, coordination docs |

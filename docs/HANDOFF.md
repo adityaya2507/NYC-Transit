@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 · Codex · CX-13
+
+Added an isolated PostgreSQL backup and restore rehearsal. Synthetic fixture only. Production backup readiness remains unverified. Review docs/database-recovery.md with Muse and the database owner. Revert this test-only PR if needed.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |
