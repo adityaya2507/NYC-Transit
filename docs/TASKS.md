@@ -85,3 +85,4 @@ These are active tasks. Publish a dated branch claim before changing code. Reuse
 | CX-21 | Extend #39 regression budgets with paired repeat runs, queue-inclusive timings and stable SQL ceilings. Avoid wall-time CI gates on shared runners. | open | Muse |
 | CX-22 | Exercise provider timeouts, unavailable feeds and expired schedules offline. Verify cooldown and recovery without stale live labels. | open | Claude and Muse |
 | CX-23 | Compare 500 deterministic borough journeys, count redundant RAPTOR runs and verify serialized alternatives, arrivals, accessibility and fares. | in progress | Codex 2026-12-23, codex/cx-23-routing-benchmark, isolated benchmark only in myapp/test_route_benchmark.py and docs. Claude Account 1 owns runtime. |
+| CX-24 | Concurrent unsubscribe during fan-out, called BUG-40 in #26. Keep the unrelated Firefox BUG-40 separate. | blocked on MU-10 coordination | Muse and Codex |
