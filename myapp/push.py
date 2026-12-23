@@ -19,6 +19,7 @@ import os
 import logging
 import threading
 import time
+from urllib.parse import urlparse
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -45,6 +46,9 @@ CHECK_COOLDOWN_SECONDS = 60  # matches how often we refresh from the MTA anyway
 GONE_STATUSES = (404, 410)  # the push service says this device unsubscribed
 MAX_SUBSCRIPTIONS_PER_USER = 10
 MAX_ENDPOINT_LENGTH = 1000
+# Only real browser push services may receive our server-side POSTs (SSRF guard, MU-10).
+PUSH_HOSTS = ("fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com")
+PUSH_HOST_SUFFIXES = (".push.apple.com", ".notify.windows.com")
 LANGS = ("en", "es", "zh", "bn", "ht", "ru")
 NOTIFICATION_TAG = "nyc-transit-lines"  # a newer alert replaces the older one on the lock screen
 
@@ -217,6 +221,26 @@ def push_key_api(request):
     return JsonResponse({"enabled": is_enabled(), "key": public_key() if is_enabled() else None})
 
 
+def _valid_subscription(endpoint, p256dh, auth):
+    """A subscription we may store and later POST to: https on a known push
+    service, with well-formed Web Push keys (65-byte P-256 point, 16-byte auth)."""
+    if len(endpoint) > MAX_ENDPOINT_LENGTH:
+        return False
+    url = urlparse(endpoint)
+    host = (url.hostname or "").lower()
+    if url.scheme != "https" or url.username or url.password or url.port not in (None, 443):
+        return False
+    if host not in PUSH_HOSTS and not host.endswith(PUSH_HOST_SUFFIXES):
+        return False
+    try:
+        pad = lambda v: v + "=" * (-len(v) % 4)
+        point = base64.urlsafe_b64decode(pad(p256dh))
+        secret = base64.urlsafe_b64decode(pad(auth))
+    except Exception:
+        return False
+    return len(point) == 65 and point[0] == 4 and len(secret) == 16
+
+
 def _error(message, status):
     return JsonResponse({"error": message}, status=status)
 
@@ -242,10 +266,14 @@ def push_subscriptions_api(request):
     sub = body.get("subscription") if isinstance(body.get("subscription"), dict) else {}
     keys = sub.get("keys") if isinstance(sub.get("keys"), dict) else {}
     endpoint, p256dh, auth = str(sub.get("endpoint", "")), str(keys.get("p256dh", "")), str(keys.get("auth", ""))
-    if not endpoint.startswith("https://") or len(endpoint) > MAX_ENDPOINT_LENGTH or not p256dh or not auth:
+    if not _valid_subscription(endpoint, p256dh, auth):
         return _error("That doesn't look like a push subscription.", 400)
     lang = body.get("lang") if body.get("lang") in LANGS else "en"
     existing = PushSubscription.objects.filter(endpoint=endpoint).first()
+    if existing and existing.user_id != user.id:
+        # An endpoint belongs to the account that registered it (BUG-40): never
+        # reassign another user's device, whatever keys are presented.
+        return _error("That doesn't look like a push subscription.", 400)
     if not existing and user.push_subscriptions.count() >= MAX_SUBSCRIPTIONS_PER_USER:
         return _error(f"You can turn on alerts on up to {MAX_SUBSCRIPTIONS_PER_USER} devices.", 400)
 
@@ -254,7 +282,7 @@ def push_subscriptions_api(request):
     subscription, created = PushSubscription.objects.update_or_create(
         endpoint=endpoint,
         defaults={
-            "user": user, "p256dh": p256dh[:200], "auth": auth[:100], "lang": lang,
+            "user": user, "p256dh": p256dh, "auth": auth, "lang": lang,
             # Start from what's happening now, so the first alert is about a real change.
             "last_statuses": _current(_saved_routes(user), route_statuses()),
         },
