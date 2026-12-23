@@ -58,3 +58,9 @@ Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 |---|---|---|
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
+
+## Codex reporting work
+
+| ID | Task | Status | Owner / date | Branch | Expected files |
+|---|---|---|---|---|---|
+| CX-10 | Grouped reporting query, helper stage pending #11 | in progress | Codex 2026-12-23 | codex/cx-10-metrics | myapp/feedback_metrics.py, myapp/test_feedback_metrics.py, coordination docs |
