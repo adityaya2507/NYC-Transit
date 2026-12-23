@@ -11,10 +11,15 @@ Rules (MTA fares since 2026-01-04, mta.info/fares-and-tolls):
   a new fare unless it's the one free transfer.
 - The LIRR needs its own ticket (not counted here; the trip says so).
 - Metro-North needs its own ticket too. Its GTFS has no fare tables (checked 23 Dec 2026: no
-  fare_attributes, fare_rules or zone ids), so its price is never shown or added: the trip says
-  "Metro-North ticket" with no number (`mnr_unpriced`).
+  fare_attributes, fare_rules or zone ids). Inside New York City the price comes from official MTA
+  rules (see MNR_* below); anything leaving the city says "Metro-North ticket" with no number
+  (`mnr_unpriced`).
+- `total` is what the whole trip costs (railroad tickets with known prices included, as before for
+  the LIRR); `omny_total` is the OMNY part alone, so a railroad ticket is never counted as an OMNY tap.
 - Weekly caps: $35 for subway + local bus, $67 including express buses (12 paid rides, then free).
 """
+from functools import lru_cache
+
 from . import buses
 
 BASE = 3.00
@@ -60,21 +65,63 @@ def _lon(place):
     return (station or {}).get("lon") or 0
 
 
+# Railroad holidays with off-peak fares all day, the same list for the LIRR and Metro-North. Source:
+# mta.info/fares-tolls/lirr-metro-north and mta.info/fares-and-tolls/metro-north-railroad, checked
+# 23 Dec 2026: "Off-peak fares are valid all day on the following holidays": New Year's Day, Martin Luther
+# King Jr. Day, Presidents Day, Memorial Day, Independence Day, Labor Day, Thanksgiving Day, the day after
+# Thanksgiving, Christmas Day. The pages say nothing about "observed" weekdays when a holiday falls on a
+# weekend, so only the holiday's own date counts (a weekend date is off-peak anyway).
+RAILROAD_FIXED_HOLIDAYS = ((1, 1), (7, 4), (12, 25))  # (month, day): New Year's, Independence, Christmas
+# (month, weekday Mon=0, nth; -1 = last): MLK Day, Presidents Day, Memorial Day, Labor Day, Thanksgiving
+RAILROAD_NTH_WEEKDAY_HOLIDAYS = ((1, 0, 3), (2, 0, 3), (5, 0, -1), (9, 0, 1), (11, 3, 4))
+FARE_TIME_ZONE = "America/New_York"
+
+
+def _nth_weekday(year, month, weekday, nth):
+    from calendar import monthrange
+    from datetime import date
+
+    if nth > 0:
+        first = date(year, month, 1)
+        return first.replace(day=1 + (weekday - first.weekday()) % 7 + 7 * (nth - 1))
+    last = date(year, month, monthrange(year, month)[1])
+    return last.replace(day=last.day - (last.weekday() - weekday) % 7)
+
+
+@lru_cache(maxsize=None)
+def railroad_off_peak_holidays(year):
+    """The dates in that year on which the LIRR and Metro-North charge off-peak fares all day."""
+    from datetime import date, timedelta
+
+    days = {date(year, month, day) for month, day in RAILROAD_FIXED_HOLIDAYS}
+    days |= {_nth_weekday(year, *rule) for rule in RAILROAD_NTH_WEEKDAY_HOLIDAYS}
+    days.add(_nth_weekday(year, 11, 3, 4) + timedelta(days=1))  # the day after Thanksgiving
+    return frozenset(days)
+
+
+def _off_peak_day(moment):
+    """Weekends and the railroad holidays are off-peak all day (moment: a New York datetime)."""
+    return moment.weekday() >= 5 or moment.date() in railroad_off_peak_holidays(moment.year)
+
+
 def lirr_peak(leg):
-    """LIRR peak: weekday trains reaching the city terminals 6-10 AM, or leaving them 4-8 PM.
-    Approximated from the ride's own times and direction (toward or away from the terminals)."""
+    """LIRR peak: weekday trains reaching the city terminals 6-10 AM, or leaving them 4-8 PM; never on
+    weekends or the railroad holidays (RAILROAD_FIXED_HOLIDAYS and RAILROAD_NTH_WEEKDAY_HOLIDAYS).
+    Approximated from the ride's own times and direction (toward or away from the terminals); the day
+    is the New York date at the city end of the ride."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
     if not leg.get("depart"):
         return False
-    zone = ZoneInfo("America/New_York")
+    zone = ZoneInfo(FARE_TIME_ZONE)
     leave = datetime.fromtimestamp(leg["depart"], zone)
     arrive = datetime.fromtimestamp(leg.get("arrive") or leg["depart"], zone)
-    if leave.weekday() >= 5:
-        return False
     inbound = _lon(leg.get("to", {})) < _lon(leg.get("from", {}))  # heading west, toward the city terminals
-    hour = (arrive if inbound else leave).hour + (arrive if inbound else leave).minute / 60
+    city_end = arrive if inbound else leave
+    if _off_peak_day(city_end):
+        return False
+    hour = city_end.hour + city_end.minute / 60
     return 6 <= hour < 10 if inbound else 16 <= hour < 20
 
 
@@ -88,6 +135,85 @@ def lirr_price(leg):
     if len(names) == 2 and names & LIRR_ZONE_1 and names & LIRR_ZONE_4:
         return LIRR_ZONE_1_4[0 if peak else 1], period
     return None, ("peak" if peak else "off_peak")
+
+
+# Metro-North inside New York City. Sources (checked 23 Dec 2026):
+# - mta.info/fares-tolls/lirr-metro-north/cityticket: one-way CityTicket within NYC on one railroad without
+#   changing direction, $7.25 peak / $5.25 off-peak; on Metro-North a change of direction at Fordham or
+#   Harlem-125 St needs two tickets.
+# - "MTA Metro-North Railroad Intermediate Fares, effective January 4, 2026" (mta.info/document/194936): Zone 2
+#   lists the 13 stations below; Zone 2 <-> Zone 2 one-way $3.50, the same on every train (no peak price).
+# - Zone 1 is Grand Central and Harlem-125 St (the fare tables "to/from Grand Central and Harlem-125 St").
+# Ids are this app's Metro-North station ids ("MN" + the MTA stop id); test_mnr_fares checks their names.
+MNR_ZONE_1 = {"MN1": "Grand Central", "MN4": "Harlem-125 St"}
+MNR_ZONE_2 = {
+    "MN622": "Yankees-E 153 St", "MN9": "Morris Heights", "MN10": "University Heights", "MN11": "Marble Hill",
+    "MN14": "Spuyten Duyvil", "MN16": "Riverdale", "MN54": "Melrose", "MN55": "Tremont", "MN56": "Fordham",
+    "MN57": "Botanical Garden", "MN58": "Williams Bridge", "MN59": "Woodlawn", "MN61": "Wakefield",
+}
+MNR_CITY_PEAK = 7.25
+MNR_CITY_OFF_PEAK = 5.25
+MNR_ZONE_2_ONE_WAY = 3.50
+
+
+def _lat(place):
+    if place.get("lat") is not None:
+        return place["lat"]
+    from . import transit
+
+    station = transit.station(place.get("id")) if place.get("id") else None
+    return (station or {}).get("lat") or 0
+
+
+def mnr_inbound(leg):
+    """Toward Grand Central. Every Metro-North line runs north (or north-east) out of the city."""
+    return _lat(leg.get("to", {})) < _lat(leg.get("from", {}))
+
+
+def mnr_peak(leg):
+    """Metro-North peak (mta.info Metro-North fares page): weekday trains arriving at the NYC terminals
+    6-10 AM or leaving them 4-8 PM, and weekday trains leaving Grand Central 6-9 AM. Judged from the
+    rider's own time (and New York date) at the city end of the ride. Never peak on weekends or the
+    railroad holidays (see RAILROAD_FIXED_HOLIDAYS)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    if not leg.get("depart"):
+        return False
+    zone = ZoneInfo(FARE_TIME_ZONE)
+    leave = datetime.fromtimestamp(leg["depart"], zone)
+    arrive = datetime.fromtimestamp(leg.get("arrive") or leg["depart"], zone)
+    inbound = mnr_inbound(leg)
+    city_end = arrive if inbound else leave
+    if _off_peak_day(city_end):
+        return False
+    hour = city_end.hour + city_end.minute / 60
+    if inbound:
+        return 6 <= hour < 10
+    return 16 <= hour < 20 or 6 <= hour < 9
+
+
+def mnr_price(leg):
+    """(price or None, "peak"/"off_peak"/"any") for one Metro-North ticket (one direction)."""
+    ends = {leg.get("from", {}).get("id"), leg.get("to", {}).get("id")}
+    if ends <= set(MNR_ZONE_2):
+        return MNR_ZONE_2_ONE_WAY, "any"
+    peak = mnr_peak(leg)
+    period = "peak" if peak else "off_peak"
+    if ends <= set(MNR_ZONE_1) | set(MNR_ZONE_2):
+        return (MNR_CITY_PEAK if peak else MNR_CITY_OFF_PEAK), period
+    return None, period
+
+
+def _mnr_tickets(stretch):
+    """Split consecutive Metro-North rides into tickets: a change of direction needs a new ticket."""
+    tickets = [[stretch[0]]]
+    for leg in stretch[1:]:
+        if mnr_inbound(leg) != mnr_inbound(tickets[-1][0]):
+            tickets.append([leg])
+        else:
+            tickets[-1].append(leg)
+    return tickets
 
 
 def _kind(leg):
@@ -111,7 +237,9 @@ def trip_fare(legs):
     left_subway = False  # walked out of the subway since the last subway ride
     express = lirr = False
     lirr_unpriced = False
-    mnr = False  # rode Metro-North: its own ticket, price not known (see the module docstring)
+    mnr = mnr_unpriced = False  # rode Metro-North; and a ticket with no known price (see the module docstring)
+    rail_tickets = 0.0  # railroad ticket prices included in total (never OMNY)
+    mnr_done = set()  # later rides of a Metro-North stretch, already priced with its first ride
     prev_period = None
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
@@ -127,9 +255,29 @@ def trip_fare(legs):
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
             continue
+        if kind == "mnr" and id(leg) in mnr_done:
+            prev = ("mnr", leg.get("arrive"))
+            continue
         if kind == "mnr":
-            # Its own ticket, one for the whole Metro-North stretch; no OMNY fare, no transfer either way.
-            leg["fare_paid"] = None
+            # Its own ticket(s) for the whole Metro-North stretch; no OMNY fare, no transfer either way.
+            stretch = [leg]
+            for later in legs[legs.index(leg) + 1:]:
+                if later["kind"] == "ride":
+                    if _kind(later) != "mnr":
+                        break
+                    stretch.append(later)
+            for ticket in _mnr_tickets(stretch):
+                whole = {**ticket[0], "to": ticket[-1].get("to", {}), "arrive": ticket[-1].get("arrive")}
+                price, period = mnr_price(whole)
+                ticket[0]["fare_paid"], ticket[0]["mnr_period"] = price, period
+                for same in ticket[1:]:
+                    same["fare_paid"], same["mnr_period"] = (0.0 if price is not None else None), period
+                if price is None:
+                    mnr_unpriced = True
+                else:
+                    total += price
+                    rail_tickets += price
+            mnr_done.update(id(l) for l in stretch[1:])  # priced above, ticket by ticket
             mnr = True
             prev = ("mnr", leg.get("arrive"))
             continue
@@ -153,6 +301,7 @@ def trip_fare(legs):
                 lirr_unpriced = True
             else:
                 total += price
+                rail_tickets += price
             lirr = True
             prev = ("lirr", leg.get("arrive"))
             continue
@@ -183,4 +332,5 @@ def trip_fare(legs):
         prev = (kind, leg.get("arrive"))
     return {"total": round(total, 2), "rides_paid": rides_paid, "express": express, "lirr": lirr,
             "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes,
-            "lirr_unpriced": lirr_unpriced, "mnr": mnr, "mnr_unpriced": mnr}
+            "lirr_unpriced": lirr_unpriced, "mnr": mnr, "mnr_unpriced": mnr_unpriced,
+            "omny_total": round(total - rail_tickets, 2)}
