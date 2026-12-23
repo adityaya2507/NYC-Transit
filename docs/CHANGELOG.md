@@ -9,6 +9,7 @@ deploys, move those lines under the deployed commit and date.
   it's free between terminals and runs every 5–15 minutes, apart from the subway fare. Only the options that use the
   AirTrain say so, and they show an AirTrain step instead of an hour's walk from Howard Beach or Jamaica (15 minutes
   planned, marked not timed: the ride time isn't published). Options that reach the terminals by bus get no note.
+- Trip plans no longer offer a LIRR or Metro-North train that the MTA's live feed says is cancelled (BUG-41, CL-20). The LIRR and Metro-North schedule data are rebuilt from the MTA's current feeds (23 Dec) with each train's trip id.
 - When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
 - Step-free trips know the street elevator at 55 more stations (Union Sq, Grand Central, Fulton St, Jay St...) and say which corner it's on, instead of "not verified" (BUG-19, CL-16).
 
