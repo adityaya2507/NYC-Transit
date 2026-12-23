@@ -1,0 +1,3 @@
+route_id,agency_id,route_short_name,route_long_name,route_type,route_color
+1,1,,Hudson,2,009B3A
+2,1,,Harlem,2,0039A6
