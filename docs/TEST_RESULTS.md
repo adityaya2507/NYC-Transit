@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 452 OK (1 new in `test_live_cancelled.py`; it fails without the fix).
+- `npm ci && npm test`: 81 passed, 0 failed. MTA hosts unreachable from here; the suite handles it.
+- Only shared docs conflicted in the merge (CHANGELOG, TEST_RESULTS), no code.
+
+## 2026-12-23 · CL-14 · Claude (Account 1)
+
+- `python manage.py test myapp`: 430 OK (9 new in `test_live_cancelled.py`; 8 of them fail without the fix).
+- JavaScript unchanged. Real live feeds can't be reached from this machine: tests use feeds built in protobuf.
+
 ## 2026-12-23 · CL-04b review fixes · branch `claude/cl-04b-walk-metrics` · Claude
 
 - `python manage.py test myapp`: 429 OK (1 new: a database error mid-flush keeps the unwritten counts,
