@@ -70,6 +70,24 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   live-feed code ran its offline paths.
 - `npm test`: 76 passed, 0 failed.
 - Browser tests not run: no page or script changed.
+## 2026-12-23 · PR #12 (CL-01) with `main` b74454a merged in, Muse's hardening · Claude
+
+- `python manage.py test myapp`: 446 OK (25 in `myapp/test_deploy_check.py`, 6 new: junk or non-string
+  `version` is "unknown", oversized health body, annotation escaping, https-only `--site`, bounded
+  `--wait-minutes`, SHA-only `--expected`). `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted in the merge, no code. The MTA live feeds can't be reached from this machine.
+
+## 2026-12-22 · CL-01 production version check · branch `claude/cl-01-deploy-check` · Claude
+
+- `python manage.py test myapp`: 381 tests, all pass (19 new in `myapp/test_deploy_check.py`: compare,
+  polling through a cold start, wait running out, exit codes and annotations, health parsing, git
+  ancestry on this repo's history). Run with `TIMETABLE_DOWNLOAD=0`; the MTA live feeds aren't
+  reachable from the agents' workspace, which the suite already tolerates.
+- `npm test`: 76 tests, all pass.
+- Local run of the script against an address with nothing listening: reports "down", exit 1.
+- Not run: the workflow itself against production. A new workflow can only run once it's on `main`
+  (push trigger and Run workflow both need that), and the workspace can't reach the live site.
+  First real run: the push that merges this.
 
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 

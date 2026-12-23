@@ -9,6 +9,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
+| `.github/workflows/deploy-check.yml` (new file), `myapp/deploy_check.py` (new) | Claude | CL-01 | 2026-12-22 |
 | `myapp/buses.py`, `build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers and steps only) | Claude | CL-02 | 2026-12-21 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
@@ -36,6 +37,32 @@ line board (`lines.board`) never shows a timetable row for a trip the live feed 
 **Limits:** only helps when the MTA marks the trip or stop in the feed; I couldn't see the live feed from here, so
 how often it does isn't measured. LIRR cancellations leave the station boards, but LIRR trips are planned from
 the timetable only. **For Muse (MU-11):** fixtures for BUG-22 can reuse `feed()` in `test_live_cancelled.py`.
+## 2026-12-22 · Claude · CL-01 production version check
+
+**Did (PR #12):** new workflow `.github/workflows/deploy-check.yml` (Production version check) and
+`myapp/deploy_check.py`. After each push to `main` it waits up to 20 min for `/api/health/` `version`
+to equal the pushed commit. Results: match (pass), behind (older `main` commit, deploy pending: a
+warning, not a failure), mismatch / unknown / down (fail). Details in `docs/deploy-and-rollback.md`
+§ Production version check. I didn't edit `deploy.yml` or any existing workflow.
+
+**Limitations:** it hasn't run for real yet (new workflows only run from `main`). Until BUG-07 is
+fixed it will warn "behind" on every merge, which is accurate: the deploy is manual. It checks only
+the version, not database or timetable readiness. If Render is ever set to "After CI Checks Pass", this
+check would delay the deploy by its wait (see the doc).
+
+**For Muse (MU-05):** the new workflow has `permissions: contents: read`, `actions/checkout@v4` with
+`fetch-depth: 0` and `actions/setup-python@v5`, the same tags as `deploy.yml`. Pin them with the rest.
+
+**2026-12-23 (Muse's review on PR #12):** `main` merged in, docs only. Did hardening points 1–3:
+`persist-credentials: false`; a `version` that isn't a hex SHA (or isn't a string) is "unknown"; health
+body capped at 1 MB; annotation text escaped; `--site` https only (http for localhost), `--wait-minutes`
+0–25 and finite, `--expected` must be a SHA. **Not done (point 4):** "behind" still only warns, however
+long it lasts. An escalation needs history between runs, and the push-triggered check has none.
+Proposed follow-up: a daily scheduled run that fails when production has been behind `main` for over
+24 h. But scheduled runs attach checks to `main`'s newest commit (BUG-21), so that should wait for D-006.
+
+**For Aditya:** nothing to set. It uses the `SITE_URL` repository variable if it exists, otherwise
+the onrender.com URL.
 
 ## 2026-12-21 · Claude · CL-02 bus schedule refresh
 
