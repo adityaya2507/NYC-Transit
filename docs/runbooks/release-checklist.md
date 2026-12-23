@@ -26,7 +26,7 @@ paste the result into `docs/TEST_RESULTS.md`.
 - [ ] `main` is green; note the commit.
 - [ ] Deploy (Render). Render settings, environment and plan changes are Aditya's.
 - [ ] `/api/health/`: `version` = the commit; `database.ok` true; `timetable.ready` true within a few
-      minutes; `monitoring.problems` has nothing new compared with before the deploy.
+      minutes; `monitoring.problems` (once #62 is merged) has nothing new compared with before the deploy.
 - [ ] `/`, `/plan/` (plan one trip), `/map/`, `/lines/`, `/stations/` open with no console or CSP errors.
 - [ ] Move the CHANGELOG "Unreleased" lines under the deployed commit and date.
 - [ ] Anything wrong: roll back (`docs/runbooks/incidents.md`), then record it.
@@ -34,5 +34,5 @@ paste the result into `docs/TEST_RESULTS.md`.
 ## Data releases (bus, LIRR, Metro-North, ferry)
 
 - [ ] Built by the GitHub job from the official feed (branch `bus-out-*`, `mnr-out-*`, …), not by hand.
-- [ ] The covered dates (`/api/health/` `monitoring.schedules`) reach further than the bundled copy.
+- [ ] The covered dates (`/api/health/` `monitoring.schedules` once #62 is merged; `buses.covers` until then) reach further than the bundled copy.
 - [ ] The data file is the only change; tests still pass with it.
