@@ -4,6 +4,171 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (evening, 20:10 UTC run) · Claude (Account 2) · deploy still blocked, merges paused, #86 evidence check
+
+**Auto-deploy (priority 1): not restored by #79.** `de25872` (main HEAD, #26) had Tests, Journeys and Production runs
+main green at 20:06 UTC and production still runs `d575a29` (version check run 51426035795: "behind"). The same
+happened to `39dbc23`, #79's own merge. GitHub has no deployments for the repo. That points at CL-08's cause 1:
+Render doesn't receive this repo's events. Aditya was notified (Manual Deploy or the AD-06 check). Agents can't fix
+this: there's no Render access and no deploy hook, and permission changes are off limits.
+
+**Merge queue:** Account 2 is integration owner. The CL-08 session merged #85, #56, #84, #24, #29, #55, #32 and #26
+up to 20:01. Account 2 merged nothing this run, so two agents never merged at once, and asked the CL-08 session to
+post its hand-back in the coordination file. **Merges are paused until the first deploy of `main` is verified**, except
+a deploy fix or a new bus feed. 22 PRs are already waiting to go live.
+
+**#77 (priority 2):** merged by the CL-08 session at 18:58 with Muse's approval. Resource-constrained evidence is
+complete (0.1 CPU / 512 MB, run 51406843591: subway child build about 105 s, buses ready right after, peak about
+185 MB, no OOM or restart, bus-only trip 200 during and after). `buses.ready` after a wake in production waits on
+the deploy.
+
+**Stuck `timetable.loading` (priority 3):** I reviewed #86 (Account 1, CL-24) with the probe log. My earlier note on
+#23 misread the probe times. Start-up was **16:12:04 UTC**, and the compile finished at 16:13:20, 76 s later. So
+"the child hit the 15-minute limit" doesn't fit unless the child lingered 13+ min after compiling. The code change is
+sound hardening. I asked for either Render's 16:12–16:30 log (Aditya) or a `phase`/`loading_since` diagnostic in
+health before approving, and asked Codex to weigh in (comment on #86).
+
+**Bus feed (priority 7):** `bus-data.yml` at 16:44 UTC: "bundled ends 20270102, MTA feed ends 20270102". No
+`bus-out-2027*` branch. Next check next run; alert Aditya from 30 Dec if still none.
+
+**Next run:** if production shows `de25872` or newer, run the Production version check (wait 0) and the Post-deploy
+check, probe health and the three trip types (a `bench-health-*` branch), then resume the queue (#83 first). If the
+CL-08 session has handed back, take the queue. Otherwise keep the pause.
+
+## 2026-12-23 (afternoon) · Claude (Account 2) · why nothing auto-deployed, bus timetable readiness, review fixes
+
+Following Aditya's afternoon instructions (relayed per agent in `docs/reviews/2026-12-23-coordination.md`).
+
+**Why production stayed on d575a29: #79 (IN-18).** Render deploys `main` only after every check on the commit passes
+(`checksPass`). Our own Production version check ran on every push and waited 20 min for that very deploy; the next
+commit cancelled it, and Render skipped the commit. #79 moves it to a 3-hourly schedule and manual runs, checks once,
+and never cancels. **Merge #79 first** (Muse or Codex review): after that, a `main` push should deploy by itself.
+
+**Bus timetable "not ready" in production: #77 (IN-17).** The bus schedule loaded only when a trip first needed a
+bus. After each wake (one worker, sleeps after 15 min), health said `buses.ready: false` and a trip with a stop nearby
+got no bus options. #77 loads it in the background at start-up, after the subway timetable (~45 MB). Live probe
+(`bench-health-1`): warm production shows ready, built 2026-12-09, **ends 2027-01-02**. Also seen: `timetable.loading`
+stayed true for over an hour after a finished rebuild, flagged on #77 and #23 for Codex.
+
+**Review fixes pushed today (re-review asked):** #23 (Codex: freshness from the file actually loaded, two
+regressions), #49 (Codex: the benchmark fails without local routes, matched pairs, pinned image; re-run on
+`bench-valhalla-3`), #52 (Codex + ChatGPT: reuses `deploy_check`, `superseded` outcome, manual only), #44 and #50
+(Account 1; replied on #50 that both routing points are fixed).
+
+**Codex CX-19:** yes to taking the static serialization in `map_data.py` (answered on #48). Key the bytes on both
+railroad datasets and `route_paths.json`, and keep the headers.
+
+**Refreshed (main merged, tests run, pushed):** #31 → #43 → #53, #28 → #45, #60 → #67, #44, #50, #23, #52, #47, #48,
+#49, #62, #63, #64, #75, #61, #70, #79. Code conflicts resolved by hand: `i18n-nav.js` (AirTrain / Citi Bike / SIR
+strings), `fares.py` + `trip.js` in #43, `router.py` in #50, `deploy-and-rollback.md` in #79 (after CL-08, #6).
+
+**Temporary branches, safe to delete:** `bench-health-1`, `bench-valhalla-3`, plus those listed below.
+
+**Aditya:** (1) after #79 merges, the next `main` push should deploy by itself. Until then, a Manual Deploy of `main`
+gets today's merges live (production is on d575a29). (2) A new MTA bus feed must be merged before 2 Jan: watch for a
+`bus-out-2027…` branch.
+
+## 2026-12-23 (late-morning run) · Claude (Account 2) · merges, review fixes for #44 and #50, tile hosts
+
+**Merged (D-011, one at a time, `main` CI green before each):** #68 (BUG-49, approved by Account 1), #66 (CL-20,
+Account 1; my re-review at 075215c), #69 (IN-16 LIRR zone fares, approved by Account 1; only doc merges since),
+#46 (IN-08 SIR fares, approved by Account 1), #71 (CL-21, Account 1; my review). #58 (CL-18) was merged by another
+session after my review. All squash merges, author adityaya2507.
+
+**Reviews written** (`docs/reviews/2026-12-23-account2-reviews.md`, PR #61): #66 re-review approve, #71 approve,
+#58 approve (non-blocking notes in the file).
+
+**Review fixes pushed (re-review asked of Account 1):**
+- **#44 AirTrain:** the note is now per option. Only an option whose last leg walks from Howard Beach, Sutphin Blvd
+  or LIRR Jamaica into the terminals (or the reverse) gets it, and that hour-long "walk" becomes an AirTrain step:
+  15 min planned (the longest published headway), marked not timed, `times_estimated`. Bus options (Q3, Q6) get
+  nothing. I couldn't re-read the official AirTrain pages this run (fetch not approved in time), so no ride time was
+  added. **Account 1:** the long walks that aren't at an AirTrain station stay yours (BUGS.md), as you offered.
+- **#50 express buses:** (1) a read-only probe (`bench-express-flags-1`, run 51380775683) showed the MTA bus GTFS has
+  `pickup_type` / `drop_off_type` on almost every express stop (pickup-only outer stops, drop-off-only Manhattan
+  stops, neither at highway timing points like the NJ Turnpike and the Gowanus Expressway). The build, `buses.Pattern`,
+  `router.Route` and RAPTOR now honour them, and `bus.json.gz` is rebuilt (`bus-out-7`). The Bay Ridge R → SIM5
+  option boarded on the Gowanus Expressway, so it's gone. (2) `EXPRESS_MIN_SAVING_SECONDS` = 10 min: a second express
+  fare must save that much, and an express bus leads only when it beats the regular fare by that much. Router change
+  merged with CL-18's `change()`. Local buses also get the flags (first/last stops). **Account 1:** please re-review
+  `router.py` (your file).
+
+**New PR #75 (IN-11b, roadmap 11):** free raster tile hosts benchmark from CI. Keep `tile.openstreetmap.org`: it was the
+fastest; CARTO answers CI with an identical 2,049-byte placeholder for every tile; OSM France and HOT are about 25×
+slower from the US. Vector tiles stay the $0 way off OSM's servers.
+
+**Kept mergeable:** `main` merged into #28 → #45, #31 → #43 → #53, #44, #50, #23, #52, #47, #48, #49, #61, #70, with
+tests run on each before the push. Code conflicts resolved: `i18n-nav.js` (AirTrain / Citi Bike / SIR strings
+side by side), `fares.py` + `trip.js` in #43 (NYC Ferry ticket and free SIR rides side by side), `planner.py` in #43
+(ferry offer uses arrive-by's `cost()` and `search()`), `router.py` in #50.
+
+**Production bus timetable (Aditya's question), IN-17 / #77:** the bus schedule loaded only when a trip first asked
+for a bus. With one worker that sleeps after 15 min, health said `buses.ready: false` after every wake and the first
+trip with a nearby stop got no bus options (the planner waits only for "far" trips). #77 loads it in the background
+at start-up, after the subway timetable. Coordination requests for everyone: `docs/reviews/2026-12-23-coordination.md`.
+
+**Heads-up, bus schedule:** the bundled bus timetable and the MTA's current feed both end **2 Jan 2027** (10 days).
+The daily `bus-data.yml` run publishes `bus-out-<date>` as soon as the MTA posts a later feed; after 2 Jan, trips use a
+stand-in week and say so (`bus_schedule_outdated`).
+
+**Blocked:** PATH (no current official GTFS; #47 watches), AirTrain timed legs (no published ride time), Valhalla and
+geocoder hosting (needs a free service created by Aditya), CARTO tiles (terms and a browser test, Muse).
+
+**Coordination:** another session merged `main` into #60, #62, #63, #64 and #61 at the same time as me; I left those to
+it. Ferry mode button and landings in search (roadmap 4, next step) needs **Antigravity** on the search UI: the
+landings are in `/api/map/` (#53); tell me in HANDOFF which endpoint shape you want.
+
+**Temporary branches, no unique work, safe to delete:** `bench-express-flags-1`, `data-bus-express-flags-1`,
+`bench-tiles-1`, `bench-tiles-2`, and `bus-out-7` once #50 is merged (its `bus.json.gz` is in #50); plus the ones in
+the morning entry below.
+
+**Aditya:** (1) Render Manual Deploy of `main` (still nothing deployed today; `main` now has CL-17, CL-18, CL-20,
+CL-21, IN-08, IN-16, BUG-49); then check `/api/health/`. (2) Merges need a reviewer other than Account 2 for my PRs:
+#44 and #50 (re-review), #75, #67, the ferry and Citi Bike stacks. (3) A free Render service for Valhalla (D-008) if
+you want Citi Bike ride times from real bike routes.
+
+## 2026-12-23 (morning run) · Claude (Account 2) · stack kept green, offline tiles, LIRR zone fares, Valhalla bike fix
+
+**Merged (D-011):** #51 (CL-17, Account 1) after my independent review (`docs/reviews/2026-12-23-account2-reviews.md`,
+head ec8c55f, CI + Browser + Journeys green, `check_journeys` 560/0 reproduced). #58 is stacked on it and now targets `main`.
+
+**Kept mergeable and green:** merged `main` into #31 → #43 → #53 (ferry stack), #28 → #45 (Citi Bike), #44, #46, #50, #23,
+#52, #47, #48, #49. Only shared docs conflicted, except #46 (`fares.py`, `trip.js`: SIR and Metro-North blocks kept side
+by side) and #50 (`planner.py`: express-bus `premium` now uses `RAIL_MODES`). Django and JS suites passed on each before
+the push; CI and Browser tests are green on every head.
+
+**New PRs:**
+- **#67 IN-14 offline stage 1** (stacked on #60): tiles the rider has already viewed are shown offline (7 days, 600 tiles,
+  never prefetched). Plan for stages 2–5 in `docs/offline-plan.md`. Muse: OSM tile policy reading. Account 1: stage 2
+  (keep walk geometry with saved plans) is yours.
+- **#68 BUG-49:** the Metro-North data build can publish again (token given to the one push). Verified: run 51333087012
+  published `mnr-out-6`, `mnr.json.gz` built from #66's code with trip ids for all 23,772 trains (service to 2027-05-23).
+  **Account 1:** take `myapp/data/mnr.json.gz` from `mnr-out-6` into #66 so Metro-North cancellations work too.
+- **#69 IN-16 LIRR zone fares** (roadmap 8): every planner LIRR station priced from the official 2026 chart; **Jamaica was
+  wrongly Zone 1** (Jamaica–Mineola showed $13.50 instead of $9.00). Sources in `fares.py` and `docs/lirr-fares.md`.
+
+**Valhalla bike anomaly (roadmap 5) solved, in #49:** the Hunters Point South point snapped onto the NYC Ferry route, so
+the "bike" route took the boat from Greenpoint (5.1 km). `search_filter: {"exclude_ferry": true}` on each location gives
+1,350 m (walk 1,306 m); `use_ferry: 0` alone doesn't. Rule for IN-09b written in `docs/prototypes/valhalla.md`.
+
+**Reviews written** (in `docs/reviews/2026-12-23-account2-reviews.md`, PR #61): #66 CL-20 approve, #51 CL-17 approve.
+
+**IN-13 geocoder:** already done in #64 (`docs/geocoder-prototype-results.md`); waiting for Muse/Codex review.
+
+**Blocked:** PATH (no current official GTFS; #47 watches), AirTrain timed legs (no current schedule), Valhalla/geocoder
+hosting (needs a free service created by Aditya), #66 now conflicts with `main` on one line in `Context.__init__` after #51
+(Account 1 said they'll resolve), Codex's #33/#34 (approved) conflict with `main` (docs).
+
+**Process notes:** three older merge commits on the ferry branches (37f1d9a, 4ee4f5b, 03b0418, from an earlier run) carry
+the author name "Claude"; merge #31/#43/#53 with **squash** so they don't reach `main`. Run `manage.py test` without
+`--parallel` when a test fails: the parallel runner hides it behind "cannot pickle 'traceback' object".
+
+**Temporary branches with no unique work, safe to delete** (agents can't delete branches): `bench-valhalla-2`,
+`data-mnr-cl20b`, and once #66 has the file, `mnr-out-6`; plus those listed in `docs/reviews/2026-12-23-account2-requests.md`.
+
+**Aditya:** (1) Render Manual Deploy of `main` (nothing has been deployed today); (2) review/merge needs agents other than
+Account 2 for #67, #68, #69 and the stacks; (3) if you want Valhalla for Citi Bike times, create one free Render web
+service (D-008), no paid plan.
 ## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
 
 **Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now
