@@ -13,6 +13,10 @@ const BUS_SINGLE_ZOOM = 15; // below this, nearby buses are clustered
 const CLUSTER_PX = 56;
 const STOPS_MIN_ZOOM = 16;
 const ENTRANCES_MIN_ZOOM = 16;
+const BIKES_MIN_ZOOM = 15;
+const BIKES_POLL_MS = 60000; // Citi Bike's status feed refreshes about every minute
+const BIKES_MAX_RADIUS_M = 2000; // the server's limit
+const BIKE_COLORS = { some: "#0b7a75", none: "#9aa0a6", unknown: "#ffffff" };
 const BUS_POLL_MS = 20000;
 const STALE_S = 90; // older reports are drawn faded and say how old they are
 const GLIDE_MS = 1500; // a reported move is animated, not jumped
@@ -20,8 +24,8 @@ const PAD = 0.15;
 const KEY = "nyc-transit-map-layers";
 
 export function savedLayers() {
-  try { return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (_) {
-    return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false };
+  try { return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false, citibike: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (_) {
+    return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false, citibike: false };
   }
 }
 export function saveLayers(state) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} }
@@ -239,5 +243,57 @@ export function createFerryLayer(map, ends) {
     get on() { return on; },
     get count() { return layer.getLayers().length; },
     redraw() { if (on) draw(); },
+  };
+}
+
+/** What a Citi Bike dock says, in words: live counts only when the server trusts them. */
+export function bikeText(dock) {
+  if (!dock.known) return t("bike.unknown");
+  const parts = [t("bike.bikes", { n: dock.bikes })];
+  if (Number.isFinite(dock.ebikes) && dock.ebikes > 0) parts.push(t("bike.ebikes", { n: dock.ebikes }));
+  parts.push(t("bike.docks", { n: dock.docks }));
+  if (!dock.renting) parts.push(t("bike.notRenting"));
+  if (!dock.returning) parts.push(t("bike.notReturning"));
+  return parts.join(" · ");
+}
+
+export const bikeColor = (dock) => (!dock.known ? BIKE_COLORS.unknown : dock.renting && dock.bikes > 0 ? BIKE_COLORS.some : BIKE_COLORS.none);
+
+/** Citi Bike docks (zoomed in), with bikes, e-bikes and free docks from Citi Bike's live feed. */
+export function createBikeLayer(map, { onStatus } = {}) {
+  const layer = L.layerGroup();
+  let on = false;
+  let seq = 0;
+  let timer = null;
+  async function refresh() {
+    if (!on) return;
+    if (map.getZoom() < BIKES_MIN_ZOOM) { layer.clearLayers(); onStatus?.(t("bike.zoomIn")); return; }
+    const mine = ++seq;
+    const c = map.getCenter();
+    const radius = Math.min(BIKES_MAX_RADIUS_M, Math.round(c.distanceTo(map.getBounds().getNorthEast())));
+    let data;
+    try { data = await getJSON(`/api/citibike/?lat=${c.lat.toFixed(5)}&lon=${c.lng.toFixed(5)}&radius=${radius}`, { timeout: 10000, retries: 0 }); } catch (_) {
+      if (mine === seq) onStatus?.(t("bike.unavailable"));
+      return;
+    }
+    if (mine !== seq || !on) return;
+    layer.clearLayers();
+    for (const dock of data.stations || []) {
+      const m = L.circleMarker([dock.lat, dock.lon], { radius: 6, color: "#0b7a75", weight: 2, fillColor: bikeColor(dock), fillOpacity: 1, bubblingMouseEvents: false });
+      m.bindTooltip(`${dock.name} · ${bikeText(dock)}`, { direction: "top" });
+      layer.addLayer(m);
+    }
+    onStatus?.(data.ok ? t("bike.source") : `${t("bike.unavailable")} · ${t("bike.source")}`);
+  }
+  const onMove = () => refresh();
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(() => { refresh(); schedule(); }, BIKES_POLL_MS); };
+  return {
+    set(value) {
+      on = value;
+      if (on) { layer.addTo(map); map.on("moveend", onMove); refresh(); schedule(); } else {
+        map.off("moveend", onMove); clearTimeout(timer); layer.clearLayers(); layer.remove(); onStatus?.("");
+      }
+    },
+    get on() { return on; },
   };
 }

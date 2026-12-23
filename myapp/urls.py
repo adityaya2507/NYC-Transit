@@ -6,6 +6,7 @@ from . import places_api
 from . import bustime
 from . import feedback
 from . import account, arrivals, favorites, geocode, lines, map_data, planned, push, reliability, stations, trains, transit, views
+from . import citibike
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -49,6 +50,7 @@ urlpatterns = [
     path("api/alerts/", views.alerts_api, name="alerts"),
     path("api/status/", views.status_api, name="status"),
     path("api/elevators/", views.elevators_api, name="elevators"),
+    path("api/citibike/", citibike.citibike_api, name="citibike"),
     path("api/favorites/", favorites.favorites_api, name="favorites"),
     path("api/favorites/<int:favorite_id>/", favorites.favorite_detail_api, name="favorite-detail"),
     path("api/push/key/", push.push_key_api, name="push-key"),

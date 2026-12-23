@@ -117,3 +117,13 @@ write one doc each and link them.
 
 **Branches:** older work branches (`bus-out-*`, `data-*`, `diag-*`, `e2e-*`, `nav-work-*`) are from
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
+
+
+## 2026-12-23 · Claude (Account 2) · CL-14 Citi Bike
+
+New `myapp/citibike.py`: server-side GBFS fetches (status cached 60 s, locations 6 h). Counts only when a station is
+installed and reported within 15 min. Old counts are dropped if the feed stays down past that. `/api/citibike/?lat&lon&radius`
+(NYC box only, radius 50–2000 m). `/api/health/` shows `citibike` cache state (no fetch). Map: "Citi Bike docks" layer
+(zoom ≥ 15, refreshes every 60 s). `i18n-nav.js`: 10 keys × 6 languages (claimed here). **Muse:** licence row added to
+`docs/licensing.md` for MU-09 review. No CSP change: the browser only calls our API. **Next:** bike legs in trip planning
+need cycling routing (IN-31, after the Valhalla prototype).

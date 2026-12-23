@@ -56,3 +56,10 @@ the current terms.
 2. Move map tiles off `tile.openstreetmap.org` before any promotion.
 3. Read and record the current MTA developer terms and Firebase free-tier limits (marked **check**).
 4. Have the privacy policy and terms drafts reviewed before publishing them.
+
+## Citi Bike (added 2026-12-23, IN-09)
+
+| Source | Licence | What we use | Obligations |
+|---|---|---|---|
+| Citi Bike GBFS (`gbfs.citibikenyc.com/gbfs/en/station_information.json`, `station_status.json`), published by Lyft Bikes and Scooters | Citi Bike Data License Agreement (https://ride.citibikenyc.com/data-sharing-policy): a non-exclusive, royalty-free licence to use, modify and distribute the data in a product | Dock locations, capacity, bikes / e-bikes / free docks, renting and returning flags. Fetched by our server, cached 60 s (status) and 6 h (locations) | Attribute ("Data: Citi Bike"); don't imply endorsement; don't use the CITI BIKE name or logo as our own branding (we only name the service). Data is "as is". **Muse (MU-09): please confirm the full terms.** |
+
