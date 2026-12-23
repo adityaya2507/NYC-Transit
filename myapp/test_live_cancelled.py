@@ -92,12 +92,12 @@ class PlannerTests(SimpleTestCase):
 class StationBoardTests(SimpleTestCase):
     """The line page's departure board mixes live rows with timetable rows after the last live train."""
 
-    def board(self, *trips):
+    def board(self, *trips, direction="S"):
         table = timetable.Timetable(timetable._read(Path(__file__).parent / "testdata" / "timetable_2017.json.gz"))
         now = int(datetime(2017, 7, 12, 10, 0, tzinfo=timetable.NEW_YORK).timestamp())
         data = {**arrivals.parse_feed_full(feed(*trips)), "timestamp": now}
         with patch("myapp.timetable.current", return_value=table), patch("myapp.arrivals.feed_data", return_value=data):
-            planned = schedule.departures(["2"], "S", "334", now, lines.BOARD_HORIZON_SECONDS)
+            planned = schedule.departures(["2"], direction, "334", now, lines.BOARD_HORIZON_SECONDS)
             return planned, lines.board("2", "334", now=now)
 
     def test_a_cancelled_train_is_not_listed_as_scheduled(self):
@@ -109,3 +109,18 @@ class StationBoardTests(SimpleTestCase):
         _, after = self.board((f"{hundredths:06d}_2..S01R", CANCELED, []))
         self.assertNotIn(first["at"], shown(after))
         self.assertTrue(shown(after))
+
+    def test_a_cancelled_train_only_hides_the_timetable_row_going_its_own_way(self):
+        planned, before = self.board()
+        shown = lambda b, way: [r["at"] for r in b["departures"][way]]
+        first = planned[0]  # southbound
+        self.assertIn(first["at"], shown(before, "S"))
+        hundredths = first["origin"] * 100 // 60
+        # a northbound train cancelled with the same route, start time and date is a different train
+        _, after = self.board((f"{hundredths:06d}_2..N01R", CANCELED, []))
+        self.assertIn(first["at"], shown(after, "S"))
+        # ...while a northbound cancellation still hides its own northbound timetable row
+        north_first = self.board(direction="N")[0][0]
+        self.assertIn(north_first["at"], shown(before, "N"))
+        _, north_after = self.board((f"{north_first['origin'] * 100 // 60:06d}_2..N01R", CANCELED, []))
+        self.assertNotIn(north_first["at"], shown(north_after, "N"))

@@ -11,7 +11,7 @@ Rule: a mode is "supported" only when the planner routes on it with real data an
 | LIRR | **Supported** (scheduled) | LIRR GTFS, built offline | live LIRR predictions not used in planning yet (free feed; next step) |
 | Staten Island Ferry | **Supported** (published pattern, labelled not live) | NYC DOT published headways | crossing drawn as a straight line; tested Tottenville → Coney Island |
 | Walking | **Supported** | OSRM foot (OpenStreetMap) | estimates are labelled; never shown as verified |
-| Metro-North | Not started | free MTA GTFS (`gtfsmnr.zip`) exists | build like the LIRR (`data-bus-*` workflow), fares (zones), Bronx stations |
+| Metro-North | Data build only (CL-09 stage 1, Dec 2026) | free MTA GTFS (`gtfsmnr.zip`), compiled by `build_mnr_data` / `mnr-data.yml` | planner, fares (zones, peak/off-peak), Bronx stations, map layer (stages 2–3) |
 | NYC Ferry | Not started | NYC Ferry publishes GTFS (check terms) | separate fare ($4.50 at last check, **verify**), no free transfer to MTA |
 | AirTrain JFK | Not started | no GTFS found from the Port Authority; only published frequencies | without published per-trip times it would be invented: needs PANYNJ data; $8.50 fare at last check **verify** |
 | PATH | Not started | PANYNJ publishes GTFS | its own fare; mainly NJ, relevant for WTC/33 St trips |

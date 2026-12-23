@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-15 PR #30 with updated CL-14 (board direction key, CL-09 stage 1) merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted (HANDOFF, TEST_RESULTS), no code. Removed the unused `DAY_SECONDS` in `buses.py`.
+
+## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 452 OK (1 new in `test_live_cancelled.py`; it fails without the fix).
+- `npm ci && npm test`: 81 passed, 0 failed. MTA hosts unreachable from here; the suite handles it.
+- Only shared docs conflicted in the merge (CHANGELOG, TEST_RESULTS), no code.
+
 ## 2026-12-23 · CL-15 · Claude (Account 1)
 
 - `python manage.py test myapp`: 447 OK (11 new in `test_midnight.py`; 9 failures without the fix).
@@ -13,6 +24,27 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 - `python manage.py test myapp`: 430 OK (9 new in `test_live_cancelled.py`; 8 of them fail without the fix).
 - JavaScript unchanged. Real live feeds can't be reached from this machine: tests use feeds built in protobuf.
+
+## 2026-12-23 · CL-09 PR #15 with `main` a3a6f61 (CL-13) merged in · Claude
+
+- `python manage.py test myapp`: 442 OK. `npm test`: 81 passed, 0 failed. Only shared docs conflicted; CL-13 changed only `timetable.py` service-day maths, which Metro-North doesn't touch at build time.
+
+## 2026-12-23 · CL-09 PR #15 with `main` b74454a merged in, Muse's review items · Claude
+
+- `python manage.py test myapp`: 436 OK (15 in `test_mnr.py`, 4 new: shuffled stop_times, oversized
+  download, oversized unzip refused before extracting, bad file logged once then retried when it changes,
+  plus `status()` loading the data). `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted in the merge, no code.
+
+## 2026-12-22 · CL-09 Metro-North stage 1 · 309df94 · Claude
+
+- `python manage.py test myapp`: 373 tests, all pass (11 new in `test_mnr.py`). Live MTA feeds
+  are unreachable from the sandbox; the suite handles that as before.
+- `npm test`: 76 tests, all pass (after `npm ci` installed `linkedom`; without it 2 files fail to import).
+- Real-feed build, workflow "Build Metro-North data" run 51127288539: success. 6 lines, 112
+  stations (94 step-free), 889 timetable patterns, 23,772 trips, dates 20261217–20270523. Every
+  line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
+- Not run: Browser tests (no page changed), search suite (search untouched).
 
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 

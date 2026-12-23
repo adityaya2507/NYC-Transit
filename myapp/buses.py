@@ -45,7 +45,6 @@ ROUND_SECONDS = 30
 MERGE_SECONDS = 90  # neighbouring hours whose running times differ by less than this share a group
 NODE_PREFIX = "bus:"
 BUS_BLUE = "#0039A6"
-DAY_SECONDS = 24 * 3600
 
 # Planning
 NEAR_END_METRES = 650  # bus stops this close to a trip's start or end are worth a look
