@@ -11,6 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+from . import accessibility
 from . import buses as bus
 from . import lirr as lirr_timetable
 from . import mnr as mnr_timetable
@@ -87,26 +88,11 @@ def _live_trips(day, now):
     return trips, cutoff, used, missing
 
 
-def _blocked_stations():
-    """Stations whose accessible elevator is out right now (step-free trips avoid them)."""
-    try:
-        from .elevators import get_outages
-
-        outages, _ = get_outages()
-    except Exception:
-        return set(), False
-    names = {}
-    for s in tr.catalog()["stations"]:
-        for n in s.get("outage_names", [s["name"]]):
-            names.setdefault(n, []).append(s)
-    blocked = set()
-    for o in outages:
-        if o.get("upcoming") or o.get("type") != "Elevator" or not o.get("accessible_route"):
-            continue
-        for s in names.get(o["station"], []):
-            if not o["lines"] or set(o["lines"]) & set(s["lines"]):
-                blocked.add(s["id"])
-    return blocked, True
+def _blocked_stations(depart=None):
+    """(stations whose accessible elevator is out for a trip leaving at `depart`, whether the
+    outage list was fresh and complete). See accessibility.status."""
+    found = accessibility.status(depart)
+    return found.blocked, found.known
 
 
 class Context:
@@ -330,7 +316,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         return {"options": [], "timed": True, "same_place": True}
     if tr.same_spot(location if start is None else None, goal_point if goal is None else None):
         return {"options": [], "timed": True, "same_place": True}  # no ride needed: the page offers the walk
-    blocked, elevators_known = _blocked_stations() if step_free else (set(), True)
+    blocked, elevators_known = _blocked_stations(arrive_by or depart) if step_free else (set(), True)
     # The timetable has no LIRR: from or to a place, start and end at subway stations only
     # (an LIRR station there only adds a pointless walk via the LIRR terminal).
     # "LIRR" below means the railroads: the LIRR and Metro-North (same ticket rules, same treatment).
@@ -344,9 +330,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     subway_only = set(tr._stations()) - set(lirr)
 
     def near(station_id, point):
-        found = tr._start_points(station_id, point, step_free, skip=lirr)
+        found = tr._start_points(station_id, point, step_free, skip=lirr, blocked=blocked)
         if station_id is None and lirr_ready:
-            found += tr._start_points(None, point, step_free, skip=subway_only)
+            found += tr._start_points(None, point, step_free, skip=subway_only, blocked=blocked)
         return found
 
     starts = [(sid, m * 60) for sid, m in near(start, location) if start is not None or lirr_ready or sid not in lirr]
@@ -449,11 +435,13 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     if len(close) < len(starts):
         candidates += run(depart_seconds, router.Options(allowed=allowed(), boardable=boardable, street_walks=False), close)
 
+    if step_free:  # last line of defence: never show a step-free trip through an unusable station
+        candidates = accessibility.drop_unsafe(candidates, blocked, ends)
     options = _choose(candidates, ctx, start_label, end_label, problems, step_free, prefer, arrive_by)
     result = {"options": options, "timed": True, **_meta(ctx, table, step_free, elevators_known)}
-    if step_free:
-        ends = [sid for sid in (goal, start) if sid]
-        result["not_step_free"] = [stations[sid]["name"] for sid in ends if not tr.is_step_free(sid) or sid in blocked]
+    if step_free:  # grade (and label) every option: verified, unverified or not step-free
+        result["step_free_status"] = accessibility.grade_options(options, blocked, elevators_known)
+        result["not_step_free"] = accessibility.not_step_free(options, [sid for sid in (goal, start) if sid], blocked)
         result["elevator_outages_considered"] = elevators_known
     return result
 
@@ -545,6 +533,14 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             (leg["to"]["id"] for leg in reversed(legs) if leg.get("to", {}).get("id")), None)
         option["exits"] = tr.exits_for(last_station, step_free) if last_station else []
         option["bus"] = any(leg.get("mode") == "bus" for leg in rides)
+        if option["bus"]:
+            schedule = bus.current()
+            exact = schedule.reference_day(ctx.day)[1] if schedule else True
+            if not exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
+                option["bus_schedule_outdated"] = True
+                for leg in rides:
+                    if leg.get("mode") == "bus":
+                        leg["schedule_outdated"] = True
         options.append(option)
     if not options:
         return []
@@ -577,9 +573,6 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         calm = [o for o in options if not o["disrupted"]]
         if calm:
             min(calm, key=lambda o: o["arrive_at"])["labels"].append(tr.AVOIDS_DISRUPTIONS)
-    if step_free:
-        for o in options:
-            o["labels"].append("step_free")
     if arrive_by is not None:  # leave as late as possible
         options.sort(key=lambda o: (o is not fastest, -o["leave_at"]))
     else:

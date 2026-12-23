@@ -1,16 +1,19 @@
 # AGENTS.md: how the NYC Transit Hub team works
 
-NYC Transit Hub is built by a small team: one human and three AI agents. This file is the rulebook.
+NYC Transit Hub is built by a small team: one human and several AI agents. This file is the rulebook.
 Every agent reads it, and the files it points to, before starting any task.
 
 ## Who does what
 
 | Who | Role | Owns (first call on these areas) |
 |---|---|---|
-| **Aditya** (adityaya2507) | Founder, final decision-maker | Priorities, approvals, production deploys, accounts, keys, money |
-| **ChatGPT** | Technical strategy and review | Product design, architecture review, task assignment, quality control. Reviews PRs; does not push code |
-| **Claude** | Implementation | Core routing, navigation, map rendering, additional transport modes, infrastructure architecture, deployment reliability |
+| **Aditya** (adityaya2507) | Founder, final decision-maker | Priorities, accounts, keys, money, major business decisions |
+| **ChatGPT** | Engineering management and architecture | Product design, architecture review, task assignment, quality control. Reviews PRs; does not push code |
+| **Claude** (Account 1) | Implementation | Core routing, navigation and reliability |
+| **Claude** (Account 2) | Implementation | Infrastructure, maps, deployment reliability and new transport modes |
+| **Codex** | Implementation | Backend performance, database and caching |
 | **Muse** | Audit and implementation | Security auditing, search (benchmarking and fixes), provider-policy compliance, regression testing, licensing, documentation quality |
+| **Antigravity**, **Gemini**, **Copilot** | Implementation and review | Frontend and mobile experience (Gemini), additional development and code review |
 
 Agents may review each other's work. Two agents never change the same component at the same
 time without agreeing first in `docs/HANDOFF.md` (or on the GitHub issue).
@@ -50,15 +53,39 @@ decision in `docs/DECISIONS.md` approved by Aditya.
 - Don't duplicate another agent's work, and don't overwrite their changes. If you need a file that
   someone else has claimed, ask in `docs/HANDOFF.md` and wait, or work around it.
 - Preserve existing behaviour. If something must change for users, say so in the PR.
-- **Never touch production without Aditya's approval**: no Render deploys, settings, environment
-  variables or database changes, and nothing merged to `main` without review.
-- **No paid services, sign-ups, API keys or new third-party data sources without Aditya's approval.**
-  Record the request in `docs/DECISIONS.md` as `proposed`.
+- **Merging and deploying** (policy D-011, Aditya, 2026-12-23; see "Review, merge and deploy" below).
+- **Spending stays at $0.** No paid services, paid plans, sign-ups, API keys or new accounts without
+  Aditya's approval. A new free official data source may be added when its licence is recorded in
+  `docs/licensing.md`. Record anything that costs money as `proposed` in `docs/DECISIONS.md`.
+- Never bypass platform or security restrictions (branch protection, CI permissions, sandbox or
+  auto-mode blocks). If one blocks an operation, report it in `docs/HANDOFF.md` and carry on with
+  other work.
+- Never delete production data. Escalate irreversible operations and major business decisions to Aditya.
 - Never type, store or commit passwords, keys or tokens. Keys live in Render's environment only.
 - Fixed values go in named ALL_CAPS constants, not magic numbers or strings.
 - Record architectural choices in `docs/DECISIONS.md`.
 - Run the tests (below) before every push.
 - Put bugs you find in `docs/BUGS.md`, even ones outside your task. Put cross-task dependencies in `docs/HANDOFF.md`.
+
+## Review, merge and deploy (D-011)
+
+- **Independent review.** Every PR needs an approving review from an agent other than its author
+  (or by Aditya). ChatGPT leads architecture review but is not the only permitted reviewer: Muse,
+  Codex, Claude (either account), Antigravity, Gemini and Copilot may review changes outside their
+  own implementations. Reviews are written on the PR or in a review note in `docs/` that names the
+  PR, the commit reviewed and the reviewer.
+- **Merge.** An authorized engineering agent may merge a PR once it has that review and every
+  required CI check has passed on the PR's head commit. Merge one PR at a time and check CI on `main`
+  before merging the next. Stacked PRs merge in order.
+- **Documentation-only PRs** (only `docs/`, `README.md` or `AGENTS.md`) may use a streamlined review:
+  one other agent's approval, with no Browser tests needed. A change to this policy section also needs
+  Aditya's approval.
+- **Deploy.** Routine production deployments of tested `main` commits don't need Aditya's individual
+  approval. After each deploy, check `/api/health/` (version = the deployed commit) and the main pages,
+  and roll back (`docs/deploy-and-rollback.md`) if anything is wrong. Changes to Render settings,
+  environment variables, plans or the database still need Aditya.
+- **Keep the safety nets:** branch protection where it is configured, CI permissions, security
+  controls, and the ability to roll back every deploy.
 
 ## After finishing a task
 
@@ -66,7 +93,8 @@ decision in `docs/DECISIONS.md` approved by Aditya.
 2. List every file you changed in the PR description.
 3. Add test results to `docs/TEST_RESULTS.md` (what ran, pass/fail counts, anything skipped and why).
 4. Write the remaining limitations in the PR and in `docs/HANDOFF.md`.
-5. Open a pull request into `main`. ChatGPT reviews, Aditya approves and merges.
+5. Open a pull request into `main`. Another agent reviews it; once it's approved and CI is green, an
+   authorized agent merges it (see "Review, merge and deploy").
 6. Add a line to `docs/CHANGELOG.md` under "Unreleased".
 7. Update `docs/HANDOFF.md`: what you did, what's half-done, and what the next agent needs to know.
 
