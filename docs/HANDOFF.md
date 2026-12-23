@@ -19,7 +19,9 @@ that file obtained some other way.
 **Workflow change:** one line in the Build step of `exits-data.yml`, no permission change (**Muse**, MU-05).
 **Merges:** this session's auto-mode control refused a PR merge through the GitHub API (#68), so I merged nothing.
 Approved and green, waiting for someone who can merge: #68, #46, #69.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-20 Metro-North data, reviews, merge blocked
+
 **Did:** merged `main` (CL-17, CL-19) into #66; `Context.__init__` keeps #51's `(live_at or moment)` window with the
 railroad-feed block inside it. Took `mnr.json.gz` from `mnr-out-6` (Account 2's rebuild with the #68 fix) into #66:
 same patterns, services and network as `main`'s file, plus a trip id for every train (one Danbury trip moved by the
