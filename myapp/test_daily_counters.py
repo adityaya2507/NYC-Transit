@@ -48,3 +48,21 @@ class ConcurrentCounterTests(TransactionTestCase):
         with ThreadPoolExecutor(max_workers=WRITERS) as pool:
             list(pool.map(write, increments))
         self.assertEqual(DailyCount.objects.get().count, sum(increments))
+
+
+class CounterIntegrationTests(TestCase):
+    def test_validated_write_budget_and_failure_signal(self):
+        from unittest.mock import patch
+        from django.db import OperationalError
+        from . import feedback
+
+        with self.assertNumQueries(0):
+            self.assertFalse(feedback.count("invalid", DAY))
+            self.assertFalse(feedback.count("walk_busy", DAY, 0))
+        with self.assertNumQueries(2):
+            self.assertTrue(feedback.count("walk_busy", DAY, 3))
+            self.assertTrue(feedback.count("walk_busy", DAY, 2))
+        self.assertEqual(DailyCount.objects.get().count, 5)
+        with patch.object(feedback, "increment_daily_count", side_effect=OperationalError):
+            with self.assertRaises(OperationalError):
+                feedback.count("walk_busy", DAY)

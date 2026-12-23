@@ -30,7 +30,7 @@ deploys, move those lines under the deployed commit and date.
 - Ops: `/ops/metrics/` shows how often walking directions fall back to estimates; navigation arrivals and reroutes are now counted (CL-04b, PR #11).
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
-- CX-07 — Added a single-statement daily counter helper pending integration with #11.
+- CX-07 — Validated counters now use one atomic insert or increment after #11. Validation remains outside persistence and errors propagate to the walking retry handler.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
 - CI: a read-only "Production version check" after every push to `main` says whether production

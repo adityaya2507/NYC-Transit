@@ -6,7 +6,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-23 · Codex · CX-07
 
-Added a single-statement daily counter helper pending integration with #11. No caller changed. Keep allowlist and server-only checks in feedback.py. Integrate after #11 coordination and rerun both suites.
+Validated counters now use one atomic insert or increment after #11. Validation remains outside persistence and errors propagate to the walking retry handler. Verify totals on synthetic fixtures after authorized release. Revert this PR if counts diverge. No migration.
 
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
