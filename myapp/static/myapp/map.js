@@ -1600,22 +1600,39 @@ function panelPadding() {
 }
 
 function fitAll() {
-  // The city's subway, not all of Long Island.
-  map.fitBounds(stations.filter((s) => !isRailStation(s)).map((s) => [s.lat, s.lon]), { ...panelPadding(), animate: false });
+  // Fit the four-borough subway core (excluding LIRR/MNR and Staten Island Railway's far-south tip) so default zoom lands in NYC, not NJ.
+  const core = stations.filter((s) => !isRailStation(s) && !(s.lines?.length && s.lines.every((l) => l === "SI")));
+  const pts = (core.length ? core : stations.filter((s) => !isRailStation(s))).map((s) => [s.lat, s.lon]);
+  map.fitBounds(pts, { ...panelPadding(), animate: false });
 }
 
 // ---------- bottom sheet (phones) ----------
 
-const SHEET_PEEK_PX = 150; // just the title and search box
+const SHEET_PEEK_PX = 150; // minimum peek floor (title + search box)
 const SHEET_STOPS = [0.48, 0.9]; // half and nearly full, as a share of the map's height
+const SHEET_FLICK_PX_MS = 0.45; // upward/downward swipe speed that snaps directly to the next detent
 const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
 let sheetHeight = null;
 
+function sheetPeekPx() {
+  const handle = $("sheet-handle")?.getBoundingClientRect().height || 0;
+  const head = document.querySelector(".map-panel-head");
+  const headH = head && getComputedStyle(head).display !== "none" ? head.getBoundingClientRect().height : 0;
+  return Math.max(SHEET_PEEK_PX, Math.ceil(handle + headH + 10));
+}
+
+function sheetStops() {
+  const max = $("map-panel").parentElement.clientHeight;
+  const peek = Math.min(sheetPeekPx(), max * SHEET_STOPS[0]);
+  return [peek, ...SHEET_STOPS.map((f) => f * max)];
+}
+
 function setSheet(px) {
   const max = $("map-panel").parentElement.clientHeight;
-  sheetHeight = Math.max(SHEET_PEEK_PX, Math.min(px, max * SHEET_STOPS[SHEET_STOPS.length - 1]));
+  const peek = Math.min(sheetPeekPx(), max * SHEET_STOPS[0]);
+  sheetHeight = Math.max(peek, Math.min(px, max * SHEET_STOPS[SHEET_STOPS.length - 1]));
   $("map-panel").style.setProperty("--sheet-h", `${sheetHeight}px`);
-  const open = sheetHeight > SHEET_PEEK_PX + 20;
+  const open = sheetHeight > peek + 20;
   $("map-panel").classList.toggle("collapsed", !open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");
@@ -1628,49 +1645,88 @@ function showSheetForPreview() {
   setSheet(Math.min(SHEET_PREVIEW_PX, max * SHEET_STOPS[0]));
 }
 
-function snapSheet(px) {
-  const max = $("map-panel").parentElement.clientHeight;
-  const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
+function snapSheet(px, velocityY = 0) {
+  const stops = sheetStops();
+  if (Math.abs(velocityY) >= SHEET_FLICK_PX_MS) {
+    const dir = velocityY < 0 ? 1 : -1; // negative Y velocity is dragging upward (expand)
+    const target = dir > 0
+      ? stops.find((s) => s > px + 16) ?? stops[stops.length - 1]
+      : [...stops].reverse().find((s) => s < px - 16) ?? stops[0];
+    setSheet(target);
+    return;
+  }
   setSheet(stops.reduce((best, s) => (Math.abs(s - px) < Math.abs(best - px) ? s : best), stops[0]));
 }
 
 function initSheet() {
+  const panel = $("map-panel");
   const handle = $("sheet-handle");
+  const head = document.querySelector(".map-panel-head");
+  const INTERACTIVE_SEL = "input, button, a, select, textarea, summary, label, .map-results";
   let startY = 0;
   let startH = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let velocityY = 0;
   let moved = false;
-  handle.addEventListener("pointerdown", (event) => {
-    if (!isPhone()) return;
-    startY = event.clientY;
-    startH = $("map-panel").getBoundingClientRect().height;
-    moved = false;
-    $("map-panel").classList.add("dragging");
-    handle.setPointerCapture(event.pointerId);
-  });
-  handle.addEventListener("pointermove", (event) => {
-    if (!handle.hasPointerCapture(event.pointerId)) return;
-    if (Math.abs(event.clientY - startY) > 4) moved = true;
-    setSheet(startH + (startY - event.clientY));
-  });
-  handle.addEventListener("pointerup", (event) => {
-    $("map-panel").classList.remove("dragging");
-    if (!handle.hasPointerCapture(event.pointerId)) return;
-    handle.releasePointerCapture(event.pointerId);
-    if (moved) { snapSheet(sheetHeight); return; }
-    // A tap steps through peek -> half -> full -> peek.
-    const max = $("map-panel").parentElement.clientHeight;
-    const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
-    const now = $("map-panel").getBoundingClientRect().height;
+  let dragTarget = null;
+  let pointerId = null;
+
+  const endDrag = (event, cancelled = false) => {
+    if (dragTarget === null || event.pointerId !== pointerId) return;
+    const activeTarget = dragTarget;
+    dragTarget = null;
+    pointerId = null;
+    panel.classList.remove("dragging");
+    if (activeTarget.hasPointerCapture?.(event.pointerId)) activeTarget.releasePointerCapture(event.pointerId);
+    if (cancelled) { snapSheet(sheetHeight ?? startH, 0); return; }
+    if (moved) { snapSheet(sheetHeight, velocityY); return; }
+    // Only a tap on the dedicated handle cycles peek -> half -> full -> peek.
+    if (activeTarget !== handle) return;
+    const stops = sheetStops();
+    const now = panel.getBoundingClientRect().height;
     const next = stops.find((s) => s > now + 10) ?? stops[0];
     setSheet(next);
-  });
+  };
+
+  const bindDrag = (target, skipInteractive) => {
+    if (!target) return;
+    target.addEventListener("pointerdown", (event) => {
+      if (!isPhone()) return;
+      if (skipInteractive && event.target.closest?.(INTERACTIVE_SEL)) return;
+      startY = lastY = event.clientY;
+      lastT = event.timeStamp || performance.now();
+      velocityY = 0;
+      startH = panel.getBoundingClientRect().height;
+      moved = false;
+      dragTarget = target;
+      pointerId = event.pointerId;
+      panel.classList.add("dragging");
+      target.setPointerCapture?.(event.pointerId);
+    });
+    target.addEventListener("pointermove", (event) => {
+      if (dragTarget !== target || event.pointerId !== pointerId) return;
+      const nowT = event.timeStamp || performance.now();
+      const dt = Math.max(1, nowT - lastT);
+      velocityY = (event.clientY - lastY) / dt;
+      lastY = event.clientY;
+      lastT = nowT;
+      if (Math.abs(event.clientY - startY) > 4) moved = true;
+      setSheet(startH + (startY - event.clientY));
+    });
+    target.addEventListener("pointerup", (event) => endDrag(event, false));
+    target.addEventListener("pointercancel", (event) => endDrag(event, true));
+  };
+
+  bindDrag(handle, false);
+  bindDrag(head, true);
+
   handle.addEventListener("keydown", (event) => {
     const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const max = $("map-panel").parentElement.clientHeight;
-    const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
-    const now = $("map-panel").getBoundingClientRect().height;
+    const stops = sheetStops();
+    const now = panel.getBoundingClientRect().height;
     const index = stops.reduce((bi, s, i) => (Math.abs(s - now) < Math.abs(stops[bi] - now) ? i : bi), 0);
     setSheet(stops[Math.max(0, Math.min(stops.length - 1, index + step))]);
   });
@@ -1705,9 +1761,15 @@ function initPanelResize() {
     handle.classList.add("dragging");
     const left = panel.getBoundingClientRect().left;
     const move = (ev) => apply(ev.clientX - left);
-    const up = () => { handle.classList.remove("dragging"); handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", up); };
+    const up = () => {
+      handle.classList.remove("dragging");
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+    };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
   });
   handle.addEventListener("keydown", (e) => {
     const now = Number(handle.getAttribute("aria-valuenow")) || 380;
@@ -1720,7 +1782,7 @@ function initPanelResize() {
 function setPanel(open, full = false) {
   if (isPhone()) {
     const max = $("map-panel").parentElement.clientHeight;
-    setSheet(open ? max * SHEET_STOPS[full ? 1 : 0] : SHEET_PEEK_PX);
+    setSheet(open ? max * SHEET_STOPS[full ? 1 : 0] : sheetPeekPx());
     return;
   }
   $("map-panel").classList.toggle("collapsed", !open);
@@ -1872,7 +1934,9 @@ async function start() {
     onStation: (id) => { const s = byId.get(id); if (s) { map.closePopup(); openStation(s); } },
   });
   trainLayer.onUpdate(({ count, ok }) => {
-    $("trains-status").textContent = !ok ? t("trains.unavailable") : map.getZoom() < 11 ? `${trainCountText(count)} · ${t("trains.zoomToSee")}` : trainCountText(count);
+    const active = trainLayer.trains();
+    const shown = ok && active.length ? active.filter((tr) => (shownTrip() ? !navigation && (showContext || shownTrip().legs.some((l) => l.kind === "ride" && l.route === tr.route)) : lineVisible(tr.route))).length : count;
+    $("trains-status").textContent = !ok ? t("trains.unavailable") : map.getZoom() < 11 ? `${trainCountText(shown)} · ${t("trains.zoomToSee")}` : trainCountText(shown);
   });
   initLayers();
   stationsLayer.addTo(map);
