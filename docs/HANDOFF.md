@@ -27,9 +27,9 @@ wherever you are), so walking navigation is the first thing to fall back to esti
 **Not measured:** memory/disk/build for a NYC extract and route accuracy. This sandbox can't
 reach Geofabrik or the FOSSGIS servers. The doc has the commands for stage 2.
 
-**For Muse (MU-03):** please confirm (a) whether occasional step-free-only or failover requests
-to FOSSGIS's public Valhalla are within its terms, and (b) openrouteservice's current free-tier
-quota. For MU-11: 30 golden NYC walks (entrance ↔ address) would be the accuracy check for stage 2.
+**Muse answered (MU-03, PR #9 review on d8ae5ac):** FOSSGIS Valhalla = limited evaluation/failover
+only, not a production dependency without FOSSGIS's OK (routing is substantial here); ORS free tier
+2,000 directions/day, 40/min. Doc and D-008 updated. For MU-11: 30 golden NYC walks (entrance ↔ address) would be the accuracy check for stage 2.
 
 **For Aditya:** D-008 stage 3 needs a server (money and an account). Nothing to do until stage 2
 numbers are in.

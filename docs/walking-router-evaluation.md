@@ -61,7 +61,7 @@ traffic grows.
 | Data | OSM (ODbL), ~2-day refresh | OSM, refresh set by FOSSGIS | OSM | OSM, we choose (weekly) | OSM, we choose | OSM, we choose |
 | Account / key | none | none | **key + sign-up** (AD approval) | a server (AD approval) | a server (AD approval) | a server (AD approval) |
 | Cost | $0 | $0 | $0 free tier (quota) | ~€6–9/month VPS, or $25 Render Standard | same or less | same |
-| Limit | 1 req/s, "no heavy use" | same fair-use family | daily and per-minute quota (numbers: Muse to confirm in MU-03) | our CPU | our CPU | our CPU |
+| Limit | 1 req/s, "no heavy use" | same fair-use family | 2,000 directions/day, 40/min (Muse, MU-03) | our CPU | our CPU | our CPU |
 | Step-free walks | no | **yes**: `pedestrian` `type: wheelchair`, `step_penalty`, `elevator_penalty` | yes: `wheelchair` profile | **yes** | no (one profile per build; a second "no steps" build doubles memory) | yes, via a custom model (`highway=steps` → avoid) |
 | Matrix (many-to-many) | not allowed in practice | not allowed in practice | small, quota-counted | yes (`sources_to_targets`) | yes (`table`, very fast) | yes (matrix module is in the paid edition; open-source has none built in) |
 | Turn-by-turn + street names | yes | yes, plus OSRM-compatible output (`format=osrm`) | yes | yes, `format=osrm` keeps our parser | yes (same as today) | yes (own format) |
@@ -103,21 +103,32 @@ parser.
 
 Stages, each its own PR and each reversible:
 
-1. **Now, no money:** keep A. Optionally, step-free walks from B (FOSSGIS Valhalla) with
-   `type: wheelchair`, only if Muse confirms the terms. Same fallbacks and labels as today.
+1. **Now, no money:** keep A. B (FOSSGIS Valhalla) with `type: wheelchair` is for **limited
+   evaluation and failover only, not a production dependency**. Muse's terms check (MU-03, PR #9
+   review): fair use about 1 request/s, attribution, an `X-Client-Id` header, apps announced to
+   FOSSGIS, no high traffic, and commercial use only where routing isn't a substantial part of the
+   product. Routing *is* substantial here, so relying on B in production needs FOSSGIS's written OK
+   first. Same fallbacks and labels as today.
 2. **Measure (no money):** build a NYC-extract Valhalla in Docker on a workstation or a CI runner
    (commands below), record build time, disk, memory at rest and under load, and compare 30
-   golden walks against A. Muse owns the golden-walk accuracy check (MU-11).
+   golden walks against A. Muse owns the golden-walk accuracy check (MU-11). `type: wheelchair`
+   penalises steps but doesn't guarantee a step-free route (it depends on OSM tagging), so the
+   BUG-32 warning stays until the golden walks show it avoids every step.
 3. **Host (needs AD approval):** a small VPS or a Render private service, weekly rebuild from a
    fresh extract. `walking.py` gets a `WALK_ROUTER_URL` setting: self-hosted first, FOSSGIS OSRM
    as fallback, then the estimate. No visitor-facing change except routes that avoid stairs on
-   step-free trips and fewer estimates.
+   step-free trips and fewer estimates. The router must not be an open proxy: reachable only from
+   our server (private service or firewall), never from browsers. Deferred while spending stays at $0.
 4. **Use it in the planner:** replace straight-line × 1.25 with matrix walk times for the
    candidate stations (cached per station entrance). This changes trip ranking, so it ships
    behind a flag with before/after trip comparisons.
 
-If Aditya doesn't want to pay for a server, stage 1 still fixes BUG-32 (subject to terms), and the
-rest of the risk is written down rather than hidden.
+If Aditya doesn't want to pay for a server, the BUG-32 warning (merged in #10) stays, stage 2 can
+still be measured at no cost, and the rest of the risk is written down rather than hidden.
+
+**Privacy (Muse):** walk requests carry GPS-derived points (navigation reroutes start at the rider's
+position). Any new router, public or self-hosted, goes into the privacy inventory: what it receives,
+whether it logs, and for how long.
 
 ## How to measure (stage 2)
 
@@ -149,8 +160,7 @@ and whether the wheelchair route avoided every `highway=steps` way.
 
 - Memory, disk and build time for a NYC extract (all **estimates** above).
 - Route accuracy on NYC walks for any engine other than today's.
-- openrouteservice's current free-tier numbers (its restrictions page wasn't reachable here);
-  Muse to confirm under MU-03.
+- openrouteservice's free tier: now confirmed by Muse (2,000 directions/day, 40/min), not by this sandbox.
 - Load on today's router: there was no counter for walks served vs estimates. PR #11 (CL-04b) adds
   `walk_routed` / `walk_estimated` / `walk_busy` to `/ops/metrics/`; once deployed it gives the real
   fallback rate.
