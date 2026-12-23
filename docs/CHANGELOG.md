@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24).
+- Navigation's voice no longer talks over itself: the entrance side is said before the boarding announcement instead of being cut off, a turn interrupts anything less urgent, "rerouting" never cuts off a turn, the same sentence isn't said twice in a row, and speech recovers if the browser pauses or loses it. An entrance straight ahead is said properly in English (CL-23, BUG-52).
 - The bus schedule loads as the server starts, so the first trip after the site wakes up can use buses, and health says the schedule is ready (IN-17).
 - Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
@@ -44,6 +45,8 @@ deploys, move those lines under the deployed commit and date.
   112 stations) for the planner. No change riders can see yet.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- CX-09 — Push checks read up to 500 devices at a time.
+- CX-01 — Saved-line alerts now load route favorites once per group of users.
 - CI: a read-only "Production version check" after every push to `main` says whether production
   runs that commit, an older one (deploy pending) or one outside `main` (CL-01, PR #12).
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).

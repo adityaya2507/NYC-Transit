@@ -17,6 +17,7 @@ import {
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
+import { createVoice } from "./voice.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-nav";
@@ -69,6 +70,7 @@ export function startNavigation(opts) {
   let route = null; // current walking route
   let routeFor = -1;
   let stepsOpen = false; // "All steps" opened by the rider
+  let stopsOpen = false; // "All upcoming stops" opened by the rider
   let routeLayer = null;
   let fix = null; // {lat, lon, accuracy, heading, at}
   let lastFix = null;
@@ -77,13 +79,19 @@ export function startNavigation(opts) {
   let headingUp = false;
   let watchId = null;
   let wakeLock = null;
+  const voice = createVoice({
+    synth: window.speechSynthesis,
+    Utterance: window.SpeechSynthesisUtterance,
+    lang: () => VOICE_LANGS[getLang()] || "en-US",
+    muted,
+  });
   let departures = null;
   const alerted = new Set(); // one spoken alert per stage and kind (approaching, next stop, missed)
   const MISSED_AFTER_S = 180;
   function alertOnce(id, text) {
     if (alerted.has(id)) return;
     alerted.add(id);
-    say(text);
+    say(text, "urgent"); // approaching your stop, next stop, missed it: never behind a routine cue
     try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
   }
   let rerouting = false;
@@ -141,7 +149,7 @@ export function startNavigation(opts) {
   const muteBtn = control(muted() ? "volume-x" : "volume-2", t(muted() ? "nav.unmute" : "nav.mute"), () => {
     const now = !muted();
     try { localStorage.setItem(MUTE_KEY, now ? "1" : "0"); } catch (_) {}
-    if (now) window.speechSynthesis?.cancel();
+    if (now) voice.cancel();
     muteBtn.replaceChildren(icon(now ? "volume-x" : "volume-2"));
     muteBtn.setAttribute("aria-label", t(now ? "nav.unmute" : "nav.mute"));
     muteBtn.setAttribute("aria-pressed", String(now));
@@ -284,21 +292,16 @@ export function startNavigation(opts) {
   }
 
   // ---------- voice ----------
-  function say(text) {
-    if (muted() || !text || !("speechSynthesis" in window)) return;
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = VOICE_LANGS[getLang()] || "en-US";
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (_) { /* no voice on this browser */ }
+  // Cues wait their turn instead of cancelling each other (voice.js, CL-23).
+  function say(text, priority = "normal") {
+    voice.say(text, { priority });
   }
 
   // ---------- screen wake lock ----------
   async function keepAwake() {
     try { if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch (_) {}
   }
-  const onVisible = () => { if (document.visibilityState === "visible") keepAwake(); };
+  const onVisible = () => { if (document.visibilityState === "visible") { keepAwake(); voice.resume(); } };
   document.addEventListener("visibilitychange", onVisible);
 
   // ---------- stages ----------
@@ -488,7 +491,8 @@ export function startNavigation(opts) {
       const s = stage();
       const next = stages[index + 1];
       if (next?.kind === "board" && s.leg.entrance) {
-        say(t("nav.entranceSide", { side: t(`nav.side.${sideOf(heading ?? bearing(fix, end), fix, end)}`) }));
+        const side = sideOf(heading ?? bearing(fix, end), fix, end); // "ahead" gets its own sentence ("on your ahead")
+        say(side === "ahead" ? t("nav.entranceAhead") : t("nav.entranceSide", { side: t(`nav.side.${side}`) }));
       }
       go(index + 1, { speak: next?.kind !== "arrived" });
       return;
@@ -497,7 +501,7 @@ export function startNavigation(opts) {
     if (off.reroute && !rerouting && settings.reroute) {
       rerouting = true;
       track("nav_reroute"); // an attempt: sent when you leave the route, before the new walk is fetched (may fail or be offline)
-      say(t("nav.rerouting"));
+      say(t("nav.rerouting"), "info"); // never cuts off a turn
       render(g, true);
       const ends = walkEnds(stage().leg);
       const from = { lat: fix.lat, lon: fix.lon };
@@ -525,7 +529,7 @@ export function startNavigation(opts) {
     const cue = g.step ? announcement(spoken, g.next, g.toNext) : null;
     if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what: stepText(g.step, placeName(stage().leg.to)) }));
     if (cue === "now") {
-      say(stepText(g.step, placeName(stage().leg.to)));
+      say(stepText(g.step, placeName(stage().leg.to)), "urgent"); // the turn is here: interrupts anything less urgent
       try { navigator.vibrate?.(180); } catch (_) {} // a tap on the wrist/pocket at the turn (Android; iPhone browsers ignore it)
     }
     render(g, off.off);
@@ -630,9 +634,16 @@ export function startNavigation(opts) {
       const { next, left } = rideProgress(s.leg, Date.now() / 1000 - shift);
       head.append(el("p", "nav-dist", tn("journey.stopsLeft", Math.max(1, left))), el("p", "nav-text", t("journey.getOff", { place: s.leg.to?.name || "" })));
       if (next) sub.append(el("span", null, t("nav.nextStopEstimated", { place: next.name })));
-      // The next few stops with their times (schedule times moved by how late you boarded), and yours.
+      // Collapse upcoming stops to next + exit so the map stays visible, with an optional expand.
       const coming = upcomingStops(s.leg, Date.now() / 1000 - shift);
       if (coming.length > 1) {
+        const stopCount = coming.filter((r) => !r.gap).length;
+        const more = el("details", "nav-coming-more");
+        more.open = stopsOpen;
+        more.addEventListener("toggle", () => { stopsOpen = more.open; });
+        const yours = coming.find((r) => r.yours) || coming[coming.length - 1];
+        const etaExit = Number.isFinite(yours?.time) ? ` · ~${clockText(new Date((yours.time + shift) * 1000))}` : "";
+        const sum = el("summary", null, `${t("nav.showStops", { count: stopCount })} · ${t("nav.exitStop", { place: yours?.name || s.leg.to?.name || "" })}${etaExit}`);
         const list = el("ol", "nav-coming");
         list.setAttribute("aria-label", t("nav.comingStops"));
         coming.forEach((r) => {
@@ -641,7 +652,8 @@ export function startNavigation(opts) {
           li.append(el("span", null, r.name), el("span", "meta", Number.isFinite(r.time) ? `~${clockText(new Date((r.time + shift) * 1000))}` : ""));
           list.append(li);
         });
-        sub.append(list);
+        more.append(sum, list);
+        sub.append(more);
       }
       if (left <= 1) {
         sub.append(el("span", "nav-warn", t("alert.yourStopNext", { place: s.leg.to?.name || "" })));
@@ -668,21 +680,46 @@ export function startNavigation(opts) {
       if (state === "stale") sub.append(el("span", "nav-warn", t("nav.gpsStale")));
       else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
     }
+    const stageKey = s.kind === "board"
+      ? (s.leg?.mode === "bus" ? "bus" : s.leg?.mode === "ferry" ? "ferry" : "board")
+      : s.kind;
+    const pillText = off ? t(rerouting ? "nav.stage.rerouting" : "nav.stage.offRoute") : t(`nav.stage.${stageKey || "navigate"}`);
+    const stageEyebrow = el("div", "nav-stage-row");
+    stageEyebrow.append(
+      el("span", "nav-stage-pill", pillText),
+      el("span", "nav-stage-count", t("nav.stepCount", { n: index + 1, total: stages.length })),
+    );
+    banner.dataset.stage = s.kind;
     banner.classList.toggle("off-route", !!off);
-    banner.replaceChildren(head, sub);
+    banner.replaceChildren(stageEyebrow, head, sub);
 
-    // bottom sheet: time left, distance, arrival
+    // bottom sheet: progress bar, time left, distance, arrival
+    const progress = el("div", "nav-progress");
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", t("nav.progressLabel", { n: index + 1, total: stages.length }));
+    progress.setAttribute("aria-valuemin", "1");
+    progress.setAttribute("aria-valuemax", String(stages.length));
+    progress.setAttribute("aria-valuenow", String(index + 1));
+    stages.forEach((_, i) => {
+      const cls = i < index ? "done" : i === index ? "current" : "";
+      progress.append(el("span", `nav-progress-seg ${cls}`.trim()));
+    });
+
     const eta = etaSeconds(g);
     const minsLeft = Math.max(0, Math.round((eta - Date.now() / 1000) / 60));
     const summary = el("div", "nav-summary");
-    if (s.kind === "arrived") summary.append(el("strong", "nav-left", t("nav.arrived")));
+    const summaryTop = el("div", "nav-summary-top");
+    if (s.kind === "arrived") summaryTop.append(el("strong", "nav-left", t("nav.arrived")));
     else {
-      summary.append(el("strong", "nav-left", t("nav.minLeft", { min: minsLeft })));
+      summaryTop.append(el("strong", "nav-left", t("nav.minLeft", { min: minsLeft })));
       const facts = [];
       const walkLeft = remainingWalkM(g);
       if (walkLeft > 0) facts.push(t("nav.walkLeft", { dist: distanceText(walkLeft) }));
       facts.push(t("trip.eta", { time: clockText(new Date(eta * 1000)) }));
-      summary.append(el("span", "meta", facts.join(" · ")));
+      summaryTop.append(el("span", "meta", facts.join(" · ")));
+    }
+    summary.append(summaryTop);
+    if (s.kind !== "arrived") {
       // The next ride, so you know what you're walking to.
       const nextBoard = stages.slice(index).find((x) => x.kind === "board");
       if (nextBoard && s.kind !== "ride") {
@@ -699,12 +736,17 @@ export function startNavigation(opts) {
     steps.addEventListener("toggle", () => { stepsOpen = steps.open; });
     const summaryLine = el("summary", null, t("nav.allSteps"));
     steps.append(summaryLine, stepsList(g));
-    sheet.replaceChildren(summary, actions, steps, end);
+    sheet.dataset.stage = s.kind;
+    sheet.replaceChildren(progress, summary, actions, steps, end);
     if (option.walk_only || stages.some((x) => x.kind === "walk")) {
       const credit = el("p", "meta nav-credit");
       credit.textContent = route?.attribution || "© OpenStreetMap contributors";
       sheet.append(credit);
     }
+    requestAnimationFrame(() => {
+      document.body.style.setProperty("--nav-sheet-h", `${Math.ceil(sheet.offsetHeight || 0)}px`);
+      document.body.style.setProperty("--nav-banner-h", `${Math.ceil(banner.offsetHeight || 0)}px`);
+    });
   }
 
   function manualAlong() {
@@ -765,7 +807,7 @@ export function startNavigation(opts) {
   function stop() {
     stopWatching();
     timers.forEach(clearInterval);
-    window.speechSynthesis?.cancel();
+    voice.cancel();
     try { wakeLock?.release(); } catch (_) {}
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("nyc:nav-settings", onSettings);
