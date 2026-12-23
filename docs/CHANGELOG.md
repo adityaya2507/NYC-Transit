@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
 - Step-free trips know the street elevator at 55 more stations (Union Sq, Grand Central, Fulton St, Jay St...) and say which corner it's on, instead of "not verified" (BUG-19, CL-16).
 

@@ -104,3 +104,13 @@ class UpdateKindsTests(SimpleTestCase):
         flow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "exits-data.yml").read_text()
         self.assertIn("--kinds-only", flow)
         self.assertEqual(flow.count("python manage.py build_exits --entrances /tmp/entrances.json\n"), 0)
+
+
+class ShippedExitsTests(SimpleTestCase):
+    def test_great_kills_and_arthur_kill_have_their_ramp_entrances(self):
+        # Both are listed by the MTA as "Stair/Ramp" (exits-out-3, 23 Dec 2026); Great Kills was in BUG-19.
+        from myapp import accessibility, transit
+
+        for sid in ("513", "523"):
+            self.assertTrue(transit.exits_for(sid, step_free=True), sid)
+            self.assertTrue(accessibility.entrance_known(sid), sid)
