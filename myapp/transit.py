@@ -441,15 +441,24 @@ def strip_map(route):
 
 
 @lru_cache(maxsize=1)
-def lirr_with_transfers():
-    """LIRR stations, each with the subway lines you can change to nearby (for the map and search)."""
+def _rail_with_transfers(rail, kind, label):
     subway = [s for s in catalog()["stations"] if "lat" in s]
     found = []
-    for st in lirr_stations().values():
+    for st in rail.values():
         near = sorted({r for s in subway if distance_km((st["lat"], st["lon"]), (s["lat"], s["lon"])) <= LIRR_LINK_KM for r in s["lines"]})
-        found.append({**st, "borough": "LIRR", "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
-                      "subway": near, "kind": "lirr"})
+        found.append({**st, "borough": label, "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
+                      "subway": near, "kind": kind})
     return found
+
+
+def lirr_with_transfers():
+    """LIRR stations, each with the subway lines you can change to nearby (for the map and search)."""
+    return _rail_with_transfers(lirr_stations(), "lirr", "LIRR")
+
+
+def mnr_with_transfers():
+    """Metro-North stations, each with the subway lines you can change to nearby (empty until the data is built)."""
+    return _rail_with_transfers(mnr_stations(), "mnr", "Metro-North")
 
 
 # ---------- trip planner ----------

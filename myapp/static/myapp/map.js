@@ -6,7 +6,7 @@
 //   /api/line/<r>/   every stop on a line, in order (when you tap a line)
 //   /api/trip/       directions between two stations (trip.js)
 
-import { BUS_COLOR, iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, accessibilityText, bullet, el, icon, isLirr, longName, routeText, statusWord } from "./components.js";
+import { BUS_COLOR, iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, MNR_LINES, accessibilityText, bullet, el, icon, isLirr, isMnr, isRail, longName, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
@@ -127,11 +127,17 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 // ---------- drawing ----------
 
 const LIRR_ORDER = Object.keys(LIRR_LINES);
+const MNR_ORDER = Object.keys(MNR_LINES);
 const showLirr = () => $("show-lirr").checked;
-const lineLabel = (route) => (isLirr(route) ? longName(route) : `${longName(route)}: ${statusWord(statuses[route]?.status)}`);
+const showMnr = () => $("show-mnr")?.checked;
+const RAIL_KINDS = new Set(["lirr", "mnr"]);
+const isRailStation = (station) => RAIL_KINDS.has(station?.kind);
+const railShown = (kind) => (kind === "mnr" ? showMnr() : showLirr());
+const lineLabel = (route) => (isRail(route) ? longName(route) : `${longName(route)}: ${statusWord(statuses[route]?.status)}`);
 
 function lineVisible(route) {
   if (isLirr(route) && !showLirr() && focusLine !== route) return false;
+  if (isMnr(route) && !showMnr() && focusLine !== route) return false;
   if (focusLine) return route === focusLine;
   if ($("only-problems").checked) return lineSeverity(route) !== "good";
   return true;
@@ -201,9 +207,9 @@ function drawLines() {
 function drawLineLabels(drawn) {
   const placed = [];
   for (const { route, points, main } of drawn) {
-    if (isLirr(route) && !main) continue; // short trips (Great Neck, say) don't get their own bullet
-    // LIRR branches all start in the city, so only their far (Long Island) end gets a bullet.
-    for (const end of isLirr(route) ? [points[points.length - 1]] : [points[0], points[points.length - 1]]) {
+    if (isRail(route) && !main) continue; // short trips (Great Neck, say) don't get their own bullet
+    // Railroad lines all start in the city (Penn, Grand Central), so only their far end gets a bullet.
+    for (const end of isRail(route) ? [points[points.length - 1]] : [points[0], points[points.length - 1]]) {
       const at = L.latLng(end);
       const spot = map.latLngToLayerPoint(at);
       // Don't stack bullets on top of each other where several lines end together.
@@ -246,7 +252,7 @@ function stationStyle(station) {
   const onFocus = shownTrip() ? tripStations().has(station.id) : !focusLine || station.lines.includes(focusLine);
   const onVisible = station.lines.some(lineVisible);
   const shown = onFocus && onVisible;
-  if (station.kind === "lirr" && !showLirr() && !shown) return { radius: 0, opacity: 0, fillOpacity: 0 };
+  if (isRailStation(station) && !railShown(station.kind) && !shown) return { radius: 0, opacity: 0, fillOpacity: 0 };
   // A problem shows on the line's own outline (red/amber), so it doesn't pin every station on that line.
   const pinned = (shownTrip() && tripStations().has(station.id)) || (focusLine && station.lines.includes(focusLine));
   // Route preview: only the journey's own stations, unless the rider asked for the rest.
@@ -268,7 +274,7 @@ function drawStations() {
     for (const station of stations) {
       const marker = L.circleMarker([station.lat, station.lon], { ...stationStyle(station), bubblingMouseEvents: false });
       marker.bindTooltip(station.name, { direction: "top", offset: [0, -6] });
-      if (station.kind === "lirr") {
+      if (isRailStation(station)) {
         marker.bindPopup(() => popupFor(station), { maxWidth: 300 });
         marker.on("popupopen", () => { openStationId = station.id; });
         marker.on("popupclose", () => { if (openStationId === station.id) openStationId = null; });
@@ -311,7 +317,7 @@ function redraw() {
   trainLayer?.refresh();
   drawLines();
   drawStations();
-  if (openStationId && byId.get(openStationId)?.kind !== "lirr") markers.get(openStationId)?.setPopupContent(popupFor(byId.get(openStationId)));
+  if (openStationId && !isRailStation(byId.get(openStationId))) markers.get(openStationId)?.setPopupContent(popupFor(byId.get(openStationId)));
   drawTrip();
 }
 
@@ -330,11 +336,11 @@ function directionButtons(station) {
 
 function lirrPopup(station) {
   const box = el("div", "popup");
-  box.append(el("h3", null, station.name), el("p", "meta", t("lirr.station")));
+  box.append(el("h3", null, station.name), el("p", "meta", t(station.kind === "mnr" ? "mnr.station" : "lirr.station")));
   const lines = el("div", "popup-lines");
   station.lines.forEach((route) => {
     const row = el("div", "popup-line");
-    row.append(bullet(route), el("span", "good", LIRR_LINES[route]?.[0] || route));
+    row.append(bullet(route), el("span", "good", (LIRR_LINES[route] || MNR_LINES[route])?.[0] || route));
     lines.append(row);
   });
   box.append(lines);
@@ -355,7 +361,7 @@ function lirrPopup(station) {
 }
 
 function popupFor(station) {
-  if (station.kind === "lirr") return lirrPopup(station);
+  if (isRailStation(station)) return lirrPopup(station);
   const box = el("div", "popup");
   box.append(el("h3", null, station.name), el("p", "meta", station.borough));
   const lines = el("div", "popup-lines");
@@ -377,7 +383,7 @@ function popupFor(station) {
 function openStation(station) {
   const marker = markers.get(station.id);
   map.flyTo([station.lat, station.lon], Math.max(map.getZoom(), FOCUS_ZOOM), { duration: reducedMotion() ? 0 : 0.8 });
-  if (station.kind === "lirr") {
+  if (isRailStation(station)) {
     map.once("moveend", () => marker.openPopup());
     if (window.matchMedia(MOBILE).matches) setPanel(false);
     return;
@@ -558,7 +564,7 @@ function renderResults() {
 }
 
 function renderChips() {
-  const routes = [...LINE_ORDER.filter((r) => paths[r] || shapes[r]), ...LIRR_ORDER.filter((r) => shapes[r])];
+  const routes = [...LINE_ORDER.filter((r) => paths[r] || shapes[r]), ...LIRR_ORDER.filter((r) => shapes[r]), ...MNR_ORDER.filter((r) => shapes[r])];
   $("line-chips").replaceChildren(...routes.map((route) => {
     const chip = el("button", `line-chip ${lineSeverity(route)}`);
     chip.type = "button";
@@ -1109,8 +1115,8 @@ async function maybePlan() {
   $("trip-results").replaceChildren(finding, ...skeletons);
   const prefer = $("trip-prefer").value;
   const stepFree = $("trip-step-free").checked;
-  // Going to or from an LIRR station means riding the LIRR.
-  if ([tripFrom, tripTo].some((p) => p?.id && byId.get(p.id)?.kind === "lirr")) setMode("lirr", true, false);
+  // Going to or from a railroad station means riding the railroad ("lirr" mode covers LIRR and Metro-North).
+  if ([tripFrom, tripTo].some((p) => p?.id && isRailStation(byId.get(p.id)))) setMode("lirr", true, false);
   const modes = [...tripModes];
   const asked = { from: tripFrom, to: tripTo };
   const prefs = routingPrefs(navSettings());
@@ -1537,7 +1543,8 @@ function lineOptionGroups() {
   return [
     group(t("lirr.subwayGroup"), LINE_ORDER.filter((r) => shapes[r] || paths[r])),
     group("LIRR", LIRR_ORDER.filter((r) => shapes[r])),
-  ];
+    group("Metro-North", MNR_ORDER.filter((r) => shapes[r])),
+  ].filter((g) => g.children.length);
 }
 
 /** Walking only, or subway + walking. */
@@ -1575,7 +1582,7 @@ function panelPadding() {
 
 function fitAll() {
   // The city's subway, not all of Long Island.
-  map.fitBounds(stations.filter((s) => s.kind !== "lirr").map((s) => [s.lat, s.lon]), { ...panelPadding(), animate: false });
+  map.fitBounds(stations.filter((s) => !isRailStation(s)).map((s) => [s.lat, s.lon]), { ...panelPadding(), animate: false });
 }
 
 // ---------- bottom sheet (phones) ----------
@@ -1877,6 +1884,7 @@ async function start() {
   const params = new URLSearchParams(window.location.search);
   if (paths[params.get("line")] || shapes[params.get("line")]) focusLine = params.get("line");
   if (focusLine && isLirr(focusLine)) $("show-lirr").checked = true;
+  if (focusLine && isMnr(focusLine) && $("show-mnr")) $("show-mnr").checked = true;
   renderPreferOptions();
   renderLinePicker();
   await loadStatus();
@@ -1925,6 +1933,7 @@ $("map-query").addEventListener("input", renderResults);
 $("only-problems").addEventListener("change", () => { if (focusLine) setFocus(null); else redraw(); });
 $("step-free").addEventListener("change", drawStations);
 $("show-lirr").addEventListener("change", () => { if (focusLine && isLirr(focusLine)) setFocus(null); else redraw(); });
+$("show-mnr")?.addEventListener("change", () => { if (focusLine && isMnr(focusLine)) setFocus(null); else redraw(); });
 $("near-me").addEventListener("click", nearMe);
 $("panel-toggle").addEventListener("click", () => setPanel($("map-panel").classList.contains("collapsed")));
 initSheet();

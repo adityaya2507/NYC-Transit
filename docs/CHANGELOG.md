@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Metro-North on the map: the Hudson, Harlem and New Haven lines and branches with their stations, behind a
+  "Show Metro-North" switch. Tap a station for its lines, nearby subway, step-free status and the next trains (live).
 - Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
