@@ -1,4 +1,4 @@
-"""CL-17: a sample of the 560-journey check, and the planner bugs it found (BUG-41 to BUG-44)."""
+"""CL-17: a sample of the 560-journey check, and the planner bugs it found (BUG-42 to BUG-44 and BUG-47)."""
 from datetime import datetime
 from unittest.mock import patch
 
@@ -56,7 +56,7 @@ class PlanTests(SimpleTestCase):
 
 
 class ComplexTests(SimpleTestCase):
-    """BUG-41: which stations are joined inside the gates comes from the MTA's own list."""
+    """BUG-47: which stations are joined inside the gates comes from the MTA's own list."""
 
     def test_joined_and_separate_stations(self):
         self.assertTrue(tr.same_complex(HERALD_NQRW, HERALD_BDFM))

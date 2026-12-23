@@ -23,6 +23,7 @@ TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
 COMPLEXES_PATH = Path(__file__).with_name("data") / "complexes.json"  # the MTA's own list of joined stations
 TRANSFERS_PATH = Path(__file__).with_name("data") / "transfers.json"  # built by build_transfers
+ELEVATORS_PATH = Path(__file__).with_name("data") / "elevators.json"  # built by build_elevators
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
@@ -108,10 +109,30 @@ def load_exits():
         return {"exits": {}, "complexes": {}}
     data = json.loads(EXITS_PATH.read_text())
     # The complex ids in the entrance data have mistakes (it put Herald Sq in Union Sq's complex) and gaps,
-    # so use the MTA's station list: a station it doesn't join to another is a complex of its own (BUG-41).
+    # so use the MTA's station list: a station it doesn't join to another is a complex of its own (BUG-47).
     joined = json.loads(COMPLEXES_PATH.read_text())["complexes"]
     data["complexes"] = {s["id"]: joined.get(s["id"], s["id"]) for s in catalog()["stations"]}
     return data
+
+
+@lru_cache(maxsize=1)
+def load_elevators():
+    """{equipment number: {"stations", "lines", "street" (only if it starts at the street)}}."""
+    if not ELEVATORS_PATH.exists():
+        return {}
+    return json.loads(ELEVATORS_PATH.read_text())["elevators"]
+
+
+def street_elevators(station_id):
+    """Where the accessible elevators from the street to this station's own lines are, in the MTA's words:
+    ["14 St and 4th Av (NE corner)"]. "" means there is one but the MTA doesn't say where. Elevators of
+    another station in the complex count only if the MTA says they serve these lines too."""
+    lines = set(_stations().get(station_id, {}).get("lines", []))
+    found = []
+    for e in load_elevators().values():
+        if "street" in e and station_id in e["stations"] and (not e["lines"] or lines & set(e["lines"])) and e["street"] not in found:
+            found.append(e["street"])
+    return found
 
 
 def _all_exits(station_id):
@@ -485,16 +506,26 @@ def strip_map(route):
     return _strip_map(route, table.built if table is not None else None)
 
 
+def _rail_with_transfers(rail, kind, label):
+    subway = [s for s in catalog()["stations"] if "lat" in s]
+    found = []
+    for st in rail.values():
+        near = sorted({r for s in subway if distance_km((st["lat"], st["lon"]), (s["lat"], s["lon"])) <= LIRR_LINK_KM for r in s["lines"]})
+        found.append({**st, "borough": label, "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
+                      "subway": near, "kind": kind})
+    return found
+
+
 @lru_cache(maxsize=1)
 def lirr_with_transfers():
     """LIRR stations, each with the subway lines you can change to nearby (for the map and search)."""
-    subway = [s for s in catalog()["stations"] if "lat" in s]
-    found = []
-    for st in lirr_stations().values():
-        near = sorted({r for s in subway if distance_km((st["lat"], st["lon"]), (s["lat"], s["lon"])) <= LIRR_LINK_KM for r in s["lines"]})
-        found.append({**st, "borough": "LIRR", "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
-                      "subway": near, "kind": "lirr"})
-    return found
+    return _rail_with_transfers(lirr_stations(), "lirr", "LIRR")
+
+
+@lru_cache(maxsize=1)
+def mnr_with_transfers():
+    """Metro-North stations, each with the subway lines you can change to nearby (empty until the data is built)."""
+    return _rail_with_transfers(mnr_stations(), "mnr", "Metro-North")
 
 
 # ---------- trip planner ----------

@@ -123,7 +123,7 @@ class JourneyTests(SimpleTestCase):
         fastest = result["options"][0]
         self.assertIn("fastest", fastest["labels"])
         self.assertEqual(fastest["arrive_at"], min(o["arrive_at"] for o in result["options"]))
-        # The A to 42 St-Port Authority and the passage inside the station beats changing trains (BUG-41)...
+        # The A to 42 St-Port Authority and the passage inside the station beats changing trains (BUG-47)...
         self.assertEqual((routes(fastest), fastest["legs"][-1]["how"]), (["A"], tr.WALK_INSIDE))
         direct_r = [o for o in result["options"] if routes(o) == ["R"]]  # ...and the R needs no walk at all
         self.assertTrue(direct_r and "least_walking" in direct_r[0]["labels"])

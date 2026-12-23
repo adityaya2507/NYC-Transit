@@ -283,7 +283,7 @@ levels under one station id, so they use the longer time even where the real cha
 
 **Did:** `python manage.py check_journeys` plans 560 repeatable journeys (five boroughs, overnight, arrive-by, step-free with
 elevators out, suspensions, weekend, addresses with buses, LIRR) and checks rules in `journey_checks.problems_with`. New
-"Journeys" CI job runs all of them when routing code or data changes; the normal suite runs about 50. It found BUG-41 to BUG-44,
+"Journeys" CI job runs all of them when routing code or data changes; the normal suite runs about 50. It found BUG-42 to BUG-44 and BUG-47,
 fixed in the same PR. `NEXT_DAY_SECONDS` (CL-15) is now 6 h, so an arrive-by early in the morning sees all its trains.
 **Station complexes** now come from `data/complexes.json` (the MTA's station list, data.ny.gov 39hk-dx4f, the same open-data
 portal as the entrances), not from the entrance rows. **Muse:** please add it to `docs/licensing.md`.
