@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,
+  so trips use real times straight away instead of typical times for 1–2 minutes after every wake.
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
 - Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
 - After the bus schedule runs out, estimated bus times come from an ordinary week, not from Christmas or New Year's Day (BUG-34, PR #4).

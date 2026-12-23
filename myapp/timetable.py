@@ -185,6 +185,13 @@ def _install(table):
     _state["loaded_at"] = time.time()
 
 
+def _recent(path):
+    """Built less than MAX_AGE_SECONDS ago. The bundled file counts too: since D-009 it's compiled during
+    each deploy (manage.py build_timetable), so after a wake it's as good as a fresh download."""
+    path = Path(path)
+    return path.exists() and time.time() - path.stat().st_mtime < MAX_AGE_SECONDS
+
+
 def ensure_loaded(background=True):
     """Load the timetable from disk if there is one; fetch a fresh one in the background if it's old or missing."""
     with _lock:
@@ -196,7 +203,7 @@ def ensure_loaded(background=True):
                         break
                     except Exception as error:  # a half-written file: ignore it
                         log.warning("timetable: could not read %s: %s", path, error)
-        fresh = RUNTIME_PATH.exists() and time.time() - RUNTIME_PATH.stat().st_mtime < MAX_AGE_SECONDS
+        fresh = any(_recent(path) for path in (RUNTIME_PATH, BUNDLED_PATH))
         if fresh or _state["loading"] or not downloads_allowed():
             return _state["table"]
         _state["loading"] = True
