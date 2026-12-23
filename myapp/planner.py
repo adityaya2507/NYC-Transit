@@ -17,6 +17,7 @@ from . import lirr as lirr_timetable
 from . import ferry
 from . import router, timetable
 from . import transit as tr
+from .schedule import _day as service_date
 
 LIVE_WINDOW_SECONDS = 90 * 60  # live trains matter for trips starting within this
 LIVE_MAX_AGE_SECONDS = 5 * 60  # older feeds are ignored (and the trip says "scheduled")
@@ -48,7 +49,13 @@ def _live_trips(day, now):
     by_gtfs = {g: s["id"] for s in tr.catalog()["stations"] for g in s["gtfs_stop_ids"]}
     midnight = timetable.midnight_epoch(day)
     trips, cutoff, cancelled, used, missing = [], {}, {}, [], []
-    today = day.strftime("%Y%m%d")
+
+    def day_offset(stamp):
+        """Seconds from `day`'s clock to that of the trip's own service day ("20261223"): last night's
+        trains count from a day earlier, those after midnight tonight from a day later."""
+        own = service_date(stamp)
+        return timetable.midnight_epoch(own) - midnight if own else 0
+
 
     def get(feed):
         try:
@@ -81,15 +88,13 @@ def _live_trips(day, now):
                               "headsign": tr.station_name(by_gtfs.get(trip["last"], trip["last"]))})
             origin = trip.get("origin")
             if origin is not None:
-                if trip.get("date") and trip["date"] != day.strftime("%Y%m%d"):
-                    origin -= timetable.DAY_SECONDS  # started yesterday (after midnight trips)
+                origin += day_offset(trip.get("date"))
                 key = (route, trip["dir"])
                 cutoff[key] = max(cutoff.get(key, -timetable.DAY_SECONDS), origin + 1)
         for trip in data.get("cancelled", ()):  # their timetable copy must not be offered either (BUG-38)
             if trip["origin"] is not None and trip["dir"]:
                 route = timetable.ROUTE_NAMES.get(trip["route"], trip["route"])
-                late = trip["date"] and trip["date"] != today
-                cancelled.setdefault((route, trip["dir"]), set()).add(trip["origin"] - (timetable.DAY_SECONDS if late else 0))
+                cancelled.setdefault((route, trip["dir"]), set()).add(trip["origin"] + day_offset(trip["date"]))
     return trips, cutoff, cancelled, used, missing
 
 
