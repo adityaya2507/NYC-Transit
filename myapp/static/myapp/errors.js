@@ -34,7 +34,7 @@ export function friendlyError(err, options = {}) {
     return {
       kind: "offline",
       message: "You're offline right now.",
-      hint: "Saved map data and recent lines still work. Reconnect for live arrivals and routing.",
+      hint: "Saved transit information remains available. Reconnect for live arrivals and routing.",
       retryable: true,
     };
   }
@@ -67,8 +67,8 @@ export function friendlyError(err, options = {}) {
   if (status === 502 || status === 503 || status === 504 || lower.includes("bad gateway") || lower.includes("service unavailable")) {
     return {
       kind: "waking",
-      message: "The service is waking up or briefly busy.",
-      hint: "This usually clears within 20–30 seconds. Try again shortly.",
+      message: "The service is waking up or temporarily unavailable.",
+      hint: "Please try again shortly.",
       retryable: true,
     };
   }
@@ -115,6 +115,20 @@ export function friendlyError(err, options = {}) {
     hint: "Try again in a moment.",
     retryable: true,
   };
+}
+
+/**
+ * Pure guard for PWA install prompt suppression rules.
+ * @param {{ hasPrompt?: boolean, standalone?: boolean, dismissed?: boolean, updateVisible?: boolean, installVisible?: boolean, navigating?: boolean }} state
+ * @returns {boolean}
+ */
+export function canShowInstallBanner(state = {}) {
+  return Boolean(state.hasPrompt)
+    && !state.standalone
+    && !state.dismissed
+    && !state.updateVisible
+    && !state.installVisible
+    && !state.navigating;
 }
 
 /**

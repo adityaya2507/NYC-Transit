@@ -3,6 +3,7 @@
 // and offer a tasteful dismissible Add to Home Screen prompt when supported.
 
 import { el, icon } from "./components.js";
+import { canShowInstallBanner } from "./errors.js";
 import { t } from "./i18n.js";
 
 const WORKER_URL = "/sw.js";
@@ -48,7 +49,7 @@ export function showUpdate() {
   const copy = el("div", "pwa-copy");
   copy.append(
     el("strong", null, t("net.updated")),
-    el("span", null, "Reload when you're ready for the latest improvements."),
+    el("span", null, t("net.updatedHint")),
   );
 
   const reload = el("button", "btn small primary", t("net.reload"));
@@ -67,21 +68,28 @@ export function showUpdate() {
 
 /** Dismissible Add-to-Home-Screen banner triggered only when browser allows install. */
 function showInstallBanner() {
-  if (!deferredInstallPrompt || isStandalone() || installDismissed()) return;
-  if (document.getElementById("install-banner") || document.getElementById("update-banner")) return;
+  const allowed = canShowInstallBanner({
+    hasPrompt: Boolean(deferredInstallPrompt),
+    standalone: isStandalone(),
+    dismissed: installDismissed(),
+    updateVisible: Boolean(document.getElementById("update-banner")),
+    installVisible: Boolean(document.getElementById("install-banner")),
+    navigating: document.body.classList.contains("navigating"),
+  });
+  if (!allowed) return;
 
   const banner = el("div", "install-banner");
   banner.id = "install-banner";
   banner.setAttribute("role", "region");
-  banner.setAttribute("aria-label", "Install NYC Transit Hub");
+  banner.setAttribute("aria-label", t("net.installTitle"));
 
   const copy = el("div", "pwa-copy");
   copy.append(
-    el("strong", null, "Install NYC Transit Hub"),
-    el("span", null, "Quick access from your home screen with offline maps."),
+    el("strong", null, t("net.installTitle")),
+    el("span", null, t("net.installHint")),
   );
 
-  const installBtn = el("button", "btn small primary", "Install");
+  const installBtn = el("button", "btn small primary", t("net.installAction"));
   installBtn.type = "button";
   installBtn.addEventListener("click", async () => {
     const prompt = deferredInstallPrompt;
@@ -96,7 +104,7 @@ function showInstallBanner() {
 
   const closeBtn = el("button", "pwa-dismiss");
   closeBtn.type = "button";
-  closeBtn.setAttribute("aria-label", "Dismiss install prompt");
+  closeBtn.setAttribute("aria-label", t("net.installDismiss"));
   closeBtn.append(icon("x"));
   closeBtn.addEventListener("click", dismissInstall);
 
