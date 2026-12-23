@@ -167,7 +167,7 @@ export function stepFreeNotes(result, option) {
   if (result.step_free_status !== STEP_FREE_VERIFIED) notes.push({ key: "a11y.noVerified", text: t("a11y.noVerified") });
   if (names(STATION_NOT_STEP_FREE)) notes.push({ key: "a11y.stationNotStepFree", text: t("a11y.stationNotStepFree", { stations: names(STATION_NOT_STEP_FREE) }) });
   if (names(ENTRANCE_UNVERIFIED)) notes.push({ key: "a11y.entranceUnverified", text: t("a11y.entranceUnverified", { stations: names(ENTRANCE_UNVERIFIED) }) });
-  if ((option.legs || []).some(isStreetWalk)) notes.push(streetSteps);
+  if ((option.legs || []).some((leg) => isStreetWalk(leg) || (leg?.kind === "walk" && leg.how === "outside"))) notes.push(streetSteps);
   return notes;
 }
 

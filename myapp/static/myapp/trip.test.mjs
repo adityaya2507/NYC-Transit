@@ -123,5 +123,7 @@ test('step-free notes: a street walk to or from a station is flagged, because it
   assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, withWalk).map((n) => n.key), ['a11y.streetWalkSteps']);
   assert.match(stepFreeNotes({ step_free_status: 'verified' }, withWalk)[0].text, /can't avoid steps/);
   assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { ...verified, legs: [inside, ride] }), []);
+  const outside = { kind: 'walk', transfer: true, how: 'outside', from: station, to: { ...station, id: 'R29' }, minutes: 3 };
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { ...verified, legs: [ride, outside, ride] }).map((n) => n.key), ['a11y.streetWalkSteps']);
   assert.deepEqual(stepFreeNotes({ options: [] }, withWalk), []); // not a step-free plan: nothing
 });
