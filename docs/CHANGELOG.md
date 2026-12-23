@@ -49,6 +49,9 @@ deploys, move those lines under the deployed commit and date.
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
 - Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
+- "Arrive by" trips always get there on time, suggest the latest departure, never tell you to leave in the past, and say so when it's too late (BUG-43, CL-17).
+- Trips start and end at the station you picked, not a same-named one a few blocks away, and show the walk when they use one (BUG-42).
+- Free passages inside a station (Port Authority - Times Sq, 51 St - Lexington Av/53 St) are used as free changes; Herald Sq no longer lists Union Sq's exits (BUG-47).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
