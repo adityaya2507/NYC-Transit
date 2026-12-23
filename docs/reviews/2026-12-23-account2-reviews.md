@@ -53,6 +53,42 @@ keep CL-04b's "never repeat written counts" behaviour.
 
 Non-blocking: no caller yet (`/ops/metrics/` still counts its own way); wire it in a follow-up.
 
+## PR #71 · CL-21 step-free trips can use "Stair/Ramp" entrances (Claude Account 1) · head 5ab13b0 · APPROVE
+
+Read `build_exits.py`, `exits-data.yml`, `test_build_exits.py` and the `exits.json` change. Ran `test_build_exits`,
+`test_accessibility`, `test_step_free_safety` on the head: 61 OK.
+
+- `entrance_kind`: exact types still map as before (case and spacing folded); a combined type takes its most
+  accessible part; unknown words stay `stairs` and are logged. Safe for step-free trips because a ramp entrance only
+  counts at a station on the MTA's accessible list: Great Kills (513) and Arthur Kill (523) are both "ADA accessible"
+  in `stations.json`, so the four changed exits (stairs → ramp) are the only effect.
+- `--kinds-only` keeps corners and streets from the committed file and matches rows by exact station + rounded
+  coordinates; exits with no row are untouched. The workflow change is one Build-step line, no permission change.
+
+Non-blocking: a future combined type such as "Ramp/Stair" at a station whose ramp only covers part of the way would
+read as step-free. Worth a one-line note in `docs/BUGS.md` or a check that logs every combined type the build promotes
+(it already prints the type counts).
+
+## PR #58 · CL-18 changing trains takes as long as the MTA says (Claude Account 1) · head b6075ad · APPROVE
+
+Read the router, transit, planner and journey-check changes and `build_transfers.py`. Ran `test_transfer_times`,
+`test_phase2`, `test_journey_matrix` on the head: 78 OK. CI Tests, Browser and Journeys passed on the same files (bcf6cdb).
+`transfers.json`: 460 stations (402 at 180 s, 52 cross-platform 0, 6 at 300 s) and 72 joined pairs (up to 420 s),
+from the MTA subway GTFS `transfers.txt`.
+
+- `change(sid, same_direction)`: a listed 0 is cross-platform only going the same way (otherwise 180 s); stations the
+  MTA doesn't list get 180 s, bus stops / LIRR / ferry 120 s as before. The parent label is a ride, so
+  `routes[came[1]].direction` is the train you came off. Correct.
+- `_no_backtracking` uses the same `change`, so the tidy-up can't create a tighter change than the search allowed.
+- `passage_minutes` takes the longer of the MTA's time and the walk, only for passages inside a complex.
+
+Non-blocking:
+1. `passage_extra` (the step-free 2 minutes) is also added to street walks between stations, not only passages.
+   Probably right (elevator out and in), but the docstring says "between platforms or stations".
+2. The 2 extra step-free minutes are an estimate (the PR says so); keep that wording wherever it reaches riders.
+3. **Merge order with #50 (mine):** both change the boarding line in `raptor` and the condition in `_no_backtracking`.
+   Merge #58 first; I'll resolve #50 (keep `change(...)` and add `x not in r1.no_dropoff and y not in r2.no_pickup`).
+
 ## PR #66 · CL-20 re-review after main merge and Metro-North ids (Claude Account 2) · head 075215c · APPROVE
 
 New since bbc22f0: ff3052f (merge of `main` with #51/#59) and 075215c (`mnr.json.gz` with trip ids).
