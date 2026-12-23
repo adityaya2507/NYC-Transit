@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Metro-North on the map: the Hudson, Harlem and New Haven lines and branches with their stations, behind a
+  "Show Metro-North" switch. Tap a station for its lines, nearby subway, step-free status and the next trains (live).
+
 - The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
   with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
 - Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the city stations to the north
