@@ -104,6 +104,48 @@ def _live_trips(day, now):
     return trips, cutoff, cancelled, used, missing
 
 
+def _rail_cancellations(now):
+    """({railroad feed: [{"id", "route", "date"}] cancelled trains}, feeds that couldn't be read fresh), for
+    the railroads whose timetable is loaded (BUG-41). Fetched apart from the subway feeds: a railroad feed
+    being down must never count as missing live subway data."""
+    from .arrivals import LIRR_FEED, MNR_FEED, feed_age, feed_data
+
+    feeds = [feed for feed, source in ((LIRR_FEED, lirr_timetable), (MNR_FEED, mnr_timetable)) if source.current() is not None]
+    found, missing = {}, []
+    for feed in feeds:
+        try:
+            data = feed_data(feed)
+        except Exception:  # noqa: BLE001 (an unreadable feed only means no cancellations are known)
+            data = None
+        age = None if data is None else (now - data["timestamp"] if data.get("timestamp") else feed_age(feed, now))
+        if data is None or age is None or age > LIVE_MAX_AGE_SECONDS:
+            missing.append(feed)
+            continue
+        found[feed] = data.get("rail_cancelled", [])
+    return found, missing
+
+
+def _cancelled_starts(table, day, cancelled):
+    """{pattern index: [start seconds on `day`'s clock]} of the railroad trains in `cancelled` (live
+    feed entries, matched by GTFS trip id). Nothing when the timetable is standing in for a day it doesn't
+    cover: its trains are then another day's, and their ids aren't the ones running."""
+    drop = {}
+    if not cancelled or lirr_timetable.reference_day(table, day) != day:
+        return drop
+    by_id = table.trip_starts()
+    midnight = timetable.midnight_epoch(day)
+    for trip in cancelled:
+        hit = by_id.get(trip.get("id"))
+        if hit is None:
+            continue
+        index, start, service = hit
+        own = service_date(trip.get("date")) or day
+        if not table.runs(service, own):
+            continue
+        drop.setdefault(index, []).append(start + timetable.midnight_epoch(own) - midnight)
+    return drop
+
+
 def _blocked_stations(depart=None):
     """(stations whose accessible elevator is out for a trip leaving at `depart`, whether the
     outage list was fresh and complete). See accessibility.status."""
@@ -119,12 +161,20 @@ class Context:
         self.midnight = timetable.midnight_epoch(self.day)
         now = time.time()
         self.live_used, self.live_missing = [], []
-        trips, cutoff, cancelled = [], {}, {}
+        trips, cutoff, cancelled, rail_cancelled = [], {}, {}, {}
+        self.rail_live_missing = []
         if live and abs((live_at or moment).timestamp() - now) < LIVE_WINDOW_SECONDS:
-            trips, cutoff, cancelled, self.live_used, self.live_missing = _live_trips(self.day, now)
+            from .arrivals import LIRR_FEED, MNR_FEED
+
+            with ThreadPoolExecutor(max_workers=1) as pool:  # the railroad feeds download beside the subway's
+                rail = pool.submit(_rail_cancellations, now)
+                trips, cutoff, cancelled, self.live_used, self.live_missing = _live_trips(self.day, now)
+                found, self.rail_live_missing = rail.result()
+            rail_cancelled = {"lirr": found.get(LIRR_FEED), "mnr": found.get(MNR_FEED)}
         self.routes = router.build_routes(table, self.day, trips, cutoff, cancelled)
-        self.routes += _lirr_routes(self.day)
-        self.routes += _lirr_routes(self.day, mnr_timetable, "mnr")  # Metro-North, same format (CL-09 stage 2)
+        self.routes += _lirr_routes(self.day, cancelled=rail_cancelled.get("lirr"))
+        # Metro-North, same format (CL-09 stage 2)
+        self.routes += _lirr_routes(self.day, mnr_timetable, "mnr", cancelled=rail_cancelled.get("mnr"))
         self.routes += ferry.routes(self.day)  # free, 24/7, published (not live) times
         self.serving = router.index_routes(self.routes)
         self.walks = tr._graph()[2]
@@ -133,14 +183,20 @@ class Context:
         return int(self.midnight + seconds)
 
 
-def _lirr_routes(day, source=lirr_timetable, mode="lirr"):
+def _lirr_routes(day, source=lirr_timetable, mode="lirr", cancelled=None):
     """The day's railroad trains (LIRR, or Metro-North with source=mnr) as router routes (none until
-    that timetable has loaded)."""
+    that timetable has loaded). `cancelled`: that railroad's live-feed cancellations, left out (BUG-41)."""
     table = source.current()
     if table is None:
         return []
+    drop = _cancelled_starts(table, day, cancelled)
     out = []
-    for pattern, starts in zip(table.patterns, table.starts_for(lirr_timetable.reference_day(table, day))):
+    for i, (pattern, starts) in enumerate(zip(table.patterns, table.starts_for(lirr_timetable.reference_day(table, day)))):
+        if i in drop:
+            starts = list(starts)  # starts_for's lists are shared between requests: never change them
+            for start in drop[i]:
+                if start in starts:
+                    starts.remove(start)
         if not starts:
             continue
         if "_ndir" not in pattern:  # the station data's direction (N = towards the end of its stop list)
@@ -402,9 +458,15 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             old_boardable = boardable
             boardable = lambda sid: bus.is_node(sid) or old_boardable(sid)  # every MTA bus kneels and has a ramp
 
+    def change(sid, same_direction):
+        seconds = tr.change_seconds(sid, same_direction)
+        return seconds + (tr.STEP_FREE_CHANGE_SECONDS if step_free and seconds > tr.CROSS_PLATFORM_SECONDS else 0)
+
     def run(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
             options.boardable = boardable
+        options.change = change
+        options.passage_extra = tr.STEP_FREE_CHANGE_SECONDS if step_free else 0
         return router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
 
     base_options = router.Options(allowed=allowed(), boardable=boardable)

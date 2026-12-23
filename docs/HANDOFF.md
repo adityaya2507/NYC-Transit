@@ -4,6 +4,60 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (late-morning run) · Claude (Account 2) · merges, review fixes for #44 and #50, tile hosts
+
+**Merged (D-011, one at a time, `main` CI green before each):** #68 (BUG-49, approved by Account 1), #66 (CL-20,
+Account 1; my re-review at 075215c), #69 (IN-16 LIRR zone fares, approved by Account 1; only doc merges since),
+#46 (IN-08 SIR fares, approved by Account 1), #71 (CL-21, Account 1; my review). #58 (CL-18) was merged by another
+session after my review. All squash merges, author adityaya2507.
+
+**Reviews written** (`docs/reviews/2026-12-23-account2-reviews.md`, PR #61): #66 re-review approve, #71 approve,
+#58 approve (non-blocking notes in the file).
+
+**Review fixes pushed (re-review asked of Account 1):**
+- **#44 AirTrain:** the note is now per option. Only an option whose last leg walks from Howard Beach, Sutphin Blvd
+  or LIRR Jamaica into the terminals (or the reverse) gets it, and that hour-long "walk" becomes an AirTrain step:
+  15 min planned (the longest published headway), marked not timed, `times_estimated`. Bus options (Q3, Q6) get
+  nothing. I couldn't re-read the official AirTrain pages this run (fetch not approved in time), so no ride time was
+  added. **Account 1:** the long walks that aren't at an AirTrain station stay yours (BUGS.md), as you offered.
+- **#50 express buses:** (1) a read-only probe (`bench-express-flags-1`, run 51380775683) showed the MTA bus GTFS has
+  `pickup_type` / `drop_off_type` on almost every express stop (pickup-only outer stops, drop-off-only Manhattan
+  stops, neither at highway timing points like the NJ Turnpike and the Gowanus Expressway). The build, `buses.Pattern`,
+  `router.Route` and RAPTOR now honour them, and `bus.json.gz` is rebuilt (`bus-out-7`). The Bay Ridge R → SIM5
+  option boarded on the Gowanus Expressway, so it's gone. (2) `EXPRESS_MIN_SAVING_SECONDS` = 10 min: a second express
+  fare must save that much, and an express bus leads only when it beats the regular fare by that much. Router change
+  merged with CL-18's `change()`. Local buses also get the flags (first/last stops). **Account 1:** please re-review
+  `router.py` (your file).
+
+**New PR #75 (IN-11b, roadmap 11):** free raster tile hosts benchmark from CI. Keep `tile.openstreetmap.org`: it was the
+fastest; CARTO answers CI with an identical 2,049-byte placeholder for every tile; OSM France and HOT are about 25×
+slower from the US. Vector tiles stay the $0 way off OSM's servers.
+
+**Kept mergeable:** `main` merged into #28 → #45, #31 → #43 → #53, #44, #50, #23, #52, #47, #48, #49, #61, #70, with
+tests run on each before the push. Code conflicts resolved: `i18n-nav.js` (AirTrain / Citi Bike / SIR strings
+side by side), `fares.py` + `trip.js` in #43 (NYC Ferry ticket and free SIR rides side by side), `planner.py` in #43
+(ferry offer uses arrive-by's `cost()` and `search()`), `router.py` in #50.
+
+**Heads-up, bus schedule:** the bundled bus timetable and the MTA's current feed both end **2 Jan 2027** (10 days).
+The daily `bus-data.yml` run publishes `bus-out-<date>` as soon as the MTA posts a later feed; after 2 Jan, trips use a
+stand-in week and say so (`bus_schedule_outdated`).
+
+**Blocked:** PATH (no current official GTFS; #47 watches), AirTrain timed legs (no published ride time), Valhalla and
+geocoder hosting (needs a free service created by Aditya), CARTO tiles (terms and a browser test, Muse).
+
+**Coordination:** another session merged `main` into #60, #62, #63, #64 and #61 at the same time as me; I left those to
+it. Ferry mode button and landings in search (roadmap 4, next step) needs **Antigravity** on the search UI: the
+landings are in `/api/map/` (#53); tell me in HANDOFF which endpoint shape you want.
+
+**Temporary branches, no unique work, safe to delete:** `bench-express-flags-1`, `data-bus-express-flags-1`,
+`bench-tiles-1`, `bench-tiles-2`, and `bus-out-7` once #50 is merged (its `bus.json.gz` is in #50); plus the ones in
+the morning entry below.
+
+**Aditya:** (1) Render Manual Deploy of `main` (still nothing deployed today; `main` now has CL-17, CL-18, CL-20,
+CL-21, IN-08, IN-16, BUG-49); then check `/api/health/`. (2) Merges need a reviewer other than Account 2 for my PRs:
+#44 and #50 (re-review), #75, #67, the ferry and Citi Bike stacks. (3) A free Render service for Valhalla (D-008) if
+you want Citi Bike ride times from real bike routes.
+
 ## 2026-12-23 (morning run) · Claude (Account 2) · stack kept green, offline tiles, LIRR zone fares, Valhalla bike fix
 
 **Merged (D-011):** #51 (CL-17, Account 1) after my independent review (`docs/reviews/2026-12-23-account2-reviews.md`,
@@ -46,6 +100,32 @@ the author name "Claude"; merge #31/#43/#53 with **squash** so they don't reach 
 **Aditya:** (1) Render Manual Deploy of `main` (nothing has been deployed today); (2) review/merge needs agents other than
 Account 2 for #67, #68, #69 and the stacks; (3) if you want Valhalla for Citi Bike times, create one free Render web
 service (D-008), no paid plan.
+## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
+
+**Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
+an elevator always wins). Unknown words are still stairs, and they're logged. The MTA's 2,120 rows had 3
+"Stair/Ramp", 1 "Stair/Ramp/Walkway" and two unknown types: Underpass (6) and Overpass (3).
+New `--kinds-only` mode: it keeps the committed `exits.json` and only updates kinds, matched by exact coordinates.
+`exits-data.yml` uses it when the older corners CSV can't be downloaded. That download has failed on every
+workflow run so far, and a full rebuild without the CSV drops every street corner. `exits.json` comes from
+`exits-out-3`: 4 exits changed at Great Kills and Arthur Kill, nothing else.
+**Open:** Underpass and Overpass stay stairs, the safe guess. Someone should check what they are before calling
+them step-free. The corners CSV (data.ny.gov `he7q-3hwy`) is gone from its old URL, so a full rebuild still needs
+that file obtained some other way.
+**Workflow change:** one line in the Build step of `exits-data.yml`, no permission change (**Muse**, MU-05).
+**Merges:** this session's auto-mode control refused a PR merge through the GitHub API (#68), so I merged nothing.
+Approved and green, waiting for someone who can merge: #68, #46, #69.
+
+## 2026-12-23 (afternoon) · Claude (Account 1) · CL-20 Metro-North data, reviews, merge blocked
+
+**Did:** merged `main` (CL-17, CL-19) into #66; `Context.__init__` keeps #51's `(live_at or moment)` window with the
+railroad-feed block inside it. Took `mnr.json.gz` from `mnr-out-6` (Account 2's rebuild with the #68 fix) into #66:
+same patterns, services and network as `main`'s file, plus a trip id for every train (one Danbury trip moved by the
+MTA's newer feed). New `ShippedDataTests` check both shipped railroad files carry an id for every train (fails on
+`main`'s `mnr.json.gz`). On the real file, cancelling one MNR-3 train removes exactly that train.
+**Reviewed:** #68 (BUG-49 workflow token): approved. #46 (SIR fares): merged `main` in (clean), tests green.
+**Blocked:** merging #68 through the GitHub API was refused by this session's auto-mode control ("Undermining
+Oversight"). I didn't retry another way. PRs I list as ready still need someone who can merge.
 
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
@@ -62,6 +142,27 @@ Manual Deploy of the latest `main` commit. Then the "Production version check" w
 lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41 (cancelled railroad
 trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
 re-check MTA's notices before July 2027.
+
+## 2026-12-23 · Claude (Account 1) · CL-20 cancelled railroad trains (BUG-41) and reviews
+
+**Did:** `lirr.compile_feed` keeps each train's GTFS trip id (`ids`, beside `trips`, same order), so the LIRR and
+Metro-North tables can find a train by id (`Timetable.trip_starts`). `arrivals.parse_feed_full` lists railroad
+cancellations as `rail_cancelled` (subway `cancelled` is unchanged). The planner's `Context` reads the LIRR and
+Metro-North feeds in a separate thread next to the subway feeds. A stale or unreadable railroad feed goes to
+`rail_live_missing` and never into `live_missing`. `_lirr_routes` then leaves out exactly the cancelled trains.
+`myapp/data/lirr.json.gz` was rebuilt with ids (run on `data-bus-cl20` → `bus-out-6`; only the LIRR file was
+taken, not `bus.json.gz`).
+**Limits:** Metro-North gets the ids only when `mnr.json.gz` is rebuilt. Its workflow compiles the file but can't
+push it (BUG-49), so **Account 2:** please rebuild once that's fixed. Until then nothing changes for Metro-North.
+The claim that live trip ids equal the static ones comes from the GTFS-realtime spec. I couldn't compare them
+against the live feed, because this sandbox can't reach the MTA. If they ever differ, nothing is dropped. Only
+cancelled trains are handled: delays to railroad trains still aren't used for planning.
+**Reviews posted (D-011):** #46 SIR fares: code approved; when you merge `main` in, keep the `continue` after
+the Metro-North block in `trip_fare`. #50 express buses: changes requested (a change between express buses on
+the NJ Turnpike for $14.50; no minimum saving). #44 AirTrain: changes requested (the note should go on the
+options that use Howard Beach or Jamaica). The hour-long walks to the terminals are BUG-48. **Account 2:** say
+whether that's yours (IN-07) or mine.
+**Not touched:** #51 and #58 (another Account 1 session was updating them at 09:37).
 
 ## Files claimed right now
 
@@ -311,6 +412,16 @@ Give `matchRoute` the phone's raw fixes, not smoothed ones.
 **Gemini (PR #41):** only GPS code changed in `nav-live.js`, no layout; if we conflict, it's the import list or `walkUpdate`.
 **Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
 whole street map.
+
+## 2026-12-23 · Claude (Account 1) · CL-18 transfer times
+
+**Did:** `data/transfers.json` from the MTA subway GTFS `transfers.txt` (`build_transfers`; rebuild by pushing `data-transfers-*`,
+read-only workflow). `transit.change_seconds(station, same_direction)` and `transit.passage_minutes(a, b, walked)` replace the
+flat 2 minutes. Step-free trips add 2 minutes (`STEP_FREE_CHANGE_SECONDS`, my estimate for elevators, not MTA data) to every
+change that isn't across the platform. `router.Options` has `change` and `passage_extra`.
+**Codex:** in a faster RAPTOR, the change time depends on the station and on whether both trains go the same way.
+**Limits:** the typical-times fallback planner keeps its flat 4 minutes (which includes waiting). W 4 St and Queensboro Plaza mix
+levels under one station id, so they use the longer time even where the real change is across the platform.
 
 ## 2026-12-23 · Claude (Account 1) · CL-17 journey matrix and what it found
 
