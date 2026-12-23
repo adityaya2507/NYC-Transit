@@ -47,6 +47,9 @@ DAY_SECONDS = 24 * 3600
 # are the same except on daylight-saving days, when noon minus 12 h is 23:00 the night before
 # (March) or 01:00 (November). Counting from midnight put every time an hour out on those days.
 GTFS_NOON_HOUR = 12
+# A late-evening trip goes on into the next service day: most trains after midnight belong to it
+# (BUG-39). A day's list therefore also has the next day's trains starting within this long.
+NEXT_DAY_SECONDS = 6 * 3600
 HALF_DAY_SECONDS = 12 * 3600
 # Express variants run as their own route ids in GTFS; riders see the same bullet.
 ROUTE_NAMES = {"6X": "6", "7X": "7", "FX": "F", "5X": "5", "SS": "SI", "S": "GS"}
@@ -330,18 +333,22 @@ class Timetable:
         return bool(_active_services(self.services, day))
 
     def starts_for(self, day):
-        """[sorted start seconds since `day`'s midnight, per pattern], counting trains still out from the night before."""
+        """[sorted start seconds since `day`'s midnight, per pattern], counting trains still out from
+        the night before and the first NEXT_DAY_SECONDS of the next day (as times past 24:00)."""
         key = day.isoformat()
         cached = self._days.get(key)
         if cached is not None:
             return cached
         today = _active_services(self.services, day)
         yesterday = _active_services(self.services, day - timedelta(days=1))
+        tomorrow = _active_services(self.services, day + timedelta(days=1))
+        ahead = day_length_before(day + timedelta(days=1))
         shift = day_length_before(day)  # 23 h or 25 h on a daylight-saving day
         result = []
         for p in self.patterns:
             starts = [s for sid in today for s in p["trips"].get(sid, ())]
             starts += [s - shift for sid in yesterday for s in p["trips"].get(sid, ()) if s + p["offsets"][-1] >= shift]
+            starts += [s + ahead for sid in tomorrow for s in p["trips"].get(sid, ()) if s < NEXT_DAY_SECONDS]
             starts.sort()
             result.append(starts)
         if len(self._days) > 4:

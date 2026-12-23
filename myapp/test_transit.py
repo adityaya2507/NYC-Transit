@@ -10,7 +10,7 @@ from . import arrivals, push
 from .management.commands.build_transit_data import simplify
 from .models import ServiceAlert
 from .stations import catalog
-from .transit import NORTH, SOUTH, direction_between, line_stops, lines, lirr_stations, plan_trip
+from .transit import NORTH, SOUTH, direction_between, line_stops, lines, lirr_stations, plan_trip, rail_stations
 
 CLARK_ST = "334"  # 2 3
 STATION_191 = "300"  # 1
@@ -24,7 +24,7 @@ class TransitDataTests(SimpleTestCase):
             self.assertIn(route, lines(), route)
 
     def test_patterns_are_consistent(self):
-        stations = {s["id"] for s in catalog()["stations"]} | set(lirr_stations())
+        stations = {s["id"] for s in catalog()["stations"]} | set(rail_stations())
         for route, patterns in lines().items():
             for p in patterns:
                 self.assertEqual(len(p["stops"]), len(p["mins"]), route)
@@ -186,8 +186,10 @@ class TripPlannerTests(SimpleTestCase):
         options = plan_trip(TIMES_SQ_1, start=JAY_ST)["options"]
         self.assertGreaterEqual(len(options), 2)
         self.assertEqual(len({tuple(o["routes"]) for o in options}), len(options))
-        effort = [o["minutes"] + 5 * o["transfers"] for o in options]
-        self.assertEqual(effort, sorted(effort))
+        self.assertIn("fastest", options[0]["labels"])
+        for labelled in (True, False):  # trips that are best at something first, then by effort
+            effort = [o["minutes"] + 5 * o["transfers"] for o in options[1:] if bool(o["labels"]) == labelled]
+            self.assertEqual(effort, sorted(effort))
 
     def test_prefer_puts_that_line_first(self):
         options = plan_trip(TIMES_SQ_1, start=JAY_ST, prefer="A")["options"]

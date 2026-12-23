@@ -2,13 +2,15 @@ name: Build Metro-North data
 
 # Push a branch named data-mnr-* to compile myapp/data/mnr.json.gz from the MTA's Metro-North
 # GTFS (the machine that edits this repo can't download it, and Render is too small to compile it).
-# Read-only: the file is uploaded as a run artifact for review and nothing is pushed anywhere.
+# The file is uploaded as a run artifact and also pushed to a branch mnr-out-<run number> for review
+# (same pattern as bus-data.yml): merging that branch is what puts Metro-North on the site. Nothing
+# goes to main from here.
 on:
   push:
     branches: ["data-mnr-*"]
 
 permissions:
-  contents: read
+  contents: write  # only to push the mnr-out-* review branch, as bus-data.yml does
 
 jobs:
   build:
@@ -46,3 +48,11 @@ jobs:
           name: mnr-data
           path: myapp/data/mnr.json.gz
           retention-days: 14
+      - name: Publish for review
+        run: |
+          git config user.name adityaya2507
+          git config user.email ab.mahajan25@gmail.com
+          git checkout -b "mnr-out-${{ github.run_number }}"
+          git add -f myapp/data/mnr.json.gz
+          git commit -m "Build mnr.json.gz from the MTA Metro-North GTFS"
+          git push -q origin "mnr-out-${{ github.run_number }}"
