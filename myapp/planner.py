@@ -554,9 +554,15 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             # every MTA bus kneels and has a ramp; a landing is step-free when the feed says so
             boardable = lambda sid: bus.is_node(sid) or bool(landings.get(sid, {}).get("accessible")) or old_boardable(sid)
 
+    def change(sid, same_direction):
+        seconds = tr.change_seconds(sid, same_direction)
+        return seconds + (tr.STEP_FREE_CHANGE_SECONDS if step_free and seconds > tr.CROSS_PLATFORM_SECONDS else 0)
+
     def run(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
             options.boardable = boardable
+        options.change = change
+        options.passage_extra = tr.STEP_FREE_CHANGE_SECONDS if step_free else 0
         return router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
 
     base_options = router.Options(allowed=allowed(), boardable=boardable)
