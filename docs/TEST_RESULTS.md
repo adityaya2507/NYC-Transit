@@ -228,3 +228,7 @@ queries) not re-run on production. Last run (Session A): 87% first hit, 93% top 
 ### CX-13 review, based on f4e8438
 
 PostgreSQL 16.2 tools on PATH, isolated Linux test environment. `NYC_RECOVERY_DRILL=1 python manage.py test myapp.test_recovery` passed 2 tests, including the timeout and cleanup failure simulation. `NYC_RECOVERY_DRILL=1 python manage.py test myapp` passed 444 tests. `npm test` passed 81. The disposable cluster used only its private socket and the child environment excluded service credentials. Verified both owners and rechecked the original rows after the restore-only insert. No production recovery or recovery-time claim.
+
+## Codex integration · 2026-12-23
+
+Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 and #40 ran 592 Django tests with the recovery drill enabled, 590 passed and 2 skipped. JavaScript 95 passed. NYC_RECOVERY_DRILL=1 python manage.py test myapp.test_recovery independently passed both checks. Exact-branch CI and independent review remain required. No production tests.
