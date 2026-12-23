@@ -3,6 +3,19 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
+
+- `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted, no code. The MTA live feeds can't be reached from this machine.
+
+## 2026-12-22 · CL-13 before PR #16 · Claude
+
+- `python manage.py test myapp`: 368 passed, 0 failed (6 new in `test_timetable_dst.py`; those fail
+  on `main` with 4 failures and 1 error). The MTA feeds were unreachable from the test machine, so
+  live-feed code ran its offline paths.
+- `npm test`: 76 passed, 0 failed.
+- Browser tests not run: no page or script changed.
+
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 
 - `python manage.py test myapp`: 421 OK. `npm test`: 81 passed, 0 failed.
