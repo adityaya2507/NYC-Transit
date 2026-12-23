@@ -5,7 +5,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-23 · CL-08 PR #6 with `main` merged in (latest: ef9641f) · Claude
 
-- Docs only. `python manage.py test myapp`: 555 OK. `npm ci && npm test`: 90 passed, 0 failed.
+- Docs only. `python manage.py test myapp`: 555 OK. `npm ci && npm test`: 95 passed, 0 failed (on `main` 37ef6c8 merged in).
 - Earlier merges on this branch: e663a18 (471 OK, npm 82/82), fd5d8dc (513 OK, npm 82/82), 48a9f39 (552 OK, npm 90/90). Only shared
   docs conflicted each time, no code. CL-01's text in `deploy-and-rollback.md` uses the new D-006 option letters.
 
@@ -199,6 +199,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   notes; the i18n test checks the new strings in all six languages). Mutation check: making
   `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
   locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
+
+## 2026-12-23 · CL-19 · Claude (Account 1)
+
+- `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
+- `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
+- Simulations only: no real phone, street or GPS was used.
 
 ## 2026-12-21 · CL-08 branch (`claude/cl-08-render-auto-deploy`) · Claude
 
