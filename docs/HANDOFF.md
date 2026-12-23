@@ -13,6 +13,12 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (Account 2) · IN-82 incident runbook, IN-73 release checklist
+
+**Did:** `docs/runbooks/incidents.md` (P1–P3, first five minutes, symptom → cause → action) and
+`docs/runbooks/release-checklist.md` (merge, deploy and data-release checks under D-011). They refer to the
+`monitoring` health block from PR #62 (IN-80) and sit beside `docs/runbooks/deploy.md` from PR #52; no overlap.
+
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 
 **Did:** review fix on PR #25: `lines.board`'s `tracked` key is now (route, direction, start second, date), so a
