@@ -387,6 +387,7 @@
 
 /* Keep Leaflet attribution cleanly visible above the bottom sheet during active nav */
 body.navigating .leaflet-bottom.leaflet-right {
+  top: auto !important;
   bottom: calc(var(--nav-sheet-h, 230px) + 6px);
   left: auto;
   right: 8px;
@@ -406,6 +407,7 @@ body.navigating .leaflet-control-attribution a {
 
 @media (max-width: 760px) {
   body.navigating .leaflet-bottom.leaflet-right {
+    top: auto !important;
     left: 8px;
     right: auto;
     bottom: calc(var(--nav-sheet-h, 230px) + 6px);
@@ -459,8 +461,41 @@ body.navigating .leaflet-control-attribution a {
   .nav-dist {
     font-size: 1.25rem;
   }
+  .nav-side {
+    gap: 6px;
+    margin: 0 6px 6px 0;
+  }
+  .nav-ctl {
+    width: 38px;
+    height: 38px;
+  }
   .nav-sheet {
     padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
+    gap: 6px 8px;
+  }
+  .nav-left {
+    font-size: 1.15rem;
+  }
+}
+
+@media (max-height: 640px) and (max-width: 760px) {
+  .nav-side {
+    gap: 6px;
+  }
+  .nav-ctl {
+    width: 38px;
+    height: 38px;
+  }
+  .nav-banner .nav-warn {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+  .nav-coming-more summary {
+    padding: 6px 8px;
+    min-height: 32px;
+  }
+  .nav-sheet {
+    max-height: 44dvh;
   }
 }
 
@@ -475,17 +510,44 @@ body.navigating .leaflet-control-attribution a {
     grid-row: 1;
     margin: calc(env(safe-area-inset-top) + 6px) 0 0 calc(env(safe-area-inset-left) + 8px);
     padding: 8px 10px;
-    max-height: 46dvh;
+    max-height: 50dvh;
     overflow-y: auto;
   }
   .nav-sheet {
     grid-column: 1;
     grid-row: 2;
     align-self: end;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
     margin: 0 0 calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px);
+    padding: 8px 10px;
     border-radius: 16px;
-    max-height: 48dvh;
+    max-height: 46dvh;
     overflow-y: auto;
+  }
+  .nav-progress,
+  .nav-actions,
+  .nav-steps,
+  .nav-credit {
+    grid-column: 1 / -1;
+  }
+  .nav-summary {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .nav-sheet > .btn.danger {
+    grid-column: 2;
+    grid-row: 2;
+    width: auto;
+    min-height: 34px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    align-self: center;
+  }
+  .nav-actions .btn {
+    min-height: 40px;
+    padding: 6px 10px;
   }
   .nav-side {
     grid-column: 3;
@@ -494,6 +556,7 @@ body.navigating .leaflet-control-attribution a {
     margin-right: calc(env(safe-area-inset-right) + 8px);
   }
   body.navigating .leaflet-bottom.leaflet-right {
+    top: auto !important;
     bottom: 6px;
     left: auto;
     right: 8px;
