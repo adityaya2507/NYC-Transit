@@ -5,7 +5,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-23 · CL-17 · Claude (Account 1)
 
-- `python manage.py test myapp`: 461 OK. `npm test`: 81 passed, 0 failed.
+- `python manage.py test myapp`: 463 OK. `npm test`: 81 passed, 0 failed.
 - `check_journeys`: 560 journeys, 0 wrong, 6 step-free trips refused (checked by hand: the elevator that's out is on the only way
   there, or the line barely ran on that 2017 day). An earlier 500-journey version of the check, before the fixes: 57 rule breaks.
 - Two older tests expected the old answers (Jay St to Times Sq now uses the passage from Port Authority); updated.

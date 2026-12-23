@@ -158,12 +158,10 @@ def exits_for(station_id, step_free=False):
 
 
 def same_complex(a, b):
-    """True if stations a and b are joined inside the system (one complex)."""
+    """True if stations a and b are joined inside the fare gates (one complex, by the MTA's list). A railroad
+    station never is, whatever its name: the G's Broadway and the LIRR's are miles apart."""
     complexes = load_exits()["complexes"]
-    if a in complexes and b in complexes:
-        return complexes[a] == complexes[b]
-    sa, sb = _stations().get(a, {}), _stations().get(b, {})
-    return bool(sa) and sa.get("name") == sb.get("name")
+    return a == b or (a in complexes and complexes.get(a) == complexes.get(b))
 
 
 def lirr_stations():
