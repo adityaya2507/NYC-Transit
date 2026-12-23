@@ -8,7 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; CL-09b/c/d and IN-06/06b in review.
+Last updated: 2026-12-23 by Claude (Account 2): CL-17 (#51) merged; IN-14 (#67), BUG-49 (#68), IN-16 (#69) in review.
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 

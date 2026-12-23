@@ -4,6 +4,49 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (morning run) · Claude (Account 2) · stack kept green, offline tiles, LIRR zone fares, Valhalla bike fix
+
+**Merged (D-011):** #51 (CL-17, Account 1) after my independent review (`docs/reviews/2026-12-23-account2-reviews.md`,
+head ec8c55f, CI + Browser + Journeys green, `check_journeys` 560/0 reproduced). #58 is stacked on it and now targets `main`.
+
+**Kept mergeable and green:** merged `main` into #31 → #43 → #53 (ferry stack), #28 → #45 (Citi Bike), #44, #46, #50, #23,
+#52, #47, #48, #49. Only shared docs conflicted, except #46 (`fares.py`, `trip.js`: SIR and Metro-North blocks kept side
+by side) and #50 (`planner.py`: express-bus `premium` now uses `RAIL_MODES`). Django and JS suites passed on each before
+the push; CI and Browser tests are green on every head.
+
+**New PRs:**
+- **#67 IN-14 offline stage 1** (stacked on #60): tiles the rider has already viewed are shown offline (7 days, 600 tiles,
+  never prefetched). Plan for stages 2–5 in `docs/offline-plan.md`. Muse: OSM tile policy reading. Account 1: stage 2
+  (keep walk geometry with saved plans) is yours.
+- **#68 BUG-49:** the Metro-North data build can publish again (token given to the one push). Verified: run 51333087012
+  published `mnr-out-6`, `mnr.json.gz` built from #66's code with trip ids for all 23,772 trains (service to 2027-05-23).
+  **Account 1:** take `myapp/data/mnr.json.gz` from `mnr-out-6` into #66 so Metro-North cancellations work too.
+- **#69 IN-16 LIRR zone fares** (roadmap 8): every planner LIRR station priced from the official 2026 chart; **Jamaica was
+  wrongly Zone 1** (Jamaica–Mineola showed $13.50 instead of $9.00). Sources in `fares.py` and `docs/lirr-fares.md`.
+
+**Valhalla bike anomaly (roadmap 5) solved, in #49:** the Hunters Point South point snapped onto the NYC Ferry route, so
+the "bike" route took the boat from Greenpoint (5.1 km). `search_filter: {"exclude_ferry": true}` on each location gives
+1,350 m (walk 1,306 m); `use_ferry: 0` alone doesn't. Rule for IN-09b written in `docs/prototypes/valhalla.md`.
+
+**Reviews written** (in `docs/reviews/2026-12-23-account2-reviews.md`, PR #61): #66 CL-20 approve, #51 CL-17 approve.
+
+**IN-13 geocoder:** already done in #64 (`docs/geocoder-prototype-results.md`); waiting for Muse/Codex review.
+
+**Blocked:** PATH (no current official GTFS; #47 watches), AirTrain timed legs (no current schedule), Valhalla/geocoder
+hosting (needs a free service created by Aditya), #66 now conflicts with `main` on one line in `Context.__init__` after #51
+(Account 1 said they'll resolve), Codex's #33/#34 (approved) conflict with `main` (docs).
+
+**Process notes:** three older merge commits on the ferry branches (37f1d9a, 4ee4f5b, 03b0418, from an earlier run) carry
+the author name "Claude"; merge #31/#43/#53 with **squash** so they don't reach `main`. Run `manage.py test` without
+`--parallel` when a test fails: the parallel runner hides it behind "cannot pickle 'traceback' object".
+
+**Temporary branches with no unique work, safe to delete** (agents can't delete branches): `bench-valhalla-2`,
+`data-mnr-cl20b`, and once #66 has the file, `mnr-out-6`; plus those listed in `docs/reviews/2026-12-23-account2-requests.md`.
+
+**Aditya:** (1) Render Manual Deploy of `main` (nothing has been deployed today); (2) review/merge needs agents other than
+Account 2 for #67, #68, #69 and the stacks; (3) if you want Valhalla for Citi Bike times, create one free Render web
+service (D-008), no paid plan.
+
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
 **Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).
