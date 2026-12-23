@@ -26,7 +26,7 @@ Last updated: 2026-12-23 by Claude (CL-12 merged).
 | CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | open | Claude | | `myapp/` new mode modules, `planner.py`, `map-layers.js` |
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
 | CL-11 | Bus: live data features once the key works (continues B1): occupancy, missed-bus recovery | open | Claude | | `bustime.py`, `journey.js` |
-| CL-14 | **Cancelled trains and skipped stops in the live feed are treated as running** (BUG-38, first part of BUG-22): station boards and the planner can send a rider to a platform the train will skip | in progress | Claude (Account 1), 2026-12-23 | `claude/cl-14-cancelled-skipped` | `myapp/arrivals.py`, `planner.py` (live trips only), `myapp/test_live_cancelled.py` (new) |
+| CL-14 | **Cancelled trains and skipped stops in the live feed are treated as running** (BUG-38, first part of BUG-22): station boards and the planner can send a rider to a platform the train will skip | in review | Claude (Account 1), 2026-12-23 | `claude/cl-14-cancelled-skipped` | `myapp/arrivals.py`, `planner.py` (live trips only), `router.py`, `lines.py` (board), `myapp/test_live_cancelled.py` (new) |
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 

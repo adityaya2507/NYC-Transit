@@ -40,13 +40,15 @@ LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unas
 
 
 def _live_trips(day, now):
-    """(live trips for router, {(route, dir): cutoff seconds}, feeds used, feeds missing)."""
+    """(live trips for router, {(route, dir): cutoff seconds}, {(route, dir): cancelled start seconds},
+    feeds used, feeds missing)."""
     from .arrivals import FEEDS, LIRR_FEED, feed_age, feed_data
 
     feeds = [f for f in FEEDS if f != LIRR_FEED]
     by_gtfs = {g: s["id"] for s in tr.catalog()["stations"] for g in s["gtfs_stop_ids"]}
     midnight = timetable.midnight_epoch(day)
-    trips, cutoff, used, missing = [], {}, [], []
+    trips, cutoff, cancelled, used, missing = [], {}, {}, [], []
+    today = day.strftime("%Y%m%d")
 
     def get(feed):
         try:
@@ -83,7 +85,12 @@ def _live_trips(day, now):
                     origin -= timetable.DAY_SECONDS  # started yesterday (after midnight trips)
                 key = (route, trip["dir"])
                 cutoff[key] = max(cutoff.get(key, -timetable.DAY_SECONDS), origin + 1)
-    return trips, cutoff, used, missing
+        for trip in data.get("cancelled", ()):  # their timetable copy must not be offered either (BUG-38)
+            if trip["origin"] is not None and trip["dir"]:
+                route = timetable.ROUTE_NAMES.get(trip["route"], trip["route"])
+                late = trip["date"] and trip["date"] != today
+                cancelled.setdefault((route, trip["dir"]), set()).add(trip["origin"] - (timetable.DAY_SECONDS if late else 0))
+    return trips, cutoff, cancelled, used, missing
 
 
 def _blocked_stations(depart=None):
@@ -101,10 +108,10 @@ class Context:
         self.midnight = timetable.midnight_epoch(self.day)
         now = time.time()
         self.live_used, self.live_missing = [], []
-        trips, cutoff = [], {}
+        trips, cutoff, cancelled = [], {}, {}
         if live and abs(moment.timestamp() - now) < LIVE_WINDOW_SECONDS:
-            trips, cutoff, self.live_used, self.live_missing = _live_trips(self.day, now)
-        self.routes = router.build_routes(table, self.day, trips, cutoff)
+            trips, cutoff, cancelled, self.live_used, self.live_missing = _live_trips(self.day, now)
+        self.routes = router.build_routes(table, self.day, trips, cutoff, cancelled)
         self.routes += _lirr_routes(self.day)
         self.routes += ferry.routes(self.day)  # free, 24/7, published (not live) times
         self.serving = router.index_routes(self.routes)
