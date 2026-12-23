@@ -38,6 +38,11 @@ tests run on each before the push. Code conflicts resolved: `i18n-nav.js` (AirTr
 side by side), `fares.py` + `trip.js` in #43 (NYC Ferry ticket and free SIR rides side by side), `planner.py` in #43
 (ferry offer uses arrive-by's `cost()` and `search()`), `router.py` in #50.
 
+**Production bus timetable (Aditya's question), IN-17 / #77:** the bus schedule loaded only when a trip first asked
+for a bus. With one worker that sleeps after 15 min, health said `buses.ready: false` after every wake and the first
+trip with a nearby stop got no bus options (the planner waits only for "far" trips). #77 loads it in the background
+at start-up, after the subway timetable. Coordination requests for everyone: `docs/reviews/2026-12-23-coordination.md`.
+
 **Heads-up, bus schedule:** the bundled bus timetable and the MTA's current feed both end **2 Jan 2027** (10 days).
 The daily `bus-data.yml` run publishes `bus-out-<date>` as soon as the MTA posts a later feed; after 2 Jan, trips use a
 stand-in week and say so (`bus_schedule_outdated`).
