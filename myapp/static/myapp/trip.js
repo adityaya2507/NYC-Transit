@@ -113,6 +113,11 @@ function minutesToFirstRide(option) {
 }
 
 /** The wait for the first train you can actually catch, or 0 when we don't know. */
+/** True when some bus times in this option come from a stand-in week because the bundled MTA
+ * bus schedule has run out (server: option.bus_schedule_outdated, CL-02). */
+export const busScheduleOutdated = (option) =>
+  !!option && !option.walk_only && (!!option.bus_schedule_outdated || (option.legs || []).some((l) => l.mode === "bus" && l.schedule_outdated));
+
 export function firstWait(option, departures) {
   const reach = minutesToFirstRide(option);
   const catchable = (departures || []).filter((m) => m >= reach);
@@ -348,6 +353,12 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     line.append(icon("triangle-alert"), document.createTextNode(t("trip.disruptedStops")));
     flags.append(line);
   }
+  if (busScheduleOutdated(option)) {
+    const line = el("span", "trip-flag planned");
+    line.append(icon("clock"), document.createTextNode(t("bus.outdated")));
+    line.title = t("bus.outdatedNote");
+    flags.append(line);
+  }
   if (option.planned_work?.length) {
     const line = el("span", "trip-flag planned");
     line.append(icon("calendar"), document.createTextNode(tn("trip.plannedWork", option.planned_work.length)));
@@ -363,6 +374,7 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   if (option.stops) facts.push(tn("trip.stops", option.stops));
   if (option.walk_m) facts.push(t("trip.walkDistance", { distance: distanceText(option.walk_m) }));
   if (facts.length) more.append(el("p", "trip-more", facts.join(" · ")));
+  if (busScheduleOutdated(option)) more.append(el("p", "trip-more-alert", t("bus.outdatedNote")));
   notes.forEach((a) => {
     const n = el("p", "trip-more-alert");
     n.append(routeText(a.header));
@@ -544,7 +556,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const leaving = when.mode === "now" && !isTimed(option) ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
       if (isTimed(option) && Number.isFinite(leg.depart)) {
         const at = el("p", `trip-live ${leg.live ? "live" : "scheduled"}`);
-        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? "bus.at" : leg.mode === "ferry" ? "ferry.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
+        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? (leg.schedule_outdated ? "bus.atEstimated" : "bus.at") : leg.mode === "ferry" ? "ferry.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
         body.append(at);
       }
       if (leg.mode === "bus" && Array.isArray(departures[i]) && departures[i].length) {
@@ -693,7 +705,7 @@ export function routeSummary(option, { statuses, alerts, departures, fare, when 
   if (!option.walk_only) fact("arrow-down-up", option.transfers ? tn("trip.transfers", option.transfers) : t("preview.noTransfers"));
   if (!option.walk_only) {
     const live = option.live || option.legs.some((l) => l.kind === "ride" && l.live);
-    fact("clock", t(live ? "preview.live" : "preview.scheduled"), live ? "is-live" : "is-scheduled");
+    if (live || !busScheduleOutdated(option)) fact("clock", t(live ? "preview.live" : "preview.scheduled"), live ? "is-live" : "is-scheduled");
   } else if (option.estimated) fact("triangle-alert", t("walk.estimated"), "is-alert");
   box.append(facts);
   const notes = option.walk_only ? [] : advisories(optionRoutes(option), alerts);
@@ -704,6 +716,11 @@ export function routeSummary(option, { statuses, alerts, departures, fare, when 
     n.append(icon("triangle-alert"), words);
     box.append(n);
   });
+  if (busScheduleOutdated(option)) {
+    const n = el("p", "rs-alert planned");
+    n.append(icon("clock"), el("span", null, t("bus.outdatedNote")));
+    box.append(n);
+  }
   if (option.planned_work?.length) {
     const n = el("p", "rs-alert planned");
     n.append(icon("calendar"), el("span", null, tn("trip.plannedWork", option.planned_work.length)));

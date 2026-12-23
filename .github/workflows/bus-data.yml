@@ -3,9 +3,19 @@ name: Rebuild bus and LIRR schedule data
 # Push a branch named data-bus-* to rebuild myapp/data/bus.json.gz from the MTA's bus GTFS
 # (the machine that edits this repo can't download it, and Render is too small to compile it).
 # The result is pushed to bus-out-<run number> for review; nothing goes to main from here.
+# It also checks every day on main (CL-02). While the bundled schedule has more than DUE_DAYS
+# left it stops after a few seconds. After that it downloads the feeds, and only when the MTA's
+# schedule reaches further than ours does it publish bus-out-<new last day> (once per new feed),
+# so a new bus-out-2027... branch means "a newer schedule is ready to review and merge".
 on:
   push:
     branches: ["data-bus-*"]
+  schedule:
+    - cron: "23 9 * * *"  # daily 09:23 UTC
+  workflow_dispatch:
+
+env:
+  DUE_DAYS: "45"  # start looking for the next MTA schedule this many days before ours ends
 
 permissions:
   contents: write
@@ -20,13 +30,23 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt
+      - name: Remember how far the bundled schedule reaches
+        id: old
+        env:
+          TIMETABLE_DOWNLOAD: "0"
+        run: |
+          python manage.py build_bus_data --covers myapp/data/bus.json.gz | tee old-covers.txt
+          left=$(cut -d' ' -f3 old-covers.txt)
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$left" -le "$DUE_DAYS" ]; then echo "due=yes" >> "$GITHUB_OUTPUT"; else echo "due=no" >> "$GITHUB_OUTPUT"; fi
       - name: Compile
+        if: steps.old.outputs.due == 'yes'
         env:
           TIMETABLE_DOWNLOAD: "0"
         run: |
           python manage.py build_bus_data
           python manage.py build_lirr_data
       - name: Check the Q43 and Q46 (Jamaica - Bellerose) are in
+        if: steps.old.outputs.due == 'yes'
         run: |
           python - <<'PY'
           import gzip, json
@@ -36,11 +56,30 @@ jobs:
               print(r, n, "patterns")
           print("services", len(d["services"]), "dates", min(s["start"] for s in d["services"].values() if s["start"]), max(s["end"] for s in d["services"].values() if s["end"]))
           PY
+      - name: Is the new schedule newer?
+        if: steps.old.outputs.due == 'yes'
+        id: newer
+        env:
+          TIMETABLE_DOWNLOAD: "0"
+        run: |
+          python manage.py build_bus_data --covers myapp/data/bus.json.gz | tee new-covers.txt
+          old_last=$(cut -d' ' -f2 old-covers.txt); new_last=$(cut -d' ' -f2 new-covers.txt)
+          echo "bundled ends $old_last, MTA feed ends $new_last"
+          echo "branch=bus-out-$new_last" >> "$GITHUB_OUTPUT"
+          if [ "$new_last" \> "$old_last" ] && [ -z "$(git ls-remote --heads origin "bus-out-$new_last")" ]; then
+            echo "publish=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=no" >> "$GITHUB_OUTPUT"  # not newer, or already published for review
+          fi
       - name: Publish
+        # A branch push always publishes (someone asked for it); other runs only for a newer feed.
+        if: github.event_name == 'push' || steps.newer.outputs.publish == 'yes'
+        env:
+          OUT_BRANCH: ${{ github.event_name == 'push' && format('bus-out-{0}', github.run_number) || steps.newer.outputs.branch }}
         run: |
           git config user.name adityaya2507
           git config user.email ab.mahajan25@gmail.com
-          git checkout -b "bus-out-${{ github.run_number }}"
+          git checkout -b "$OUT_BRANCH"
           git add -f myapp/data/bus.json.gz myapp/data/lirr.json.gz
           git commit -m "Rebuild bus.json.gz and lirr.json.gz from the MTA GTFS feeds"
-          git push -q origin "bus-out-${{ github.run_number }}"
+          git push -q origin "$OUT_BRANCH"
