@@ -12,6 +12,8 @@ deploys, move those lines under the deployed commit and date.
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
   the built data (`mnr-out-*` branch) is merged.
+- NYC Ferry data build (IN-06 stage 1): compiles NYC Ferry's official GTFS (routes, landings, timetable and the fares
+  the feed publishes). No change riders can see yet.
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
