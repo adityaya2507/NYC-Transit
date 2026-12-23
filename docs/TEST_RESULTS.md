@@ -200,6 +200,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
 - Simulations only: no real phone, street or GPS was used.
 
+## 2026-12-23 · CL-17 · Claude (Account 1)
+
+- `python manage.py test myapp`: 463 OK. `npm test`: 81 passed, 0 failed.
+- `check_journeys`: 560 journeys, 0 wrong, 6 step-free trips refused (checked by hand: the elevator that's out is on the only way
+  there, or the line barely ran on that 2017 day). An earlier 500-journey version of the check, before the fixes: 57 rule breaks.
+- Two older tests expected the old answers (Jay St to Times Sq now uses the passage from Port Authority); updated.
+
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
 - `/api/health/` on production: ok, `version` 7f51d9b (= `main`), timetable ready (5,598 patterns),

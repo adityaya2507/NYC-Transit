@@ -1274,6 +1274,7 @@ function renderTripOptions() {
   const warnings = (tripResult.not_step_free || []).filter((name) => !named.has(name))
     .map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
+  if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
   if (tripResult.airtrain) { // to or from the JFK terminals: the AirTrain's own fare, not in the total (airtrain.py)
     const a = tripResult.airtrain;
