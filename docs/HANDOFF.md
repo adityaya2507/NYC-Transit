@@ -14,6 +14,22 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (Account 1) · CL-16 where the elevators are
+
+**Did:** new `data/elevators.json` from the MTA's elevator equipment list (`build_elevators`; rebuild by pushing a
+`data-elevators-*` branch, read-only workflow). An entrance counts as step-free only if the elevator starts at the street
+and serves the station's own lines. The route preview names the corner (`a11y.elevatorAt`). Outages whose station name we
+don't know are matched by elevator number.
+**Limits:** corners are words, not coordinates, so the walk still goes to the station, not to the elevator. The MTA's list
+changes when stations are upgraded; nothing rebuilds it on a schedule yet.
+**Shared files:** `i18n-nav.js` (one key, six languages; the non-English text needs a native check).
+**Muse:** the source is in the same MTA feed family as the outage feed (`elevators.py`); please add it to `docs/licensing.md`,
+and pin the new workflow's actions with MU-05.
+**Review fix (reviewing Claude session, at Aditya's request, D-011):** the elevator note is never shown for a station that
+isn't usable (blocked by an outage now or during the trip, or not step-free); if outages couldn't be checked each note is
+flagged `outages_unknown` and reads "may be out of service" (`a11y.elevatorAtUnchecked`, six languages, needs a native
+check). The MTA equipment list is now in `docs/licensing.md`. Combined entrance types ("Stair/Ramp") were not done: left for later.
+
 ## 2026-12-23 · Claude (reviewing session) · CL-09d PR #37 holiday fares
 
 **Did** (done by the reviewing Claude session at Aditya's request, under D-011): LIRR and Metro-North are off-peak all

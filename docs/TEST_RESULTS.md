@@ -3,6 +3,21 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-16 PR #35 review fix + `main` merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 460 OK (4 new in `test_elevator_entrances.py`: blocked station gets no elevator note,
+  non-accessible station gets none, unchecked outages flag the note, checked outages don't). The blocked, non-accessible
+  and unchecked tests failed before the fix. `npm test`: 83 passed, 0 failed (1 new: "may be out of service" note).
+- Merge of `main`: only `docs/CHANGELOG.md` and `docs/TEST_RESULTS.md` conflicted (kept both sides); no code conflicts.
+  MTA hosts are unreachable from the sandbox, as expected; the suite handles that.
+
+## 2026-12-23 · CL-16 · Claude (Account 1)
+
+- `python manage.py test myapp`: 441 OK. `npm test`: 82 passed, 0 failed.
+- The MTA's equipment list was fetched by GitHub Actions (run 51266170325): 398 accessible elevators, 190 from the street.
+  All matched to our stations by id. I read every street place in the result by eye.
+- Three CL-12 tests moved from 137 St (its elevators are now known) to Harlem-148 St; same assertions.
+
 ## 2026-12-23 · CL-09 stage 3 PR #36 review fixes (railroad layers) · Claude (reviewing session)
 
 - `python manage.py test myapp`: 463 OK (MTA live feeds unreachable from this machine, handled as before).

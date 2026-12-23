@@ -172,6 +172,11 @@ export function stepFreeNotes(result, option) {
   if (result.step_free_status !== STEP_FREE_VERIFIED) notes.push({ key: "a11y.noVerified", text: t("a11y.noVerified") });
   if (names(STATION_NOT_STEP_FREE)) notes.push({ key: "a11y.stationNotStepFree", text: t("a11y.stationNotStepFree", { stations: names(STATION_NOT_STEP_FREE) }) });
   if (names(ENTRANCE_UNVERIFIED)) notes.push({ key: "a11y.entranceUnverified", text: t("a11y.entranceUnverified", { stations: names(ENTRANCE_UNVERIFIED) }) });
+  // The server never lists an elevator at a station that is blocked; if outages weren't checked it flags each one.
+  (grade.elevators || []).forEach((e) => {
+    const key = e.outages_unknown ? "a11y.elevatorAtUnchecked" : "a11y.elevatorAt";
+    notes.push({ key, text: t(key, { station: e.station, places: e.at.join("; ") }) });
+  });
   if ((option.legs || []).some((leg) => isStreetWalk(leg) || (leg?.kind === "walk" && leg.how === "outside"))) notes.push(streetSteps);
   return notes;
 }
