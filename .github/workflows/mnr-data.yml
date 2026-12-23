@@ -20,6 +20,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt
+      - name: What the feed contains (files, fares, transfers)
+        run: |
+          curl -sSfL -A nyc-transit-class-project -o /tmp/mnr.zip https://rrgtfsfeeds.s3.amazonaws.com/gtfsmnr.zip
+          mkdir -p /tmp/mnr && cd /tmp/mnr && unzip -q /tmp/mnr.zip && ls -la
+          for f in agency.txt feed_info.txt fare_attributes.txt fare_rules.txt transfers.txt routes.txt; do echo "== $f"; head -n 12 "$f" 2>/dev/null || echo "(none)"; done
+          echo "== stops header + sample"; head -n 3 stops.txt; grep -i -E "grand central|harlem|yankees|new haven|stamford|white plains|croton|poughkeepsie" stops.txt | head -n 12
+          echo "== fare_rules count"; wc -l fare_rules.txt 2>/dev/null || true
       - name: Compile
         env:
           TIMETABLE_DOWNLOAD: "0"
