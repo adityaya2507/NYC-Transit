@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · IN-60 service-worker audit · Claude (Account 2)
+
+- `npm test`: 92 passed, 0 failed (10 new in `sw-runtime.test.mjs`; 6 of them fail on the old `sw.js`).
+- `python manage.py test myapp`: 460 OK (no Python change; `test_service_worker_is_served_from_the_root` still passes).
+- Not run: real-device offline checks (iOS standalone, airplane mode): need a phone (IN-62 / AD-03).
+
 ## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
 
 - `python manage.py test myapp`: 452 OK (1 new in `test_live_cancelled.py`; it fails without the fix).
