@@ -47,21 +47,32 @@ export const MNR_LINES = {
   "MNR-6": ["Waterbury Branch", "#EE0034", "WAT"],
 };
 export const isMnr = (route) => Object.hasOwn(MNR_LINES, route);
+// NYC Ferry routes (ids and colours from NYC Ferry's GTFS): [name, colour, bullet label].
+export const NYCF_LINES = {
+  "NYCF-AS": ["Astoria", "#FF6B00", "AST"],
+  "NYCF-ER": ["East River", "#00839C", "ER"],
+  "NYCF-RS": ["Rockaway-Soundview", "#4E008E", "RS"],
+  "NYCF-SB": ["South Brooklyn", "#FFD100", "SB"],
+  "NYCF-SG": ["St. George", "#D0006F", "SG"],
+};
+export const isNycFerry = (route) => String(route || "").startsWith("NYCF-");
 /** A railroad line (LIRR or Metro-North): its own ticket. */
 export const isRail = (route) => isLirr(route) || isMnr(route);
 /** MTA bus routes: B63, Bx12, M15-SBS, Q43, S79-SBS, QM68... (subway lines never mix letters and digits like this). */
 export const isBus = (route) => /^(B|Bx|BX|M|Q|S|X|BM|BxM|QM|SIM)\d/.test(String(route || ""));
 export const BUS_COLOR = "#0B7A75"; // one colour for local buses, unlike any subway line (and never red)
-for (const [route, [, color]] of Object.entries({ ...LIRR_LINES, ...MNR_LINES })) LINE_COLORS[route] = color;
-export const DARK_TEXT_LINES = ["N", "Q", "R", "W", "LIRR-1", "LIRR-2", "LIRR-3", "LIRR-5", "LIRR-6", "LIRR-8"]; // light bullets need black letters
+for (const [route, [, color]] of Object.entries({ ...LIRR_LINES, ...MNR_LINES, ...NYCF_LINES })) LINE_COLORS[route] = color;
+export const DARK_TEXT_LINES = ["N", "Q", "R", "W", "LIRR-1", "LIRR-2", "LIRR-3", "LIRR-5", "LIRR-6", "LIRR-8", "NYCF-SB"]; // light bullets need black letters
 export const DISPLAY_NAMES = { GS: "S", FS: "S", H: "S", SI: "SIR" }; // the feed's ids vs what riders call them
 export const LINE_NAMES = { GS: "42 St Shuttle", FS: "Franklin Av Shuttle", H: "Rockaway Park Shuttle", SI: "Staten Island Railway" };
 
 
-export const shortName = (route) => (isLirr(route) ? LIRR_LINES[route][2] : isMnr(route) ? MNR_LINES[route][2] : DISPLAY_NAMES[route] || route);
+export const shortName = (route) => (isLirr(route) ? LIRR_LINES[route][2] : isMnr(route) ? MNR_LINES[route][2]
+  : isNycFerry(route) ? (NYCF_LINES[route]?.[2] || route.slice(5)) : DISPLAY_NAMES[route] || route);
 export const longName = (route) =>
   isLirr(route) ? `LIRR ${LIRR_LINES[route][0]}`
   : isMnr(route) ? `Metro-North ${MNR_LINES[route][0]}`
+  : isNycFerry(route) ? `NYC Ferry ${NYCF_LINES[route]?.[0] || route.slice(5)}`
   : route === "6X" || route === "7X" ? t("line.express", { route: route[0] })
   : Object.hasOwn(LINE_NAMES, route) ? t(`line.${route}`) : t("line.name", { route });
 // Our own icons (brand/icons/), drawn in the same 24px, 2px-stroke style as the Lucide set.
@@ -82,6 +93,7 @@ export function bullet(route, size = "") {
   if (DARK_TEXT_LINES.includes(base)) node.classList.add("dark-text");
   if (shortName(base).length > 1) node.classList.add("wide");
   if (isRail(base)) node.classList.add("lirr"); // railroad bullets share the rounded-square shape
+  if (isNycFerry(base)) node.classList.add("ferry", "wide");
   if (isBus(base)) { node.classList.add("bus"); node.style.setProperty("--line", /SBS$/.test(base) ? "#00A1DE" : BUS_COLOR); }
   if (base === "SIF") { // Staten Island Ferry
     node.classList.add("ferry", "wide");

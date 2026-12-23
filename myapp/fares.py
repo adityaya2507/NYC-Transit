@@ -16,6 +16,10 @@ Rules (MTA fares since 2026-01-04, mta.info/fares-and-tolls):
   (`mnr_unpriced`).
 - `total` is what the whole trip costs (railroad tickets with known prices included, as before for
   the LIRR); `omny_total` is the OMNY part alone, so a railroad ticket is never counted as an OMNY tap.
+- NYC Ferry is its own ticket too (not OMNY, no transfer to or from the subway or buses): the one-way
+  price is the one NYC Ferry's GTFS publishes (fare_attributes.txt; $5.00 since 19 Oct 2026, matching
+  NYCEDC's announcement), and a ticket covers changes to other NYC Ferry routes within 120 minutes of
+  boarding (ferry.nyc ticket rules). No published fare, or more than one, means no price is shown.
 - Weekly caps: $35 for subway + local bus, $67 including express buses (12 paid rides, then free).
 """
 from . import buses
@@ -170,11 +174,24 @@ def _mnr_tickets(stretch):
     return tickets
 
 
+FERRY_TRANSFER_SECONDS = 120 * 60  # NYC Ferry: free changes to other routes within 120 minutes of activation
+
+
+def nycferry_price():
+    """The one-way NYC Ferry fare from its feed, or None (no fare, or several we can't choose between)."""
+    from . import nycferry
+
+    prices = {f["price"] for f in nycferry.fares() if f.get("currency", "USD") in ("USD", "")}
+    return prices.pop() if len(prices) == 1 else None
+
+
 def _kind(leg):
     if leg.get("mode") == "lirr" or str(leg.get("route", "")).startswith("LIRR-"):
         return "lirr"
     if leg.get("mode") == "mnr" or str(leg.get("route", "")).startswith("MNR-"):
         return "mnr"
+    if leg.get("mode") == "nycferry" or str(leg.get("route", "")).startswith("NYCF-"):
+        return "nycferry"
     if leg.get("mode") == "ferry":
         return "ferry"
     if leg.get("mode") == "bus":
@@ -192,7 +209,9 @@ def trip_fare(legs):
     express = lirr = False
     lirr_unpriced = False
     mnr = mnr_unpriced = False  # rode Metro-North; and a ticket with no known price (see the module docstring)
-    rail_tickets = 0.0  # railroad ticket prices included in total (never OMNY)
+    rail_tickets = 0.0  # railroad and NYC Ferry ticket prices included in total (never OMNY)
+    nycferry = nycferry_unpriced = False
+    ferry_price = ferry_paid_at = None
     mnr_done = set()  # later rides of a Metro-North stretch, already priced with its first ride
     prev_period = None
     for leg in legs:
@@ -208,6 +227,23 @@ def trip_fare(legs):
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            continue
+        if kind == "nycferry":
+            # Its own ticket; changes to other NYC Ferry routes within 120 minutes are free.
+            nycferry = True
+            if prev and prev[0] == "nycferry" and ferry_paid_at is not None and depart is not None \
+                    and depart - ferry_paid_at <= FERRY_TRANSFER_SECONDS:
+                leg["fare_paid"] = 0.0 if ferry_price is not None else None
+            else:
+                ferry_price = nycferry_price()
+                ferry_paid_at = depart
+                leg["fare_paid"] = ferry_price
+                if ferry_price is None:
+                    nycferry_unpriced = True
+                else:
+                    total += ferry_price
+                    rail_tickets += ferry_price
+            prev = ("nycferry", leg.get("arrive"))
             continue
         if kind == "mnr" and id(leg) in mnr_done:
             prev = ("mnr", leg.get("arrive"))
@@ -260,7 +296,7 @@ def trip_fare(legs):
             prev = ("lirr", leg.get("arrive"))
             continue
         in_window = paid_at is None or depart is None or depart - paid_at <= TRANSFER_WINDOW_SECONDS
-        if prev is None or prev[0] in ("lirr", "mnr") and paid_at is None:
+        if prev is None or prev[0] in ("lirr", "mnr", "nycferry") and paid_at is None:
             total += EXPRESS if kind == "express" else BASE
             rides_paid += 1
             paid_at, transfer_left = depart, kind != "lirr"
@@ -287,4 +323,5 @@ def trip_fare(legs):
     return {"total": round(total, 2), "rides_paid": rides_paid, "express": express, "lirr": lirr,
             "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes,
             "lirr_unpriced": lirr_unpriced, "mnr": mnr, "mnr_unpriced": mnr_unpriced,
+            "nycferry": nycferry, "nycferry_unpriced": nycferry_unpriced,
             "omny_total": round(total - rail_tickets, 2)}
