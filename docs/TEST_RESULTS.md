@@ -117,3 +117,9 @@ Django 429 passed, JS 81 passed. On a3a6f61 versus CX-11, median of 31 warm Requ
 From `docs/final-report-2.0.md` § Test results: both GitHub workflows ("CI and Deploy", "Browser
 tests") passed on each `nav-work-N` branch before `main` was fast-forwarded. Search suite (157
 queries) not re-run on production. Last run (Session A): 87% first hit, 93% top five.
+
+### CX-11 review on f4e8438
+
+445 Django and 81 JS tests passed. Compared all 493 bundled rows against the original ID and case-insensitive name scans, including real duplicate 23 St entries, and compared the complete GET response byte for byte with JsonResponse of the source file.
+
+Consumer audit on main and the new mode changes in #17, #28, #31, #36 and #37 found no in-place writes to shared catalog rows. Accessibility, arrivals, geocoding, planned work, planner, reliability, spelling, timetable and trains read rows or project new indexes. The exit, map and transit builders group input into new objects. Metro-North and LIRR build separate rail records. Transit combines references into a new lookup, and line_stops projects fresh stop dicts before lines.py adds step_free. Map data projects new dicts. Favorites coerces IDs to strings. Station pages spread into a fresh dict before adding transfers. The importer clears the local snapshot. Restart other processes after an out-of-process import, since other workers and their derived caches are independent. Keep catalog rows and nested lists read-only.

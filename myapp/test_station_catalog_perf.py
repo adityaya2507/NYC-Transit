@@ -36,3 +36,18 @@ class StationCatalogTests(SimpleTestCase):
             second = self.client.get("/api/stations/")
             self.assertNotEqual(first.content, second.content)
             self.assertEqual(second.json(), stations.catalog())
+
+    def test_entire_bundled_catalog_matches_original_lookups(self):
+        import json
+
+        data = json.loads(stations.CATALOG_PATH.read_text())
+        rows = data["stations"]
+        self.assertGreater(sum(row["name"] == "23 St" for row in rows), 1)
+        self.assertIsNone(stations.resolve_name("23 ST"))
+        for row in rows:
+            self.assertIsInstance(row["id"], str)
+            self.assertEqual(stations.station_by_id(row["id"]), row)
+            matches = [r for r in rows if r["name"].casefold() == row["name"].casefold()]
+            self.assertEqual(stations.resolve_name(row["name"]), row if len(matches) == 1 else None)
+        self.assertIsNone(stations.station_by_id(167))
+        self.assertEqual(self.client.get("/api/stations/").content, JsonResponse(data).content)
