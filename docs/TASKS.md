@@ -65,7 +65,7 @@ Last updated: 2026-12-23 by Claude: CL-08 review fixes (PR #6); CL-09 stage 1 an
 | AD-03 | iPhone tests: `docs/navigation-testing-checklist.md`, the route-preview sheet, home-screen install, update bar | open |
 | AD-04 | Keep-warm: UptimeRobot (free) on the site, or approve a paid instance (CL-07) | open |
 | AD-05 | Onboard Muse: give it this repo and point it at `AGENTS.md` | open |
-| AD-06 | Render auto-deploy (CL-08, D-006): run the three dashboard checks in `docs/deploy-and-rollback.md` § Auto-deploy, then link the service through the GitHub app with Auto-Deploy "After CI Checks Pass" if you approve (after BUG-35, or accept an occasional skipped deploy) | open |
+| AD-06 | Render auto-deploy (CL-08, D-006): "After CI Checks Pass" is already on. Run the read-only checks in `docs/deploy-and-rollback.md` § Auto-deploy → Next steps (Render GitHub app access to `NYC-Transit`; is the service GitHub-connected or URL-linked; Render Events for `f84ec27` / `fa686ed`). No relinking or access change unless that shows it's needed | open |
 
 ## ChatGPT: strategy and review
 

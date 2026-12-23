@@ -36,32 +36,36 @@ approval by Aditya; the PR #17 review asked for the D-011 route. The source is r
 **Consequences:** Muse recommended yes (PR #15 review). Stage 2 (planner, fares) can proceed.
 No cost, key or account involved.
 
-## D-006 · 2026-12-21 · Render auto-deploy from `main` (CL-08) · proposed (needs Aditya)
+## D-006 · 2026-12-21, revised 2026-12-23 · Render auto-deploy from `main` (CL-08) · proposed (needs Aditya)
 
-**Context:** Render never deploys by itself (BUG-07), so every release waits for someone with
-the Render dashboard. The code can't fix this; the cause is in Render's service settings or the
-Render GitHub app's access to this fork (`docs/deploy-and-rollback.md` § Auto-deploy).
+**Context:** Render doesn't deploy by itself (BUG-07). Render's configuration, read through its API
+on 2026-12-23 (ChatGPT, PR #6 review), is already `autoDeploy: yes`, `autoDeployTrigger: checksPass`,
+branch `main`, repository `https://github.com/adityaya2507/NYC-Transit`. Even so, `f84ec27`, with
+every check green at 16:41 UTC, wasn't deployed. So the trigger isn't the cause, and turning it on
+again won't fix it. The cause is unconfirmed. The likeliest one is that Render isn't receiving
+GitHub events for this repo (URL-linked, or its GitHub app can't see the fork). Our own checks can
+also delay or skip deploys: CL-01's 20-minute Production runs main check (cancelled when a newer
+push arrives) and failed `Push alerts` runs (BUG-35). Details: `docs/deploy-and-rollback.md`
+§ Auto-deploy.
 
-**Options:** link the service to `adityaya2507/NYC-Transit` through the Render GitHub app on
-branch `main`, then pick a trigger: (a) **After CI Checks Pass**; (b) **On Commit**; (c) a deploy
-hook called from GitHub Actions after the tests (needs a repository secret and a workflow change);
-(d) keep Manual Deploy.
+**Proposal:**
+1. Keep **After CI Checks Pass**. Under D-011, merge commits reach `main` without having been
+   tested as a PR head.
+2. Aditya checks, read-only, whether the Render GitHub app has access to `NYC-Transit`, whether
+   the service shows as GitHub-connected, and what Render's Events say about `f84ec27` /
+   `fa686ed` (AD-06).
+3. The CL-01 / IN-15 owners make post-deploy checks start after the deploy rather than on the push,
+   so they don't gate the deploy they wait for. Muse reviews any workflow permission change.
+4. Fix BUG-35.
 
-**Proposal:** (a), revised after Muse's review (PR #6, 2026-12-23). Under D-011, merge commits
-reach `main` without having been tested as a PR head, so Render should wait for **CI and
-Deploy** on them. IN-15 (PR #52) proposes the same trigger in `render.yaml`. Fix BUG-35 first
-(scheduled `Push alerts` 502s count as failed checks on the newest commit), or accept an
-occasional skipped deploy. Also change how CL-01's Production version check starts first: it runs
-on each push to `main` and waits up to 20 min for that commit to go live, so under (a) Render
-would wait for it, and it would end "behind" before the deploy. Until both are done, (b) with
-branch protection is the safer interim setting. (b) only with branch protection requiring Tests + Browser and
-up-to-date branches. (c) only if the GitHub link can't be fixed. Don't recreate the service unless
-it can't be relinked. If it must be recreated, copy `DJANGO_SECRET_KEY`, `PUSH_VAPID_SECRET` and
-`DATABASE_URL` over first.
+No relinking, app-access change or recreated service unless step 2 shows it's needed and Aditya
+approves. If the service ever has to be recreated, copy `DJANGO_SECRET_KEY`, `PUSH_VAPID_SECRET`
+and `DATABASE_URL` over first. A deploy hook from Actions is the fallback only if the link can't be
+fixed. "On Commit" only with branch protection requiring Tests + Browser.
 
-**Consequences:** every merge to `main` goes live within minutes, so reviews before merge matter
-more. Rollback stays as documented (Render → Events → Rollback). No cost. No new provider.
-Linking the service and choosing the trigger are Render settings, so they stay with Aditya (AD-06).
+**Consequences:** once fixed, every merge to `main` goes live after its checks pass, so reviews
+before merge matter more. Rollback stays as documented (Render → Events → Rollback). No cost. No
+new provider. Render settings and the GitHub app's access stay with Aditya.
 
 ## D-005 · 2026-12-20 · Step-free trip safety rule · in review (CL-12 PR)
 

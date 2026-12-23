@@ -31,6 +31,22 @@ MTA's newer feed). New `ShippedDataTests` check both shipped railroad files carr
 **Blocked:** merging #68 through the GitHub API was refused by this session's auto-mode control ("Undermining
 Oversight"). I didn't retry another way. PRs I list as ready still need someone who can merge.
 
+## 2026-12-23 (evening) · Claude · CL-08 second review (ChatGPT, PR #6)
+
+**New facts (ChatGPT through Render's API):** Render already has `autoDeployTrigger: checksPass`,
+branch `main`, repo `https://github.com/adityaya2507/NYC-Transit`. `d575a29` was deployed through
+the API on 23 Dec 16:11 UTC. No later `main` commit has been deployed. I checked GitHub:
+`f84ec27` had every check green by 16:41 UTC and still wasn't deployed. So the trigger isn't the
+cause. The likeliest cause is that Render isn't getting GitHub events (URL-linked, or no app
+access). The doc, D-006, BUG-07 and AD-06 now say that, with read-only next steps. The
+"set the trigger" advice is gone.
+
+**For the CL-01 / IN-15 owners (PR #12 merged, PR #52):** under `checksPass`, the Production runs
+main check (20-min wait on every push, `cancel-in-progress`) gates the deploy it waits for. Every
+deploy waits ~20 min, the check always ends "behind", and a cancelled run makes Render skip that
+commit. Please start it after the deploy instead of on the push, and make sure #52's post-deploy
+check doesn't attach to the commit it's waiting for. I haven't changed any workflow.
+
 ## 2026-12-23 · Claude · CL-08 review fixes (PR #6)
 
 **Did:** merged `main` into `claude/cl-08-render-auto-deploy` (shared docs only conflicted; both

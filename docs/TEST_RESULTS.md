@@ -30,6 +30,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   11 of the 16 `test_mnr_fares` tests fail. #50 merged with `main` locally: 558 OK, plus six express corridors
   planned on the 2017 fixture. #44: 446 OK, three JFK trips planned on the fixture.
 
+## 2026-12-23 (evening) · CL-08 PR #6 second review fix · Claude
+
+- Docs only (`docs/deploy-and-rollback.md`, DECISIONS, BUGS, TASKS, HANDOFF, CHANGELOG). Local app suites
+  not re-run, as the reviewer allowed for a docs-only change under D-011. Required GitHub CI runs on the push.
+- Checked by reading GitHub check runs on `main` (no production access from here): `f84ec27` all checks
+  green by 16:40:56 UTC; Production runs main cancelled on `1bae4ac`, `dea3211`, `408b33f`, `4317224`, `ac02e66`.
+
 ## 2026-12-23 · CL-08 PR #6 with `main` merged in (latest: fa686ed) · Claude
 
 - Docs only. `python manage.py test myapp`: 622 OK. `npm ci && npm test`: 95 passed, 0 failed (on `main` fa686ed merged in).

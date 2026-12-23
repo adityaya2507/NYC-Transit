@@ -5,7 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
-- Docs: why Render doesn't auto-deploy (BUG-07) and what to check and change in the Render dashboard
+- Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
+  on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
   (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
 - Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
