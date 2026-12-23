@@ -8,7 +8,7 @@ On Linux, use an unprivileged account with PostgreSQL 16 client and server binar
 NYC_RECOVERY_DRILL=1 python manage.py test myapp.test_recovery
 ```
 
-The opt-in test creates a fresh socket-only PostgreSQL cluster in a private temporary directory. It migrates a synthetic database, inserts a sample account, favorite, inert device and counter, takes a custom-format logical dump, restores to a different empty database in one transaction, and checks migration state, ownership, counter uniqueness and user sequence advancement. It stops the temporary server and removes temporary data on exit. No source URL is accepted. The normal suite skips this test when the flag is absent.
+The opt-in test creates a fresh socket-only PostgreSQL cluster in a private temporary directory. It migrates a synthetic database, inserts two owners with separate favorites and inert devices plus a daily counter, takes a custom-format logical dump, restores to a different empty database in one transaction, and checks migration state, ownership, counter uniqueness and user sequence advancement. It requests shutdown even after startup errors and preserves the first failure if cleanup also fails. Check for a remaining process if shutdown fails. The restored copy receives a new user before the original is checked again. No source URL is accepted. The normal suite skips this test when the flag is absent.
 
 A passing drill demonstrates compatibility of this schema and fixture with local logical restore. It cannot establish production recovery time, actual backup availability, complete data integrity or availability of paid recovery features.
 
