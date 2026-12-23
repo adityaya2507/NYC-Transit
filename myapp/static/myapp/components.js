@@ -37,18 +37,43 @@ export const LIRR_LINES = {
   "LIRR-12": ["City Terminal Zone", "#4D5357", "CTZ"],
 };
 export const isLirr = (route) => Object.hasOwn(LIRR_LINES, route);
+// Metro-North lines (ids from the MTA's Metro-North GTFS): [name, official color from its routes.txt, bullet label].
+export const MNR_LINES = {
+  "MNR-1": ["Hudson Line", "#009B3A", "HUD"],
+  "MNR-2": ["Harlem Line", "#0039A6", "HAR"],
+  "MNR-3": ["New Haven Line", "#EE0034", "NH"],
+  "MNR-4": ["New Canaan Branch", "#EE0034", "NC"],
+  "MNR-5": ["Danbury Branch", "#EE0034", "DAN"],
+  "MNR-6": ["Waterbury Branch", "#EE0034", "WAT"],
+};
+export const isMnr = (route) => Object.hasOwn(MNR_LINES, route);
+/** A railroad line (LIRR or Metro-North): its own ticket. */
+export const isRail = (route) => isLirr(route) || isMnr(route);
+/** The map's "show" switch for a railroad station kind ("lirr" or "mnr"); null for anything else. */
+export const RAIL_SWITCHES = { lirr: "show-lirr", mnr: "show-mnr" };
+export const railSwitchFor = (kind) => RAIL_SWITCHES[kind] || null;
+/**
+ * Should the map leave this railroad line out altogether (not even drawn faded)?
+ * Yes when its railroad's switch is off, unless the line is focused or a trip is on show.
+ * state: { showLirr, showMnr, focusLine, inTrip }. Subway lines are never hidden here.
+ */
+export function railLineHidden(route, { showLirr = false, showMnr = false, focusLine = null, inTrip = false } = {}) {
+  if (!isRail(route) || focusLine === route || inTrip) return false;
+  return isMnr(route) ? !showMnr : !showLirr;
+}
 /** MTA bus routes: B63, Bx12, M15-SBS, Q43, S79-SBS, QM68... (subway lines never mix letters and digits like this). */
 export const isBus = (route) => /^(B|Bx|BX|M|Q|S|X|BM|BxM|QM|SIM)\d/.test(String(route || ""));
 export const BUS_COLOR = "#0B7A75"; // one colour for local buses, unlike any subway line (and never red)
-for (const [route, [, color]] of Object.entries(LIRR_LINES)) LINE_COLORS[route] = color;
+for (const [route, [, color]] of Object.entries({ ...LIRR_LINES, ...MNR_LINES })) LINE_COLORS[route] = color;
 export const DARK_TEXT_LINES = ["N", "Q", "R", "W", "LIRR-1", "LIRR-2", "LIRR-3", "LIRR-5", "LIRR-6", "LIRR-8"]; // light bullets need black letters
 export const DISPLAY_NAMES = { GS: "S", FS: "S", H: "S", SI: "SIR" }; // the feed's ids vs what riders call them
 export const LINE_NAMES = { GS: "42 St Shuttle", FS: "Franklin Av Shuttle", H: "Rockaway Park Shuttle", SI: "Staten Island Railway" };
 
 
-export const shortName = (route) => (isLirr(route) ? LIRR_LINES[route][2] : DISPLAY_NAMES[route] || route);
+export const shortName = (route) => (isLirr(route) ? LIRR_LINES[route][2] : isMnr(route) ? MNR_LINES[route][2] : DISPLAY_NAMES[route] || route);
 export const longName = (route) =>
   isLirr(route) ? `LIRR ${LIRR_LINES[route][0]}`
+  : isMnr(route) ? `Metro-North ${MNR_LINES[route][0]}`
   : route === "6X" || route === "7X" ? t("line.express", { route: route[0] })
   : Object.hasOwn(LINE_NAMES, route) ? t(`line.${route}`) : t("line.name", { route });
 // Our own icons (brand/icons/), drawn in the same 24px, 2px-stroke style as the Lucide set.
@@ -68,7 +93,7 @@ export function bullet(route, size = "") {
   node.style.setProperty("--line", LINE_COLORS[base] || "#808183");
   if (DARK_TEXT_LINES.includes(base)) node.classList.add("dark-text");
   if (shortName(base).length > 1) node.classList.add("wide");
-  if (isLirr(base)) node.classList.add("lirr");
+  if (isRail(base)) node.classList.add("lirr"); // railroad bullets share the rounded-square shape
   if (isBus(base)) { node.classList.add("bus"); node.style.setProperty("--line", /SBS$/.test(base) ? "#00A1DE" : BUS_COLOR); }
   if (base === "SIF") { // Staten Island Ferry
     node.classList.add("ferry", "wide");

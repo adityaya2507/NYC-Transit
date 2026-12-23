@@ -1,4 +1,5 @@
 """Walking routes (/api/walk/): routed when the router answers, a labelled estimate when not."""
+import time
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -23,6 +24,8 @@ class WalkingTests(SimpleTestCase):
     def setUp(self):
         walking._answers.clear()
         cache.clear()
+        walking._tally.clear()
+        walking._flushed[0] = time.time()  # no background write to the database during these tests
 
     def test_routed_walk_with_steps_and_attribution(self):
         with patch.object(walking, "fetch", return_value=OSRM_SAMPLE) as fetch:
