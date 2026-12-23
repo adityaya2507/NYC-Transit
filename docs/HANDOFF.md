@@ -132,6 +132,30 @@ whether that's yours (IN-07) or mine.
 | `myapp/buses.py`, `build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers and steps only) | Claude | CL-02 | 2026-12-21 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
+| `docs/walking-router-evaluation.md` (new) | Claude | CL-04 | 2026-12-21 |
+
+## 2026-12-21 · Claude · CL-04
+
+**Did:** walking router evaluation, `docs/walking-router-evaluation.md`, and proposal D-008
+(self-hosted Valhalla on a NYC extract, staged). Doc only; no app code. Branch
+`claude/cl-04-walk-router-eval`.
+
+**Found:** BUG-32: step-free trips' street walks can use stairs (OSRM foot profile). CL-12 fixed
+the stations, not the walks. Also: navigation reroutes rarely hit the cache (they start
+wherever you are), so walking navigation is the first thing to fall back to estimates under load.
+
+**Not measured:** memory/disk/build for a NYC extract and route accuracy. This sandbox can't
+reach Geofabrik or the FOSSGIS servers. The doc has the commands for stage 2.
+
+**Muse answered (MU-03, PR #9 review on d8ae5ac):** FOSSGIS Valhalla = limited evaluation/failover
+only, not a production dependency without FOSSGIS's OK (routing is substantial here); ORS free tier
+2,000 directions/day, 40/min. Doc and D-008 updated. For MU-11: 30 golden NYC walks (entrance ↔ address) would be the accuracy check for stage 2.
+
+**For Aditya:** D-008 stage 3 needs a server (money and an account). Nothing to do until stage 2
+numbers are in.
+
+**Next for Claude:** a walks-served vs estimates counter in `/ops/metrics/` (small, my area) would
+show today's real fallback rate; not done in this doc-only PR.
 
 ## 2026-12-23 · Claude (Account 1) · CL-16 where the elevators are
 

@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-21 · CL-04 walking router evaluation (PR, docs only) · branch `claude/cl-04-walk-router-eval` · Claude
+
+- `python manage.py test myapp`: 362 tests, OK (on `main` + docs; the 408 on PR #2 include CL-12's new tests).
+  Live MTA feeds unreachable from this sandbox; the suite doesn't depend on them.
+- `npm test`: 76/76 pass (after `npm ci`; without it, 2 files fail only because `linkedom` isn't installed).
+- Not run: the router build and golden-walk comparison in `docs/walking-router-evaluation.md`
+  ("How to measure"). This sandbox can't reach Geofabrik or the FOSSGIS servers.
+- Browser tests not run: no app code changed.
 ## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
 
 - `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,

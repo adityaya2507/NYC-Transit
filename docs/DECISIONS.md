@@ -4,6 +4,30 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-008 · 2026-12-21 · Walking routes: self-hosted Valhalla on a NYC extract, staged · proposed (needs Aditya)
+
+**Context.** Street walks come from the FOSSGIS public OSRM foot server: 1 request/s for the whole
+app, "no heavy usage", no SLA (BUG-11). Its foot profile walks over stairs, so step-free trips
+can send riders up steps (BUG-32), and the planner ranks trips on straight-line walk estimates
+that don't match the routed walks (part of BUG-24). Full comparison: `docs/walking-router-evaluation.md` (CL-04).
+
+**Options.** A: stay. B: FOSSGIS public Valhalla. C: openrouteservice hosted (key, quota).
+D: self-hosted Valhalla. E: self-hosted OSRM foot. F: self-hosted GraphHopper.
+
+**Proposal.** D, in stages: (1) keep A; B with `type: wheelchair` for limited evaluation and
+failover only, not as a production dependency unless FOSSGIS confirms in writing (Muse, MU-03:
+routing is a substantial part of this app); (2) measure a NYC-extract Valhalla build (memory, disk, golden
+walks) at no cost; (3) host it (small VPS ~€6–9/month or Render Standard $25/month, **needs
+Aditya's approval under D-002**) with FOSSGIS OSRM and the estimate as fallbacks; (4) use its
+matrix for planner walk times, behind a flag.
+
+**Consequences.** One more service to run and rebuild weekly (Claude's). No change for visitors
+until stage 3, then routes that avoid stairs on step-free trips and fewer estimates. Rejecting D
+leaves A in place with the risks written down. Wheelchair costing doesn't guarantee step-free
+routes, so the BUG-32 warning stays until golden walks (MU-11) prove otherwise. A self-hosted
+router must not be an open proxy, and any router goes into the privacy inventory (it receives
+GPS-derived points). Stage 3 is deferred while spending stays at $0.
+
 ## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · accepted (under D-011, 2026-12-23)
 
 **Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North
