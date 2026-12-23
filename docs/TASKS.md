@@ -8,7 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; CL-09b/c/d and IN-06/06b in review.
+Last updated: 2026-12-23 by Claude (CL-07 PR #13 updated with main).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
@@ -22,7 +22,7 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 | CL-04b | **Walk and navigation counters** (CL-04 follow-up): count walks routed / estimated / busy on the server, record `nav_arrived` and `nav_reroute`, show the estimate rate on `/ops/metrics/` | in review: PR #11 | Claude, 2026-12-22 | `claude/cl-04b-walk-metrics` | `myapp/walking.py`, `feedback.py`, `nav-live.js`, `ops_metrics.html`, `myapp/test_walk_counts.py` (new), `myapp/test_walking.py` (setUp only) |
 | CL-05 | **Self-hosted geocoding infrastructure evaluation** (Pelias / Photon / Nominatim self-hosted: hosting cost, memory, update process, speed). Accuracy and provider terms are Muse's (MU-02, MU-03); write one shared doc | open | Claude (+ Muse for accuracy) | `claude/cl-05-geocoder-infra-eval` | `docs/geocoding-evaluation.md` |
 | CL-06 | **Trip alternatives sometimes show one option** (BUG-01) | open | Claude | | `myapp/planner.py`, `transit.py` |
-| CL-07 | **Cold starts:** first visit after 15 min idle takes 25–40 s (free Render). Options doc: keep-warm pinger vs paid instance vs lighter start-up. Paid needs AD approval | open | Claude | | `docs/performance-and-costs.md`, start-up code |
+| CL-07 | **Cold starts:** first visit after 15 min idle takes 25–40 s (free Render). Options doc: keep-warm pinger vs paid instance vs lighter start-up. Paid needs AD approval | in review: PR #13 | Claude, 2026-12-22 | `claude/cl-07-cold-starts` | `docs/cold-starts.md` (new), `docs/performance-and-costs.md`, `docs/DECISIONS.md` (proposal only). Doc only: no code, workflow or `render.yaml` change |
 | CL-08 | **Render auto-deploy not firing** after green CI (BUG-07). Find the cause (Render setting vs deploy hook), document the fix | open | Claude | | `docs/deploy-and-rollback.md`, `render.yaml` |
 | CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | in review: PR #15 (Metro-North stage 1: data build only, not in the planner yet). Next: stage 2 planner + zone fares, stage 3 map; then PATH, NYC Ferry, Citi Bike | Claude, 2026-12-22 | `claude/cl-09-metro-north` | `myapp/mnr.py` (new), `myapp/management/commands/build_mnr_data.py` (new), `myapp/management/commands/build_transit_data.py` (shared rail-line builder; LIRR output unchanged), `.github/workflows/mnr-data.yml` (new, read-only), `myapp/test_mnr.py` (new), `myapp/testdata/mnr_gtfs/` (new) |
 | CL-09b | **Metro-North stage 2:** in both planners (offered like the LIRR: unasked only when clearly quicker), Grand Central / Harlem-125 St / Marble Hill links to the subway, step-free from the feed, fares: own ticket with **no price** (the GTFS has no fare tables). Map layer is stage 3 | in progress | Claude, 2026-12-23 | `claude/cl-09b-mnr-planner` (stacked on #15) | `myapp/transit.py`, `planner.py`, `fares.py`, `static/myapp/components.js`, `trip.js`, `i18n.js`, `i18n-nav.js` (claimed in HANDOFF), `.github/workflows/mnr-data.yml`, `myapp/test_mnr_planner.py` (new) |

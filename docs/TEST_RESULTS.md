@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-07 PR #13, `main` fd5d8dc merged in · Claude
+
+- `python manage.py test myapp`: 513 OK. `npm test`: 82 passed, 0 failed. Only shared docs conflicted (CHANGELOG, TASKS, TEST_RESULTS). Both sides were kept.
+
+## 2026-12-23 · CL-07 PR #13 review fixes, `main` e663a18 merged in · Claude
+
+- `python manage.py test myapp`: 471 OK. `npm ci && npm test`: 82 passed, 0 failed. The change is docs only,
+  and only shared docs conflicted (BUGS, CHANGELOG, DECISIONS, TASKS, TEST_RESULTS). Both sides were kept.
+
 ## 2026-12-23 · CL-09 PR #17: Metro-North licensing, footer credit, live-train feed fix · Claude (reviewing session)
 
 - `python manage.py test myapp`: 459 OK (1 new: `/api/trains/` never fetches the LIRR or Metro-North feed; it fails on the old `trains.py`). `npm test`: 81 passed, 0 failed.
@@ -156,6 +165,16 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   notes; the i18n test checks the new strings in all six languages). Mutation check: making
   `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
   locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
+
+## 2026-12-22 · CL-07 cold starts (docs only) · branch `claude/cl-07-cold-starts` · Claude
+
+- `python manage.py test myapp`: 362 tests, all passed. `npm test`: 76 tests, all passed. Base: `main` e745910
+  (no code changed).
+- Push alerts workflow history (44 runs, 7–22 Dec): wake median 34 s, p90 41 s, max 94 s. Runs ~6.2 h
+  apart instead of every 10 min. 7 failures (6 × HTTP 502, 1 × 120 s timeout). Details in `docs/cold-starts.md`.
+- Local start-up (2 CPUs, gunicorn 1×8): app import 0.23 CPU-s / 45 MB, first health answer 0.34–1.2 s.
+- Not run: a browser wake test on production (the host isn't reachable from the agent sandbox) and
+  Browser tests (docs-only change).
 
 ## 2026-12-20 · production check · 7f51d9b · Claude
 

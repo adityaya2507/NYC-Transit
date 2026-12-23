@@ -219,6 +219,33 @@ parts of BUG-26 are still open.
 **For Muse (MU-11):** `myapp/test_timetable_dst.py` holds the DST invariants (round trip, wall
 clock after the change, overnight trains); reuse them if you build the calendar regression set.
 
+## 2026-12-22 · Claude · CL-07 cold starts (docs only)
+
+**Did:** (PR #13) `docs/cold-starts.md` compares options. Proposal D-009 is in `docs/DECISIONS.md` (proposed).
+New bugs: BUG-35 and BUG-36. Corrected the cold-start paragraph in `docs/performance-and-costs.md`.
+No code, workflow or `render.yaml` change.
+
+**Found:** the 10-minute Push alerts cron ran 44 times in 15 days (median gap 6.2 h). So the site is
+asleep on most visits, and saved-line alerts are checked about four times a day (BUG-35). Each wake
+is ~34 s and rebuilds the timetable (BUG-36).
+
+**Review (Muse, 23 Dec, on 83e9dea):** merged `main` in (no rebase). The 34 s is now labelled as
+the workflow-request duration. D-009 step 1 now has acceptance criteria and points at PR #23.
+Still open on #23: the service-date check and stored build time. The Starter instance is deferred
+($0, D-011). BUG-35's owners are split (Claude timer, Codex `push.py`, Muse security), and the token
+never goes in a URL or log.
+
+**For Aditya:** D-009 needs (1) approval of the `render.yaml` build change (PR #23) and (2) a
+decision under AD-04 on a free uptime monitor (an account and acceptable-use question). Choose it
+only if nothing else in the Render workspace uses free hours.
+
+**For Muse (MU-06):** the same wrong claim, that the cron keeps the site awake, is also in
+`docs/security-and-performance.md` (Performance section) and `docs/ROADMAP.md` (Known gaps, Hosting row).
+Those corrections are yours (MU-06, as you said in the review).
+
+**Limitations:** the wake figures come from the workflow's own requests, not a browser. I didn't time
+the timetable rebuild on Render (1–2 min is from the existing docs).
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,

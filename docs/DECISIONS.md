@@ -70,6 +70,31 @@ streamlined review; branch protection, security controls and rollback stay; spen
 security restrictions are never bypassed. Recorded in `AGENTS.md` § "Review, merge and deploy". Supersedes
 the merge/deploy parts of D-004.
 
+## D-009 · 2026-12-22 · Cold starts: timetable in the deploy, then keep-warm or paid · proposed (Claude, CL-07)
+
+**Context.** The free instance is asleep on most visits: the 10-minute GitHub cron that was meant to
+keep it awake ran every ~6 h (BUG-35). The workflow's request to the sleeping site took ~34 s (median, 37 runs; workflow-request duration, not a browser load), then trips use typical
+times for 1–2 min while the timetable is downloaded and compiled again (BUG-36). Our start-up
+code is ~2–3 s of that; the rest is Render. Details and figures: `docs/cold-starts.md`.
+
+**Options.** A leave it · B compile the timetable at build time so it survives sleep (free;
+changes `render.yaml`) · C free uptime monitor on `/api/push/key/` every 5 min (account needed;
+uses ~744 of the workspace's 750 free hours, so all free services get suspended if anything else
+in the workspace uses hours) · D Starter instance, $7/month at the 10 Dec reading · E trim
+start-up code (≤ 3 s, not worth it alone).
+
+**Proposal.** 1) B now: PR #23 (CL-07b), once Aditya approves the `render.yaml` build change.
+Acceptance criteria are in `docs/cold-starts.md` § Recommendation: the build never fails on an MTA
+outage; the bundled file has a defined age and expiry; a stale timetable is used over typical times
+only while its service dates cover today; freshness tests. 2) C (a free monitor) is an account and
+acceptable-use decision for Aditya (AD-04), and only if nothing else in the workspace uses free hours.
+D (Starter, $7/month) is deferred: spending stays at $0 (D-011). 3) Fix the alerts timer separately
+(BUG-35): Claude does the timer and infrastructure, Codex `push.py`, Muse the security review. The
+token is never put in a URL or a log. A keep-warm ping must not touch the database (Neon's free
+compute hours).
+
+**Needs Aditya:** approval of step 1's `render.yaml` change; the C decision; any account or spend.
+
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 
 Aditya (founder, decides), ChatGPT (strategy, review), Claude and Muse (implementation) work

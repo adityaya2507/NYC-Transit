@@ -18,9 +18,12 @@ If the child can't be started it builds in-process as before; `TIMETABLE_BUILD_P
 off. Tests: `myapp/test_performance.py` (the command is niced, its file is read, a failed build is
 an error and not a hang, the child really starts Django with lowered priority).
 
-**Cold start.** The free instance sleeps after 15 minutes without traffic and takes about a minute
-to wake (Render's own figure). The 10-minute push-alerts job keeps it awake most of the time; the
-service worker shows the saved app after 8 s to returning visitors. Only a paid instance removes it.
+**Cold start.** The free instance sleeps after 15 minutes without traffic. The push-alerts workflow's request to the
+sleeping site took 34 s (median of 37 runs, 7–22 Dec; a workflow-request duration, not a browser load; Render says "about one minute"). *Correction (22 Dec):* this doc used to
+say the 10-minute push-alerts job keeps the instance awake. It doesn't: GitHub ran that schedule
+about every 6 hours (BUG-35), so the site is asleep on most visits. After each wake the timetable is
+built again, because the free instance loses its files (BUG-36). The service worker shows the saved
+app after 8 s to returning visitors. Options and a proposal: `docs/cold-starts.md`, D-009.
 
 ## Controlled load test
 
