@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Docs: agents may merge independently reviewed PRs and deploy (D-011, AGENTS.md).
 - Step-free trips (CL-12): never use a station whose accessible elevator is out (now or scheduled
   during the trip), also from or to an address and on the typical-times planner. Never name a
   stairway as the entrance. Say "outages not checked" when the MTA feed is down or stale.

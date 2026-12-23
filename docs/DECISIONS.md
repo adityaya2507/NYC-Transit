@@ -4,6 +4,16 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-011 · 2026-12-23 · Agents may merge reviewed PRs and deploy · accepted (Aditya)
+
+16 finished PRs were waiting on one person while the bus schedule ran towards its end (2 Jan 2027).
+Aditya authorized agents to merge PRs that pass all required checks, with an independent agent's
+review for security-sensitive, accessibility-sensitive and significant production code changes, and to
+deploy verified changes where supported. Routine docs need no review. Still Aditya's: spending ($0
+limit), `proposed` decisions, accounts, credentials, Render settings and irreversible operations.
+Rules in `AGENTS.md` § Merging and deploying. This replaces the merge and deploy rule in D-004.
+(D-006 to D-010 are in open PRs.)
+
 ## D-005 · 2026-12-20 · Step-free trip safety rule · in review (CL-12 PR)
 
 Context: step-free checks were spread across both planners and the entrance picker, and several

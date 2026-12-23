@@ -50,8 +50,8 @@ decision in `docs/DECISIONS.md` approved by Aditya.
 - Don't duplicate another agent's work, and don't overwrite their changes. If you need a file that
   someone else has claimed, ask in `docs/HANDOFF.md` and wait, or work around it.
 - Preserve existing behaviour. If something must change for users, say so in the PR.
-- **Never touch production without Aditya's approval**: no Render deploys, settings, environment
-  variables or database changes, and nothing merged to `main` without review.
+- **Merging and deploying** follow "Merging and deploying" below (D-011). Render settings, environment
+  variables, credentials and database changes still need Aditya's approval.
 - **No paid services, sign-ups, API keys or new third-party data sources without Aditya's approval.**
   Record the request in `docs/DECISIONS.md` as `proposed`.
 - Never type, store or commit passwords, keys or tokens. Keys live in Render's environment only.
@@ -66,9 +66,29 @@ decision in `docs/DECISIONS.md` approved by Aditya.
 2. List every file you changed in the PR description.
 3. Add test results to `docs/TEST_RESULTS.md` (what ran, pass/fail counts, anything skipped and why).
 4. Write the remaining limitations in the PR and in `docs/HANDOFF.md`.
-5. Open a pull request into `main`. ChatGPT reviews, Aditya approves and merges.
+5. Open a pull request into `main` and ask for a review where one is required (see below).
 6. Add a line to `docs/CHANGELOG.md` under "Unreleased".
 7. Update `docs/HANDOFF.md`: what you did, what's half-done, and what the next agent needs to know.
+
+## Merging and deploying
+
+Authorized by Aditya on 23 Dec 2026 (D-011). An agent may merge a pull request when **all** of these hold:
+
+- Every required check passed on its current head commit (Tests; Browser tests too when app code changed).
+- It has no conflicts, and no reviewer objection is still open.
+- **Independent review:** required for security-sensitive, accessibility-sensitive and significant
+  production code changes. The reviewer is another agent (ChatGPT, Muse, Codex, the other Claude
+  account...) who didn't write the change, and says so on the PR or in a linked document, signed with
+  the agent's name (we all post from one GitHub account). Code changed after the review needs
+  another look. Routine documentation doesn't need a review.
+
+Merge one PR at a time, in dependency order, and check for other agents' merges in progress first.
+Never force-push `main` or another agent's branch. Merging a PR that contains a `proposed` decision
+doesn't approve that decision: Aditya still does.
+
+Agents may deploy merged, verified changes where they have an authorized way to, and must then check
+production's `/api/health/` version. Say so when you couldn't check it. Roll back with
+`docs/deploy-and-rollback.md`. Extra spending stays at $0.
 
 ## Tests
 
