@@ -1,0 +1,26 @@
+name: Production health probe
+
+# Temporary, read-only: reads production /api/health/ twice (cold, then 60 s later) and prints the bus and
+# timetable sections, to see whether the bus schedule is loaded. Pushes nothing.
+on:
+  push:
+    branches: ["bench-health-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read health
+        run: |
+          for i in 1 2 3; do
+            curl -s -m 90 https://nyc-transit-hub-bwtw.onrender.com/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps({k: d.get(k) for k in ('version','uptime_s','ok','timetable','buses','lirr')}, indent=1))" || echo "no answer"
+            sleep 60
+          done
+          echo "--- a trip that can use a bus (near start), then health again"
+          curl -s -m 90 -o /dev/null -w "%{http_code} %{time_total}s\n" "https://nyc-transit-hub-bwtw.onrender.com/api/trip/?lat=40.7128&lon=-74.0060&to_lat=40.6782&to_lon=-73.9442"
+          sleep 30
+          curl -s -m 90 https://nyc-transit-hub-bwtw.onrender.com/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps({k: d.get(k) for k in ('version','uptime_s','buses')}, indent=1))"
