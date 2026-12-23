@@ -165,6 +165,16 @@ def _current(routes, statuses):
     return {r: statuses.get(r, {}).get("status", GOOD_SERVICE) for r in routes}
 
 
+def _subscriptions_with_routes():
+    subscriptions = list(PushSubscription.objects.all())
+    routes = {sub.user_id: [] for sub in subscriptions}
+    favorites = Favorite.objects.filter(user_id__in=routes.keys(), kind=Favorite.ROUTE)
+    for user_id, name in favorites.order_by("created_at").values_list("user_id", "name"):
+        routes[user_id].append(name)
+    for sub in subscriptions:
+        yield sub, routes[sub.user_id]
+
+
 def notify_changes(statuses):
     """Push to every subscriber whose saved lines changed since they last heard. Returns pushes sent."""
     if not is_enabled() or not _lock.acquire(blocking=False):
@@ -172,8 +182,8 @@ def notify_changes(statuses):
     sent = 0
     try:
         why = None  # looked up only if someone needs a message
-        for sub in PushSubscription.objects.select_related("user"):
-            current = _current(_saved_routes(sub.user), statuses)
+        for sub, routes in _subscriptions_with_routes():
+            current = _current(routes, statuses)
             # Lines saved after the last check just start being watched: no alert for them yet.
             changed = [r for r in current if r in sub.last_statuses and sub.last_statuses[r] != current[r]]
             if changed:

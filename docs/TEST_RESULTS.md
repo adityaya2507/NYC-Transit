@@ -16,6 +16,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 76 passed, 0 failed.
 - Browser tests not run: no page or script changed.
 
+## 2026-12-23 · Codex · CX-01
+
+Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged devices, CaptureQueriesContext around notify_changes measured 101 statements on b74454a and 2 after batching. Local SQLite and mocked delivery only. No production checks.
+
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 
 - `python manage.py test myapp`: 421 OK. `npm test`: 81 passed, 0 failed.
