@@ -100,3 +100,8 @@ Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged 
 From `docs/final-report-2.0.md` § Test results: both GitHub workflows ("CI and Deploy", "Browser
 tests") passed on each `nav-work-N` branch before `main` was fast-forwarded. Search suite (157
 queries) not re-run on production. Last run (Session A): 87% first hit, 93% top five.
+
+## CX-09 · 2026-12-23 · stacked on #26 at 757959f
+
+- Django 433 and JS 81 passed. All six focused PostgreSQL 16.2 push tests passed, including the 501-device case with four SQL statements, two owners and no sends.
+- [Mixed owner measurements](https://github.com/adityaya2507/NYC-Transit/pull/27#issuecomment-7982338112) on the same push implementation show lower memory but more reads and slower local checks at 10k devices. Require independent security review and repeat after #26 lands.
