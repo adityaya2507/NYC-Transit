@@ -21,6 +21,7 @@ from .fares import trip_fare
 
 TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
+ELEVATORS_PATH = Path(__file__).with_name("data") / "elevators.json"  # built by build_elevators
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
@@ -83,6 +84,26 @@ def load_exits():
     if not EXITS_PATH.exists():
         return {"exits": {}, "complexes": {}}
     return json.loads(EXITS_PATH.read_text())
+
+
+@lru_cache(maxsize=1)
+def load_elevators():
+    """{equipment number: {"stations", "lines", "street" (only if it starts at the street)}}."""
+    if not ELEVATORS_PATH.exists():
+        return {}
+    return json.loads(ELEVATORS_PATH.read_text())["elevators"]
+
+
+def street_elevators(station_id):
+    """Where the accessible elevators from the street to this station's own lines are, in the MTA's words:
+    ["14 St and 4th Av (NE corner)"]. "" means there is one but the MTA doesn't say where. Elevators of
+    another station in the complex count only if the MTA says they serve these lines too."""
+    lines = set(_stations().get(station_id, {}).get("lines", []))
+    found = []
+    for e in load_elevators().values():
+        if "street" in e and station_id in e["stations"] and (not e["lines"] or lines & set(e["lines"])) and e["street"] not in found:
+            found.append(e["street"])
+    return found
 
 
 def _all_exits(station_id):

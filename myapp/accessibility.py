@@ -9,7 +9,8 @@ rider chose them, so the planners may still use them, but then the option is gra
 
 Every option shown on a step-free search carries a grade (`grade_options`):
 - `verified`: every station it uses is usable now, outages were checked, and each station it enters
-  or leaves from the street has an elevator or ramp entrance in our data. Only these get the
+  or leaves from the street has an elevator or ramp entrance in our data (exits.json, or the MTA's
+  elevator list, elevators.json). Only these get the
   "step_free" label.
 - `unverified`: no station is known to be unusable, but we couldn't check outages (feed down,
   stale or unmatched) or we know of no step-free entrance at a station it uses from the street.
@@ -108,6 +109,9 @@ def status(depart=None):
             continue
         here = names.get(o["station"], [])
         hit = [s for s in here if not o["lines"] or set(o["lines"]) & set(s["lines"])]
+        if not hit:  # a station name we don't know: the elevator's own number says where it is
+            listed = tr.load_elevators().get(o.get("equipment"), {})
+            hit = [s for s in tr.catalog()["stations"] if s["id"] in listed.get("stations", ())]
         if not hit:
             # We can't tell which station this is, so we can't keep trips away from it.
             result.unmatched.append(o["station"])
@@ -233,9 +237,20 @@ def street_doors(option):
 
 def entrance_known(sid):
     """Do we know a step-free way in and out of this station? Stations with entrance data need an
-    elevator or ramp in it. Stations with none at all (the LIRR) rely on the agency's own
+    elevator or ramp in it, or a street elevator in the MTA's elevator list. Stations with none at all (the LIRR) rely on the agency's own
     accessible flag, which is already required by usable()."""
-    return bool(tr.exits_for(sid, step_free=True)) or not tr.exits_for(sid)
+    return bool(tr.exits_for(sid, step_free=True)) or bool(tr.street_elevators(sid)) or not tr.exits_for(sid)
+
+
+def elevator_places(option):
+    """[{"station", "at": [street corners]}] for stations the rider enters or leaves from the street where
+    we can't put the elevator on the map (no coordinates) but the MTA says in words where it is."""
+    found = []
+    for sid in street_doors(option):
+        places = [p for p in tr.street_elevators(sid) if p]
+        if places and not tr.exits_for(sid, step_free=True):
+            found.append({"station": tr.station_name(sid), "at": places})
+    return found
 
 
 def grade(option, blocked, known):
@@ -260,7 +275,7 @@ def grade_options(options, blocked, known):
     """Grade every option (option["accessibility"]), give it its label, put the best-graded first
     (keeping the planner's order within a grade) and return the answer's step_free_status."""
     for o in options:
-        o["accessibility"] = grade(o, blocked, known)
+        o["accessibility"] = {**grade(o, blocked, known), "elevators": elevator_places(o)}
         labels = [label for label in o.get("labels", []) if label not in GRADE_LABEL.values()]
         o["labels"] = labels + [GRADE_LABEL[o["accessibility"]["status"]]]
     options.sort(key=lambda o: GRADE_RANK[o["accessibility"]["status"]])

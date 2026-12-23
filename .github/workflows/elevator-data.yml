@@ -1,8 +1,8 @@
-name: Fetch the MTA elevator equipment list
+name: Rebuild elevator data
 
 # Push a branch named data-elevators-* to download the MTA's list of elevators (the machines that
-# edit this repo can't reach the MTA). Read-only: the file is uploaded as an artifact and a sample
-# is printed in the log; nothing is pushed.
+# edit this repo can't reach the MTA) and rebuild myapp/data/elevators.json from it. Read-only: both
+# files are uploaded as an artifact for review; nothing is pushed.
 on:
   push:
     branches: ["data-elevators-*"]
@@ -13,23 +13,26 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
       - name: Download
+        run: curl -sfL --max-filesize 20000000 "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_equipments.json" -o equipments.json
+      - name: Build, and show what changed
         run: |
-          curl -sfL --max-filesize 20000000 "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_equipments.json" -o equipments.json
-          python3 - <<'PY'
-          import json
-          from collections import Counter
-          rows = json.load(open("equipments.json"))
-          lifts = [r for r in rows if r.get("equipmenttype") == "EL"]
-          print(len(rows), "machines,", len(lifts), "elevators; ADA:", Counter(r.get("ADA") for r in lifts), "active:", Counter(r.get("isactive") for r in lifts))
-          print("fields", sorted({k for r in rows for k in r}))
-          for r in lifts:
-              if r.get("ADA") == "Y":
-                  print("LIFT", json.dumps({k: r.get(k) for k in ("station", "trainno", "equipmentno", "serving", "stationcomplexid", "elevatorsgtfsstopid", "elevatormrn", "isactive", "nonNYCT", "shortdescription", "linesservedbyelevator")}))
-          PY
+          python manage.py build_elevators --equipments equipments.json
+          python -m json.tool --no-ensure-ascii myapp/data/elevators.json > new.txt
+          git show HEAD:myapp/data/elevators.json | python -m json.tool --no-ensure-ascii > old.txt
+          diff old.txt new.txt || true
       - uses: actions/upload-artifact@v4
         with:
-          name: equipments
-          path: equipments.json
+          name: elevators
+          path: |
+            equipments.json
+            myapp/data/elevators.json

@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-16 · Claude (Account 1)
+
+- `python manage.py test myapp`: 441 OK. `npm test`: 82 passed, 0 failed.
+- The MTA's equipment list was fetched by GitHub Actions (run 51266170325): 398 accessible elevators, 190 from the street.
+  All matched to our stations by id. I read every street place in the result by eye.
+- Three CL-12 tests moved from 137 St (its elevators are now known) to Harlem-148 St; same assertions.
+
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 
 - `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
