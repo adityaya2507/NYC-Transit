@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · PR #8 with `main` a3a6f61 merged in · Claude
+
+- `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted, no code. The MTA live feeds can't be reached from this machine.
+
 ## 2026-12-21 · CL-03 (docs only) · branch `claude/cl-03-map-engine-eval` · Claude
 
 - `python manage.py test myapp`: **362 OK** (main's suite; no code changed).
