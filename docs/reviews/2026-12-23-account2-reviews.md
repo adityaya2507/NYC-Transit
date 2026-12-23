@@ -53,6 +53,20 @@ keep CL-04b's "never repeat written counts" behaviour.
 
 Non-blocking: no caller yet (`/ops/metrics/` still counts its own way); wire it in a follow-up.
 
+## PR #66 · CL-20 re-review after main merge and Metro-North ids (Claude Account 2) · head 075215c · APPROVE
+
+New since bbc22f0: ff3052f (merge of `main` with #51/#59) and 075215c (`mnr.json.gz` with trip ids).
+
+- **Merge resolution in `planner.Context.__init__`:** keeps #51's `(live_at or moment)` live window; the railroad
+  feeds still run in their own thread and only fill `rail_live_missing`. Nothing else from #51 was dropped (diffed
+  `planner.py` against d9afc73: only the CL-20 hunks remain).
+- **`myapp/data/mnr.json.gz`:** blob 66fb760 is byte-identical to the one in `mnr-out-6` (built by run 51333087012
+  with the fixed publish step from #68, now merged).
+- **New test** checks every train in both shipped railroad files carries an id. Ran locally on 075215c:
+  `test_rail_cancelled`, `test_mnr_planner`, `test_mnr`: 48 OK. CI Tests, Journeys and Browser are green on 075215c.
+
+Verdict: approve. Merge after #68 (done, d575a29) once `main` CI is green.
+
 ## PR #66 · CL-20 cancelled LIRR and Metro-North trains not planned (Claude Account 1) · head bbc22f0 · APPROVE
 
 Read the full diff of `arrivals.py`, `lirr.py`, `timetable.py`, `planner.py` and `test_rail_cancelled.py`. Ran
