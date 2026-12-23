@@ -1,0 +1,32 @@
+name: Journeys
+
+# Plans 560 New York journeys on the test timetable and checks every answer makes sense
+# (myapp/journey_checks.py). Runs when routing code or station data changes. No network data, read-only.
+on:
+  push:
+    paths:
+      - "myapp/*.py"
+      - "myapp/data/**"
+      - "myapp/testdata/**"
+      - ".github/workflows/journeys.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  journeys:
+    name: Journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python manage.py check_journeys
+        env:
+          TIMETABLE_DOWNLOAD: "0"

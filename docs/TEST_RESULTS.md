@@ -8,6 +8,29 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 557 OK (2 new in `test_offline_tiles.py`). `npm test`: 113/113 (8 new tile tests in
   `sw-runtime.test.mjs`: kept and shown offline, no prefetch, network first online, opaque not kept, week-old not shown,
   limit with oldest dropped, other hosts untouched, activate keeps the tile cache). Browser tests: CI.
+## 2026-12-23 · IN-16 LIRR zone fares on `claude/in-16-lirr-zone-fares` · Claude (Account 2)
+
+- `python manage.py test myapp` (serial): 564 OK, 9 new in `test_lirr_zone_fares.py`; `test_nav.test_unknown_zone_says_so`
+  now uses a station with no zone (Ronkonkoma is priced). `npm test` unchanged. Note: `--parallel` hides a failing test's
+  details behind "cannot pickle 'traceback' object"; run serially to see it.
+## 2026-12-23 (afternoon) · CL-20 with `main` merged and Metro-North ids · Claude (Account 1)
+
+- `python manage.py test myapp`: 588 OK on `claude/cl-20-rail-cancellations` (2 new `ShippedDataTests`; the
+  Metro-North one fails with `main`'s `mnr.json.gz`: 0 ids for 23,772 trains). `npm test`: 95 passed.
+- Real data: 704 Metro-North trains on Tue 5 Jan 2027; cancelling `246141024614202+2566680+0` (MNR-3) leaves 795
+  of 796 route starts.
+- IN-08 (#46) with `main` merged: 576 OK, `npm test` 95 passed.
+
+## 2026-12-23 · CL-20 (BUG-41) on `claude/cl-20-rail-cancellations` · Claude (Account 1)
+
+- `python manage.py test myapp`: 570 OK (15 new in `test_rail_cancelled.py`; all 15 fail or error without the
+  code change). `npm test`: 95 passed, 0 failed. The MTA hosts can't be reached from the sandbox; the suite handles
+  that, as before.
+- Rebuilt LIRR data (Actions run 51303557810): 882 patterns, 1751 trains, all with trip ids; covers
+  20261222–20270228. 876 patterns load after the station check.
+- Reviews: the #46 merge with `main`, resolved locally, passes 560 tests. If the Metro-North `continue` is dropped,
+  11 of the 16 `test_mnr_fares` tests fail. #50 merged with `main` locally: 558 OK, plus six express corridors
+  planned on the 2017 fixture. #44: 446 OK, three JFK trips planned on the fixture.
 
 ## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
 
@@ -210,6 +233,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
 - `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
 - Simulations only: no real phone, street or GPS was used.
+
+## 2026-12-23 · CL-17 · Claude (Account 1)
+
+- `python manage.py test myapp`: 463 OK. `npm test`: 81 passed, 0 failed.
+- `check_journeys`: 560 journeys, 0 wrong, 6 step-free trips refused (checked by hand: the elevator that's out is on the only way
+  there, or the line barely ran on that 2017 day). An earlier 500-journey version of the check, before the fixes: 57 rule breaks.
+- Two older tests expected the old answers (Jay St to Times Sq now uses the passage from Port Authority); updated.
 
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
