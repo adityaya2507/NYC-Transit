@@ -559,6 +559,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const paid = leg.fare_paid;
       if (leg.mode === "ferry") body.append(el("p", "meta", t("ferry.typical")));
       const fareLine = leg.mode === "ferry" ? t("ferry.free")
+        : leg.sir_free ? t("sir.free")
         : isMnr(leg.route) ? (paid === 0 ? t("mnr.sameTicket")
           : Number.isFinite(paid) ? t(leg.mnr_period === "any" ? "mnr.intermediate" : `mnr.cityTicket.${leg.mnr_period === "peak" ? "peak" : "offPeak"}`, { fare: fareText(paid) })
             : t("trip.mnrTicket"))
