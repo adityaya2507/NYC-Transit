@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Offline, the map shows the streets you've already looked at in the last week (up to about 600 map squares) instead of a blank background. Nothing is downloaded ahead (IN-14 stage 1).
 - When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
 - Step-free trips know the street elevator at 55 more stations (Union Sq, Grand Central, Fulton St, Jay St...) and say which corner it's on, instead of "not verified" (BUG-19, CL-16).
 

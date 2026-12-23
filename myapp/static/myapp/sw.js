@@ -6,7 +6,7 @@ const ICON = "/static/myapp/icons/icon-192.png";
 const BADGE = "/static/myapp/icons/badge-96.png";
 
 // ---------- offline: keep the app and the map data so they open without a connection ----------
-// (Street-map tiles aren't kept: they come from OpenStreetMap, so offline you see the lines on a plain map.)
+// Street-map tiles the rider has already looked at are kept too (see TILE_CACHE): never fetched ahead.
 // Live things (train times, alerts, trips) always come from the network; if it's down we show
 // the last copy we have and the page says how old it is. Nothing cached is shown as live.
 
@@ -37,6 +37,21 @@ const FRESH_FIRST = [/^\/static\//, /^\/api\/status\/$/, /^\/api\/alerts\//, /^\
 // On a very slow connection, give the network this long before showing the saved copy.
 const SLOW_NETWORK_MS = 8000;
 const SERVER_ERROR = 500;
+
+// Street-map tiles (IN-14 offline stage 1). OpenStreetMap's tile policy forbids downloading tiles ahead
+// for offline use, so only tiles the map has just shown are kept, from the same download (no extra
+// request). Online the map always uses the network (and the browser's own cache, by OSM's headers);
+// a kept tile is shown only when the network fails, and only for TILE_MAX_AGE_MS.
+const TILE_CACHE = "nyc-tiles-v1";
+const TILE_HOSTS = ["tile.openstreetmap.org"];
+const TILE_PATH = /^\/\d{1,2}\/\d+\/\d+\.png$/;
+const TILE_LIMIT = 600; // about 10-15 MB: a few neighbourhoods at street zoom
+const TILE_TRIM_EVERY = 20; // check the limit every this many kept tiles
+const TILE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const KEPT_AT = "X-Kept-At";
+let tilesKeptSinceTrim = 0;
+
+const isTile = (url) => TILE_HOSTS.includes(url.hostname) && TILE_PATH.test(url.pathname);
 
 /** Can this answer be kept? Only complete same-site 200s that didn't come through a redirect:
  * Safari refuses to show a page the worker answers with a redirected response. */
@@ -69,7 +84,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    const keep = [CACHE];
+    const keep = [CACHE, TILE_CACHE];
     for (const key of await caches.keys()) if (!keep.includes(key)) await caches.delete(key);
     // Drop page copies kept with their query string by earlier versions (one per planned trip).
     const cache = await caches.open(CACHE);
@@ -125,10 +140,57 @@ async function networkFirst(request) {
   }
 }
 
+/** Drop the oldest kept tiles beyond TILE_LIMIT (Cache Storage lists keys oldest first). */
+async function trimTiles(cache) {
+  const keys = await cache.keys();
+  for (const key of keys.slice(0, Math.max(0, keys.length - TILE_LIMIT))) await cache.delete(key);
+}
+
+async function keepTile(cache, url, response) {
+  // Only readable (CORS) answers: an opaque one can't be checked, and Chrome counts each as ~7 MB of quota.
+  if (!response.ok || response.type === "opaque") return;
+  const headers = new Headers(response.headers);
+  headers.set(KEPT_AT, String(Date.now()));
+  await cache.delete(url); // so a tile seen again counts as the newest
+  await cache.put(url, new Response(await response.blob(), { status: response.status, headers }));
+  tilesKeptSinceTrim += 1;
+  if (tilesKeptSinceTrim >= TILE_TRIM_EVERY) {
+    tilesKeptSinceTrim = 0;
+    await trimTiles(cache);
+  }
+}
+
+async function keptTile(cache, url) {
+  const kept = await cache.match(url);
+  if (!kept) return null;
+  if (Date.now() - Number(kept.headers.get(KEPT_AT) || 0) > TILE_MAX_AGE_MS) {
+    await cache.delete(url);
+    return null;
+  }
+  return kept;
+}
+
+async function tile(request) {
+  const cache = await caches.open(TILE_CACHE);
+  let response = null;
+  try {
+    // Asked for with CORS so the copy is readable; OSM's tile servers allow it.
+    response = await fetch(request.url, { mode: "cors", credentials: "omit" });
+  } catch (_) {
+    try { response = await fetch(request); } catch (_) { response = null; } // the map's own request
+  }
+  if (response && response.ok) {
+    if (response.type !== "opaque") keepTile(cache, request.url, response.clone()).catch(() => {}); // full disk: not kept
+    return response;
+  }
+  return (await keptTile(cache, request.url)) || response || Response.error();
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  if (isTile(url)) { event.respondWith(tile(request)); return; }
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") { event.respondWith(networkFirst(request)); return; }
   if (STALE_OK.some((re) => re.test(url.pathname))) { event.respondWith(staleWhileRevalidate(request)); return; }

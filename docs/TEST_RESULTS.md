@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · IN-14 stage 1 (offline tiles) on `claude/in-14-offline-map` · Claude (Account 2)
+
+- `python manage.py test myapp`: 557 OK (2 new in `test_offline_tiles.py`). `npm test`: 113/113 (8 new tile tests in
+  `sw-runtime.test.mjs`: kept and shown offline, no prefetch, network first online, opaque not kept, week-old not shown,
+  limit with oldest dropped, other hosts untouched, activate keeps the tile cache). Browser tests: CI.
+
 ## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
 
 - Merged one at a time in dependency order, each after an independent review of its updated head and green

@@ -156,3 +156,88 @@ test('activate drops old caches and old per-trip page copies, keeps the rest', a
   assert.deepEqual([...w.caches.stores.keys()], [w.cacheName]);
   assert.deepEqual([...w.caches.stores.get(w.cacheName).keys()].sort(), [ORIGIN + '/api/line/A?x=1', ORIGIN + '/plan/']);
 });
+
+// ---------- street-map tiles (IN-14 offline stage 1) ----------
+const TILE = 'https://tile.openstreetmap.org/15/9650/12318.png';
+const tileRequest = (url = TILE) => ({ url, method: 'GET', mode: 'no-cors' });
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const tileStore = (w) => w.caches.stores.get(SOURCE.match(/const TILE_CACHE = "([^"]+)"/)[1]);
+
+test('a tile the map has shown is kept, and shown again when the network is down', async () => {
+  let online = true;
+  const w = loadWorker(() => { if (!online) throw new TypeError('offline'); return ok('png'); });
+  const first = await w.run('fetch', { request: tileRequest() });
+  assert.equal(await first.result.text(), 'png');
+  await settle();
+  online = false;
+  const { result } = await w.run('fetch', { request: tileRequest() });
+  assert.equal(await result.text(), 'png');
+});
+
+test('tiles are never fetched ahead: one network request per tile the map asked for', async () => {
+  const w = loadWorker(() => ok('png'));
+  await w.run('fetch', { request: tileRequest() });
+  await settle();
+  assert.equal(w.fetched.length, 1);
+});
+
+test('online, the map always gets the network tile, not the kept copy', async () => {
+  let body = 'old';
+  const w = loadWorker(() => ok(body));
+  await w.run('fetch', { request: tileRequest() });
+  await settle();
+  body = 'new';
+  const { result } = await w.run('fetch', { request: tileRequest() });
+  assert.equal(await result.text(), 'new');
+});
+
+test('an opaque tile answer is passed on but not kept', async () => {
+  const opaque = () => { const r = new Response(null, { status: 200 }); Object.defineProperty(r, 'type', { value: 'opaque' }); return r; };
+  const w = loadWorker(opaque);
+  await w.run('fetch', { request: tileRequest() });
+  await settle();
+  assert.equal(tileStore(w)?.size || 0, 0);
+});
+
+test('a kept tile older than a week is not shown offline', async () => {
+  let online = true;
+  const w = loadWorker(() => { if (!online) throw new TypeError('offline'); return ok('png'); });
+  await w.run('fetch', { request: tileRequest() });
+  await settle();
+  const store = tileStore(w);
+  const old = new Headers({ 'X-Kept-At': String(Date.now() - 8 * 24 * 3600 * 1000) });
+  store.set(TILE, new Response('png', { status: 200, headers: old }));
+  online = false;
+  const { result } = await w.run('fetch', { request: tileRequest() });
+  assert.equal(result.type, 'error');
+});
+
+test('kept tiles stay under the limit, oldest dropped first', async () => {
+  const limit = Number(SOURCE.match(/const TILE_LIMIT = (\d+)/)[1]);
+  const w = loadWorker(() => ok('png'));
+  for (let i = 0; i < limit + 40; i += 1) {
+    await w.run('fetch', { request: tileRequest(`https://tile.openstreetmap.org/16/${i}/1.png`) });
+    await settle();
+  }
+  const keys = [...tileStore(w).keys()];
+  assert.ok(keys.length <= limit, `kept ${keys.length}`);
+  assert.equal(keys.includes('https://tile.openstreetmap.org/16/0/1.png'), false);
+  assert.equal(keys.includes(`https://tile.openstreetmap.org/16/${limit + 39}/1.png`), true);
+});
+
+test('other sites are left alone, and tiles never go into the app cache', async () => {
+  const w = loadWorker(() => ok('x'));
+  const { event } = await w.run('fetch', { request: tileRequest('https://photon.komoot.io/api/?q=x') });
+  assert.equal(event.responded, undefined);
+  await w.run('fetch', { request: tileRequest() });
+  await settle();
+  assert.equal(w.caches.stores.get(w.cacheName)?.size || 0, 0);
+});
+
+test('activate keeps the tile cache', async () => {
+  const w = loadWorker(() => ok('png'));
+  await w.run('fetch', { request: tileRequest() });
+  await settle();
+  await w.run('activate');
+  assert.equal(tileStore(w).size, 1);
+});
