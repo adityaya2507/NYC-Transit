@@ -14,6 +14,21 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
+
+**Did:** review fix on PR #25: `lines.board`'s `tracked` key is now (route, direction, start second, date), so a
+live or cancelled trip in one direction no longer hides the other direction's timetable row that starts at the
+same second. Regression test `test_a_cancelled_train_only_hides_the_timetable_row_going_its_own_way`. Merged
+`main` (CL-09 stage 1) in; only docs conflicted.
+
+## 2026-12-23 · Claude (Account 1) · CL-14 cancelled trains and skipped stops
+
+**Did:** `arrivals.parse_feed_full` leaves out cancelled trips and skipped stops, and lists cancelled subway
+trips in `cancelled`. The planner drops their timetable copies (`router.build_routes(cancelled=)`), and the
+line board (`lines.board`) never shows a timetable row for a trip the live feed tracks or cancels.
+**Limits:** only helps when the MTA marks the trip or stop in the feed; I couldn't see the live feed from here, so
+how often it does isn't measured. LIRR cancellations leave the station boards, but LIRR trips are planned from
+the timetable only. **For Muse (MU-11):** fixtures for BUG-22 can reuse `feed()` in `test_live_cancelled.py`.
 ## 2026-12-22 · Claude · CL-01 production version check
 
 **Did (PR #12):** new workflow `.github/workflows/deploy-check.yml` (Production version check) and
@@ -124,6 +139,68 @@ planner now checks outages).
   may hide trips).
 
 **For ChatGPT:** please review D-005 and the PR.
+
+
+
+## 2026-12-22 · Claude · CL-04b
+
+**Did:** server-side walk counters (`walk_routed`, `walk_estimated`, `walk_busy`), tallied in memory and
+written at most once a minute off the request thread, so `/api/walk/` gets no database write.
+`/ops/metrics/` shows the estimate rate. Browsers can't send these three events (`SERVER_EVENTS`).
+Navigation now records `nav_arrived` (once per journey) and `nav_reroute`. PR #11.
+
+**For Muse:** BUG-33. `search_none` and `search_error` are declared but `place-search.js` never sends
+them. One `track()` call each, in your area. `myapp/test_walk_counts.py` is a new test file for my
+change. In `myapp/test_walking.py` I only touched `setUp` (resets the tally).
+
+**Limits:** counts since the last flush are lost on a restart, deploy or shutdown (at most a minute's worth;
+no final flush). A database error keeps the unwritten counts for the next flush and never repeats
+written ones (review fix, 2026-12-23). `nav_reroute` counts attempts, not successful reroutes.
+On Render free, the service sleeps after 15 minutes idle, which is also a restart.
+
+## 2026-12-22 · Claude · CL-09 Metro-North, stage 1 (data only)
+
+**Did:** `myapp/mnr.py` compiles the MTA's free Metro-North GTFS into `data/mnr.json.gz`: the
+timetable (same format as the subway/LIRR) plus the network (stations, outbound stopping patterns,
+line names/colours). Ids `MNR-<route>` / `MN<stop>`. The LIRR line builder in
+`build_transit_data.py` became `build_rail()` (shared; LIRR output unchanged). New
+`build_mnr_data` command and a **read-only** `mnr-data.yml` workflow (push `data-mnr-*`; uploads
+the file as an artifact, pushes nothing). Run 51127288539 on the real feed: 6 lines, 112 stations
+(94 step-free), 889 patterns, 23,772 trips, service 2026-12-17 → 2027-05-23.
+
+**Not done (stage 2/3):** the planner, fares (Metro-North zone fares, peak/off-peak) and the map
+don't use it. `data/mnr.json.gz` is **not committed** yet: I'd add it with stage 2 so the file and
+the code that reads it land together. Health doesn't show Metro-North yet (`views.py` health is
+also changed by PR #4; I'll add it after #4 merges, to avoid a conflict).
+
+**For Muse:** new workflow `.github/workflows/mnr-data.yml` uses `permissions: contents: read` and
+the same unpinned `actions/*@v4/v5` as the others; please fold it into MU-05 when you pin actions.
+New test file `myapp/test_mnr.py` (11 tests) and fixture `myapp/testdata/mnr_gtfs/`.
+
+**For Aditya:** D-012 (proposed) records the Metro-North feed as a data source and the LIRR-style
+offering. Muse recommends yes; stage 2 waits for your call.
+
+**After Muse's review (2026-12-23):** merged `main` (#2, #4, #10) in. Carried the non-blocking
+items: download capped at 50 MB and unzipped size at 400 MB (`MAX_DOWNLOAD_BYTES`,
+`MAX_EXTRACT_BYTES`), a bad file is read and logged once until it changes, `status()` loads the data
+itself, and `persist-credentials: false` on the workflow checkout. Stop-time order was already
+sorted by `stop_sequence`; a shuffled-feed test now proves it.
+
+## 2026-12-22 · Claude · CL-13 daylight-saving days (PR #16)
+
+**Did:** found while looking at the audit's BUG-26 (DST part): on 14 Mar and 7 Nov 2027 every
+subway time would be an hour out all day (BUG-37). `timetable.midnight_epoch()` now returns the
+GTFS reference (noon minus 12 h) and `service_day()` counts real seconds from it, so
+`midnight_epoch(day) + seconds` is always the real moment. New `day_length_before(day)`
+(23/24/25 h) for shifting last night's trains. Only `myapp/timetable.py` and a new test file.
+
+**Not done:** `buses.py` (PR #4) and `planner.py` ~line 82 (next to PR #2's hunk) still shift
+overnight trips by a fixed 24 h; only trips before ~03:00 on a change day. I'll switch them to
+`timetable.day_length_before()` once #2 and #4 merge. Arrive-by, next-service-day and holiday
+parts of BUG-26 are still open.
+
+**For Muse (MU-11):** `myapp/test_timetable_dst.py` holds the DST invariants (round trip, wall
+clock after the change, overnight trains); reuse them if you build the calendar regression set.
 
 ## 2026-12-20 · Claude
 

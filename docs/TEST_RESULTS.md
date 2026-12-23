@@ -3,6 +3,62 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 452 OK (1 new in `test_live_cancelled.py`; it fails without the fix).
+- `npm ci && npm test`: 81 passed, 0 failed. MTA hosts unreachable from here; the suite handles it.
+- Only shared docs conflicted in the merge (CHANGELOG, TEST_RESULTS), no code.
+
+## 2026-12-23 · CL-14 · Claude (Account 1)
+
+- `python manage.py test myapp`: 430 OK (9 new in `test_live_cancelled.py`; 8 of them fail without the fix).
+- JavaScript unchanged. Real live feeds can't be reached from this machine: tests use feeds built in protobuf.
+
+## 2026-12-23 · CL-04b review fixes · branch `claude/cl-04b-walk-metrics` · Claude
+
+- `python manage.py test myapp`: 429 OK (1 new: a database error mid-flush keeps the unwritten counts,
+  doesn't repeat written ones, and still closes the connection). Mutation check: without the restore,
+  it fails. `npm test`: 82/82 (1 new: `oncePerJourney`).
+
+## 2026-12-22 · CL-04b walk counters · branch `claude/cl-04b-walk-metrics` · Claude
+
+- `python manage.py test myapp`: 369 OK (7 new in `myapp/test_walk_counts.py`). Mutation check: with no
+  count on cache hits, `test_routed_cached_failed_and_busy_answers_are_told_apart` fails.
+- `npm test`: 76/76 (no JS tests for `nav-live.js`; the module still imports cleanly in Node).
+
+## 2026-12-23 · CL-09 PR #15 with `main` a3a6f61 (CL-13) merged in · Claude
+
+- `python manage.py test myapp`: 442 OK. `npm test`: 81 passed, 0 failed. Only shared docs conflicted; CL-13 changed only `timetable.py` service-day maths, which Metro-North doesn't touch at build time.
+
+## 2026-12-23 · CL-09 PR #15 with `main` b74454a merged in, Muse's review items · Claude
+
+- `python manage.py test myapp`: 436 OK (15 in `test_mnr.py`, 4 new: shuffled stop_times, oversized
+  download, oversized unzip refused before extracting, bad file logged once then retried when it changes,
+  plus `status()` loading the data). `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted in the merge, no code.
+
+## 2026-12-22 · CL-09 Metro-North stage 1 · 309df94 · Claude
+
+- `python manage.py test myapp`: 373 tests, all pass (11 new in `test_mnr.py`). Live MTA feeds
+  are unreachable from the sandbox; the suite handles that as before.
+- `npm test`: 76 tests, all pass (after `npm ci` installed `linkedom`; without it 2 files fail to import).
+- Real-feed build, workflow "Build Metro-North data" run 51127288539: success. 6 lines, 112
+  stations (94 step-free), 889 timetable patterns, 23,772 trips, dates 20261217–20270523. Every
+  line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
+- Not run: Browser tests (no page changed), search suite (search untouched).
+
+## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
+
+- `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted, no code. The MTA live feeds can't be reached from this machine.
+
+## 2026-12-22 · CL-13 before PR #16 · Claude
+
+- `python manage.py test myapp`: 368 passed, 0 failed (6 new in `test_timetable_dst.py`; those fail
+  on `main` with 4 failures and 1 error). The MTA feeds were unreachable from the test machine, so
+  live-feed code ran its offline paths.
+- `npm test`: 76 passed, 0 failed.
+- Browser tests not run: no page or script changed.
 ## 2026-12-23 · PR #12 (CL-01) with `main` b74454a merged in, Muse's hardening · Claude
 
 - `python manage.py test myapp`: 446 OK (25 in `myapp/test_deploy_check.py`, 6 new: junk or non-string
