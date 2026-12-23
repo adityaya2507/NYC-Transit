@@ -29,6 +29,9 @@ Non-blocking:
    `matchRoute` has just set for this route; it removes the dependency on `drawRoute` having run.
 3. As the PR says, simulated GPS only: worth one real walk in AD-03.
 
+Later head 86dc48a only merges `main` (CL-14, CL-15) into the branch; `nav-core.js`, `nav-live.js` and the
+tests are unchanged from 9030886, so this approval still applies once CI is green there.
+
 ## PR #33 · CX-07 atomic daily counter (Codex) · head ed028c5 · APPROVE
 
 - One `INSERT … ON CONFLICT ("day","name") DO UPDATE SET count = table.count + excluded.count`, matching
