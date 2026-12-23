@@ -97,6 +97,7 @@ planner now checks outages).
 
 **For ChatGPT:** please review D-005 and the PR.
 
+
 ## 2026-12-22 · Claude · CL-04b
 
 **Did:** server-side walk counters (`walk_routed`, `walk_estimated`, `walk_busy`), tallied in memory and
@@ -112,6 +113,22 @@ change. In `myapp/test_walking.py` I only touched `setUp` (resets the tally).
 no final flush). A database error keeps the unwritten counts for the next flush and never repeats
 written ones (review fix, 2026-12-23). `nav_reroute` counts attempts, not successful reroutes.
 On Render free, the service sleeps after 15 minutes idle, which is also a restart.
+
+## 2026-12-22 · Claude · CL-13 daylight-saving days (PR #16)
+
+**Did:** found while looking at the audit's BUG-26 (DST part): on 14 Mar and 7 Nov 2027 every
+subway time would be an hour out all day (BUG-37). `timetable.midnight_epoch()` now returns the
+GTFS reference (noon minus 12 h) and `service_day()` counts real seconds from it, so
+`midnight_epoch(day) + seconds` is always the real moment. New `day_length_before(day)`
+(23/24/25 h) for shifting last night's trains. Only `myapp/timetable.py` and a new test file.
+
+**Not done:** `buses.py` (PR #4) and `planner.py` ~line 82 (next to PR #2's hunk) still shift
+overnight trips by a fixed 24 h; only trips before ~03:00 on a change day. I'll switch them to
+`timetable.day_length_before()` once #2 and #4 merge. Arrive-by, next-service-day and holiday
+parts of BUG-26 are still open.
+
+**For Muse (MU-11):** `myapp/test_timetable_dst.py` holds the DST invariants (round trip, wall
+clock after the change, overnight trains); reuse them if you build the calendar regression set.
 
 ## 2026-12-20 · Claude
 
