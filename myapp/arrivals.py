@@ -15,7 +15,7 @@ from google.transit import gtfs_realtime_pb2
 
 from .mta import ROUTE_ALIASES
 from .stations import catalog
-from .transit import direction_between, lirr_stations
+from .transit import direction_between, rail_stations
 from .transit import station as find_station
 
 LIRR_STATION = "L"  # LIRR station ids are "L" + the feed's stop id
@@ -31,9 +31,14 @@ FEEDS = {
     "nyct%2Fgtfs-nqrw": ["N", "Q", "R", "W"],
     "nyct%2Fgtfs-si": ["SI"],
     "lirr%2Fgtfs-lirr": [f"LIRR-{n}" for n in range(1, 13)],
+    # Metro-North: route ids 1-6 and the static feed's stop ids (checked against the live feed on 23 Dec 2026).
+    "mnr%2Fgtfs-mnr": [f"MNR-{n}" for n in range(1, 7)],
 }
 LIRR_FEED = "lirr%2Fgtfs-lirr"
+MNR_FEED = "mnr%2Fgtfs-mnr"
 LIRR_ROUTE_PREFIX = "LIRR-"  # the LIRR feed numbers its branches 1-12, which would clash with the 1 train
+# Railroad feeds: (route prefix, station id prefix). Their stop ids have no N/S on the end.
+RAIL_FEEDS = {LIRR_FEED: (LIRR_ROUTE_PREFIX, LIRR_STATION), MNR_FEED: ("MNR-", "MN")}
 FEED_FOR_ROUTE = {route: feed for feed, routes in FEEDS.items() for route in routes}
 FEED_TTL_SECONDS = 30
 FEED_TIMEOUT_SECONDS = 10
@@ -55,13 +60,13 @@ def fetch_feed(feed):
         return response.read()
 
 
-def parse_feed(raw, route_prefix=""):
+def parse_feed(raw, route_prefix="", station_prefix=LIRR_STATION):
     """{stop_id ("127N"): [(epoch seconds, route, last stop id), ...]} for every trip in the feed.
 
     LIRR stop ids have no N/S on the end, so for those the direction is worked out
     from the line's stop order (N = away from the city).
     """
-    return parse_feed_full(raw, route_prefix)["index"]
+    return parse_feed_full(raw, route_prefix, station_prefix)["index"]
 
 
 def _origin_seconds(trip_id):
@@ -70,7 +75,7 @@ def _origin_seconds(trip_id):
     return int(head) * 60 // 100 if head.isdigit() else None
 
 
-def parse_feed_full(raw, route_prefix=""):
+def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
     """Everything we use from one feed:
 
     index:    {stop_id: [(epoch, route, last stop id)]} (station boards)
@@ -101,7 +106,7 @@ def parse_feed_full(raw, route_prefix=""):
                 continue
             stop_id = stop.stop_id
             if route_prefix:
-                direction = direction_between(route, LIRR_STATION + stop_id, LIRR_STATION + last_stop)
+                direction = direction_between(route, station_prefix + stop_id, station_prefix + last_stop)
                 if direction is None:
                     continue
                 stop_id += direction
@@ -156,7 +161,7 @@ _failed = {}  # feed -> when the last download failed
 
 def _refresh(feed, event):
     try:
-        data = parse_feed_full(fetch_feed(feed), LIRR_ROUTE_PREFIX if feed == LIRR_FEED else "")
+        data = parse_feed_full(fetch_feed(feed), *RAIL_FEEDS.get(feed, ("", LIRR_STATION)))
         with _lock:
             _cache[feed] = (time.time(), data)
     except (OSError, DecodeError, ValueError):
@@ -181,8 +186,8 @@ def feed_age(feed, now=None):
     return (now or time.time()) - stamp
 
 
-def _names(lirr=False):
-    stations = lirr_stations().values() if lirr else catalog()["stations"]
+def _names(rail=False):
+    stations = rail_stations().values() if rail else catalog()["stations"]
     return {g: s["name"] for s in stations for g in s["gtfs_stop_ids"]}
 
 
@@ -198,7 +203,7 @@ def station_arrivals(station, now=None):
                 errors += 1
             else:
                 indexes.append(result)
-    names = _names(lirr=station["id"] in lirr_stations())
+    names = _names(rail=station["id"] in rail_stations())
     found = {NORTH: [], SOUTH: []}
     for index in indexes:
         for stop in station["gtfs_stop_ids"]:

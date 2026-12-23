@@ -4,14 +4,16 @@ Uses the stage-1 fixture feed (testdata/mnr_gtfs) loaded as if it were data/mnr.
 real subway data in data/transit.json, so the Grand Central and Harlem-125 St links are the real ones.
 """
 import tempfile
+import time
 from datetime import date
 from pathlib import Path
 from unittest import mock
 
 from django.test import SimpleTestCase
 
-from myapp import fares, mnr, planner, timetable
+from myapp import arrivals, fares, mnr, planner, timetable
 from myapp import transit as tr
+from myapp.test_transit import fake_feed
 
 FIXTURE = Path(__file__).with_name("testdata") / "mnr_gtfs"
 WEEKDAY_IN_FIXTURE = date(2026, 12, 22)  # a Tuesday the fixture's WK service runs
@@ -146,3 +148,40 @@ class BundledDataTests(SimpleTestCase):
         self.assertIn("Grand Central-42 St", near_gct)
         near_marble = {(tr.station(b) or {}).get("name") for b, _m, _i in walks.get("MN11", [])}
         self.assertIn("Marble Hill-225 St", near_marble)
+
+
+class LiveDeparturesTests(SimpleTestCase):
+    """Metro-North's realtime feed (mnr%2Fgtfs-mnr) uses route ids 1-6 and the static stop ids."""
+
+    def setUp(self):
+        mnr.reset()
+        _clear_caches()
+        arrivals._cache.clear()
+
+    def tearDown(self):
+        arrivals._cache.clear()
+        mnr.reset()
+        _clear_caches()
+
+    def test_harlem_125_shows_trains_both_ways(self):
+        now = time.time()
+        feed = fake_feed([
+            ("1", [("1", -200), ("4", 300), ("9", 700), ("11", 900)]),  # Hudson, leaving the city
+            ("3", [("56", -100), ("4", 480), ("1", 1100)]),  # New Haven, toward Grand Central
+        ], now)
+        station = tr.station("MN4")
+        with mock.patch.object(arrivals, "fetch_feed", return_value=feed) as fetch:
+            data = arrivals.station_arrivals(station, now=now)
+        fetch.assert_called_once_with(arrivals.MNR_FEED)
+        self.assertTrue(data["available"])
+        self.assertEqual([(a["route"], a["minutes"], a["toward"]) for a in data["arrivals"]["N"]], [("MNR-1", 5, "Marble Hill")])
+        self.assertEqual([(a["route"], a["minutes"], a["toward"]) for a in data["arrivals"]["S"]], [("MNR-3", 8, "Grand Central")])
+
+    def test_feed_down_is_not_shown_as_live(self):
+        with mock.patch.object(arrivals, "fetch_feed", side_effect=OSError("down")):
+            data = arrivals.station_arrivals(tr.station("MN1"))
+        self.assertFalse(data["available"])
+
+    def test_every_metro_north_line_has_a_feed(self):
+        for route in tr.mnr_names():
+            self.assertEqual(arrivals.FEED_FOR_ROUTE[route], arrivals.MNR_FEED)
