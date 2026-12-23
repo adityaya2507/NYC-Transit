@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24).
 - The bus schedule loads as the server starts, so the first trip after the site wakes up can use buses, and health says the schedule is ready (IN-17).
 - Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already

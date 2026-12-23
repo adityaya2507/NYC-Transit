@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 (evening) · CL-24 timetable child timeout · `claude/cl-24-timetable-timeout` · Claude
+
+- `myapp/test_timetable_timeout.py`: 5 tests. Before the fix, 4 fail (3 failures, 1 error); the 5th (child can't start → in-process) passes both before and after.
+- `python manage.py test myapp`: 642 OK. `npm test`: 105 passed, 0 failed.
+- Not reproduced on Render itself (no access from this workspace). The production state matches the code path (BUG-53).
+
 ## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
 
 - `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,

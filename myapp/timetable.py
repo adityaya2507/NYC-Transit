@@ -248,9 +248,18 @@ def build_lowered():
     import sys
 
     root = Path(__file__).resolve().parent.parent
+    started = time.time()
     try:
         done = subprocess.run([sys.executable, "-c", _CHILD_CODE.format(nice=CHILD_NICE)], cwd=root,
                               timeout=CHILD_TIMEOUT_SECONDS, capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        # CL-24: never start the whole build again in the web process after a timeout. On Render's tenth of a CPU
+        # the child can save the table right at the limit; production then rebuilt in-process for over an hour
+        # with health saying `loading: true`. `save()` writes atomically, so a file newer than this build is whole.
+        if RUNTIME_PATH.exists() and RUNTIME_PATH.stat().st_mtime >= started:
+            log.warning("timetable: child build passed %s s after saving the table; using that table", CHILD_TIMEOUT_SECONDS)
+            return _read(RUNTIME_PATH)
+        raise RuntimeError(f"timetable build timed out after {CHILD_TIMEOUT_SECONDS} s") from None
     except (OSError, subprocess.SubprocessError) as error:
         log.warning("timetable: child build didn't run (%s); building in-process", error)
         return download_and_compile()

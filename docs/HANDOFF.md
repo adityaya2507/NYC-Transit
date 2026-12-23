@@ -4,6 +4,21 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (evening) · Claude (CL-08 session, integration owner) · CL-24 stuck `timetable.loading` (BUG-53)
+
+**Root cause** (production evidence from Account 2's `bench-health-1`, code path read on `main`):
+- The niced child build reached its 15-minute limit right after saving the table.
+- `TimeoutExpired` sent `build_lowered` into an **in-process** rebuild, and `loading` stayed true.
+- Meanwhile `ensure_loaded()`, which re-reads `RUNTIME_PATH` on every call while no table is installed, installed the child's file. That gave `ready: true` + `loading: true` for over an hour.
+- It didn't reproduce in a 0.1-CPU container, because the child finished there in about 105 s.
+
+**Fix:** `build_lowered` catches `TimeoutExpired` first. If the runtime file was written after the child started, it's used. Otherwise it raises "timed out", so `error` is set and `loading` is false. The in-process rebuild remains only when the child can't start (`OSError`).
+
+**Still open:**
+- After a timeout without a file, the next `current()` call starts another child build, which is niced.
+- #23 (timetable built at deploy time) is the real cure, but it changes `render.yaml`'s build command, which needs Aditya.
+- Account 2's diagnostic health fields (`build_path`, `build_started_at`) would still help.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
 
 **Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
