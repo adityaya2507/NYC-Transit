@@ -241,11 +241,12 @@ class BusTripTests(SimpleTestCase):
         self.assertIsNone(leg["from"]["id"])  # a bus stop, so walking maps treat it as a street place
         self.assertEqual(option["exits"], [])  # no subway exits when the trip ends by bus
 
-    def test_express_buses_are_left_out(self):
-        for option in self.plan()["options"]:
-            for leg in option["legs"]:
-                if leg.get("mode") == "bus":
-                    self.assertFalse(buses.is_express(leg["route"]), leg["route"])
+    def test_an_express_bus_never_comes_alone(self):
+        # IN-10: express buses may be offered ($7.25), but always beside a regular-fare way.
+        options = self.plan()["options"]
+        express = lambda o: any(leg.get("mode") == "bus" and buses.is_express(leg["route"]) for leg in o["legs"])
+        if any(express(o) for o in options):
+            self.assertTrue(any(not express(o) for o in options))
 
     def test_a_date_outside_the_bus_schedule_uses_the_same_weekday_inside_it(self):
         from datetime import date

@@ -31,6 +31,7 @@ NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min 
 FAR_WALK_SECONDS = 10 * 60  # an end this far from the subway: wait for the bus schedule to load
 BUS_LOAD_WAIT_SECONDS = 25
 MAX_BUS_PATTERNS_PER_END = 140  # bus patterns running near each end (a pattern is one route, one time band)
+EXPRESS_VARIETY_SLACK_SECONDS = 60 * 60  # how much slower the regular-fare choice beside an express bus may be
 MAX_EXPRESS_PATTERNS_PER_END = 24  # express buses (BM, BxM, QM, SIM, X) get their own share, so they never crowd out local ones
 BUS_WINDOW_BEFORE_SECONDS = 30 * 60
 BUS_FALLBACK_METRES = 4000
@@ -417,6 +418,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     if lirr_requested and lirr_ready and "lirr" in fastest_modes:
         extra_runs.append(router.Options(allowed=allowed(with_lirr=False), boardable=boardable))  # to compare with the LIRR
     bus_routes = {r.route for r in routes_all if r.mode == "bus"}
+    express_routes = {r for r in bus_routes if bus.is_express(r)}
+    if express_routes & set(routes_of(fastest)):
+        extra_runs.insert(0, router.Options(allowed=allowed(express_routes), boardable=boardable))  # the regular-fare way
     if bus_routes and "bus" in fastest_modes and not far:
         extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
     for options in extra_runs:
@@ -480,7 +484,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Each extra change has to save more than two minutes, or the simpler trip wins.
     # A trip on the LIRR (its own ticket) never pushes out one that doesn't need it.
     rail = lambda j: any(p[0] == "ride" and p[1].mode == "lirr" for p in j["parts"])
-    comparable = lambda o, j: rail(j) or not rail(o)
+    express = lambda j: any(p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route) for p in j["parts"])
+    premium = lambda j: rail(j) or express(j)  # its own ticket, or the $7.25 express fare
+    comparable = lambda o, j: premium(j) or not premium(o)
     kept = []
     for j in found:
         if any(comparable(o, j) and o["rides"] < j["rides"] and o["arrive"] <= j["arrive"] + SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) for o in found):
@@ -506,14 +512,15 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Show a real choice, not just near-copies of the fastest: the best trip without the LIRR (its own,
     # dearer ticket), the best by subway alone, and the best using a bus, if they're not far off.
     modes = lambda j: {p[1].mode for p in j["parts"] if p[0] == "ride"}
-    express = lambda j: any(p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route) for p in j["parts"])
     kinds = [lambda j: "lirr" not in modes(j), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j),
              lambda j: not express(j)]  # an express bus costs $7.25: keep a regular-fare choice when there is one
     reach = best + VARIETY_SLACK_SECONDS
     for kind in kinds:
         if any(kind(j) for j in kept):
             continue
-        pool = [j for j in sensible if kind(j) and j["arrive"] <= reach]
+        # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower.
+        limit = best + EXPRESS_VARIETY_SLACK_SECONDS if kind is kinds[-1] else reach
+        pool = [j for j in sensible if kind(j) and j["arrive"] <= limit]
         if pool:
             kept.append(min(pool, key=lambda j: (j["arrive"], j["rides"])))
     options, by_routes = [], set()
