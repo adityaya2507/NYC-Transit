@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · IN-80 feed freshness and provider health · Claude (Account 2)
+
+- `python manage.py test myapp`: 486 OK (15 new in `test_monitoring.py`, incl. `/api/health/` with feeds mocked up, down and stale, and a no-download check).
+- `npm test`: 82 passed, 0 failed. MTA hosts unreachable from this sandbox; the suite mocks them.
+
 ## 2026-12-23 · CL-15 PR #30 with updated CL-14 (board direction key, CL-09 stage 1) merged in · Claude (reviewing session)
 
 - `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.

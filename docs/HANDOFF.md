@@ -13,6 +13,15 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (Account 2) · IN-80 feed freshness and provider health
+
+**Did:** `myapp/monitoring.py` (new) and one line in `views.health_api`: `/api/health/` gains `monitoring`
+(`status`, `problems`, per-feed `state`, elevators, alerts, schedule ends). `feed_ages` and the HTTP status
+are unchanged, so #12 (CL-01) and #52 (IN-15) keep working. Reads `planner.LIVE_MAX_AGE_SECONDS` and
+`accessibility.STALE_OUTAGES_SECONDS` (no change to either file). How to read it: `docs/deploy-and-rollback.md`.
+**Next:** a free uptime check (AD-04) could alert on `"status":"degraded"`; a scheduled GitHub check is
+possible but would wake the free instance, so it waits for D-009.
+
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 
 **Did:** review fix on PR #25: `lines.board`'s `tracked` key is now (route, direction, start second, date), so a

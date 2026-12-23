@@ -119,7 +119,7 @@ def health_api(request):
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    from . import arrivals, timetable
+    from . import arrivals, monitoring, timetable
 
     def age(feed):
         try:
@@ -140,6 +140,7 @@ def health_api(request):
         "buses": __import__("myapp.buses", fromlist=["status"]).status(),
         "lirr": __import__("myapp.lirr", fromlist=["status"]).status(),
         "feed_ages": feeds,
+        "monitoring": monitoring.summary(feeds),
         "database": database,
         "version": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,
         "csp_reports": _csp_recent(),
