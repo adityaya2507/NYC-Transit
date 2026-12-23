@@ -4,6 +4,23 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · proposed
+
+**Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North
+GTFS (`gtfsmnr.zip`, the same MTA feed family and developer terms as the LIRR feed we already use)
+on GitHub Actions; nothing reaches riders. Muse's licensing review on PR #15 asked for this entry
+before stage 2.
+
+**Proposal:** use the feed server-side only. It's compiled offline into `data/mnr.json.gz` and
+the browser never fetches MTA servers directly. It credits "MTA" like the LIRR does, with the
+same non-affiliation wording, and uses line names and colours from the feed, under the existing
+MTA naming/IP question in `docs/licensing.md` (MU-09). Planner behaviour like the LIRR's: Metro-North
+is offered only when it saves real time unless the rider turns it on, and it's priced as its own
+ticket, with no OMNY transfer.
+
+**Consequences:** Muse recommends yes (PR #15 review). Stage 2 (planner, fares) waits for this
+decision. No cost, key or account involved.
+
 ## D-005 · 2026-12-20 · Step-free trip safety rule · in review (CL-12 PR)
 
 Context: step-free checks were spread across both planners and the entrance picker, and several
