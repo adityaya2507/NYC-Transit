@@ -1,24 +1,37 @@
 name: Post-deploy check
-# After CI passes on main, Render deploys (render.yaml: autoDeployTrigger checksPass). This waits until the
-# live site reports the new commit (/api/health/ "version") and smoke-tests it. Read-only; $0.
+# IN-15: smoke-test the live site after a deploy (scripts/post_deploy_check.py, on top of deploy_check.py's
+# version check). By hand only: Render deploys main after every check on the commit passes
+# (autoDeployTrigger: checksPass), so a run attached to that commit while waiting for its deploy would hold the
+# deploy back (ChatGPT, CL-08). The scheduled version check is deploy-check.yml. Read-only; $0.
 on:
-  workflow_run:
-    workflows: ["CI and Deploy"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit to expect (default: main's head)"
+        required: false
+        default: ""
+      wait_minutes:
+        description: "How long to wait for it to go live (0 = check once)"
+        required: false
+        default: "0"
 permissions:
   contents: read
+concurrency:
+  group: post-deploy-check
+  cancel-in-progress: false
 jobs:
   check:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      LIVE_URL: ${{ vars.LIVE_URL || 'https://nyc-transit-hub-bwtw.onrender.com' }}
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      SHA: ${{ inputs.sha || github.sha }}
+      WAIT: ${{ inputs.wait_minutes || '0' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # main's history, to tell behind / superseded / mismatch apart
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python scripts/post_deploy_check.py --base "$LIVE_URL" --sha "$SHA"
+      - run: python scripts/post_deploy_check.py --sha "$SHA" --wait-minutes "$WAIT"
