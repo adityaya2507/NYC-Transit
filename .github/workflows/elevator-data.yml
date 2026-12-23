@@ -1,0 +1,35 @@
+name: Fetch the MTA elevator equipment list
+
+# Push a branch named data-elevators-* to download the MTA's list of elevators (the machines that
+# edit this repo can't reach the MTA). Read-only: the file is uploaded as an artifact and a sample
+# is printed in the log; nothing is pushed.
+on:
+  push:
+    branches: ["data-elevators-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download
+        run: |
+          curl -sfL --max-filesize 20000000 "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_equipments.json" -o equipments.json
+          python3 - <<'PY'
+          import json
+          from collections import Counter
+          rows = json.load(open("equipments.json"))
+          lifts = [r for r in rows if r.get("equipmenttype") == "EL"]
+          print(len(rows), "machines,", len(lifts), "elevators; ADA:", Counter(r.get("ADA") for r in lifts), "active:", Counter(r.get("isactive") for r in lifts))
+          print("fields", sorted({k for r in rows for k in r}))
+          for r in lifts:
+              if r.get("ADA") == "Y":
+                  print("LIFT", json.dumps({k: r.get(k) for k in ("station", "trainno", "equipmentno", "serving", "stationcomplexid", "elevatorsgtfsstopid", "elevatormrn", "isactive", "nonNYCT", "shortdescription", "linesservedbyelevator")}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: equipments
+          path: equipments.json
