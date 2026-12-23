@@ -8,7 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-22 by Claude (CL-13 claimed).
+Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
@@ -23,7 +23,7 @@ Last updated: 2026-12-22 by Claude (CL-13 claimed).
 | CL-06 | **Trip alternatives sometimes show one option** (BUG-01) | open | Claude | | `myapp/planner.py`, `transit.py` |
 | CL-07 | **Cold starts:** first visit after 15 min idle takes 25–40 s (free Render). Options doc: keep-warm pinger vs paid instance vs lighter start-up. Paid needs AD approval | open | Claude | | `docs/performance-and-costs.md`, start-up code |
 | CL-08 | **Render auto-deploy not firing** after green CI (BUG-07). Find the cause (Render setting vs deploy hook), document the fix | open | Claude | | `docs/deploy-and-rollback.md`, `render.yaml` |
-| CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | open | Claude | | `myapp/` new mode modules, `planner.py`, `map-layers.js` |
+| CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | in review: PR #15 (Metro-North stage 1: data build only, not in the planner yet). Next: stage 2 planner + zone fares, stage 3 map; then PATH, NYC Ferry, Citi Bike | Claude, 2026-12-22 | `claude/cl-09-metro-north` | `myapp/mnr.py` (new), `myapp/management/commands/build_mnr_data.py` (new), `myapp/management/commands/build_transit_data.py` (shared rail-line builder; LIRR output unchanged), `.github/workflows/mnr-data.yml` (new, read-only), `myapp/test_mnr.py` (new), `myapp/testdata/mnr_gtfs/` (new) |
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
 | CL-11 | Bus: live data features once the key works (continues B1): occupancy, missed-bus recovery | open | Claude | | `bustime.py`, `journey.js` |
 | CL-12 | **Step-free routing safety and accessibility validation:** step-free trips must never route through a station without a working elevator/ramp at every level used; verify against MTA elevator data and outages; tests for it | done: merged 2026-12-23 (PR #1, #2; 2e0c0d3), not deployed yet. Follow-ups: PR #10 (stairs on street walks), BUG-19 | Claude, 2026-12-20 | `claude/cl-12-step-free-safety` | `myapp/accessibility.py` (new), `myapp/planner.py`, `transit.py`, `elevators.py`, `myapp/test_step_free_safety.py` (new), `myapp/test_accessibility.py`; review fixes: `static/myapp/trip.js`, `map.js`, `i18n-nav.js`, `trip.test.mjs`, `myapp/test_phase2.py` |
