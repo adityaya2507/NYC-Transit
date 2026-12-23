@@ -13,6 +13,15 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (Account 1) · CL-14 cancelled trains and skipped stops
+
+**Did:** `arrivals.parse_feed_full` leaves out cancelled trips and skipped stops, and lists cancelled subway
+trips in `cancelled`. The planner drops their timetable copies (`router.build_routes(cancelled=)`), and the
+line board (`lines.board`) never shows a timetable row for a trip the live feed tracks or cancels.
+**Limits:** only helps when the MTA marks the trip or stop in the feed; I couldn't see the live feed from here, so
+how often it does isn't measured. LIRR cancellations leave the station boards, but LIRR trips are planned from
+the timetable only. **For Muse (MU-11):** fixtures for BUG-22 can reuse `feed()` in `test_live_cancelled.py`.
+
 ## 2026-12-21 · Claude · CL-02 bus schedule refresh
 
 **Did:** rebuilt the bus data from the MTA's current feeds (`data-bus-3` → `bus-out-3`): the MTA's

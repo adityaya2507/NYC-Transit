@@ -7,6 +7,7 @@ deploys, move those lines under the deployed commit and date.
 
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
 - Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
 - After the bus schedule runs out, estimated bus times come from an ordinary week, not from Christmas or New Year's Day (BUG-34, PR #4).
