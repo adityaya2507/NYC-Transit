@@ -59,3 +59,48 @@ class BuildTests(SimpleTestCase):
             data = build_exits.build(path, None, unknown)
         self.assertEqual([e["kind"] for e in data["exits"][station["id"]]], ["ramp"])
         self.assertEqual(unknown, set())
+
+
+class UpdateKindsTests(SimpleTestCase):
+    """--kinds-only: the committed file keeps its corners and street names; only kinds change."""
+
+    def run_update(self, rows, current):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "entrances.json"
+            path.write_text(json.dumps(rows))
+            return build_exits.update_kinds(path, current)
+
+    def row(self, sid, lat, lon, kind, exit_allowed="YES"):
+        return {"station_id": sid, "entrance_latitude": str(lat), "entrance_longitude": str(lon),
+                "entrance_type": kind, "exit_allowed": exit_allowed}
+
+    def current(self):
+        return {"note": "n", "sources": ["s"], "complexes": {"1": "9"}, "exits": {"1": [
+            {"kind": "stairs", "corner": "NE", "streets": "A St & 1 Av", "lat": 40.1, "lon": -73.9, "entry": True},
+            {"kind": "stairs", "corner": "SW", "streets": "A St & 2 Av", "lat": 40.2, "lon": -73.8, "entry": False},
+        ]}}
+
+    def test_only_the_combined_entrance_changes_and_keeps_its_corner(self):
+        data, changes = self.run_update([self.row("1", 40.1, -73.9, "Stair/Ramp"), self.row("1", 40.2, -73.8, "Stair")], self.current())
+        self.assertEqual(changes, [("1", 40.1, -73.9, "stairs", "ramp")])
+        ramp = next(e for e in data["exits"]["1"] if e["kind"] == "ramp")
+        self.assertEqual((ramp["corner"], ramp["streets"], ramp["entry"]), ("NE", "A St & 1 Av", True))
+        self.assertEqual((data["note"], data["sources"], data["complexes"]), ("n", ["s"], {"1": "9"}))
+
+    def test_exits_without_a_row_at_the_same_point_or_station_are_untouched(self):
+        rows = [self.row("2", 40.1, -73.9, "Elevator"), self.row("1", 40.1001, -73.9, "Elevator"),
+                self.row("1", 40.2, -73.8, "Elevator", exit_allowed="NO")]
+        data, changes = self.run_update(rows, self.current())
+        self.assertEqual(changes, [])
+        self.assertEqual(data["exits"], self.current()["exits"])
+
+    def test_the_workflow_never_rebuilds_without_the_street_corners(self):
+        from pathlib import Path
+
+        flow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "exits-data.yml").read_text()
+        self.assertIn("--kinds-only", flow)
+        self.assertEqual(flow.count("python manage.py build_exits --entrances /tmp/entrances.json\n"), 0)

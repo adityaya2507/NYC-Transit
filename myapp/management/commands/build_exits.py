@@ -8,6 +8,12 @@ street corner each one comes out on, plus which stations form one complex.
 --corners    the older "NYC Transit Subway Entrance and Exit Data" CSV. It names the streets and
              the corner of each exit, and covers every borough, so it fills in the street names
              and any stations the first file doesn't have.
+
+    python manage.py build_exits --entrances i9wp-a4ja.json --kinds-only
+
+--kinds-only keeps the committed exits.json (its corners and street names come from the older CSV,
+which the data workflow can't download) and only updates each exit's kind from the current entrance
+rows, matched by its exact coordinates (CL-21).
 """
 import csv
 import json
@@ -110,9 +116,7 @@ def build(entrances_path, corners_path, unknown=None, types=None):
 
     covered = set()
     if entrances_path:
-        rows = json.loads(Path(entrances_path).read_text())
-        rows = rows.get("rows", rows) if isinstance(rows, dict) else rows
-        for row in rows:
+        for row in _entrance_rows(entrances_path):
             sid = row.get("station_id")
             if sid not in stations or (row.get("exit_allowed") or "").upper() != "YES":
                 continue
@@ -149,19 +153,59 @@ def build(entrances_path, corners_path, unknown=None, types=None):
     }
 
 
+def _entrance_rows(entrances_path):
+    rows = json.loads(Path(entrances_path).read_text())
+    return rows.get("rows", rows) if isinstance(rows, dict) else rows
+
+
+def update_kinds(entrances_path, current, unknown=None, types=None):
+    """(new exits.json dict, [(station id, lat, lon, old kind, new kind)]): `current` with each exit's kind
+    taken from the entrance row at its exact coordinates. Exits with no such row are left as they are."""
+    kinds = {}
+    for row in _entrance_rows(entrances_path):
+        if (row.get("exit_allowed") or "").upper() != "YES":
+            continue
+        try:
+            point = (round(float(row["entrance_latitude"]), COORD_DECIMALS), round(float(row["entrance_longitude"]), COORD_DECIMALS))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if types is not None:
+            types[row.get("entrance_type") or ""] += 1
+        kinds[(row.get("station_id"), *point)] = entrance_kind(row.get("entrance_type"), unknown)
+    changes, exits = [], {}
+    for sid, listed in current["exits"].items():
+        exits[sid] = []
+        for e in listed:
+            kind = kinds.get((sid, e["lat"], e["lon"]), e["kind"])
+            if kind != e["kind"]:
+                changes.append((sid, e["lat"], e["lon"], e["kind"], kind))
+            exits[sid].append({**e, "kind": kind})
+        exits[sid].sort(key=lambda e: (COMPASS.index(e["corner"]) if e["corner"] in COMPASS else 9, e["kind"]))
+    return {**current, "exits": exits}, changes
+
+
 class Command(BaseCommand):
     help = __doc__
 
     def add_arguments(self, parser):
         parser.add_argument("--entrances", help="data.ny.gov i9wp-a4ja rows (JSON)")
         parser.add_argument("--corners", help="Older entrance CSV with street names and corners")
+        parser.add_argument("--kinds-only", action="store_true",
+                            help="Keep the committed exits.json; only update kinds from --entrances")
 
     def handle(self, *args, **options):
         if not options["entrances"] and not options["corners"]:
             raise CommandError("Give --entrances, --corners or both.")
+        if options["kinds_only"] and (options["corners"] or not options["entrances"]):
+            raise CommandError("--kinds-only takes --entrances and no --corners.")
+        unknown, types = set(), Counter()
         try:
-            unknown, types = set(), Counter()
-            data = build(options["entrances"], options["corners"], unknown, types)
+            if options["kinds_only"]:
+                data, changes = update_kinds(options["entrances"], json.loads(EXITS_PATH.read_text()), unknown, types)
+                for change in changes:
+                    self.stdout.write("Kind changed: station %s at %s,%s: %s -> %s" % change)
+            else:
+                data = build(options["entrances"], options["corners"], unknown, types)
         except (OSError, KeyError, ValueError) as exc:
             raise CommandError(str(exc)) from exc
         EXITS_PATH.write_text(json.dumps(data, separators=(",", ":")) + "\n")
