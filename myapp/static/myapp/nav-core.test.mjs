@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  announcement, arrived, oncePerJourney, bearing, compassPoint, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute, turnList, upcomingStops,
+  announcement, arrived, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
+  straightRoute, turnList, upcomingStops,
 } from './nav-core.js';
 
 // An L-shaped walk: 200 m north up 7th Ave, then ~170 m east along W 44th St.
@@ -190,4 +191,104 @@ test('usage events: arrival is counted once per journey, however often the arriv
   const next = oncePerJourney((name) => sent.push(name)); // a new journey counts again
   next('nav_arrived');
   assert.deepEqual(sent, ['nav_arrived', 'nav_arrived']);
+});
+
+// ---------- following the route (BUG-46) ----------
+
+const M_LAT = 1 / 111195;
+const M_LON = M_LAT / Math.cos(40.75 * Math.PI / 180);
+const at = (x, y) => [40.75 + y * M_LAT, -73.98 + x * M_LON]; // metres east and north of a corner
+const WALK_MS = 1.4;
+
+/** A walk along `line` with noisy GPS (repeatable): calls each({fix, truth, total}) every `stepM` metres. */
+function simulate(line, accuracy, seed, each, { stepM = 7, from = 0, dwell = 0, position = (d, cum) => pointAlong(line, d, cum) } = {}) {
+  let state = seed;
+  const random = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
+  const noise = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random()) * accuracy * 0.5;
+  const cum = cumulative(line);
+  const total = cum[cum.length - 1];
+  let previous = null;
+  for (let truth = from; truth <= total; truth += stepM) {
+    const [y, x] = position(truth, cum);
+    const raw = { lat: y + noise() * M_LAT, lon: x + noise() * M_LON, accuracy, at: (truth / WALK_MS) * 1000 };
+    previous = smooth(previous, raw);
+    if (each({ raw, fix: previous, truth, total }) === false) return;
+  }
+  for (let i = 1; i <= dwell; i += 1) { // standing at the end
+    const [y, x] = position(total, cum);
+    const raw = { lat: y + noise() * M_LAT, lon: x + noise() * M_LON, accuracy, at: (total / WALK_MS + i * 5) * 1000 };
+    previous = smooth(previous, raw);
+    if (each({ raw, fix: previous, truth: total, total }) === false) return;
+  }
+}
+
+const WALKS = {
+  straight: [at(0, 0), at(0, 300)],
+  'around a block': [at(0, 0), at(0, 200), at(80, 200), at(80, 0)],
+  'up one side of an avenue and down the other': [at(0, 0), at(0, 200), at(20, 200), at(20, 0)],
+  'out and back on one street': [at(0, 0), at(0, 150), at(0, 0), at(100, 0)],
+};
+
+test('following the route: noisy GPS never puts you on another part of it', () => {
+  for (const [name, geometry] of Object.entries(WALKS)) {
+    for (const accuracy of [8, 20, 35]) {
+      let wrong = 0, fixes = 0;
+      for (let seed = 1; seed <= 60; seed += 1) {
+        const walk = { geometry };
+        simulate(geometry, accuracy, seed * 7919, ({ raw, fix, truth }) => {
+          fixes += 1;
+          if (Math.abs(matchRoute(walk, raw, fix).along - truth) > 60) wrong += 1;
+        });
+      }
+      // Under 1% with ordinary city GPS. At 35 m the two sides of an avenue look nearly the same: under 5%.
+      assert.ok(wrong / fixes < (accuracy > 20 ? 0.05 : 0.01), `${name}, ${accuracy} m: ${(100 * wrong / fixes).toFixed(1)}% of fixes in the wrong place`);
+    }
+  }
+});
+
+test('following the route: you only arrive near the end, even if the route passes the door before', () => {
+  for (const [name, geometry] of Object.entries(WALKS)) {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const walk = { geometry };
+      let done = null;
+      simulate(geometry, 15, seed * 104729, ({ raw, fix, truth, total }) => {
+        if (!reachedEnd(walk, fix, matchRoute(walk, raw, fix))) return true;
+        done = total - truth;
+        return false;
+      }, { dwell: 6 });
+      assert.ok(done !== null && done < 90, `${name}: arrived ${done} m early`);
+    }
+  }
+});
+
+test('following the route: a shortcut is noticed, and staying at the door counts as arriving', () => {
+  const geometry = WALKS['around a block'];
+  const walk = { geometry };
+  let last = null;
+  // Cut straight across from the start corner to the end corner (80 m) instead of 480 m round the block.
+  simulate([at(0, 0), at(80, 0)], 8, 42, ({ fix }) => { last = fix; matchRoute(walk, fix); });
+  let arrivedAfter = 0;
+  for (let i = 1; i <= 6 && !arrivedAfter; i += 1) {
+    const fix = { ...last, at: last.at + i * 3000 };
+    if (reachedEnd(walk, fix, matchRoute(walk, fix))) arrivedAfter = i;
+  }
+  assert.ok(arrivedAfter >= 1 && arrivedAfter <= 4, `arrived after ${arrivedAfter} fixes at the door`);
+});
+
+test('following the route: reopening half-way finds your place at once, and the same fix twice changes nothing', () => {
+  const geometry = WALKS['around a block'];
+  const walk = { geometry };
+  const [y, x] = pointAlong(geometry, 240);
+  const fix = { lat: y, lon: x, accuracy: 10, at: 5000 };
+  const place = matchRoute(walk, fix);
+  assert.ok(Math.abs(place.along - 240) < 5);
+  assert.equal(matchRoute(walk, fix), place);
+  assert.ok(Math.abs(matchRoute({ geometry }, { ...fix, accuracy: undefined }).along - 240) < 5);
+});
+
+test('following the route: leaving it still shows as off the route', () => {
+  const walk = { geometry: WALKS.straight };
+  const [y, x] = at(90, 150);
+  matchRoute(walk, { lat: at(0, 140)[0], lon: at(0, 140)[1], accuracy: 8, at: 100000 });
+  assert.ok(matchRoute(walk, { lat: y, lon: x, accuracy: 8, at: 160000 }).offset > 85);
 });

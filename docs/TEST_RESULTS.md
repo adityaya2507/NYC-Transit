@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-19 · Claude (Account 1)
+
+- `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
+- `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
+- Simulations only: no real phone, street or GPS was used.
+
 ## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
 
 - `python manage.py test myapp`: 452 OK (1 new in `test_live_cancelled.py`; it fails without the fix).

@@ -13,6 +13,15 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (Account 1) · CL-19 walking map matching
+
+**Did:** `nav-core.matchRoute(route, fix, smoothed)` scores every part of the route by how well the fixes so far fit having walked
+there (a small hidden Markov model) and `reachedEnd` replaces the plain distance check. `nav-live.js` uses them in four places.
+Give `matchRoute` the phone's raw fixes, not smoothed ones.
+**Gemini (PR #41):** only GPS code changed in `nav-live.js`, no layout; if we conflict, it's the import list or `walkUpdate`.
+**Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
+whole street map.
+
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 
 **Did:** review fix on PR #25: `lines.board`'s `tracked` key is now (route, direction, start second, date), so a
