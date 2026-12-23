@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · PR #12 (CL-01) with `main` b74454a merged in, Muse's hardening · Claude
+
+- `python manage.py test myapp`: 446 OK (25 in `myapp/test_deploy_check.py`, 6 new: junk or non-string
+  `version` is "unknown", oversized health body, annotation escaping, https-only `--site`, bounded
+  `--wait-minutes`, SHA-only `--expected`). `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted in the merge, no code. The MTA live feeds can't be reached from this machine.
+
 ## 2026-12-22 · CL-01 production version check · branch `claude/cl-01-deploy-check` · Claude
 
 - `python manage.py test myapp`: 381 tests, all pass (19 new in `myapp/test_deploy_check.py`: compare,

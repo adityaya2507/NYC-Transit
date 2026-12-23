@@ -30,6 +30,14 @@ check would delay the deploy by its wait (see the doc).
 **For Muse (MU-05):** the new workflow has `permissions: contents: read`, `actions/checkout@v4` with
 `fetch-depth: 0` and `actions/setup-python@v5`, the same tags as `deploy.yml`. Pin them with the rest.
 
+**2026-12-23 (Muse's review on PR #12):** `main` merged in, docs only. Did hardening points 1–3:
+`persist-credentials: false`; a `version` that isn't a hex SHA (or isn't a string) is "unknown"; health
+body capped at 1 MB; annotation text escaped; `--site` https only (http for localhost), `--wait-minutes`
+0–25 and finite, `--expected` must be a SHA. **Not done (point 4):** "behind" still only warns, however
+long it lasts. An escalation needs history between runs, and the push-triggered check has none.
+Proposed follow-up: a daily scheduled run that fails when production has been behind `main` for over
+24 h. But scheduled runs attach checks to `main`'s newest commit (BUG-21), so that should wait for D-006.
+
 **For Aditya:** nothing to set. It uses the `SITE_URL` repository variable if it exists, otherwise
 the onrender.com URL.
 

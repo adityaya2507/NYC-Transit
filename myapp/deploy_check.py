@@ -10,7 +10,7 @@ Outcomes:
     match     production runs the expected commit                       exit 0
     behind    production runs an older commit of `main` (deploy pending) exit 0, warning
     mismatch  production runs a commit that isn't in `main`'s history    exit 1
-    unknown   health has no version (RENDER_GIT_COMMIT missing)          exit 1
+    unknown   health has no version, or one that isn't a commit SHA      exit 1
     down      health couldn't be read before the wait ran out            exit 1
 
 Only the standard library is used, so the workflow needs no `pip install`. It sends GET
@@ -19,11 +19,14 @@ requests to the public health URL and changes nothing.
 
 import argparse
 import json
+import math
 import os
+import re
 import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 DEFAULT_SITE_URL = "https://nyc-transit-hub-bwtw.onrender.com"
@@ -32,6 +35,10 @@ VERSION_LENGTH = 7  # views.health sends RENDER_GIT_COMMIT[:7]
 REQUEST_TIMEOUT_SECONDS = 90  # a free Render instance can take ~40 s to wake up
 RETRY_DELAY_SECONDS = 30
 DEFAULT_WAIT_MINUTES = 20  # Render's build + start on the free plan is usually under 10
+MAX_WAIT_MINUTES = 25  # the workflow job stops at 30 minutes
+MAX_HEALTH_BYTES = 1_000_000  # the real response is a few KB
+VERSION_PATTERN = re.compile(r"^[0-9a-f]{%d,40}$" % VERSION_LENGTH)
+LOCAL_HOSTS = {"localhost", "127.0.0.1"}  # plain http is only allowed for these
 USER_AGENT = "nyc-transit-deploy-check"
 
 MATCH = "match"
@@ -52,9 +59,33 @@ def fetch_version(site_url, timeout=REQUEST_TIMEOUT_SECONDS):
     url = site_url.rstrip("/") + HEALTH_PATH
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Cache-Control": "no-cache"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        body = json.loads(response.read().decode("utf-8"))
+        raw = response.read(MAX_HEALTH_BYTES + 1)
+    if len(raw) > MAX_HEALTH_BYTES:
+        raise ValueError(f"health response is larger than {MAX_HEALTH_BYTES} bytes")
+    body = json.loads(raw.decode("utf-8"))
     version = body.get("version") if isinstance(body, dict) else None
     return version or None
+
+
+def clean_version(version):
+    """The version as a lower-case hex SHA, or None when it isn't one (missing, not a string, junk)."""
+    if not isinstance(version, str):
+        return None
+    version = version.strip().lower()
+    return version if VERSION_PATTERN.match(version) else None
+
+
+def valid_site_url(url):
+    """True for an https URL with a host (http only for localhost), no credentials."""
+    parts = urllib.parse.urlsplit(url)
+    if not parts.hostname or parts.username or parts.password:
+        return False
+    return parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in LOCAL_HOSTS)
+
+
+def escape_annotation(text):
+    """Escape text for a GitHub workflow command so it can't end the line or start another command."""
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
 def git_is_ancestor(older, newer):
@@ -73,9 +104,9 @@ def git_is_ancestor(older, newer):
 
 def compare(production_version, expected_sha, is_ancestor=git_is_ancestor):
     """Classify production's version against the expected commit (see the module docstring)."""
-    if not production_version:
+    production = clean_version(production_version)
+    if not production:
         return UNKNOWN
-    production = production_version.strip().lower()
     expected = expected_sha.strip().lower()
     if production[:VERSION_LENGTH] == expected[:VERSION_LENGTH]:
         return MATCH
@@ -105,7 +136,7 @@ def check(site_url, expected_sha, wait_minutes=DEFAULT_WAIT_MINUTES, fetch=fetch
     deadline = clock() + wait_minutes * 60
     while True:
         try:
-            version = fetch(site_url)
+            version = clean_version(fetch(site_url))
             outcome = compare(version, expected_sha, is_ancestor)
         except (OSError, ValueError) as error:
             version, outcome = None, DOWN
@@ -130,6 +161,12 @@ def main(argv=None):
     parser.add_argument("--expected", required=True, help="the commit that should be live (full SHA)")
     parser.add_argument("--wait-minutes", type=float, default=DEFAULT_WAIT_MINUTES)
     args = parser.parse_args(argv)
+    if not math.isfinite(args.wait_minutes) or not 0 <= args.wait_minutes <= MAX_WAIT_MINUTES:
+        parser.error(f"--wait-minutes must be between 0 and {MAX_WAIT_MINUTES}")
+    if not valid_site_url(args.site):
+        parser.error("--site must be an https URL (http only for localhost)")
+    if not VERSION_PATTERN.match(args.expected.strip().lower()):
+        parser.error("--expected must be a commit SHA")
 
     site = args.site.rstrip("/")
     outcome, version = check(site, args.expected, args.wait_minutes)
@@ -138,7 +175,7 @@ def main(argv=None):
     write_summary(text)
     if os.environ.get("GITHUB_ACTIONS") == "true":
         level = "error" if outcome in FAILING else "warning" if outcome == BEHIND else "notice"
-        print(f"::{level} title=Production version::{text}")
+        print(f"::{level} title=Production version::{escape_annotation(text)}")
     return 1 if outcome in FAILING else 0
 
 

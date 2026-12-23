@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # the check needs main's history to tell "behind" from "mismatch"
+          persist-credentials: false  # only local history is read; nothing is pushed
 
       - uses: actions/setup-python@v5
         with:

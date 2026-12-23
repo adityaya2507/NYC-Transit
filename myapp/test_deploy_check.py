@@ -45,6 +45,43 @@ class CompareTests(SimpleTestCase):
             self.assertEqual(dc.compare(version, MAIN_SHA, ancestor_of_main), dc.UNKNOWN)
 
 
+class UntrustedHealthTests(SimpleTestCase):
+    """Muse's review on PR #12: odd health output fails closed as "unknown", never crashes."""
+
+    def test_non_string_or_junk_versions_are_unknown(self):
+        for version in (123, ["e745910"], {"sha": "e745910"}, True, "e745910\n::error::x", "not-a-sha", "e7459"):
+            with self.subTest(version=version):
+                self.assertEqual(dc.compare(version, MAIN_SHA, ancestor_of_main), dc.UNKNOWN)
+
+    def test_full_sha_still_matches(self):
+        self.assertEqual(dc.compare(MAIN_SHA.upper(), MAIN_SHA, ancestor_of_main), dc.MATCH)
+
+    def test_annotation_text_cannot_start_a_new_command(self):
+        escaped = dc.escape_annotation("a\n::error::b\r100%")
+        self.assertNotIn("\n", escaped)
+        self.assertNotIn("\r", escaped)
+        self.assertEqual(escaped, "a%0A::error::b%0D100%25")
+
+    def test_site_urls(self):
+        for url in ("https://nyc-transit-hub-bwtw.onrender.com", "http://127.0.0.1:8000", "http://localhost"):
+            self.assertTrue(dc.valid_site_url(url), url)
+        for url in ("http://example.com", "file:///etc/passwd", "ftp://x.test", "https://", "https://u:p@x.test", "x.test"):
+            self.assertFalse(dc.valid_site_url(url), url)
+
+    def test_bad_arguments_are_refused(self):
+        bad = [["--wait-minutes", "nan"], ["--wait-minutes", "inf"], ["--wait-minutes", "-1"],
+               ["--wait-minutes", str(dc.MAX_WAIT_MINUTES + 1)], ["--site", "http://example.com"],
+               ["--site", "file:///etc/passwd"]]
+        for extra in bad:
+            with self.subTest(extra=extra), mock.patch.object(dc, "check") as check, \
+                    mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                dc.main(["--expected", MAIN_SHA] + extra)
+            check.assert_not_called()
+        with mock.patch.object(dc, "check") as check, mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            dc.main(["--expected", "main; rm -rf /"])
+        check.assert_not_called()
+
+
 class CheckTests(SimpleTestCase):
     def run_check(self, responses, wait_minutes=10):
         clock = FakeClock()
@@ -127,6 +164,14 @@ class FetchTests(SimpleTestCase):
     def test_null_version_is_none(self):
         with mock.patch("urllib.request.urlopen", return_value=self.fake_response(b'{"version": null}')):
             self.assertIsNone(dc.fetch_version("https://example.test"))
+
+    def test_oversized_body_raises_value_error(self):
+        body = b'{"version": "e745910", "pad": "' + b"x" * dc.MAX_HEALTH_BYTES + b'"}'
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.side_effect = lambda n=-1: body[:n] if n >= 0 else body
+        with mock.patch("urllib.request.urlopen", return_value=response):
+            with self.assertRaises(ValueError):
+                dc.fetch_version("https://example.test")
 
     def test_non_json_raises_value_error(self):
         with mock.patch("urllib.request.urlopen", return_value=self.fake_response(b"<html>waking up</html>")):
