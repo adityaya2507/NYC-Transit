@@ -10,6 +10,9 @@ Rules (MTA fares since 2026-01-04, mta.info/fares-and-tolls):
 - Leaving the subway and entering again (other than at the free out-of-system transfers) costs
   a new fare unless it's the one free transfer.
 - The LIRR needs its own ticket (not counted here; the trip says so).
+- Staten Island Railway: the fare is collected only entering or leaving at St George or Tompkinsville
+  (the only two stations with fare control, MTA; Tompkinsville since 2010). A ride between any other
+  SIR stations is free and uses no transfer.
 - Metro-North needs its own ticket too. Its GTFS has no fare tables (checked 23 Dec 2026: no
   fare_attributes, fare_rules or zone ids). Inside New York City the price comes from official MTA
   rules (see MNR_* below); anything leaving the city says "Metro-North ticket" with no number
@@ -31,10 +34,9 @@ WEEKLY_CAP_EXPRESS = 67.00
 OUT_OF_SYSTEM_FREE = [{"Lexington Av/59 St", "Lexington Av/63 St"}, {"Junius St", "Livonia Av"}]
 
 
-# LIRR inside New York City (CityTicket zones 1 and 3, plus Far Rockaway's same-price ticket). Since
-# 4 January 2026 every one-way LIRR ticket within Brooklyn, Queens and Manhattan costs the CityTicket
-# price (mta.info press release on the 2026 fares). Trips to or from Nassau/Suffolk are zone-priced:
-# we don't have the zone table, so those say "LIRR ticket" without a number rather than guess.
+# LIRR inside New York City (CityTicket, plus Far Rockaway's same-price ticket). Since 4 January 2026 every
+# one-way LIRR ticket within Brooklyn, Queens and Manhattan costs at most the CityTicket price (mta.info press
+# release on the 2026 fares). Other trips are priced by fare zone (LIRR_ZONES, LIRR_ZONE_FARES below).
 LIRR_CITY_PEAK = 7.25
 LIRR_CITY_OFF_PEAK = 5.25
 LIRR_CITY_STATIONS = {
@@ -44,16 +46,54 @@ LIRR_CITY_STATIONS = {
     "Hollis", "Queens Village", "St. Albans", "Locust Manor", "Laurelton", "Rosedale", "Far Rockaway",
 }
 CITY_TERMINALS = {"Penn Station", "Grand Central", "Atlantic Terminal", "Hunterspoint Avenue", "Long Island City"}
-# Zone 1 (City Terminal Zone) and Zone 4 (inner Nassau), from MTA's 2026 fare documents. Zone 1 <-> Zone 4 one-way:
-# $13.50 peak, $10.00 off-peak (LIRR station fares chart, effective 4 January 2026). Other zone pairs aren't priced.
-LIRR_ZONE_1 = {"Penn Station", "Grand Central", "Atlantic Terminal", "Nostrand Avenue", "East New York",
-               "Hunterspoint Avenue", "Long Island City", "Woodside", "Forest Hills", "Kew Gardens", "Jamaica", "Mets-Willets Point"}
-LIRR_ZONE_4 = {"Belmont Park", "Bellerose", "Stewart Manor", "Nassau Boulevard", "Garden City", "Country Life Press",
-               "Hempstead", "Floral Park", "New Hyde Park", "Merillon Avenue", "Mineola", "East Williston", "Great Neck",
-               "Manhasset", "Plandome", "Port Washington", "Gibson", "Hewlett", "Woodmere", "Cedarhurst", "Lawrence",
-               "Inwood", "Lynbrook", "Valley Stream", "Westwood", "Malverne", "Lakeview", "Hempstead Gardens",
-               "West Hempstead", "Elmont-UBS Arena"}
-LIRR_ZONE_1_4 = (13.50, 10.00)  # (peak, off-peak)
+# LIRR fare zones. Sources (checked 23 Dec 2026):
+# - Stations by zone: "Long Island Rail Road - Proposed Fares, Zones & Stations" (mta.info/document/186866, the 2026
+#   fare-change materials; zone membership was not changed by the fare change). Spelled as this app's station names
+#   ("Flushing" = Flushing Main Street, "Elmont-UBS" = Elmont-UBS Arena). Jamaica is Zone 3, not Zone 1.
+# - Prices: "MTA/Long Island Rail Road Station Fares, effective January 4, 2026" (mta.info/document/194866), one-way
+#   peak / off-peak for every pair of zones 1, 3, 4, 7, 9, 10, 12, 14. "For trips within Zones 4-14, Peak and Off-Peak
+#   fares cost the same." A station not listed (e.g. a yard) stays unpriced.
+LIRR_ZONES = {
+    **dict.fromkeys(("Penn Station", "Grand Central", "Atlantic Terminal", "Long Island City", "Hunterspoint Avenue", "Nostrand Avenue", "East New York", "Woodside", "Forest Hills", "Kew Gardens", "Mets-Willets Point"), 1),
+    **dict.fromkeys(("Jamaica", "Locust Manor", "Laurelton", "Rosedale", "St. Albans", "Hollis", "Queens Village", "Flushing Main Street", "Murray Hill", "Broadway", "Auburndale", "Bayside", "Douglaston", "Little Neck"), 3),
+    **dict.fromkeys(("Gibson", "Hewlett", "Woodmere", "Cedarhurst", "Lawrence", "Inwood", "Far Rockaway", "Lynbrook", "Valley Stream", "Westwood", "Malverne", "Lakeview", "Hempstead Gardens", "West Hempstead", "Elmont-UBS Arena", "Belmont Park", "Bellerose", "Stewart Manor", "Nassau Boulevard", "Garden City", "Country Life Press", "Hempstead", "Floral Park", "New Hyde Park", "Merillon Avenue", "Mineola", "East Williston", "Great Neck", "Manhasset", "Plandome", "Port Washington"), 4),
+    **dict.fromkeys(("Centre Avenue", "East Rockaway", "Oceanside", "Island Park", "Long Beach", "Rockville Centre", "Baldwin", "Freeport", "Merrick", "Bellmore", "Wantagh", "Seaford", "Massapequa", "Massapequa Park", "Carle Place", "Westbury", "Hicksville", "Bethpage", "Farmingdale", "Syosset", "Albertson", "Roslyn", "Greenvale", "Glen Head", "Sea Cliff", "Glen Street", "Glen Cove", "Locust Valley", "Oyster Bay"), 7),
+    **dict.fromkeys(("Amityville", "Copiague", "Lindenhurst", "Babylon", "Pinelawn", "Wyandanch", "Deer Park", "Cold Spring Harbor", "Huntington", "Greenlawn", "Northport"), 9),
+    **dict.fromkeys(("Bay Shore", "Islip", "Great River", "Oakdale", "Sayville", "Patchogue", "Brentwood", "Central Islip", "Ronkonkoma", "Medford", "Kings Park", "Smithtown", "St. James", "Stony Brook", "Port Jefferson"), 10),
+    **dict.fromkeys(("Bellport", "Mastic-Shirley", "Speonk", "Yaphank"), 12),
+    **dict.fromkeys(("Westhampton", "Hampton Bays", "Southampton", "Bridgehampton", "East Hampton", "Amagansett", "Montauk", "Riverhead", "Mattituck", "Southold", "Greenport"), 14),
+}
+LIRR_ZONE_ORDER = (1, 3, 4, 7, 9, 10, 12, 14)
+# Rows and columns in LIRR_ZONE_ORDER, exactly as printed on the chart (it is symmetric).
+LIRR_ZONE_PEAK = (
+    (7.25, 7.25, 13.50, 15.25, 18.25, 21.50, 25.50, 33.00),
+    (7.25, 6.00, 9.00, 10.75, 13.25, 16.50, 22.00, 28.25),
+    (13.50, 9.00, 3.75, 3.75, 6.50, 8.25, 12.25, 19.50),
+    (15.25, 10.75, 3.75, 3.75, 3.75, 6.50, 10.75, 18.00),
+    (18.25, 13.25, 6.50, 3.75, 3.75, 3.75, 8.25, 14.75),
+    (21.50, 16.50, 8.25, 6.50, 3.75, 3.75, 3.75, 10.50),
+    (25.50, 22.00, 12.25, 10.75, 8.25, 3.75, 3.75, 7.25),
+    (33.00, 28.25, 19.50, 18.00, 14.75, 10.50, 7.25, 3.75),
+)
+LIRR_ZONE_OFF_PEAK = (
+    (5.25, 5.25, 10.00, 11.25, 13.50, 16.00, 18.75, 24.50),
+    (5.25, 4.50, 6.75, 8.00, 9.75, 12.25, 16.25, 21.00),
+    (10.00, 6.75, 3.75, 3.75, 6.50, 8.25, 12.25, 19.50),
+    (11.25, 8.00, 3.75, 3.75, 3.75, 6.50, 10.75, 18.00),
+    (13.50, 9.75, 6.50, 3.75, 3.75, 3.75, 8.25, 14.75),
+    (16.00, 12.25, 8.25, 6.50, 3.75, 3.75, 3.75, 10.50),
+    (18.75, 16.25, 12.25, 10.75, 8.25, 3.75, 3.75, 7.25),
+    (24.50, 21.00, 19.50, 18.00, 14.75, 10.50, 7.25, 3.75),
+)
+
+
+def lirr_zone_fare(a, b, peak):
+    """One-way fare between two LIRR station names from the official zone chart, or None if either is unknown."""
+    za, zb = LIRR_ZONES.get(a), LIRR_ZONES.get(b)
+    if za is None or zb is None:
+        return None
+    table = LIRR_ZONE_PEAK if peak else LIRR_ZONE_OFF_PEAK
+    return table[LIRR_ZONE_ORDER.index(za)][LIRR_ZONE_ORDER.index(zb)]
 
 
 def _lon(place):
@@ -130,11 +170,25 @@ def lirr_price(leg):
     peak = lirr_peak(leg)
     names = {leg.get("from", {}).get("name"), leg.get("to", {}).get("name")}
     period = "peak" if peak else "off_peak"
+    a, b = leg.get("from", {}).get("name"), leg.get("to", {}).get("name")
+    zoned = lirr_zone_fare(a, b, peak) if a and b else None
     if names <= LIRR_CITY_STATIONS:
-        return (LIRR_CITY_PEAK if peak else LIRR_CITY_OFF_PEAK), period
-    if len(names) == 2 and names & LIRR_ZONE_1 and names & LIRR_ZONE_4:
-        return LIRR_ZONE_1_4[0 if peak else 1], period
-    return None, ("peak" if peak else "off_peak")
+        # Within the city: the CityTicket price, or the zone fare where that is lower (Zone 3 to Zone 3).
+        city = LIRR_CITY_PEAK if peak else LIRR_CITY_OFF_PEAK
+        return (city if zoned is None else min(city, zoned)), period
+    return zoned, period
+
+
+SIR_ROUTE = "SI"
+SIR_FARE_STATIONS = {"501", "502"}  # St George, Tompkinsville (ids from data/stations.json)
+
+
+def sir_free(leg):
+    """A Staten Island Railway ride that neither starts nor ends at St George or Tompkinsville."""
+    if str(leg.get("route", "")) != SIR_ROUTE:
+        return False
+    ends = {str((leg.get(k) or {}).get("id") or "") for k in ("from", "to")}
+    return "" not in ends and not ends & SIR_FARE_STATIONS
 
 
 # Metro-North inside New York City. Sources (checked 23 Dec 2026):
@@ -254,6 +308,10 @@ def trip_fare(legs):
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            continue
+        if sir_free(leg):
+            leg["fare_paid"] = 0.0  # SIR between stations without fare control: free, no transfer used
+            leg["sir_free"] = True
             continue
         if kind == "mnr" and id(leg) in mnr_done:
             prev = ("mnr", leg.get("arrive"))
