@@ -22,6 +22,7 @@ import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBikeLayer, createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
+import { bikeCard, fetchBikeTrip } from "./bike-trip.js";
 import { savedNav, startNavigation } from "./nav-live.js";
 import { distanceM, navStages } from "./nav-core.js";
 import { kindIcon, nearbyPicker, reverseGeocode, walkText } from "./nearby.js";
@@ -1229,6 +1230,18 @@ function shownOptions() {
  * (hover or tap a step to see it on the map), then the other ways as compact cards that say
  * what they trade (time, fare, walking, changes). Tapping one makes it the chosen way.
  */
+/** Citi Bike beside the transit options (IN-09): only for trips leaving now, from live dock counts. */
+let bikeSeq = 0;
+async function addBikeCard(box, before) {
+  const seq = ++bikeSeq;
+  if (tripWhen().mode !== "now") return;
+  const point = (p) => (p && Number.isFinite(p.lat) ? p : p?.id ? byId.get(p.id) : null);
+  const trip = await fetchBikeTrip(point(tripFrom), point(tripTo));
+  if (seq !== bikeSeq || !trip?.ok) return;
+  const card = bikeCard(trip);
+  if (card) box.insertBefore(card, before && before.parentNode === box ? before : null);
+}
+
 function renderTripOptions() {
   const box = $("trip-results");
   const walk = tripResult?.walk;
@@ -1298,6 +1311,7 @@ function renderTripOptions() {
     : chosen.live ? "trip.basisLive" : notOnlyTrains(chosen) ? "trip.basisPublished" : "trip.basisScheduled")));
   if (!chosen.walk_only && tripFrom?.id && tripTo?.id) nodes.push(COMMUTE_BTN);
   box.replaceChildren(...nodes);
+  addBikeCard(box, nodes.at(-1)?.classList?.contains("trip-basis") ? nodes.at(-1) : null);
   const status = $("trip-status");
   if (status) status.textContent = `${t("preview.summary")}: ${summary.querySelector(".rs-minutes")?.textContent || ""}, ${summary.querySelector(".rs-times")?.textContent || ""}`;
   renderCommuteButton();

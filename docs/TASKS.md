@@ -27,6 +27,7 @@ Last updated: 2026-12-23 by Claude (CL-12 merged).
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
 | CL-11 | Bus: live data features once the key works (continues B1): occupancy, missed-bus recovery | open | Claude | | `bustime.py`, `journey.js` |
 | IN-09 | **Citi Bike:** live docks from the official GBFS feeds: API `/api/citibike/`, map layer with bikes / e-bikes / free docks, stale and down-feed handling, licence recorded. Next: bike legs in trip planning (needs cycling routing, IN-31) | in review | Claude (Account 2), 2026-12-23 | `claude/in-09-citi-bike` | `myapp/citibike.py` (new), `urls.py` (one line), `views.py` (health), `static/myapp/map-layers.js`, `map.js`, `templates/myapp/map.html`, `i18n-nav.js` (claimed in HANDOFF), `docs/licensing.md` |
+| IN-09b | **Citi Bike door to door:** walk to the nearest dock with a bike, ride, walk from the nearest dock with room, from live GBFS counts only (fresh, installed, renting/returning); estimated ride time, said so; single-ride price as a note, never in a total; card under the trip options | in review | Claude (Account 2), 2026-12-23 | `claude/in-09b-citi-bike-trips` (stacked on #28) | `myapp/bikeplan.py` (new), `myapp/urls.py` (+2 lines), `static/myapp/bike-trip.js` (new), `static/myapp/map.js`, `static/myapp/i18n-nav.js`, `static/myapp/sw.js`, `myapp/test_bikeplan.py` (new), `static/myapp/bike-trip.test.mjs` (new) |
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 

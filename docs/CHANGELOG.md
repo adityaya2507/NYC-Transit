@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Citi Bike door to door: for a trip leaving now, a "By Citi Bike" card shows the nearest dock with bikes, the dock
+  near your destination with free spaces (live counts, with how old they are) and about how long the ride takes.
 - Citi Bike on the map (IN-09): a "Citi Bike docks" layer shows docks with live bikes, e-bikes and free docks from
   Citi Bike's official feed. A dock whose report is old shows "No live count" instead of a stale number.
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).

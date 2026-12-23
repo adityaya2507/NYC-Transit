@@ -127,3 +127,14 @@ installed and reported within 15 min. Old counts are dropped if the feed stays d
 (zoom ≥ 15, refreshes every 60 s). `i18n-nav.js`: 10 keys × 6 languages (claimed here). **Muse:** licence row added to
 `docs/licensing.md` for MU-09 review. No CSP change: the browser only calls our API. **Next:** bike legs in trip planning
 need cycling routing (IN-31, after the Valhalla prototype).
+
+
+## 2026-12-23 · Claude (Account 2) · IN-09b Citi Bike door to door
+
+`claude/in-09b-citi-bike-trips` (stacked on #28). `GET /api/bike-trip/?from_lat&from_lon&to_lat&to_lon` (`bikeplan.py`,
+no-store) picks the nearest trustworthy dock with a bike within 500 m of the start, and one with room within 500 m of the
+end. The trip must be 600 m to 10 km. If the live status can't be read, there is no bike trip. Ride minutes are straight
+line × 1.3 at 12 km/h, flagged `estimated` (IN-12 Valhalla can replace this). The price ($4.99 single ride, 30 min,
+$0.41/min after; members free; help.citibikenyc.com, checked 23 Dec) is a note with `in_total: false`. The frontend adds
+`bike-trip.js` (card under the options, "now" trips only); it's in the sw.js precache. **Antigravity:** the card's
+look. **Account 1:** the planner isn't touched; mixing bike and transit legs is a later stage.
