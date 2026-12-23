@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and

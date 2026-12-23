@@ -10,6 +10,9 @@ Rules (MTA fares since 2026-01-04, mta.info/fares-and-tolls):
 - Leaving the subway and entering again (other than at the free out-of-system transfers) costs
   a new fare unless it's the one free transfer.
 - The LIRR needs its own ticket (not counted here; the trip says so).
+- Staten Island Railway: the fare is collected only entering or leaving at St George or Tompkinsville
+  (the only two stations with fare control, MTA; Tompkinsville since 2010). A ride between any other
+  SIR stations is free and uses no transfer.
 - Weekly caps: $35 for subway + local bus, $67 including express buses (12 paid rides, then free).
 """
 from . import buses
@@ -87,6 +90,18 @@ def lirr_price(leg):
     return None, ("peak" if peak else "off_peak")
 
 
+SIR_ROUTE = "SI"
+SIR_FARE_STATIONS = {"501", "502"}  # St George, Tompkinsville (ids from data/stations.json)
+
+
+def sir_free(leg):
+    """A Staten Island Railway ride that neither starts nor ends at St George or Tompkinsville."""
+    if str(leg.get("route", "")) != SIR_ROUTE:
+        return False
+    ends = {str((leg.get(k) or {}).get("id") or "") for k in ("from", "to")}
+    return "" not in ends and not ends & SIR_FARE_STATIONS
+
+
 def _kind(leg):
     if leg.get("mode") == "lirr" or str(leg.get("route", "")).startswith("LIRR-"):
         return "lirr"
@@ -120,6 +135,10 @@ def trip_fare(legs):
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            continue
+        if sir_free(leg):
+            leg["fare_paid"] = 0.0  # SIR between stations without fare control: free, no transfer used
+            leg["sir_free"] = True
             continue
         if kind == "lirr" and prev and prev[0] == "lirr":
             leg["fare_paid"], leg["lirr_period"] = 0.0, prev_period  # same ticket: changing trains at Jamaica
