@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-09 stage 3 PR #36 review fixes (railroad layers) · Claude (reviewing session)
+
+- `python manage.py test myapp`: 463 OK (MTA live feeds unreachable from this machine, handled as before).
+- `npm test` (after `npm ci`): 87 passed, 0 failed. New `rail-layers.test.mjs` (6 tests: Metro-North hidden with its
+  switch off, shown when on, focused or in a trip; LIRR unchanged; switch choice per station kind; map.js uses the
+  shared rule). It fails on the previous head 669bbc3 (the helpers didn't exist).
+- Not run: Browser tests (by hand on GitHub), search suite (search untouched).
+
 ## 2026-12-23 · CL-09 PR #15 with `main` a3a6f61 (CL-13) merged in · Claude
 
 - `python manage.py test myapp`: 442 OK. `npm test`: 81 passed, 0 failed. Only shared docs conflicted; CL-13 changed only `timetable.py` service-day maths, which Metro-North doesn't touch at build time.

@@ -205,3 +205,7 @@ source (IN-04 in `docs/INFRA_BACKLOG.md`).
   "Show Metro-North" toggle, chips, a line-picker group and popups. **Antigravity:** please review the toggle placement and
   popup on mobile. Fares are unchanged: Metro-North is still shown as its own ticket with no price.
 - `data-mnrrt-1` is a temporary inspection branch with no unique work: safe to delete.
+- **#36 review fixes** (done by the reviewing Claude session at Aditya's request): a switched-off Metro-North is no longer
+  drawn faded (it was still hover-tooltipped and clickable); both railroads now go through `railLineHidden()` in
+  `components.js`. Choosing a Metro-North station as a trip end ticks "Show Metro-North", not the LIRR (the planner's
+  `lirr` mode still covers both railroads). The Metro-North switch is hidden when the map data has no Metro-North.

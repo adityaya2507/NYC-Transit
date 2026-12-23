@@ -6,7 +6,7 @@
 //   /api/line/<r>/   every stop on a line, in order (when you tap a line)
 //   /api/trip/       directions between two stations (trip.js)
 
-import { BUS_COLOR, iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, MNR_LINES, accessibilityText, bullet, el, icon, isLirr, isMnr, isRail, longName, routeText, statusWord } from "./components.js";
+import { BUS_COLOR, iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, MNR_LINES, accessibilityText, bullet, el, icon, isLirr, isMnr, isRail, longName, railLineHidden, railSwitchFor, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
@@ -134,11 +134,11 @@ const showMnr = () => $("show-mnr")?.checked;
 const RAIL_KINDS = new Set(["lirr", "mnr"]);
 const isRailStation = (station) => RAIL_KINDS.has(station?.kind);
 const railShown = (kind) => (kind === "mnr" ? showMnr() : showLirr());
+const railHidden = (route, inTrip = false) => railLineHidden(route, { showLirr: showLirr(), showMnr: showMnr(), focusLine, inTrip });
 const lineLabel = (route) => (isRail(route) ? longName(route) : `${longName(route)}: ${statusWord(statuses[route]?.status)}`);
 
 function lineVisible(route) {
-  if (isLirr(route) && !showLirr() && focusLine !== route) return false;
-  if (isMnr(route) && !showMnr() && focusLine !== route) return false;
+  if (railHidden(route)) return false;
   if (focusLine) return route === focusLine;
   if ($("only-problems").checked) return lineSeverity(route) !== "good";
   return true;
@@ -172,7 +172,7 @@ function drawLines() {
   const routes = [...new Set([...Object.keys(paths), ...Object.keys(shapes)])];
   const drawn = [];
   for (const route of routes) {
-    if (isLirr(route) && !showLirr() && focusLine !== route && !shownTrip()) continue;
+    if (railHidden(route, Boolean(shownTrip()))) continue; // a railroad switched off: not drawn at all (no tooltip, no click)
     const visible = lineVisible(route) && !shownTrip();
     stretchesFor(route).forEach((stretch, i) => {
       drawn.push({ route, visible, main: i === 0, points: offsetLine(stretch, (LANE[route] || 0) * laneGapPx(weight)) });
@@ -1116,8 +1116,13 @@ async function maybePlan() {
   $("trip-results").replaceChildren(finding, ...skeletons);
   const prefer = $("trip-prefer").value;
   const stepFree = $("trip-step-free").checked;
-  // Going to or from a railroad station means riding the railroad ("lirr" mode covers LIRR and Metro-North).
-  if ([tripFrom, tripTo].some((p) => p?.id && isRailStation(byId.get(p.id)))) setMode("lirr", true, false);
+  // Going to or from a railroad station means riding the railroad ("lirr" mode covers LIRR and Metro-North),
+  // and showing that station's railroad on the map (the Metro-North switch for a Metro-North station).
+  const railEnds = [tripFrom, tripTo].map((p) => p?.id && byId.get(p.id)).filter(isRailStation);
+  if (railEnds.length) {
+    setMode("lirr", true, false);
+    showRailroads(railEnds.map((s) => s.kind));
+  }
   const modes = [...tripModes];
   const asked = { from: tripFrom, to: tripTo };
   const prefs = routingPrefs(navSettings());
@@ -1563,8 +1568,17 @@ function setMode(mode, on, replan = true) {
   if (!on && tripModes.size === 1 && tripModes.has(mode)) return; // keep at least one
   if (on) tripModes.add(mode); else tripModes.delete(mode);
   document.querySelectorAll(".mode-btn").forEach((b) => b.setAttribute("aria-pressed", String(tripModes.has(b.dataset.mode))));
-  if (mode === "lirr" && on && !$("show-lirr").checked) { $("show-lirr").checked = true; redraw(); }
   if (replan) maybePlan();
+}
+
+/** Tick the map switches for these railroad station kinds ("lirr", "mnr"); redraw if any changed. */
+function showRailroads(kinds) {
+  let changed = false;
+  for (const kind of new Set(kinds)) {
+    const box = $(railSwitchFor(kind));
+    if (box && !box.checked) { box.checked = true; changed = true; }
+  }
+  if (changed) redraw();
 }
 
 function renderPreferOptions() {
@@ -1878,6 +1892,8 @@ async function start() {
     paths = data.paths;
     shapes = data.shapes || {};
     byId = new Map(stations.map((s) => [s.id, s]));
+    // No Metro-North in this map data (not built yet): no switch for it.
+    $("show-mnr")?.closest("label")?.toggleAttribute("hidden", !stations.some((s) => s.kind === "mnr"));
     ferryLayer?.redraw(); // its terminals are stations
   } catch (err) {
     $("map-message").textContent = t("map.loadFailed", { error: err.message });
