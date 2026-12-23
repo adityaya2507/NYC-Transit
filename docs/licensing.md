@@ -10,11 +10,19 @@ the current terms.
 |---|---|---|---|---|
 | MTA static GTFS (subway, supplemented, buses by borough + MTA Bus Co, LIRR) `rrgtfsfeeds.s3.amazonaws.com` | timetables, shapes, stops | MTA Developer Terms (free; may not imply MTA endorsement) **check** | "Data from the MTA" (shown in the app footer/notes) | allowed under the terms as we read them; no fee |
 | MTA GTFS-realtime (subway, LIRR) `api-endpoint.mta.info` | live trains | same; no key needed since 2024 | same | same; server fetches once per 30 s per feed regardless of users |
+| MTA Metro-North static GTFS `rrgtfsfeeds.s3.amazonaws.com/gtfsmnr.zip` (D-012) | Metro-North timetable, stops and lines in trip planning | same MTA Developer Terms as the LIRR feed **check** | "Data from the MTA" and "not affiliated with the MTA" in the app footer | same; compiled server-side (GitHub Actions / `myapp/mnr.py`) into `myapp/data/mnr.json.gz`, never fetched by the browser |
+| MTA Metro-North GTFS-realtime `api-endpoint.mta.info/.../mnr%2Fgtfs-mnr` (D-012) | Metro-North live departures (`myapp/arrivals.py`) | same; no key | same | same; server-side only, cached 30 s per feed; not used by the live-train map |
 | MTA alerts JSON | status, planned work | same | same | same |
+| MTA elevator/escalator equipment list `api-endpoint.mta.info` (`nyct_ene_equipments.json`) | where each accessible street elevator is (`myapp/data/elevators.json`, built by `build_elevators` in a read-only workflow) | same as MTA GTFS-realtime (MTA Developer Terms; may not imply MTA endorsement) **check** | same ("Data from the MTA"; not affiliated with the MTA) | same; fetched only when the data file is rebuilt, never per user |
 | MTA Bus Time (SIRI, GTFS-rt) | live buses (only with a key) | free key, MTA Bus Time terms, rate limits per key **check** | "MTA Bus Time" on bus popups | key needed (manual sign-up) |
 | data.ny.gov: subway stations, entrances and exits | stations, entrances | NY Open Data terms (open, attribution appreciated) | data source noted in docs | allowed |
 | NYC DOT Staten Island Ferry schedule | ferry times (published pattern, labelled not live) | public schedule | "NYC DOT" | fine |
 | OpenStreetMap data (via tiles, Photon, Nominatim, OSRM, Overpass) | street map, search, walking routes, nearby places | ODbL 1.0 | "© OpenStreetMap contributors" visible on the map and navigation | allowed with attribution; share-alike only if we publish a derived database |
+
+Every MTA feed above (subway, buses, LIRR, Metro-North; static and realtime) is fetched by our
+server only. The browser never contacts `mta.info` or `rrgtfsfeeds` directly (checked by
+searching `myapp/static/` and `myapp/templates/` for those hosts, 23 Dec 2026: the only hit is a
+plain link to the MTA fares page).
 
 ## Services
 
@@ -45,14 +53,15 @@ the current terms.
 | Leaflet 1.9.4 (vendored) | BSD-2-Clause | keep its copyright header |
 | Lucide icons (vendored SVGs, lucide-static 0.468.0) | ISC (some Feather icons MIT) | LICENSE file kept in `vendor/lucide` |
 | Firebase JS SDK 10.14.1 (from gstatic) | Apache-2.0 | |
-| Line colours and bullets | drawn by us from MTA's published colours | not MTA logo artwork; don't use the MTA logo or "official" wording |
+| Line colours and bullets | drawn by us from MTA's published colours | not MTA logo artwork; don't use the MTA logo or "official" wording. Metro-North line names and colours come from its GTFS feed and fall under the same open MTA naming/IP question (MU-09) |
 | App icons and logo | our own | |
 | Test tools (linkedom, Playwright, axe-core, Lighthouse) | ISC / Apache-2.0 / MPL-2.0 / Apache-2.0 | tests only, not shipped |
 
 ## Before a public beta
 
 1. Add an "About & data sources" line or page listing MTA, NYC DOT, OpenStreetMap (ODbL) and the
-   search services, and "not affiliated with the MTA".
+   search services, and "not affiliated with the MTA". (The footer already credits the MTA for
+   subway, LIRR and Metro-North data and says the site isn't affiliated with it.)
 2. Move map tiles off `tile.openstreetmap.org` before any promotion.
 3. Read and record the current MTA developer terms and Firebase free-tier limits (marked **check**).
 4. Have the privacy policy and terms drafts reviewed before publishing them.

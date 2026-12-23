@@ -19,6 +19,21 @@ export const NOW_M = 15; // "Turn left"
 const lat = (p) => (Array.isArray(p) ? p[0] : p.lat);
 const lon = (p) => (Array.isArray(p) ? p[1] : p.lon);
 
+/**
+ * Count-once guard for usage events (/ops/metrics/): returns a function that calls `send(name)` the
+ * first time it's given each name and ignores repeats, e.g. one `nav_arrived` per journey however
+ * often the arrived stage is shown again.
+ */
+export function oncePerJourney(send) {
+  const sent = new Set();
+  return (name) => {
+    if (sent.has(name)) return false;
+    sent.add(name);
+    send(name);
+    return true;
+  };
+}
+
 export function distanceM(a, b) {
   const dLat = (lat(b) - lat(a)) * RAD;
   const dLon = (lon(b) - lon(a)) * RAD * Math.cos(((lat(a) + lat(b)) / 2) * RAD);
@@ -240,9 +255,95 @@ export function smooth(prev, fix, walkMs = 1.4) {
   };
 }
 
-/** Snap a point onto the route when it's plainly on it: {lat, lon, snapped}. */
-export function snapToRoute(line, point, accuracy, cum = cumulative(line)) {
-  const p = project(line, point, cum);
+// Following the route (matchRoute): what a walker plausibly does between two fixes.
+const MATCH_PACE_MS = 1.3; // an ordinary walk
+const MATCH_FAST_MS = 2.5; // nobody walks faster for long
+const MATCH_SIGMA_SHARE = 0.6; // a phone's "accuracy" is a radius; this much of it in each direction
+const MATCH_MIN_SIGMA_M = 5; // no fix is better than this in a city, whatever the phone says
+const MATCH_WANDER_M = 12; // how far the distance walked can differ from the usual pace (plus half of it)
+const MATCH_NEAR_M = 40; // the smoothed position is looked for this close to the matched place
+const MATCH_BACK_WEIGHT = 2; // going back along the route is less likely than being slow
+const MATCH_JUMP_COST = 25; // moving to a part you can't have walked to: possible (a shortcut), but it needs proof
+const MATCH_START_COST = 6; // before the first fix, prefer the start of the route: this much against anywhere...
+const MATCH_START_M = 60; // ...further along than this many metres for each point of it
+
+/**
+ * Where on a walking route a fix is: {along, offset, index}, like project(), but it remembers. The nearest
+ * point isn't enough when a route goes out and back on one street, or down one side of an avenue and up the
+ * other. This keeps a score for every part of the route (how badly the fixes so far fit having walked there)
+ * and picks the best: a small hidden Markov model. A shortcut is accepted once the fixes make the case for it.
+ * The memory lives on the route object, so a new route starts fresh; asking again with the same fix gives
+ * the same answer. Give it the phone's own fixes: smoothed ones repeat each other's errors. `smoothed`, if
+ * given, only decides the exact point near the place found, so the dot moves steadily.
+ */
+export function matchRoute(route, fix, smoothed = null) {
+  const line = route.geometry;
+  const cum = route._cum || (route._cum = cumulative(line));
+  const memory = route._match;
+  if (memory && memory.at === fix.at) return memory.place;
+  if (line.length < 2) return project(line, fix, cum);
+  const accuracy = Number.isFinite(fix.accuracy) ? fix.accuracy : SNAP_MAX_M;
+  const sigma = Math.max(MATCH_MIN_SIGMA_M, accuracy * MATCH_SIGMA_SHARE);
+  const seconds = memory ? Math.max(0, (fix.at - memory.at) / 1000) : 0;
+  const pace = MATCH_PACE_MS * seconds;
+  const wander = MATCH_WANDER_M + pace / 2 + sigma; // the fixes themselves are this uncertain
+  const move = (metres) => {
+    if (metres > MATCH_FAST_MS * seconds + 2 * wander) return MATCH_JUMP_COST;
+    const cost = ((metres - pace) / wander) ** 2 * (metres < 0 ? MATCH_BACK_WEIGHT : 1);
+    return Math.min(MATCH_JUMP_COST, cost);
+  };
+  const places = [];
+  let best = null;
+  for (let i = 0; i < line.length - 1; i += 1) {
+    const p = project([line[i], line[i + 1]], fix, [cum[i], cum[i + 1]]);
+    let history = Infinity;
+    if (memory) for (const m of memory.places) history = Math.min(history, m.cost + move(p.along - m.along));
+    else history = Math.min(MATCH_START_COST, p.along / MATCH_START_M);
+    const place = { along: p.along, offset: p.offset, index: i, cost: history + (p.offset / sigma) ** 2 };
+    places.push(place);
+    if (!best || place.cost < best.cost) best = place;
+  }
+  const least = best.cost;
+  places.forEach((p) => { p.cost -= least; });
+  let place = { along: best.along, offset: best.offset, index: best.index };
+  if (smoothed) {
+    let close = null;
+    for (let i = 0; i < line.length - 1; i += 1) {
+      const p = project([line[i], line[i + 1]], smoothed, [cum[i], cum[i + 1]]);
+      if (Math.abs(p.along - best.along) <= MATCH_NEAR_M + accuracy && (!close || p.offset < close.offset)) close = { ...p, index: i };
+    }
+    if (close) place = close;
+  }
+  route._match = { at: fix.at, places, place };
+  return place;
+}
+
+const ARRIVED_REMAINING_M = 60; // "there" by distance only counts this near the end of the route...
+export const ARRIVED_FIXES = 4; // ...or when you've stayed there (you took a shortcut)
+
+/**
+ * Have you reached the end of this walk? Near the door isn't enough if the route still goes round the
+ * block to it, unless you come back from further away and stay near it for ARRIVED_FIXES fixes (you may
+ * well have started across the street from the door).
+ */
+export function reachedEnd(route, fix, place) {
+  const line = route.geometry;
+  const cum = route._cum || (route._cum = cumulative(line));
+  const remaining = cum[cum.length - 1] - place.along;
+  if (remaining < 10 && place.offset < 25) return true;
+  const toDoor = distanceM(fix, line[line.length - 1]);
+  const near = arrived(toDoor, fix.accuracy);
+  if (route._nearAt !== fix.at) {
+    route._nearAt = fix.at;
+    route._wasAway = route._wasAway || toDoor > ARRIVED_REMAINING_M;
+    route._near = near && route._wasAway ? (route._near || 0) + 1 : 0;
+  }
+  return near && (remaining <= ARRIVED_REMAINING_M || route._near >= ARRIVED_FIXES);
+}
+
+/** Snap a point onto the route when it's plainly on it: {lat, lon, snapped}. `place` = from matchRoute. */
+export function snapToRoute(line, point, accuracy, cum = cumulative(line), place = null) {
+  const p = place || project(line, point, cum);
   const limit = Math.min(SNAP_MAX_M, Math.max(SNAP_MIN_M, accuracy || 0));
   if (p.offset > limit) return { lat: point.lat, lon: point.lon, snapped: false, along: p.along, offset: p.offset };
   const at = pointAlong(line, p.along, cum);

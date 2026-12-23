@@ -58,6 +58,18 @@ export const NYCF_LINES = {
 export const isNycFerry = (route) => String(route || "").startsWith("NYCF-");
 /** A railroad line (LIRR or Metro-North): its own ticket. */
 export const isRail = (route) => isLirr(route) || isMnr(route);
+/** The map's "show" switch for a railroad station kind ("lirr" or "mnr"); null for anything else. */
+export const RAIL_SWITCHES = { lirr: "show-lirr", mnr: "show-mnr" };
+export const railSwitchFor = (kind) => RAIL_SWITCHES[kind] || null;
+/**
+ * Should the map leave this railroad line out altogether (not even drawn faded)?
+ * Yes when its railroad's switch is off, unless the line is focused or a trip is on show.
+ * state: { showLirr, showMnr, focusLine, inTrip }. Subway lines are never hidden here.
+ */
+export function railLineHidden(route, { showLirr = false, showMnr = false, focusLine = null, inTrip = false } = {}) {
+  if (!isRail(route) || focusLine === route || inTrip) return false;
+  return isMnr(route) ? !showMnr : !showLirr;
+}
 /** MTA bus routes: B63, Bx12, M15-SBS, Q43, S79-SBS, QM68... (subway lines never mix letters and digits like this). */
 export const isBus = (route) => /^(B|Bx|BX|M|Q|S|X|BM|BxM|QM|SIM)\d/.test(String(route || ""));
 export const BUS_COLOR = "#0B7A75"; // one colour for local buses, unlike any subway line (and never red)
