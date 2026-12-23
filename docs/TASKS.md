@@ -8,14 +8,14 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-23 by Claude (CL-09b claimed: Metro-North stage 2).
+Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; CL-09b/c/d and IN-06/06b in review.
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
 | CL-01 | **Production vs main check.** Production `/api/health/` `version` = `7f51d9b` = `main` HEAD on 2026-12-20. No discrepancy. Add a CI step that compares them after each deploy | open | Claude | `claude/cl-01-deploy-check` | `.github/workflows/` (deploy job only; coordinate with Muse on permissions), `docs/deploy-and-rollback.md` |
-| CL-02 | **Bus timetable expires 2027-01-02** (health: `buses.covers` = 20261008–20270102, built Dec 9). Rebuild from the newest MTA bus GTFS, rebuild automatically when a feed's end date gets close, warn in health | open | Claude | `claude/cl-02-bus-feed-refresh` | `myapp/buses.py`, feed build scripts, `myapp/views.py` (health) |
+| CL-02 | **Bus timetable expires 2027-01-02** (health: `buses.covers` = 20261008–20270102, built Dec 9). Rebuild from the newest MTA bus GTFS, rebuild automatically when a feed's end date gets close, warn in health | in review: PR #4 | Claude, 2026-12-21 | `claude/cl-02-bus-feed-refresh` | `myapp/buses.py`, `myapp/management/commands/build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers only, no permission change), `myapp/planner.py` (bus leg flag), `myapp/data/bus.json.gz`, `myapp/test_bus_feed.py` (new) |
 | CL-03 | **Map engine evaluation:** MapLibre GL + OpenFreeMap vs self-hosted NYC PMTiles vs current Leaflet + OSM raster tiles. Compare cost, licence, performance (Lighthouse on /map/ and /plan/), offline, effort. Doc only, then a decision proposal | in progress | Claude, 2026-12-20 | `claude/cl-03-map-engine-eval` | `docs/map-engine-evaluation.md`, `docs/DECISIONS.md` |
 | CL-04 | **Self-hosted pedestrian routing evaluation** (Valhalla, GraphHopper, OSRM foot, on Render vs a small VPS) vs the public router used now: cost, accuracy on NYC walks, licence, rate limits, memory. Doc + proposal only | open | Claude | `claude/cl-04-walk-router-eval` | `docs/walking-router-evaluation.md`, `docs/DECISIONS.md` |
 | CL-05 | **Self-hosted geocoding infrastructure evaluation** (Pelias / Photon / Nominatim self-hosted: hosting cost, memory, update process, speed). Accuracy and provider terms are Muse's (MU-02, MU-03); write one shared doc | open | Claude (+ Muse for accuracy) | `claude/cl-05-geocoder-infra-eval` | `docs/geocoding-evaluation.md` |
@@ -29,6 +29,8 @@ Last updated: 2026-12-23 by Claude (CL-09b claimed: Metro-North stage 2).
 | IN-05 | **PATH: blocked.** The official PATH GTFS (Port Authority, via rapid.nationalrtap.org) checked on 23 Dec ends 13–14 Nov 2026: no current schedule to plan with, and no fares or step-free data. Re-check weekly; build when a current feed appears | blocked: no current official schedule | Claude (Account 2), 2026-12-23 | | |
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
 | CL-11 | Bus: live data features once the key works (continues B1): occupancy, missed-bus recovery | open | Claude | | `bustime.py`, `journey.js` |
+| CL-12 | **Step-free routing safety and accessibility validation:** step-free trips must never route through a station without a working elevator/ramp at every level used; verify against MTA elevator data and outages; tests for it | done: merged 2026-12-23 (PR #1, #2; 2e0c0d3), not deployed yet. Follow-ups: PR #10 (stairs on street walks), BUG-19 | Claude, 2026-12-20 | `claude/cl-12-step-free-safety` | `myapp/accessibility.py` (new), `myapp/planner.py`, `transit.py`, `elevators.py`, `myapp/test_step_free_safety.py` (new), `myapp/test_accessibility.py`; review fixes: `static/myapp/trip.js`, `map.js`, `i18n-nav.js`, `trip.test.mjs`, `myapp/test_phase2.py` |
+| CL-13 | **Daylight-saving days: every planned time off by one hour** (BUG-37, part of the audit's BUG-26). On 14 Mar and 7 Nov 2027 the timetable's seconds were wall-clock but were turned into real times from midnight, so trips, live trains and departure boards would be an hour out all day. Use the GTFS reference (noon minus 12 h) | in review: PR #16 | Claude, 2026-12-22 | `claude/cl-13-dst-service-day` | `myapp/timetable.py`, `myapp/test_timetable_dst.py` (new) |
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 
