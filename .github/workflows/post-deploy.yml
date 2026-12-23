@@ -1,0 +1,24 @@
+name: Post-deploy check
+# After CI passes on main, Render deploys (render.yaml: autoDeployTrigger checksPass). This waits until the
+# live site reports the new commit (/api/health/ "version") and smoke-tests it. Read-only; $0.
+on:
+  workflow_run:
+    workflows: ["CI and Deploy"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      LIVE_URL: ${{ vars.LIVE_URL || 'https://nyc-transit-hub-bwtw.onrender.com' }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/post_deploy_check.py --base "$LIVE_URL" --sha "$SHA"
