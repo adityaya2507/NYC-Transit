@@ -1,0 +1,35 @@
+name: Inspect Metro-North realtime feed (read-only)
+on:
+  push:
+    branches: ["data-mnrrt-*"]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q gtfs-realtime-bindings
+      - name: Summarize feed shape
+        run: |
+          python - <<'PY'
+          import urllib.request, collections, io, zipfile, csv, time
+          from google.transit import gtfs_realtime_pb2
+          raw = urllib.request.urlopen(urllib.request.Request("https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/mnr%2Fgtfs-mnr", headers={"User-Agent": "nyc-transit-class-project"}), timeout=20).read()
+          m = gtfs_realtime_pb2.FeedMessage(); m.ParseFromString(raw)
+          print("header ts", m.header.timestamp, "age s", int(time.time()) - m.header.timestamp, "entities", len(m.entity))
+          routes, stops, trips, ex = collections.Counter(), set(), 0, []
+          for e in m.entity:
+              if e.HasField("trip_update"):
+                  tu = e.trip_update; trips += 1; routes[tu.trip.route_id] += 1
+                  for s in tu.stop_time_update: stops.add(s.stop_id)
+                  if len(ex) < 3: ex.append((tu.trip.trip_id, tu.trip.route_id, tu.trip.direction_id, [(s.stop_id, s.arrival.time, s.departure.time) for s in tu.stop_time_update[:3]]))
+          print("trip_updates", trips, "routes", dict(routes))
+          print("examples", ex)
+          z = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen("https://rrgtfsfeeds.s3.amazonaws.com/gtfsmnr.zip", timeout=60).read()))
+          static = {r["stop_id"] for r in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"), "utf-8-sig"))}
+          sroutes = {r["route_id"]: r["route_long_name"] for r in csv.DictReader(io.TextIOWrapper(z.open("routes.txt"), "utf-8-sig"))}
+          print("static routes", sroutes)
+          print("rt stops", len(stops), "in static", len(stops & static), "missing", sorted(stops - static)[:20])
+          PY
