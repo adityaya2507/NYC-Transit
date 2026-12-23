@@ -6,7 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
-  instead of giving up on the first "502" (BUG-35, CL-23, PR #83).
+  instead of giving up on the first "502" (BUG-35, CL-25, PR #83).
 - The bus schedule loads as the server starts, so the first trip after the site wakes up can use buses, and health says the schedule is ready (IN-17).
 - Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already

@@ -23,7 +23,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.PUSH_RUN_TOKEN }}  # matches PUSH_RUN_TOKEN on Render (optional)
           SITE_URL: ${{ vars.SITE_URL }}  # read from the environment, not pasted into the script
-          # BUG-35 (CL-23): while the free instance wakes up it can answer 502/503 (6 of 31 runs failed on
+          # BUG-35 (CL-25): while the free instance wakes up it can answer 502/503 (6 of 31 runs failed on
           # the first try, with no retry). curl --retry repeats only timeouts and HTTP 408/429/500/502/503/504,
           # so a wrong token (401/403) or a missing page (404) still fails at once. A repeat can't send the
           # same alert twice: /api/push/run/ only pushes when a line's status changed since its last saved check.

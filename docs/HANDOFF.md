@@ -4,7 +4,7 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-## 2026-12-23 (evening) · Claude · CL-23 Push alerts retry (BUG-35, 502 part)
+## 2026-12-23 (evening) · Claude · CL-25 (was CL-23) Push alerts retry (BUG-35, 502 part)
 
 **Did:** `.github/workflows/push-alerts.yml`. The curl step now retries timeouts, refused connections
 and HTTP 408/429/500/502/503/504, up to 5 attempts within 6 minutes. A 401/403/404 still fails on

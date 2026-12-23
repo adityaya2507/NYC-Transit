@@ -3,7 +3,7 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-## 2026-12-23 (evening) · CL-23 Push alerts retry · `claude/cl-23-push-alerts-retry` · Claude
+## 2026-12-23 (evening) · CL-25 Push alerts retry · `claude/cl-23-push-alerts-retry` · Claude
 
 - The workflow's own `run:` script, executed locally against a stub server (short delays): 502, 502, 200 →
   3 requests, exit 0. Six 503s → 5 requests, exit 22. 401 → 1 request, exit 22. 404 → 1 request, exit 22.
