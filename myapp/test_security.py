@@ -54,7 +54,9 @@ class RateLimitTests(TestCase):
     def setUp(self):
         cache.clear()
 
-    def test_trip_planner_is_limited_per_visitor(self):
+    @patch.object(middleware, "time")
+    def test_trip_planner_is_limited_per_visitor(self, clock):
+        clock.time.return_value = middleware.RATE_WINDOW_SECONDS // 2
         limit = dict(middleware.RATE_LIMITS)["/api/trip/"]
         with patch("myapp.transit.trip_api.__wrapped__", create=True):
             codes = [self.client.get("/api/trip/", REMOTE_ADDR="1.2.3.4").status_code for _ in range(limit + 1)]
@@ -67,7 +69,9 @@ class RateLimitTests(TestCase):
         for _ in range(5):
             self.assertNotEqual(self.client.get("/api/health/").status_code, 429)
 
-    def test_forwarded_header_cannot_dodge_the_limit(self):
+    @patch.object(middleware, "time")
+    def test_forwarded_header_cannot_dodge_the_limit(self, clock):
+        clock.time.return_value = middleware.RATE_WINDOW_SECONDS // 2
         limit = dict(middleware.RATE_LIMITS)["/api/trip/"]
         codes = [self.client.get("/api/trip/", HTTP_X_FORWARDED_FOR=f"10.0.0.{i}, 9.9.9.9").status_code for i in range(limit + 1)]
         self.assertEqual(codes[-1], 429)  # the proxy's (last) address counts, not the spoofable first one

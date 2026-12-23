@@ -63,4 +63,4 @@ Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
-| CX-12 | Offline workload and routing benchmark | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-12-offline-bench) | Codex 2026-12-23 | codex/cx-12-offline-bench | myapp/test_backend_workload.py, myapp/test_nav.py (clock in existing test only), docs/backend-workload.md, coordination docs |
+| CX-12 | Offline workload and routing benchmark | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-12-offline-bench) | Codex 2026-12-23 | codex/cx-12-offline-bench | myapp/test_backend_workload.py, myapp/test_{nav,security,feedback}.py (test clocks only), docs/backend-workload.md, coordination docs |

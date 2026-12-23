@@ -62,3 +62,7 @@ Sequential fresh-process replays of the same LocalWorkload test on the base and 
 |10000|8.420 → 5.620|21.849 → 13.207|32.393 → 21.982|861 → 1430|11.563 → 6.962|82456 → 79848|
 
 The catalog is overrepresented by design. The small RSS differences do not prove lower retained memory. CX-11 keeps indexes and a serialized payload in each process.
+
+## Queue-inclusive repeats on f4e8438
+
+Three bursts per size with eight workers. The timer starts immediately before submitting each item and ends when its view returns. It includes waiting for a worker and excludes HTTP transport. All nine bursts completed with the socket guard enabled. Across three 10,000-request bursts, p95 including queue time was 15.09–23.55 s versus 45.9–73.0 ms inside workers. Throughput was 379–600 requests/s. Shared CPU contention and the intentionally saturated queue limit extrapolation. Do not size production from these samples.

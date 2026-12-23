@@ -20,6 +20,7 @@ PATHS = ("/api/stations/",) * 4 + ("/api/map/",) + ("/api/push/key/",) * 3 + (
 )
 SIZES = (100, 1000, 10000)
 WORKERS = 8
+REPEATS = 3
 PERCENTILES = (50, 95, 99)
 
 
@@ -78,12 +79,25 @@ class LocalWorkload(SimpleTestCase):
                 ThreadPoolExecutor(max_workers=WORKERS) as pool:
             list(pool.map(request_once, range(len(PATHS))))
             for n in SIZES:
-                wall = time.perf_counter()
-                cpu = time.process_time()
-                times = list(pool.map(request_once, range(n)))
-                elapsed = time.perf_counter() - wall
-                used = time.process_time() - cpu
-                times.sort()
-                print(n, "service ms", [round(times[math.ceil(n * p / 100) - 1], 3) for p in PERCENTILES],
-                      "req/s", round(n / elapsed), "CPU s", round(used, 3),
-                      "peak KiB", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+                for trial in range(REPEATS):
+                    self.measure(pool, n, trial, resource)
+
+    def measure(self, pool, n, trial, resource):
+        def timed(i, submitted):
+            service = request_once(i)
+            return service, (time.perf_counter() - submitted) * 1000
+
+        wall = time.perf_counter()
+        cpu = time.process_time()
+        futures = [pool.submit(timed, i, time.perf_counter()) for i in range(n)]
+        samples = [future.result() for future in futures]
+        elapsed = time.perf_counter() - wall
+        used = time.process_time() - cpu
+
+        def percentiles(column):
+            times = sorted(sample[column] for sample in samples)
+            return [round(times[math.ceil(n * p / 100) - 1], 3) for p in PERCENTILES]
+
+        print(n, trial + 1, "service ms", percentiles(0), "queued ms", percentiles(1),
+              "req/s", round(n / elapsed), "CPU s", round(used, 3),
+              "peak KiB", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss, flush=True)
