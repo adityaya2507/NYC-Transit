@@ -1,0 +1,5 @@
+stop_id,stop_name,stop_lat,stop_lon,wheelchair_boarding
+87,Wall St/Pier 11,40.703278,-74.006278,1
+20,Dumbo/Fulton Ferry,40.703529,-73.993568,1
+17,Greenpoint,40.731,-73.962,1
+24,Red Hook/Atlantic Basin,40.688,-74.016,1
