@@ -1,0 +1,32 @@
+name: Inspect AirTrain JFK GTFS (read-only)
+on:
+  push:
+    branches: ["data-airtrain-*"]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize the feed
+        run: |
+          python3 - <<'PY'
+          import csv, io, urllib.request, zipfile, collections
+          url = "https://s3.amazonaws.com/datatools-511ny/public/Airtrain_JFK.zip"
+          z = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "nyc-transit-class-project"}), timeout=60).read()))
+          print("files", z.namelist())
+          rows = lambda n: list(csv.DictReader(io.TextIOWrapper(z.open(n), "utf-8-sig"))) if n in z.namelist() else []
+          print("feed_info", rows("feed_info.txt"))
+          print("agency", rows("agency.txt"))
+          print("routes", [(r["route_id"], r.get("route_short_name"), r.get("route_long_name"), r.get("route_type")) for r in rows("routes.txt")])
+          print("stops", [(s["stop_id"], s["stop_name"], s.get("location_type"), s.get("parent_station"), s.get("wheelchair_boarding"), s["stop_lat"], s["stop_lon"]) for s in rows("stops.txt")])
+          print("calendar", rows("calendar.txt"))
+          cd = rows("calendar_dates.txt"); print("calendar_dates", len(cd), sorted({r["date"] for r in cd})[:3], sorted({r["date"] for r in cd})[-3:])
+          print("fare_attributes", rows("fare_attributes.txt")); print("fare_rules", rows("fare_rules.txt")[:10])
+          print("frequencies", len(rows("frequencies.txt")), rows("frequencies.txt")[:6])
+          trips = rows("trips.txt"); print("trips", len(trips), collections.Counter(t["route_id"] for t in trips))
+          st = rows("stop_times.txt"); by = collections.defaultdict(list)
+          for r in st: by[r["trip_id"]].append(r)
+          for tid in list(by)[:4]:
+              s = sorted(by[tid], key=lambda r: int(r["stop_sequence"])); print("trip", tid, [(r["stop_id"], r["arrival_time"]) for r in s])
+          PY
