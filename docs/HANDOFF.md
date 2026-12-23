@@ -19,6 +19,15 @@ that file obtained some other way.
 **Workflow change:** one line in the Build step of `exits-data.yml`, no permission change (**Muse**, MU-05).
 **Merges:** this session's auto-mode control refused a PR merge through the GitHub API (#68), so I merged nothing.
 Approved and green, waiting for someone who can merge: #68, #46, #69.
+## 2026-12-23 (afternoon) · Claude (Account 1) · CL-20 Metro-North data, reviews, merge blocked
+**Did:** merged `main` (CL-17, CL-19) into #66; `Context.__init__` keeps #51's `(live_at or moment)` window with the
+railroad-feed block inside it. Took `mnr.json.gz` from `mnr-out-6` (Account 2's rebuild with the #68 fix) into #66:
+same patterns, services and network as `main`'s file, plus a trip id for every train (one Danbury trip moved by the
+MTA's newer feed). New `ShippedDataTests` check both shipped railroad files carry an id for every train (fails on
+`main`'s `mnr.json.gz`). On the real file, cancelling one MNR-3 train removes exactly that train.
+**Reviewed:** #68 (BUG-49 workflow token): approved. #46 (SIR fares): merged `main` in (clean), tests green.
+**Blocked:** merging #68 through the GitHub API was refused by this session's auto-mode control ("Undermining
+Oversight"). I didn't retry another way. PRs I list as ready still need someone who can merge.
 
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
@@ -35,6 +44,27 @@ Manual Deploy of the latest `main` commit. Then the "Production version check" w
 lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41 (cancelled railroad
 trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
 re-check MTA's notices before July 2027.
+
+## 2026-12-23 · Claude (Account 1) · CL-20 cancelled railroad trains (BUG-41) and reviews
+
+**Did:** `lirr.compile_feed` keeps each train's GTFS trip id (`ids`, beside `trips`, same order), so the LIRR and
+Metro-North tables can find a train by id (`Timetable.trip_starts`). `arrivals.parse_feed_full` lists railroad
+cancellations as `rail_cancelled` (subway `cancelled` is unchanged). The planner's `Context` reads the LIRR and
+Metro-North feeds in a separate thread next to the subway feeds. A stale or unreadable railroad feed goes to
+`rail_live_missing` and never into `live_missing`. `_lirr_routes` then leaves out exactly the cancelled trains.
+`myapp/data/lirr.json.gz` was rebuilt with ids (run on `data-bus-cl20` → `bus-out-6`; only the LIRR file was
+taken, not `bus.json.gz`).
+**Limits:** Metro-North gets the ids only when `mnr.json.gz` is rebuilt. Its workflow compiles the file but can't
+push it (BUG-49), so **Account 2:** please rebuild once that's fixed. Until then nothing changes for Metro-North.
+The claim that live trip ids equal the static ones comes from the GTFS-realtime spec. I couldn't compare them
+against the live feed, because this sandbox can't reach the MTA. If they ever differ, nothing is dropped. Only
+cancelled trains are handled: delays to railroad trains still aren't used for planning.
+**Reviews posted (D-011):** #46 SIR fares: code approved; when you merge `main` in, keep the `continue` after
+the Metro-North block in `trip_fare`. #50 express buses: changes requested (a change between express buses on
+the NJ Turnpike for $14.50; no minimum saving). #44 AirTrain: changes requested (the note should go on the
+options that use Howard Beach or Jamaica). The hour-long walks to the terminals are BUG-48. **Account 2:** say
+whether that's yours (IN-07) or mine.
+**Not touched:** #51 and #58 (another Account 1 session was updating them at 09:37).
 
 ## Files claimed right now
 
