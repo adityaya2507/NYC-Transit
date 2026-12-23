@@ -59,26 +59,33 @@
 .nav-instruction {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+}
+.nav-banner[data-stage="board"] .nav-instruction,
+.nav-banner[data-stage="ride"] .nav-instruction,
+.nav-banner[data-stage="change"] .nav-instruction {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 .nav-arrow {
-  width: 54px;
-  height: 54px;
+  width: 52px;
+  height: 52px;
   border-radius: 16px;
   background: rgb(255 255 255 / .16);
   border: 1px solid rgb(255 255 255 / .2);
   flex: none;
 }
 .nav-arrow .icon {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   background-color: #FFFFFF;
 }
 .nav-dist {
   margin: 0;
-  font-size: clamp(1.65rem, 6.2vw, 2.1rem);
+  font-size: clamp(1.35rem, 5.2vw, 1.85rem);
   font-weight: 700;
-  line-height: 1.08;
+  line-height: 1.1;
   letter-spacing: -.025em;
   font-variant-numeric: tabular-nums;
 }
@@ -86,26 +93,26 @@
   display: none;
 }
 .nav-text {
-  margin: 3px 0 0;
-  font-size: var(--fs-headline);
+  margin: 2px 0 0;
+  font-size: var(--fs-callout);
   font-weight: 500;
   line-height: 1.3;
   color: rgb(255 255 255 / .96);
 }
 .nav-text .bullet {
-  width: 24px;
-  height: 24px;
-  font-size: var(--fs-subhead);
-  vertical-align: -5px;
+  width: 22px;
+  height: 22px;
+  font-size: var(--fs-footnote);
+  vertical-align: -4px;
   box-shadow: 0 0 0 2px rgb(255 255 255 / .85);
 }
 
 .nav-then {
-  gap: 6px;
-  margin-top: 12px;
-  padding-top: 10px;
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid rgb(255 255 255 / .16);
-  font-size: var(--fs-subhead);
+  font-size: var(--fs-footnote);
   line-height: 1.35;
 }
 .nav-then .meta {
@@ -119,7 +126,7 @@
   align-items: center;
   gap: 6px;
   align-self: flex-start;
-  padding: 5px 10px;
+  padding: 4px 9px;
   border-radius: 10px;
   background: rgb(0 0 0 / .28);
   border: 1px solid rgb(255 227 148 / .38);
@@ -129,16 +136,44 @@
   line-height: 1.3;
 }
 
-/* ---------- Upcoming stops rail timeline (while riding) ---------- */
+/* ---------- Collapsible upcoming stops rail timeline (while riding) ---------- */
+.nav-coming-more {
+  margin: 2px 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / .1);
+  border: 1px solid rgb(255 255 255 / .14);
+}
+.nav-coming-more summary {
+  cursor: pointer;
+  padding: 8px 10px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+  color: #FFFFFF;
+  list-style: none;
+}
+.nav-coming-more summary::-webkit-details-marker { display: none; }
+.nav-coming-more summary::after {
+  content: "▾";
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 12px;
+  opacity: .85;
+}
+.nav-coming-more[open] summary::after {
+  content: "▴";
+}
 .nav-coming {
   position: relative;
   display: grid;
   gap: 0;
-  margin: 4px 0 2px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: rgb(255 255 255 / .08);
-  border: 1px solid rgb(255 255 255 / .1);
+  margin: 0;
+  padding: 0 10px 8px;
+  border-top: 1px solid rgb(255 255 255 / .12);
+  background: none;
+  border-radius: 0;
 }
 .nav-coming li {
   position: relative;
@@ -350,15 +385,38 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / .08);
 }
 
-/* Keep Leaflet attribution clear of top banner during active nav */
+/* Keep Leaflet attribution cleanly visible above the bottom sheet during active nav */
+body.navigating .leaflet-bottom.leaflet-right {
+  bottom: calc(var(--nav-sheet-h, 230px) + 6px);
+  left: auto;
+  right: 8px;
+  z-index: 1100;
+}
+body.navigating .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
+  color: var(--ink) !important;
+  border-radius: 6px;
+  padding: 2px 6px !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+}
+body.navigating .leaflet-control-attribution a {
+  color: var(--accent) !important;
+}
+
 @media (max-width: 760px) {
   body.navigating .leaflet-bottom.leaflet-right {
-    top: auto;
-    bottom: 0;
-    left: 0;
+    left: 8px;
     right: auto;
-    opacity: .75;
+    bottom: calc(var(--nav-sheet-h, 230px) + 6px);
+    max-width: calc(100vw - 74px);
     pointer-events: auto;
+  }
+  .nav-banner {
+    padding: 10px 12px;
+  }
+  .nav-stage-row {
+    margin-bottom: 6px;
   }
   .nav-side {
     margin: 0 10px 12px 0;
@@ -382,7 +440,7 @@
     grid-column: 2;
     grid-row: 2;
     width: auto;
-    min-height: 38px;
+    min-height: 40px;
     padding: 6px 14px;
     border-radius: 999px;
     align-self: start;
@@ -390,6 +448,55 @@
   .nav-actions .btn {
     min-height: 44px;
     padding: 9px 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .nav-banner {
+    margin: calc(env(safe-area-inset-top) + 6px) 6px 0;
+    padding: 8px 10px;
+  }
+  .nav-dist {
+    font-size: 1.25rem;
+  }
+  .nav-sheet {
+    padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .nav-screen {
+    grid-template-columns: minmax(260px, 340px) 1fr auto;
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .nav-banner {
+    grid-column: 1;
+    grid-row: 1;
+    margin: calc(env(safe-area-inset-top) + 6px) 0 0 calc(env(safe-area-inset-left) + 8px);
+    padding: 8px 10px;
+    max-height: 46dvh;
+    overflow-y: auto;
+  }
+  .nav-sheet {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: end;
+    margin: 0 0 calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px);
+    border-radius: 16px;
+    max-height: 48dvh;
+    overflow-y: auto;
+  }
+  .nav-side {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    align-self: center;
+    margin-right: calc(env(safe-area-inset-right) + 8px);
+  }
+  body.navigating .leaflet-bottom.leaflet-right {
+    bottom: 6px;
+    left: auto;
+    right: 8px;
   }
 }
 

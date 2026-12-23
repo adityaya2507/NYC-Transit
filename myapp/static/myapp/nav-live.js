@@ -69,6 +69,7 @@ export function startNavigation(opts) {
   let route = null; // current walking route
   let routeFor = -1;
   let stepsOpen = false; // "All steps" opened by the rider
+  let stopsOpen = false; // "All upcoming stops" opened by the rider
   let routeLayer = null;
   let fix = null; // {lat, lon, accuracy, heading, at}
   let lastFix = null;
@@ -630,9 +631,16 @@ export function startNavigation(opts) {
       const { next, left } = rideProgress(s.leg, Date.now() / 1000 - shift);
       head.append(el("p", "nav-dist", tn("journey.stopsLeft", Math.max(1, left))), el("p", "nav-text", t("journey.getOff", { place: s.leg.to?.name || "" })));
       if (next) sub.append(el("span", null, t("nav.nextStopEstimated", { place: next.name })));
-      // The next few stops with their times (schedule times moved by how late you boarded), and yours.
+      // Collapse upcoming stops to next + exit so the map stays visible, with an optional expand.
       const coming = upcomingStops(s.leg, Date.now() / 1000 - shift);
       if (coming.length > 1) {
+        const stopCount = coming.filter((r) => !r.gap).length;
+        const more = el("details", "nav-coming-more");
+        more.open = stopsOpen;
+        more.addEventListener("toggle", () => { stopsOpen = more.open; });
+        const yours = coming.find((r) => r.yours) || coming[coming.length - 1];
+        const etaExit = Number.isFinite(yours?.time) ? ` · ~${clockText(new Date((yours.time + shift) * 1000))}` : "";
+        const sum = el("summary", null, `${t("nav.showStops", { count: stopCount })} · ${t("nav.exitStop", { place: yours?.name || s.leg.to?.name || "" })}${etaExit}`);
         const list = el("ol", "nav-coming");
         list.setAttribute("aria-label", t("nav.comingStops"));
         coming.forEach((r) => {
@@ -641,7 +649,8 @@ export function startNavigation(opts) {
           li.append(el("span", null, r.name), el("span", "meta", Number.isFinite(r.time) ? `~${clockText(new Date((r.time + shift) * 1000))}` : ""));
           list.append(li);
         });
-        sub.append(list);
+        more.append(sum, list);
+        sub.append(more);
       }
       if (left <= 1) {
         sub.append(el("span", "nav-warn", t("alert.yourStopNext", { place: s.leg.to?.name || "" })));
@@ -668,11 +677,14 @@ export function startNavigation(opts) {
       if (state === "stale") sub.append(el("span", "nav-warn", t("nav.gpsStale")));
       else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
     }
-    const stageLabels = { walk: "Walk", board: s.leg?.mode === "bus" ? "Bus" : s.leg?.mode === "ferry" ? "Ferry" : "Board", ride: "On board", change: "Transfer", arrived: "Arrived" };
+    const stageKey = s.kind === "board"
+      ? (s.leg?.mode === "bus" ? "bus" : s.leg?.mode === "ferry" ? "ferry" : "board")
+      : s.kind;
+    const pillText = off ? t(rerouting ? "nav.stage.rerouting" : "nav.stage.offRoute") : t(`nav.stage.${stageKey || "navigate"}`);
     const stageEyebrow = el("div", "nav-stage-row");
     stageEyebrow.append(
-      el("span", "nav-stage-pill", off ? (rerouting ? "Rerouting" : "Off route") : (stageLabels[s.kind] || "Navigate")),
-      el("span", "nav-stage-count", `Step ${index + 1} of ${stages.length}`),
+      el("span", "nav-stage-pill", pillText),
+      el("span", "nav-stage-count", t("nav.stepCount", { n: index + 1, total: stages.length })),
     );
     banner.dataset.stage = s.kind;
     banner.classList.toggle("off-route", !!off);
@@ -681,7 +693,7 @@ export function startNavigation(opts) {
     // bottom sheet: progress bar, time left, distance, arrival
     const progress = el("div", "nav-progress");
     progress.setAttribute("role", "progressbar");
-    progress.setAttribute("aria-label", `Journey progress: step ${index + 1} of ${stages.length}`);
+    progress.setAttribute("aria-label", t("nav.progressLabel", { n: index + 1, total: stages.length }));
     progress.setAttribute("aria-valuemin", "1");
     progress.setAttribute("aria-valuemax", String(stages.length));
     progress.setAttribute("aria-valuenow", String(index + 1));
@@ -728,6 +740,10 @@ export function startNavigation(opts) {
       credit.textContent = route?.attribution || "© OpenStreetMap contributors";
       sheet.append(credit);
     }
+    requestAnimationFrame(() => {
+      document.body.style.setProperty("--nav-sheet-h", `${Math.ceil(sheet.offsetHeight || 0)}px`);
+      document.body.style.setProperty("--nav-banner-h", `${Math.ceil(banner.offsetHeight || 0)}px`);
+    });
   }
 
   function manualAlong() {
