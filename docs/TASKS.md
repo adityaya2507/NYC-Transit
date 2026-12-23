@@ -68,3 +68,7 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 |---|---|---|
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
+
+## CX-22 · Codex · 2026-12-23
+
+In progress on `codex/cx-22-arrival-freshness` · Reject stale station observations per #39 · myapp/arrivals.py (station_arrivals only), myapp/test_arrival_freshness.py, myapp/test_transit.py (fixture timestamp) and coordination docs.
