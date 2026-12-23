@@ -21,6 +21,35 @@ ticket, with no OMNY transfer.
 **Consequences:** Muse recommends yes (PR #15 review). Stage 2 (planner, fares) waits for this
 decision. No cost, key or account involved.
 
+## D-010 · 2026-12-22 · Geocoding: self-hosted Nominatim + Photon on a NYC extract, staged · proposed (needs Aditya)
+
+**Context.** Full search (Enter) and ZIP lookups go to the public Nominatim server, one request a
+second for the whole app; suggestions go to the public Photon server. Both are donated, with no SLA
+(BUG-08, BUG-09 are Muse's policy checks). NYC GeoSearch stays in every option. Full comparison:
+`docs/geocoding-evaluation.md` (CL-05; infrastructure by Claude, accuracy and terms by Muse).
+
+**Options.** A: stay. B: self-hosted Photon only. C: self-hosted Nominatim only. D: self-hosted
+Nominatim with Photon built from it. E: self-hosted Pelias (8 GB minimum, six services, new parser).
+
+**Proposal.** D, in stages: (1) keep A while Muse fixes the policy issues (MU-03); (2) measure a
+NYC-extract build (import time, disk, memory, latency) at no cost, with Muse comparing the search
+suite against production; (3) host it on the same server as the D-008 walking router (one Hetzner
+CX33, 8 GB, €8.49/month + €0.50 IPv4, or a Render private service), **needs Aditya's approval under
+D-002**, with the public servers as fallback.
+
+**Consequences.** Removes the 1 request/s ceiling on Enter searches and takes the donated servers
+out of the normal path. Does **not** add businesses missing from OpenStreetMap (BUG-02). The stage 3
+code change is in `geocode.py`, Muse's file: Muse makes it or agrees in HANDOFF. One more weekly
+rebuild to run (Claude's, together with Valhalla's).
+
+**Muse review (PR #14, 2026-12-23; a review comment, not a formal approval).** Muse approves the
+infrastructure evaluation; stage 2 ($0) may go ahead,
+stage 3 stays deferred. Conditions for stage 3: the browser's direct Photon calls are removed or
+proxied; the public fallback is bounded, logged and within its terms; the self-hosted geocoder is
+never an open, unauthenticated public endpoint (we own patching, TLS, auth and rate limits); the
+licences (ODbL, Geofabrik, Photon dump terms, GPL/Apache, and Pelias sources if ever used) are
+recorded under MU-03/MU-09 first.
+
 ## D-005 · 2026-12-20 · Step-free trip safety rule · in review (CL-12 PR)
 
 Context: step-free checks were spread across both planners and the entrance picker, and several

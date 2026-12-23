@@ -3,6 +3,18 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-05 PR #14 with `main` e663a18 merged in, Muse's review folded in · Claude
+
+- `python manage.py test myapp`: 471 OK. `npm ci && npm test`: 82 passed, 0 failed.
+- Only shared docs conflicted (CHANGELOG, DECISIONS, TASKS, TEST_RESULTS), no code. Still docs only.
+
+## 2026-12-22 · CL-05 geocoder hosting evaluation (docs only) · branch `claude/cl-05-geocoder-infra-eval` · Claude
+
+- `python manage.py test myapp`: 362 tests, all passed. `npm test`: 76 tests, all passed (after
+  `npm ci` installed the `linkedom` dev dependency). Base: `main` e745910 (no code changed).
+- Not run: a NYC-extract Nominatim/Photon build (the sandbox can't reach `download.geofabrik.de`),
+  the search suite (Muse's), and Browser tests (docs-only change).
+
 ## 2026-12-23 · CL-15 PR #30 with updated CL-14 (board direction key, CL-09 stage 1) merged in · Claude (reviewing session)
 
 - `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.
