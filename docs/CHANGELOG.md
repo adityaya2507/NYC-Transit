@@ -6,10 +6,35 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
+- When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
+- Step-free trips know the street elevator at 55 more stations (Union Sq, Grand Central, Fulton St, Jay St...) and say which corner it's on, instead of "not verified" (BUG-19, CL-16).
+
+- Metro-North on the map: the Hudson, Harlem and New Haven lines and branches with their stations, behind a
+  "Show Metro-North" switch. Tap a station for its lines, nearby subway, step-free status and the next trains (live).
+
+- The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
+  with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
+- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the city stations to the north
+  (the Bronx and Marble Hill) show the CityTicket price ($7.25 peak, $5.25 off-peak), and trips between those stations
+  the $3.50 intermediate fare. Trips beyond the city still say "Metro-North ticket" with no price.
+- LIRR and Metro-North fares are off-peak all day on the MTA's railroad holidays (New Year's Day, MLK Day, Presidents
+  Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas); they used to show the
+  peak price on those mornings and evenings.
+- Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
+  offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
+  The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
+  the built data (`mnr-out-*` branch) is merged.
+
+- Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
+- Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
+
+- Ops: `/ops/metrics/` shows how often walking directions fall back to estimates; navigation arrivals and reroutes are now counted (CL-04b, PR #11).
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- CI: a read-only "Production version check" after every push to `main` says whether production
+  runs that commit, an older one (deploy pending) or one outside `main` (CL-01, PR #12).
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
 - Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
 - After the bus schedule runs out, estimated bus times come from an ordinary week, not from Christmas or New Year's Day (BUG-34, PR #4).
@@ -22,6 +47,7 @@ deploys, move those lines under the deployed commit and date.
 - Step-free trips are only labelled "Step-free" when verified (PR #2 review): otherwise "Step-free
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
+- Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
