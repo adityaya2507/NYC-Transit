@@ -71,3 +71,7 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 |---|---|---|
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
+
+## CX-23 · Codex · 2026-12-23
+
+[in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-23-routing-benchmark) on `codex/cx-23-routing-benchmark` · Isolated RAPTOR experiment per #39 · myapp/router.py (experiment only), myapp/test_route_benchmark.py and coordination docs.

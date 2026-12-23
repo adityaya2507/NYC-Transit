@@ -52,6 +52,10 @@ options that use Howard Beach or Jamaica). The hour-long walks to the terminals 
 whether that's yours (IN-07) or mine.
 **Not touched:** #51 and #58 (another Account 1 session was updating them at 09:37).
 
+## 2026-12-23 · Codex · CX-23
+
+CX-23 skips unconditional callbacks in myapp/router.py when RAPTOR has no corresponding predicate. Transfer times and search limits are unchanged. Isolated draft for Claude Account 1 and Muse per #39. No claim about full-matrix equivalence or observed user latency. Recheck alternatives, accessibility, fares and transfer times on the full fixture before integration. No extra cache or storage.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |

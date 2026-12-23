@@ -93,8 +93,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     A journey is {"arrive", "rides", "parts": [("walk", from, to, dep, arr, inside) | ("ride", Route, trip, i, j)]}.
     """
     options = options or Options()
-    allowed = options.allowed or (lambda route: True)
-    boardable = options.boardable or (lambda station: True)
+    allowed = options.allowed or None
+    boardable = options.boardable or None
     change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
@@ -126,7 +126,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         improved = set()
         for ri, first in queue.items():
             r = routes[ri]
-            if not allowed(r.route):
+            if allowed is not None and not allowed(r.route):
                 continue
             trip, board = None, None
             starts_, offsets = r.starts, r.offsets
@@ -134,12 +134,12 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 sid = r.stops[i]
                 if trip is not None:
                     arrive = starts_[trip] + offsets[i]
-                    if arrive < best.get(sid, INF) and arrive < best_goal and boardable(sid):
+                    if arrive < best.get(sid, INF) and arrive < best_goal and (boardable is None or boardable(sid)):
                         best[sid] = arrive
                         current[sid] = (arrive, ("ride", ri, trip, board, i))
                         improved.add(sid)
                 label = previous.get(sid)
-                if label is not None and boardable(sid):
+                if label is not None and (boardable is None or boardable(sid)):
                     came = label[1]
                     ready = label[0] + (change(sid, routes[came[1]].direction == r.direction) if came[0] == "ride" else 0)
                     if trip is None or ready <= starts_[trip] + offsets[i]:
@@ -157,7 +157,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
             for other, minutes, inside in walks.get(sid, ()):
                 if not inside and not options.street_walks:
                     continue
-                if not (boardable(sid) and boardable(other)) and options.boardable:
+                if boardable is not None and not (boardable(sid) and boardable(other)):
                     continue
                 arrive = t + minutes * 60 + options.passage_extra + (0 if inside else STREET_WALK_TOLL_SECONDS)
                 if arrive < best.get(other, INF) and arrive < best_goal:
@@ -187,7 +187,7 @@ def _no_backtracking(journey, boardable, change):
         for x in range(i1 + 1, j1):
             sid = r1.stops[x]
             y = r2.index.get(sid)
-            if y is not None and i2 < y < j2 and boardable(sid) and \
+            if y is not None and i2 < y < j2 and (boardable is None or boardable(sid)) and \
                     r1.starts[t1] + r1.offsets[x] + change(sid, r1.direction == r2.direction) <= r2.starts[t2] + r2.offsets[y]:
                 parts[n], parts[n + 1] = ("ride", r1, t1, i1, x), ("ride", r2, t2, y, j2)
                 break
