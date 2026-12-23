@@ -130,12 +130,15 @@ function renderStatus(stale = false) {
 }
 
 async function loadStatus() {
+  const pill = $("hub-live-pill");
   try {
     const data = await getJSON("/api/status/");
     statuses = data.routes || {};
+    if (pill) pill.hidden = Boolean(data.stale) || !Object.keys(statuses).length;
     renderStatus(Boolean(data.stale));
     if (data.warning) $("hub-status-body").append(el("p", "data-note", data.warning));
   } catch (err) {
+    if (pill) pill.hidden = true;
     if (!Object.keys(statuses).length) cardError("hub-status-body", t("home.statusFailed", { error: friendlyError(err).message }), loadStatus);
     $("hub-status").setAttribute("aria-busy", "false");
   } finally {
