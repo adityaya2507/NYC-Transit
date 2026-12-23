@@ -45,9 +45,11 @@ LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unas
 def _live_trips(day, now):
     """(live trips for router, {(route, dir): cutoff seconds}, {(route, dir): cancelled start seconds},
     feeds used, feeds missing)."""
-    from .arrivals import FEEDS, LIRR_FEED, feed_age, feed_data
+    from .arrivals import FEEDS, RAIL_FEEDS, feed_age, feed_data
 
-    feeds = [f for f in FEEDS if f != LIRR_FEED]
+    # Railroad feeds (LIRR, Metro-North) never yield subway trips or cancellations, so they're not
+    # fetched here and a railroad feed being down doesn't count as missing live subway data.
+    feeds = [f for f in FEEDS if f not in RAIL_FEEDS]
     by_gtfs = {g: s["id"] for s in tr.catalog()["stations"] for g in s["gtfs_stop_ids"]}
     midnight = timetable.midnight_epoch(day)
     trips, cutoff, cancelled, used, missing = [], {}, {}, [], []

@@ -3,11 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-## 2026-12-23 · CL-19 · Claude (Account 1)
+## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
 
-- `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
-- `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
-- Simulations only: no real phone, street or GPS was used.
+- Merged one at a time in dependency order, each after an independent review of its updated head and green
+  CI and Deploy + Browser tests on that head; CI on `main` checked between merges.
+- Combined run on `main` 48a9f39: `python manage.py test myapp` 552 OK; `npm test` 90/90. Browser tests on
+  `main` dispatched (see the run on 48a9f39).
+- Browser tests on #37 failed once (Firefox desktop `/stops/` load timeout, BUG-40); the one re-run passed.
+- Follow-up branch `claude/int-01-rail-feed-followups`: 3 new tests, all fail without the fix.
 
 ## 2026-12-23 · CL-16 PR #35 review fix + `main` merged in · Claude (reviewing session)
 
@@ -109,7 +112,6 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   live-feed code ran its offline paths.
 - `npm test`: 76 passed, 0 failed.
 - Browser tests not run: no page or script changed.
-
 ## 2026-12-23 · PR #12 (CL-01) with `main` b74454a merged in, Muse's hardening · Claude
 
 - `python manage.py test myapp`: 446 OK (25 in `myapp/test_deploy_check.py`, 6 new: junk or non-string
@@ -191,6 +193,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   notes; the i18n test checks the new strings in all six languages). Mutation check: making
   `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
   locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
+
+## 2026-12-23 · CL-19 · Claude (Account 1)
+
+- `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
+- `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
+- Simulations only: no real phone, street or GPS was used.
 
 ## 2026-12-20 · production check · 7f51d9b · Claude
 

@@ -4,24 +4,31 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 · Claude (reviewing session) · integration under D-011
+
+**Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).
+Each had an independent review of the fix commits (separate agents with fresh context), green CI and
+Browser tests on its final head, and a docs-only conflict resolution, except #17. There, `arrivals.py`
+combined CL-14's `_direction()` with #17's `station_prefix`; that resolution was reviewed separately.
+
+**Not deployed:** this session can't reach Render or the live site. Production needs Render's
+Manual Deploy of the latest `main` commit. Then the "Production version check" workflow (or
+`/api/health/`) confirms the version.
+
+**Follow-ups (this branch):** planner/reliability skip all railroad feeds; doc tables fixed (blank
+lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41 (cancelled railroad
+trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
+re-check MTA's notices before July 2027.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
+| `.github/workflows/deploy-check.yml` (new file), `myapp/deploy_check.py` (new) | Claude | CL-01 | 2026-12-22 |
 | `myapp/buses.py`, `build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers and steps only) | Claude | CL-02 | 2026-12-21 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
-| `.github/workflows/deploy-check.yml` (new file), `myapp/deploy_check.py` (new) | Claude | CL-01 | 2026-12-22 |
-
-## 2026-12-23 · Claude (Account 1) · CL-19 walking map matching
-
-**Did:** `nav-core.matchRoute(route, fix, smoothed)` scores every part of the route by how well the fixes so far fit having walked
-there (a small hidden Markov model) and `reachedEnd` replaces the plain distance check. `nav-live.js` uses them in four places.
-Give `matchRoute` the phone's raw fixes, not smoothed ones.
-**Gemini (PR #41):** only GPS code changed in `nav-live.js`, no layout; if we conflict, it's the import list or `walkUpdate`.
-**Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
-whole street map.
 
 ## 2026-12-23 · Claude (Account 1) · CL-16 where the elevators are
 
@@ -80,7 +87,6 @@ line board (`lines.board`) never shows a timetable row for a trip the live feed 
 **Limits:** only helps when the MTA marks the trip or stop in the feed; I couldn't see the live feed from here, so
 how often it does isn't measured. LIRR cancellations leave the station boards, but LIRR trips are planned from
 the timetable only. **For Muse (MU-11):** fixtures for BUG-22 can reuse `feed()` in `test_live_cancelled.py`.
-
 ## 2026-12-22 · Claude · CL-01 production version check
 
 **Did (PR #12):** new workflow `.github/workflows/deploy-check.yml` (Production version check) and
@@ -192,6 +198,8 @@ planner now checks outages).
 
 **For ChatGPT:** please review D-005 and the PR.
 
+
+
 ## 2026-12-22 · Claude · CL-04b
 
 **Did:** server-side walk counters (`walk_routed`, `walk_estimated`, `walk_busy`), tallied in memory and
@@ -252,6 +260,15 @@ parts of BUG-26 are still open.
 **For Muse (MU-11):** `myapp/test_timetable_dst.py` holds the DST invariants (round trip, wall
 clock after the change, overnight trains); reuse them if you build the calendar regression set.
 
+## 2026-12-23 · Claude (Account 1) · CL-19 walking map matching
+
+**Did:** `nav-core.matchRoute(route, fix, smoothed)` scores every part of the route by how well the fixes so far fit having walked
+there (a small hidden Markov model) and `reachedEnd` replaces the plain distance check. `nav-live.js` uses them in four places.
+Give `matchRoute` the phone's raw fixes, not smoothed ones.
+**Gemini (PR #41):** only GPS code changed in `nav-live.js`, no layout; if we conflict, it's the import list or `walkUpdate`.
+**Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
+whole street map.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
@@ -272,6 +289,7 @@ write one doc each and link them.
 
 **Branches:** older work branches (`bus-out-*`, `data-*`, `diag-*`, `e2e-*`, `nav-work-*`) are from
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
+
 
 ## 2026-12-23 · Claude (infrastructure, maps, transport expansion) · CL-09b Metro-North stage 2
 
