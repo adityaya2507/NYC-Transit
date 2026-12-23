@@ -13,6 +13,7 @@ import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { commuteDirection, departuresFor, firstRide, getArrivals, lineBadge, loadCommute, optionCard, planTrip } from "./trip.js";
 import { loadFavorites, onFavoritesChange, savedStations } from "./favorites.js";
 import { getPlaces, getPrefs, planUrl, recentTrips } from "./places.js";
+import { friendlyError } from "./errors.js";
 import "./i18n-nav.js";
 import { attachPlaceSearch } from "./place-search.js";
 import { askUrl, parseRequest } from "./assistant.js";
@@ -138,7 +139,7 @@ async function loadStatus() {
     if (data.warning) $("hub-status-body").append(el("p", "data-note", data.warning));
   } catch (err) {
     if (pill) pill.hidden = true;
-    if (!Object.keys(statuses).length) cardError("hub-status-body", t("home.statusFailed", { error: err.message }), loadStatus);
+    if (!Object.keys(statuses).length) cardError("hub-status-body", t("home.statusFailed", { error: friendlyError(err).message }), loadStatus);
     $("hub-status").setAttribute("aria-busy", "false");
   } finally {
     settled("status");
@@ -151,7 +152,7 @@ async function loadAlerts() {
     alerts = (data.alerts || []).filter((a) => a.active !== false);
     renderAlerts();
   } catch (err) {
-    if (!alerts.length) cardError("hub-alerts-body", t("home.alertsFailed", { error: err.message }), loadAlerts);
+    if (!alerts.length) cardError("hub-alerts-body", t("home.alertsFailed", { error: friendlyError(err).message }), loadAlerts);
   } finally {
     settled("alerts");
   }
@@ -334,7 +335,7 @@ async function renderCommute() {
     if (!plan.timed && leg) { try { departures = departuresFor(leg, await getArrivals(leg.from.id)); } catch (_) {} }
     commuteOption = { plan, option, departures, key };
   } catch (err) {
-    if (!commuteOption) { cardError("hub-commute-body", t("trip.failed", { error: err.message }), renderCommute); return; }
+    if (!commuteOption) { cardError("hub-commute-body", t("trip.failed", { error: friendlyError(err).message }), renderCommute); return; }
   }
   const { plan, option, departures } = commuteOption;
   body.replaceChildren(optionCard(option, {
