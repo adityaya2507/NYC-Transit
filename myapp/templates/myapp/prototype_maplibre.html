@@ -1,0 +1,21 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Prototype: MapLibre + OpenFreeMap</title>
+  <link rel="stylesheet" href="{{ maplibre_css }}"{% if maplibre_css_sri %} integrity="{{ maplibre_css_sri }}"{% endif %} crossorigin="anonymous">
+  <style>
+    html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
+    #map { position: absolute; inset: 0; }
+    #bench { position: absolute; left: 8px; bottom: 28px; background: rgba(255,255,255,.92); padding: 6px 10px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div id="map" role="region" aria-label="Subway map prototype (MapLibre, OpenFreeMap tiles)"></div>
+  <p id="bench" aria-live="polite">Prototype: loading…</p>
+  <script src="{{ maplibre_js }}"{% if maplibre_js_sri %} integrity="{{ maplibre_js_sri }}"{% endif %} crossorigin="anonymous"></script>
+  <script type="module" src="{% static 'myapp/prototype-maplibre.js' %}" data-style="{{ style_url }}"></script>
+</body>
+</html>

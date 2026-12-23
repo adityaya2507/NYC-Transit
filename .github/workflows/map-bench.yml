@@ -1,0 +1,45 @@
+name: Map benchmark (Leaflet vs MapLibre prototype)
+# IN-11: measures only. Manual, or on a push to bench-* branches. $0 (GitHub-hosted runner, free tiles).
+on:
+  workflow_dispatch:
+  push:
+    branches: ["bench-*"]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Subresource Integrity of the pinned MapLibre files
+        run: |
+          v=$(python -c "import re;print(re.search(r'MAPLIBRE_VERSION = \"([^\"]+)\"', open('myapp/prototypes.py').read()).group(1))")
+          for f in maplibre-gl.js maplibre-gl.css; do
+            h=$(curl -sfL "https://cdn.jsdelivr.net/npm/maplibre-gl@$v/dist/$f" | openssl dgst -sha384 -binary | openssl base64 -A)
+            echo "$f sha384-$h" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Install
+        run: |
+          python -m pip install -r requirements.txt playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Start a production-like server with prototypes on
+        env:
+          DJANGO_DEBUG: "0"
+          DJANGO_SECRET_KEY: ci-only-not-secret
+          PROTOTYPES: "1"
+        run: |
+          python manage.py collectstatic --noinput -v 0
+          python manage.py migrate --noinput -v 0
+          nohup gunicorn nyctransit.wsgi:application --workers 2 --threads 4 --timeout 60 -b 127.0.0.1:8000 > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/api/health/ >/dev/null && break; sleep 1; done
+      - name: Benchmark
+        run: python e2e/bench_map.py --base http://127.0.0.1:8000 --runs 3
+      - name: Server log on failure
+        if: failure()
+        run: tail -50 server.log
