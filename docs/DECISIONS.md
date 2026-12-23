@@ -4,10 +4,61 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · proposed
+
+**Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North
+GTFS (`gtfsmnr.zip`, the same MTA feed family and developer terms as the LIRR feed we already use)
+on GitHub Actions; nothing reaches riders. Muse's licensing review on PR #15 asked for this entry
+before stage 2.
+
+**Proposal:** use the feed server-side only. It's compiled offline into `data/mnr.json.gz` and
+the browser never fetches MTA servers directly. It credits "MTA" like the LIRR does, with the
+same non-affiliation wording, and uses line names and colours from the feed, under the existing
+MTA naming/IP question in `docs/licensing.md` (MU-09). Planner behaviour like the LIRR's: Metro-North
+is offered only when it saves real time unless the rider turns it on, and it's priced as its own
+ticket, with no OMNY transfer.
+
+**Consequences:** Muse recommends yes (PR #15 review). Stage 2 (planner, fares) waits for this
+decision. No cost, key or account involved.
+
+## D-005 · 2026-12-20 · Step-free trip safety rule · in review (CL-12 PR)
+
+Context: step-free checks were spread across both planners and the entrance picker, and several
+gaps (BUG-14 to BUG-18) could send a wheelchair user somewhere they can't go.
+Decision: `myapp/accessibility.py` is the one place that decides which stations a step-free trip
+may use: fully accessible (MTA list) and accessible elevator working, counting outages scheduled
+for the trip's time. Partially accessible stations count as not step-free. The rider's own start
+and end are allowed, with a warning. Every trip is checked again before it's shown, and failures
+are dropped and logged. `elevator_outages_considered` is true only when the outage list is fresh
+(under 30 min) and every accessible-elevator outage matched a station. Step-free entrances are
+elevators and ramps only, never stairs.
+Consequences: when elevators are out, some step-free trips disappear or get longer, and more
+trips say "outages not checked". That's intended. A street-level elevator outage blocks the whole
+station (or its listed lines), even if another street elevator works. That's conservative.
+Addendum (PR #2 review): a step-free answer never *labels* an option step-free unless it is
+verified. Each option is graded `verified` (every station usable now, outages checked, an elevator
+or ramp entrance known wherever it uses the street), `unverified` (outages unknown, or no known
+step-free entrance) or `not_step_free` (uses a station the rider picked that a wheelchair user
+can't use now). Only `verified` gets the "Step-free" label; the others get "Step-free not
+verified" / "Not step-free", and verified options are listed first. `step_free_status` on the
+answer is the best grade (`none` if there are no options), so "no verified step-free route" is
+explicit. We chose labelling over hiding unverified trips: with the feed down, hiding would leave
+riders with nothing, and the grade plus warning says exactly what wasn't checked.
+
+## D-011 · 2026-12-23 · Autonomous review, merge and deploy · accepted (Aditya)
+
+Aditya's instruction of 23 Dec 2026: authorized engineering agents may merge independently reviewed PRs
+after all required CI checks pass; routine tested production deployments don't need his individual
+approval; ChatGPT manages engineering and architecture but isn't the only permitted reviewer (Muse, Codex,
+Claude, Antigravity may review changes outside their own work); documentation-only changes may use a
+streamlined review; branch protection, security controls and rollback stay; spending stays at $0; platform
+security restrictions are never bypassed. Recorded in `AGENTS.md` § "Review, merge and deploy". Supersedes
+the merge/deploy parts of D-004.
+
 ## D-009 · 2026-12-22 · Cold starts: timetable in the deploy, then keep-warm or paid · proposed (Claude, CL-07)
 
 **Context.** The free instance is asleep on most visits: the 10-minute GitHub cron that was meant to
-keep it awake ran every ~6 h (BUG-35). A wake takes ~34 s (median, 37 runs), then trips use typical
+keep it awake ran every ~6 h (BUG-35). The workflow's request to the sleeping site took ~34 s (median, 37 runs; workflow-request duration, not a browser load), then trips use typical
 times for 1–2 min while the timetable is downloaded and compiled again (BUG-36). Our start-up
 code is ~2–3 s of that; the rest is Render. Details and figures: `docs/cold-starts.md`.
 
@@ -17,13 +68,17 @@ uses ~744 of the workspace's 750 free hours, so all free services get suspended 
 in the workspace uses hours) · D Starter instance, $7/month at the 10 Dec reading · E trim
 start-up code (≤ 3 s, not worth it alone).
 
-**Proposal.** 1) B now, as a small Claude PR once Aditya approves the `render.yaml` build
-change. 2) Aditya picks C (a stopgap, only if nothing else in the workspace is on free hours) or D
-(the clean fix) under AD-04. 3) Fix the alerts timer separately (BUG-35); keeping the site awake
-doesn't run alert checks. A keep-warm ping must not touch the database (Neon's free compute
-hours).
+**Proposal.** 1) B now: PR #23 (CL-07b), once Aditya approves the `render.yaml` build change.
+Acceptance criteria are in `docs/cold-starts.md` § Recommendation: the build never fails on an MTA
+outage; the bundled file has a defined age and expiry; a stale timetable is used over typical times
+only while its service dates cover today; freshness tests. 2) C (a free monitor) is an account and
+acceptable-use decision for Aditya (AD-04), and only if nothing else in the workspace uses free hours.
+D (Starter, $7/month) is deferred: spending stays at $0 (D-011). 3) Fix the alerts timer separately
+(BUG-35): Claude does the timer and infrastructure, Codex `push.py`, Muse the security review. The
+token is never put in a URL or a log. A keep-warm ping must not touch the database (Neon's free
+compute hours).
 
-**Needs Aditya:** approval of step 1's `render.yaml` change; the C/D choice; any account or spend.
+**Needs Aditya:** approval of step 1's `render.yaml` change; the C decision; any account or spend.
 
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 

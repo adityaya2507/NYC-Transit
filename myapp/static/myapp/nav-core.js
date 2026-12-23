@@ -19,6 +19,21 @@ export const NOW_M = 15; // "Turn left"
 const lat = (p) => (Array.isArray(p) ? p[0] : p.lat);
 const lon = (p) => (Array.isArray(p) ? p[1] : p.lon);
 
+/**
+ * Count-once guard for usage events (/ops/metrics/): returns a function that calls `send(name)` the
+ * first time it's given each name and ignores repeats, e.g. one `nav_arrived` per journey however
+ * often the arrived stage is shown again.
+ */
+export function oncePerJourney(send) {
+  const sent = new Set();
+  return (name) => {
+    if (sent.has(name)) return false;
+    sent.add(name);
+    send(name);
+    return true;
+  };
+}
+
 export function distanceM(a, b) {
   const dLat = (lat(b) - lat(a)) * RAD;
   const dLon = (lon(b) - lon(a)) * RAD * Math.cos(((lat(a) + lat(b)) / 2) * RAD);

@@ -88,7 +88,7 @@ def departures(routes, direction, station_id, now, horizon=90 * 60, table=None):
     if table is None:
         return []
     out = []
-    for back in (1, 0):  # trains still out from the night before, then today's
+    for back in (1, 0, -1):  # trains still out from the night before, today's, then those after midnight tonight
         day, _ = timetable.service_day(_epoch_to_dt(now))
         day = day - timedelta(days=back)
         services = _services(table, day)

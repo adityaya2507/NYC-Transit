@@ -184,6 +184,7 @@ LIRR_PREFIX = "LIRR-"  # route ids "LIRR-9" (Port Washington Branch), so they ne
 LIRR_STATION_PREFIX = "L"  # station ids "L237" (Penn Station), so they never clash with subway stations
 LIRR_SKIP_ROUTES = {"11"}  # Belmont Park: event trains only
 LIRR_MIDDAY_WINDOW_SECONDS = 4 * 3600  # trips within 4 h of midday describe normal service
+DEFAULT_RAIL_COLOR = "0039A6"  # MTA blue, for a route the feed gives no colour
 
 
 def _clean(row):
@@ -192,18 +193,34 @@ def _clean(row):
 
 def build_lirr(gtfs_dir):
     """{"stations": {id: {...}}, "lines": {route: [pattern]}, "names": {route: {...}}} from the LIRR feed."""
+    return build_rail(gtfs_dir, LIRR_PREFIX, LIRR_STATION_PREFIX, LIRR_SKIP_ROUTES)
+
+
+def _distance_from(point):
+    return lambda stop: distance_km((float(stop["stop_lat"]), float(stop["stop_lon"])), point)
+
+
+def build_rail(gtfs_dir, route_prefix, station_prefix, skip_routes=(), city_end=None):
+    """Stations, line patterns and names from a commuter-rail GTFS (LIRR, Metro-North).
+
+    Every pattern is stored outbound (away from the city). With `city_end` = (lat, lon) the
+    direction comes from geography (the end nearer that point is the city end); without it,
+    from GTFS direction_id 1 = inbound (the LIRR's convention).
+    """
     rows = lambda name: [_clean(r) for r in _read(gtfs_dir, name)]
     stops = {r["stop_id"]: r for r in rows("stops.txt")}
-    routes = {r["route_id"]: r for r in rows("routes.txt") if r["route_id"] not in LIRR_SKIP_ROUTES}
+    routes = {r["route_id"]: r for r in rows("routes.txt") if r["route_id"] not in skip_routes}
     times = {}
     for row in rows("stop_times.txt"):
         times.setdefault(row["trip_id"], []).append(row)
     shapes = {}
-    for row in rows("shapes.txt"):
-        shapes.setdefault(row["shape_id"], []).append(
-            (int(row["shape_pt_sequence"]), float(row["shape_pt_lat"]), float(row["shape_pt_lon"]))
-        )
-    station_id = lambda stop_id: LIRR_STATION_PREFIX + stop_id
+    if (Path(gtfs_dir) / "shapes.txt").exists():  # optional in GTFS; without it lines run stop to stop
+        for row in rows("shapes.txt"):
+            shapes.setdefault(row["shape_id"], []).append(
+                (int(row["shape_pt_sequence"]), float(row["shape_pt_lat"]), float(row["shape_pt_lon"]))
+            )
+    from_city = _distance_from(city_end) if city_end else None
+    station_id = lambda stop_id: station_prefix + stop_id
     best = {}  # (route, first, last) -> (score, pattern)
     for trip in rows("trips.txt"):
         if trip["route_id"] not in routes:
@@ -214,8 +231,12 @@ def build_lirr(gtfs_dir):
         start = _seconds(stop_rows[0]["departure_time"])
         ids = [station_id(r["stop_id"]) for r in stop_rows]
         mins = [round((_seconds(r["arrival_time"]) - start) / 60, 1) for r in stop_rows]
-        shape = [(lat, lon) for _, lat, lon in sorted(shapes.get(trip["shape_id"], []))]
-        if trip["direction_id"] == "1":  # store everything outbound (away from the city)
+        shape = [(lat, lon) for _, lat, lon in sorted(shapes.get(trip.get("shape_id", ""), []))]
+        if from_city:
+            inbound = from_city(stops[stop_rows[-1]["stop_id"]]) < from_city(stops[stop_rows[0]["stop_id"]])
+        else:
+            inbound = trip.get("direction_id") == "1"
+        if inbound:  # store everything outbound (away from the city)
             ids.reverse()
             mins = [round(mins[-1] - m, 1) for m in reversed(mins)]
             shape.reverse()
@@ -234,7 +255,7 @@ def build_lirr(gtfs_dir):
         }
     lines = {}
     for (route_id, _, _), (_, pattern) in sorted(best.items()):
-        route = LIRR_PREFIX + route_id
+        route = route_prefix + route_id
         kept = lines.setdefault(route, [])
         if any(_contains(other["stops"], pattern["stops"]) for other in kept):
             continue
@@ -250,7 +271,8 @@ def build_lirr(gtfs_dir):
     for route, patterns in lines.items():
         patterns.sort(key=lambda p: -len(p["stops"]))
         lines[route] = [p for i, p in enumerate(patterns) if not any(_contains(o["stops"], p["stops"]) for o in patterns[:i])]
-    names = {LIRR_PREFIX + rid: {"name": r["route_long_name"], "color": "#" + r["route_color"]} for rid, r in routes.items()}
+    names = {route_prefix + rid: {"name": r.get("route_long_name") or r.get("route_short_name") or rid,
+                                  "color": "#" + (r.get("route_color") or DEFAULT_RAIL_COLOR)} for rid, r in routes.items()}
     used = {sid: s for sid, s in stations.items() if s["lines"]}
     return {"stations": used, "lines": lines, "names": names}
 
