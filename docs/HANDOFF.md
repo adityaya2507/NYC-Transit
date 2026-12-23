@@ -13,6 +13,15 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (reviewing session) · CL-09d PR #37 holiday fares
+
+**Did** (done by the reviewing Claude session at Aditya's request, under D-011): LIRR and Metro-North are off-peak all
+day on the nine railroad holidays the MTA lists (`fares.railroad_off_peak_holidays`, computed by rule, source and date
+in `fares.py` and `docs/metro-north-fares.md`); `mnr.intermediate` no longer says "within the Bronx" (Marble Hill is in
+Manhattan); misnamed Fordham test renamed; holiday tests added. Merged the updated `claude/cl-09b-mnr-planner` (PR #17).
+**Open:** the MTA pages give no observed-weekday rule (e.g. Independence Day 2027 is a Sunday), so only the holiday's
+own date is off-peak. Re-check if the MTA announces an observed day.
+
 ## 2026-12-23 · Claude (reviewing session) · CL-09 PR #17 licensing and live-train fix
 
 **Did** (done by the reviewing Claude session at Aditya's request, under D-011): Metro-North static GTFS and
