@@ -668,21 +668,43 @@ export function startNavigation(opts) {
       if (state === "stale") sub.append(el("span", "nav-warn", t("nav.gpsStale")));
       else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
     }
+    const stageLabels = { walk: "Walk", board: s.leg?.mode === "bus" ? "Bus" : s.leg?.mode === "ferry" ? "Ferry" : "Board", ride: "On board", change: "Transfer", arrived: "Arrived" };
+    const stageEyebrow = el("div", "nav-stage-row");
+    stageEyebrow.append(
+      el("span", "nav-stage-pill", off ? (rerouting ? "Rerouting" : "Off route") : (stageLabels[s.kind] || "Navigate")),
+      el("span", "nav-stage-count", `Step ${index + 1} of ${stages.length}`),
+    );
+    banner.dataset.stage = s.kind;
     banner.classList.toggle("off-route", !!off);
-    banner.replaceChildren(head, sub);
+    banner.replaceChildren(stageEyebrow, head, sub);
 
-    // bottom sheet: time left, distance, arrival
+    // bottom sheet: progress bar, time left, distance, arrival
+    const progress = el("div", "nav-progress");
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", `Journey progress: step ${index + 1} of ${stages.length}`);
+    progress.setAttribute("aria-valuemin", "1");
+    progress.setAttribute("aria-valuemax", String(stages.length));
+    progress.setAttribute("aria-valuenow", String(index + 1));
+    stages.forEach((_, i) => {
+      const cls = i < index ? "done" : i === index ? "current" : "";
+      progress.append(el("span", `nav-progress-seg ${cls}`.trim()));
+    });
+
     const eta = etaSeconds(g);
     const minsLeft = Math.max(0, Math.round((eta - Date.now() / 1000) / 60));
     const summary = el("div", "nav-summary");
-    if (s.kind === "arrived") summary.append(el("strong", "nav-left", t("nav.arrived")));
+    const summaryTop = el("div", "nav-summary-top");
+    if (s.kind === "arrived") summaryTop.append(el("strong", "nav-left", t("nav.arrived")));
     else {
-      summary.append(el("strong", "nav-left", t("nav.minLeft", { min: minsLeft })));
+      summaryTop.append(el("strong", "nav-left", t("nav.minLeft", { min: minsLeft })));
       const facts = [];
       const walkLeft = remainingWalkM(g);
       if (walkLeft > 0) facts.push(t("nav.walkLeft", { dist: distanceText(walkLeft) }));
       facts.push(t("trip.eta", { time: clockText(new Date(eta * 1000)) }));
-      summary.append(el("span", "meta", facts.join(" · ")));
+      summaryTop.append(el("span", "meta", facts.join(" · ")));
+    }
+    summary.append(summaryTop);
+    if (s.kind !== "arrived") {
       // The next ride, so you know what you're walking to.
       const nextBoard = stages.slice(index).find((x) => x.kind === "board");
       if (nextBoard && s.kind !== "ride") {
@@ -699,7 +721,8 @@ export function startNavigation(opts) {
     steps.addEventListener("toggle", () => { stepsOpen = steps.open; });
     const summaryLine = el("summary", null, t("nav.allSteps"));
     steps.append(summaryLine, stepsList(g));
-    sheet.replaceChildren(summary, actions, steps, end);
+    sheet.dataset.stage = s.kind;
+    sheet.replaceChildren(progress, summary, actions, steps, end);
     if (option.walk_only || stages.some((x) => x.kind === "walk")) {
       const credit = el("p", "meta nav-credit");
       credit.textContent = route?.attribution || "© OpenStreetMap contributors";
