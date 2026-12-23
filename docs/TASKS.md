@@ -58,3 +58,9 @@ Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 |---|---|---|
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
+
+## Codex CX-12
+
+| ID | Task | Status | Owner / date | Branch | Expected files |
+|---|---|---|---|---|---|
+| CX-12 | Offline workload and routing benchmark | in progress | Codex 2026-12-23 | codex/cx-12-offline-bench | myapp/test_backend_workload.py, docs/backend-workload.md, coordination docs |
