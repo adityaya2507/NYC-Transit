@@ -68,6 +68,16 @@ class ComplexTests(SimpleTestCase):
     def test_every_station_has_a_complex(self):
         self.assertEqual(set(tr.load_exits()["complexes"]), {s["id"] for s in tr.catalog()["stations"]})
 
+    def test_a_railroad_station_with_the_same_name_is_not_joined(self):
+        lirr = {s["name"]: sid for sid, s in tr.lirr_stations().items()}
+        for station in tr.catalog()["stations"]:
+            if station["name"] in lirr:
+                self.assertFalse(tr.same_complex(station["id"], lirr[station["name"]]), station["name"])
+
+    def test_no_passage_inside_a_station_takes_more_than_ten_minutes(self):
+        long = [(a, b, m) for a, links in tr._graph()[2].items() for b, m, inside in links if inside and m > 10]
+        self.assertEqual(long, [])
+
     def test_a_passage_inside_the_station_is_not_a_street_walk(self):
         inside = {other: is_inside for other, _, is_inside in tr._graph()[2][PORT_AUTHORITY]}
         self.assertTrue(inside[TIMES_SQ_7])
