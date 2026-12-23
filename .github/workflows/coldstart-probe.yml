@@ -1,8 +1,9 @@
 name: Cold start probe (temporary)
 
-# Temporary, read-only (IN-17 verification for #77): start the app like Render, once with main's wsgi.py and once
-# with #77's, sample memory of the whole process tree and send trips at start-up. Also measures the timetable
-# child build's peak memory. Talks only to localhost and the MTA's public feeds. Pushes nothing.
+# Temporary, read-only (IN-17 / stuck timetable loading): run the app in a container limited like Render's free
+# instance (0.1 CPU, 512 MB), poll health for 40 minutes from outside and keep the server log, to see whether the
+# subway timetable child build hits its 15-minute timeout and what `timetable.loading` does afterwards.
+# Talks only to localhost and the MTA's public feeds. Pushes nothing.
 on:
   push:
     branches: ["bench-coldstart-*"]
@@ -13,33 +14,43 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
-      - run: python manage.py migrate --noinput && python manage.py collectstatic --noinput >/dev/null
-        env: { DJANGO_SECRET_KEY: probe }
-      - name: Timetable child build, peak memory on its own
-        env: { DJANGO_SECRET_KEY: probe }
+      - name: Image with the app (no limits while installing)
         run: |
-          /usr/bin/time -v python -c "import os,django; os.environ.setdefault('DJANGO_SETTINGS_MODULE','nyctransit.settings'); django.setup(); from myapp import timetable; timetable.download_and_compile('/tmp/child-test.json.gz')" 2>&1 | grep -E "Maximum resident|Elapsed|Exit status" ; rm -f /tmp/child-test.json.gz
-      - name: Cold start with main's wsgi.py (bus schedule loads on first bus trip)
+          cat > Dockerfile.probe <<'DOCKER'
+          FROM python:3.12-slim
+          WORKDIR /app
+          COPY requirements.txt .
+          RUN pip install --no-cache-dir -r requirements.txt
+          COPY . .
+          ENV DJANGO_DEBUG=0 DJANGO_SECRET_KEY=probe-only PYTHONUNBUFFERED=1
+          RUN python manage.py migrate --noinput && python manage.py collectstatic --noinput >/dev/null
+          CMD ["gunicorn", "nyctransit.wsgi:application", "--workers", "1", "--threads", "8", "--timeout", "60", "-b", "0.0.0.0:8000", "--log-level", "info"]
+          DOCKER
+          docker build -q -f Dockerfile.probe -t probe .
+      - name: Run like Render free (0.1 CPU, 512 MB) and watch for 40 minutes
         run: |
-          rm -f /tmp/nyc-transit-timetable.json.gz*
-          git show origin/main:nyctransit/wsgi.py > /tmp/wsgi-main.py && cp nyctransit/wsgi.py /tmp/wsgi-pr.py && cp /tmp/wsgi-main.py nyctransit/wsgi.py
-          python scripts/coldstart_probe.py main
-          cp /tmp/wsgi-pr.py nyctransit/wsgi.py
-      - name: Cold start with #77 (bus schedule warm-started)
-        run: |
-          rm -f /tmp/nyc-transit-timetable.json.gz*
-          python scripts/coldstart_probe.py pr77
-      - uses: actions/upload-artifact@v4
-        with:
-          name: coldstart
-          path: coldstart-*.json
+          docker run -d --name app --cpus 0.1 --memory 512m --memory-swap 512m -p 8000:8000 probe
+          start=$(date +%s)
+          for i in $(seq 1 80); do
+            t=$(( $(date +%s) - start ))
+            mem=$(docker stats --no-stream --format '{{.MemUsage}}' app 2>/dev/null)
+            h=$(curl -s -m 25 http://127.0.0.1:8000/api/health/ | python3 -c "import json,sys
+          try:
+              d=json.load(sys.stdin); t=d['timetable']; b=d['buses']
+              print('tt_ready=%s tt_loading=%s tt_built=%s tt_error=%s bus_ready=%s bus_loading=%s uptime=%s' % (t['ready'], t['loading'], t['built'], (t['error'] or '')[:80], b['ready'], b['loading'], d['uptime_s']))
+          except Exception as e: print('no health', e)")
+            echo "t=${t}s mem=${mem} ${h}"
+            if [ "$i" = "3" ] || [ "$i" = "40" ]; then
+              curl -s -m 60 -o /dev/null -w "  trip (bus-only, Staten Island) %{http_code} %{time_total}s\n" "http://127.0.0.1:8000/api/trip/?lat=40.6080&lon=-74.1500&to_lat=40.6260&to_lon=-74.1180"
+            fi
+            sleep 30
+          done
+          echo "OOM killed: $(docker inspect -f '{{.State.OOMKilled}}' app), restarts: $(docker inspect -f '{{.RestartCount}}' app)"
+      - name: Server log
+        if: always()
+        run: docker logs app 2>&1 | grep -v '"GET /api/health/' | tail -80
