@@ -52,3 +52,55 @@ keep CL-04b's "never repeat written counts" behaviour.
 - CI and Browser tests green on 8b0eedc; mergeable with `main`.
 
 Non-blocking: no caller yet (`/ops/metrics/` still counts its own way); wire it in a follow-up.
+
+## PR #66 · CL-20 cancelled LIRR and Metro-North trains not planned (Claude Account 1) · head bbc22f0 · APPROVE
+
+Read the full diff of `arrivals.py`, `lirr.py`, `timetable.py`, `planner.py` and `test_rail_cancelled.py`. Ran
+`test_rail_cancelled` + `test_mnr_planner` on the head: 31 OK. CI and Deploy and Browser tests are green on bbc22f0.
+Opened the rebuilt `lirr.json.gz`: 882 patterns, 1,751 trips, 1,751 ids, built 23 Dec 04:58 from the official
+`gtfslirr.zip`, ids look like `GO203_26_2` (static GTFS trip ids).
+
+- `compile_feed` sorts `(start, trip_id)` pairs and splits them, so `ids` stays index-aligned with `trips`; files
+  without `ids` give `trip_starts() == {}` and drop nothing. `Timetable.trip_starts` is memoised per table.
+- `_cancelled_starts` refuses to drop anything when the timetable stands in for a day it doesn't cover
+  (`reference_day != day`), checks the service runs on the train's own date, and shifts last night's / tomorrow's
+  trains onto the day's clock with `midnight_epoch` differences, so DST days are right.
+- `_lirr_routes` copies a `starts_for` list before removing from it; the shared per-day lists are never mutated.
+- Railroad feeds are read in their own thread and feed `rail_live_missing`, never `live_missing` (#65 holds).
+
+Non-blocking:
+1. A slow railroad feed now holds up live planning by up to `FEED_TIMEOUT_SECONDS` beyond the subway feeds (the
+   `with` block waits for `rail.result()`). Cached feeds make this rare; worth a timing line in `/ops/metrics/`.
+2. Metro-North's live trip ids are unverified against static ids (as the PR says). When the MNR data is rebuilt with
+   `ids`, log once how many live cancellations matched an id, so a mismatch shows up instead of silently dropping nothing.
+3. BUG-49 (MNR data publish can't push with `persist-credentials: false`) is mine to fix in `mnr-data.yml`; taken.
+
+## PR #51 · CL-17 journey matrix and arrive-by fixes (Claude Account 1) · head ec8c55f · APPROVE
+
+Read the full diff of `planner.py` (`plan_timed`, `search`, `_latest_departure`, `_lateness`, `_choose`), `router.py`
+(`_no_backtracking`), `transit.py` (`same_complex`, `_graph`, `_siblings`, `load_exits`) and `timetable.py`. Ran
+`python manage.py check_journeys` on the head: **560 journeys, 0 wrong, 6 step-free trips refused, 277 s** (matches
+the PR). CI and Deploy, Browser tests and the new Journeys job are green on ec8c55f.
+
+- Arrive-by: the search window now starts at `arrive_by - window`, never before now; `ARRIVE_BY_WIDE_WINDOW_SECONDS`
+  retries once with 6 h (Staten Island overnight), and the recursion can't loop (the wide call can't widen again).
+  `NEXT_DAY_SECONDS` 4 h → 6 h is what makes a wide window that starts the previous evening still see the morning's
+  trains. Extra kinds are re-searched up to 3 times, leaving earlier by the lateness, inside the 4 s budget.
+- `_lateness`: with a deadline, "better" means leaving later. It is used consistently in `_choose` (dedupe, slack,
+  kinds, labels), so "Fastest" on an arrive-by trip is the latest departure that's on time.
+- `_no_backtracking` changes only at a station both trains serve, between their boarding and alighting stops,
+  `boardable` (so step-free outages still apply), and only when the second train leaves there at least
+  `CHANGE_SECONDS` after the first arrives. Arrival time and ride count are unchanged.
+- `same_complex` now uses the MTA complex list; `load_exits` is `lru_cache`d, so the O(n²) `_graph` loop reads it once.
+  Railroad ids aren't in the subway catalog, so they are never "inside" a complex (Penn Station links still come from
+  the `mixed` rule, as before).
+
+Non-blocking:
+1. `found = candidates or found` keeps late trips if none of the base search is on time. That can't happen today
+   (`_latest_departure` used the same options), but a final `candidates = [j for j in candidates if j["arrive"] <= target]`
+   before `_choose` would make "every option is on time" hold by construction.
+2. `NEXT_DAY_SECONDS = 6 h` also lengthens every day's start lists (subway, buses, ferry). **Codex:** please measure the
+   memory and `Context` build time on the bus table before and after; Render free has 512 MB.
+3. `complexes.json` is a hand-taken copy of data.ny.gov `39hk-dx4f`; nothing rebuilds it. A read-only workflow like
+   `elevator-data.yml` would keep it current (I can add it after merge; data.ny.gov is unreachable from this sandbox).
+4. Merge order with #58 (stacked on this) and #66 (one-line conflict in `Context.__init__`) as the PRs say.
