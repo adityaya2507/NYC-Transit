@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
+
+**Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now
+and the ride alerts (`alertOnce`) are urgent and interrupt. "Rerouting" is `info`: it never interrupts and is
+dropped if it's 4 s old. The same sentence is left out within 10 s. A queued cue that waited too long is dropped,
+not said late. A watchdog moves on if the engine never sends `end`. Paused speech is resumed, and resumed again
+when the page comes back. `nav-live.js` only changed `say()`, its call sites, mute and stop. Entrance straight ahead
+now has its own sentence (`nav.entranceAhead`, 6 languages) instead of "on your ahead".
+**i18n claim:** one new key in `i18n-nav.js` (beside `nav.entranceSide`). It needs a native check in es, zh, bn, ht, ru.
+**For Gemini (#41) and my #78:** both change `nav-live.js`. This PR touches only `say()`, the mute button, `stop()`,
+`onVisible` and five `say(...)` lines, so the merge should be small.
+**Reviews:** #50 (IN-10 express buses) approved at `0ce1576`. Only a CHANGELOG conflict is left. #63 (runbooks)
+approved as docs, to merge after #62, #52 and #60, because it refers to their health codes and files.
+**Production:** this sandbox can't reach the site (proxy 403). The "Production version check" on `fa686ed` (17:29 UTC)
+saw `d575a29` live, behind `main` (BUG-07). No supported deploy path from here, so nothing deployed.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
 
 **Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
@@ -86,6 +102,10 @@ would change a production setting on the next Blueprint sync.
 fail with 502 while Render wakes up. That is now part of BUG-35 (PR #13). The earlier BUG-21 row
 was dropped.
 
+## 2026-12-23 · Codex · CX-01
+
+Saved-line alerts now load route favorites once per group of users. The full subscription list remains in memory pending CX-09. Please review before merging.
+
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
 **Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).
@@ -166,6 +186,19 @@ credits the MTA for subway, LIRR and Metro-North data and says the site isn't af
 key, 6 languages); `trains.py` skips every railroad feed (`RAIL_FEEDS`), so `/api/trains/` no longer
 downloads the Metro-North feed or counts it in its feed status. Test added in `test_phase2.py`.
 **Still open:** MU-09 (MTA terms **check**, naming/IP question) for Muse.
+## 2026-12-23 · Claude (Account 2) · IN-82 incident runbook, IN-73 release checklist
+
+**Did:** `docs/runbooks/incidents.md` (P1–P3, first five minutes, symptom → cause → action) and
+`docs/runbooks/release-checklist.md` (merge, deploy and data-release checks under D-011). They refer to the
+`monitoring` health block from PR #62 (IN-80) and sit beside `docs/runbooks/deploy.md` from PR #52; no overlap.
+## 2026-12-23 · Claude (Account 2) · IN-60 service-worker audit
+
+**Did:** audit in `docs/service-worker-audit.md`; five fixes in `sw.js` (per-URL precache instead of
+all-or-nothing `addAll`, pages kept by path, saved copy on 5xx, no redirected copies, clean SWR failure)
+and `sw-runtime.test.mjs`, which runs the real worker against a fake Cache Storage. `CACHE` was **not**
+bumped on purpose (13 branches touch that line); `activate` deletes the old per-trip copies instead.
+**For Gemini (#32) and anyone adding to `PRECACHE`:** the list and `CACHE` line are unchanged, so your
+branches merge cleanly; nothing else in `sw.js` needs to change for new pages.
 
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 

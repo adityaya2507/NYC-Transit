@@ -17,6 +17,7 @@ import {
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
+import { createVoice } from "./voice.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-nav";
@@ -78,13 +79,19 @@ export function startNavigation(opts) {
   let headingUp = false;
   let watchId = null;
   let wakeLock = null;
+  const voice = createVoice({
+    synth: window.speechSynthesis,
+    Utterance: window.SpeechSynthesisUtterance,
+    lang: () => VOICE_LANGS[getLang()] || "en-US",
+    muted,
+  });
   let departures = null;
   const alerted = new Set(); // one spoken alert per stage and kind (approaching, next stop, missed)
   const MISSED_AFTER_S = 180;
   function alertOnce(id, text) {
     if (alerted.has(id)) return;
     alerted.add(id);
-    say(text);
+    say(text, "urgent"); // approaching your stop, next stop, missed it: never behind a routine cue
     try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
   }
   let rerouting = false;
@@ -142,7 +149,7 @@ export function startNavigation(opts) {
   const muteBtn = control(muted() ? "volume-x" : "volume-2", t(muted() ? "nav.unmute" : "nav.mute"), () => {
     const now = !muted();
     try { localStorage.setItem(MUTE_KEY, now ? "1" : "0"); } catch (_) {}
-    if (now) window.speechSynthesis?.cancel();
+    if (now) voice.cancel();
     muteBtn.replaceChildren(icon(now ? "volume-x" : "volume-2"));
     muteBtn.setAttribute("aria-label", t(now ? "nav.unmute" : "nav.mute"));
     muteBtn.setAttribute("aria-pressed", String(now));
@@ -285,21 +292,16 @@ export function startNavigation(opts) {
   }
 
   // ---------- voice ----------
-  function say(text) {
-    if (muted() || !text || !("speechSynthesis" in window)) return;
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = VOICE_LANGS[getLang()] || "en-US";
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (_) { /* no voice on this browser */ }
+  // Cues wait their turn instead of cancelling each other (voice.js, CL-23).
+  function say(text, priority = "normal") {
+    voice.say(text, { priority });
   }
 
   // ---------- screen wake lock ----------
   async function keepAwake() {
     try { if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch (_) {}
   }
-  const onVisible = () => { if (document.visibilityState === "visible") keepAwake(); };
+  const onVisible = () => { if (document.visibilityState === "visible") { keepAwake(); voice.resume(); } };
   document.addEventListener("visibilitychange", onVisible);
 
   // ---------- stages ----------
@@ -489,7 +491,8 @@ export function startNavigation(opts) {
       const s = stage();
       const next = stages[index + 1];
       if (next?.kind === "board" && s.leg.entrance) {
-        say(t("nav.entranceSide", { side: t(`nav.side.${sideOf(heading ?? bearing(fix, end), fix, end)}`) }));
+        const side = sideOf(heading ?? bearing(fix, end), fix, end); // "ahead" gets its own sentence ("on your ahead")
+        say(side === "ahead" ? t("nav.entranceAhead") : t("nav.entranceSide", { side: t(`nav.side.${side}`) }));
       }
       go(index + 1, { speak: next?.kind !== "arrived" });
       return;
@@ -498,7 +501,7 @@ export function startNavigation(opts) {
     if (off.reroute && !rerouting && settings.reroute) {
       rerouting = true;
       track("nav_reroute"); // an attempt: sent when you leave the route, before the new walk is fetched (may fail or be offline)
-      say(t("nav.rerouting"));
+      say(t("nav.rerouting"), "info"); // never cuts off a turn
       render(g, true);
       const ends = walkEnds(stage().leg);
       const from = { lat: fix.lat, lon: fix.lon };
@@ -526,7 +529,7 @@ export function startNavigation(opts) {
     const cue = g.step ? announcement(spoken, g.next, g.toNext) : null;
     if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what: stepText(g.step, placeName(stage().leg.to)) }));
     if (cue === "now") {
-      say(stepText(g.step, placeName(stage().leg.to)));
+      say(stepText(g.step, placeName(stage().leg.to)), "urgent"); // the turn is here: interrupts anything less urgent
       try { navigator.vibrate?.(180); } catch (_) {} // a tap on the wrist/pocket at the turn (Android; iPhone browsers ignore it)
     }
     render(g, off.off);
@@ -804,7 +807,7 @@ export function startNavigation(opts) {
   function stop() {
     stopWatching();
     timers.forEach(clearInterval);
-    window.speechSynthesis?.cancel();
+    voice.cancel();
     try { wakeLock?.release(); } catch (_) {}
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("nyc:nav-settings", onSettings);
