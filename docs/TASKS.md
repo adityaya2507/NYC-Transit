@@ -8,7 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; CL-09b/c/d and IN-06/06b in review.
+Last updated: 2026-12-23 by Claude: CL-08 review fixes (PR #6); CL-09 stage 1 and D-011 merged; CL-09b/c/d and IN-06/06b in review.
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
@@ -23,7 +23,7 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 | CL-05 | **Self-hosted geocoding infrastructure evaluation** (Pelias / Photon / Nominatim self-hosted: hosting cost, memory, update process, speed). Accuracy and provider terms are Muse's (MU-02, MU-03); write one shared doc | open | Claude (+ Muse for accuracy) | `claude/cl-05-geocoder-infra-eval` | `docs/geocoding-evaluation.md` |
 | CL-06 | **Trip alternatives sometimes show one option** (BUG-01) | open | Claude | | `myapp/planner.py`, `transit.py` |
 | CL-07 | **Cold starts:** first visit after 15 min idle takes 25–40 s (free Render). Options doc: keep-warm pinger vs paid instance vs lighter start-up. Paid needs AD approval | open | Claude | | `docs/performance-and-costs.md`, start-up code |
-| CL-08 | **Render auto-deploy not firing** after green CI (BUG-07). Find the cause (Render setting vs deploy hook), document the fix | open | Claude | | `docs/deploy-and-rollback.md`, `render.yaml` |
+| CL-08 | **Render auto-deploy not firing** after green CI (BUG-07). Find the cause (Render setting vs deploy hook), document the fix | in review: PR #6; needs AD-06 | Claude, 2026-12-21 | `claude/cl-08-render-auto-deploy` | `docs/deploy-and-rollback.md`, `docs/BUGS.md`, `docs/DECISIONS.md` (docs only; `render.yaml` left unchanged so no Render setting changes on sync) |
 | CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | Metro-North done: merged 2026-12-23 (PR #15, #17, #36, #37), not deployed yet. Next: PATH, NYC Ferry, Citi Bike | Claude, 2026-12-22 | `claude/cl-09-metro-north` | `myapp/mnr.py` (new), `myapp/management/commands/build_mnr_data.py` (new), `myapp/management/commands/build_transit_data.py` (shared rail-line builder; LIRR output unchanged), `.github/workflows/mnr-data.yml` (new, read-only), `myapp/test_mnr.py` (new), `myapp/testdata/mnr_gtfs/` (new) |
 | CL-09b | **Metro-North stage 2:** in both planners (offered like the LIRR: unasked only when clearly quicker), Grand Central / Harlem-125 St / Marble Hill links to the subway, step-free from the feed, fares: own ticket with **no price** (the GTFS has no fare tables). Map layer is stage 3 | done: merged 2026-12-23 (PR #17), not deployed yet | Claude, 2026-12-23 | `claude/cl-09b-mnr-planner` (stacked on #15) | `myapp/transit.py`, `planner.py`, `fares.py`, `static/myapp/components.js`, `trip.js`, `i18n.js`, `i18n-nav.js` (claimed in HANDOFF), `.github/workflows/mnr-data.yml`, `myapp/test_mnr_planner.py` (new) |
 | CL-09c | **Metro-North stage 3:** stations and the six lines on the map (own toggle), station popups with lines, subway transfers, step-free status and live departures (MTA `mnr%2Fgtfs-mnr`, ids checked against the live feed) | done: merged 2026-12-23 (PR #36), not deployed yet | Claude (Account 2), 2026-12-23 | `claude/cl-09c-mnr-map` (stacked on #17) | `myapp/transit.py`, `myapp/map_data.py`, `static/myapp/map.js`, `templates/myapp/map.html`, `static/myapp/i18n.js`, `myapp/test_mnr_map.py` (new) |
@@ -67,6 +67,7 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 | AD-03 | iPhone tests: `docs/navigation-testing-checklist.md`, the route-preview sheet, home-screen install, update bar | open |
 | AD-04 | Keep-warm: UptimeRobot (free) on the site, or approve a paid instance (CL-07) | open |
 | AD-05 | Onboard Muse: give it this repo and point it at `AGENTS.md` | open |
+| AD-06 | Render auto-deploy (CL-08, D-006): "After CI Checks Pass" is already on. Run the read-only checks in `docs/deploy-and-rollback.md` § Auto-deploy → Next steps (Render GitHub app access to `NYC-Transit`; is the service GitHub-connected or URL-linked; Render Events for `f84ec27` / `fa686ed`). No relinking or access change unless that shows it's needed | open |
 
 ## ChatGPT: strategy and review
 
