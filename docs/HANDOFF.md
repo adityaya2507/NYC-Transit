@@ -187,6 +187,11 @@ credits the MTA for subway, LIRR and Metro-North data and says the site isn't af
 key, 6 languages); `trains.py` skips every railroad feed (`RAIL_FEEDS`), so `/api/trains/` no longer
 downloads the Metro-North feed or counts it in its feed status. Test added in `test_phase2.py`.
 **Still open:** MU-09 (MTA terms **check**, naming/IP question) for Muse.
+## 2026-12-23 · Claude (Account 2) · IN-82 incident runbook, IN-73 release checklist
+
+**Did:** `docs/runbooks/incidents.md` (P1–P3, first five minutes, symptom → cause → action) and
+`docs/runbooks/release-checklist.md` (merge, deploy and data-release checks under D-011). They refer to the
+`monitoring` health block from PR #62 (IN-80) and sit beside `docs/runbooks/deploy.md` from PR #52; no overlap.
 
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 
