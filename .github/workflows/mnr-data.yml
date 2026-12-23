@@ -46,6 +46,27 @@ jobs:
           print("stations", len(net["stations"]), "timetable patterns", len(d["patterns"]), "dates", min(dates), max(dates))
           print("step-free stations", sum(1 for x in net["stations"].values() if x["accessible"]))
           PY
+      - name: City stations and the subway stations near them (for transfers)
+        run: |
+          python - <<'PY'
+          import gzip, json, math
+          d = json.load(gzip.open("myapp/data/mnr.json.gz", "rt"))
+          net = d["network"]
+          t = json.load(open("myapp/data/transit.json"))
+          cat = json.load(open("myapp/data/stations.json"))["stations"] if __import__("os").path.exists("myapp/data/stations.json") else []
+          def km(a, b):
+              return 6371 * 2 * math.asin(math.sqrt(math.sin(math.radians(b[0]-a[0])/2)**2 + math.cos(math.radians(a[0]))*math.cos(math.radians(b[0]))*math.sin(math.radians(b[1]-a[1])/2)**2))
+          subway = [s for s in cat if "lat" in s]
+          print("catalog stations", len(subway), "keys", sorted(net["stations"][next(iter(net["stations"]))].keys()))
+          for sid, st in sorted(net["stations"].items(), key=lambda x: x[1]["lat"]):
+              if st["lat"] > 40.93:
+                  continue
+              near = sorted((round(km((st["lat"], st["lon"]), (s["lat"], s["lon"])), 3), s["name"], "/".join(s.get("lines", []))) for s in subway)[:3]
+              print(sid, st["name"], st["lat"], st["lon"], "acc" if st["accessible"] else "-", near)
+          for route, pats in sorted(net["lines"].items()):
+              longest = max(pats, key=lambda p: len(p["stops"]))
+              print(route, len(longest["stops"]), [net["stations"][x]["name"] for x in longest["stops"][:8]], "mins", longest["mins"][:8])
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: mnr-data
