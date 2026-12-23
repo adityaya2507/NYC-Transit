@@ -1,6 +1,6 @@
 # Backend performance audit and active Codex backlog
 
-Reviewed main `e745910` on 2026-12-20. Original ranking below. Current work is tracked in PRs #26 and #27 (push), #33 and #34 (after #11), #38 (stations), #39 (offline measurements) and #40 (recovery). See TASKS.md for CX-14–23. Estimates are engineering hours including targeted tests, excluding review. Ranking weighs repeated work, likely resource savings and change risk. Production traffic and Neon latency were not measured.
+Reviewed main `e745910` on 2026-12-20. Original ranking below. Current work is tracked in PRs #26 and #27 (push), #33 and #34 (after #11, now integrated on their branches), #38 (stations), #39 (offline measurements) and #40 (recovery). See TASKS.md for CX-14–23. Estimates are engineering hours including targeted tests, excluding review. Ranking weighs repeated work, likely resource savings and change risk. Production traffic and Neon latency were not measured.
 
 ## Local evidence
 
@@ -28,3 +28,7 @@ On Python 3.12 and in-memory SQLite, use Django CaptureQueriesContext around the
 ## Initial assignment review, 2026-12-20
 
 Compared TASKS, HANDOFF, BUGS, DECISIONS, TEST_RESULTS, main history, branch names and open PRs #1 and #2. No open standalone issues or direct task matches surfaced. Claude retains CL-01–12 including startup, feeds, routing, maps and deployment. Muse retains MU-01–09 including audit, provider policy, security and regression coverage. Coordinate test files with Muse and overlapping backend components with Claude on GitHub before claiming. No frontend work, migrations, new services or hosting changes proposed.
+
+## CX-23 archived offline baseline
+
+The saved f4e8438 run has 500 consecutive case IDs and one result digest per case. It used 16 fixture locations, shuffled ordered pairs with seed 1701, July 2017 service days 12, 15 and 16, varying time, live data off and step-free requested every fifth case with no simulated outages. Optional search had no wall-time cutoff. 496 cases returned options, 889 options total. Nearest-rank process CPU p50/p95/p99 was 240/936/1099 ms. Of 2,988 RAPTOR invocations, 2,403 had no boarding predicate. The four empty cases need separate classification. These data predate #51 and cannot establish equivalence on the newer engine.

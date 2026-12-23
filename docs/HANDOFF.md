@@ -6,7 +6,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-23 · Codex · backend coordination
 
-[Backend work](CODEX_BACKLOG.md) now includes CX-14–23 on the board. Preserve the #26 → #27 order. Muse is requested on BUG-40 and security review. Claude confirmed only the persistence and by_kind edits after #11 lands. The 500-journey run uses offline fixtures. No shared routing edits without Claude Account 1 handoff.
+[Backend work](CODEX_BACKLOG.md) now includes CX-14–23 on the board. Preserve the #26 → #27 order. Muse is requested on BUG-40 and security review. Claude confirmed only persistence and by_kind edits, now implemented following #11. The 500-journey run uses offline fixtures. No shared routing edits without Claude Account 1 handoff.
 
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
