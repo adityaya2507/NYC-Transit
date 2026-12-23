@@ -38,12 +38,12 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: .14;
+  opacity: .06;
   transform: scale(1.06);
 }
-:root[data-theme="dark"] .hub-art { opacity: .22; }
+:root[data-theme="dark"] .hub-art { opacity: .1; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .hub-art { opacity: .22; }
+  :root:not([data-theme="light"]) .hub-art { opacity: .1; }
 }
 
 .hub-hero-inner,
@@ -487,16 +487,18 @@
     margin-left: 0;
   }
   .hub-shortcuts {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-inline: -16px;
-    padding-inline: 16px 32px;
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    flex-wrap: wrap;
+    overflow-x: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+    gap: 6px;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .hub-shortcut {
-    min-height: 40px;
+    min-height: 38px;
+    padding: 6px 11px;
+    font-size: var(--fs-footnote);
   }
   .hub-hero > .hub-nearby,
   .hub-card {
