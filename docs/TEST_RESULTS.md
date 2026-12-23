@@ -16,6 +16,92 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   blocked by the sandbox: `/map/` perf 61, LCP 4.4 s, TBT 480 ms, 311 KB; `/plan/` 63, 4.4 s,
   510 ms, 313 KB. CI Browser tests run 50860951289 (with real tiles): `/map/` 50, `/plan/` 48.
 - Not run: Browser tests on this branch (docs only); MapLibre options (no tile host reachable).
+## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
+
+- `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,
+  and the shipped-data test fails with `main`'s `exits.json`). `npm test`: 95 passed.
+- `python manage.py check_journeys`: 560 journeys, 0 wrong, 6 step-free trips refused (elevators out in the cases).
+- Exits workflow runs 51350340080 (full rebuild, no corners CSV: 485 stations / 2039 exits, corners lost, not used)
+  and 51350942183 (`--kinds-only`: 489 / 2058, the 4 kind changes listed in HANDOFF, `exits-out-3`).
+## 2026-12-23 · IN-16 LIRR zone fares on `claude/in-16-lirr-zone-fares` · Claude (Account 2)
+- `python manage.py test myapp` (serial): 564 OK, 9 new in `test_lirr_zone_fares.py`; `test_nav.test_unknown_zone_says_so`
+  now uses a station with no zone (Ronkonkoma is priced). `npm test` unchanged. Note: `--parallel` hides a failing test's
+  details behind "cannot pickle 'traceback' object"; run serially to see it.
+## 2026-12-23 (afternoon) · CL-20 with `main` merged and Metro-North ids · Claude (Account 1)
+- `python manage.py test myapp`: 588 OK on `claude/cl-20-rail-cancellations` (2 new `ShippedDataTests`; the
+  Metro-North one fails with `main`'s `mnr.json.gz`: 0 ids for 23,772 trains). `npm test`: 95 passed.
+- Real data: 704 Metro-North trains on Tue 5 Jan 2027; cancelling `246141024614202+2566680+0` (MNR-3) leaves 795
+  of 796 route starts.
+- IN-08 (#46) with `main` merged: 576 OK, `npm test` 95 passed.
+## 2026-12-23 · CL-20 (BUG-41) on `claude/cl-20-rail-cancellations` · Claude (Account 1)
+- `python manage.py test myapp`: 570 OK (15 new in `test_rail_cancelled.py`; all 15 fail or error without the
+  code change). `npm test`: 95 passed, 0 failed. The MTA hosts can't be reached from the sandbox; the suite handles
+  that, as before.
+- Rebuilt LIRR data (Actions run 51303557810): 882 patterns, 1751 trains, all with trip ids; covers
+  20261222–20270228. 876 patterns load after the station check.
+- Reviews: the #46 merge with `main`, resolved locally, passes 560 tests. If the Metro-North `continue` is dropped,
+  11 of the 16 `test_mnr_fares` tests fail. #50 merged with `main` locally: 558 OK, plus six express corridors
+  planned on the 2017 fixture. #44: 446 OK, three JFK trips planned on the fixture.
+
+## 2026-12-23 (evening) · CL-08 PR #6 second review fix · Claude
+
+- Docs only (`docs/deploy-and-rollback.md`, DECISIONS, BUGS, TASKS, HANDOFF, CHANGELOG). Local app suites
+  not re-run, as the reviewer allowed for a docs-only change under D-011. Required GitHub CI runs on the push.
+- Checked by reading GitHub check runs on `main` (no production access from here): `f84ec27` all checks
+  green by 16:40:56 UTC; Production runs main cancelled on `1bae4ac`, `dea3211`, `408b33f`, `4317224`, `ac02e66`.
+
+## 2026-12-23 · CL-08 PR #6 with `main` merged in (latest: fa686ed) · Claude
+
+- Docs only. `python manage.py test myapp`: 622 OK. `npm ci && npm test`: 95 passed, 0 failed (on `main` fa686ed merged in).
+- Earlier merges on this branch: e663a18 (471 OK, npm 82/82), fd5d8dc (513 OK, npm 82/82), 48a9f39 (552 OK, npm 90/90), 37ef6c8 (555 OK, npm 95/95), d9afc73 (571 OK, npm 95/95). Only shared
+  docs conflicted each time, no code. CL-01's text in `deploy-and-rollback.md` uses the new D-006 option letters.
+
+## 2026-12-21 · CL-08 branch (`claude/cl-08-render-auto-deploy`) · Claude
+
+- Docs-only change (no code). `python manage.py test myapp`: 362 tests, OK.
+  `npm test`: 76/76 pass, after `npm ci`. Without `node_modules`, 2 files
+  (`components.test.mjs`, `i18n-render.test.mjs`) fail to load. That's the environment, not the code.
+- MTA feed requests were refused by the workspace network during the Django run. The tests don't
+  depend on them.
+- Not run: Browser tests (no code changed), search suite (Muse's area), and any check on production
+  or the Render dashboard (the workspace can't reach either).
+
+## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
+
+- Merged one at a time in dependency order, each after an independent review of its updated head and green
+  CI and Deploy + Browser tests on that head; CI on `main` checked between merges.
+- Combined run on `main` 48a9f39: `python manage.py test myapp` 552 OK; `npm test` 90/90. Browser tests on
+  `main` dispatched (see the run on 48a9f39).
+- Browser tests on #37 failed once (Firefox desktop `/stops/` load timeout, BUG-40); the one re-run passed.
+- Follow-up branch `claude/int-01-rail-feed-followups`: 3 new tests, all fail without the fix.
+
+## 2026-12-23 · CL-16 PR #35 review fix + `main` merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 460 OK (4 new in `test_elevator_entrances.py`: blocked station gets no elevator note,
+  non-accessible station gets none, unchecked outages flag the note, checked outages don't). The blocked, non-accessible
+  and unchecked tests failed before the fix. `npm test`: 83 passed, 0 failed (1 new: "may be out of service" note).
+- Merge of `main`: only `docs/CHANGELOG.md` and `docs/TEST_RESULTS.md` conflicted (kept both sides); no code conflicts.
+  MTA hosts are unreachable from the sandbox, as expected; the suite handles that.
+
+## 2026-12-23 · CL-16 · Claude (Account 1)
+
+- `python manage.py test myapp`: 441 OK. `npm test`: 82 passed, 0 failed.
+- The MTA's equipment list was fetched by GitHub Actions (run 51266170325): 398 accessible elevators, 190 from the street.
+  All matched to our stations by id. I read every street place in the result by eye.
+- Three CL-12 tests moved from 137 St (its elevators are now known) to Harlem-148 St; same assertions.
+
+## 2026-12-23 · CL-09 stage 3 PR #36 review fixes (railroad layers) · Claude (reviewing session)
+
+- `python manage.py test myapp`: 463 OK (MTA live feeds unreachable from this machine, handled as before).
+- `npm test` (after `npm ci`): 87 passed, 0 failed. New `rail-layers.test.mjs` (6 tests: Metro-North hidden with its
+  switch off, shown when on, focused or in a trip; LIRR unchanged; switch choice per station kind; map.js uses the
+  shared rule). It fails on the previous head 669bbc3 (the helpers didn't exist).
+- Not run: Browser tests (by hand on GitHub), search suite (search untouched).
+
+## 2026-12-23 · CL-09d PR #37: railroad holidays off-peak, intermediate-fare wording, with #17's update merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 475 OK. 5 new in `test_mnr_fares.HolidayTests` (Fordham -> Grand Central arriving 08:35 on 25 Dec 2026 and 1 Jan 2027 off-peak $5.25; Grand Central -> Fordham 17:00 on Thanksgiving 2026 off-peak; an ordinary weekday 08:35 still peak $7.25; LIRR Jamaica -> Penn 08:35 on Christmas off-peak; holiday dates 2026-2028). The 4 holiday tests failed on the old `fares.py`; the ordinary-weekday one passed both before and after.
+- `npm test`: 81 passed, 0 failed. MTA live feeds unreachable from this machine, as expected.
 
 ## 2026-12-23 · CL-09 PR #17: Metro-North licensing, footer credit, live-train feed fix · Claude (reviewing session)
 
@@ -170,6 +256,26 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   notes; the i18n test checks the new strings in all six languages). Mutation check: making
   `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
   locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
+
+## 2026-12-23 · CL-19 · Claude (Account 1)
+
+- `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
+- `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
+- Simulations only: no real phone, street or GPS was used.
+
+## 2026-12-23 · CL-18 · Claude (Account 1)
+
+- `python manage.py test myapp`: 488 OK (9 new in `test_transfer_times.py`). No JavaScript changed.
+- `check_journeys` now also requires the MTA's change time at every change: see the "Journeys" CI job on the PR.
+- Effect on 78 sample trips against CL-17: 58 arrive at the same time, 20 later (8 minutes on average, 30 at most), none earlier.
+  Trips with a change under 3 minutes went from 19 to 7, all across the platform.
+
+## 2026-12-23 · CL-17 · Claude (Account 1)
+
+- `python manage.py test myapp`: 463 OK. `npm test`: 81 passed, 0 failed.
+- `check_journeys`: 560 journeys, 0 wrong, 6 step-free trips refused (checked by hand: the elevator that's out is on the only way
+  there, or the line barely ran on that 2017 day). An earlier 500-journey version of the check, before the fixes: 57 rule breaks.
+- Two older tests expected the old answers (Jay St to Times Sq now uses the passage from Port Authority); updated.
 
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
