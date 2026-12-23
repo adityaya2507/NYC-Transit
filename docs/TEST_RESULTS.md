@@ -8,6 +8,40 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 459 OK (1 new: `/api/trains/` never fetches the LIRR or Metro-North feed; it fails on the old `trains.py`). `npm test`: 81 passed, 0 failed.
 - MTA live feeds unreachable from this machine, as expected. Not run: Browser tests (run on GitHub after push).
 
+## 2026-12-23 · CL-15 PR #30 with updated CL-14 (board direction key, CL-09 stage 1) merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted (HANDOFF, TEST_RESULTS), no code. Removed the unused `DAY_SECONDS` in `buses.py`.
+
+## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 452 OK (1 new in `test_live_cancelled.py`; it fails without the fix).
+- `npm ci && npm test`: 81 passed, 0 failed. MTA hosts unreachable from here; the suite handles it.
+- Only shared docs conflicted in the merge (CHANGELOG, TEST_RESULTS), no code.
+
+## 2026-12-23 · CL-15 · Claude (Account 1)
+
+- `python manage.py test myapp`: 447 OK (11 new in `test_midnight.py`; 9 failures without the fix).
+- Before/after on the 2017 test timetable, 40 random station pairs each at 12:00, 23:00, 23:30 and 23:50: no trip got
+  slower and midday is identical. Pairs with no timed answer went from 0/2/3/3 to 0; at 23:50, 6 more got faster (mean 15 min).
+
+## 2026-12-23 · CL-14 · Claude (Account 1)
+
+- `python manage.py test myapp`: 430 OK (9 new in `test_live_cancelled.py`; 8 of them fail without the fix).
+- JavaScript unchanged. Real live feeds can't be reached from this machine: tests use feeds built in protobuf.
+
+## 2026-12-23 · CL-04b review fixes · branch `claude/cl-04b-walk-metrics` · Claude
+
+- `python manage.py test myapp`: 429 OK (1 new: a database error mid-flush keeps the unwritten counts,
+  doesn't repeat written ones, and still closes the connection). Mutation check: without the restore,
+  it fails. `npm test`: 82/82 (1 new: `oncePerJourney`).
+
+## 2026-12-22 · CL-04b walk counters · branch `claude/cl-04b-walk-metrics` · Claude
+
+- `python manage.py test myapp`: 369 OK (7 new in `myapp/test_walk_counts.py`). Mutation check: with no
+  count on cache hits, `test_routed_cached_failed_and_busy_answers_are_told_apart` fails.
+- `npm test`: 76/76 (no JS tests for `nav-live.js`; the module still imports cleanly in Node).
+
 ## 2026-12-23 · CL-09 PR #15 with `main` a3a6f61 (CL-13) merged in · Claude
 
 - `python manage.py test myapp`: 442 OK. `npm test`: 81 passed, 0 failed. Only shared docs conflicted; CL-13 changed only `timetable.py` service-day maths, which Metro-North doesn't touch at build time.

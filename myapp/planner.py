@@ -18,6 +18,7 @@ from . import mnr as mnr_timetable
 from . import ferry
 from . import router, timetable
 from . import transit as tr
+from .schedule import _day as service_date
 
 LIVE_WINDOW_SECONDS = 90 * 60  # live trains matter for trips starting within this
 LIVE_MAX_AGE_SECONDS = 5 * 60  # older feeds are ignored (and the trip says "scheduled")
@@ -42,13 +43,21 @@ LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unas
 
 
 def _live_trips(day, now):
-    """(live trips for router, {(route, dir): cutoff seconds}, feeds used, feeds missing)."""
+    """(live trips for router, {(route, dir): cutoff seconds}, {(route, dir): cancelled start seconds},
+    feeds used, feeds missing)."""
     from .arrivals import FEEDS, LIRR_FEED, feed_age, feed_data
 
     feeds = [f for f in FEEDS if f != LIRR_FEED]
     by_gtfs = {g: s["id"] for s in tr.catalog()["stations"] for g in s["gtfs_stop_ids"]}
     midnight = timetable.midnight_epoch(day)
-    trips, cutoff, used, missing = [], {}, [], []
+    trips, cutoff, cancelled, used, missing = [], {}, {}, [], []
+
+    def day_offset(stamp):
+        """Seconds from `day`'s clock to that of the trip's own service day ("20261223"): last night's
+        trains count from a day earlier, those after midnight tonight from a day later."""
+        own = service_date(stamp)
+        return timetable.midnight_epoch(own) - midnight if own else 0
+
 
     def get(feed):
         try:
@@ -81,11 +90,14 @@ def _live_trips(day, now):
                               "headsign": tr.station_name(by_gtfs.get(trip["last"], trip["last"]))})
             origin = trip.get("origin")
             if origin is not None:
-                if trip.get("date") and trip["date"] != day.strftime("%Y%m%d"):
-                    origin -= timetable.DAY_SECONDS  # started yesterday (after midnight trips)
+                origin += day_offset(trip.get("date"))
                 key = (route, trip["dir"])
                 cutoff[key] = max(cutoff.get(key, -timetable.DAY_SECONDS), origin + 1)
-    return trips, cutoff, used, missing
+        for trip in data.get("cancelled", ()):  # their timetable copy must not be offered either (BUG-38)
+            if trip["origin"] is not None and trip["dir"]:
+                route = timetable.ROUTE_NAMES.get(trip["route"], trip["route"])
+                cancelled.setdefault((route, trip["dir"]), set()).add(trip["origin"] + day_offset(trip["date"]))
+    return trips, cutoff, cancelled, used, missing
 
 
 def _blocked_stations(depart=None):
@@ -103,10 +115,10 @@ class Context:
         self.midnight = timetable.midnight_epoch(self.day)
         now = time.time()
         self.live_used, self.live_missing = [], []
-        trips, cutoff = [], {}
+        trips, cutoff, cancelled = [], {}, {}
         if live and abs(moment.timestamp() - now) < LIVE_WINDOW_SECONDS:
-            trips, cutoff, self.live_used, self.live_missing = _live_trips(self.day, now)
-        self.routes = router.build_routes(table, self.day, trips, cutoff)
+            trips, cutoff, cancelled, self.live_used, self.live_missing = _live_trips(self.day, now)
+        self.routes = router.build_routes(table, self.day, trips, cutoff, cancelled)
         self.routes += _lirr_routes(self.day)
         self.routes += _lirr_routes(self.day, mnr_timetable, "mnr")  # Metro-North, same format (CL-09 stage 2)
         self.routes += ferry.routes(self.day)  # free, 24/7, published (not live) times
