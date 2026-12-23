@@ -55,7 +55,7 @@ export function showUpdate() {
   reload.type = "button";
   reload.addEventListener("click", () => window.location.reload());
 
-  const later = el("button", "pwa-dismiss");
+  const later = el("button", "text-btn pwa-dismiss");
   later.type = "button";
   later.setAttribute("aria-label", t("net.later"));
   later.append(icon("x"));

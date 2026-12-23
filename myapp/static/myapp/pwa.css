@@ -101,11 +101,13 @@
   place-items: center;
   width: 34px;
   height: 34px;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: inherit;
+  text-decoration: none;
   opacity: .75;
   flex: none;
 }
