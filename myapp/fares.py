@@ -10,6 +10,9 @@ Rules (MTA fares since 2026-01-04, mta.info/fares-and-tolls):
 - Leaving the subway and entering again (other than at the free out-of-system transfers) costs
   a new fare unless it's the one free transfer.
 - The LIRR needs its own ticket (not counted here; the trip says so).
+- Staten Island Railway: the fare is collected only entering or leaving at St George or Tompkinsville
+  (the only two stations with fare control, MTA; Tompkinsville since 2010). A ride between any other
+  SIR stations is free and uses no transfer.
 - Metro-North needs its own ticket too. Its GTFS has no fare tables (checked 23 Dec 2026: no
   fare_attributes, fare_rules or zone ids). Inside New York City the price comes from official MTA
   rules (see MNR_* below); anything leaving the city says "Metro-North ticket" with no number
@@ -176,6 +179,18 @@ def lirr_price(leg):
     return zoned, period
 
 
+SIR_ROUTE = "SI"
+SIR_FARE_STATIONS = {"501", "502"}  # St George, Tompkinsville (ids from data/stations.json)
+
+
+def sir_free(leg):
+    """A Staten Island Railway ride that neither starts nor ends at St George or Tompkinsville."""
+    if str(leg.get("route", "")) != SIR_ROUTE:
+        return False
+    ends = {str((leg.get(k) or {}).get("id") or "") for k in ("from", "to")}
+    return "" not in ends and not ends & SIR_FARE_STATIONS
+
+
 # Metro-North inside New York City. Sources (checked 23 Dec 2026):
 # - mta.info/fares-tolls/lirr-metro-north/cityticket: one-way CityTicket within NYC on one railroad without
 #   changing direction, $7.25 peak / $5.25 off-peak; on Metro-North a change of direction at Fordham or
@@ -293,6 +308,10 @@ def trip_fare(legs):
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            continue
+        if sir_free(leg):
+            leg["fare_paid"] = 0.0  # SIR between stations without fare control: free, no transfer used
+            leg["sir_free"] = True
             continue
         if kind == "mnr" and id(leg) in mnr_done:
             prev = ("mnr", leg.get("arrive"))
