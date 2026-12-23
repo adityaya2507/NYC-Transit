@@ -193,7 +193,7 @@ def trip_fare(legs):
     lirr_unpriced = False
     mnr = mnr_unpriced = False  # rode Metro-North; and a ticket with no known price (see the module docstring)
     rail_tickets = 0.0  # railroad ticket prices included in total (never OMNY)
-    mnr_done = set()  # later rides already covered by an earlier Metro-North ticket
+    mnr_done = set()  # later rides of a Metro-North stretch, already priced with its first ride
     prev_period = None
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
@@ -226,7 +226,7 @@ def trip_fare(legs):
                 ticket[0]["fare_paid"], ticket[0]["mnr_period"] = price, period
                 for same in ticket[1:]:
                     same["fare_paid"], same["mnr_period"] = (0.0 if price is not None else None), period
-                    mnr_done.add(id(same))
+            mnr_done.update(id(l) for l in stretch[1:])  # priced above, ticket by ticket
                 if price is None:
                     mnr_unpriced = True
                 else:
