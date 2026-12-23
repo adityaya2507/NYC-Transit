@@ -111,9 +111,9 @@ class MetroNorthLoadTests(SimpleTestCase):
 
     def test_no_file_means_not_ready_and_an_empty_network(self):
         mnr.reset()
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(mnr.current(Path(tmp) / "missing.json.gz"))
-        self.assertEqual(mnr.status()["ready"], False)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mnr, "BUNDLED_PATH", Path(tmp) / "missing.json.gz"):
+            self.assertIsNone(mnr.current())
+            self.assertEqual(mnr.status()["ready"], False)  # status() looks at the same (missing) file
 
     def test_built_file_loads_and_drops_patterns_off_the_network(self):
         table = mnr.compile_feed(FIXTURE, label="fixture")
@@ -129,7 +129,7 @@ class MetroNorthLoadTests(SimpleTestCase):
         self.assertIn("MN74", mnr.network()["stations"])
 
     def test_a_corrupt_file_is_reported_not_raised(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mnr, "BUNDLED_PATH", Path(tmp) / "mnr.json.gz"):
             path = Path(tmp) / "mnr.json.gz"
             path.write_bytes(b"not gzip")
             mnr.reset()
