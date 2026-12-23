@@ -28,6 +28,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import timetable
+
 log = logging.getLogger(__name__)
 
 BUNDLED_PATH = Path(__file__).with_name("data") / "bus.json.gz"
@@ -43,7 +45,6 @@ ROUND_SECONDS = 30
 MERGE_SECONDS = 90  # neighbouring hours whose running times differ by less than this share a group
 NODE_PREFIX = "bus:"
 BUS_BLUE = "#0039A6"
-DAY_SECONDS = 24 * 3600
 
 # Planning
 NEAR_END_METRES = 650  # bus stops this close to a trip's start or end are worth a look
@@ -368,20 +369,24 @@ class Buses:
         return self._stand_ins[key]
 
     def starts(self, pattern_index, day):
-        """Sorted trip starts for one pattern on a service day (with last night's late trips)."""
+        """Sorted trip starts for one pattern on a service day, with last night's late trips and the next
+        day's first NEXT_DAY_SECONDS (as times past 24:00), like Timetable.starts_for."""
         key = day.isoformat()
         if key not in self._days:
             if len(self._days) > 3:
                 self._days.clear()
             ref, _ = self.reference_day(day)
             prev, _ = self.reference_day(day - timedelta(days=1))
-            self._days[key] = (_active(self.services, ref), _active(self.services, prev), {})
-        today, yesterday, cache = self._days[key]
+            after, _ = self.reference_day(day + timedelta(days=1))
+            self._days[key] = (_active(self.services, ref), _active(self.services, prev), _active(self.services, after), {})
+        today, yesterday, tomorrow, cache = self._days[key]
         if pattern_index not in cache:
             p = self.patterns[pattern_index]
             run = p.offsets[-1]
             out = [s for sid in today for s in p.trips.get(sid, ())]
-            out += [s - DAY_SECONDS for sid in yesterday for s in p.trips.get(sid, ()) if s + run >= DAY_SECONDS]
+            back, ahead = timetable.day_length_before(day), timetable.day_length_before(day + timedelta(days=1))
+            out += [s - back for sid in yesterday for s in p.trips.get(sid, ()) if s + run >= back]
+            out += [s + ahead for sid in tomorrow for s in p.trips.get(sid, ()) if s < timetable.NEXT_DAY_SECONDS]
             out.sort()
             cache[pattern_index] = out
         return cache[pattern_index]
