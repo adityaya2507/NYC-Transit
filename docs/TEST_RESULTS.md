@@ -194,6 +194,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   (push trigger and Run workflow both need that), and the workspace can't reach the live site.
   First real run: the push that merges this.
 
+## 2026-12-23 · Codex · CX-01
+
+Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged devices, CaptureQueriesContext around notify_changes measured 101 statements on b74454a and 2 after batching. Local SQLite and mocked delivery only. No production checks.
+
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 
 - `python manage.py test myapp`: 421 OK. `npm test`: 81 passed, 0 failed.
@@ -290,3 +294,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 From `docs/final-report-2.0.md` § Test results: both GitHub workflows ("CI and Deploy", "Browser
 tests") passed on each `nav-work-N` branch before `main` was fast-forwarded. Search suite (157
 queries) not re-run on production. Last run (Session A): 87% first hit, 93% top five.
+
+## Codex integration · 2026-12-23
+
+Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 and #40 ran 592 Django tests with the recovery drill enabled, 590 passed and 2 skipped. JavaScript 95 passed. Exact-branch CI and independent review remain required. No production tests.

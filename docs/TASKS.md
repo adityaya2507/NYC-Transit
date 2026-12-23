@@ -79,3 +79,9 @@ Last updated: 2026-12-23 by Claude: CL-08 review fixes (PR #6); CL-09 stage 1 an
 |---|---|---|
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
+
+## Codex backend
+
+| ID | Task | Status | Owner / date | Branch | Expected files |
+|---|---|---|---|---|---|
+| CX-01 | Batch push route reads (#3) | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-01-push-queries) | Codex 2026-12-23 | codex/cx-01-push-queries | myapp/push.py, myapp/test_push_queries.py, coordination docs |

@@ -102,6 +102,10 @@ would change a production setting on the next Blueprint sync.
 fail with 502 while Render wakes up. That is now part of BUG-35 (PR #13). The earlier BUG-21 row
 was dropped.
 
+## 2026-12-23 · Codex · CX-01
+
+Saved-line alerts now load route favorites once per group of users. The full subscription list remains in memory pending CX-09. Please review before merging.
+
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
 **Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).
