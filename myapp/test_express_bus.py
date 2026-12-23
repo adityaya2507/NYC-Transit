@@ -23,7 +23,7 @@ def uses_express(option):
     return any(leg.get("mode") == "bus" and buses.is_express(leg["route"]) for leg in rides(option))
 
 
-class ExpressBusTests(SimpleTestCase):
+class Harness(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -36,6 +36,9 @@ class ExpressBusTests(SimpleTestCase):
                 patch.object(timetable, "downloads_allowed", return_value=False):
             return planner.plan_timed(location=a, goal_point=b, start_name="a", goal_name="b", depart=when, live=False,
                                       table=self.table, **kw)
+
+
+class ExpressBusTests(Harness):
 
     def test_staten_island_to_midtown_offers_an_express_bus_and_a_regular_fare_trip(self):
         options = self.plan(SI_MALL, TIMES_SQ)["options"]
@@ -50,3 +53,31 @@ class ExpressBusTests(SimpleTestCase):
 
     def test_express_patterns_have_their_own_quota(self):
         self.assertLess(planner.MAX_EXPRESS_PATTERNS_PER_END, planner.MAX_BUS_PATTERNS_PER_END)
+
+
+BAY_RIDGE_77 = (40.6293, -74.0255)
+WALL_ST = (40.7068, -74.0090)
+
+
+class ExpressPricingTests(Harness):
+    """Review of #50: a second express fare has to buy a real saving, and an express bus leads only with a clear one."""
+
+    def test_option_one_never_pays_two_express_fares_for_a_few_minutes(self):
+        options = self.plan(SI_MALL, TIMES_SQ)["options"]
+        first = options[0]
+        self.assertLessEqual(sum(1 for leg in rides(first) if leg.get("mode") == "bus" and buses.is_express(leg["route"])), 1,
+                             [o["routes"] for o in options])
+
+    def test_no_option_changes_buses_at_a_stop_in_new_jersey(self):
+        for option in self.plan(SI_MALL, TIMES_SQ)["options"]:
+            for leg in rides(option):
+                for end in (leg["from"], leg["to"]):
+                    self.assertNotIn("n.j.", (end.get("name") or "").lower(), option["routes"])
+
+    def test_an_express_bus_leads_only_when_it_saves_enough(self):
+        # Bay Ridge -> Wall St: R + SIM5 is 4 minutes quicker than R -> N -> 3, not the 10 it must be.
+        options = self.plan(BAY_RIDGE_77, WALL_ST)["options"]
+        self.assertFalse(uses_express(options[0]), [o["routes"] for o in options])
+        self.assertTrue(any(uses_express(o) for o in options), "the express stays as the alternative")
+        with patch.object(planner, "EXPRESS_MIN_SAVING_SECONDS", 0):  # with no bar, the quickest (express) leads
+            self.assertTrue(uses_express(self.plan(BAY_RIDGE_77, WALL_ST)["options"][0]))

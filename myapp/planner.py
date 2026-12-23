@@ -44,6 +44,9 @@ BUS_WINDOW_AFTER_SECONDS = 3 * 3600
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
 RAIL_MODES = ("lirr", "mnr")  # railroads: own ticket and timetable, offered unasked only when clearly quicker
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
+# An express bus costs $7.25 against $3.00 (review of #50): it leads the list only when it beats the best
+# regular-fare trip by this much, and each extra express boarding (another $7.25) must save this much too.
+EXPRESS_MIN_SAVING_SECONDS = 10 * 60
 
 
 def _live_trips(day, now):
@@ -554,9 +557,14 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     express = lambda j: any(p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route) for p in j["parts"])
     premium = lambda j: rail(j) or express(j)  # its own ticket, or the $7.25 express fare
     comparable = lambda o, j: premium(j) or not premium(o)
+    express_boardings = lambda j: sum(1 for p in j["parts"] if p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route))
+    # A change has to save SIMILAR_SLACK_SECONDS; one that also costs a second (or third) express fare,
+    # EXPRESS_MIN_SAVING_SECONDS more each. The first express fare is judged by the lead rule in the labels below.
+    slack = lambda o, j: SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) + \
+        EXPRESS_MIN_SAVING_SECONDS * max(0, express_boardings(j) - max(express_boardings(o), 1))
     kept = []
     for j in found:
-        if any(comparable(o, j) and o["rides"] < j["rides"] and cost(o) <= cost(j) + SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) for o in found):
+        if any(comparable(o, j) and o["rides"] < j["rides"] and cost(o) <= cost(j) + slack(o, j) for o in found):
             continue
         kept.append(j)
     # Drop a trip when another one leaves no earlier, arrives no later, with no more changes or walking.
@@ -649,12 +657,25 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         calm = [o for o in options if not o["disrupted"]]
         if calm:
             min(calm, key=lambda o: when(o))["labels"].append(tr.AVOIDS_DISRUPTIONS)
+    # An express bus leads only when it clearly beats the regular fare (EXPRESS_MIN_SAVING_SECONDS);
+    # otherwise the best regular-fare trip goes first and the express stays as the alternative.
+    lead = fastest
+    if _uses_express(fastest):
+        regular = [o for o in options if not _uses_express(o)]
+        if regular:
+            best_regular = min(regular, key=lambda o: (when(o), o["transfers"]))
+            if when(best_regular) - when(fastest) < EXPRESS_MIN_SAVING_SECONDS:
+                lead = best_regular
     if arrive_by is not None:  # leave as late as possible
-        options.sort(key=lambda o: (o is not fastest, -o["leave_at"]))
+        options.sort(key=lambda o: (o is not lead, o is not fastest, -o["leave_at"]))
     else:
-        options.sort(key=lambda o: (prefer is not None and prefer not in o["routes"], o is not fastest,
+        options.sort(key=lambda o: (prefer is not None and prefer not in o["routes"], o is not lead, o is not fastest,
                                     not o["labels"], when(o) + tr.CHANGE_PENALTY_MIN * 60 * o["transfers"]))
     return options[:tr.MAX_OPTIONS]
+
+
+def _uses_express(option):
+    return any(leg["kind"] == "ride" and leg.get("mode") == "bus" and bus.is_express(leg["route"]) for leg in option["legs"])
 
 
 def _leave(j):
