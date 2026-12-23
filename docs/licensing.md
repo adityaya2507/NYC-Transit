@@ -17,6 +17,7 @@ the current terms.
 | data.ny.gov: subway stations, entrances and exits | stations, entrances | NY Open Data terms (open, attribution appreciated) | data source noted in docs | allowed |
 | NYC DOT Staten Island Ferry schedule | ferry times (published pattern, labelled not live) | public schedule | "NYC DOT" | fine |
 | OpenStreetMap data (via tiles, Photon, Nominatim, OSRM, Overpass) | street map, search, walking routes, nearby places | ODbL 1.0 | "© OpenStreetMap contributors" visible on the map and navigation | allowed with attribution; share-alike only if we publish a derived database |
+| BBBike "NewYork" OSM extract, `mediagis/nominatim` (GPL-2.0), Photon (Apache-2.0) | **CI-only** geocoder benchmark (IN-13, `geocode-bench.yml`); nothing served to riders | extract is OSM data, ODbL 1.0; software licences apply only to running it | none needed (no output published beyond scores) | the database is never published, so share-alike doesn't arise |
 
 Every MTA feed above (subway, buses, LIRR, Metro-North; static and realtime) is fetched by our
 server only. The browser never contacts `mta.info` or `rrgtfsfeeds` directly (checked by

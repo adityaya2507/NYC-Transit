@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · IN-13 geocoder prototype · Claude (Account 2)
+
+- CI run 51274927616 (`bench-geocode-1`): Nominatim import 2,015 s, Photon 309 s; suite scores in `docs/geocoder-prototype-results.md`.
+- `python manage.py test myapp.test_geocode_bench`: 10 OK (offline; network mocked).
+
 ## 2026-12-23 · CL-09 PR #17: Metro-North licensing, footer credit, live-train feed fix · Claude (reviewing session)
 
 - `python manage.py test myapp`: 459 OK (1 new: `/api/trains/` never fetches the LIRR or Metro-North feed; it fails on the old `trains.py`). `npm test`: 81 passed, 0 failed.

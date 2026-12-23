@@ -48,39 +48,54 @@ def ask(kind, base, query):
     return ((feats[0]["geometry"]["coordinates"][1], feats[0]["geometry"]["coordinates"][0]) if feats else None), ms
 
 
-def main():
-    only = set(sys.argv[1:])
+def percentile(values, share):
+    """Nearest-rank percentile (share in 0-1) of a non-empty list."""
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(share * len(ordered)) - 1)]
+
+
+def run(engines, cases, ask=ask, sleep=time.sleep):
+    """{engine: {"hits", "n", "errors", "p50", "p95", "by_kind"}} for the given cases."""
     results = {}
-    for name, (kind, base, gap) in ENGINES.items():
-        if only and not any(o in name for o in only):
-            continue
+    for name, (kind, base, gap) in engines.items():
         hits, by_kind, times, errors = 0, collections.defaultdict(lambda: [0, 0]), [], 0
-        for query, _prefix, lat, lon, category in CASES["cases"]:
+        for query, _prefix, lat, lon, category in cases:
             try:
                 point, ms = ask(kind, base, query)
                 times.append(ms)
                 ok = point is not None and km(point, (lat, lon)) <= RADIUS_KM
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - a failed request counts as a miss and an error
                 errors += 1
                 ok = False
             hits += ok
             by_kind[category][0] += ok
             by_kind[category][1] += 1
-            time.sleep(gap)
-        results[name] = {"hits": hits, "n": len(CASES["cases"]), "errors": errors,
+            sleep(gap)
+        results[name] = {"hits": hits, "n": len(cases), "errors": errors,
                          "p50": statistics.median(times) if times else None,
-                         "p95": sorted(times)[int(len(times) * 0.95) - 1] if times else None, "by_kind": dict(by_kind)}
+                         "p95": percentile(times, 0.95) if times else None, "by_kind": dict(by_kind)}
+    return results
+
+
+def render(results, n):
     kinds = sorted({k for r in results.values() for k in r["by_kind"]})
-    lines = [f"### Geocoders on {len(CASES['cases'])} NYC search cases (top result within {RADIUS_KM} km)", "",
+    lines = [f"### Geocoders on {n} NYC search cases (top result within {RADIUS_KM} km)", "",
              "| Engine | Found | p50 ms | p95 ms | Errors |", "|---|---|---|---|---|"]
     for name, r in results.items():
         p50 = "—" if r["p50"] is None else f"{r['p50']:.0f}"
         p95 = "—" if r["p95"] is None else f"{r['p95']:.0f}"
-        lines.append(f"| {name} | {r['hits']}/{r['n']} ({r['hits'] / r['n']:.0%}) | {p50} | {p95} | {r['errors']} |")
+        found = f"{r['hits']}/{r['n']} ({r['hits'] / r['n']:.0%})" if r["n"] else "0/0"
+        lines.append(f"| {name} | {found} | {p50} | {p95} | {r['errors']} |")
     lines += ["", "| Kind | " + " | ".join(results) + " |", "|---|" + "---|" * len(results)]
     for k in kinds:
         lines.append(f"| {k} | " + " | ".join(f"{r['by_kind'].get(k, [0, 0])[0]}/{r['by_kind'].get(k, [0, 0])[1]}" for r in results.values()) + " |")
-    text = "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    only = set(sys.argv[1:] if argv is None else argv)
+    engines = {name: spec for name, spec in ENGINES.items() if not only or any(o in name for o in only)}
+    text = render(run(engines, CASES["cases"]), len(CASES["cases"]))
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:

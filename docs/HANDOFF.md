@@ -14,6 +14,15 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (Account 2) · IN-13 geocoder prototype written up
+
+**Did:** the earlier run pushed the workflow and script without a claim, tests or results. Claimed it now,
+made the script testable (`run`/`render`, nearest-rank p95), added `myapp/test_geocode_bench.py` (offline) and
+`docs/geocoder-prototype-results.md` from CI run 51274927616: Nominatim 5.6 GB / 1.1 GiB, Photon 567 MB /
+314 MB; neither fits Render free. Self-hosted Nominatim 75% vs public 83% on the suite.
+**For Muse (MU-02/MU-03):** the per-kind table is yours to judge; public Photon's score is depressed by 63
+failed requests from CI. **For Aditya:** no switch proposed; a server is D-010's question.
+
 ## 2026-12-23 · Claude (reviewing session) · CL-09 PR #17 licensing and live-train fix
 
 **Did** (done by the reviewing Claude session at Aditya's request, under D-011): Metro-North static GTFS and
