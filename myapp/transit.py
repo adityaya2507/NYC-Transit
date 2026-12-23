@@ -447,16 +447,26 @@ def strip_map(route):
     return _strip_map(route, table.built if table is not None else None)
 
 
+def _rail_with_transfers(rail, kind, label):
+    subway = [s for s in catalog()["stations"] if "lat" in s]
+    found = []
+    for st in rail.values():
+        near = sorted({r for s in subway if distance_km((st["lat"], st["lon"]), (s["lat"], s["lon"])) <= LIRR_LINK_KM for r in s["lines"]})
+        found.append({**st, "borough": label, "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
+                      "subway": near, "kind": kind})
+    return found
+
+
 @lru_cache(maxsize=1)
 def lirr_with_transfers():
     """LIRR stations, each with the subway lines you can change to nearby (for the map and search)."""
-    subway = [s for s in catalog()["stations"] if "lat" in s]
-    found = []
-    for st in lirr_stations().values():
-        near = sorted({r for s in subway if distance_km((st["lat"], st["lon"]), (s["lat"], s["lon"])) <= LIRR_LINK_KM for r in s["lines"]})
-        found.append({**st, "borough": "LIRR", "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
-                      "subway": near, "kind": "lirr"})
-    return found
+    return _rail_with_transfers(lirr_stations(), "lirr", "LIRR")
+
+
+@lru_cache(maxsize=1)
+def mnr_with_transfers():
+    """Metro-North stations, each with the subway lines you can change to nearby (empty until the data is built)."""
+    return _rail_with_transfers(mnr_stations(), "mnr", "Metro-North")
 
 
 # ---------- trip planner ----------

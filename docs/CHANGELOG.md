@@ -6,8 +6,17 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
+- Metro-North on the map: the Hudson, Harlem and New Haven lines and branches with their stations, behind a
+  "Show Metro-North" switch. Tap a station for its lines, nearby subway, step-free status and the next trains (live).
+
 - The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
   with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
+- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the city stations to the north
+  (the Bronx and Marble Hill) show the CityTicket price ($7.25 peak, $5.25 off-peak), and trips between those stations
+  the $3.50 intermediate fare. Trips beyond the city still say "Metro-North ticket" with no price.
+- LIRR and Metro-North fares are off-peak all day on the MTA's railroad holidays (New Year's Day, MLK Day, Presidents
+  Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas); they used to show the
+  peak price on those mornings and evenings.
 - Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once

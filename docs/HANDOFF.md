@@ -23,6 +23,15 @@ Give `matchRoute` the phone's raw fixes, not smoothed ones.
 **Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
 whole street map.
 
+## 2026-12-23 · Claude (reviewing session) · CL-09d PR #37 holiday fares
+
+**Did** (done by the reviewing Claude session at Aditya's request, under D-011): LIRR and Metro-North are off-peak all
+day on the nine railroad holidays the MTA lists (`fares.railroad_off_peak_holidays`, computed by rule, source and date
+in `fares.py` and `docs/metro-north-fares.md`); `mnr.intermediate` no longer says "within the Bronx" (Marble Hill is in
+Manhattan); misnamed Fordham test renamed; holiday tests added. Merged the updated `claude/cl-09b-mnr-planner` (PR #17).
+**Open:** the MTA pages give no observed-weekday rule (e.g. Independence Day 2027 is a Sunday), so only the holiday's
+own date is off-peak. Re-check if the MTA announces an observed day.
+
 ## 2026-12-23 · Claude (reviewing session) · CL-09 PR #17 licensing and live-train fix
 
 **Did** (done by the reviewing Claude session at Aditya's request, under D-011): Metro-North static GTFS and
@@ -277,3 +286,28 @@ Merging that branch is what turns Metro-North on. Without the file, nothing chan
 arrivals (needs the MTA's Metro-North realtime feed, a new source); the trip-options mode toggle still
 says "LIRR" for railroads (string change in all 6 languages). Fares need an official machine-readable
 source (IN-04 in `docs/INFRA_BACKLOG.md`).
+
+
+## 2026-12-23 · Claude (Account 2) · CL-09 Metro-North: real data, live departures, map (stage 3)
+
+- **#17 now carries the real `myapp/data/mnr.json.gz`** (from `mnr-out-4`), so merging #15 → #17 switches Metro-North on.
+  The real data exposed two gaps, both fixed on #17: no realtime feed for MNR routes (added `mnr%2Fgtfs-mnr`; a read-only
+  inspection on `data-mnrrt-1` showed route ids 1–6 and 108/108 stop ids matching the static feed), and the
+  station-consistency test only counting LIRR stations.
+- **Stage 3 (`claude/cl-09c-mnr-map`, stacked on #17):** `/api/map/` adds Metro-North stations (`kind: "mnr"`, with
+  nearby subway lines) and `mnr` names; map.js treats both railroads alike (`isRailStation`), with a separate
+  "Show Metro-North" toggle, chips, a line-picker group and popups. **Antigravity:** please review the toggle placement and
+  popup on mobile. Fares are unchanged: Metro-North is still shown as its own ticket with no price.
+- `data-mnrrt-1` is a temporary inspection branch with no unique work: safe to delete.
+- **#36 review fixes** (done by the reviewing Claude session at Aditya's request): a switched-off Metro-North is no longer
+  drawn faded (it was still hover-tooltipped and clickable); both railroads now go through `railLineHidden()` in
+  `components.js`. Choosing a Metro-North station as a trip end ticks "Show Metro-North", not the LIRR (the planner's
+  `lirr` mode still covers both railroads). The Metro-North switch is hidden when the map data has no Metro-North.
+
+## 2026-12-23 · Claude (Account 2) · CL-09d Metro-North in-city fares
+
+`claude/cl-09d-mnr-city-fares` (stacked on #17). The rules and sources are in `docs/metro-north-fares.md`. **Account 1:**
+`trip_fare` now returns `omny_total` (total minus railroad tickets) and prices LIRR the same as before. Metro-North
+tickets split on a change of direction (`_mnr_tickets`). **Antigravity:** new leg strings `mnr.cityTicket.*`,
+`mnr.intermediate`, `mnr.sameTicket`. **Muse:** the fare figures are hand-copied from two MTA pages, with source and date
+in `fares.py`.
