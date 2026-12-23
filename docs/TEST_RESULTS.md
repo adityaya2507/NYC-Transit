@@ -9,6 +9,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
 - Simulations only: no real phone, street or GPS was used.
 
+## 2026-12-23 · CL-09 PR #17: Metro-North licensing, footer credit, live-train feed fix · Claude (reviewing session)
+
+- `python manage.py test myapp`: 459 OK (1 new: `/api/trains/` never fetches the LIRR or Metro-North feed; it fails on the old `trains.py`). `npm test`: 81 passed, 0 failed.
+- MTA live feeds unreachable from this machine, as expected. Not run: Browser tests (run on GitHub after push).
+
 ## 2026-12-23 · CL-15 PR #30 with updated CL-14 (board direction key, CL-09 stage 1) merged in · Claude (reviewing session)
 
 - `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.
@@ -76,6 +81,25 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   live-feed code ran its offline paths.
 - `npm test`: 76 passed, 0 failed.
 - Browser tests not run: no page or script changed.
+
+## 2026-12-23 · PR #12 (CL-01) with `main` b74454a merged in, Muse's hardening · Claude
+
+- `python manage.py test myapp`: 446 OK (25 in `myapp/test_deploy_check.py`, 6 new: junk or non-string
+  `version` is "unknown", oversized health body, annotation escaping, https-only `--site`, bounded
+  `--wait-minutes`, SHA-only `--expected`). `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted in the merge, no code. The MTA live feeds can't be reached from this machine.
+
+## 2026-12-22 · CL-01 production version check · branch `claude/cl-01-deploy-check` · Claude
+
+- `python manage.py test myapp`: 381 tests, all pass (19 new in `myapp/test_deploy_check.py`: compare,
+  polling through a cold start, wait running out, exit codes and annotations, health parsing, git
+  ancestry on this repo's history). Run with `TIMETABLE_DOWNLOAD=0`; the MTA live feeds aren't
+  reachable from the agents' workspace, which the suite already tolerates.
+- `npm test`: 76 tests, all pass.
+- Local run of the script against an address with nothing listening: reports "down", exit 1.
+- Not run: the workflow itself against production. A new workflow can only run once it's on `main`
+  (push trigger and Run workflow both need that), and the workspace can't reach the live site.
+  First real run: the push that merges this.
 
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 
