@@ -143,13 +143,14 @@ def in_box(train, box):
 
 
 def all_trains(now=None, routes=None, box=None, tolerance=0.0, upcoming=UPCOMING_SHOWN):
-    from .arrivals import FEEDS, LIRR_FEED, feed_age, feed_data
+    from .arrivals import FEEDS, RAIL_FEEDS, feed_age, feed_data
 
     now = now or time.time()
     by_gtfs = {g: s["id"] for s in tr.catalog()["stations"] for g in s["gtfs_stop_ids"]}
     trains, feeds = [], {}
     for feed, feed_routes in FEEDS.items():
-        if feed == LIRR_FEED or (routes and not set(routes) & set(feed_routes)):
+        # Railroad feeds (LIRR, Metro-North) feed departure boards, not the subway train map.
+        if feed in RAIL_FEEDS or (routes and not set(routes) & set(feed_routes)):
             continue
         try:
             data = feed_data(feed)

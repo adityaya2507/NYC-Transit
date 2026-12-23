@@ -18,6 +18,8 @@ Rules (MTA fares since 2026-01-04, mta.info/fares-and-tolls):
   the LIRR); `omny_total` is the OMNY part alone, so a railroad ticket is never counted as an OMNY tap.
 - Weekly caps: $35 for subway + local bus, $67 including express buses (12 paid rides, then free).
 """
+from functools import lru_cache
+
 from . import buses
 
 BASE = 3.00
@@ -63,21 +65,63 @@ def _lon(place):
     return (station or {}).get("lon") or 0
 
 
+# Railroad holidays with off-peak fares all day, the same list for the LIRR and Metro-North. Source:
+# mta.info/fares-tolls/lirr-metro-north and mta.info/fares-and-tolls/metro-north-railroad, checked
+# 23 Dec 2026: "Off-peak fares are valid all day on the following holidays": New Year's Day, Martin Luther
+# King Jr. Day, Presidents Day, Memorial Day, Independence Day, Labor Day, Thanksgiving Day, the day after
+# Thanksgiving, Christmas Day. The pages say nothing about "observed" weekdays when a holiday falls on a
+# weekend, so only the holiday's own date counts (a weekend date is off-peak anyway).
+RAILROAD_FIXED_HOLIDAYS = ((1, 1), (7, 4), (12, 25))  # (month, day): New Year's, Independence, Christmas
+# (month, weekday Mon=0, nth; -1 = last): MLK Day, Presidents Day, Memorial Day, Labor Day, Thanksgiving
+RAILROAD_NTH_WEEKDAY_HOLIDAYS = ((1, 0, 3), (2, 0, 3), (5, 0, -1), (9, 0, 1), (11, 3, 4))
+FARE_TIME_ZONE = "America/New_York"
+
+
+def _nth_weekday(year, month, weekday, nth):
+    from calendar import monthrange
+    from datetime import date
+
+    if nth > 0:
+        first = date(year, month, 1)
+        return first.replace(day=1 + (weekday - first.weekday()) % 7 + 7 * (nth - 1))
+    last = date(year, month, monthrange(year, month)[1])
+    return last.replace(day=last.day - (last.weekday() - weekday) % 7)
+
+
+@lru_cache(maxsize=None)
+def railroad_off_peak_holidays(year):
+    """The dates in that year on which the LIRR and Metro-North charge off-peak fares all day."""
+    from datetime import date, timedelta
+
+    days = {date(year, month, day) for month, day in RAILROAD_FIXED_HOLIDAYS}
+    days |= {_nth_weekday(year, *rule) for rule in RAILROAD_NTH_WEEKDAY_HOLIDAYS}
+    days.add(_nth_weekday(year, 11, 3, 4) + timedelta(days=1))  # the day after Thanksgiving
+    return frozenset(days)
+
+
+def _off_peak_day(moment):
+    """Weekends and the railroad holidays are off-peak all day (moment: a New York datetime)."""
+    return moment.weekday() >= 5 or moment.date() in railroad_off_peak_holidays(moment.year)
+
+
 def lirr_peak(leg):
-    """LIRR peak: weekday trains reaching the city terminals 6-10 AM, or leaving them 4-8 PM.
-    Approximated from the ride's own times and direction (toward or away from the terminals)."""
+    """LIRR peak: weekday trains reaching the city terminals 6-10 AM, or leaving them 4-8 PM; never on
+    weekends or the railroad holidays (RAILROAD_FIXED_HOLIDAYS and RAILROAD_NTH_WEEKDAY_HOLIDAYS).
+    Approximated from the ride's own times and direction (toward or away from the terminals); the day
+    is the New York date at the city end of the ride."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
     if not leg.get("depart"):
         return False
-    zone = ZoneInfo("America/New_York")
+    zone = ZoneInfo(FARE_TIME_ZONE)
     leave = datetime.fromtimestamp(leg["depart"], zone)
     arrive = datetime.fromtimestamp(leg.get("arrive") or leg["depart"], zone)
-    if leave.weekday() >= 5:
-        return False
     inbound = _lon(leg.get("to", {})) < _lon(leg.get("from", {}))  # heading west, toward the city terminals
-    hour = (arrive if inbound else leave).hour + (arrive if inbound else leave).minute / 60
+    city_end = arrive if inbound else leave
+    if _off_peak_day(city_end):
+        return False
+    hour = city_end.hour + city_end.minute / 60
     return 6 <= hour < 10 if inbound else 16 <= hour < 20
 
 
@@ -129,21 +173,23 @@ def mnr_inbound(leg):
 def mnr_peak(leg):
     """Metro-North peak (mta.info Metro-North fares page): weekday trains arriving at the NYC terminals
     6-10 AM or leaving them 4-8 PM, and weekday trains leaving Grand Central 6-9 AM. Judged from the
-    rider's own time at the city end of the ride. MTA holiday schedules (off-peak) aren't modelled."""
+    rider's own time (and New York date) at the city end of the ride. Never peak on weekends or the
+    railroad holidays (see RAILROAD_FIXED_HOLIDAYS)."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
     if not leg.get("depart"):
         return False
-    zone = ZoneInfo("America/New_York")
+    zone = ZoneInfo(FARE_TIME_ZONE)
     leave = datetime.fromtimestamp(leg["depart"], zone)
     arrive = datetime.fromtimestamp(leg.get("arrive") or leg["depart"], zone)
-    if leave.weekday() >= 5:
+    inbound = mnr_inbound(leg)
+    city_end = arrive if inbound else leave
+    if _off_peak_day(city_end):
         return False
-    if mnr_inbound(leg):
-        hour = arrive.hour + arrive.minute / 60
+    hour = city_end.hour + city_end.minute / 60
+    if inbound:
         return 6 <= hour < 10
-    hour = leave.hour + leave.minute / 60
     return 16 <= hour < 20 or 6 <= hour < 9
 
 
