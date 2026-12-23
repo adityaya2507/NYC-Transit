@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 · Codex · CX-07
+
+Added a single-statement daily counter helper pending integration with #11. No caller changed. Keep allowlist and server-only checks in feedback.py. Integrate after #11 coordination and rerun both suites.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |

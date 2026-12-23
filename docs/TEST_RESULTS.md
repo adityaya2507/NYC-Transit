@@ -24,6 +24,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
 - Not run: Browser tests (no page changed), search suite (search untouched).
 
+## 2026-12-23 · Codex · CX-07
+
+SQLite Django 429 passed, one PostgreSQL-only skip. JS 81 passed. PostgreSQL 16.2 counter and feedback tests 10 passed, including eight simultaneous first writers. CaptureQueriesContext inside an outer transaction measured 5 to 1 statements on first write including savepoints, 2 to 1 thereafter. Median of five batches of 500 existing trip_ok increments from feedback.count versus direct helper on SQLite 223.5 to 12.7 ms and PostgreSQL 419.2 to 76.7 ms. Each total verified at 2,502. No production checks.
+
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 
 - `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
