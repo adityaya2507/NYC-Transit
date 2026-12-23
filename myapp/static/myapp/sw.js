@@ -10,12 +10,12 @@ const BADGE = "/static/myapp/icons/badge-96.png";
 // Live things (train times, alerts, trips) always come from the network; if it's down we show
 // the last copy we have and the page says how old it is. Nothing cached is shown as live.
 
-const CACHE = "nyc-transit-v15"; // bump to drop old copies after a big change
+const CACHE = "nyc-transit-v22"; // bump to drop old copies after a big change
 // sw.test.mjs checks that every module these pages import is in this list.
 const PRECACHE = [
   "/", "/plan/", "/map/", "/lines/", "/stops/", "/stations/", "/profile/",
   "/api/map/", "/api/stations/",
-  "/static/myapp/site.css", "/static/myapp/map.js", "/static/myapp/trip.js", "/static/myapp/components.js",
+  "/static/myapp/site.css", "/static/myapp/active-nav.css", "/static/myapp/home.css", "/static/myapp/profile.css", "/static/myapp/pwa.css", "/static/myapp/errors.js", "/static/myapp/map.js", "/static/myapp/sheet-logic.js", "/static/myapp/trip.js", "/static/myapp/components.js",
   "/static/myapp/i18n.js", "/static/myapp/shell.js", "/static/myapp/geo.js", "/static/myapp/stations.js",
   "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js",
   "/static/myapp/map-layers.js", "/static/myapp/journey.js",
@@ -25,7 +25,7 @@ const PRECACHE = [
   "/static/myapp/charts.js", "/static/myapp/favorites.js", "/static/myapp/auth.js", "/static/myapp/push.js", "/lines/planned/",
   "/static/myapp/vendor/leaflet/leaflet.js", "/static/myapp/vendor/leaflet/leaflet.css",
   "/static/myapp/walk.js", "/static/myapp/i18n-nav.js", "/static/myapp/nav.css",
-  "/static/myapp/nav-core.js", "/static/myapp/nav-live.js", "/static/myapp/nearby.js", "/static/myapp/place-search.js",
+  "/static/myapp/nav-core.js", "/static/myapp/nav-live.js", "/static/myapp/voice.js", "/static/myapp/nearby.js", "/static/myapp/place-search.js",
   "/static/myapp/nav-settings.js", "/static/myapp/stops.js", "/static/myapp/planned.js", "/static/myapp/assistant.js", "/static/myapp/feedback.js",
 ];
 // Data that changes rarely: show the cached copy at once, refresh it in the background.
