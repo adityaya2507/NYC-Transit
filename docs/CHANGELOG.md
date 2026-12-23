@@ -10,6 +10,12 @@ deploys, move those lines under the deployed commit and date.
 - Buses (CL-02): `/api/health/` says how many days the bus schedule has left (`buses.days_left`,
   `expiring`, `expired`); bus legs whose times come from a stand-in week are marked
   `schedule_outdated`; a daily GitHub job publishes the next MTA bus schedule for review as soon as the MTA does.
+- Step-free trips (CL-12): never use a station whose accessible elevator is out (now or scheduled
+  during the trip), also from or to an address and on the typical-times planner. Never name a
+  stairway as the entrance. Say "outages not checked" when the MTA feed is down or stale.
+- Step-free trips are only labelled "Step-free" when verified (PR #2 review): otherwise "Step-free
+  not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
+  you picked can't be used without stairs now), with a line saying why. Verified trips come first.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
