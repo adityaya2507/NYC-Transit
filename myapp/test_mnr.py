@@ -1,4 +1,5 @@
 """CL-09 stage 1: the Metro-North data build (network + timetable) from a GTFS feed."""
+import os
 import tempfile
 from datetime import date
 from pathlib import Path
@@ -55,6 +56,55 @@ class MetroNorthBuildTests(SimpleTestCase):
         self.assertFalse(tt.covers(date(2026, 12, 26)))  # Saturday: weekday service only
 
 
+class MetroNorthShuffledFeedTests(SimpleTestCase):
+    def test_stop_times_file_order_doesnt_matter(self):
+        # GTFS doesn't promise stop_times.txt is in stop_sequence order: shuffle it and expect the same build.
+        import random, shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            shuffled = Path(tmp) / "feed"
+            shutil.copytree(FIXTURE, shuffled)
+            lines = (shuffled / "stop_times.txt").read_text().splitlines()
+            body = lines[1:]
+            random.Random(15).shuffle(body)
+            self.assertNotEqual(body, lines[1:])
+            (shuffled / "stop_times.txt").write_text("\n".join([lines[0], *body]) + "\n")
+            a, b = mnr.compile_feed(FIXTURE), mnr.compile_feed(shuffled)
+        self.assertEqual(a["network"], b["network"])
+        key = lambda p: (p["route"], p["stops"])
+        self.assertEqual(sorted(a["patterns"], key=key), sorted(b["patterns"], key=key))
+
+
+def _zip_bytes(files):
+    import io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+class MetroNorthDownloadLimitTests(SimpleTestCase):
+    def _download(self, payload, path):
+        with mock.patch("urllib.request.urlopen") as urlopen:
+            urlopen.return_value.__enter__.return_value.read.side_effect = lambda n=-1: payload[:n] if n >= 0 else payload
+            return mnr.download_and_compile(path)
+
+    def test_an_oversized_download_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mnr, "MAX_DOWNLOAD_BYTES", 100):
+            path = Path(tmp) / "mnr.json.gz"
+            with self.assertRaisesRegex(ValueError, "over 100 bytes"):
+                self._download(b"x" * 500, path)
+            self.assertFalse(path.exists())
+
+    def test_a_zip_that_unzips_too_big_is_refused_before_extracting(self):
+        payload = _zip_bytes({"stop_times.txt": "0" * 10_000})
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mnr, "MAX_EXTRACT_BYTES", 1_000), \
+                mock.patch("zipfile.ZipFile.extractall") as extract:
+            with self.assertRaisesRegex(ValueError, "unzips to over"):
+                self._download(payload, Path(tmp) / "mnr.json.gz")
+            extract.assert_not_called()
+
+
 class MetroNorthLoadTests(SimpleTestCase):
     def tearDown(self):
         mnr.reset()
@@ -83,8 +133,23 @@ class MetroNorthLoadTests(SimpleTestCase):
             path = Path(tmp) / "mnr.json.gz"
             path.write_bytes(b"not gzip")
             mnr.reset()
-            self.assertIsNone(mnr.current(path))
-        self.assertTrue(mnr.status()["error"])
+            with self.assertLogs("myapp.mnr", "WARNING") as logs:
+                self.assertIsNone(mnr.current(path))
+                self.assertIsNone(mnr.current(path))  # not re-read or re-logged
+            self.assertEqual(len(logs.output), 1)
+            self.assertTrue(mnr.status()["error"])
+            timetable.save(mnr.compile_feed(FIXTURE), path)  # a new file is tried again
+            os.utime(path, (1, 1))
+            self.assertIsNotNone(mnr.current(path))
+
+    def test_status_loads_the_data_itself(self):
+        table = mnr.compile_feed(FIXTURE)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mnr.json.gz"
+            timetable.save(table, path)
+            mnr.reset()
+            with mock.patch.object(mnr, "BUNDLED_PATH", path):
+                self.assertTrue(mnr.status()["ready"])
 
     def test_an_empty_feed_is_not_saved(self):
         empty = {"built": "x", "source": "", "services": {}, "patterns": [], "network": {}}
