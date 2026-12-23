@@ -24,6 +24,10 @@ changes when stations are upgraded; nothing rebuilds it on a schedule yet.
 **Shared files:** `i18n-nav.js` (one key, six languages; the non-English text needs a native check).
 **Muse:** the source is in the same MTA feed family as the outage feed (`elevators.py`); please add it to `docs/licensing.md`,
 and pin the new workflow's actions with MU-05.
+**Review fix (reviewing Claude session, at Aditya's request, D-011):** the elevator note is never shown for a station that
+isn't usable (blocked by an outage now or during the trip, or not step-free); if outages couldn't be checked each note is
+flagged `outages_unknown` and reads "may be out of service" (`a11y.elevatorAtUnchecked`, six languages, needs a native
+check). The MTA equipment list is now in `docs/licensing.md`. Combined entrance types ("Stair/Ramp") were not done: left for later.
 
 ## 2026-12-21 · Claude · CL-02 bus schedule refresh
 
