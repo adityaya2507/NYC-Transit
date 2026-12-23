@@ -5,6 +5,10 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).
+- Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
+  on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
+  (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
 - Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
 - LIRR trips to and from Nassau and Suffolk now show their ticket price (official 2026 zone fares). Jamaica to Nassau Zone 4 now shows $9.00 peak / $6.75 off-peak; it showed $13.50 / $10.00 by mistake (IN-16).
@@ -28,6 +32,7 @@ deploys, move those lines under the deployed commit and date.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
   the built data (`mnr-out-*` branch) is merged.
 
+- Docs: incident levels and a troubleshooting runbook (`docs/runbooks/incidents.md`, IN-82) and a shared release checklist (`docs/runbooks/release-checklist.md`, IN-73).
 - Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
 - Offline copy: installing the app keeps every page it can reach even if one fails; a deploy or cold-start error shows the last saved page (marked as not live) instead of an error; planned trips no longer pile up copies of the planner page; redirected pages are no longer kept, which Safari refuses to show (IN-60).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
