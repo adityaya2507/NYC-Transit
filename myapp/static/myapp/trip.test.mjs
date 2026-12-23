@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
 import { setLang } from './i18n.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
@@ -35,6 +35,16 @@ test('advisories are active, non-notice alerts on the trip\'s lines', () => {
     { active: true, type: 'Delays', routes: ['L'] },
   ];
   assert.equal(advisories(['2', '3', '1'], alerts).length, 1);
+});
+
+import { busScheduleOutdated } from './trip.js'; // imports are hoisted; kept here, away from the main import line
+
+test('bus times from a stand-in week are flagged, walks and subway-only trips are not (CL-02)', () => {
+  assert.equal(busScheduleOutdated({ bus_schedule_outdated: true, legs: [] }), true);
+  assert.equal(busScheduleOutdated({ legs: [{ kind: 'ride', mode: 'bus', schedule_outdated: true }] }), true);
+  assert.equal(busScheduleOutdated({ legs: [{ kind: 'ride', mode: 'bus' }, ride] }), false);
+  assert.equal(busScheduleOutdated({ walk_only: true, bus_schedule_outdated: true }), false);
+  assert.equal(busScheduleOutdated(null), false);
 });
 
 test('routing preferences from Navigation settings become /api/trip/ options', () => {
@@ -84,4 +94,46 @@ test('the commute runs out in the morning and back from noon, and can be flipped
   assert.equal(commuteDirection(saved, at(12)).back, true);
   assert.deepEqual(commuteDirection(saved, at(8), true), { from: saved.to, to: saved.from, back: true });
   assert.equal(commuteDirection(saved, at(18), true).back, false);
+});
+
+test('step-free notes: nothing for an ordinary trip or a verified one', () => {
+  setLang('en');
+  const verified = { accessibility: { status: 'verified', reasons: [], stations: {} } };
+  assert.deepEqual(stepFreeNotes({ options: [verified] }, verified), []);
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified', options: [verified] }, verified), []);
+});
+
+test('step-free notes: outages unknown, missing elevator entrance and an unusable end are all said', () => {
+  setLang('en');
+  const unverified = { accessibility: { status: 'unverified', reasons: ['outages_unknown', 'entrance_unverified'], stations: { entrance_unverified: ['137 St-City College'] } } };
+  const keys = stepFreeNotes({ step_free_status: 'unverified' }, unverified).map((n) => n.key);
+  assert.deepEqual(keys, ['a11y.noVerified', 'a11y.entranceUnverified']);
+  assert.match(stepFreeNotes({ step_free_status: 'unverified' }, unverified)[1].text, /137 St-City College: .*elevator or ramp/);
+  const blocked = { accessibility: { status: 'not_step_free', reasons: ['station_not_step_free'], stations: { station_not_step_free: ['1 Av'] } } };
+  const notes = stepFreeNotes({ step_free_status: 'not_step_free' }, blocked);
+  assert.deepEqual(notes.map((n) => n.key), ['a11y.noVerified', 'a11y.stationNotStepFree']);
+  assert.match(notes[1].text, /isn't step-free: 1 Av/);
+});
+
+test('step-free notes: an unverified option under a verified answer still names its gap', () => {
+  setLang('en');
+  const option = { accessibility: { status: 'unverified', reasons: ['entrance_unverified'], stations: { entrance_unverified: ['Jay St-MetroTech'] } } };
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, option).map((n) => n.key), ['a11y.entranceUnverified']);
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { walk_only: true }).map((n) => n.key), ['a11y.streetWalkSteps']);
+});
+
+test('step-free notes: a street walk to or from a station is flagged, because it may use stairs (BUG-32)', () => {
+  setLang('en');
+  const door = { lat: 40.69, lon: -73.99 };
+  const station = { id: 'A41', name: 'Jay St-MetroTech', lat: 40.692, lon: -73.987 };
+  const walk = { kind: 'walk', from: door, to: station, minutes: 4 };
+  const inside = { kind: 'walk', transfer: true, from: station, to: { ...station, id: 'R29' }, minutes: 2 };
+  const verified = { accessibility: { status: 'verified', reasons: [], stations: {} } };
+  const withWalk = { ...verified, legs: [walk, ride] };
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, withWalk).map((n) => n.key), ['a11y.streetWalkSteps']);
+  assert.match(stepFreeNotes({ step_free_status: 'verified' }, withWalk)[0].text, /can't avoid steps/);
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { ...verified, legs: [inside, ride] }), []);
+  const outside = { kind: 'walk', transfer: true, how: 'outside', from: station, to: { ...station, id: 'R29' }, minutes: 3 };
+  assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { ...verified, legs: [ride, outside, ride] }).map((n) => n.key), ['a11y.streetWalkSteps']);
+  assert.deepEqual(stepFreeNotes({ options: [] }, withWalk), []); // not a step-free plan: nothing
 });

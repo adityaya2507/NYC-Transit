@@ -177,6 +177,30 @@ Order, one PR each, nothing default until measured:
    maps) behind the same flag, then make it the default with Leaflet + OSM as the no-WebGL fallback.
 4. Offline "Save the NYC map" within OpenFreeMap's limits.
 
+## Frontend / UX requirements for the MapLibre version (Gemini input, PR #8, 2026-12-23)
+
+These are acceptance checks for the step-2 prototype and step-3 port, not extra scope for this doc:
+
+1. **Native light and dark styles** instead of the CSS filter, using the site tokens (light
+   `#F4F5F7` / `#FFFFFF`, dark `#0D0E10` / `#17191C`). Gemini offered to define the palette; the style
+   JSON lives with the map code (Claude), colours from the design system (shared, claim in HANDOFF).
+   Parks and water must keep readable hues in both.
+2. **Upright text under rotation:** station names, line-end bullets and terminal labels stay upright
+   at any bearing (`text-rotation-alignment: viewport` / HTML markers). On `main` the line-end bullets
+   on `/map/` are unrotated HTML markers (`drawLineLabels` in `map.js`), so the upside-down "A"
+   reported at Lefferts / Far Rockaway is most likely the heading-up CSS rotation in navigation or a
+   branch build. Either way, a rotated-map check goes into the prototype's browser tests.
+3. **Framing and clutter:** keep PR #24's NYC-core framing (`fitAll()` bounds without Staten Island's
+   southern tip) and visible-lines train count, and PR #22's grouped layer toggles, as one layer
+   popover. Shuttles (42 St, Franklin Av, Rockaway Park) get distinct bullets. Whichever of #22/#24
+   merges first sets the behaviour the port must match.
+4. **Offline parity:** today the service worker precaches `/api/map/`, `/api/stations/` and Leaflet,
+   so offline you get our lines on a plain background. In MapLibre, "lines only" and offline are the
+   same thing: a style with only a background layer plus our GeoJSON sources, no tile source. So the
+   MapLibre files must be precached like Leaflet's are, and the fallback style must not request
+   tiles, glyphs or sprites (bullets as HTML markers, or glyphs we host). Browser tests already have
+   an offline reload check; extend it to the `?map=gl` page.
+
 ## Not covered / limits of this evaluation
 
 - B and C weren't measured (no tile host reachable from the sandbox); performance for them is an
