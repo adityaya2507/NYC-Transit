@@ -1,0 +1,62 @@
+name: Probe express bus boarding flags
+
+# Temporary, read-only (IN-10 review): counts pickup_type / drop_off_type in the MTA bus GTFS for
+# express routes (BM, BxM, QM, SIM, X) and lists the stops outside the city. Prints only; pushes nothing.
+on:
+  push:
+    branches: ["bench-express-flags-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Count flags
+        run: |
+          python - <<'PY'
+          import csv, io, re, urllib.request, zipfile
+          from collections import Counter, defaultdict
+          FEEDS = {k: f"https://rrgtfsfeeds.s3.amazonaws.com/gtfs_{k}.zip" for k in ("bx", "b", "m", "q", "si", "busco")}
+          EXPRESS = re.compile(r"^(BM|BxM|QM|SIM|X)\d")
+          def rows(zf, name):
+              return csv.DictReader(io.TextIOWrapper(zf.open(name), encoding="utf-8-sig", newline=""))
+          total = Counter(); express = Counter(); per_route = defaultdict(Counter); stop_flags = defaultdict(Counter)
+          stops = {}
+          for key, url in FEEDS.items():
+              data = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "nyc-transit-hub probe"}), timeout=180).read()
+              zf = zipfile.ZipFile(io.BytesIO(data))
+              names = {r["route_id"]: (r.get("route_short_name") or r["route_id"]).strip() for r in rows(zf, "routes.txt")}
+              trips = {r["trip_id"]: names.get(r["route_id"], r["route_id"]) for r in rows(zf, "trips.txt")}
+              for r in rows(zf, "stops.txt"):
+                  stops[r["stop_id"]] = (r["stop_name"], float(r["stop_lat"]), float(r["stop_lon"]))
+              header = None
+              for r in rows(zf, "stop_times.txt"):
+                  if header is None:
+                      header = list(r.keys()); print(key, "stop_times columns:", header)
+                  flags = (r.get("pickup_type") or "0", r.get("drop_off_type") or "0")
+                  route = trips.get(r["trip_id"], "?")
+                  total[flags] += 1
+                  if EXPRESS.match(route):
+                      express[flags] += 1; per_route[route][flags] += 1; stop_flags[(route, r["stop_id"])][flags] += 1
+          print("ALL (pickup, drop_off):", dict(total))
+          print("EXPRESS (pickup, drop_off):", dict(express))
+          for route in sorted(per_route):
+              print(" ", route, dict(per_route[route]))
+          print("Express stops with any pickup or drop-off restriction (first 80):")
+          n = 0
+          for (route, sid), c in sorted(stop_flags.items()):
+              if any(f != ("0", "0") for f in c):
+                  name, lat, lon = stops.get(sid, ("?", 0, 0)); print(f"  {route} {sid} {name} ({lat:.5f},{lon:.5f}) {dict(c)}"); n += 1
+                  if n >= 80: break
+          print("Express stops whose name says N.J. / NJ / Tpke / Rte (any flags):")
+          for (route, sid), c in sorted(stop_flags.items()):
+              name, lat, lon = stops.get(sid, ("?", 0, 0))
+              if re.search(r"N\.?J\.?\b|TPKE|RTE|ROUTE 4|NJ ", name.upper()):
+                  print(f"  {route} {sid} {name} ({lat:.5f},{lon:.5f}) {dict(c)}")
+          PY
