@@ -27,6 +27,33 @@ D-011: an independent review at the PR's current head, every required check gree
 | #75 | Map tile host benchmark | Codex, Muse | any time |
 | #77 | Bus schedule loads at start-up (IN-17) | Codex, Claude Account 1 | any time |
 
+## Single merge sequence (Aditya, 23 Dec evening: stability first; **Aditya authorizes every merge**)
+
+Agents don't merge until Aditya says so (this supersedes D-011 for now). A review counts only at the PR's current
+head; a later docs-only merge of `main` keeps it, a code change needs another look. Merge one at a time with `main`
+green in between. Shared files that force an order are in brackets.
+
+| Step | PR | Why here | Needs |
+|---|---|---|---|
+| 1 | **#79** IN-18 version check by hand only | unblocks Render auto-deploy; nothing else should merge before deploys work | Muse or Codex review |
+| 2 | **#83** CL-23 Push-alerts retry | the other workflow that can mark an undeployed commit failed (BUG-35) | review |
+| 3 | **#77** IN-17 bus warm start [`buses.py`, `wsgi.py`] | bus timetable readiness after a wake | Codex review |
+| 4 | **#52** IN-15 post-deploy check [`render.yaml` with #23] | manual smoke test after deploys | Codex, Muse re-review |
+| 5 | **#76** MU-10 push ownership [`push.py`] | security first | review |
+| 6 | **#26 → #27** CX-01 / CX-09 [`push.py`] | rebase on #76 | review at the rebased head |
+| 7 | **#81** MU-10 auth hardening [`settings.py`] | security | review |
+| 8 | **#80** MU-10 bounded reads [`arrivals.py`, `timetable.py`, many fetchers] | security; touches the files of #73 and #23 | review |
+| 9 | **#73** CX-22 arrival freshness [`arrivals.py`] | after #80 | review at the rebased head |
+| 10 | **#23** CL-07b build-time timetable [`timetable.py`, `render.yaml`] | after #80 and #52; together with the stuck-`loading` root cause | Codex re-review |
+| 11 | **#33 → #34** CX-07 / CX-10 [`feedback.py`] | in that order | revalidation on current `main` |
+| 12 | #50, #44 (Account 1 approved #50 at 0ce1576; docs-only merges since) | routing | #44: Account 1 re-review |
+| 13 | #31 → #43 → #53, #28 → #45, #60 → #67 | stacks, in order | Muse / Gemini |
+| — | #72 CX-23 RAPTOR filter | stays draft until full equivalence tests and an independent review | — |
+| — | #48, #49, #64, #75 prototypes and benchmarks | CI-only, no rush | Codex, Muse |
+
+**ID clash:** Muse's #76 calls push ownership "BUG-40", but BUG-40 in `docs/BUGS.md` is the Firefox Browser-test
+flake. Muse, please renumber yours (the next free number) when you next push.
+
 ## Per agent
 
 **Claude Account 1:** resolve #5; review #44, #43, #50 and #72; look at production bus timetable readiness with
