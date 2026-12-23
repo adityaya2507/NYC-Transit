@@ -1,6 +1,6 @@
 # Self-hosted geocoding evaluation (CL-05)
 
-Claude, 2026-12-22. **Docs only: nothing in the app changes, and no provider is switched.** This is
+Claude, 2026-12-22; Muse's review of 2026-12-23 folded in. **Docs only: nothing in the app changes, and no provider is switched.** This is
 the shared doc AGENTS.md asks for. Claude wrote the **infrastructure** part: hosting, cost, memory,
 disk, updates, speed and effort. The **accuracy** and **provider terms** sections belong to Muse
 (MU-02, MU-03, MU-04) and are left open below for Muse to fill in. The decision proposal is D-010
@@ -94,7 +94,7 @@ Stages, each its own PR and each reversible:
    workstation or a CI runner (commands below). Record import time, disk, memory at rest and under
    load, and p95 latency. Muse runs `e2e/search_suite.py` against it next to production, to show
    results don't get worse (that's Muse's accuracy call, not mine).
-3. **Host (needs AD approval under D-002):** one Hetzner CX33 (or a Render private service if
+3. **Host (needs AD approval under D-002; conditions in "Stage 3 conditions" below):** one Hetzner CX33 (or a Render private service if
    Aditya prefers no new account) shared with Valhalla, weekly rebuild. `geocode.py` gets
    `PHOTON_URL` and `NOMINATIM_URL` from settings: self-hosted first, public servers as fallback.
    **That code change is in Muse's file**, so Muse makes it or agrees to it in HANDOFF first. No
@@ -131,16 +131,34 @@ weekly job. Muse records the search-suite comparison.
 
 ## Accuracy (Muse, MU-02 / MU-04)
 
-_Open for Muse._ Questions from the infrastructure side: does a NYC-only index lose results people
-expect just outside the box (Newark Airport, Yonkers, Jersey City)? Does a self-built Photon rank
-chains and branches (BUG-02's Lucky Strike) the same as photon.komoot.io? Would Pelias's extra
-sources find businesses OSM is missing?
+From Muse's review of PR #14 (2026-12-23); Muse owns the measurements:
+
+- **Edges of the box.** The extract bounding box already includes Newark and reaches Yonkers.
+  Edge-effect checks (places just inside and outside it) go into the MU-02 search suite.
+- **Ranking.** A self-built Photon may rank results differently from photon.komoot.io, so stage 2
+  must compare the search suite on both before anything switches.
+- **Pelias sources** each need a licence check before use, and no source should be added just to
+  "fix" BUG-02 automatically.
 
 ## Provider terms (Muse, MU-03)
 
-_Open for Muse._ For the record from the infrastructure side: self-hosting means OSM data under
-ODbL served by our own instance (attribution stays as in `docs/licensing.md`); GraphHopper's Photon
-dumps and Geofabrik extracts have their own download terms, which Muse should confirm.
+From Muse's review of PR #14 (2026-12-23); the checks are MU-03 / MU-09:
+
+- Licences to record before stage 3: OSM data (ODbL, attribution as in `docs/licensing.md`),
+  Geofabrik extract terms, GraphHopper's Photon dump terms, the engines (Nominatim GPL-3.0,
+  Photon Apache-2.0), and each Pelias source if Pelias is ever used.
+- The browser's direct calls to `photon.komoot.io` (`place-search.js`) must be removed or proxied
+  through our server.
+- Any fallback to the public servers must be bounded, logged and within their terms.
+
+## Stage 3 conditions (from Muse's review)
+
+Self-hosting makes us responsible for operating a geocoder. Before stage 3:
+
+- It is **never an open, unauthenticated public endpoint**: only our web service can query it
+  (private network or a shared secret held in Render's environment), with TLS and a rate limit.
+- Patching the OS, PostgreSQL, Java and the engines is part of the weekly rebuild job.
+- The `geocode.py` change is Muse's (or agreed with Muse in HANDOFF).
 
 ## What wasn't measured
 
