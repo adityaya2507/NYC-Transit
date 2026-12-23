@@ -1,0 +1,98 @@
+"""IN-12: self-hosted Valhalla (pedestrian, bicycle) against the public OSRM foot router the app uses.
+
+Run by .github/workflows/valhalla-bench.yml after it builds Valhalla tiles for New York City in CI.
+For each origin-destination pair: distance, duration and response time from Valhalla (pedestrian and
+bicycle) and from routing.openstreetmap.de (foot, what /api/walk/ uses today). Writes a Markdown table
+to stdout and the job summary. Measures only; it changes nothing in the app.
+"""
+import json
+import os
+import statistics
+import sys
+import time
+import urllib.request
+
+VALHALLA = os.environ.get("VALHALLA_URL", "http://127.0.0.1:8002")
+OSRM_FOOT = "https://routing.openstreetmap.de/routed-foot/route/v1/driving/"
+PAIRS = [  # (label, (lat, lon), (lat, lon))
+    ("Times Sq → Grand Central", (40.7580, -73.9855), (40.7527, -73.9772)),
+    ("Penn Station → Herald Sq", (40.7506, -73.9935), (40.7497, -73.9877)),
+    ("Union Sq → Washington Sq", (40.7359, -73.9911), (40.7308, -73.9973)),
+    ("City Hall → DUMBO (bridge)", (40.7128, -74.0060), (40.7033, -73.9881)),
+    ("Atlantic Terminal → Barclays Center", (40.6840, -73.9776), (40.6826, -73.9754)),
+    ("Jamaica Center → Jamaica LIRR", (40.7022, -73.8010), (40.6990, -73.8084)),
+    ("Fordham Rd → Botanical Garden", (40.8616, -73.8906), (40.8669, -73.8814)),
+    ("St George → Richmond County Bank Ballpark", (40.6437, -74.0736), (40.6455, -74.0767)),
+    ("Long Island City → Hunters Point South", (40.7447, -73.9485), (40.7418, -73.9613)),
+    ("Williamsburg → Lower East Side (bridge)", (40.7140, -73.9614), (40.7150, -73.9843)),
+]
+
+
+def post(url, body, timeout=30):
+    request = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    started = time.perf_counter()
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        data = json.loads(response.read())
+    return data, (time.perf_counter() - started) * 1000
+
+
+def get(url, timeout=30):
+    started = time.perf_counter()
+    request = urllib.request.Request(url, headers={"User-Agent": "nyc-transit-class-project"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        data = json.loads(response.read())
+    return data, (time.perf_counter() - started) * 1000
+
+
+def valhalla(a, b, costing):
+    try:
+        data, ms = post(f"{VALHALLA}/route", {"locations": [{"lat": a[0], "lon": a[1]}, {"lat": b[0], "lon": b[1]}],
+                                               "costing": costing, "units": "kilometers"})
+        summary = data["trip"]["summary"]
+        return summary["length"] * 1000, summary["time"] / 60, ms
+    except Exception as error:  # noqa: BLE001
+        print(f"valhalla {costing} failed: {error}", file=sys.stderr)
+        return None, None, None
+
+
+def osrm(a, b):
+    try:
+        data, ms = get(f"{OSRM_FOOT}{a[1]},{a[0]};{b[1]},{b[0]}?overview=false")
+        route = data["routes"][0]
+        return route["distance"], route["duration"] / 60, ms
+    except Exception as error:  # noqa: BLE001
+        print(f"osrm failed: {error}", file=sys.stderr)
+        return None, None, None
+
+
+def fmt(v, digits=0):
+    return "—" if v is None else f"{v:,.{digits}f}"
+
+
+def main():
+    rows = ["| Trip | Valhalla walk m / min / ms | OSRM foot m / min / ms | Walk distance diff | Valhalla bike m / min / ms |",
+            "|---|---|---|---|---|"]
+    lat_v, lat_o, lat_b, diffs = [], [], [], []
+    for label, a, b in PAIRS:
+        vw, vb, o = valhalla(a, b, "pedestrian"), valhalla(a, b, "bicycle"), osrm(a, b)
+        diff = None if vw[0] is None or o[0] is None else (vw[0] - o[0]) / o[0] * 100
+        if diff is not None:
+            diffs.append(abs(diff))
+        lat_v += [vw[2]] if vw[2] else []
+        lat_o += [o[2]] if o[2] else []
+        lat_b += [vb[2]] if vb[2] else []
+        rows.append(f"| {label} | {fmt(vw[0])} / {fmt(vw[1], 1)} / {fmt(vw[2])} | {fmt(o[0])} / {fmt(o[1], 1)} / {fmt(o[2])} | "
+                    f"{fmt(diff, 1)}% | {fmt(vb[0])} / {fmt(vb[1], 1)} / {fmt(vb[2])} |")
+    med = lambda xs: statistics.median(xs) if xs else None
+    text = ("### Valhalla (self-hosted, CI) vs OSRM foot (public)\n\n" + "\n".join(rows) + "\n\n"
+            f"Median response: Valhalla walk {fmt(med(lat_v))} ms, bike {fmt(med(lat_b))} ms; OSRM foot (over the internet) {fmt(med(lat_o))} ms. "
+            f"Median |walk distance difference|: {fmt(med(diffs), 1)}%. Routed: Valhalla walk {len(lat_v)}/{len(PAIRS)}, "
+            f"bike {len(lat_b)}/{len(PAIRS)}, OSRM {len(lat_o)}/{len(PAIRS)}.\n")
+    print(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(text)
+
+
+if __name__ == "__main__":
+    main()
