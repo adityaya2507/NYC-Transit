@@ -45,19 +45,23 @@ class Options:
     max_rounds: int = MAX_ROUNDS
 
 
-def build_routes(timetable, day, live_trips=(), live_until=None):
+def build_routes(timetable, day, live_trips=(), live_until=None, cancelled=None):
     """Routes for one service day: the scheduled patterns plus any live trains.
 
     `live_trips`: [{"route", "dir", "stops": [station], "times": [seconds since midnight], "headsign"}].
     `live_until`: {(route, dir): seconds}: scheduled trains that start before this are
     covered by the live feed (or cancelled), so they're dropped.
+    `cancelled`: {(route, dir): {start seconds}}: scheduled trains the live feed says won't run.
     """
-    live_until = live_until or {}
+    live_until, cancelled = live_until or {}, cancelled or {}
     routes = []
     for pattern, starts in zip(timetable.patterns, timetable.starts_for(day)):
         cutoff = live_until.get((pattern["route"], pattern["dir"]))
         if cutoff is not None:
             starts = starts[bisect_left(starts, cutoff):]
+        gone = cancelled.get((pattern["route"], pattern["dir"]))
+        if gone:
+            starts = [s for s in starts if s not in gone]
         if starts:
             routes.append(Route(pattern["route"], pattern["dir"], pattern["stops"], pattern["offsets"], starts,
                                 pattern.get("headsign", ""), index=pattern["index"]))

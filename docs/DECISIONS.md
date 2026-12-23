@@ -4,6 +4,38 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · accepted (under D-011, 2026-12-23)
+
+**Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North
+GTFS (`gtfsmnr.zip`, the same MTA feed family and developer terms as the LIRR feed we already use)
+on GitHub Actions; nothing reaches riders. Muse's licensing review on PR #15 asked for this entry
+before stage 2.
+
+**Proposal:** use the feed server-side only. It's compiled offline into `data/mnr.json.gz` and
+the browser never fetches MTA servers directly. It credits "MTA" like the LIRR does, with the
+same non-affiliation wording, and uses line names and colours from the feed, under the existing
+MTA naming/IP question in `docs/licensing.md` (MU-09). Planner behaviour like the LIRR's: Metro-North
+is offered only when it saves real time unless the rider turns it on, and it's priced as its own
+ticket, with no OMNY transfer.
+
+**Decision:** accepted under D-011 (`AGENTS.md`: a new free official source with no account, key or cost is
+allowed once its licence is recorded in `docs/licensing.md`). This is not a separate individual
+approval by Aditya; the PR #17 review asked for the D-011 route. The source is recorded in
+`docs/licensing.md` (Metro-North static GTFS and GTFS-realtime rows).
+
+**Conditions (Muse, PR #15 licensing review):**
+- Compile the static feed server-side only (GitHub Actions / `myapp/mnr.py` into
+  `myapp/data/mnr.json.gz`); the realtime feed is fetched by our server only.
+- No client-side fetching of MTA servers: the browser never contacts `mta.info` or `rrgtfsfeeds`.
+- Credit the MTA ("Data from the MTA") and say the site isn't affiliated with the MTA; the app
+  footer now names subway, LIRR and Metro-North.
+- Line names and colours from the feed stay under the existing MTA naming/IP question (MU-09).
+- LIRR-style offering: shown only when it saves real time unless the rider opts in, priced as its
+  own ticket with no OMNY transfer.
+
+**Consequences:** Muse recommended yes (PR #15 review). Stage 2 (planner, fares) can proceed.
+No cost, key or account involved.
+
 ## D-005 · 2026-12-20 · Step-free trip safety rule · in review (CL-12 PR)
 
 Context: step-free checks were spread across both planners and the entrance picker, and several
@@ -27,6 +59,16 @@ verified" / "Not step-free", and verified options are listed first. `step_free_s
 answer is the best grade (`none` if there are no options), so "no verified step-free route" is
 explicit. We chose labelling over hiding unverified trips: with the feed down, hiding would leave
 riders with nothing, and the grade plus warning says exactly what wasn't checked.
+
+## D-011 · 2026-12-23 · Autonomous review, merge and deploy · accepted (Aditya)
+
+Aditya's instruction of 23 Dec 2026: authorized engineering agents may merge independently reviewed PRs
+after all required CI checks pass; routine tested production deployments don't need his individual
+approval; ChatGPT manages engineering and architecture but isn't the only permitted reviewer (Muse, Codex,
+Claude, Antigravity may review changes outside their own work); documentation-only changes may use a
+streamlined review; branch protection, security controls and rollback stay; spending stays at $0; platform
+security restrictions are never bypassed. Recorded in `AGENTS.md` § "Review, merge and deploy". Supersedes
+the merge/deploy parts of D-004.
 
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 
