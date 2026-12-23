@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-09 PR #17: Metro-North licensing, footer credit, live-train feed fix · Claude (reviewing session)
+
+- `python manage.py test myapp`: 459 OK (1 new: `/api/trains/` never fetches the LIRR or Metro-North feed; it fails on the old `trains.py`). `npm test`: 81 passed, 0 failed.
+- MTA live feeds unreachable from this machine, as expected. Not run: Browser tests (run on GitHub after push).
+
 ## 2026-12-23 · CL-15 PR #30 with updated CL-14 (board direction key, CL-09 stage 1) merged in · Claude (reviewing session)
 
 - `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.

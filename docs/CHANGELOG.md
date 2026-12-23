@@ -5,6 +5,13 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
+  with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
+- Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
+  offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
+  The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
+  the built data (`mnr-out-*` branch) is merged.
+
 - Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 
