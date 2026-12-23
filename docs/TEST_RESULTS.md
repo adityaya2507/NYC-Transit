@@ -3,11 +3,21 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-## 2026-12-23 · CL-08 PR #6 with `main` merged in (latest: ef9641f) · Claude
+## 2026-12-23 · CL-08 PR #6 with `main` merged in (latest: d9afc73) · Claude
 
-- Docs only. `python manage.py test myapp`: 555 OK. `npm ci && npm test`: 95 passed, 0 failed (on `main` 37ef6c8 merged in).
-- Earlier merges on this branch: e663a18 (471 OK, npm 82/82), fd5d8dc (513 OK, npm 82/82), 48a9f39 (552 OK, npm 90/90). Only shared
+- Docs only. `python manage.py test myapp`: 571 OK. `npm ci && npm test`: 95 passed, 0 failed (on `main` d9afc73 merged in).
+- Earlier merges on this branch: e663a18 (471 OK, npm 82/82), fd5d8dc (513 OK, npm 82/82), 48a9f39 (552 OK, npm 90/90), 37ef6c8 (555 OK, npm 95/95). Only shared
   docs conflicted each time, no code. CL-01's text in `deploy-and-rollback.md` uses the new D-006 option letters.
+
+## 2026-12-21 · CL-08 branch (`claude/cl-08-render-auto-deploy`) · Claude
+
+- Docs-only change (no code). `python manage.py test myapp`: 362 tests, OK.
+  `npm test`: 76/76 pass, after `npm ci`. Without `node_modules`, 2 files
+  (`components.test.mjs`, `i18n-render.test.mjs`) fail to load. That's the environment, not the code.
+- MTA feed requests were refused by the workspace network during the Django run. The tests don't
+  depend on them.
+- Not run: Browser tests (no code changed), search suite (Muse's area), and any check on production
+  or the Render dashboard (the workspace can't reach either).
 
 ## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
 
@@ -206,15 +216,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
 - Simulations only: no real phone, street or GPS was used.
 
-## 2026-12-21 · CL-08 branch (`claude/cl-08-render-auto-deploy`) · Claude
+## 2026-12-23 · CL-17 · Claude (Account 1)
 
-- Docs-only change (no code). `python manage.py test myapp`: 362 tests, OK.
-  `npm test`: 76/76 pass, after `npm ci`. Without `node_modules`, 2 files
-  (`components.test.mjs`, `i18n-render.test.mjs`) fail to load. That's the environment, not the code.
-- MTA feed requests were refused by the workspace network during the Django run. The tests don't
-  depend on them.
-- Not run: Browser tests (no code changed), search suite (Muse's area), and any check on production
-  or the Render dashboard (the workspace can't reach either).
+- `python manage.py test myapp`: 463 OK. `npm test`: 81 passed, 0 failed.
+- `check_journeys`: 560 journeys, 0 wrong, 6 step-free trips refused (checked by hand: the elevator that's out is on the only way
+  there, or the line barely ran on that 2017 day). An earlier 500-journey version of the check, before the fixes: 57 rule breaks.
+- Two older tests expected the old answers (Jay St to Times Sq now uses the passage from Port Authority); updated.
 
 ## 2026-12-20 · production check · 7f51d9b · Claude
 

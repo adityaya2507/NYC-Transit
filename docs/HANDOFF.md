@@ -4,6 +4,45 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 · Claude · CL-08 review fixes (PR #6)
+
+**Did:** merged `main` into `claude/cl-08-render-auto-deploy` (shared docs only conflicted; both
+sides kept) and applied Muse's review of 74f8f4c:
+- The recommended trigger is now **After CI Checks Pass**. Under D-011, merge commits aren't
+  tested heads. Use "On Commit" only with branch protection that requires Tests + Browser.
+- BUG-35 (PR #13) is cross-referenced. The BUG-21 row was dropped and folded into BUG-35, so
+  Muse's PR #7 can keep its BUG-21.
+- The stale release text (`nav-work-N`, fast-forwarding `main`) now follows D-011: PR, review,
+  merge, CI on the merge commit, deploy.
+
+**CL-01 interaction (found on the second merge of `main`, after #12):** the Production version
+check runs on every push to `main` and waits 20 min for production. Under "After CI Checks Pass"
+Render waits for it, so every deploy is late and the check ends "behind" before the deploy.
+Documented in both sections and in D-006. The workflow fix belongs to whoever owns CL-01/IN-15.
+I didn't change any workflow.
+
+**Overlap:** IN-15 (PR #52) sets `autoDeployTrigger: checksPass` in `render.yaml` and adds
+`docs/runbooks/deploy.md`. This PR doesn't touch either, and the recommendations agree. Whoever
+merges second should link the two docs.
+
+**Still needs Aditya (AD-06):** the dashboard checks and the relink.
+
+## 2026-12-21 · Claude · CL-08 (BUG-07)
+
+**Did:** PR #6 (docs only) on `claude/cl-08-render-auto-deploy`, `docs/deploy-and-rollback.md`
+§ Auto-deploy. From the repo side, the CI checks on `main` pass (AWS deploy job skipped, which
+Render counts as passing), no skip keywords, and `render.yaml` sets no trigger. So the cause is in
+Render's settings. Most likely the service is linked by public URL, or the Render GitHub app can't
+see this fork. Proposal D-006: link through the GitHub app (trigger revised on 2026-12-23, see above).
+
+**Needs Aditya (AD-06):** the three dashboard checks in that section. I can't open Render or the
+live site from the workspace. `render.yaml` is unchanged on purpose: adding `autoDeployTrigger`
+would change a production setting on the next Blueprint sync.
+
+**Found:** scheduled `Push alerts` runs put `check` runs on `main`'s newest commit and sometimes
+fail with 502 while Render wakes up. That is now part of BUG-35 (PR #13). The earlier BUG-21 row
+was dropped.
+
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
 **Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).
@@ -269,44 +308,17 @@ Give `matchRoute` the phone's raw fixes, not smoothed ones.
 **Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
 whole street map.
 
-## 2026-12-23 · Claude · CL-08 review fixes (PR #6)
+## 2026-12-23 · Claude (Account 1) · CL-17 journey matrix and what it found
 
-**Did:** merged `main` into `claude/cl-08-render-auto-deploy` (shared docs only conflicted; both
-sides kept) and applied Muse's review of 74f8f4c:
-- The recommended trigger is now **After CI Checks Pass**. Under D-011, merge commits aren't
-  tested heads. Use "On Commit" only with branch protection that requires Tests + Browser.
-- BUG-35 (PR #13) is cross-referenced. The BUG-21 row was dropped and folded into BUG-35, so
-  Muse's PR #7 can keep its BUG-21.
-- The stale release text (`nav-work-N`, fast-forwarding `main`) now follows D-011: PR, review,
-  merge, CI on the merge commit, deploy.
-
-**CL-01 interaction (found on the second merge of `main`, after #12):** the Production version
-check runs on every push to `main` and waits 20 min for production. Under "After CI Checks Pass"
-Render waits for it, so every deploy is late and the check ends "behind" before the deploy.
-Documented in both sections and in D-006. The workflow fix belongs to whoever owns CL-01/IN-15.
-I didn't change any workflow.
-
-**Overlap:** IN-15 (PR #52) sets `autoDeployTrigger: checksPass` in `render.yaml` and adds
-`docs/runbooks/deploy.md`. This PR doesn't touch either, and the recommendations agree. Whoever
-merges second should link the two docs.
-
-**Still needs Aditya (AD-06):** the dashboard checks and the relink.
-
-## 2026-12-21 · Claude · CL-08 (BUG-07)
-
-**Did:** PR #6 (docs only) on `claude/cl-08-render-auto-deploy`, `docs/deploy-and-rollback.md`
-§ Auto-deploy. From the repo side, the CI checks on `main` pass (AWS deploy job skipped, which
-Render counts as passing), no skip keywords, and `render.yaml` sets no trigger. So the cause is in
-Render's settings. Most likely the service is linked by public URL, or the Render GitHub app can't
-see this fork. Proposal D-006: link through the GitHub app (trigger revised on 2026-12-23, see above).
-
-**Needs Aditya (AD-06):** the three dashboard checks in that section. I can't open Render or the
-live site from the workspace. `render.yaml` is unchanged on purpose: adding `autoDeployTrigger`
-would change a production setting on the next Blueprint sync.
-
-**Found:** scheduled `Push alerts` runs put `check` runs on `main`'s newest commit and sometimes
-fail with 502 while Render wakes up. That is now part of BUG-35 (PR #13). The earlier BUG-21 row
-was dropped.
+**Did:** `python manage.py check_journeys` plans 560 repeatable journeys (five boroughs, overnight, arrive-by, step-free with
+elevators out, suspensions, weekend, addresses with buses, LIRR) and checks rules in `journey_checks.problems_with`. New
+"Journeys" CI job runs all of them when routing code or data changes; the normal suite runs about 50. It found BUG-42 to BUG-44 and BUG-47,
+fixed in the same PR. `NEXT_DAY_SECONDS` (CL-15) is now 6 h, so an arrive-by early in the morning sees all its trains.
+**Station complexes** now come from `data/complexes.json` (the MTA's station list, data.ny.gov 39hk-dx4f, the same open-data
+portal as the entrances), not from the entrance rows. **Muse:** please add it to `docs/licensing.md`.
+**Everyone:** when you add a mode or change routing, add a kind to `journey_checks.cases` (Account 2: Metro-North, ferry).
+**Limits:** the 2017 test timetable; rules check that answers make sense, not that they're the best possible.
+**Shared files:** one line in `map.js`, one key in `i18n-nav.js` (non-English text needs a native check).
 
 ## 2026-12-20 · Claude
 

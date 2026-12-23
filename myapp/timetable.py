@@ -49,7 +49,7 @@ DAY_SECONDS = 24 * 3600
 GTFS_NOON_HOUR = 12
 # A late-evening trip goes on into the next service day: most trains after midnight belong to it
 # (BUG-39). A day's list therefore also has the next day's trains starting within this long.
-NEXT_DAY_SECONDS = 4 * 3600
+NEXT_DAY_SECONDS = 6 * 3600
 HALF_DAY_SECONDS = 12 * 3600
 # Express variants run as their own route ids in GTFS; riders see the same bullet.
 ROUTE_NAMES = {"6X": "6", "7X": "7", "FX": "F", "5X": "5", "SS": "SI", "S": "GS"}
