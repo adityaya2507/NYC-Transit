@@ -49,10 +49,14 @@ jobs:
           path: myapp/data/mnr.json.gz
           retention-days: 14
       - name: Publish for review
+        # The checkout keeps no credentials (persist-credentials: false), so the token is given to this one
+        # push only, as browser.yml does (BUG-49: a plain `git push` failed with "could not read Username").
+        env:
+          PUSH_TOKEN: ${{ github.token }}
         run: |
           git config user.name adityaya2507
           git config user.email ab.mahajan25@gmail.com
           git checkout -b "mnr-out-${{ github.run_number }}"
           git add -f myapp/data/mnr.json.gz
           git commit -m "Build mnr.json.gz from the MTA Metro-North GTFS"
-          git push -q origin "mnr-out-${{ github.run_number }}"
+          git push -q "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git" "mnr-out-${{ github.run_number }}"
