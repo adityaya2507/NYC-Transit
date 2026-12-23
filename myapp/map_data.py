@@ -115,11 +115,13 @@ def map_api(request):
         for s in catalog()["stations"]
         if "lat" in s
     ]
-    from .transit import lines, lirr_names, lirr_with_transfers  # here, not at the top: transit imports distance_km from this module
+    from .transit import lines, lirr_names, lirr_with_transfers, mnr_names, mnr_with_transfers  # here, not at the top: transit imports distance_km from this module
 
     # Real track shapes where we have them; the station-to-station paths are the fallback.
     shapes = {route: [p["shape"] for p in patterns] for route, patterns in lines().items()}
-    lirr = [{key: s[key] for key in ("id", "name", "borough", "lines", "accessibility", "lat", "lon", "subway", "kind")} for s in lirr_with_transfers()]
-    response = JsonResponse({"stations": stations + lirr, "paths": route_paths(), "shapes": shapes, "lirr": lirr_names()})
+    keys = ("id", "name", "borough", "lines", "accessibility", "lat", "lon", "subway", "kind")
+    lirr = [{key: s[key] for key in keys} for s in lirr_with_transfers()]
+    mnr = [{key: s[key] for key in keys} for s in mnr_with_transfers()]
+    response = JsonResponse({"stations": stations + lirr + mnr, "paths": route_paths(), "shapes": shapes, "lirr": lirr_names(), "mnr": mnr_names()})
     response["Cache-Control"] = "public, max-age=3600"  # only changes when the catalog does
     return response
