@@ -3,17 +3,39 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-08 PR #6 with `main` merged in (third time: 48a9f39, CL-16 and CL-09 stage 3/d) · Claude
 
-## 2026-12-23 · CL-08 PR #6 with `main` fd5d8dc (CL-01, CL-09 stage 2) merged in · Claude
+- Docs only. `python manage.py test myapp`: 552 OK. `npm ci && npm test`: 90 passed, 0 failed.
+- Earlier merges on this branch: e663a18 (471 OK, npm 82/82), fd5d8dc (513 OK, npm 82/82). Only shared
+  docs conflicted each time, no code. CL-01's text in `deploy-and-rollback.md` uses the new D-006 option letters.
 
-- Docs only. `python manage.py test myapp`: 513 OK. `npm test`: 82 passed, 0 failed.
-- Only shared docs conflicted (CHANGELOG, TASKS, TEST_RESULTS). CL-01's text in `deploy-and-rollback.md`
-  was updated to the new D-006 option letters.
-## 2026-12-23 · CL-08 PR #6 with `main` e663a18 merged in, Muse's review items · Claude
+## 2026-12-23 · CL-16 PR #35 review fix + `main` merged in · Claude (reviewing session)
 
-- Docs only. `python manage.py test myapp`: 471 tests, OK. `npm ci && npm test`: 82 passed, 0 failed.
-  MTA hosts unreachable from here; the suite handles it.
-- Only shared docs conflicted in the merge, no code.
+- `python manage.py test myapp`: 460 OK (4 new in `test_elevator_entrances.py`: blocked station gets no elevator note,
+  non-accessible station gets none, unchecked outages flag the note, checked outages don't). The blocked, non-accessible
+  and unchecked tests failed before the fix. `npm test`: 83 passed, 0 failed (1 new: "may be out of service" note).
+- Merge of `main`: only `docs/CHANGELOG.md` and `docs/TEST_RESULTS.md` conflicted (kept both sides); no code conflicts.
+  MTA hosts are unreachable from the sandbox, as expected; the suite handles that.
+
+## 2026-12-23 · CL-16 · Claude (Account 1)
+
+- `python manage.py test myapp`: 441 OK. `npm test`: 82 passed, 0 failed.
+- The MTA's equipment list was fetched by GitHub Actions (run 51266170325): 398 accessible elevators, 190 from the street.
+  All matched to our stations by id. I read every street place in the result by eye.
+- Three CL-12 tests moved from 137 St (its elevators are now known) to Harlem-148 St; same assertions.
+
+## 2026-12-23 · CL-09 stage 3 PR #36 review fixes (railroad layers) · Claude (reviewing session)
+
+- `python manage.py test myapp`: 463 OK (MTA live feeds unreachable from this machine, handled as before).
+- `npm test` (after `npm ci`): 87 passed, 0 failed. New `rail-layers.test.mjs` (6 tests: Metro-North hidden with its
+  switch off, shown when on, focused or in a trip; LIRR unchanged; switch choice per station kind; map.js uses the
+  shared rule). It fails on the previous head 669bbc3 (the helpers didn't exist).
+- Not run: Browser tests (by hand on GitHub), search suite (search untouched).
+
+## 2026-12-23 · CL-09d PR #37: railroad holidays off-peak, intermediate-fare wording, with #17's update merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 475 OK. 5 new in `test_mnr_fares.HolidayTests` (Fordham -> Grand Central arriving 08:35 on 25 Dec 2026 and 1 Jan 2027 off-peak $5.25; Grand Central -> Fordham 17:00 on Thanksgiving 2026 off-peak; an ordinary weekday 08:35 still peak $7.25; LIRR Jamaica -> Penn 08:35 on Christmas off-peak; holiday dates 2026-2028). The 4 holiday tests failed on the old `fares.py`; the ordinary-weekday one passed both before and after.
+- `npm test`: 81 passed, 0 failed. MTA live feeds unreachable from this machine, as expected.
 
 ## 2026-12-23 · CL-09 PR #17: Metro-North licensing, footer credit, live-train feed fix · Claude (reviewing session)
 
