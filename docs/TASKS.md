@@ -8,14 +8,15 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-20 by Claude (board created).
+Last updated: 2026-12-23 by Claude (CL-12 merged).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
+| CL-12 | **Step-free routing safety and accessibility validation:** step-free trips must never route through a station without a working elevator/ramp at every level used; verify against MTA elevator data and outages; tests for it | done: merged 2026-12-23 (PR #1, #2; 2e0c0d3), not deployed yet. Follow-ups: PR #10 (stairs on street walks), BUG-19 | Claude, 2026-12-20 | `claude/cl-12-step-free-safety` | `myapp/accessibility.py` (new), `myapp/planner.py`, `transit.py`, `elevators.py`, `myapp/test_step_free_safety.py` (new), `myapp/test_accessibility.py`; review fixes: `static/myapp/trip.js`, `map.js`, `i18n-nav.js`, `trip.test.mjs`, `myapp/test_phase2.py` |
 | CL-01 | **Production vs main check.** Production `/api/health/` `version` = `7f51d9b` = `main` HEAD on 2026-12-20. No discrepancy. Add a CI step that compares them after each deploy | open | Claude | `claude/cl-01-deploy-check` | `.github/workflows/` (deploy job only; coordinate with Muse on permissions), `docs/deploy-and-rollback.md` |
-| CL-02 | **Bus timetable expires 2027-01-02** (health: `buses.covers` = 20261008–20270102, built Dec 9). Rebuild from the newest MTA bus GTFS, rebuild automatically when a feed's end date gets close, warn in health | open | Claude | `claude/cl-02-bus-feed-refresh` | `myapp/buses.py`, feed build scripts, `myapp/views.py` (health) |
+| CL-02 | **Bus timetable expires 2027-01-02** (health: `buses.covers` = 20261008–20270102, built Dec 9). Rebuild from the newest MTA bus GTFS, rebuild automatically when a feed's end date gets close, warn in health | in review: PR #4 | Claude, 2026-12-21 | `claude/cl-02-bus-feed-refresh` | `myapp/buses.py`, `myapp/management/commands/build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers only, no permission change), `myapp/planner.py` (bus leg flag), `myapp/data/bus.json.gz`, `myapp/test_bus_feed.py` (new) |
 | CL-03 | **Map engine evaluation:** MapLibre GL + OpenFreeMap vs self-hosted NYC PMTiles vs current Leaflet + OSM raster tiles. Compare cost, licence, performance (Lighthouse on /map/ and /plan/), offline, effort. Doc only, then a decision proposal | in progress | Claude, 2026-12-20 | `claude/cl-03-map-engine-eval` | `docs/map-engine-evaluation.md`, `docs/DECISIONS.md` |
 | CL-04 | **Self-hosted pedestrian routing evaluation** (Valhalla, GraphHopper, OSRM foot, on Render vs a small VPS) vs the public router used now: cost, accuracy on NYC walks, licence, rate limits, memory. Doc + proposal only | open | Claude | `claude/cl-04-walk-router-eval` | `docs/walking-router-evaluation.md`, `docs/DECISIONS.md` |
 | CL-04b | **Walk and navigation counters** (CL-04 follow-up): count walks routed / estimated / busy on the server, record `nav_arrived` and `nav_reroute`, show the estimate rate on `/ops/metrics/` | in review: PR #11 | Claude, 2026-12-22 | `claude/cl-04b-walk-metrics` | `myapp/walking.py`, `feedback.py`, `nav-live.js`, `ops_metrics.html`, `myapp/test_walk_counts.py` (new), `myapp/test_walking.py` (setUp only) |

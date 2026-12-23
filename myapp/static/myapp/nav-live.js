@@ -617,7 +617,7 @@ export function startNavigation(opts) {
       sub.append(el("span", null, `${s.leg.from?.name || ""} · ${tn("trip.stops", Math.max(1, (s.leg.stops?.length || 2) - 1))}`));
       if (s.leg.mode === "bus") {
         if (s.leg.heading) sub.append(el("span", null, t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })));
-        sub.append(el("span", "meta", t("bus.scheduleNote")));
+        sub.append(el("span", s.leg.schedule_outdated ? "nav-warn" : "meta", t(s.leg.schedule_outdated ? "bus.outdatedNote" : "bus.scheduleNote")));
       } else sub.append(el("span", "meta", t("nav.undergroundNote")));
       actions.append(button(t(s.leg.mode === "bus" ? "bus.onBus" : s.leg.mode === "ferry" ? "ferry.onBoat" : "journey.onTrain"), () => {
         shift = Number.isFinite(s.leg.depart) ? Math.max(0, Date.now() / 1000 - s.leg.depart) : 0;
