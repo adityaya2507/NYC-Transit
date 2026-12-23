@@ -45,19 +45,23 @@ class Options:
     max_rounds: int = MAX_ROUNDS
 
 
-def build_routes(timetable, day, live_trips=(), live_until=None):
+def build_routes(timetable, day, live_trips=(), live_until=None, cancelled=None):
     """Routes for one service day: the scheduled patterns plus any live trains.
 
     `live_trips`: [{"route", "dir", "stops": [station], "times": [seconds since midnight], "headsign"}].
     `live_until`: {(route, dir): seconds}: scheduled trains that start before this are
     covered by the live feed (or cancelled), so they're dropped.
+    `cancelled`: {(route, dir): {start seconds}}: scheduled trains the live feed says won't run.
     """
-    live_until = live_until or {}
+    live_until, cancelled = live_until or {}, cancelled or {}
     routes = []
     for pattern, starts in zip(timetable.patterns, timetable.starts_for(day)):
         cutoff = live_until.get((pattern["route"], pattern["dir"]))
         if cutoff is not None:
             starts = starts[bisect_left(starts, cutoff):]
+        gone = cancelled.get((pattern["route"], pattern["dir"]))
+        if gone:
+            starts = [s for s in starts if s not in gone]
         if starts:
             routes.append(Route(pattern["route"], pattern["dir"], pattern["stops"], pattern["offsets"], starts,
                                 pattern.get("headsign", ""), index=pattern["index"]))
@@ -161,10 +165,29 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         found = goal_time(current)
         if found and found[0] < best_goal:
             best_goal = found[0]
-            journeys.append(_reconstruct(labels, k, found[1], routes, goals[found[1]]))
+            journeys.append(_no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]]), boardable))
         if not marked:
             break
     return journeys
+
+
+def _no_backtracking(journey, boardable):
+    """Change at the first station both trains share, not one further on: riding past Sutphin Blvd to
+    Jamaica Center only to come back through Sutphin on the next train is the same trip, but sillier."""
+    parts = journey["parts"]
+    for n in range(len(parts) - 1):
+        if parts[n][0] != "ride" or parts[n + 1][0] != "ride":
+            continue
+        _, r1, t1, i1, j1 = parts[n]
+        _, r2, t2, i2, j2 = parts[n + 1]
+        for x in range(i1 + 1, j1):
+            sid = r1.stops[x]
+            y = r2.index.get(sid)
+            if y is not None and i2 < y < j2 and boardable(sid) and \
+                    r1.starts[t1] + r1.offsets[x] + CHANGE_SECONDS <= r2.starts[t2] + r2.offsets[y]:
+                parts[n], parts[n + 1] = ("ride", r1, t1, i1, x), ("ride", r2, t2, y, j2)
+                break
+    return journey
 
 
 MAX_RECONSTRUCT_STEPS = 64  # a journey has at most MAX_ROUNDS rides and a walk before each
