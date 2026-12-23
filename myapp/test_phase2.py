@@ -577,6 +577,17 @@ class TripApiTests(TestCase):
         self.assertEqual(data["trains"], [])
         self.assertTrue(data["estimated"])
 
+    def test_trains_api_never_fetches_railroad_feeds(self):
+        """The live-train map is subway only: the LIRR and Metro-North feeds aren't downloaded
+        for it, and don't count in its feed status."""
+        with mock.patch("myapp.arrivals.feed_data", side_effect=OSError("down")) as feed_data:
+            data = self.client.get("/api/trains/").json()
+        fetched = {call.args[0] for call in feed_data.call_args_list}
+        self.assertTrue(fetched)
+        self.assertNotIn(arrivals.MNR_FEED, fetched)
+        self.assertNotIn(arrivals.LIRR_FEED, fetched)
+        self.assertFalse(set(arrivals.RAIL_FEEDS) & set(data["feeds"]))
+
 
 class StripMapTests(SimpleTestCase):
     """The Stops page's strip maps: when each line stops where, transfers, accessibility."""
