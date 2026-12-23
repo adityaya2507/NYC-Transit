@@ -1276,8 +1276,8 @@ function renderTripOptions() {
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
-  if (tripResult.airtrain) { // to or from the JFK terminals: the AirTrain's own fare, not in the total (airtrain.py)
-    const a = tripResult.airtrain;
+  if (chosen.airtrain) { // this option takes the AirTrain: its own fare, not in the total (airtrain.py)
+    const a = chosen.airtrain;
     warnings.push(el("p", "trip-advisory airtrain-note", t(`airtrain.${a.direction === "to_airport" ? "to" : "from"}`, {
       fare: `$${a.fare.toFixed(2)}`, min: a.every_min[0], max: a.every_min[1],
     })));
