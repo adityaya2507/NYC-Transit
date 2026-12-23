@@ -13,6 +13,18 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
 
+## 2026-12-23 · Claude (Account 1) · CL-17 journey matrix and what it found
+
+**Did:** `python manage.py check_journeys` plans 560 repeatable journeys (five boroughs, overnight, arrive-by, step-free with
+elevators out, suspensions, weekend, addresses with buses, LIRR) and checks rules in `journey_checks.problems_with`. New
+"Journeys" CI job runs all of them when routing code or data changes; the normal suite runs about 50. It found BUG-41 to BUG-44,
+fixed in the same PR. `NEXT_DAY_SECONDS` (CL-15) is now 6 h, so an arrive-by early in the morning sees all its trains.
+**Station complexes** now come from `data/complexes.json` (the MTA's station list, data.ny.gov 39hk-dx4f, the same open-data
+portal as the entrances), not from the entrance rows. **Muse:** please add it to `docs/licensing.md`.
+**Everyone:** when you add a mode or change routing, add a kind to `journey_checks.cases` (Account 2: Metro-North, ferry).
+**Limits:** the 2017 test timetable; rules check that answers make sense, not that they're the best possible.
+**Shared files:** one line in `map.js`, one key in `i18n-nav.js` (non-English text needs a native check).
+
 ## 2026-12-23 · Claude (Account 1) · CL-15 trips across midnight
 
 **Did:** a service day's list (`Timetable.starts_for`, `Buses.starts`, `ferry.routes`, `schedule.departures`) now also

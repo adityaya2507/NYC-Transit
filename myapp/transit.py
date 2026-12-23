@@ -21,6 +21,7 @@ from .fares import trip_fare
 
 TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
+COMPLEXES_PATH = Path(__file__).with_name("data") / "complexes.json"  # the MTA's own list of joined stations
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
@@ -82,7 +83,12 @@ def lines():
 def load_exits():
     if not EXITS_PATH.exists():
         return {"exits": {}, "complexes": {}}
-    return json.loads(EXITS_PATH.read_text())
+    data = json.loads(EXITS_PATH.read_text())
+    # The complex ids in the entrance data have mistakes (it put Herald Sq in Union Sq's complex) and gaps,
+    # so use the MTA's station list: a station it doesn't join to another is a complex of its own (BUG-41).
+    joined = json.loads(COMPLEXES_PATH.read_text())["complexes"]
+    data["complexes"] = {s["id"]: joined.get(s["id"], s["id"]) for s in catalog()["stations"]}
+    return data
 
 
 def _all_exits(station_id):
@@ -456,10 +462,11 @@ def _graph():
             km = distance_km((a["lat"], a["lon"]), (b["lat"], b["lon"]))
             mixed = (a["id"] in lirr) != (b["id"] in lirr)  # LIRR <-> subway (Penn Station, Jamaica...)
             linked = km <= WALK_LINK_KM or (km <= SAME_NAME_LINK_KM and a["name"] == b["name"]) or (mixed and km <= LIRR_LINK_KM)
-            if linked or km <= STREET_WALK_KM:
+            joined = same_complex(a["id"], b["id"])  # the MTA's list, even when far apart (51 St - Lexington Av/53 St)
+            if linked or joined or km <= STREET_WALK_KM:
                 minutes = walk_minutes(km)
                 # "inside": a passage within one complex (free). Otherwise it's a walk on the street.
-                inside = linked and same_complex(a["id"], b["id"])
+                inside = joined
                 walks.setdefault(a["id"], []).append((b["id"], minutes, inside))
                 walks.setdefault(b["id"], []).append((a["id"], minutes, inside))
     return hops, {k: sorted(v) for k, v in served.items()}, walks
@@ -665,14 +672,15 @@ def _legs(path, start_label, end_label=None, step_free=False):
 
 
 def _siblings(station_id):
-    """The station plus same-named ones next to it: Times Sq-42 St is four ids, one place."""
+    """The station plus the same-named ones joined to it: Times Sq-42 St is four ids, one place. Not the
+    other 23 St or 72 St a few blocks away: those are different stations (BUG-42)."""
     stations = _stations()
     me = stations[station_id]
     if "lat" not in me:
         return [station_id]
     return [station_id] + [
         sid for sid, s in stations.items()
-        if sid != station_id and s["name"] == me["name"] and "lat" in s
+        if sid != station_id and s["name"] == me["name"] and "lat" in s and same_complex(station_id, sid)
         and distance_km((me["lat"], me["lon"]), (s["lat"], s["lon"])) <= SAME_NAME_LINK_KM
     ]
 
