@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 
 - Ops: `/ops/metrics/` shows how often walking directions fall back to estimates; navigation arrivals and reroutes are now counted (CL-04b, PR #11).

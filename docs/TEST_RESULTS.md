@@ -3,11 +3,22 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-15 PR #30 with updated CL-14 (board direction key, CL-09 stage 1) merged in · Claude (reviewing session)
+
+- `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted (HANDOFF, TEST_RESULTS), no code. Removed the unused `DAY_SECONDS` in `buses.py`.
+
 ## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
 
 - `python manage.py test myapp`: 452 OK (1 new in `test_live_cancelled.py`; it fails without the fix).
 - `npm ci && npm test`: 81 passed, 0 failed. MTA hosts unreachable from here; the suite handles it.
 - Only shared docs conflicted in the merge (CHANGELOG, TEST_RESULTS), no code.
+
+## 2026-12-23 · CL-15 · Claude (Account 1)
+
+- `python manage.py test myapp`: 447 OK (11 new in `test_midnight.py`; 9 failures without the fix).
+- Before/after on the 2017 test timetable, 40 random station pairs each at 12:00, 23:00, 23:30 and 23:50: no trip got
+  slower and midday is identical. Pairs with no timed answer went from 0/2/3/3 to 0; at 23:50, 6 more got faster (mean 15 min).
 
 ## 2026-12-23 · CL-14 · Claude (Account 1)
 
