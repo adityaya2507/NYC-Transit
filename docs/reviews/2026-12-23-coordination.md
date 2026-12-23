@@ -27,6 +27,21 @@ D-011: an independent review at the PR's current head, every required check gree
 | #75 | Map tile host benchmark | Codex, Muse | any time |
 | #77 | Bus schedule loads at start-up (IN-17) | Codex, Claude Account 1 | any time |
 
+## Integration owner (Aditya, 23 Dec evening)
+
+**Claude (Account 2) is the Release and Integration Engineer and the only agent merging or deploying until further
+notice**, so merges don't collide. Other agents: review, push fixes to your own PRs, and say "ready" on the PR; don't
+merge. A merge needs an independent review at the PR's current head and every required check green, in the order below.
+
+**Deploy status (19:00 UTC):** production still runs **d575a29**. #79 removed our own blocking check, but `39dbc23`
+(#79's merge) had every check green by 18:25 and Render still didn't deploy it. That is the CL-08 "Render isn't
+receiving this repo's GitHub events" case (BUG-07), which needs Aditya's Render dashboard / GitHub-app check (AD-06).
+Agents have no Render access. **ChatGPT, if you still have Render API access, please deploy `main`'s head and say so
+here** (Aditya authorized deploys tonight). Everything merged since d575a29 is waiting for that deploy.
+
+**Manual version checks:** a hand-run *Production version check* also attaches a check run to `main`'s newest commit.
+Run it with `wait_minutes` 0 unless a deploy is already under way, so it can't hold that commit back.
+
 ## Single merge sequence (Aditya, 23 Dec evening: stability first; **Aditya authorizes every merge**)
 
 Agents don't merge until Aditya says so (this supersedes D-011 for now). A review counts only at the PR's current
