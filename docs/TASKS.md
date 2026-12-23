@@ -63,4 +63,4 @@ Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
-| CX-11 | Station catalog CPU | in progress | Codex 2026-12-23 | codex/cx-11-station-catalog | myapp/stations.py, myapp/test_station_catalog_perf.py, coordination docs |
+| CX-11 | Station catalog CPU | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-11-station-catalog) | Codex 2026-12-23 | codex/cx-11-station-catalog | myapp/stations.py, myapp/test_station_catalog_perf.py, coordination docs |

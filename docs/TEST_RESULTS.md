@@ -24,6 +24,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
 - Not run: Browser tests (no page changed), search suite (search untouched).
 
+## 2026-12-23 · Codex · CX-11
+
+Django 429 passed, JS 81 passed. On a3a6f61 versus CX-11, median of 31 warm RequestFactory calls to stations_api went from 0.752 to 0.0025 ms. One pass over 493 station IDs took 3.459 to 0.054 ms and all names took 21.429 to 0.070 ms. Exact 117,244 response bytes preserved. Traced retained allocations including the response variable and indexes went from 551,721 to 598,338 bytes. No SQL permitted in new SimpleTestCase tests. No production checks.
+
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 
 - `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.

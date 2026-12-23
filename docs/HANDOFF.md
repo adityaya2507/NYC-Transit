@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 · Codex · CX-11
+
+Reuse bundled station JSON and indexed ID and unambiguous name lookups until the station import clears the catalog. Independent code and security review required. After authorized release compare the GET body with the bundled catalog and confirm fresh headers. Restart workers after external imports. Revert the PR and restart workers if results diverge. No schema change.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |
