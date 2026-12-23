@@ -1,0 +1,27 @@
+name: Inspect PATH GTFS
+
+# Push a branch named data-path-* to print what the official PATH GTFS contains (IN-05).
+# Read-only: prints to the log, pushes nothing.
+on:
+  push:
+    branches: ["data-path-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download and describe
+        run: |
+          set -e
+          url="https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/14843/PATHGTFS.zip"
+          curl -sSfL -A nyc-transit-class-project -o /tmp/path.zip "$url"
+          mkdir -p /tmp/path && cd /tmp/path && unzip -q /tmp/path.zip && ls -la
+          for f in agency.txt feed_info.txt routes.txt calendar.txt fare_attributes.txt fare_rules.txt transfers.txt; do echo "== $f"; head -n 15 "$f" 2>/dev/null || echo "(none)"; done
+          echo "== calendar_dates range"; [ -f calendar_dates.txt ] && (tail -n +2 calendar_dates.txt | cut -d, -f2 | sort | sed -n '1p;$p') || echo none
+          echo "== stops"; head -n 1 stops.txt; wc -l stops.txt; grep -c ",1," stops.txt || true; head -n 40 stops.txt
+          echo "== trips"; head -n 5 trips.txt; wc -l trips.txt
+          echo "== stop_times"; head -n 8 stop_times.txt; wc -l stop_times.txt
