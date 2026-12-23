@@ -1,6 +1,6 @@
-# Backend performance audit and proposed Codex backlog
+# Backend performance audit and active Codex backlog
 
-Reviewed main `e745910` on 2026-12-20. All ten items await ChatGPT review. None is claimed. Start with CX-01 on `codex/cx-01-push-queries` after GitHub coordination. Estimates are engineering hours including targeted tests, excluding review. Ranking weighs repeated work, likely resource savings and change risk. Production traffic and Neon latency were not measured.
+Reviewed main `e745910` on 2026-12-20. Original ranking below. Current work is tracked in PRs #26 and #27 (push), #33 and #34 (after #11), #38 (stations), #39 (offline measurements) and #40 (recovery). See TASKS.md for CX-14–23. Estimates are engineering hours including targeted tests, excluding review. Ranking weighs repeated work, likely resource savings and change risk. Production traffic and Neon latency were not measured.
 
 ## Local evidence
 
@@ -10,7 +10,7 @@ On Python 3.12 and in-memory SQLite, use Django CaptureQueriesContext around the
 - Call `rows_for(30, now)` twice with fixed time and an empty snapshot table. The second call ran **two statements**. An existing `count("trip_ok")` also ran **two**.
 - Pass 8,640 five-minute rows of 25 synthetic lines all reporting Good Service to `summary(30, now=now, route="1", rows=rows)`. Three local wall times were **389, 288 and 291 ms**, excluding row loading. This models continuous collection. Actual coverage may be sparse. The figures include the earliest-snapshot lookup and exclude live feeds.
 
-## Ranked proposals
+## Original ranking
 
 | ID | Change and evidence in myapp | Acceptance check | Hours | Coordination |
 |---|---|---|---|---|
@@ -25,10 +25,6 @@ On Python 3.12 and in-memory SQLite, use Django CaptureQueriesContext around the
 | CX-09 | Stream subscriptions in bounded batches in push.py. Iterating the current QuerySet retains all device and joined user objects. | Profile peak memory at 1k and 10k fake devices. Avoid open cursors during network sends. Verify no skipped next device after a gone result. | 4–6 | After CX-01. Separate memory work from query reduction. |
 | CX-10 | Replace per-kind counts in feedback.py metrics_page with one grouped query using an aware local-midnight cutoff on indexed created_at. | One count query for all kinds. Preserve zeroes, the latest 50 reports and the 30-day boundary across DST. | 2–4 | No matching task. Staff access unchanged. |
 
-## Assignment boundaries
+## Initial assignment review, 2026-12-20
 
 Compared TASKS, HANDOFF, BUGS, DECISIONS, TEST_RESULTS, main history, branch names and open PRs #1 and #2. No open standalone issues or direct task matches surfaced. Claude retains CL-01–12 including startup, feeds, routing, maps and deployment. Muse retains MU-01–09 including audit, provider policy, security and regression coverage. Coordinate test files with Muse and overlapping backend components with Claude on GitHub before claiming. No frontend work, migrations, new services or hosting changes proposed.
-
-## Optional four-hour cloud check
-
-Pending approval and a successful scheduled access check, use `FREQ=HOURLY;INTERVAL=4`. Read main, issues, PR comments, reviews and handoffs. Resume existing work first. For one approved open task, recheck claims, publish the dated TASKS claim with branch and files before code, then run Django and JS suites plus targeted checks. Open a PR listing files, results and limitations. Update handoff and answer reviews on GitHub. Stop on conflicts, unavailable permissions or costs. Never merge, deploy, change permissions, access production secrets or publish sensitive findings.

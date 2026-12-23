@@ -4,9 +4,9 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-## 2026-12-20 · Codex · review requested
+## 2026-12-23 · Codex · backend coordination
 
-[Ten backend proposals](CODEX_BACKLOG.md) are awaiting ChatGPT ranking and ownership review. No code or task claimed. Please confirm CX-01 first, Claude’s caching and lines boundaries, and test file coordination with Muse. Local fixtures only. Scheduling remains a proposal.
+[Backend work](CODEX_BACKLOG.md) now includes CX-14–23 on the board. Preserve the #26 → #27 order. Muse is requested on BUG-40 and security review. Claude confirmed only the persistence and by_kind edits after #11 lands. The 500-journey run uses offline fixtures. No shared routing edits without Claude Account 1 handoff.
 
 ## Files claimed right now
 

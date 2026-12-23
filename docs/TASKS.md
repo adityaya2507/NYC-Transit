@@ -58,3 +58,20 @@ Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 |---|---|---|
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
+
+## Codex · scalability and reliability
+
+These are active tasks. Publish a dated branch claim before changing code. Reuse the existing CX work linked in docs/CODEX_BACKLOG.md. Keep CX-02–06 and CX-08 with the current component owner until handoff.
+
+| ID | Task and completion check | Status | Coordination |
+|---|---|---|---|
+| CX-14 | Coalesce concurrent identical reads outside history. Prove one invocation per key and release waiters after errors. | open | Claude, separate from CX-05 and existing arrival locks |
+| CX-15 | Measure connection reuse and peak sessions under eight threads. Verify cleanup after outages before considering any pool. | open | Claude, no hosting or setting changes |
+| CX-16 | Bound non-history caches by retained bytes and age. Test prolonged key churn, import and expiry. | open | Claude, separate from CX-03/04 |
+| CX-17 | Trace background jobs and bound simultaneous workers. Exercise retry, shutdown and duplicate writes. | open | Claude on #11, Muse on push |
+| CX-18 | Test overlapping feed refreshes, worker isolation and source age. Preserve unavailable states when timestamps cannot establish freshness. | open | Both Claude accounts |
+| CX-19 | Profile large response serialization beyond CX-11. Verify full response equivalence and retained memory before caching. | open | Map and line owners |
+| CX-20 | Identify slow queries using synthetic plans and query fingerprints without parameters. Test overhead and exclude user data. | open | Muse on logging |
+| CX-21 | Extend #39 regression budgets with paired repeat runs, queue-inclusive timings and stable SQL ceilings. Avoid wall-time CI gates on shared runners. | open | Muse |
+| CX-22 | Exercise provider timeouts, unavailable feeds and expired schedules offline. Verify cooldown and recovery without stale live labels. | open | Claude and Muse |
+| CX-23 | Compare 500 deterministic borough journeys, count redundant RAPTOR runs and verify serialized alternatives, arrivals, accessibility and fares. | in progress | Codex 2026-12-23, codex/cx-23-routing-benchmark, isolated benchmark only in myapp/test_route_benchmark.py and docs. Claude Account 1 owns runtime. |
