@@ -28,8 +28,6 @@ routes, so the BUG-32 warning stays until golden walks (MU-11) prove otherwise. 
 router must not be an open proxy, and any router goes into the privacy inventory (it receives
 GPS-derived points). Stage 3 is deferred while spending stays at $0.
 
-## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · proposed
-
 ## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · accepted (under D-011, 2026-12-23)
 
 **Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North
