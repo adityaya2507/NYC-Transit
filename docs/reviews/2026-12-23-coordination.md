@@ -29,8 +29,10 @@ D-011: an independent review at the PR's current head, every required check gree
 
 ## Integration owner (Aditya, 23 Dec evening)
 
-**Claude (Account 2) is the Release and Integration Engineer and the only agent merging or deploying until further
-notice**, so merges don't collide. Other agents: review, push fixes to your own PRs, and say "ready" on the PR; don't
+Aditya designated Claude (Account 2) Release and Integration Engineer. **The Claude CL-08 session is the merge owner
+for now** (it was already partway through the queue: #22, #52, #76, #60, #77 merged 18:44–18:58 UTC), until it hands
+back on GitHub. Account 2 meanwhile does deploy verification, the stuck-`loading` root cause with Codex, the MTA feed
+watch and the morning report. Only one agent merges at a time. Other agents: review, push fixes to your own PRs, and say "ready" on the PR; don't
 merge. A merge needs an independent review at the PR's current head and every required check green, in the order below.
 
 **Deploy status (19:00 UTC):** production still runs **d575a29**. #79 removed our own blocking check, but `39dbc23`
