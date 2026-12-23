@@ -4,6 +4,28 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-007 · 2026-12-21 · Map engine: move to MapLibre GL + OpenFreeMap, staged · proposed (needs Aditya)
+
+Context: CL-03, `docs/map-engine-evaluation.md`. D-003 keeps Leaflet unless there is a
+demonstrated technical reason. The reason: OSM's tile policy (BUG-10) forbids offline use and lets
+the OSMF block the app without notice, and raster labels turn upside-down in heading-up navigation.
+Options: (A) stay on Leaflet + OSM raster; (B) MapLibre GL JS + OpenFreeMap vector tiles, free, no
+key; (C) MapLibre + a self-hosted NYC PMTiles extract, which needs a host with range requests
+(new account or a second Render service). Leaflet + protomaps-leaflet was looked at and dropped.
+
+Proposal: B, staged and behind a flag (`/map/?map=gl`) until Lighthouse on slow 4G shows it is no
+worse than today; Leaflet + OSM stays as the no-WebGL fallback. C only after Aditya picks a host.
+Do the progressive-loading work (line shapes, stations in view) regardless: most of today's ~1 s
+TBT on `/map/` and `/plan/` is our own drawing, not the engine.
+
+Consequences: ~380 KB more gzipped JS on map pages; ~7–8 working days in several PRs; CSP change in
+`myapp/middleware.py` (Muse, once hosts are fixed); tile/glyph/sprite hosts added to the privacy
+inventory. Muse reviewed OpenFreeMap's terms on PR #8 (online use fine; offline needs the
+User-Agent question settled). The Leaflet fallback keeps BUG-10. PR #48 (IN-11) is the step-2
+prototype: fewer bytes and requests but ~1 s slower to ready, so the default switch isn't
+justified yet. C (self-hosted PMTiles) is a separate decision. Nothing changes until this is
+accepted, and merging the evaluation doc doesn't start implementation.
+
 ## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · accepted (under D-011, 2026-12-23)
 
 **Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North

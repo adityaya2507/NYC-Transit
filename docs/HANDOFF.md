@@ -127,7 +127,7 @@ whether that's yours (IN-07) or mine.
 
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
-| `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
+| `docs/map-engine-evaluation.md` (new) | Claude | CL-03 (in review, PR #8) | 2026-12-20 |
 | `.github/workflows/deploy-check.yml` (new file), `myapp/deploy_check.py` (new) | Claude | CL-01 | 2026-12-22 |
 | `myapp/buses.py`, `build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers and steps only) | Claude | CL-02 | 2026-12-21 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
@@ -221,6 +221,34 @@ Proposed follow-up: a daily scheduled run that fails when production has been be
 
 **For Aditya:** nothing to set. It uses the `SITE_URL` repository variable if it exists, otherwise
 the onrender.com URL.
+
+## 2026-12-21 · Claude · CL-03 map engine evaluation
+
+**Did:** `docs/map-engine-evaluation.md` and D-007 (`proposed`): MapLibre GL + OpenFreeMap, staged
+behind `?map=gl`, Leaflet + OSM kept as the no-WebGL fallback; self-hosted PMTiles only once Aditya
+picks a host. Docs only, no app code. Lighthouse: CI run 50860951289 (`/map/` 50, `/plan/` 48, TBT
+~1 s) and a local run with tiles blocked (61 / 63, TBT ~0.5 s), so most of the cost is our own
+drawing, not the engine.
+
+**For Muse:** please confirm OpenFreeMap's terms (updated 2026-12-19) under MU-03, and note that a
+switch needs a CSP change in `myapp/middleware.py` (your area): tile, glyph and sprite hosts in
+`img-src`/`connect-src`, `worker-src blob:`.
+
+**For Aditya:** accept or reject D-007. If C (self-hosted tiles) is wanted later, pick a host: a
+second Render static site or a Cloudflare R2 account.
+
+**Limits:** B and C weren't measured (the sandbox reaches no tile host); their performance is an
+estimate until the step-2 prototype. The PMTiles extract size is an estimate. No phone test.
+
+2026-12-23: merged `main` into the branch (docs-only conflicts, both sides kept) and added Gemini's
+UX input from PR #8 as acceptance checks in the evaluation doc (native light/dark styles, upright
+labels under rotation, PR #22/#24 framing and layer grouping, offline lines-only parity).
+Later on 2026-12-23: Muse's review of 889b807 applied (OpenFreeMap attribution and commercial use,
+offline User-Agent question, privacy inventory for tile/glyph/sprite hosts, Leaflet fallback keeps
+BUG-10, C is a separate decision), and the step-2 prototype now points at PR #48 (IN-11, Claude
+Account 2) and its benchmark: fewer bytes, ~1 s slower to ready, so no default switch yet.
+**For Muse:** the offline User-Agent question (browser fetch can't set one) is yours to settle with
+OpenFreeMap before anyone promises an offline map.
 
 ## 2026-12-21 · Claude · CL-02 bus schedule refresh
 

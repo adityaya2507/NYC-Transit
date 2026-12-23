@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Docs: map engine evaluation (CL-03) and decision proposal D-007. Nothing changes for riders yet.
 - Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
   on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push

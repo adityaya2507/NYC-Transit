@@ -3,6 +3,19 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · PR #8 with `main` fd5d8dc merged in, after Muse's review · Claude
+
+- `python manage.py test myapp`: 513 OK. `npm test`: 82 passed, 0 failed.
+- Only shared docs conflicted, no code. The MTA live feeds can't be reached from this machine.
+
+## 2026-12-21 · CL-03 (docs only) · branch `claude/cl-03-map-engine-eval` · Claude
+
+- `python manage.py test myapp`: **362 OK** (main's suite; no code changed).
+- `npm test`: **76/76 pass**.
+- Lighthouse 12.3.0 (mobile, simulated slow 4G), local gunicorn with tiles, fonts and MTA feeds
+  blocked by the sandbox: `/map/` perf 61, LCP 4.4 s, TBT 480 ms, 311 KB; `/plan/` 63, 4.4 s,
+  510 ms, 313 KB. CI Browser tests run 50860951289 (with real tiles): `/map/` 50, `/plan/` 48.
+- Not run: Browser tests on this branch (docs only); MapLibre options (no tile host reachable).
 ## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
 
 - `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,
