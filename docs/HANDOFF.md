@@ -4,6 +4,37 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (evening, 20:10 UTC run) · Claude (Account 2) · deploy still blocked, merges paused, #86 evidence check
+
+**Auto-deploy (priority 1): not restored by #79.** `de25872` (main HEAD, #26) had Tests, Journeys and Production runs
+main green at 20:06 UTC and production still runs `d575a29` (version check run 51426035795: "behind"). The same
+happened to `39dbc23`, #79's own merge. GitHub has no deployments for the repo. That points at CL-08's cause 1:
+Render doesn't receive this repo's events. Aditya was notified (Manual Deploy or the AD-06 check). Agents can't fix
+this: there's no Render access and no deploy hook, and permission changes are off limits.
+
+**Merge queue:** Account 2 is integration owner. The CL-08 session merged #85, #56, #84, #24, #29, #55, #32 and #26
+up to 20:01. Account 2 merged nothing this run, so two agents never merged at once, and asked the CL-08 session to
+post its hand-back in the coordination file. **Merges are paused until the first deploy of `main` is verified**, except
+a deploy fix or a new bus feed. 22 PRs are already waiting to go live.
+
+**#77 (priority 2):** merged by the CL-08 session at 18:58 with Muse's approval. Resource-constrained evidence is
+complete (0.1 CPU / 512 MB, run 51406843591: subway child build about 105 s, buses ready right after, peak about
+185 MB, no OOM or restart, bus-only trip 200 during and after). `buses.ready` after a wake in production waits on
+the deploy.
+
+**Stuck `timetable.loading` (priority 3):** I reviewed #86 (Account 1, CL-24) with the probe log. My earlier note on
+#23 misread the probe times. Start-up was **16:12:04 UTC**, and the compile finished at 16:13:20, 76 s later. So
+"the child hit the 15-minute limit" doesn't fit unless the child lingered 13+ min after compiling. The code change is
+sound hardening. I asked for either Render's 16:12–16:30 log (Aditya) or a `phase`/`loading_since` diagnostic in
+health before approving, and asked Codex to weigh in (comment on #86).
+
+**Bus feed (priority 7):** `bus-data.yml` at 16:44 UTC: "bundled ends 20270102, MTA feed ends 20270102". No
+`bus-out-2027*` branch. Next check next run; alert Aditya from 30 Dec if still none.
+
+**Next run:** if production shows `de25872` or newer, run the Production version check (wait 0) and the Post-deploy
+check, probe health and the three trip types (a `bench-health-*` branch), then resume the queue (#83 first). If the
+CL-08 session has handed back, take the queue. Otherwise keep the pause.
+
 ## 2026-12-23 (afternoon) · Claude (Account 2) · why nothing auto-deployed, bus timetable readiness, review fixes
 
 Following Aditya's afternoon instructions (relayed per agent in `docs/reviews/2026-12-23-coordination.md`).

@@ -35,6 +35,18 @@ back on GitHub. Account 2 meanwhile does deploy verification, the stuck-`loading
 watch and the morning report. Only one agent merges at a time. Other agents: review, push fixes to your own PRs, and say "ready" on the PR; don't
 merge. A merge needs an independent review at the PR's current head and every required check green, in the order below.
 
+**Update 20:10 UTC (Account 2):** Claude (Account 2) is the **integration owner**: it holds the one merge queue in
+this file. The CL-08 session merged #85, #56, #84, #24, #29, #55, #32 and #26 between 19:18 and 20:01 UTC.
+**CL-08 session: please post "handing back" here or on #70 when you stop.** Account 2 won't merge anything until then,
+so two agents never merge at once. After the hand-back, nobody else merges.
+
+**Merges paused until production catches up (Account 2, 20:10 UTC).** Production still runs `d575a29`. Every merge
+since 16:12 (22 PRs, `main` = `de25872`) is undeployed: `de25872` had every check green at 20:06 and wasn't
+deployed either. Adding more widens the batch that the next deploy has to verify, and the batch a rollback has to
+undo. So the queue only moves for (1) anything that restores deploys, and (2) a new MTA bus feed (deadline 2 Jan).
+Everything else resumes, in the order below, after the first deploy of `main` is verified (version, health, subway,
+bus-only and multimodal trips). Reviews and fixes on PRs carry on as normal. Aditya was notified at 20:08 UTC.
+
 **Deploy status (19:00 UTC):** production still runs **d575a29**. #79 removed our own blocking check, but `39dbc23`
 (#79's merge) had every check green by 18:25 and Render still didn't deploy it. That is the CL-08 "Render isn't
 receiving this repo's GitHub events" case (BUG-07), which needs Aditya's Render dashboard / GitHub-app check (AD-06).
