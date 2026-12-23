@@ -26,3 +26,16 @@ class FeedbackMetricsTests(TestCase):
                 self.assertEqual(result["Wrong exit"], 1)
                 self.assertEqual(list(result), list(dict(Feedback.KINDS).values()))
                 self.assertEqual(sum(result.values()), 3)
+
+    def test_staff_view_uses_three_queries(self):
+        from unittest.mock import Mock
+        from django.test import RequestFactory
+        from .feedback import metrics_page
+
+        request = RequestFactory().get("/ops/metrics/")
+        request.user = Mock(is_active=True, is_staff=True)
+        Feedback.objects.create(kind="route", message="fixture")
+        with self.assertNumQueries(3):
+            response = metrics_page(request)
+        self.assertContains(response, "fixture")
+        self.assertEqual(response["Cache-Control"], "no-store")

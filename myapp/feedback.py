@@ -20,6 +20,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .models import DailyCount, Feedback
+from .feedback_metrics import feedback_by_kind
 
 MAX_BODY = 20_000
 EVENTS = {
@@ -141,7 +142,7 @@ def metrics_page(request):
     rates["walk_estimate"] = round(100 * fallback / walks, 1) if walks else None
     rates["walk_busy"] = round(100 * totals.get("walk_busy", 0) / walks, 1) if walks else None
     feedback = Feedback.objects.all()[:50]
-    by_kind = {label: Feedback.objects.filter(kind=k, created_at__date__gte=since).count() for k, label in Feedback.KINDS}
+    by_kind = feedback_by_kind(since)
     response = render(request, "myapp/ops_metrics.html", {
         "days": days, "names": names, "grid": [(d, [table.get((d, n), 0) for n in names]) for d in days],
         "totals": [totals[n] for n in names], "rates": rates, "feedback": feedback, "by_kind": by_kind,

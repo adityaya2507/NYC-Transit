@@ -6,7 +6,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-23 · Codex · CX-10
 
-Added a grouped feedback totals helper pending integration with #11. No caller changed. After #11 coordination replace only the by_kind calculation, retaining staff access, walk rates and latest 50 reports.
+The staff metrics view now groups feedback totals after #11. Staff checks, walk rates and latest 50 reports remain unchanged. Verify totals on synthetic fixtures after authorized release. Revert this PR if counts diverge. No migration.
 
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
