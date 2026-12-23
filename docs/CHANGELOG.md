@@ -7,6 +7,7 @@ deploys, move those lines under the deployed commit and date.
 
 - Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
   instead of giving up on the first "502" (BUG-35, CL-23, PR #83).
+- The bus schedule loads as the server starts, so the first trip after the site wakes up can use buses, and health says the schedule is ready (IN-17).
 - Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
   on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
@@ -36,6 +37,7 @@ deploys, move those lines under the deployed commit and date.
 
 - Docs: incident levels and a troubleshooting runbook (`docs/runbooks/incidents.md`, IN-82) and a shared release checklist (`docs/runbooks/release-checklist.md`, IN-73).
 - Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
+- Offline copy: installing the app keeps every page it can reach even if one fails; a deploy or cold-start error shows the last saved page (marked as not live) instead of an error; planned trips no longer pile up copies of the planner page; redirected pages are no longer kept, which Safari refuses to show (IN-60).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 
 - Ops: `/ops/metrics/` shows how often walking directions fall back to estimates; navigation arrivals and reroutes are now counted (CL-04b, PR #11).
