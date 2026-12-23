@@ -15,7 +15,7 @@ from google.transit import gtfs_realtime_pb2
 
 from .mta import ROUTE_ALIASES
 from .stations import catalog
-from .transit import direction_between, rail_stations
+from .transit import direction_between, lirr_stations, mnr_stations
 from .transit import station as find_station
 
 LIRR_STATION = "L"  # LIRR station ids are "L" + the feed's stop id
@@ -186,8 +186,12 @@ def feed_age(feed, now=None):
     return (now or time.time()) - stamp
 
 
-def _names(rail=False):
-    stations = rail_stations().values() if rail else catalog()["stations"]
+def _names(station_id=""):
+    """Stop id -> name for the network a station belongs to. LIRR and Metro-North both number their
+    stops 1, 2, 3..., so each railroad's names are looked up on their own."""
+    stations = next((rail.values() for rail in (lirr_stations(), mnr_stations()) if station_id in rail), None)
+    if stations is None:
+        stations = catalog()["stations"]
     return {g: s["name"] for s in stations for g in s["gtfs_stop_ids"]}
 
 
@@ -203,7 +207,7 @@ def station_arrivals(station, now=None):
                 errors += 1
             else:
                 indexes.append(result)
-    names = _names(rail=station["id"] in rail_stations())
+    names = _names(station["id"])
     found = {NORTH: [], SOUTH: []}
     for index in indexes:
         for stop in station["gtfs_stop_ids"]:

@@ -185,3 +185,21 @@ class LiveDeparturesTests(SimpleTestCase):
     def test_every_metro_north_line_has_a_feed(self):
         for route in tr.mnr_names():
             self.assertEqual(arrivals.FEED_FOR_ROUTE[route], arrivals.MNR_FEED)
+
+
+class SharedStopIdTests(SimpleTestCase):
+    """LIRR and Metro-North stop ids overlap ("1", "4", ...): names must come from the right railroad."""
+
+    def test_names_are_looked_up_per_railroad(self):
+        mnr.reset()
+        _clear_caches()
+        try:
+            shared = set(arrivals._names("MN1")) & set(arrivals._names(next(iter(tr.lirr_stations()))))
+            self.assertTrue(shared)  # the overlap is real in the bundled data
+            stop = sorted(shared)[0]
+            self.assertIn(arrivals._names("MN1")[stop], {s["name"] for s in tr.mnr_stations().values()})
+            lirr_any = next(iter(tr.lirr_stations()))
+            self.assertIn(arrivals._names(lirr_any)[stop], {s["name"] for s in tr.lirr_stations().values()})
+        finally:
+            mnr.reset()
+            _clear_caches()
