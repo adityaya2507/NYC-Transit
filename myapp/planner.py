@@ -249,7 +249,8 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
     for pi in chosen:
         starts = schedule.starts(pi, ctx.day)
         p = schedule.patterns[pi]
-        r = router.Route(p.route, p.dir, [bus.node(x) for x in p.stops], p.offsets, starts, p.headsign, mode="bus")
+        r = router.Route(p.route, p.dir, [bus.node(x) for x in p.stops], p.offsets, starts, p.headsign, mode="bus",
+                         no_pickup=p.no_pickup, no_dropoff=p.no_dropoff)
         r.pattern = p
         routes.append(r)
     if not routes:

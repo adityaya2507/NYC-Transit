@@ -81,3 +81,49 @@ class ExpressPricingTests(Harness):
         self.assertTrue(any(uses_express(o) for o in options), "the express stays as the alternative")
         with patch.object(planner, "EXPRESS_MIN_SAVING_SECONDS", 0):  # with no bar, the quickest (express) leads
             self.assertTrue(uses_express(self.plan(BAY_RIDGE_77, WALL_ST)["options"][0]))
+
+
+class BoardingFlagTests(SimpleTestCase):
+    """Review of #50: GTFS pickup_type / drop_off_type are honoured (MTA express buses use them at almost
+    every stop; the NJ Turnpike timing points have neither)."""
+
+    @staticmethod
+    def feed(flags):
+        import io
+        import zipfile
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as zf:
+            zf.writestr("routes.txt", "route_id,route_short_name\nR1,SIM99\n")
+            zf.writestr("trips.txt", "route_id,service_id,trip_id,direction_id,trip_headsign\nR1,WK,T1,0,MIDTOWN\n")
+            zf.writestr("stops.txt", "stop_id,stop_name,stop_lat,stop_lon\n"
+                        "A,ELTINGVILLE,40.54,-74.16\nB,N.J. TPKE,40.64,-74.21\nC,W 42 ST,40.75,-73.99\n")
+            zf.writestr("calendar.txt", "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+                        "WK,1,1,1,1,1,0,0,20261201,20270301\n")
+            rows = "".join(f"T1,{clock},{clock},{stop},{n},{pu},{do}\n"
+                           for n, (stop, clock, (pu, do)) in enumerate(zip("ABC", ("07:00:00", "07:20:00", "07:50:00"), flags), 1))
+            zf.writestr("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type\n" + rows)
+        return zipfile.ZipFile(io.BytesIO(out.getvalue()))
+
+    def test_the_build_keeps_where_a_bus_doesnt_stop_for_riders(self):
+        table = buses.compile_feeds({"si": self.feed([("0", "1"), ("1", "1"), ("1", "0")])})
+        pattern = buses.Pattern(table["patterns"][0], table["stop_ids"])
+        self.assertEqual((sorted(pattern.no_pickup), sorted(pattern.no_dropoff)), ([1, 2], [0, 1]))
+
+    def test_a_pattern_with_no_flags_stores_none(self):
+        table = buses.compile_feeds({"si": self.feed([("0", "0")] * 3)})
+        self.assertNotIn("no_pickup", table["patterns"][0])
+        self.assertEqual(buses.Pattern(table["patterns"][0], table["stop_ids"]).no_pickup, frozenset())
+
+    def test_the_router_never_boards_or_alights_where_the_bus_doesnt_stop(self):
+        from myapp import router
+        express = router.Route("SIM99", "0", ["a", "nj", "c"], [0, 1200, 3000], [7 * 3600], mode="bus",
+                               no_pickup=frozenset({1, 2}), no_dropoff=frozenset({0, 1}))
+        routes = [express]
+        serving = router.index_routes(routes)
+        # From the NJ Turnpike stop: it can't be boarded there, so no journey.
+        self.assertEqual(router.raptor(routes, serving, {}, [("nj", 0)], {"c": 0}, 6 * 3600), [])
+        # From Eltingville to the NJ Turnpike stop: it doesn't let off there.
+        self.assertEqual(router.raptor(routes, serving, {}, [("a", 0)], {"nj": 0}, 6 * 3600), [])
+        # Eltingville to W 42 St is fine.
+        found = router.raptor(routes, serving, {}, [("a", 0)], {"c": 0}, 6 * 3600)
+        self.assertEqual(found[0]["arrive"], 7 * 3600 + 3000)
