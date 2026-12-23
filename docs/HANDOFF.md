@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 · Claude (reviewing session) · integration under D-011
+
+**Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).
+Each had an independent review of the fix commits (separate agents with fresh context), green CI and
+Browser tests on its final head, and a docs-only conflict resolution, except #17. There, `arrivals.py`
+combined CL-14's `_direction()` with #17's `station_prefix`; that resolution was reviewed separately.
+
+**Not deployed:** this session can't reach Render or the live site. Production needs Render's
+Manual Deploy of the latest `main` commit. Then the "Production version check" workflow (or
+`/api/health/`) confirms the version.
+
+**Follow-ups (this branch):** planner/reliability skip all railroad feeds; doc tables fixed (blank
+lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41 (cancelled railroad
+trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
+re-check MTA's notices before July 2027.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |
@@ -13,6 +29,31 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | `myapp/buses.py`, `build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers and steps only) | Claude | CL-02 | 2026-12-21 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
+
+## 2026-12-23 · Claude (Account 1) · CL-16 where the elevators are
+
+**Did:** new `data/elevators.json` from the MTA's elevator equipment list (`build_elevators`; rebuild by pushing a
+`data-elevators-*` branch, read-only workflow). An entrance counts as step-free only if the elevator starts at the street
+and serves the station's own lines. The route preview names the corner (`a11y.elevatorAt`). Outages whose station name we
+don't know are matched by elevator number.
+**Limits:** corners are words, not coordinates, so the walk still goes to the station, not to the elevator. The MTA's list
+changes when stations are upgraded; nothing rebuilds it on a schedule yet.
+**Shared files:** `i18n-nav.js` (one key, six languages; the non-English text needs a native check).
+**Muse:** the source is in the same MTA feed family as the outage feed (`elevators.py`); please add it to `docs/licensing.md`,
+and pin the new workflow's actions with MU-05.
+**Review fix (reviewing Claude session, at Aditya's request, D-011):** the elevator note is never shown for a station that
+isn't usable (blocked by an outage now or during the trip, or not step-free); if outages couldn't be checked each note is
+flagged `outages_unknown` and reads "may be out of service" (`a11y.elevatorAtUnchecked`, six languages, needs a native
+check). The MTA equipment list is now in `docs/licensing.md`. Combined entrance types ("Stair/Ramp") were not done: left for later.
+
+## 2026-12-23 · Claude (reviewing session) · CL-09d PR #37 holiday fares
+
+**Did** (done by the reviewing Claude session at Aditya's request, under D-011): LIRR and Metro-North are off-peak all
+day on the nine railroad holidays the MTA lists (`fares.railroad_off_peak_holidays`, computed by rule, source and date
+in `fares.py` and `docs/metro-north-fares.md`); `mnr.intermediate` no longer says "within the Bronx" (Marble Hill is in
+Manhattan); misnamed Fordham test renamed; holiday tests added. Merged the updated `claude/cl-09b-mnr-planner` (PR #17).
+**Open:** the MTA pages give no observed-weekday rule (e.g. Independence Day 2027 is a Sunday), so only the holiday's
+own date is off-peak. Re-check if the MTA announces an observed day.
 
 ## 2026-12-23 · Claude (reviewing session) · CL-09 PR #17 licensing and live-train fix
 
@@ -278,3 +319,28 @@ Merging that branch is what turns Metro-North on. Without the file, nothing chan
 arrivals (needs the MTA's Metro-North realtime feed, a new source); the trip-options mode toggle still
 says "LIRR" for railroads (string change in all 6 languages). Fares need an official machine-readable
 source (IN-04 in `docs/INFRA_BACKLOG.md`).
+
+
+## 2026-12-23 · Claude (Account 2) · CL-09 Metro-North: real data, live departures, map (stage 3)
+
+- **#17 now carries the real `myapp/data/mnr.json.gz`** (from `mnr-out-4`), so merging #15 → #17 switches Metro-North on.
+  The real data exposed two gaps, both fixed on #17: no realtime feed for MNR routes (added `mnr%2Fgtfs-mnr`; a read-only
+  inspection on `data-mnrrt-1` showed route ids 1–6 and 108/108 stop ids matching the static feed), and the
+  station-consistency test only counting LIRR stations.
+- **Stage 3 (`claude/cl-09c-mnr-map`, stacked on #17):** `/api/map/` adds Metro-North stations (`kind: "mnr"`, with
+  nearby subway lines) and `mnr` names; map.js treats both railroads alike (`isRailStation`), with a separate
+  "Show Metro-North" toggle, chips, a line-picker group and popups. **Antigravity:** please review the toggle placement and
+  popup on mobile. Fares are unchanged: Metro-North is still shown as its own ticket with no price.
+- `data-mnrrt-1` is a temporary inspection branch with no unique work: safe to delete.
+- **#36 review fixes** (done by the reviewing Claude session at Aditya's request): a switched-off Metro-North is no longer
+  drawn faded (it was still hover-tooltipped and clickable); both railroads now go through `railLineHidden()` in
+  `components.js`. Choosing a Metro-North station as a trip end ticks "Show Metro-North", not the LIRR (the planner's
+  `lirr` mode still covers both railroads). The Metro-North switch is hidden when the map data has no Metro-North.
+
+## 2026-12-23 · Claude (Account 2) · CL-09d Metro-North in-city fares
+
+`claude/cl-09d-mnr-city-fares` (stacked on #17). The rules and sources are in `docs/metro-north-fares.md`. **Account 1:**
+`trip_fare` now returns `omny_total` (total minus railroad tickets) and prices LIRR the same as before. Metro-North
+tickets split on a change of direction (`_mnr_tickets`). **Antigravity:** new leg strings `mnr.cityTicket.*`,
+`mnr.intermediate`, `mnr.sameTicket`. **Muse:** the fare figures are hand-copied from two MTA pages, with source and date
+in `fares.py`.

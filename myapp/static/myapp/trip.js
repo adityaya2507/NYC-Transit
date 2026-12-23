@@ -172,6 +172,11 @@ export function stepFreeNotes(result, option) {
   if (result.step_free_status !== STEP_FREE_VERIFIED) notes.push({ key: "a11y.noVerified", text: t("a11y.noVerified") });
   if (names(STATION_NOT_STEP_FREE)) notes.push({ key: "a11y.stationNotStepFree", text: t("a11y.stationNotStepFree", { stations: names(STATION_NOT_STEP_FREE) }) });
   if (names(ENTRANCE_UNVERIFIED)) notes.push({ key: "a11y.entranceUnverified", text: t("a11y.entranceUnverified", { stations: names(ENTRANCE_UNVERIFIED) }) });
+  // The server never lists an elevator at a station that is blocked; if outages weren't checked it flags each one.
+  (grade.elevators || []).forEach((e) => {
+    const key = e.outages_unknown ? "a11y.elevatorAtUnchecked" : "a11y.elevatorAt";
+    notes.push({ key, text: t(key, { station: e.station, places: e.at.join("; ") }) });
+  });
   if ((option.legs || []).some((leg) => isStreetWalk(leg) || (leg?.kind === "walk" && leg.how === "outside"))) notes.push(streetSteps);
   return notes;
 }
@@ -544,7 +549,9 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const paid = leg.fare_paid;
       if (leg.mode === "ferry") body.append(el("p", "meta", t("ferry.typical")));
       const fareLine = leg.mode === "ferry" ? t("ferry.free")
-        : isMnr(leg.route) ? t("trip.mnrTicket")
+        : isMnr(leg.route) ? (paid === 0 ? t("mnr.sameTicket")
+          : Number.isFinite(paid) ? t(leg.mnr_period === "any" ? "mnr.intermediate" : `mnr.cityTicket.${leg.mnr_period === "peak" ? "peak" : "offPeak"}`, { fare: fareText(paid) })
+            : t("trip.mnrTicket"))
         : isLirr(leg.route) ? (Number.isFinite(paid) ? t(`lirr.cityTicket.${leg.lirr_period === "peak" ? "peak" : "offPeak"}`, { fare: fareText(paid) }) : t("trip.lirrTicket"))
         : paid === 0 ? t("trip.freeTransfer")
           : Number.isFinite(paid) && i > 0 && option.legs.slice(0, i).some((l) => l.kind === "ride" && l.fare_paid > 0) && paid < 7.25 && leg.mode === "bus" && /^(BM|BxM|QM|SIM|X)\d/.test(leg.route)
