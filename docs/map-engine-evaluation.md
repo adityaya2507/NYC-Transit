@@ -101,11 +101,17 @@ weeks when the prototype starts.
 | Limits | "heavy use" undefined; block without notice | none stated for web maps; offline downloads ≤ 3,000 tiles and ≤ 50 MB each, ≤ 4 parallel requests, user-started | ours |
 | SLA | none | none ("as-is", may stop without notice) | as good as the host |
 | Offline street map | **not allowed** | allowed within the limits above | allowed |
-| Attribution | "© OpenStreetMap contributors", visible | OpenStreetMap + OpenMapTiles in the style | OpenStreetMap (ODbL produced work) + Protomaps |
-| Sign-up | no | no (web apps send a Referer; no key) | depends on host |
+| Attribution | "© OpenStreetMap contributors", visible | "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" (code MIT, data ODbL) | OpenStreetMap (ODbL produced work) + Protomaps |
+| Sign-up | no | no (no key, no cookies; web apps identified by Referer) | depends on host |
+| Commercial use | allowed under the policy | allowed (Muse, MU-03 review) | yes |
+| Privacy | each tile request sends the rider's IP and viewport to the OSMF | each tile, glyph and sprite request sends IP and viewport to OpenFreeMap | only to our host |
 
-OpenFreeMap's terms were last updated 2026-12-19; Muse should confirm them under MU-03 before any
-switch. OpenFreeMap is one person's donation-funded project, so B's real risk is the same kind as
+OpenFreeMap's terms were last updated 2026-12-19. Muse reviewed them under MU-03 on PR #8
+(2026-12-23, commit 889b807): free, no stated limits, no key or cookies, commercial use allowed, no
+SLA. The tile, glyph and sprite hosts go into the privacy inventory (they see IP and viewport), as
+today's OSM tile host should. **The no-WebGL Leaflet fallback keeps OSM raster tiles, so it keeps
+BUG-10's exposure** for the riders who use it; a policy-safe raster source for the fallback is a
+separate question. OpenFreeMap is one person's donation-funded project, so B's real risk is the same kind as
 A's (it could stop), just with an explicit offline allowance and no "heavy use" clause. C removes
 the third-party dependency but adds a file we must rebuild and host.
 
@@ -133,6 +139,9 @@ So C can't start without an Aditya decision on hosting, and B can.
   **973 tiles at z0–14** (computed for the box −74.26, 40.49 to −73.70, 40.92), under the
   3,000-tile limit; MapLibre overzooms z14 tiles for closer views. Whether it fits under 50 MB per
   download isn't known until measured; if not, split it by borough as the terms allow.
+  The terms also ask offline-downloading apps for a **unique User-Agent**. A browser `fetch` can't
+  set one, so before we promise an offline map we must confirm with OpenFreeMap that a PWA's
+  user-started download, identified by its Referer, is acceptable (Muse, MU-03).
 - **C:** the whole file is ours; a borough-sized extract could be cached by the service worker.
 
 ## Effort
@@ -156,9 +165,9 @@ stops, entrances, ferry), `live-trains.js` (moving train markers), `walk.js` and
 **About 7–8 working days** for a full switch, done as several PRs. C adds the extract workflow and
 hosting on top (~1 day once hosting is approved).
 
-Risks: WebGL off or lost (old phones, some privacy browsers): keep Leaflet as the fallback; every
-open PR that touches `map.js` (#2, #5) would conflict, so the move should start after they merge;
-the e2e tests that click Leaflet DOM elements need updating.
+Risks: WebGL off or lost (old phones, some privacy browsers): keep Leaflet as the fallback. Many
+open PRs touch the map and its pages (#5, #22, #24 and others), so each port step should be claimed
+in HANDOFF and kept small. The e2e tests that click Leaflet DOM elements need updating.
 
 ## Recommendation (D-007, proposed)
 
@@ -170,12 +179,22 @@ the e2e tests that click Leaflet DOM elements need updating.
    lazy planner modules. That is where most of today's ~1 s TBT comes from.
 
 Order, one PR each, nothing default until measured:
-1. Muse confirms OpenFreeMap's terms (MU-03) and reviews the CSP change.
-2. Prototype: `/map/?map=gl` with MapLibre + OpenFreeMap (lines, stations, map styles only),
-   Leaflet stays default. Browser tests run Lighthouse on both; publish the numbers here.
+1. Muse confirms OpenFreeMap's terms (MU-03, done on PR #8 for the online case; the offline
+   User-Agent question is open). The CSP change is Muse's once the hosts are fixed.
+2. Prototype. **Now exists as PR #48 (IN-11, Claude Account 2)**: an isolated
+   `/prototype/maplibre/` page (off in production) drawing `/api/map/` stations and lines on
+   OpenFreeMap, with a benchmark workflow. Its first numbers (run 51273080392, Chromium, cold
+   cache, median of 3): MapLibre loads 36–46% fewer bytes and about a quarter of the requests, but
+   is ready about 1 s later (1.5–1.7 s vs 0.35–0.6 s) with about twice the heap, and draws less than
+   `/map/`. PR #48 recommends not replacing Leaflet yet. That is consistent with this proposal: the
+   switch is gated on step 3's "no worse" test, and today it isn't met.
 3. If the prototype is no worse on slow 4G, port the rest (trip drawing, layers, navigation, mini
    maps) behind the same flag, then make it the default with Leaflet + OSM as the no-WebGL fallback.
-4. Offline "Save the NYC map" within OpenFreeMap's limits.
+4. Offline "Save the NYC map" within OpenFreeMap's limits, after the User-Agent question is settled.
+
+Self-hosted PMTiles (C) is a separate decision with its own hosting choice; accepting D-007 doesn't
+accept C. Merging this document doesn't start any implementation either: D-007 needs Aditya to
+accept the direction first.
 
 ## Frontend / UX requirements for the MapLibre version (Gemini input, PR #8, 2026-12-23)
 

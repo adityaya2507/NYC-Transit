@@ -19,8 +19,12 @@ Do the progressive-loading work (line shapes, stations in view) regardless: most
 TBT on `/map/` and `/plan/` is our own drawing, not the engine.
 
 Consequences: ~380 KB more gzipped JS on map pages; ~7–8 working days in several PRs; CSP change in
-`myapp/middleware.py` (Muse); OpenFreeMap terms to be confirmed by Muse (MU-03); start after PRs
-touching `map.js` (#2, #5) merge. Nothing changes until this is accepted.
+`myapp/middleware.py` (Muse, once hosts are fixed); tile/glyph/sprite hosts added to the privacy
+inventory. Muse reviewed OpenFreeMap's terms on PR #8 (online use fine; offline needs the
+User-Agent question settled). The Leaflet fallback keeps BUG-10. PR #48 (IN-11) is the step-2
+prototype: fewer bytes and requests but ~1 s slower to ready, so the default switch isn't
+justified yet. C (self-hosted PMTiles) is a separate decision. Nothing changes until this is
+accepted, and merging the evaluation doc doesn't start implementation.
 
 ## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · proposed
 

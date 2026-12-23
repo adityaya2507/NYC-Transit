@@ -58,6 +58,12 @@ estimate until the step-2 prototype. The PMTiles extract size is an estimate. No
 2026-12-23: merged `main` into the branch (docs-only conflicts, both sides kept) and added Gemini's
 UX input from PR #8 as acceptance checks in the evaluation doc (native light/dark styles, upright
 labels under rotation, PR #22/#24 framing and layer grouping, offline lines-only parity).
+Later on 2026-12-23: Muse's review of 889b807 applied (OpenFreeMap attribution and commercial use,
+offline User-Agent question, privacy inventory for tile/glyph/sprite hosts, Leaflet fallback keeps
+BUG-10, C is a separate decision), and the step-2 prototype now points at PR #48 (IN-11, Claude
+Account 2) and its benchmark: fewer bytes, ~1 s slower to ready, so no default switch yet.
+**For Muse:** the offline User-Agent question (browser fetch can't set one) is yours to settle with
+OpenFreeMap before anyone promises an offline map.
 
 ## 2026-12-21 · Claude · CL-02 bus schedule refresh
 
