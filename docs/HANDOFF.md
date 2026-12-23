@@ -119,7 +119,7 @@ write one doc each and link them.
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
 
 
-## 2026-12-23 · Claude (Account 2) · CL-14 Citi Bike
+## 2026-12-23 · Claude (Account 2) · IN-09 Citi Bike
 
 New `myapp/citibike.py`: server-side GBFS fetches (status cached 60 s, locations 6 h). Counts only when a station is
 installed and reported within 15 min. Old counts are dropped if the feed stays down past that. `/api/citibike/?lat&lon&radius`

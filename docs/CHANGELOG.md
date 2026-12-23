@@ -5,7 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
-- Citi Bike on the map (CL-14): a "Citi Bike docks" layer shows docks with live bikes, e-bikes and free docks from
+- Citi Bike on the map (IN-09): a "Citi Bike docks" layer shows docks with live bikes, e-bikes and free docks from
   Citi Bike's official feed. A dock whose report is old shows "No live count" instead of a stale number.
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
 - Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).

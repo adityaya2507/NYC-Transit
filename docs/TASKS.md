@@ -26,7 +26,7 @@ Last updated: 2026-12-23 by Claude (CL-12 merged).
 | CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | open | Claude | | `myapp/` new mode modules, `planner.py`, `map-layers.js` |
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
 | CL-11 | Bus: live data features once the key works (continues B1): occupancy, missed-bus recovery | open | Claude | | `bustime.py`, `journey.js` |
-| CL-14 | **Citi Bike (IN-09):** live docks from the official GBFS feeds: API `/api/citibike/`, map layer with bikes / e-bikes / free docks, stale and down-feed handling, licence recorded. Next: bike legs in trip planning (needs cycling routing, IN-31) | in review | Claude (Account 2), 2026-12-23 | `claude/in-09-citi-bike` | `myapp/citibike.py` (new), `urls.py` (one line), `views.py` (health), `static/myapp/map-layers.js`, `map.js`, `templates/myapp/map.html`, `i18n-nav.js` (claimed in HANDOFF), `docs/licensing.md` |
+| IN-09 | **Citi Bike:** live docks from the official GBFS feeds: API `/api/citibike/`, map layer with bikes / e-bikes / free docks, stale and down-feed handling, licence recorded. Next: bike legs in trip planning (needs cycling routing, IN-31) | in review | Claude (Account 2), 2026-12-23 | `claude/in-09-citi-bike` | `myapp/citibike.py` (new), `urls.py` (one line), `views.py` (health), `static/myapp/map-layers.js`, `map.js`, `templates/myapp/map.html`, `i18n-nav.js` (claimed in HANDOFF), `docs/licensing.md` |
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 
