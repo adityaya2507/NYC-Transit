@@ -2,16 +2,22 @@
 
 ## Normal release
 
-1. Work on a branch; push it as `nav-work-N` (next unused number).
-2. Wait for both GitHub workflows on that branch: **CI and Deploy** (Django checks, migrations,
-   Python + JS unit tests, static collection) and **Browser tests** (Chromium/WebKit/Firefox,
-   journeys, axe accessibility scan, navigation simulations).
-3. Only when both pass: fast-forward `main` to that commit
-   (`git merge-base --is-ancestor origin/main <sha> && git push origin <sha>:main`).
-4. Render dashboard → **nyc-transit-hub** → **Manual Deploy** → **Deploy latest commit**.
-   Render runs `pip install`, `collectstatic` and `migrate`, then starts gunicorn.
-   (This step is manual because auto-deploy doesn't fire, BUG-07. See "Auto-deploy" below. Once
-   that's fixed, check the service's **Events** page for the deploy instead.)
+Policy: D-011 and `AGENTS.md` § "Review, merge and deploy".
+
+1. Work on a feature branch (`claude/<task-id>-…`, `muse/<task-id>-…`) and open a pull request
+   into `main`.
+2. Wait for **CI and Deploy** (Django checks, migrations, Python + JS unit tests, static
+   collection) to pass on the PR's head commit. For code changes, also run **Browser tests**
+   (Chromium/WebKit/Firefox, journeys, axe accessibility scan, navigation simulations).
+   Documentation-only PRs don't need Browser tests.
+3. Get an approving review from someone other than the author. Then an authorized agent merges it,
+   one PR at a time. The merge commit on `main` is a new commit that CI hasn't tested yet. Wait for
+   **CI and Deploy** to pass on it before the next merge or a deploy.
+4. Deploy. For now: Render dashboard → **nyc-transit-hub** → **Manual Deploy** → **Deploy latest
+   commit**. Render runs `pip install`, `collectstatic` and `migrate`, then starts gunicorn. This
+   step is manual because auto-deploy doesn't fire (BUG-07, "Auto-deploy" below). Once that's
+   fixed, watch the service's **Events** page instead. Under D-011 a routine deploy of a tested
+   `main` commit doesn't need Aditya's individual approval, but Render settings still do.
 5. Check: `https://nyc-transit-hub-bwtw.onrender.com/api/health/` → `"version"` is the first 7
    characters of the commit, `"database": {"ok": true}`; `"timetable": {"ready": true}` within a few
    minutes (it downloads and compiles in a lower-priority child process). Open `/plan/`, plan a trip,
@@ -22,8 +28,8 @@
 - **Fastest:** Render dashboard → nyc-transit-hub → **Events** (or Deploys) → pick the last good
   deploy → **Rollback to this deploy**. This redeploys that build; `main` is unchanged, so fix
   forward on a branch afterwards.
-- **Through git:** `git revert <bad sha>` on a branch, push as `nav-work-N`, wait for both
-  workflows, fast-forward `main`, Manual Deploy. (Never force-push `main`.)
+- **Through git:** `git revert <bad sha>` on a branch, open a PR, and follow the release steps
+  above (CI, review, merge, deploy). Never force-push `main`.
 - **Migrations:** every migration so far only adds tables or columns, so the previous build runs
   against the newer database. If a migration ever removes or renames something, deploy the code
   that stops using it first, and the migration in a later release.
@@ -42,11 +48,11 @@ agents' workspace, so the last step needs Aditya):
 | Check | Finding | Rules out |
 |---|---|---|
 | Repo history | Created 2026-12-07 as a fork of `strangesybil/NYC-Transit`. BUG-07 was first seen the next day. `deploy.yml`'s AWS job only runs on `strangesybil/NYC-Transit` | Points at how the Render service is linked to this fork |
-| Checks on `main` commits | `Tests` success, `Deploy to AWS` skipped. Render counts skipped as passing (changelog, 2025-06-24) | A failing CI check (mostly, see BUG-21) |
+| Checks on `main` commits | `Tests` success, `Deploy to AWS` skipped. Render counts skipped as passing (changelog, 2025-06-24) | A failing CI check (mostly, see BUG-35) |
 | Commit messages on `main` | None contain `[skip render]`, `[skip deploy]` or `[skip cd]` | Skip keywords |
 | `render.yaml` | No `autoDeploy` / `autoDeployTrigger` field, so an existing service keeps whatever its dashboard says | Nothing (the dashboard decides) |
 | GitHub deployments on this repo | None recorded | Weak sign only: not confirmed that Render reports to GitHub here |
-| `Push alerts` runs | Scheduled runs attach a `check` run to `main`'s newest commit; six failed on `7f51d9b` (HTTP 502 while Render woke up) | Only matters under "After CI Checks Pass" (BUG-21) |
+| `Push alerts` runs | Scheduled runs attach a `check` run to `main`'s newest commit; six failed on `7f51d9b` (HTTP 502 while Render woke up, no retry). GitHub runs the `*/10` schedule only about 4 times a day (BUG-35, PR #13) | Only matters under "After CI Checks Pass" (BUG-35) |
 
 **Likely causes, most likely first.** All of these are in the Render dashboard or the GitHub app
 settings, not in the code:
@@ -73,16 +79,25 @@ settings, not in the code:
 **Fix (production settings, Aditya only; proposal D-006):**
 
 - Cause 2: add `NYC-Transit` to the Render app's repository access.
-- Cause 3 or 4: set **Branch** to `main` and **Auto-Deploy** to **On Commit**.
+- Cause 3 or 4: set **Branch** to `main` and **Auto-Deploy** to the trigger below.
 - Cause 1: connect the repository through GitHub in the service's Settings, if Render allows it for
   an existing service. If it doesn't, the fallback is a new service from the Blueprint
   (`render.yaml`). That's a bigger change. Copy every environment value from the old service first,
   above all `DJANGO_SECRET_KEY` and `PUSH_VAPID_SECRET`. The Blueprint would generate new ones,
   which signs everyone out and breaks every saved push subscription. The URL would also change,
   and with it the `SITE_URL` variable for the push-alerts workflow.
-- **Which trigger:** **On Commit** is enough. `main` only moves to a commit that already passed
-  both workflows on its branch (step 3 above). "After CI Checks Pass" adds little, and a
-  scheduled `Push alerts` failure on a fresh commit could hold a deploy back (BUG-21).
+- **Which trigger: "After CI Checks Pass".** Since D-011, PRs merge with merge commits, so the
+  commit that lands on `main` isn't the one CI tested on the branch (Muse's review of PR #6).
+  "After CI Checks Pass" makes Render wait for **CI and Deploy** on that merge commit. IN-15
+  (PR #52) sets the same trigger in `render.yaml` (`autoDeployTrigger: checksPass`). Render only
+  reads that field if the service was created from the Blueprint; otherwise use the dashboard.
+  - **Known risk (BUG-35):** a scheduled `Push alerts` run that fails with a 502 on the newest
+    `main` commit counts as a failed check, so Render would skip that deploy. Fix BUG-35 (a retry
+    on 502/503, or a timer other than GitHub's cron) first, or deploy that commit by hand when it
+    happens. A later commit deploys normally.
+  - **"On Commit"** only if `main` has branch protection that requires **Tests** and
+    **Browser** to pass and branches to be up to date before merging. Without it, an untested
+    merge commit could go live.
 - **Not recommended for now:** a deploy hook called from GitHub Actions. It needs a new repository
   secret, a workflow change (Muse's MU-05 covers workflow permissions) and still depends on Render.
   Use it only if the GitHub link can't be fixed. Never pass `ref=`, which turns auto-deploy off.

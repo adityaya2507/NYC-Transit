@@ -8,23 +8,28 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-21 by Claude (CL-08 in review).
+Last updated: 2026-12-23 by Claude (CL-08 review fixes; CL-13 merged; CL-09 stage 1 in review).
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
 | CL-01 | **Production vs main check.** Production `/api/health/` `version` = `7f51d9b` = `main` HEAD on 2026-12-20. No discrepancy. Add a CI step that compares them after each deploy | open | Claude | `claude/cl-01-deploy-check` | `.github/workflows/` (deploy job only; coordinate with Muse on permissions), `docs/deploy-and-rollback.md` |
-| CL-02 | **Bus timetable expires 2027-01-02** (health: `buses.covers` = 20261008–20270102, built Dec 9). Rebuild from the newest MTA bus GTFS, rebuild automatically when a feed's end date gets close, warn in health | open | Claude | `claude/cl-02-bus-feed-refresh` | `myapp/buses.py`, feed build scripts, `myapp/views.py` (health) |
+| CL-02 | **Bus timetable expires 2027-01-02** (health: `buses.covers` = 20261008–20270102, built Dec 9). Rebuild from the newest MTA bus GTFS, rebuild automatically when a feed's end date gets close, warn in health | in review: PR #4 | Claude, 2026-12-21 | `claude/cl-02-bus-feed-refresh` | `myapp/buses.py`, `myapp/management/commands/build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers only, no permission change), `myapp/planner.py` (bus leg flag), `myapp/data/bus.json.gz`, `myapp/test_bus_feed.py` (new) |
 | CL-03 | **Map engine evaluation:** MapLibre GL + OpenFreeMap vs self-hosted NYC PMTiles vs current Leaflet + OSM raster tiles. Compare cost, licence, performance (Lighthouse on /map/ and /plan/), offline, effort. Doc only, then a decision proposal | in progress | Claude, 2026-12-20 | `claude/cl-03-map-engine-eval` | `docs/map-engine-evaluation.md`, `docs/DECISIONS.md` |
 | CL-04 | **Self-hosted pedestrian routing evaluation** (Valhalla, GraphHopper, OSRM foot, on Render vs a small VPS) vs the public router used now: cost, accuracy on NYC walks, licence, rate limits, memory. Doc + proposal only | open | Claude | `claude/cl-04-walk-router-eval` | `docs/walking-router-evaluation.md`, `docs/DECISIONS.md` |
+| CL-04b | **Walk and navigation counters** (CL-04 follow-up): count walks routed / estimated / busy on the server, record `nav_arrived` and `nav_reroute`, show the estimate rate on `/ops/metrics/` | in review: PR #11 | Claude, 2026-12-22 | `claude/cl-04b-walk-metrics` | `myapp/walking.py`, `feedback.py`, `nav-live.js`, `ops_metrics.html`, `myapp/test_walk_counts.py` (new), `myapp/test_walking.py` (setUp only) |
 | CL-05 | **Self-hosted geocoding infrastructure evaluation** (Pelias / Photon / Nominatim self-hosted: hosting cost, memory, update process, speed). Accuracy and provider terms are Muse's (MU-02, MU-03); write one shared doc | open | Claude (+ Muse for accuracy) | `claude/cl-05-geocoder-infra-eval` | `docs/geocoding-evaluation.md` |
 | CL-06 | **Trip alternatives sometimes show one option** (BUG-01) | open | Claude | | `myapp/planner.py`, `transit.py` |
 | CL-07 | **Cold starts:** first visit after 15 min idle takes 25–40 s (free Render). Options doc: keep-warm pinger vs paid instance vs lighter start-up. Paid needs AD approval | open | Claude | | `docs/performance-and-costs.md`, start-up code |
 | CL-08 | **Render auto-deploy not firing** after green CI (BUG-07). Find the cause (Render setting vs deploy hook), document the fix | in review: PR #6; needs AD-06 | Claude, 2026-12-21 | `claude/cl-08-render-auto-deploy` | `docs/deploy-and-rollback.md`, `docs/BUGS.md`, `docs/DECISIONS.md` (docs only; `render.yaml` left unchanged so no Render setting changes on sync) |
-| CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | open | Claude | | `myapp/` new mode modules, `planner.py`, `map-layers.js` |
+| CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | in review: PR #15 (Metro-North stage 1: data build only, not in the planner yet). Next: stage 2 planner + zone fares, stage 3 map; then PATH, NYC Ferry, Citi Bike | Claude, 2026-12-22 | `claude/cl-09-metro-north` | `myapp/mnr.py` (new), `myapp/management/commands/build_mnr_data.py` (new), `myapp/management/commands/build_transit_data.py` (shared rail-line builder; LIRR output unchanged), `.github/workflows/mnr-data.yml` (new, read-only), `myapp/test_mnr.py` (new), `myapp/testdata/mnr_gtfs/` (new) |
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
 | CL-11 | Bus: live data features once the key works (continues B1): occupancy, missed-bus recovery | open | Claude | | `bustime.py`, `journey.js` |
+| CL-12 | **Step-free routing safety and accessibility validation:** step-free trips must never route through a station without a working elevator/ramp at every level used; verify against MTA elevator data and outages; tests for it | done: merged 2026-12-23 (PR #1, #2; 2e0c0d3), not deployed yet. Follow-ups: PR #10 (stairs on street walks), BUG-19 | Claude, 2026-12-20 | `claude/cl-12-step-free-safety` | `myapp/accessibility.py` (new), `myapp/planner.py`, `transit.py`, `elevators.py`, `myapp/test_step_free_safety.py` (new), `myapp/test_accessibility.py`; review fixes: `static/myapp/trip.js`, `map.js`, `i18n-nav.js`, `trip.test.mjs`, `myapp/test_phase2.py` |
+| CL-13 | **Daylight-saving days: every planned time off by one hour** (BUG-37, part of the audit's BUG-26). On 14 Mar and 7 Nov 2027 the timetable's seconds were wall-clock but were turned into real times from midnight, so trips, live trains and departure boards would be an hour out all day. Use the GTFS reference (noon minus 12 h) | in review: PR #16 | Claude, 2026-12-22 | `claude/cl-13-dst-service-day` | `myapp/timetable.py`, `myapp/test_timetable_dst.py` (new) |
+| CL-14 | **Cancelled trains and skipped stops in the live feed are treated as running** (BUG-38, first part of BUG-22): station boards and the planner can send a rider to a platform the train will skip | in review | Claude (Account 1), 2026-12-23 | `claude/cl-14-cancelled-skipped` | `myapp/arrivals.py`, `planner.py` (live trips only), `router.py`, `lines.py` (board), `myapp/test_live_cancelled.py` (new) |
+| CL-15 | **Trips across midnight miss trains of the next service day** (BUG-39, part of BUG-26), plus the fixed 24 h shifts left by CL-13 in buses, ferry and the live cutoff | in review | Claude (Account 1), 2026-12-23 | `claude/cl-15-midnight` | `myapp/timetable.py`, `buses.py`, `ferry.py`, `planner.py` (live trips' day), `schedule.py`, `myapp/test_midnight.py` (new) |
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 
@@ -49,7 +54,7 @@ Last updated: 2026-12-21 by Claude (CL-08 in review).
 | AD-03 | iPhone tests: `docs/navigation-testing-checklist.md`, the route-preview sheet, home-screen install, update bar | open |
 | AD-04 | Keep-warm: UptimeRobot (free) on the site, or approve a paid instance (CL-07) | open |
 | AD-05 | Onboard Muse: give it this repo and point it at `AGENTS.md` | open |
-| AD-06 | Render auto-deploy (CL-08, D-006): run the three dashboard checks in `docs/deploy-and-rollback.md` § Auto-deploy, then link the service through the GitHub app with Auto-Deploy "On Commit" if you approve | open |
+| AD-06 | Render auto-deploy (CL-08, D-006): run the three dashboard checks in `docs/deploy-and-rollback.md` § Auto-deploy, then link the service through the GitHub app with Auto-Deploy "After CI Checks Pass" if you approve (after BUG-35, or accept an occasional skipped deploy) | open |
 
 ## ChatGPT: strategy and review
 

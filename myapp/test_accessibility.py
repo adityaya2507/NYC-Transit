@@ -52,7 +52,10 @@ class StepFreeHonestyTests(TestCase):
                     self.assertNotIn(middle[0], (leg["from"]["id"], leg["to"]["id"]))
 
     def test_typical_times_fallback_says_outages_were_not_checked(self):
-        with mock.patch("myapp.planner.plan_timed", return_value=None), mock.patch("myapp.mta.route_statuses", return_value={}):
+        # The typical-times planner uses outages too since CL-12; here the feed is down (no data yet).
+        feed_down = mock.patch.multiple("myapp.elevators", get_outages=mock.Mock(return_value=([], "feed down")),
+                                        data_age_seconds=mock.Mock(return_value=None))
+        with mock.patch("myapp.planner.plan_timed", return_value=None), mock.patch("myapp.mta.route_statuses", return_value={}), feed_down:
             data = self.client.get("/api/trip/", {"from": "11", "to": "40", "step_free": "1"}).json()
         self.assertEqual(data["basis"], "typical")
         self.assertIs(data["elevator_outages_considered"], False)

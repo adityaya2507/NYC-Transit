@@ -43,6 +43,11 @@ PER_DIRECTION = 6
 NORTH, SOUTH = "N", "S"
 # The realtime feed calls the shuttles by other names.
 FEED_ROUTE_NAMES = {"S": "GS", "SS": "SI", "SIR": "SI", **ROUTE_ALIASES}
+# GTFS-realtime schedule_relationship values for service that will NOT run (BUG-38). Written as numbers
+# because older protobuf bindings have no DELETED.
+TRIP_CANCELED, TRIP_DELETED = 3, 7
+NOT_RUNNING = {TRIP_CANCELED, TRIP_DELETED}
+STOP_SKIPPED = 1
 
 _cache = {}  # feed -> (fetched_at, {stop_id: [(epoch, route, last_stop)]})
 _lock = threading.Lock()
@@ -70,17 +75,31 @@ def _origin_seconds(trip_id):
     return int(head) * 60 // 100 if head.isdigit() else None
 
 
+def _direction(trip_id, stops):
+    """"N"/"S" of a subway trip, from its stops or else its id ("043700_2..S26R"), or ""."""
+    for stop in stops:
+        if stop.stop_id[-1:] in (NORTH, SOUTH):
+            return stop.stop_id[-1:]
+    side = trip_id.partition("..")[2][:1]
+    return side if side in (NORTH, SOUTH) else ""
+
+
 def parse_feed_full(raw, route_prefix=""):
     """Everything we use from one feed:
 
     index:    {stop_id: [(epoch, route, last stop id)]} (station boards)
     trips:    [{"id", "route", "dir", "origin", "stops": [(gtfs stop id, epoch)]}] (trip planner, trains)
     vehicles: {trip id: {"stop", "status", "at"}} (where the train last reported)
+    cancelled: [{"id", "route", "dir", "origin", "date"}] subway trips that won't run, so the planner can
+              drop their timetable copy too
     timestamp: when the MTA made the feed
+
+    Cancelled trips and skipped stops are left out of index and trips: a train that skips a stop must
+    not be shown (or boarded) there, and "toward" is the last stop it really makes.
     """
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(raw)
-    index, trips, vehicles = {}, [], {}
+    index, trips, vehicles, cancelled = {}, [], {}, []
     for entity in message.entity:
         if entity.HasField("vehicle"):
             v = entity.vehicle
@@ -90,8 +109,13 @@ def parse_feed_full(raw, route_prefix=""):
         update = entity.trip_update
         route = update.trip.route_id
         route = route_prefix + route if route_prefix else FEED_ROUTE_NAMES.get(route, route)
-        stops = update.stop_time_update
+        listed = update.stop_time_update
+        stops = [] if update.trip.schedule_relationship in NOT_RUNNING else \
+            [s for s in listed if s.schedule_relationship != STOP_SKIPPED]
         if not stops:
+            if not route_prefix and (listed or update.trip.schedule_relationship in NOT_RUNNING):
+                cancelled.append({"id": update.trip.trip_id, "route": route, "dir": _direction(update.trip.trip_id, listed),
+                                  "origin": _origin_seconds(update.trip.trip_id), "date": update.trip.start_date})
             continue
         last_stop = stops[-1].stop_id[:-1] if stops[-1].stop_id[-1:] in (NORTH, SOUTH) else stops[-1].stop_id
         timeline = []
@@ -113,7 +137,8 @@ def parse_feed_full(raw, route_prefix=""):
                 "origin": _origin_seconds(update.trip.trip_id), "date": update.trip.start_date,
                 "stops": timeline, "last": last_stop,
             })
-    return {"index": index, "trips": trips, "vehicles": vehicles, "timestamp": int(message.header.timestamp)}
+    return {"index": index, "trips": trips, "vehicles": vehicles, "cancelled": cancelled,
+            "timestamp": int(message.header.timestamp)}
 
 
 STALE_SERVE_SECONDS = 120  # a feed this old is still shown (marked stale) while a fresh copy downloads
