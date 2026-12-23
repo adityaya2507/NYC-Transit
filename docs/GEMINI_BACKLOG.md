@@ -70,15 +70,33 @@ Estimates are engineering hours including manual/unit checks, excluding PR revie
 
 ---
 
+## Current PR reconciliation (2026-12-23, rebased onto `main` `f4e8438`)
+
+Historical audit above reflects `2026-12-20` (`main` `e745910`). Current active Gemini PRs and integration order:
+
+| PR | Branch | Scope & mapped `GM-*` IDs | Current status |
+|---|---|---|---|
+| **#21** | `gemini/gm-00-frontend-audit` | Historical frontend audit, 4-app benchmark & backlog docs | Docs-only; rebased onto `f4e8438` and reconciled here. |
+| **#22** | `gemini/gm-01-plan-mobile-ux` | `GM-01`, `GM-02`, `GM-06`, `GM-07`, `GM-08` (planner viewport lock, autocomplete clipping & grid spacing, WCAG `--faint` contrast, header z-index & localized layer groups) | Review fixes pushed (`8e8bde3`); CI/Browser green; merge first. |
+| **#24** | `gemini/gm-03-sheet-gestures` | `GM-03`, `GM-10` (bottom-sheet drag/flick/`pointercancel`/multi-touch state machine + unit tests, optional-rail core bounds filter, fit-network control, instant train count) | Review fixes pushed (`536dd7e`); CI/Browser green; merge after #22. |
+| **#29** | `gemini/gm-home-redesign` | `GM-05` + homepage redesign (`home.css`, honest live badge gating, 6-lang strings, wrapping mobile shortcuts) | Review fixes pushed (`0e2e0aa`); CI/Browser green; merge before #32. |
+| **#32** | `gemini/gm-pwa-offline-errors` | `GM-09` (friendly error classifier, honest offline/waking copy, 6-lang update/install banners, `canShowInstallBanner` guard tests, `sw.js` `v17`) | Review fixes pushed (`d54afd5`); CI/Browser green; rebase after #29. |
+| **#41** | `gemini/gm-active-nav-ui` | `GM-12` + active navigation redesign (compact board/ride header, collapsible upcoming stops, visible attribution above sheet, `320px`/landscape CSS, 6-lang strings, `sw.js` `v20`) | Review fixes & fresh screenshots pushed (`b4a03bc`); merge after #22 and Claude #11. |
+| **#42** | `gemini/gm-profile-redesign` | Profile & onboarding redesign (accurate guest privacy copy, 6-lang onboarding pillars, Bento cards, `sw.js` `v19`) | Review fixes & guest screenshots pushed (`60dcf07`); CI/Browser green. |
+
+**Next high-value priority:** **`GM-04`** (route comparison cards, alert collapsing without hiding safety alerts, and `CL-12` accessibility caveats) once Claude confirms the `trip.js` handoff.
+
+---
+
 ## Non-overlap check against existing team assignments
 
-Checked against `AGENTS.md`, `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/BUGS.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `main` (`e745910`), branch `muse/mu-01-audit-writeup`, and open PRs `#1`, `#2`, and `#3`:
+Checked against `AGENTS.md`, `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/BUGS.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `main` (`f4e8438`), branch `muse/mu-01-audit-writeup`, and open PRs:
 
-- **Claude (`CL-01`–`CL-12`):** Owns routing, timetable, accessibility safety (`PR #2`), map rendering engine (`CL-03`), walking router (`CL-04`), geocoder infra (`CL-05`), modes, navigation core, and deploys. Gemini does **not** touch `planner.py`, `transit.py`, `accessibility.py`, `elevators.py`, `buses.py`, `views.py`, or `render.yaml`. For `map.js`, `map-layers.js`, and `trip.js`, Gemini submits CSS/UX specs and coordinates explicit file handoffs before editing.
+- **Claude (`CL-01`–`CL-13`):** Owns routing, timetable, accessibility safety (`PR #2` merged), map rendering engine (`CL-03`), walking router (`CL-04`), geocoder infra (`CL-05`), modes, navigation core (`PR #11`), and deploys. Gemini does **not** touch `planner.py`, `transit.py`, `accessibility.py`, `elevators.py`, `buses.py`, `views.py`, or `render.yaml`. For `map.js`, `map-layers.js`, and `trip.js`, Gemini submits CSS/UX specs and coordinates explicit file handoffs before editing.
 - **Muse (`MU-01`–`MU-09`):** Owns security, search benchmarking/ranking/provider policy, CI permissions, licensing, doc consistency, and regression suites. Gemini does **not** touch `geocode.py`, `places_api.py`, `spelling.py`, `middleware.py`, `firebase_auth.py`, `.github/workflows/`, or `e2e/search_*`. Gemini coordinates with Muse on `place-search.js` presentation (`GM-06`), `docs/design-system.md` (`GM-07`), and Playwright/Axe regression checks.
-- **Codex (`CX-01`–`CX-10`, PR `#3`):** Owns backend query/cache/CPU optimizations (`push.py`, `reliability.py`, `feedback.py`, `mta.py`, `lines.py` backend). Zero frontend overlap with Gemini.
-- **Shared files (`site.css`, `nav.css`, `lines.css`, `templates/`, `i18n*.js`):** Gemini will claim specific files in `docs/HANDOFF.md` before every implementation PR and preserve existing IDs, data hooks, and `AGENTS.md` commit rules.
-- **Note on Bug IDs:** Open PR `#2` (Claude CL-12) already uses `BUG-14`–`BUG-19`. This PR intentionally does **not** edit `docs/BUGS.md` yet to avoid merge conflicts with PR `#2`; once PR `#2` settles, Gemini's confirmed bugs can be logged starting at **`BUG-20`**.
+- **Codex (`CX-01`–`CX-13`):** Owns backend query/cache/CPU optimizations (`push.py`, `reliability.py`, `feedback.py`, `mta.py`, `lines.py` backend). Zero frontend overlap with Gemini.
+- **Shared files (`site.css`, `nav.css`, `lines.css`, `templates/`, `i18n*.js`, `sw.js`):** Gemini claims specific files in `docs/HANDOFF.md` before every implementation PR, keeps a single `PRECACHE` union with a unique `CACHE` revision on merge, and preserves existing IDs, data hooks, and `AGENTS.md` commit rules.
+- **Note on Bug IDs:** `main` (`docs/BUGS.md`) already uses `BUG-01`–`BUG-20`, `BUG-32`, `BUG-34`, and `BUG-37`. Do **not** reuse `BUG-20` or any ID present in `docs/BUGS.md` / open PRs — check the current register before logging new confirmed frontend bugs.
 
 ---
 
