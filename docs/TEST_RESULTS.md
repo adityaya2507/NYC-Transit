@@ -24,6 +24,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
 - Not run: Browser tests (no page changed), search suite (search untouched).
 
+## 2026-12-23 · Codex · CX-10
+
+SQLite Django 429 and JS 81 passed. PostgreSQL 16.2 metrics and feedback tests 9 passed. Local fixture of 10,000 reports cycling all nine kinds, 1,000 in the last 30 days. Identical totals across 15 timed calls per implementation. Median 10.91 ms for nine counts versus 1.92 ms for one grouped query. EXPLAIN showed sequential scans for both. No index change. No production checks.
+
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 
 - `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.

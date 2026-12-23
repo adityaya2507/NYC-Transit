@@ -63,4 +63,4 @@ Last updated: 2026-12-23 by Claude (CL-13 merged; CL-09 stage 1 in review).
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
-| CX-10 | Grouped reporting query, helper stage pending #11 | in progress | Codex 2026-12-23 | codex/cx-10-metrics | myapp/feedback_metrics.py, myapp/test_feedback_metrics.py, coordination docs |
+| CX-10 | Grouped reporting query, helper stage pending #11 | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-10-metrics) | Codex 2026-12-23 | codex/cx-10-metrics | myapp/feedback_metrics.py, myapp/test_feedback_metrics.py, coordination docs |
