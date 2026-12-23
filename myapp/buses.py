@@ -26,6 +26,7 @@ import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +52,11 @@ TO_SUBWAY_METRES = 400  # a bus stop this close to a subway station is a transfe
 BUS_TO_BUS_METRES = 200  # and to another bus stop
 WALK_M_PER_MIN = 80
 GRID = 0.005  # ~500 m cells for finding stops near a point
+
+# Keeping the schedule current (CL-02)
+NEW_YORK = ZoneInfo("America/New_York")
+STAND_IN_WEEKS = 4  # outside the schedule, look at this many same weekdays it covers and take the usual one
+EXPIRY_WARNING_DAYS = 21  # health says "expiring" this many days before the last day the schedule covers
 
 
 # ---------- building (GitHub Actions) ----------
@@ -304,6 +310,7 @@ class Buses:
         self.first = min(starts) if starts else None
         self.last = max(ends) if ends else None
         self._days = {}
+        self._stand_ins = {}  # (nearest covered weekday, direction) -> the stand-in day to use
 
     # where
     def near(self, point, metres, limit=None):
@@ -333,12 +340,32 @@ class Buses:
             return day, True
         first = datetime.strptime(self.first, "%Y%m%d").date()
         last = datetime.strptime(self.last, "%Y%m%d").date()
-        ref = day
         if day < first:
-            ref = first + timedelta(days=(day.weekday() - first.weekday()) % 7)
+            nearest, step = first + timedelta(days=(day.weekday() - first.weekday()) % 7), timedelta(weeks=1)
         elif day > last:
-            ref = last - timedelta(days=(last.weekday() - day.weekday()) % 7)
-        return ref, False
+            nearest, step = last - timedelta(days=(last.weekday() - day.weekday()) % 7), timedelta(weeks=-1)
+        else:
+            return day, False  # inside the dates but nothing runs (a gap in the feed): keep the day
+        return self._usual_weekday(nearest, step, first, last), False
+
+    def _usual_weekday(self, nearest, step, first, last):
+        """The nearest of the next STAND_IN_WEEKS same weekdays (from `nearest`, going by `step`) that is
+        an ordinary day: one the feed adds no special service to. The MTA marks holidays and recess
+        weeks by adding services in calendar_dates (New Year's Day runs a Sunday schedule), so they
+        never stand in for an ordinary Friday. If every candidate is special, the nearest one."""
+        key = (nearest, step)
+        if key not in self._stand_ins:
+            chosen, day = nearest, nearest
+            for _ in range(STAND_IN_WEEKS):
+                if not first <= day <= last:
+                    break
+                stamp = day.strftime("%Y%m%d")
+                if not any(stamp in s["add"] for s in self.services.values()):
+                    chosen = day
+                    break
+                day += step
+            self._stand_ins[key] = chosen
+        return self._stand_ins[key]
 
     def starts(self, pattern_index, day):
         """Sorted trip starts for one pattern on a service day (with last night's late trips)."""
@@ -406,8 +433,20 @@ def current(wait_seconds=0.0):
     return _state["buses"]
 
 
-def status():
+def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
+    """How long the schedule still lasts: {"days_left", "expiring", "expired"}. `last` is the
+    schedule's final service day as YYYYMMDD (None: unknown). After it, bus times come from a
+    stand-in week (Buses.reference_day), so they're only roughly right; this makes that visible."""
+    if not last:
+        return {"days_left": None, "expiring": False, "expired": False}
+    today = today or datetime.now(NEW_YORK).date()
+    left = (datetime.strptime(last, "%Y%m%d").date() - today).days
+    return {"days_left": left, "expiring": 0 <= left <= warning_days, "expired": left < 0}
+
+
+def status(today=None):
     b = _state["buses"]
     return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],
             "built": b.built if b else None, "patterns": len(b.patterns) if b else 0,
-            "covers": [b.first, b.last] if b else None}
+            "covers": [b.first, b.last] if b else None,
+            **coverage(b.last if b else None, today)}

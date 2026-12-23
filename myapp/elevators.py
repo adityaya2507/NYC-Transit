@@ -32,7 +32,7 @@ EQUIPMENT_TYPES = {"EL": "Elevator", "ES": "Escalator"}
 # The feed writes every shuttle as "S" without saying which one, so it counts for all three.
 SHUTTLES = ["GS", "FS", "H"]
 
-_cache = {"outages": None, "fetched_at": None, "warning": None}
+_cache = {"outages": None, "fetched_at": None, "warning": None, "succeeded_at": None}
 
 
 def fetch_payload():
@@ -98,12 +98,20 @@ def get_outages():
             if not outages and _cache["outages"]:
                 raise ValueError("the feed came back empty")
             _cache["outages"], _cache["warning"] = outages, None
+            _cache["succeeded_at"] = time.monotonic()
         except Exception as exc:  # network down, MTA changed format, etc.
             kept = "showing the last saved list" if _cache["outages"] else "no data yet"
             _cache["warning"] = f"Could not refresh elevator outages ({exc}); {kept}."
     return _cache["outages"] or [], _cache["warning"]
 
 
+def data_age_seconds():
+    """Seconds since the feed last answered properly, or None if it never has.
+    A step-free trip only trusts the list when this is small (accessibility.STALE_OUTAGES_SECONDS)."""
+    succeeded_at = _cache["succeeded_at"]
+    return None if succeeded_at is None else time.monotonic() - succeeded_at
+
+
 def reset_cache():
     """Forget what we downloaded (used by tests)."""
-    _cache.update(outages=None, fetched_at=None, warning=None)
+    _cache.update(outages=None, fetched_at=None, warning=None, succeeded_at=None)
