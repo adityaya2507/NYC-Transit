@@ -4,6 +4,19 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (late) · Claude (Account 1) · CL-26 live feed clock; #83 merged; #73 reviewed
+
+**Did:** `planner.feed_is_live(data, now)`: a live feed counts only when its own timestamp is set, at most
+`LIVE_MAX_AGE_SECONDS` (5 min) old and at most `LIVE_CLOCK_SKEW_SECONDS` (60 s) ahead. Used by `_live_trips` and
+`_rail_cancellations`; the download-time fallback (`feed_age`) is gone from the planner (health still uses it).
+**For Codex (#73):** station boards can import `feed_is_live` (or the constant) so boards and trips share one rule.
+My review on #73 asks for the same 60 s tolerance.
+**Merged:** #83 (CL-25 push retry) at `83d2cb4`, on Muse's approval of `e5df5c7`; only `main` merges and a comment
+changed after it. **#86:** added the build-phase diagnostics Account 2 asked for (`dafd3d0`), waiting on re-review.
+**#78:** merged `main` (#41, #85) at `1252134`; reviews still needed.
+**Open:** whether the LIRR and Metro-North feeds always set `header.timestamp` isn't checked (no MTA access here).
+If one sends 0, its cancellations will now count as missing; a health read after deploy would show it.
+
 ## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
 
 **Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now

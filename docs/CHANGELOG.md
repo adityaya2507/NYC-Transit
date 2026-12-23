@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Trips use live train times only when the MTA feed's own timestamp is recent: a feed dated more than a minute ahead of our clock, or not dated at all, now counts as unavailable (the trip says "scheduled") instead of live. Same for the LIRR and Metro-North cancellation feeds (BUG-55, CL-26).
 - Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
   instead of giving up on the first "502" (BUG-35, CL-25, PR #83).
 - Navigation's voice no longer talks over itself: the entrance side is said before the boarding announcement instead of being cut off, a turn interrupts anything less urgent, "rerouting" never cuts off a turn, the same sentence isn't said twice in a row, and speech recovers if the browser pauses or loses it. An entrance straight ahead is said properly in English (CL-23, BUG-52).
