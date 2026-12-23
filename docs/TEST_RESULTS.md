@@ -9,6 +9,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Before/after on the 2017 test timetable, 40 random station pairs each at 12:00, 23:00, 23:30 and 23:50: no trip got
   slower and midday is identical. Pairs with no timed answer went from 0/2/3/3 to 0; at 23:50, 6 more got faster (mean 15 min).
 
+## 2026-12-23 · CL-14 · Claude (Account 1)
+
+- `python manage.py test myapp`: 430 OK (9 new in `test_live_cancelled.py`; 8 of them fail without the fix).
+- JavaScript unchanged. Real live feeds can't be reached from this machine: tests use feeds built in protobuf.
+
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 
 - `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
@@ -21,11 +26,6 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   live-feed code ran its offline paths.
 - `npm test`: 76 passed, 0 failed.
 - Browser tests not run: no page or script changed.
-
-## 2026-12-23 · CL-14 · Claude (Account 1)
-
-- `python manage.py test myapp`: 430 OK (9 new in `test_live_cancelled.py`; 8 of them fail without the fix).
-- JavaScript unchanged. Real live feeds can't be reached from this machine: tests use feeds built in protobuf.
 
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 
