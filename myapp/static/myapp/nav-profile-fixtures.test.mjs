@@ -91,7 +91,7 @@ test("off-route fixture: requires sustained accurate drift and honors reroute co
   assert.equal(offRouteCheck(offState, 75, 10, t0 + 2000 + REROUTE_GAP_MS + 1000).reroute, true);
 });
 
-test("profile fixture: guest and signed-in DOM controls, anchors, and privacy isolation", () => {
+test("profile template static DOM/anchor presence (no live OAuth)", () => {
   const { document } = parseHTML(profileTemplate);
   for (const id of [
     "places",
@@ -107,25 +107,45 @@ test("profile fixture: guest and signed-in DOM controls, anchors, and privacy is
   ]) {
     assert.ok(document.getElementById(id), `missing #${id} in profile.html`);
   }
+});
 
-  // Verify safe guest -> signed-in -> signed-out visibility transitions match profile.js contract.
-  const applyAuth = (user, authReady = true) => {
-    document.getElementById("profile-sign-in").hidden = !authReady || Boolean(user);
-    document.getElementById("profile-sign-out").hidden = !user;
-    document.getElementById("account-data").hidden = !user;
-  };
+test("profile auth handler integration: real loadFavorites populates on sign-in and clears on sign-out", async () => {
+  const source = fs.readFileSync(path.join(dir, "favorites.js"), "utf8");
+  const mod = await import(
+    `data:text/javascript;base64,${Buffer.from(
+      `${source.replace('import { getIdToken } from "./auth.js";', 'const getIdToken = async () => "fixture-token";')}\n// ${Math.random()}`,
+    ).toString("base64")}`
+  );
+  const prevFetch = globalThis.fetch;
+  let changeEvents = 0;
+  mod.onFavoritesChange(() => { changeEvents += 1; });
+  try {
+    globalThis.fetch = async (url) => {
+      assert.equal(url, "/api/favorites/");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          favorites: [
+            { id: 10, kind: "route", name: "A" },
+            { id: 11, kind: "station", station_id: "164" },
+          ],
+        }),
+      };
+    };
 
-  applyAuth(null, true);
-  assert.equal(document.getElementById("profile-sign-in").hidden, false);
-  assert.equal(document.getElementById("profile-sign-out").hidden, true);
-  assert.equal(document.getElementById("account-data").hidden, true);
+    // Mirrors profile.js onUser(u) -> loadFavorites(Boolean(u))
+    await mod.loadFavorites(true);
+    assert.deepEqual(mod.favoriteRoutes(), ["A"]);
+    assert.equal(mod.savedStations().length, 1);
+    assert.equal(mod.savedStations()[0].station_id, "164");
 
-  applyAuth({ uid: "fixture-user", name: "Fixture Rider" }, true);
-  assert.equal(document.getElementById("profile-sign-in").hidden, true);
-  assert.equal(document.getElementById("profile-sign-out").hidden, false);
-  assert.equal(document.getElementById("account-data").hidden, false);
-
-  applyAuth(null, true);
-  assert.equal(document.getElementById("account-data").hidden, true);
-  assert.equal(document.getElementById("profile-sign-out").hidden, true);
+    // Mirrors profile.js onUser(null) -> loadFavorites(false)
+    await mod.loadFavorites(false);
+    assert.deepEqual(mod.favoriteRoutes(), []);
+    assert.deepEqual(mod.savedStations(), []);
+    assert.ok(changeEvents >= 2);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
 });
