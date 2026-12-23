@@ -37,6 +37,30 @@ numbers are in.
 **Next for Claude:** a walks-served vs estimates counter in `/ops/metrics/` (small, my area) would
 show today's real fallback rate; not done in this doc-only PR.
 
+## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
+
+**Did:** review fix on PR #25: `lines.board`'s `tracked` key is now (route, direction, start second, date), so a
+live or cancelled trip in one direction no longer hides the other direction's timetable row that starts at the
+same second. Regression test `test_a_cancelled_train_only_hides_the_timetable_row_going_its_own_way`. Merged
+`main` (CL-09 stage 1) in; only docs conflicted.
+
+## 2026-12-23 · Claude (Account 1) · CL-15 trips across midnight
+
+**Did:** a service day's list (`Timetable.starts_for`, `Buses.starts`, `ferry.routes`, `schedule.departures`) now also
+has the next day's trains starting before 04:00 (`NEXT_DAY_SECONDS`), as times past 24:00. The fixed 24 h shifts CL-13
+left in buses, ferry and the planner's live cutoff now use the real day length. Live trips count from their own date.
+**Account 2:** Metro-North uses the same `Timetable` class, so it gets this without changes.
+**Still open in BUG-26:** holidays for the ferry; stop-level planned work.
+
+## 2026-12-23 · Claude (Account 1) · CL-14 cancelled trains and skipped stops
+
+**Did:** `arrivals.parse_feed_full` leaves out cancelled trips and skipped stops, and lists cancelled subway
+trips in `cancelled`. The planner drops their timetable copies (`router.build_routes(cancelled=)`), and the
+line board (`lines.board`) never shows a timetable row for a trip the live feed tracks or cancels.
+**Limits:** only helps when the MTA marks the trip or stop in the feed; I couldn't see the live feed from here, so
+how often it does isn't measured. LIRR cancellations leave the station boards, but LIRR trips are planned from
+the timetable only. **For Muse (MU-11):** fixtures for BUG-22 can reuse `feed()` in `test_live_cancelled.py`.
+
 ## 2026-12-21 · Claude · CL-02 bus schedule refresh
 
 **Did:** rebuilt the bus data from the MTA's current feeds (`data-bus-3` → `bus-out-3`): the MTA's
