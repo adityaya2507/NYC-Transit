@@ -5,6 +5,13 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
+  with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
+- Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
+  offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
+  The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
+  the built data (`mnr-out-*` branch) is merged.
+
 - Docs: incident levels and a troubleshooting runbook (`docs/runbooks/incidents.md`, IN-82) and a shared release checklist (`docs/runbooks/release-checklist.md`, IN-73).
 - Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
@@ -14,6 +21,8 @@ deploys, move those lines under the deployed commit and date.
   112 stations) for the planner. No change riders can see yet.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- CI: a read-only "Production version check" after every push to `main` says whether production
+  runs that commit, an older one (deploy pending) or one outside `main` (CL-01, PR #12).
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
 - Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
 - After the bus schedule runs out, estimated bus times come from an ordinary week, not from Christmas or New Year's Day (BUG-34, PR #4).
