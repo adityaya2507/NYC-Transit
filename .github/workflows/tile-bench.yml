@@ -1,0 +1,28 @@
+name: Tile host benchmark
+
+# IN-11b: compares free raster tile hosts on the same NYC tiles (e2e/bench_tiles.py). Read-only: it fetches
+# about 80 tiles per host and prints a table; nothing is pushed or deployed. Run by hand or by pushing bench-tiles-*.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["bench-tiles-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python e2e/bench_tiles.py --rounds 2 --out tile-bench.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tile-bench
+          path: tile-bench.json
