@@ -7,6 +7,8 @@ deploys, move those lines under the deployed commit and date.
 
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
+- Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
+  7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
 - Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
 - After the bus schedule runs out, estimated bus times come from an ordinary week, not from Christmas or New Year's Day (BUG-34, PR #4).

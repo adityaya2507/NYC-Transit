@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-09 PR #15 with `main` a3a6f61 (CL-13) merged in · Claude
+
+- `python manage.py test myapp`: 442 OK. `npm test`: 81 passed, 0 failed. Only shared docs conflicted; CL-13 changed only `timetable.py` service-day maths, which Metro-North doesn't touch at build time.
+
 ## 2026-12-23 · CL-09 PR #15 with `main` b74454a merged in, Muse's review items · Claude
 
 - `python manage.py test myapp`: 436 OK (15 in `test_mnr.py`, 4 new: shuffled stop_times, oversized
@@ -19,6 +23,19 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   stations (94 step-free), 889 timetable patterns, 23,772 trips, dates 20261217–20270523. Every
   line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
 - Not run: Browser tests (no page changed), search suite (search untouched).
+
+## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
+
+- `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted, no code. The MTA live feeds can't be reached from this machine.
+
+## 2026-12-22 · CL-13 before PR #16 · Claude
+
+- `python manage.py test myapp`: 368 passed, 0 failed (6 new in `test_timetable_dst.py`; those fail
+  on `main` with 4 failures and 1 error). The MTA feeds were unreachable from the test machine, so
+  live-feed code ran its offline paths.
+- `npm test`: 76 passed, 0 failed.
+- Browser tests not run: no page or script changed.
 
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 
