@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · IN-16 LIRR zone fares on `claude/in-16-lirr-zone-fares` · Claude (Account 2)
+
+- `python manage.py test myapp` (serial): 564 OK, 9 new in `test_lirr_zone_fares.py`; `test_nav.test_unknown_zone_says_so`
+  now uses a station with no zone (Ronkonkoma is priced). `npm test` unchanged. Note: `--parallel` hides a failing test's
+  details behind "cannot pickle 'traceback' object"; run serially to see it.
+
 ## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
 
 - Merged one at a time in dependency order, each after an independent review of its updated head and green
