@@ -10,7 +10,7 @@ from . import arrivals, push
 from .management.commands.build_transit_data import simplify
 from .models import ServiceAlert
 from .stations import catalog
-from .transit import NORTH, SOUTH, direction_between, line_stops, lines, lirr_stations, plan_trip
+from .transit import NORTH, SOUTH, direction_between, line_stops, lines, lirr_stations, plan_trip, rail_stations
 
 CLARK_ST = "334"  # 2 3
 STATION_191 = "300"  # 1
@@ -24,7 +24,7 @@ class TransitDataTests(SimpleTestCase):
             self.assertIn(route, lines(), route)
 
     def test_patterns_are_consistent(self):
-        stations = {s["id"] for s in catalog()["stations"]} | set(lirr_stations())
+        stations = {s["id"] for s in catalog()["stations"]} | set(rail_stations())
         for route, patterns in lines().items():
             for p in patterns:
                 self.assertEqual(len(p["stops"]), len(p["mins"]), route)

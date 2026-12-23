@@ -20,7 +20,8 @@ NOW = datetime(2017, 7, 12, 15, tzinfo=NY)
 JAY_ST = ("25", "174")  # Jay St-MetroTech: R platform, A/C/F platform (fully accessible)
 JAY_ST_POINT = (40.6922, -73.9859)
 TIMES_SQ = "317"
-CITY_COLLEGE = "305"  # 137 St-City College: fully accessible, but no elevator in our entrance data
+CITY_COLLEGE = "305"  # 137 St-City College: fully accessible, but no elevator with coordinates (exits.json)
+HARLEM_148 = "436"  # Harlem-148 St: fully accessible, but no elevator or ramp in any of our data (BUG-19)
 STAIRS_ONLY_KINDS = ("stairs", "escalator", "passage", "building")
 
 
@@ -336,9 +337,9 @@ class GradeTests(SimpleTestCase):
         self.assertEqual(found["reasons"], [accessibility.OUTAGES_UNKNOWN])
 
     def test_no_known_step_free_entrance_is_unverified(self):
-        found = accessibility.grade({"legs": [ride(CITY_COLLEGE, TIMES_SQ, "1")]}, set(), True)
+        found = accessibility.grade({"legs": [ride(HARLEM_148, TIMES_SQ, "3")]}, set(), True)
         self.assertEqual(found["status"], UNVERIFIED)
-        self.assertEqual(found["stations"][accessibility.ENTRANCE_UNVERIFIED], ["137 St-City College"])
+        self.assertEqual(found["stations"][accessibility.ENTRANCE_UNVERIFIED], ["Harlem-148 St"])
 
     def test_a_blocked_or_inaccessible_station_is_not_step_free(self):
         blocked = accessibility.grade({"legs": [ride(TIMES_SQ, ONE_AV)]}, {ONE_AV}, True)
@@ -354,7 +355,7 @@ class GradeTests(SimpleTestCase):
 
     def test_options_are_labelled_by_grade_and_the_best_goes_first(self):
         options = [{"legs": [ride(TIMES_SQ, ONE_AV)], "labels": ["fastest", "step_free"]},
-                   {"legs": [ride(CITY_COLLEGE, TIMES_SQ, "1")], "labels": []},
+                   {"legs": [ride(HARLEM_148, TIMES_SQ, "3")], "labels": []},
                    {"legs": [ride(TIMES_SQ, ONE_AV)], "labels": ["least_walking"]}]
         shown = [options[1], options[0], options[2]]  # the planner put the unverified one first
         self.assertEqual(accessibility.grade_options(shown, set(), True), VERIFIED)
@@ -448,11 +449,11 @@ class FailClosedTypicalTests(TestCase):
             self.assertEqual(option["accessibility"]["stations"][accessibility.STATION_NOT_STEP_FREE], ["103 St"])
 
     def test_no_known_step_free_entrance_is_unverified(self):
-        data = self.api([], start=CITY_COLLEGE, goal=TIMES_SQ)
+        data = self.api([], start=HARLEM_148, goal=TIMES_SQ)
         self.assertEqual(data["step_free_status"], UNVERIFIED)
         option = data["options"][0]
         self.assertEqual(option["accessibility"]["reasons"], [accessibility.ENTRANCE_UNVERIFIED])
-        self.assertIn("137 St-City College", option["accessibility"]["stations"][accessibility.ENTRANCE_UNVERIFIED])
+        self.assertIn("Harlem-148 St", option["accessibility"]["stations"][accessibility.ENTRANCE_UNVERIFIED])
 
     def test_no_option_at_all_says_none(self):
         with mock.patch("myapp.transit.plan_trip", return_value={"options": []}):
