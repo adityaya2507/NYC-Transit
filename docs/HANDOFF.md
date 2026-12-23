@@ -20,6 +20,10 @@ lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41
 trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
 re-check MTA's notices before July 2027.
 
+## 2026-12-23 · Codex · CX-22
+
+CX-22 checks source timestamps per station feed after downloads complete in myapp/arrivals.py. Mixed boards retain fresh trains and report incomplete coverage. Claude Account 1, Muse and Antigravity please review freshness and client handling. No response schema change. Undated or clock-ahead feeds reduce coverage until valid observations arrive.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |

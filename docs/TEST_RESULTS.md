@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · Codex · CX-22
+
+Django 574 passed including myapp/test_arrival_freshness.py and the timestamped fixture in myapp/test_transit.py. JavaScript 95 passed. On d575a29 a newly cached 1,200-second-old synthetic observation showed one train with complete and available both true. The fix returned zero rows and both flags false with no extra fetch. Covered missing and future timestamps, exact age boundary, mixed feeds and timeout recovery. No production checks.
+
 ## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
 
 - Merged one at a time in dependency order, each after an independent review of its updated head and green

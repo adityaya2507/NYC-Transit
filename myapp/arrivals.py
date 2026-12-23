@@ -222,16 +222,20 @@ def _names(station_id=""):
 
 def station_arrivals(station, now=None):
     """{"N": [...], "S": [...]}: the next trains at a station, each {route, toward, minutes}."""
-    now = now or time.time()
+    from .planner import LIVE_MAX_AGE_SECONDS
+
     feeds = sorted({FEED_FOR_ROUTE[r] for r in station["lines"] if r in FEED_FOR_ROUTE})
-    errors = 0
-    indexes = []
     with ThreadPoolExecutor(max_workers=max(1, len(feeds))) as pool:
-        for result in pool.map(_safe_index, feeds):
-            if result is None:
-                errors += 1
-            else:
-                indexes.append(result)
+        results = list(pool.map(_safe_feed, feeds))
+    # Check the source timestamp on the same snapshot as its index, after all
+    # downloads finish. A recent download can still contain old predictions.
+    now = time.time() if now is None else now
+    indexes = []
+    for data in results:
+        stamp = data.get("timestamp") if data else None
+        if stamp and 0 <= now - stamp <= LIVE_MAX_AGE_SECONDS:
+            indexes.append(data["index"])
+    errors = len(feeds) - len(indexes)
     names = _names(station["id"])
     found = {NORTH: [], SOUTH: []}
     for index in indexes:
@@ -251,9 +255,9 @@ def station_arrivals(station, now=None):
     return {"arrivals": found, "updated": int(now), "complete": errors == 0, "available": bool(indexes) or not feeds}
 
 
-def _safe_index(feed):
+def _safe_feed(feed):
     try:
-        return feed_index(feed)
+        return feed_data(feed)
     except (OSError, DecodeError, ValueError):
         return None
 

@@ -71,4 +71,4 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 
 ## CX-22 · Codex · 2026-12-23
 
-In progress on `codex/cx-22-arrival-freshness` · Reject stale station observations per #39 · myapp/arrivals.py (station_arrivals only), myapp/test_arrival_freshness.py, myapp/test_transit.py (fixture timestamp) and coordination docs.
+[in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-22-arrival-freshness) on `codex/cx-22-arrival-freshness` · Reject stale station observations per #39 · myapp/arrivals.py (station_arrivals only), myapp/test_arrival_freshness.py, myapp/test_transit.py (fixture timestamp) and coordination docs.
