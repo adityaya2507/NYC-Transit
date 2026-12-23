@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
+  with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
 - Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the city stations to the north
   (the Bronx and Marble Hill) show the CityTicket price ($7.25 peak, $5.25 off-peak), and trips between those stations
   the $3.50 intermediate fare. Trips beyond the city still say "Metro-North ticket" with no price.
