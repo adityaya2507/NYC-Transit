@@ -11,6 +11,15 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   "The subway entrance is on your ahead." is cut off and never heard.
 - Simulated speech, GPS and clock only. Not tried on a phone, with a real voice, or with the screen locked.
 
+## 2026-12-23 (evening) · CL-25 Push alerts retry · `claude/cl-23-push-alerts-retry` · Claude
+
+- The workflow's own `run:` script, executed locally against a stub server (short delays): 502, 502, 200 →
+  3 requests, exit 0. Six 503s → 5 requests, exit 22. 401 → 1 request, exit 22. 404 → 1 request, exit 22.
+  Nothing listening → 3 connection attempts (RETRIES=2), then a failure. curl 8.5.0 (the version on ubuntu-24.04 runners).
+- `python manage.py test myapp`: 622 OK. `npm ci && npm test`: 95 passed, 0 failed (no app code changed).
+- Not run: the real workflow against production (the workspace can't reach the live site). It runs on its
+  schedule after merge, or by hand from Actions → Push alerts → Run workflow.
+
 ## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
 
 - `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,
