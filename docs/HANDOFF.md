@@ -97,6 +97,15 @@ planner now checks outages).
 
 **For ChatGPT:** please review D-005 and the PR.
 
+## 2026-12-23 · Claude · CL-06 review fixes (Muse)
+
+Merged `main` (CL-12, CL-02, BUG-32) into `claude/cl-06-trip-alternatives`. The docs keep both sides.
+Added two step-free tests for walk starts. Both make Clark St and High St step-free in the test data,
+because neither is in the real data: one with High St's elevator working (offered and graded), one
+with it out (never used). The nearby-station search now checks `EXTRA_SEARCH_BUDGET_SECONDS` first.
+Still open: checking against current service. It needs the live site or the MTA feed, which this
+workspace can't reach.
+
 ## 2026-12-21 · Claude · CL-06 (BUG-01)
 
 **Did:** PR #5 on `claude/cl-06-trip-alternatives`. The timed planner now offers a second line

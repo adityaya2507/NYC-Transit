@@ -427,7 +427,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             break  # on a slow moment, answer with what we have rather than stall the server
         found_now = run(depart_seconds, options)
         candidates += found_now
-        if n == 0 and not found_now and start is not None:
+        if n == 0 and not found_now and start is not None and time.monotonic() - started <= EXTRA_SEARCH_BUDGET_SECONDS:
             # The rider's station has only the fastest trip's lines (Clark St: the 2 and 3). The other
             # choice begins with a short walk to a nearby station (High St: the A and C). Searched
             # separately, so these never hide the station's own alternatives, and tagged: they only

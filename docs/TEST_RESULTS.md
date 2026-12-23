@@ -3,6 +3,19 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-06 (PR #5) with `main` b74454a merged in · Claude
+
+- `python manage.py test myapp`: **429 tests, all pass** (includes 8 in `myapp/test_trip_alternatives.py`,
+  2 of them new for Muse's review: a walk start to a step-free nearby station is offered and graded,
+  and it's never used when that station's elevator is out).
+- `npm test`: **81 tests, all pass**.
+- Mutation check: with `boardable` removed from the walk-start search and `drop_unsafe` disabled,
+  2 step-free tests fail.
+- Clark St → W 42nd on the merged code: still 2/3 and A/C at 08:30, 12:00 and 18:30.
+  Jay St → Times Sq is the same as `main`.
+- Not done: checking against the current MTA service. This workspace can't reach the MTA feeds or
+  production (proxy 403), so the checks use the bundled 2017 timetable. Please check on the live site after deploy.
+
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 
 - `python manage.py test myapp`: 421 OK. `npm test`: 81 passed, 0 failed.

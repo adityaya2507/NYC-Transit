@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from myapp import buses, planner, timetable
+from myapp import accessibility, buses, planner, timetable
 from myapp import transit as tr
 
 FIXTURE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
@@ -80,6 +80,36 @@ class TripAlternativesTests(SimpleTestCase):
             board = first_ride(o)["from"]["id"]
             if board != self.clark:
                 self.assertTrue(tr.is_step_free(board), o["routes"])
+
+    def plan_step_free_with_high_st_accessible(self, blocked):
+        """Clark St and High St made step-free (in the data neither is, so the real case can't
+        exercise this), High St's elevator out or not: the CL-12 checks must cover walk starts."""
+        real = tr.is_step_free
+        high_st = next(sid for sid, s in tr._stations().items() if s["name"] == "High St")
+        step_free = lambda sid: sid in (self.clark, high_st) or real(sid)
+        when = datetime(2017, 7, WED, 12, tzinfo=NY)
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False), \
+                patch.object(tr, "is_step_free", side_effect=step_free), \
+                patch.object(planner, "_blocked_stations", return_value=(set(blocked(high_st)), True)):
+            result = planner.plan_timed(start=self.clark, goal_point=LUCKY_STRIKE_W42, depart=when,
+                                        live=False, table=self.table, step_free=True)
+        return high_st, (result or {}).get("options", [])
+
+    def test_step_free_walk_start_to_an_accessible_station_is_offered_and_graded(self):
+        high_st, options = self.plan_step_free_with_high_st_accessible(lambda sid: ())
+        from_high_st = [o for o in options if first_ride(o)["from"]["id"] == high_st]
+        self.assertTrue(from_high_st, [o["routes"] for o in options])  # the control: the path is exercised
+        for o in from_high_st:
+            self.assertIn("accessibility", o)
+            self.assertNotEqual(o["accessibility"]["status"], accessibility.NOT_STEP_FREE)
+
+    def test_step_free_never_walks_to_a_station_whose_elevator_is_out(self):
+        high_st, options = self.plan_step_free_with_high_st_accessible(lambda sid: {sid})
+        for o in options:
+            used = {sid for leg in o["legs"] for end in ("from", "to", "at")
+                    if (sid := (leg.get(end) or {}).get("id"))}
+            self.assertNotIn(high_st, used, o["routes"])
 
     def test_the_fastest_card_says_2_or_3(self):
         fastest = self.plan(12)["options"][0]
