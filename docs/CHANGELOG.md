@@ -6,6 +6,9 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Docs and CI only: a read-only benchmark of free map tile hosts (IN-11b). The map keeps its current tiles.
+- Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
+  on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
+  (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
 - Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
 - LIRR trips to and from Nassau and Suffolk now show their ticket price (official 2026 zone fares). Jamaica to Nassau Zone 4 now shows $9.00 peak / $6.75 off-peak; it showed $13.50 / $10.00 by mistake (IN-16).
