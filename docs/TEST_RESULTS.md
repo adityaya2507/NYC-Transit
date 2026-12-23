@@ -24,6 +24,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
 - Not run: Browser tests (no page changed), search suite (search untouched).
 
+## 2026-12-23 · Codex · CX-12
+
+Django 431 passed, one opt-in benchmark skipped. JS 81 passed. Ran opt-in bursts separately at 100, 1,000 and 10,000 requests and profiled the 13 routing cases. See docs/backend-workload.md. No production checks.
+
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 
 - `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
