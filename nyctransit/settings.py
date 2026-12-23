@@ -27,7 +27,7 @@ SECRET_KEY = os.environ.get(
 )
 # On Render (it sets RENDER=true) debug is off unless explicitly turned on, so a missing
 # variable can never expose debug pages in production.
-DEBUG = os.environ.get('DJANGO_DEBUG', '0' if os.environ.get('RENDER') else '1') == '1'
+DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'  # fail closed everywhere; opt in locally
 if not DEBUG and SECRET_KEY.startswith('django-insecure-'):
     from django.core.exceptions import ImproperlyConfigured
     raise ImproperlyConfigured('Set DJANGO_SECRET_KEY: the built-in development key must not be used with DEBUG off.')

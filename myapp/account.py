@@ -7,6 +7,8 @@ Saved places, trip history and preferences live only in the browser (localStorag
 never reach the server; the profile page clears those itself. Every request needs
 Authorization: Bearer <Firebase ID token>, and only ever touches that user's own rows.
 """
+import time
+
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -43,5 +45,8 @@ def me_api(request):
         response["Content-Disposition"] = 'attachment; filename="nyc-transit-hub-my-data.json"'
         response["Cache-Control"] = "no-store"
         return response
+    auth_time = getattr(request, "firebase_claims", {}).get("auth_time", 0)
+    if time.time() - auth_time > 5 * 60:
+        return JsonResponse({"error": "Please sign in again to delete your account."}, status=401)
     user.delete()  # favorites and push subscriptions go with it (on_delete=CASCADE)
     return HttpResponse(status=204)
