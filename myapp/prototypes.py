@@ -14,9 +14,10 @@ from django.views.decorators.http import require_GET
 MAPLIBRE_VERSION = "4.7.1"
 MAPLIBRE_JS = f"https://cdn.jsdelivr.net/npm/maplibre-gl@{MAPLIBRE_VERSION}/dist/maplibre-gl.js"
 MAPLIBRE_CSS = f"https://cdn.jsdelivr.net/npm/maplibre-gl@{MAPLIBRE_VERSION}/dist/maplibre-gl.css"
-# sha384 of the two files above (computed in CI by the map-bench workflow; a changed file won't load).
-MAPLIBRE_JS_SRI = ""
-MAPLIBRE_CSS_SRI = ""
+# sha384 of the two files above (computed in CI by the map-bench workflow, run 51273080392, 23 Dec 2026;
+# a changed file won't load).
+MAPLIBRE_JS_SRI = "sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj"
+MAPLIBRE_CSS_SRI = "sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V"
 STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 CSP = "; ".join([
     "default-src 'self'",

@@ -20,3 +20,5 @@ class PrototypeTests(SimpleTestCase):
         self.assertEqual(response["X-Robots-Tag"], "noindex")
         self.assertContains(response, f"maplibre-gl@{prototypes.MAPLIBRE_VERSION}")
         self.assertContains(response, prototypes.STYLE_URL)
+        self.assertContains(response, f'integrity="{prototypes.MAPLIBRE_JS_SRI}"')
+        self.assertTrue(prototypes.MAPLIBRE_JS_SRI.startswith("sha384-") and prototypes.MAPLIBRE_CSS_SRI.startswith("sha384-"))
