@@ -114,3 +114,29 @@ class TripAlternativesTests(SimpleTestCase):
     def test_the_fastest_card_says_2_or_3(self):
         fastest = self.plan(12)["options"][0]
         self.assertTrue({first_ride(fastest)["route"], *first_ride(fastest)["also"]} >= TWO_THREE)
+
+
+class SuspendedLineTests(SimpleTestCase):
+    """A suspended line is only used when nothing else gets there (journey check, CL-17).
+
+    168 St-Washington Hts is a 1 station. With the 1 suspended, the first search finds nothing, so the
+    planner falls back to allowing it. The CL-06 nearby-station search then finds the C from 163 St,
+    a short walk away, so the trip on the suspended 1 must go."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+        buses.current(wait_seconds=60)
+
+    def test_no_suspended_line_when_a_nearby_station_avoids_it(self):
+        when = datetime(2017, 7, WED, 9, 59, tzinfo=NY)
+        problems = {"1": "Suspended", "D": "Suspended", "4": "Delays"}
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False), \
+                patch.object(planner, "_blocked_stations", return_value=(set(), True)):
+            result = planner.plan_timed(start="302", goal="156", depart=when, problems=problems,
+                                        live=False, table=self.table)
+        rides = [[leg["route"] for leg in o["legs"] if leg["kind"] == "ride"] for o in result["options"]]
+        self.assertTrue(rides, "no trip at all")
+        self.assertFalse([r for r in rides if {"1", "D"} & set(r)], rides)

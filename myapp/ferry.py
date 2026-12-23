@@ -5,7 +5,9 @@ checked December 2026): every 30 minutes around the clock, more often in weekday
 about 25 minutes per crossing. Every ferry leg is marked `typical` so the page says these are
 published times, not live ones. Holidays (weekend schedule) are not modelled.
 """
-from . import router
+from datetime import timedelta
+
+from . import router, timetable
 
 ROUTE = "SIF"
 COLOR = "#f47b20"  # ferry orange, the colour of the boats
@@ -41,13 +43,17 @@ def departures(rush, weekday):
 
 
 def routes(day):
-    """Both directions for `day` (a date), plus last night's late boats still crossing after midnight."""
-    weekday = day.weekday() < 5
+    """Both directions for `day` (a date), plus last night's late boats still crossing after midnight and
+    the next day's first ones."""
+    before, after = day - timedelta(days=1), day + timedelta(days=1)
+    back, ahead = timetable.day_length_before(day), timetable.day_length_before(after)
     out = []
     for direction, stops, rush in (("to_manhattan", [ST_GEORGE, WHITEHALL], RUSH_FROM_ST_GEORGE),
                                    ("to_staten_island", [WHITEHALL, ST_GEORGE], RUSH_FROM_WHITEHALL)):
-        starts = departures(rush, weekday)
-        starts = [s - DAY for s in starts if s + CROSSING_SECONDS > DAY] + starts
+        on = lambda d: departures(rush, d.weekday() < 5)
+        # a set: around a clock change the two days' published times overlap by an hour
+        starts = sorted({s - back for s in on(before) if s + CROSSING_SECONDS > back}
+                        | set(on(day)) | {s + ahead for s in on(after) if s < timetable.NEXT_DAY_SECONDS})
         headsign = "Whitehall Terminal (Manhattan)" if direction == "to_manhattan" else "St. George Terminal (Staten Island)"
         out.append(router.Route(ROUTE, direction, stops, [0, CROSSING_SECONDS], starts, headsign, mode="ferry"))
     return out

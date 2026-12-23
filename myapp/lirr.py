@@ -31,11 +31,14 @@ ROUTE_PREFIX = "LIRR-"
 STATION_PREFIX = "L"
 
 
-def compile_feed(source, label=""):
-    """LIRR GTFS (ZipFile or folder) -> a table in the subway timetable's format."""
+def compile_feed(source, label="", route_prefix=ROUTE_PREFIX, station_prefix=STATION_PREFIX):
+    """LIRR GTFS (ZipFile or folder) -> a table in the subway timetable's format.
+
+    The prefixes keep another railroad's ids apart (Metro-North uses this too, see mnr.py).
+    """
     trips = {}
     for row in _csv(source, "trips.txt"):
-        trips[row["trip_id"]] = (ROUTE_PREFIX + row["route_id"], row.get("direction_id", ""), row["service_id"], row.get("trip_headsign", ""))
+        trips[row["trip_id"]] = (route_prefix + row["route_id"], row.get("direction_id", ""), row["service_id"], row.get("trip_headsign", ""))
     services = {}
     if _has(source, "calendar.txt"):
         for row in _csv(source, "calendar.txt"):
@@ -58,16 +61,21 @@ def compile_feed(source, label=""):
             continue
         rows.sort()
         start = rows[0][1]
-        stops = [STATION_PREFIX + stop for _, _, stop in rows]
+        stops = [station_prefix + stop for _, _, stop in rows]
         offsets = [round((t - start) / OFFSET_ROUND_SECONDS) * OFFSET_ROUND_SECONDS for _, t, _ in rows]
         key = (route, direction, tuple(stops), tuple(offsets))
         entry = patterns.get(key)
         if entry is None:
             entry = patterns[key] = {"route": route, "dir": direction, "stops": stops, "offsets": offsets, "headsign": sign, "trips": {}}
-        entry["trips"].setdefault(service, []).append(start)
+        entry["trips"].setdefault(service, []).append((start, trip_id))
     for entry in patterns.values():
-        for v in entry["trips"].values():
-            v.sort()
+        # "ids" runs beside "trips" (same order), so a train the live feed cancels can be found by its
+        # GTFS trip id (BUG-41). Older files have no "ids"; they still load (timetable.Timetable.trip_starts).
+        entry["ids"] = {}
+        for service, pairs in entry["trips"].items():
+            pairs.sort()
+            entry["trips"][service] = [start for start, _ in pairs]
+            entry["ids"][service] = [trip_id for _, trip_id in pairs]
     return {"built": datetime.now(NEW_YORK).isoformat(timespec="seconds"), "source": label, "services": services,
             "patterns": list(patterns.values())}
 

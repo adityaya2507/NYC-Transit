@@ -123,8 +123,10 @@ class JourneyTests(SimpleTestCase):
         fastest = result["options"][0]
         self.assertIn("fastest", fastest["labels"])
         self.assertEqual(fastest["arrive_at"], min(o["arrive_at"] for o in result["options"]))
-        direct_r = [o for o in result["options"] if routes(o) == ["R"]]
-        self.assertTrue(direct_r and "fewest_transfers" in direct_r[0]["labels"])
+        # The A to 42 St-Port Authority and the passage inside the station beats changing trains (BUG-47)...
+        self.assertEqual((routes(fastest), fastest["legs"][-1]["how"]), (["A"], tr.WALK_INSIDE))
+        direct_r = [o for o in result["options"] if routes(o) == ["R"]]  # ...and the R needs no walk at all
+        self.assertTrue(direct_r and "least_walking" in direct_r[0]["labels"])
 
     def test_bronx_to_coney_island_rush_hour(self):
         result = plan(start="360", goal="58", depart=at(WEEKDAY, 17, 30))
@@ -317,8 +319,9 @@ class RouteRealismSweep(SimpleTestCase):
             if km is not None and minutes > 0:
                 self.assertLessEqual(km / (minutes / 60), self.MAX_SUBWAY_KMH, f"{leg['route']} {leg['from']['name']} -> {leg['to']['name']}")
             if previous_ride is not None:
-                # a change of trains takes time: never board before the previous train arrives
-                self.assertGreaterEqual(leg["depart"], previous_ride["arrive"] + router.CHANGE_SECONDS - 1
+                # a change of trains takes the time the MTA gives for that station (CL-18)
+                needed = tr.change_seconds(leg["from"]["id"], previous_ride["direction"] == leg["direction"])
+                self.assertGreaterEqual(leg["depart"], previous_ride["arrive"] + needed - 1
                                         if previous_ride["to"]["id"] == leg["from"]["id"] else previous_ride["arrive"])
                 between = legs[legs.index(previous_ride) + 1:i]
                 if previous_ride["to"]["id"] != leg["from"]["id"]:
@@ -573,6 +576,17 @@ class TripApiTests(TestCase):
             data = self.client.get("/api/trains/").json()
         self.assertEqual(data["trains"], [])
         self.assertTrue(data["estimated"])
+
+    def test_trains_api_never_fetches_railroad_feeds(self):
+        """The live-train map is subway only: the LIRR and Metro-North feeds aren't downloaded
+        for it, and don't count in its feed status."""
+        with mock.patch("myapp.arrivals.feed_data", side_effect=OSError("down")) as feed_data:
+            data = self.client.get("/api/trains/").json()
+        fetched = {call.args[0] for call in feed_data.call_args_list}
+        self.assertTrue(fetched)
+        self.assertNotIn(arrivals.MNR_FEED, fetched)
+        self.assertNotIn(arrivals.LIRR_FEED, fetched)
+        self.assertFalse(set(arrivals.RAIL_FEEDS) & set(data["feeds"]))
 
 
 class StripMapTests(SimpleTestCase):

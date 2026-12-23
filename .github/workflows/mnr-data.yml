@@ -1,0 +1,62 @@
+name: Build Metro-North data
+
+# Push a branch named data-mnr-* to compile myapp/data/mnr.json.gz from the MTA's Metro-North
+# GTFS (the machine that edits this repo can't download it, and Render is too small to compile it).
+# The file is uploaded as a run artifact and also pushed to a branch mnr-out-<run number> for review
+# (same pattern as bus-data.yml): merging that branch is what puts Metro-North on the site. Nothing
+# goes to main from here.
+on:
+  push:
+    branches: ["data-mnr-*"]
+
+permissions:
+  contents: write  # only to push the mnr-out-* review branch, as bus-data.yml does
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Compile
+        env:
+          TIMETABLE_DOWNLOAD: "0"
+        run: python manage.py build_mnr_data
+      - name: Summary (lines, stations, service dates)
+        run: |
+          python - <<'PY'
+          import gzip, json
+          d = json.load(gzip.open("myapp/data/mnr.json.gz", "rt"))
+          net = d["network"]
+          for route, info in sorted(net["names"].items()):
+              pats = net["lines"].get(route, [])
+              ends = sorted({(net["stations"][p["stops"][0]]["name"], net["stations"][p["stops"][-1]]["name"]) for p in pats})
+              print(route, info["name"], len(pats), "patterns", ends[:3])
+          s = d["services"].values()
+          dates = [x["start"] for x in s if x["start"]] + [x["end"] for x in s if x["end"]] + [a for x in s for a in x["add"]]
+          print("stations", len(net["stations"]), "timetable patterns", len(d["patterns"]), "dates", min(dates), max(dates))
+          print("step-free stations", sum(1 for x in net["stations"].values() if x["accessible"]))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mnr-data
+          path: myapp/data/mnr.json.gz
+          retention-days: 14
+      - name: Publish for review
+        # The checkout keeps no credentials (persist-credentials: false), so the token is given to this one
+        # push only, as browser.yml does (BUG-49: a plain `git push` failed with "could not read Username").
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name adityaya2507
+          git config user.email ab.mahajan25@gmail.com
+          git checkout -b "mnr-out-${{ github.run_number }}"
+          git add -f myapp/data/mnr.json.gz
+          git commit -m "Build mnr.json.gz from the MTA Metro-North GTFS"
+          git push -q "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git" "mnr-out-${{ github.run_number }}"

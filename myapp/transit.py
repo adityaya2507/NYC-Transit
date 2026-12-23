@@ -21,6 +21,9 @@ from .fares import trip_fare
 
 TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
+COMPLEXES_PATH = Path(__file__).with_name("data") / "complexes.json"  # the MTA's own list of joined stations
+TRANSFERS_PATH = Path(__file__).with_name("data") / "transfers.json"  # built by build_transfers
+ELEVATORS_PATH = Path(__file__).with_name("data") / "elevators.json"  # built by build_elevators
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
@@ -34,6 +37,10 @@ WALK_OUTSIDE = "outside"  # leave, walk on the street, tap in again
 NORTH, SOUTH = "N", "S"
 INF = float("inf")
 FARE_DOLLARS = 3.00  # one subway ride, with free transfers inside the system
+SUBWAY_CHANGE_SECONDS = 180  # the MTA's usual time to change trains in a station
+CROSS_PLATFORM_SECONDS = 60  # step off one train and onto the other
+OTHER_CHANGE_SECONDS = 120  # bus stops, the ferry and the LIRR: the MTA's list has only the subway
+STEP_FREE_CHANGE_SECONDS = 120  # waiting for elevators, on top, for every change that isn't across the platform
 TRANSFER_MIN = 4.0  # changing trains: walk to the other platform + wait
 CHANGE_PENALTY_MIN = 5.0  # riders would rather stay on one train: each change counts as this much slower
 MIN_HOP_MIN = 0.5  # no hop between stations is quicker than this
@@ -71,18 +78,61 @@ def is_lirr(route):
     return route.startswith(LIRR_PREFIX)
 
 
+MNR_PREFIX = "MNR-"  # Metro-North lines are "MNR-1" (Hudson) ... (see mnr.py, built from the MTA's GTFS)
+
+
+def is_mnr(route):
+    return route.startswith(MNR_PREFIX)
+
+
+def is_rail(route):
+    """A commuter railroad line (LIRR or Metro-North): its own ticket, offered like the LIRR."""
+    return is_lirr(route) or is_mnr(route)
+
+
+def _mnr_network():
+    from . import mnr  # here: mnr imports the timetable module, which must not load before transit's data
+
+    return mnr.network()
+
+
 @lru_cache(maxsize=1)
 def lines():
     """{route: [pattern, ...]} for subway lines and LIRR branches; a pattern is {"stops", "mins", "shape", "at"}."""
     data = load_transit()
-    return {**data["lines"], **data.get("lirr", {}).get("lines", {})}
+    return {**data["lines"], **data.get("lirr", {}).get("lines", {}), **_mnr_network().get("lines", {})}
 
 
 @lru_cache(maxsize=1)
 def load_exits():
     if not EXITS_PATH.exists():
         return {"exits": {}, "complexes": {}}
-    return json.loads(EXITS_PATH.read_text())
+    data = json.loads(EXITS_PATH.read_text())
+    # The complex ids in the entrance data have mistakes (it put Herald Sq in Union Sq's complex) and gaps,
+    # so use the MTA's station list: a station it doesn't join to another is a complex of its own (BUG-47).
+    joined = json.loads(COMPLEXES_PATH.read_text())["complexes"]
+    data["complexes"] = {s["id"]: joined.get(s["id"], s["id"]) for s in catalog()["stations"]}
+    return data
+
+
+@lru_cache(maxsize=1)
+def load_elevators():
+    """{equipment number: {"stations", "lines", "street" (only if it starts at the street)}}."""
+    if not ELEVATORS_PATH.exists():
+        return {}
+    return json.loads(ELEVATORS_PATH.read_text())["elevators"]
+
+
+def street_elevators(station_id):
+    """Where the accessible elevators from the street to this station's own lines are, in the MTA's words:
+    ["14 St and 4th Av (NE corner)"]. "" means there is one but the MTA doesn't say where. Elevators of
+    another station in the complex count only if the MTA says they serve these lines too."""
+    lines = set(_stations().get(station_id, {}).get("lines", []))
+    found = []
+    for e in load_elevators().values():
+        if "street" in e and station_id in e["stations"] and (not e["lines"] or lines & set(e["lines"])) and e["street"] not in found:
+            found.append(e["street"])
+    return found
 
 
 def _all_exits(station_id):
@@ -151,13 +201,40 @@ def exits_for(station_id, step_free=False):
     return found[:MAX_EXITS]
 
 
+@lru_cache(maxsize=1)
+def _transfers():
+    if not TRANSFERS_PATH.exists():
+        return {"same": {}, "between": {}}
+    return json.loads(TRANSFERS_PATH.read_text())
+
+
+@lru_cache(maxsize=1)
+def _subway_ids():
+    return frozenset(s["id"] for s in catalog()["stations"])
+
+
+def change_seconds(station_id, same_direction=False):
+    """How long to allow for changing trains within one station, by the MTA's own numbers. Its 0 means
+    the other train is across the platform, which is only true going the same way."""
+    listed = _transfers()["same"].get(station_id)
+    if listed is None:  # a subway station the MTA doesn't list, or else a bus stop or the LIRR
+        return SUBWAY_CHANGE_SECONDS if station_id in _subway_ids() else OTHER_CHANGE_SECONDS
+    if listed == 0:
+        return CROSS_PLATFORM_SECONDS if same_direction else SUBWAY_CHANGE_SECONDS
+    return listed
+
+
+def passage_minutes(a, b, walked):
+    """Minutes to change between two joined stations: the MTA's time or the walk, whichever is longer."""
+    listed = _transfers()["between"].get("|".join(sorted((a, b))))
+    return walked if listed is None else max(walked, listed / 60)
+
+
 def same_complex(a, b):
-    """True if stations a and b are joined inside the system (one complex)."""
+    """True if stations a and b are joined inside the fare gates (one complex, by the MTA's list). A railroad
+    station never is, whatever its name: the G's Broadway and the LIRR's are miles apart."""
     complexes = load_exits()["complexes"]
-    if a in complexes and b in complexes:
-        return complexes[a] == complexes[b]
-    sa, sb = _stations().get(a, {}), _stations().get(b, {})
-    return bool(sa) and sa.get("name") == sb.get("name")
+    return a == b or (a in complexes and complexes.get(a) == complexes.get(b))
 
 
 def lirr_stations():
@@ -168,9 +245,23 @@ def lirr_names():
     return load_transit().get("lirr", {}).get("names", {})
 
 
+def mnr_stations():
+    """Metro-North stations by id ("MN<stop_id>"); empty until data/mnr.json.gz is built."""
+    return _mnr_network().get("stations", {})
+
+
+def mnr_names():
+    return _mnr_network().get("names", {})
+
+
+def rail_stations():
+    """LIRR and Metro-North stations: their trips need a railroad ticket and use their own timetables."""
+    return {**lirr_stations(), **mnr_stations()}
+
+
 @lru_cache(maxsize=1)
 def _stations():
-    return {**{s["id"]: s for s in catalog()["stations"]}, **lirr_stations()}
+    return {**{s["id"]: s for s in catalog()["stations"]}, **rail_stations()}
 
 
 def station(station_id):
@@ -415,16 +506,26 @@ def strip_map(route):
     return _strip_map(route, table.built if table is not None else None)
 
 
+def _rail_with_transfers(rail, kind, label):
+    subway = [s for s in catalog()["stations"] if "lat" in s]
+    found = []
+    for st in rail.values():
+        near = sorted({r for s in subway if distance_km((st["lat"], st["lon"]), (s["lat"], s["lon"])) <= LIRR_LINK_KM for r in s["lines"]})
+        found.append({**st, "borough": label, "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
+                      "subway": near, "kind": kind})
+    return found
+
+
 @lru_cache(maxsize=1)
 def lirr_with_transfers():
     """LIRR stations, each with the subway lines you can change to nearby (for the map and search)."""
-    subway = [s for s in catalog()["stations"] if "lat" in s]
-    found = []
-    for st in lirr_stations().values():
-        near = sorted({r for s in subway if distance_km((st["lat"], st["lon"]), (s["lat"], s["lon"])) <= LIRR_LINK_KM for r in s["lines"]})
-        found.append({**st, "borough": "LIRR", "accessibility": "ADA accessible" if st.get("accessible") else "Accessibility not reported",
-                      "subway": near, "kind": "lirr"})
-    return found
+    return _rail_with_transfers(lirr_stations(), "lirr", "LIRR")
+
+
+@lru_cache(maxsize=1)
+def mnr_with_transfers():
+    """Metro-North stations, each with the subway lines you can change to nearby (empty until the data is built)."""
+    return _rail_with_transfers(mnr_stations(), "mnr", "Metro-North")
 
 
 # ---------- trip planner ----------
@@ -449,17 +550,20 @@ def _graph():
     for route, direction, station in hops:
         served.setdefault(station, set()).add((route, direction))
     located = [s for s in _stations().values() if "lat" in s and s["id"] in served]
-    lirr = set(lirr_stations())
+    lirr = set(rail_stations())  # railroad stations (LIRR and Metro-North) link to the subway further away
     walks = {}
     for i, a in enumerate(located):
         for b in located[i + 1:]:
             km = distance_km((a["lat"], a["lon"]), (b["lat"], b["lon"]))
-            mixed = (a["id"] in lirr) != (b["id"] in lirr)  # LIRR <-> subway (Penn Station, Jamaica...)
+            mixed = (a["id"] in lirr) != (b["id"] in lirr)  # railroad <-> subway (Penn Station, Jamaica, Grand Central...)
             linked = km <= WALK_LINK_KM or (km <= SAME_NAME_LINK_KM and a["name"] == b["name"]) or (mixed and km <= LIRR_LINK_KM)
-            if linked or km <= STREET_WALK_KM:
+            joined = same_complex(a["id"], b["id"])  # the MTA's list, even when far apart (51 St - Lexington Av/53 St)
+            if linked or joined or km <= STREET_WALK_KM:
                 minutes = walk_minutes(km)
                 # "inside": a passage within one complex (free). Otherwise it's a walk on the street.
-                inside = linked and same_complex(a["id"], b["id"])
+                inside = joined
+                if inside:
+                    minutes = passage_minutes(a["id"], b["id"], minutes)
                 walks.setdefault(a["id"], []).append((b["id"], minutes, inside))
                 walks.setdefault(b["id"], []).append((a["id"], minutes, inside))
     return hops, {k: sorted(v) for k, v in served.items()}, walks
@@ -596,13 +700,13 @@ def service_type(route, direction, stops):
     we skip; "local" when some other pattern serving both ends skips stations we stop at. Otherwise
     (nothing else runs between the two, or the patterns don't nest) None: nothing is claimed.
     """
-    if is_lirr(route) or len(stops) < 2:
+    if is_rail(route) or len(stops) < 2:
         return None
     board, exit_ = stops[0], stops[-1]
     ours = set(stops)
     skipped, local_lines, faster = set(), set(), False
     for other, patterns in lines().items():
-        if is_lirr(other):
+        if is_rail(other):
             continue
         for p in patterns:
             if board not in p["stops"] or exit_ not in p["stops"] or _ordered(p, board, exit_) != direction:
@@ -665,14 +769,15 @@ def _legs(path, start_label, end_label=None, step_free=False):
 
 
 def _siblings(station_id):
-    """The station plus same-named ones next to it: Times Sq-42 St is four ids, one place."""
+    """The station plus the same-named ones joined to it: Times Sq-42 St is four ids, one place. Not the
+    other 23 St or 72 St a few blocks away: those are different stations (BUG-42)."""
     stations = _stations()
     me = stations[station_id]
     if "lat" not in me:
         return [station_id]
     return [station_id] + [
         sid for sid, s in stations.items()
-        if sid != station_id and s["name"] == me["name"] and "lat" in s
+        if sid != station_id and s["name"] == me["name"] and "lat" in s and same_complex(station_id, sid)
         and distance_km((me["lat"], me["lon"]), (s["lat"], s["lon"])) <= SAME_NAME_LINK_KM
     ]
 
@@ -816,6 +921,7 @@ def _metrics(legs, problems):
         "stops": sum(len(leg["stops"]) - 1 for leg in rides),
         "disrupted": sorted({r for r in routes if problems.get(r) and problems[r] not in GOOD_STATUSES}),
         "lirr": any(is_lirr(r) for r in routes),
+        "mnr": any(is_mnr(r) for r in routes),
         "fare": trip_fare(legs),  # OMNY full fare with the free/step-up transfer rules (fares.py)
     }
 
@@ -858,7 +964,7 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         return {"options": []}
     ends = {sid for sid, _ in starts} | set(goals)  # your own start and end are always allowed (with a warning)
 
-    lirr_ends = any(sid in lirr_stations() for sid in (start, goal) if sid)
+    lirr_ends = any(sid in rail_stations() for sid in (start, goal) if sid)
     modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
     excluded = {r.upper() for r in exclude}
     closed = {r for r, status in problems.items() if status in CLOSED_STATUSES}
@@ -867,7 +973,7 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         def allowed(route):
             if route in excluded or route in skip:
                 return False
-            return (LIRR in modes) if is_lirr(route) else (SUBWAY in modes)
+            return (LIRR in modes) if is_rail(route) else (SUBWAY in modes)  # "lirr" = railroads (LIRR and Metro-North)
         return allowed
 
     def extra(route, avoided=None, disruptions=False):
@@ -1074,11 +1180,11 @@ def line_api(request, route):
         return JsonResponse({"error": "Unknown line."}, status=404)
     response = JsonResponse(data)
     # Before the timetable has loaded there are no service times yet: don't keep that answer long.
-    subway = not is_lirr(route.upper())
+    subway = not is_rail(route.upper())
     response["Cache-Control"] = "public, max-age=3600" if (data["service_known"] or not subway) else "public, max-age=60"
     return response
 
 
 def _is_rail_station(station_id):
-    """An LIRR station (walk limits treat them apart from the subway's)."""
-    return station_id in lirr_stations()
+    """An LIRR or Metro-North station (walk limits treat them apart from the subway's)."""
+    return station_id in rail_stations()

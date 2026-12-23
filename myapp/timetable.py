@@ -43,6 +43,14 @@ DOWNLOAD_TIMEOUT_SECONDS = 60
 MAX_AGE_SECONDS = 2 * 24 * 3600  # older than this: fetch a fresh copy in the background
 OFFSET_ROUND_SECONDS = 30  # round stop times to 30 s so near-identical trains share a pattern
 DAY_SECONDS = 24 * 3600
+# GTFS stop times count from "noon minus 12 h" of the service day, not from midnight. The two
+# are the same except on daylight-saving days, when noon minus 12 h is 23:00 the night before
+# (March) or 01:00 (November). Counting from midnight put every time an hour out on those days.
+GTFS_NOON_HOUR = 12
+# A late-evening trip goes on into the next service day: most trains after midnight belong to it
+# (BUG-39). A day's list therefore also has the next day's trains starting within this long.
+NEXT_DAY_SECONDS = 6 * 3600
+HALF_DAY_SECONDS = 12 * 3600
 # Express variants run as their own route ids in GTFS; riders see the same bullet.
 ROUTE_NAMES = {"6X": "6", "7X": "7", "FX": "F", "5X": "5", "SS": "SI", "S": "GS"}
 
@@ -319,23 +327,45 @@ class Timetable:
             p["index"] = {sid: j for j, sid in enumerate(p["stops"])}
             self.by_route.setdefault((p["route"], p["dir"]), []).append(i)
         self._days = {}
+        self._trip_starts = None
+
+    def trip_starts(self):
+        """{GTFS trip id: (pattern index, start seconds on its service day's clock, service id)}, for tables built
+        with trip ids (railroads, lirr.compile_feed); {} for older files and the subway table."""
+        if self._trip_starts is None:
+            found = {}
+            for i, p in enumerate(self.patterns):
+                for service, ids in (p.get("ids") or {}).items():
+                    for trip_id, start in zip(ids, p["trips"].get(service, ())):
+                        found[trip_id] = (i, start, service)
+            self._trip_starts = found
+        return self._trip_starts
+
+    def runs(self, service, day):
+        """True if `service` runs on `day` (a date)."""
+        return service in _active_services(self.services, day)
 
     def covers(self, day):
         """True if the timetable has any service on that date (it might be out of date otherwise)."""
         return bool(_active_services(self.services, day))
 
     def starts_for(self, day):
-        """[sorted start seconds since `day`'s midnight, per pattern], counting trains still out from the night before."""
+        """[sorted start seconds since `day`'s midnight, per pattern], counting trains still out from
+        the night before and the first NEXT_DAY_SECONDS of the next day (as times past 24:00)."""
         key = day.isoformat()
         cached = self._days.get(key)
         if cached is not None:
             return cached
         today = _active_services(self.services, day)
         yesterday = _active_services(self.services, day - timedelta(days=1))
+        tomorrow = _active_services(self.services, day + timedelta(days=1))
+        ahead = day_length_before(day + timedelta(days=1))
+        shift = day_length_before(day)  # 23 h or 25 h on a daylight-saving day
         result = []
         for p in self.patterns:
             starts = [s for sid in today for s in p["trips"].get(sid, ())]
-            starts += [s - DAY_SECONDS for sid in yesterday for s in p["trips"].get(sid, ()) if s + p["offsets"][-1] >= DAY_SECONDS]
+            starts += [s - shift for sid in yesterday for s in p["trips"].get(sid, ()) if s + p["offsets"][-1] >= shift]
+            starts += [s + ahead for sid in tomorrow for s in p["trips"].get(sid, ()) if s < NEXT_DAY_SECONDS]
             starts.sort()
             result.append(starts)
         if len(self._days) > 4:
@@ -345,14 +375,31 @@ class Timetable:
 
 
 def service_day(moment):
-    """(date, seconds since that date's midnight) for a datetime, in New York time."""
+    """(date, GTFS seconds into that service day) for a datetime, in New York time.
+
+    The seconds count real time from `midnight_epoch(date)`, so `midnight_epoch(date) + seconds`
+    is always `moment` again, daylight-saving days included. The early hours of a November
+    change day (before 01:00, when the count starts) belong to the day before, as > 24 h times."""
     local = moment.astimezone(NEW_YORK)
-    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
-    return local.date(), int((local - midnight).total_seconds())
+    day = local.date()
+    seconds = int(moment.timestamp()) - midnight_epoch(day)
+    if seconds < 0:
+        day -= timedelta(days=1)
+        seconds = int(moment.timestamp()) - midnight_epoch(day)
+    return day, seconds
 
 
 def midnight_epoch(day):
-    return int(datetime(day.year, day.month, day.day, tzinfo=NEW_YORK).timestamp())
+    """Epoch of `day`'s GTFS time 00:00:00: noon minus 12 h, which is midnight except on the two
+    daylight-saving days (23:00 the evening before in March, 01:00 in November)."""
+    noon = datetime(day.year, day.month, day.day, GTFS_NOON_HOUR, tzinfo=NEW_YORK)
+    return int(noon.timestamp()) - HALF_DAY_SECONDS
+
+
+def day_length_before(day):
+    """Seconds from the previous service day's 00:00:00 to `day`'s: 24 h, or 23 h / 25 h when the
+    clocks change. Last night's trains are shifted by this to sit on `day`'s clock."""
+    return midnight_epoch(day) - midnight_epoch(day - timedelta(days=1))
 
 
 def next_departure(starts, offset, earliest):
