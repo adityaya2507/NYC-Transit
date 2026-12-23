@@ -25,12 +25,13 @@ Policy: D-011 and `AGENTS.md` § "Review, merge and deploy".
 
 ## Production version check (CL-01)
 
-The **Production version check** workflow (`.github/workflows/deploy-check.yml`) runs every 3 hours
-and by hand from Actions → Production version check → Run workflow (it checks the branch you pick;
-set "wait minutes" to wait for a deploy). It runs `myapp/deploy_check.py`, which reads `version` from
+The **Production version check** workflow (`.github/workflows/deploy-check.yml`) runs **by hand only**,
+from Actions → Production version check → Run workflow (it checks the branch you pick; set "wait minutes"
+to wait for a deploy). Whoever deploys runs it afterwards (D-011). It runs `myapp/deploy_check.py`, which reads `version` from
 `/api/health/` (GET only, no secrets), every 30 s for the wait if one is given, through cold starts, and
-compares it with `main`'s head. **It doesn't run on push** (IN-18): Render is set to deploy after CI
-checks pass, and a check that waits for the deploy it is holding back blocked every deploy today.
+compares it with `main`'s head. **It never runs on push or on a schedule** (IN-18): Render deploys a commit only after every check run on
+it passes, and both kinds of run attach to `main`'s newest commit, so one that waits for, or fails before,
+the deploy holds it back (a test in `test_deploy_check.py` keeps it manual).
 
 | Result | Meaning | Run |
 |---|---|---|
@@ -44,11 +45,10 @@ By hand, from a checkout: `python myapp/deploy_check.py --expected "$(git rev-pa
 --wait-minutes 0`. It uses `SITE_URL` (the same repository variable as push alerts) when set,
 otherwise the onrender.com address above.
 
-"Behind" only warns, because the release step that would fix it (Manual Deploy) needs Aditya.
-Render **is** set to **After CI Checks Pass** (observed 2026-12-23). While this check ran on every push it was one
+"Behind" only warns: the deploy may simply not have happened yet. Render **is** set to **After CI Checks Pass** (observed 2026-12-23). While this check ran on every push it was one
 of the checks Render waited for: Render deployed only after its 20-minute wait, the check always ended "behind"
 before the deploy could happen, and when a newer push cancelled it Render skipped that commit. **Done in IN-18
-(#79):** it runs every 3 hours and by hand instead, checks once, and is never cancelled ("Auto-deploy", **Next
+(#79):** it runs by hand only, checks once by default, and is never cancelled ("Auto-deploy", **Next
 steps**, item 2).
 
 ## Rolling back
@@ -91,6 +91,7 @@ branch is right and auto-deploy isn't Off. **The cause is still unconfirmed.**
 | **Production runs main** (CL-01) waits up to 20 min for production to show the pushed commit, so it finishes ~20 min after the push | Under `checksPass`, Render can't deploy until this check finishes. Every deploy waits ~20 min, and the check always ends "behind", because it finishes before the deploy can start. It can't confirm anything |
 | The same check is **cancelled** on most `main` commits that land within 20 min of the next one (`concurrency: cancel-in-progress`), e.g. `1bae4ac`, `dea3211`, `408b33f`, `4317224`, `ac02e66` | Render counts only success, neutral and skipped as passing, so it skips those commits. That's harmless while the newest commit's check passes, but deploys only happen in quiet spells |
 | Scheduled `Push alerts` runs attach a `check` run to `main`'s newest commit. Six failed on `7f51d9b` (HTTP 502 while Render woke up, no retry). GitHub runs the `*/10` schedule only about 4 times a day (BUG-35, PR #13) | A failed one on the newest commit would block that deploy |
+| The daily `Rebuild bus and LIRR schedule data` run (09:23 UTC, `bus-data.yml`) also attaches to `main`'s newest commit. It normally stops in seconds; on the days it downloads the MTA feeds, a failed download would fail it (IN-18 review) | Rare, same effect: a failed run on an undeployed commit would skip that deploy |
 | Older checks: `Tests` success, `Deploy to AWS` skipped (Render counts skipped as passing since 2025-06-24). No `[skip render]`/`[skip deploy]`/`[skip cd]` in commit messages. `render.yaml` sets no trigger | Rules out a failing CI job, skip keywords and the Blueprint |
 | Repo created 2026-12-07 as a fork of `strangesybil/NYC-Transit`. No GitHub deployments recorded | Points at how Render is linked to this fork (weak sign only) |
 

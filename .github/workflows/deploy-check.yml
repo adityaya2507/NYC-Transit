@@ -9,13 +9,12 @@ name: Production version check
 #   unknown / down -> fails: no version in health, or health unreadable for the whole wait
 # Uses the repository variable SITE_URL when it's set (as push-alerts.yml does).
 #
-# IN-18: it no longer runs on every push to main. Render's auto-deploy is set to "after CI checks pass"
-# (autoDeployTrigger: checksPass), so Render waited for this check too: it held each deploy back by its
-# 20-minute wait for that same deploy, and when commits landed closer than that the older run was cancelled
-# and Render skipped the commit. Now it checks once on a schedule (after any deploy has had time) and by hand.
+# IN-18: by hand only. Render's auto-deploy is set to "after CI checks pass" (autoDeployTrigger: checksPass), so
+# Render waits for every check run on a main commit. On push this check waited 20 minutes for that same deploy and
+# a newer push cancelled it, so Render skipped the commit. A schedule isn't safe either: scheduled runs attach to
+# main's newest commit, and a failed read (a 502 while the free instance wakes) would mark that commit failed
+# before it deploys (review of #79). Run it after a deploy: Actions -> Production version check -> Run workflow.
 on:
-  schedule:
-    - cron: "41 */3 * * *"  # every 3 hours, once
   workflow_dispatch:
     inputs:
       wait_minutes:
