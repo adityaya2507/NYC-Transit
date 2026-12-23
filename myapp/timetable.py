@@ -49,7 +49,7 @@ DAY_SECONDS = 24 * 3600
 GTFS_NOON_HOUR = 12
 # A late-evening trip goes on into the next service day: most trains after midnight belong to it
 # (BUG-39). A day's list therefore also has the next day's trains starting within this long.
-NEXT_DAY_SECONDS = 4 * 3600
+NEXT_DAY_SECONDS = 6 * 3600
 HALF_DAY_SECONDS = 12 * 3600
 # Express variants run as their own route ids in GTFS; riders see the same bullet.
 ROUTE_NAMES = {"6X": "6", "7X": "7", "FX": "F", "5X": "5", "SS": "SI", "S": "GS"}
@@ -334,6 +334,23 @@ class Timetable:
             p["index"] = {sid: j for j, sid in enumerate(p["stops"])}
             self.by_route.setdefault((p["route"], p["dir"]), []).append(i)
         self._days = {}
+        self._trip_starts = None
+
+    def trip_starts(self):
+        """{GTFS trip id: (pattern index, start seconds on its service day's clock, service id)}, for tables built
+        with trip ids (railroads, lirr.compile_feed); {} for older files and the subway table."""
+        if self._trip_starts is None:
+            found = {}
+            for i, p in enumerate(self.patterns):
+                for service, ids in (p.get("ids") or {}).items():
+                    for trip_id, start in zip(ids, p["trips"].get(service, ())):
+                        found[trip_id] = (i, start, service)
+            self._trip_starts = found
+        return self._trip_starts
+
+    def runs(self, service, day):
+        """True if `service` runs on `day` (a date)."""
+        return service in _active_services(self.services, day)
 
     def covers(self, day):
         """True if the timetable has any service on that date (it might be out of date otherwise)."""
