@@ -11,6 +11,20 @@ deploys, move those lines under the deployed commit and date.
   the built data (`mnr-out-*` branch) is merged.
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
+- Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
+  7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
+- Trips with buses say "Bus times estimated" once the MTA bus schedule we have runs out (CL-02, PR #4).
+- After the bus schedule runs out, estimated bus times come from an ordinary week, not from Christmas or New Year's Day (BUG-34, PR #4).
+- Buses (CL-02): `/api/health/` says how many days the bus schedule has left (`buses.days_left`,
+  `expiring`, `expired`); bus legs whose times come from a stand-in week are marked
+  `schedule_outdated`; a daily GitHub job publishes the next MTA bus schedule for review as soon as the MTA does.
+- Step-free trips (CL-12): never use a station whose accessible elevator is out (now or scheduled
+  during the trip), also from or to an address and on the typical-times planner. Never name a
+  stairway as the entrance. Say "outages not checked" when the MTA feed is down or stale.
+- Step-free trips are only labelled "Step-free" when verified (PR #2 review): otherwise "Step-free
+  not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
+  you picked can't be used without stairs now), with a line saying why. Verified trips come first.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
