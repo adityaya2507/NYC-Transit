@@ -581,7 +581,7 @@ def board(route, station_id, now=None):
     gtfs = set(st["gtfs_stop_ids"])
     names = {g: s["name"] for s in tr.catalog()["stations"] for g in s["gtfs_stop_ids"]}
     live_rows, feeds = {"N": [], "S": []}, {}
-    tracked = set()  # (route, start seconds, date) of trips the live feed knows about, running or cancelled
+    tracked = set()  # (route, direction, start seconds, date) of trips the live feed knows about, running or cancelled
     for feed in sorted({FEED_FOR_ROUTE[r] for r in group if r in FEED_FOR_ROUTE}):
         try:
             data = feed_data(feed)
@@ -591,7 +591,7 @@ def board(route, station_id, now=None):
         feeds[feed] = {"ok": True, "age": int(now - data["timestamp"]) if data.get("timestamp") else None}
         for trip in [*data["trips"], *data.get("cancelled", ())]:
             if trip.get("origin") is not None:
-                tracked.add((timetable.ROUTE_NAMES.get(trip["route"], trip["route"]), trip["origin"], trip.get("date")))
+                tracked.add((timetable.ROUTE_NAMES.get(trip["route"], trip["route"]), trip.get("dir"), trip["origin"], trip.get("date")))
         for trip in data["trips"]:
             route_name = timetable.ROUTE_NAMES.get(trip["route"], trip["route"])
             if route_name not in group or trip["last"] in gtfs:
@@ -618,7 +618,7 @@ def board(route, station_id, now=None):
                 continue
             if last_live is not None and d["at"] <= last_live:
                 continue  # the live feed covers this stretch: a missing train there isn't "scheduled"
-            if (d["route"], d["origin"], d["date"]) in tracked:
+            if (d["route"], direction, d["origin"], d["date"]) in tracked:
                 continue  # cancelled, or it skips this station: the timetable is wrong about it (BUG-38)
             planned_rows.append({"route": d["route"], "express": False, "toward": tr.station_name(d["last"]), "at": d["at"],
                                  "scheduled": d["at"], "delay": None, "punctuality": None, "source": "scheduled"})
