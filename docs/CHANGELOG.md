@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
+  7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 

@@ -25,7 +25,7 @@ Last updated: 2026-12-22 by Claude (CL-13 claimed).
 | CL-09 | New modes with real data (continues M1): Metro-North, PATH, NYC Ferry GTFS into the planner, then Citi Bike (GBFS). One mode per PR | open | Claude | | `myapp/` new mode modules, `planner.py`, `map-layers.js` |
 | CL-10 | Navigation fixes from Aditya's iPhone tests (AD-03) | blocked: on AD-03 | Claude | | `journey.js`, `walk.js`, `nav-*.js` |
 | CL-11 | Bus: live data features once the key works (continues B1): occupancy, missed-bus recovery | open | Claude | | `bustime.py`, `journey.js` |
-| CL-13 | **Daylight-saving days: every planned time off by one hour** (BUG-37, part of the audit's BUG-26). On 14 Mar and 7 Nov 2027 the timetable's seconds were wall-clock but were turned into real times from midnight, so trips, live trains and departure boards would be an hour out all day. Use the GTFS reference (noon minus 12 h) | in progress | Claude, 2026-12-22 | `claude/cl-13-dst-service-day` | `myapp/timetable.py`, `myapp/test_timetable_dst.py` (new) |
+| CL-13 | **Daylight-saving days: every planned time off by one hour** (BUG-37, part of the audit's BUG-26). On 14 Mar and 7 Nov 2027 the timetable's seconds were wall-clock but were turned into real times from midnight, so trips, live trains and departure boards would be an hour out all day. Use the GTFS reference (noon minus 12 h) | in review: PR #16 | Claude, 2026-12-22 | `claude/cl-13-dst-service-day` | `myapp/timetable.py`, `myapp/test_timetable_dst.py` (new) |
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 
