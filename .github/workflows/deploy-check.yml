@@ -8,22 +8,26 @@ name: Production version check
 #   mismatch -> fails: production runs a commit that isn't in main's history
 #   unknown / down -> fails: no version in health, or health unreadable for the whole wait
 # Uses the repository variable SITE_URL when it's set (as push-alerts.yml does).
+#
+# IN-18: by hand only. Render's auto-deploy is set to "after CI checks pass" (autoDeployTrigger: checksPass), so
+# Render waits for every check run on a main commit. On push this check waited 20 minutes for that same deploy and
+# a newer push cancelled it, so Render skipped the commit. A schedule isn't safe either: scheduled runs attach to
+# main's newest commit, and a failed read (a 502 while the free instance wakes) would mark that commit failed
+# before it deploys (review of #79). Run it after a deploy: Actions -> Production version check -> Run workflow.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       wait_minutes:
         description: "How long to wait for the deploy (0 = check once)"
         required: false
-        default: "20"
+        default: "0"
 
 permissions:
   contents: read
 
 concurrency:
   group: production-version-check
-  cancel-in-progress: true  # only the newest main commit matters
+  cancel-in-progress: false  # a cancelled check reads as failed; let a run finish (each is one quick read)
 
 jobs:
   check:
@@ -45,5 +49,5 @@ jobs:
       - name: Compare production's version with this commit
         env:
           SITE_URL: ${{ vars.SITE_URL }}
-          WAIT_MINUTES: ${{ inputs.wait_minutes || '20' }}
+          WAIT_MINUTES: ${{ inputs.wait_minutes || '0' }}
         run: python myapp/deploy_check.py --expected "$GITHUB_SHA" --wait-minutes "$WAIT_MINUTES"
