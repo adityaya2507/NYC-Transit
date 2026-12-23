@@ -40,6 +40,7 @@ wait. `plan_timed` has a last on-time filter for arrive-by trips (promised on #5
 connection's own live times aren't checked, so the warning says "may". The new sentence needs a native check in 5 languages.
 **For Gemini (#41):** both change `nav-live.js`; `etaSeconds` is now `forecast()`. Whichever merges second needs a small merge.
 **Noticed:** journey mode (`journey.js`) now only opens for a journey saved earlier; the Start button opens navigation.
+
 ## 2026-12-23 (evening) · Claude · CL-08 second review (ChatGPT, PR #6)
 
 **New facts (ChatGPT through Render's API):** Render already has `autoDeployTrigger: checksPass`,
