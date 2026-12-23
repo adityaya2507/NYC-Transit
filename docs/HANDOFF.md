@@ -171,6 +171,14 @@ downloads the Metro-North feed or counts it in its feed status. Test added in `t
 **Did:** `docs/runbooks/incidents.md` (P1–P3, first five minutes, symptom → cause → action) and
 `docs/runbooks/release-checklist.md` (merge, deploy and data-release checks under D-011). They refer to the
 `monitoring` health block from PR #62 (IN-80) and sit beside `docs/runbooks/deploy.md` from PR #52; no overlap.
+## 2026-12-23 · Claude (Account 2) · IN-60 service-worker audit
+
+**Did:** audit in `docs/service-worker-audit.md`; five fixes in `sw.js` (per-URL precache instead of
+all-or-nothing `addAll`, pages kept by path, saved copy on 5xx, no redirected copies, clean SWR failure)
+and `sw-runtime.test.mjs`, which runs the real worker against a fake Cache Storage. `CACHE` was **not**
+bumped on purpose (13 branches touch that line); `activate` deletes the old per-trip copies instead.
+**For Gemini (#32) and anyone adding to `PRECACHE`:** the list and `CACHE` line are unchanged, so your
+branches merge cleanly; nothing else in `sw.js` needs to change for new pages.
 ## 2026-12-23 · Claude (Account 2) · IN-80 feed freshness and provider health
 
 **Did:** `myapp/monitoring.py` (new) and one line in `views.health_api`: `/api/health/` gains `monitoring`

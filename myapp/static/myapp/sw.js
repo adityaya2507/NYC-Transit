@@ -36,15 +36,47 @@ const FRESH_FIRST = [/^\/static\//, /^\/api\/status\/$/, /^\/api\/alerts\//, /^\
   /^\/api\/reliability\//, /^\/api\/planned\//, /^\/api\/lines\//];
 // On a very slow connection, give the network this long before showing the saved copy.
 const SLOW_NETWORK_MS = 8000;
+const SERVER_ERROR = 500;
+
+/** Can this answer be kept? Only complete same-site 200s that didn't come through a redirect:
+ * Safari refuses to show a page the worker answers with a redirected response. */
+function keepable(response) {
+  return !!response && response.ok && response.status === 200 && !response.redirected && response.type !== "opaque";
+}
+
+/** Pages are kept under their path alone: /plan/?from=…&to=… would otherwise add a copy per trip. */
+function cacheKey(request) {
+  if (request.mode !== "navigate") return request;
+  const url = new URL(request.url);
+  return url.origin + url.pathname;
+}
+
+/** Fill the offline copy one URL at a time. cache.addAll gives up on the first failure (a cold
+ * start timing out, one missing file), which used to leave nothing cached at all. */
+async function precache() {
+  const cache = await caches.open(CACHE);
+  const results = await Promise.allSettled(PRECACHE.map(async (url) => {
+    const response = await fetch(url, { cache: "no-cache" });
+    if (!keepable(response)) throw new Error(`${url}: ${response.status}`);
+    await cache.put(url, response);
+  }));
+  return results.filter((r) => r.status === "rejected").length; // missed now, picked up when visited
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => {}).then(() => self.skipWaiting()));
+  event.waitUntil(precache().catch(() => 0).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keep = [CACHE];
     for (const key of await caches.keys()) if (!keep.includes(key)) await caches.delete(key);
+    // Drop page copies kept with their query string by earlier versions (one per planned trip).
+    const cache = await caches.open(CACHE);
+    for (const request of await cache.keys()) {
+      const url = new URL(request.url);
+      if (url.search && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/static/")) await cache.delete(request);
+    }
     await self.clients.claim();
   })());
 });
@@ -53,9 +85,9 @@ async function staleWhileRevalidate(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
   const network = fetch(request).then((response) => {
-    if (response.ok) cache.put(request, response.clone());
+    if (keepable(response)) cache.put(request, response.clone());
     return response;
-  }).catch(() => cached);
+  }).catch(() => cached || Response.error());
   return cached || network;
 }
 
@@ -68,9 +100,13 @@ function fromCache(response) {
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
+  const key = cacheKey(request);
+  const cached = await cache.match(key, { ignoreSearch: request.mode === "navigate" });
   const network = fetch(request).then((response) => {
-    if (response.ok) cache.put(request, response.clone());
+    if (keepable(response)) cache.put(key, response.clone());
+    // A server error (a deploy or a cold start on the free plan answers 502/503) with a copy in
+    // hand: show the copy, marked as not live, rather than an error page.
+    if (response.status >= SERVER_ERROR && cached) return fromCache(cached.clone());
     return response;
   });
   try {
