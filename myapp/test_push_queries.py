@@ -64,3 +64,35 @@ class PushQueryTests(TestCase):
         self.send.side_effect = gone
         self.assertEqual(push.notify_changes({"A": {"status": "Delays"}}), 0)
         self.assertFalse(push.PushSubscription.objects.exists())
+
+    @patch.object(push, "SUBSCRIPTION_BATCH_SIZE", 2)
+    def test_boundary_deletion_and_new_device_during_delivery(self):
+        devices = [self.device(self.user, i, A="Delays") for i in range(5)]
+        seen = []
+
+        def deliver(sub, message):
+            seen.append(sub.pk)
+            if sub.pk == devices[3].pk:
+                sub.delete()
+                self.device(self.user, "new", A="Delays")
+                return push.GONE
+            return push.SENT
+
+        self.send.side_effect = deliver
+        self.assertEqual(push.notify_changes({}), 4)
+        self.assertCountEqual(seen, [device.pk for device in devices])
+        self.assertEqual(push.notify_changes({}), 1)
+
+    def test_query_budget_across_full_page_and_tail(self):
+        # The same owner occurs on both sides of the boundary. No user join
+        # or per-device favorites query should appear on the second page.
+        rows = []
+        for i in range(push.SUBSCRIPTION_BATCH_SIZE + 1):
+            owner = self.user if i % 2 == 0 else self.other
+            statuses = {"A": push.GOOD_SERVICE, "B": push.GOOD_SERVICE} if owner == self.user else {}
+            rows.append(push.PushSubscription(
+                user=owner, endpoint=f"https://example.invalid/{i}", last_statuses=statuses))
+        push.PushSubscription.objects.bulk_create(rows)
+        with self.assertNumQueries(4):
+            self.assertEqual(push.notify_changes({}), 0)
+        self.send.assert_not_called()

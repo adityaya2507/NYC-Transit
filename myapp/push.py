@@ -39,6 +39,7 @@ log = logging.getLogger(__name__)
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 KEY_LABEL = b"nyc-transit-hub vapid key\0"
 GOOD_SERVICE = "Good Service"
+SUBSCRIPTION_BATCH_SIZE = 500
 PUSH_TTL_SECONDS = 60 * 60  # an alert older than an hour isn't worth delivering
 HEADLINE_CHARS = 140  # keep the "why" short enough for a lock screen
 PUSH_TIMEOUT_SECONDS = 10
@@ -170,7 +171,18 @@ def _current(routes, statuses):
 
 
 def _subscriptions_with_routes():
-    subscriptions = list(PushSubscription.objects.all())
+    # Descend by primary key so new devices wait for the next run. Materialize
+    # each page before delivery and capture its boundary before GONE deletes it.
+    pending = PushSubscription.objects.order_by("-pk")
+    while batch := list(pending[:SUBSCRIPTION_BATCH_SIZE]):
+        boundary = batch[-1].pk
+        yield from _routes_for_batch(batch)
+        if len(batch) < SUBSCRIPTION_BATCH_SIZE:
+            break
+        pending = PushSubscription.objects.filter(pk__lt=boundary).order_by("-pk")
+
+
+def _routes_for_batch(subscriptions):
     routes = {sub.user_id: [] for sub in subscriptions}
     favorites = Favorite.objects.filter(user_id__in=routes.keys(), kind=Favorite.ROUTE)
     for user_id, name in favorites.order_by("created_at").values_list("user_id", "name"):
