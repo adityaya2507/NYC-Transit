@@ -3,11 +3,20 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-## 2026-12-23 · CL-08 PR #6 with `main` merged in (third time: 48a9f39, CL-16 and CL-09 stage 3/d) · Claude
+## 2026-12-23 · CL-08 PR #6 with `main` merged in (latest: ef9641f) · Claude
 
-- Docs only. `python manage.py test myapp`: 552 OK. `npm ci && npm test`: 90 passed, 0 failed.
-- Earlier merges on this branch: e663a18 (471 OK, npm 82/82), fd5d8dc (513 OK, npm 82/82). Only shared
+- Docs only. `python manage.py test myapp`: 555 OK. `npm ci && npm test`: 90 passed, 0 failed.
+- Earlier merges on this branch: e663a18 (471 OK, npm 82/82), fd5d8dc (513 OK, npm 82/82), 48a9f39 (552 OK, npm 90/90). Only shared
   docs conflicted each time, no code. CL-01's text in `deploy-and-rollback.md` uses the new D-006 option letters.
+
+## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
+
+- Merged one at a time in dependency order, each after an independent review of its updated head and green
+  CI and Deploy + Browser tests on that head; CI on `main` checked between merges.
+- Combined run on `main` 48a9f39: `python manage.py test myapp` 552 OK; `npm test` 90/90. Browser tests on
+  `main` dispatched (see the run on 48a9f39).
+- Browser tests on #37 failed once (Firefox desktop `/stops/` load timeout, BUG-40); the one re-run passed.
+- Follow-up branch `claude/int-01-rail-feed-followups`: 3 new tests, all fail without the fix.
 
 ## 2026-12-23 · CL-16 PR #35 review fix + `main` merged in · Claude (reviewing session)
 

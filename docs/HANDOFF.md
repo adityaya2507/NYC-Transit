@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 · Claude (reviewing session) · integration under D-011
+
+**Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).
+Each had an independent review of the fix commits (separate agents with fresh context), green CI and
+Browser tests on its final head, and a docs-only conflict resolution, except #17. There, `arrivals.py`
+combined CL-14's `_direction()` with #17's `station_prefix`; that resolution was reviewed separately.
+
+**Not deployed:** this session can't reach Render or the live site. Production needs Render's
+Manual Deploy of the latest `main` commit. Then the "Production version check" workflow (or
+`/api/health/`) confirms the version.
+
+**Follow-ups (this branch):** planner/reliability skip all railroad feeds; doc tables fixed (blank
+lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41 (cancelled railroad
+trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
+re-check MTA's notices before July 2027.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |
