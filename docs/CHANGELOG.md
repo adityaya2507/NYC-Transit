@@ -6,8 +6,27 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Docs: walking router evaluation (CL-04) and proposal D-008; BUG-32 (step-free walks can use stairs). No app change.
+- Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
+  on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
+  (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
+- Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
+- Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
+- LIRR trips to and from Nassau and Suffolk now show their ticket price (official 2026 zone fares). Jamaica to Nassau Zone 4 now shows $9.00 peak / $6.75 off-peak; it showed $13.50 / $10.00 by mistake (IN-16).
+- Trip plans no longer offer a LIRR or Metro-North train that the MTA's live feed says is cancelled (BUG-41, CL-20). The LIRR and Metro-North schedule data are rebuilt from the MTA's current feeds (23 Dec) with each train's trip id.
+- When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
+- Step-free trips know the street elevator at 55 more stations (Union Sq, Grand Central, Fulton St, Jay St...) and say which corner it's on, instead of "not verified" (BUG-19, CL-16).
+
+- Metro-North on the map: the Hudson, Harlem and New Haven lines and branches with their stations, behind a
+  "Show Metro-North" switch. Tap a station for its lines, nearby subway, step-free status and the next trains (live).
+
 - The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
   with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
+- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the city stations to the north
+  (the Bronx and Marble Hill) show the CityTicket price ($7.25 peak, $5.25 off-peak), and trips between those stations
+  the $3.50 intermediate fare. Trips beyond the city still say "Metro-North ticket" with no price.
+- LIRR and Metro-North fares are off-peak all day on the MTA's railroad holidays (New Year's Day, MLK Day, Presidents
+  Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas); they used to show the
+  peak price on those mornings and evenings.
 - Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
@@ -35,6 +54,11 @@ deploys, move those lines under the deployed commit and date.
 - Step-free trips are only labelled "Step-free" when verified (PR #2 review): otherwise "Step-free
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
+- Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
+- Changing trains now takes as long as the MTA says at each station (1 minute across the platform, 3 at most stations, up to 7 where it's a long walk), and longer on step-free trips. Some trips show a later, more honest arrival (BUG-45, CL-18).
+- "Arrive by" trips always get there on time, suggest the latest departure, never tell you to leave in the past, and say so when it's too late (BUG-43, CL-17).
+- Trips start and end at the station you picked, not a same-named one a few blocks away, and show the walk when they use one (BUG-42).
+- Free passages inside a station (Port Authority - Times Sq, 51 St - Lexington Av/53 St) are used as free changes; Herald Sq no longer lists Union Sq's exits (BUG-47).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 
