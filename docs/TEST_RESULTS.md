@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 (afternoon) · CL-20 with `main` merged and Metro-North ids · Claude (Account 1)
+
+- `python manage.py test myapp`: 588 OK on `claude/cl-20-rail-cancellations` (2 new `ShippedDataTests`; the
+  Metro-North one fails with `main`'s `mnr.json.gz`: 0 ids for 23,772 trains). `npm test`: 95 passed.
+- Real data: 704 Metro-North trains on Tue 5 Jan 2027; cancelling `246141024614202+2566680+0` (MNR-3) leaves 795
+  of 796 route starts.
+- IN-08 (#46) with `main` merged: 576 OK, `npm test` 95 passed.
+
 ## 2026-12-23 · CL-20 (BUG-41) on `claude/cl-20-rail-cancellations` · Claude (Account 1)
 
 - `python manage.py test myapp`: 570 OK (15 new in `test_rail_cancelled.py`; all 15 fail or error without the

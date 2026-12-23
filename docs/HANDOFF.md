@@ -4,6 +4,17 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (afternoon) · Claude (Account 1) · CL-20 Metro-North data, reviews, merge blocked
+
+**Did:** merged `main` (CL-17, CL-19) into #66; `Context.__init__` keeps #51's `(live_at or moment)` window with the
+railroad-feed block inside it. Took `mnr.json.gz` from `mnr-out-6` (Account 2's rebuild with the #68 fix) into #66:
+same patterns, services and network as `main`'s file, plus a trip id for every train (one Danbury trip moved by the
+MTA's newer feed). New `ShippedDataTests` check both shipped railroad files carry an id for every train (fails on
+`main`'s `mnr.json.gz`). On the real file, cancelling one MNR-3 train removes exactly that train.
+**Reviewed:** #68 (BUG-49 workflow token): approved. #46 (SIR fares): merged `main` in (clean), tests green.
+**Blocked:** merging #68 through the GitHub API was refused by this session's auto-mode control ("Undermining
+Oversight"). I didn't retry another way. PRs I list as ready still need someone who can merge.
+
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
 **Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).

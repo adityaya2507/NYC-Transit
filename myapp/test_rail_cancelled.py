@@ -160,3 +160,19 @@ class ContextTests(_WithMetroNorth):
         ctx = self.context({arrivals.MNR_FEED: data})
         self.assertEqual(ctx.rail_live_missing, [arrivals.MNR_FEED])
         self.assertIn(NOON, starts(ctx.routes, "MNR-1"))
+
+
+class ShippedDataTests(SimpleTestCase):
+    """The data files the site ships must carry a trip id for every train, or nothing can be dropped."""
+
+    def assert_every_train_has_its_id(self, path):
+        table = timetable.Timetable(timetable._read(path))
+        trains = sum(len(v) for p in table.patterns for v in p["trips"].values())
+        self.assertGreater(trains, 0)
+        self.assertEqual(len(table.trip_starts()), trains)
+
+    def test_lirr_file_has_trip_ids(self):
+        self.assert_every_train_has_its_id(lirr.BUNDLED_PATH)
+
+    def test_metro_north_file_has_trip_ids(self):
+        self.assert_every_train_has_its_id(mnr.BUNDLED_PATH)
