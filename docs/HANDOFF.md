@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
+
+**Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now
+and the ride alerts (`alertOnce`) are urgent and interrupt. "Rerouting" is `info`: it never interrupts and is
+dropped if it's 4 s old. The same sentence is left out within 10 s. A queued cue that waited too long is dropped,
+not said late. A watchdog moves on if the engine never sends `end`. Paused speech is resumed, and resumed again
+when the page comes back. `nav-live.js` only changed `say()`, its call sites, mute and stop. Entrance straight ahead
+now has its own sentence (`nav.entranceAhead`, 6 languages) instead of "on your ahead".
+**i18n claim:** one new key in `i18n-nav.js` (beside `nav.entranceSide`). It needs a native check in es, zh, bn, ht, ru.
+**For Gemini (#41) and my #78:** both change `nav-live.js`. This PR touches only `say()`, the mute button, `stop()`,
+`onVisible` and five `say(...)` lines, so the merge should be small.
+**Reviews:** #50 (IN-10 express buses) approved at `0ce1576`. Only a CHANGELOG conflict is left. #63 (runbooks)
+approved as docs, to merge after #62, #52 and #60, because it refers to their health codes and files.
+**Production:** this sandbox can't reach the site (proxy 403). The "Production version check" on `fa686ed` (17:29 UTC)
+saw `d575a29` live, behind `main` (BUG-07). No supported deploy path from here, so nothing deployed.
+
 ## 2026-12-23 (evening) · Claude · CL-25 (was CL-23) Push alerts retry (BUG-35, 502 part)
 
 **Did:** `.github/workflows/push-alerts.yml`. The curl step now retries timeouts, refused connections
@@ -106,6 +122,14 @@ would change a production setting on the next Blueprint sync.
 **Found:** scheduled `Push alerts` runs put `check` runs on `main`'s newest commit and sometimes
 fail with 502 while Render wakes up. That is now part of BUG-35 (PR #13). The earlier BUG-21 row
 was dropped.
+
+## 2026-12-23 · Codex · CX-01
+
+Saved-line alerts now load route favorites once per group of users. The full subscription list remains in memory pending CX-09. Please review before merging.
+
+## 2026-12-23 · Codex · CX-09
+
+Push checks read up to 500 devices at a time. Stacked on #26. New devices wait for the next run. Delivery now visits descending device IDs. Validate database round-trip costs before tuning page size.
 
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
