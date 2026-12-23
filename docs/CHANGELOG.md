@@ -5,9 +5,12 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
-- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the Bronx show the CityTicket
-  price ($7.25 peak, $5.25 off-peak), and Bronx-to-Bronx trips the $3.50 fare. Trips beyond the city still say
-  "Metro-North ticket" with no price.
+- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the city stations to the north
+  (the Bronx and Marble Hill) show the CityTicket price ($7.25 peak, $5.25 off-peak), and trips between those stations
+  the $3.50 intermediate fare. Trips beyond the city still say "Metro-North ticket" with no price.
+- LIRR and Metro-North fares are off-peak all day on the MTA's railroad holidays (New Year's Day, MLK Day, Presidents
+  Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas); they used to show the
+  peak price on those mornings and evenings.
 - Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once

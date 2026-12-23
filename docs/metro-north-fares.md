@@ -50,5 +50,15 @@ CityTicket by period. Anything leaving the city → still "Metro-North ticket", 
 new ticket. `omny_total` keeps railroad tickets out of the OMNY figure.
 
 Known approximation: peak is judged from the rider's own time at the city end (exact at Grand Central; within minutes at
-Harlem-125 St), and MTA holiday off-peak days aren't modelled. The leg says "(peak)" or "(off-peak)", so riders can
-see which price was used. Re-check both sources at every fare change; `test_mnr_fares` pins the station names.
+Harlem-125 St). The leg says "(peak)" or "(off-peak)", so riders can see which price was used.
+
+Holidays (mta.info/fares-tolls/lirr-metro-north and mta.info/fares-and-tolls/metro-north-railroad, checked 23 Dec
+2026): "Off-peak fares are valid all day" on New Year's Day, Martin Luther King Jr. Day, Presidents Day, Memorial Day,
+Independence Day, Labor Day, Thanksgiving, the day after Thanksgiving and Christmas, on **both** the LIRR and
+Metro-North. `fares.railroad_off_peak_holidays(year)` computes these by rule (third Monday of January, etc.) and
+`mnr_peak` / `lirr_peak` treat them as off-peak, using the New York date at the city end of the ride. The pages don't
+mention observed weekdays when a holiday falls on a weekend (for example Independence Day 2027 is a Sunday), so only
+the holiday's own date counts; a weekend date is off-peak anyway. Re-check if the MTA publishes an observed-day rule.
+
+Zone 2 is not "the Bronx": Marble Hill is in Manhattan. The rider-facing text says "intermediate fare between city
+stations north of Harlem-125 St". Re-check both sources at every fare change; `test_mnr_fares` pins the station names.
