@@ -328,6 +328,23 @@ class Timetable:
             p["index"] = {sid: j for j, sid in enumerate(p["stops"])}
             self.by_route.setdefault((p["route"], p["dir"]), []).append(i)
         self._days = {}
+        self._trip_starts = None
+
+    def trip_starts(self):
+        """{GTFS trip id: (pattern index, start seconds on its service day's clock, service id)}, for tables built
+        with trip ids (railroads, lirr.compile_feed); {} for older files and the subway table."""
+        if self._trip_starts is None:
+            found = {}
+            for i, p in enumerate(self.patterns):
+                for service, ids in (p.get("ids") or {}).items():
+                    for trip_id, start in zip(ids, p["trips"].get(service, ())):
+                        found[trip_id] = (i, start, service)
+            self._trip_starts = found
+        return self._trip_starts
+
+    def runs(self, service, day):
+        """True if `service` runs on `day` (a date)."""
+        return service in _active_services(self.services, day)
 
     def covers(self, day):
         """True if the timetable has any service on that date (it might be out of date otherwise)."""

@@ -68,10 +68,15 @@ def compile_feed(source, label="", route_prefix=ROUTE_PREFIX, station_prefix=STA
         entry = patterns.get(key)
         if entry is None:
             entry = patterns[key] = {"route": route, "dir": direction, "stops": stops, "offsets": offsets, "headsign": sign, "trips": {}}
-        entry["trips"].setdefault(service, []).append(start)
+        entry["trips"].setdefault(service, []).append((start, trip_id))
     for entry in patterns.values():
-        for v in entry["trips"].values():
-            v.sort()
+        # "ids" runs beside "trips" (same order), so a train the live feed cancels can be found by its
+        # GTFS trip id (BUG-41). Older files have no "ids"; they still load (timetable.Timetable.trip_starts).
+        entry["ids"] = {}
+        for service, pairs in entry["trips"].items():
+            pairs.sort()
+            entry["trips"][service] = [start for start, _ in pairs]
+            entry["ids"][service] = [trip_id for _, trip_id in pairs]
     return {"built": datetime.now(NEW_YORK).isoformat(timespec="seconds"), "source": label, "services": services,
             "patterns": list(patterns.values())}
 
