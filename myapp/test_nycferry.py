@@ -3,6 +3,7 @@ The fixture's fare is a test value, not NYC Ferry's real price."""
 import tempfile
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -45,10 +46,10 @@ class NycFerryLoadTests(SimpleTestCase):
 
     def test_not_built_means_empty_and_no_fares(self):
         nycferry.reset()
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(nycferry.current(Path(tmp) / "missing.json.gz"))
-        self.assertEqual(nycferry.network()["stations"], {})
-        self.assertEqual(nycferry.fares(), [])
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(nycferry, "BUNDLED_PATH", Path(tmp) / "missing.json.gz"):
+            self.assertIsNone(nycferry.current())
+            self.assertEqual(nycferry.network()["stations"], {})
+            self.assertEqual(nycferry.fares(), [])
 
     def test_built_file_loads_with_fares(self):
         with tempfile.TemporaryDirectory() as tmp:
