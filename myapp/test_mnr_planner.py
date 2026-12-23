@@ -6,6 +6,7 @@ real subway data in data/transit.json, so the Grand Central and Harlem-125 St li
 import tempfile
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -90,8 +91,11 @@ class NotBuiltTests(SimpleTestCase):
     def test_without_the_data_file_nothing_changes(self):
         mnr.reset()
         _clear_caches()
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(mnr.current(Path(tmp) / "missing.json.gz"))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mnr, "BUNDLED_PATH", Path(tmp) / "missing.json.gz"):
+            self.assertIsNone(mnr.current())
+            self._check_empty()
+
+    def _check_empty(self):
         try:
             self.assertEqual(tr.mnr_stations(), {})
             self.assertFalse(any(tr.is_mnr(r) for r in tr.lines()))
@@ -122,3 +126,23 @@ class FareTests(SimpleTestCase):
     def test_plain_subway_trip_is_unchanged(self):
         fare = fares.trip_fare([dict(self.SUBWAY)])
         self.assertEqual((fare["total"], fare["mnr"], fare["mnr_unpriced"]), (fares.BASE, False, False))
+
+
+class BundledDataTests(SimpleTestCase):
+    """The real data/mnr.json.gz checked into the repo (built from the MTA feed on 23 Dec 2026)."""
+
+    def setUp(self):
+        mnr.reset()
+        _clear_caches()
+
+    tearDown = setUp
+
+    def test_bundled_network_has_the_six_lines_and_city_transfers(self):
+        self.assertIsNotNone(mnr.current())
+        self.assertEqual(sorted(tr.mnr_names()), [f"MNR-{n}" for n in range(1, 7)])
+        self.assertEqual(tr.station("MN1")["name"], "Grand Central")
+        walks = tr._graph()[2]
+        near_gct = {(tr.station(b) or {}).get("name") for b, _m, _i in walks.get("MN1", [])}
+        self.assertIn("Grand Central-42 St", near_gct)
+        near_marble = {(tr.station(b) or {}).get("name") for b, _m, _i in walks.get("MN11", [])}
+        self.assertIn("Marble Hill-225 St", near_marble)
