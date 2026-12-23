@@ -10,6 +10,9 @@ Rules (MTA fares since 2026-01-04, mta.info/fares-and-tolls):
 - Leaving the subway and entering again (other than at the free out-of-system transfers) costs
   a new fare unless it's the one free transfer.
 - The LIRR needs its own ticket (not counted here; the trip says so).
+- Metro-North needs its own ticket too. Its GTFS has no fare tables (checked 23 Dec 2026: no
+  fare_attributes, fare_rules or zone ids), so its price is never shown or added: the trip says
+  "Metro-North ticket" with no number (`mnr_unpriced`).
 - Weekly caps: $35 for subway + local bus, $67 including express buses (12 paid rides, then free).
 """
 from . import buses
@@ -90,6 +93,8 @@ def lirr_price(leg):
 def _kind(leg):
     if leg.get("mode") == "lirr" or str(leg.get("route", "")).startswith("LIRR-"):
         return "lirr"
+    if leg.get("mode") == "mnr" or str(leg.get("route", "")).startswith("MNR-"):
+        return "mnr"
     if leg.get("mode") == "ferry":
         return "ferry"
     if leg.get("mode") == "bus":
@@ -106,6 +111,7 @@ def trip_fare(legs):
     left_subway = False  # walked out of the subway since the last subway ride
     express = lirr = False
     lirr_unpriced = False
+    mnr = False  # rode Metro-North: its own ticket, price not known (see the module docstring)
     prev_period = None
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
@@ -120,6 +126,12 @@ def trip_fare(legs):
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            continue
+        if kind == "mnr":
+            # Its own ticket, one for the whole Metro-North stretch; no OMNY fare, no transfer either way.
+            leg["fare_paid"] = None
+            mnr = True
+            prev = ("mnr", leg.get("arrive"))
             continue
         if kind == "lirr" and prev and prev[0] == "lirr":
             leg["fare_paid"], leg["lirr_period"] = 0.0, prev_period  # same ticket: changing trains at Jamaica
@@ -145,7 +157,7 @@ def trip_fare(legs):
             prev = ("lirr", leg.get("arrive"))
             continue
         in_window = paid_at is None or depart is None or depart - paid_at <= TRANSFER_WINDOW_SECONDS
-        if prev is None or prev[0] == "lirr" and paid_at is None:
+        if prev is None or prev[0] in ("lirr", "mnr") and paid_at is None:
             total += EXPRESS if kind == "express" else BASE
             rides_paid += 1
             paid_at, transfer_left = depart, kind != "lirr"
@@ -171,4 +183,4 @@ def trip_fare(legs):
         prev = (kind, leg.get("arrive"))
     return {"total": round(total, 2), "rides_paid": rides_paid, "express": express, "lirr": lirr,
             "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes,
-            "lirr_unpriced": lirr_unpriced}
+            "lirr_unpriced": lirr_unpriced, "mnr": mnr, "mnr_unpriced": mnr}

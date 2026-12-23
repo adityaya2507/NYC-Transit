@@ -4,7 +4,7 @@
 //   /api/trip/?from=&to=   ways to get there (see transit.py)
 //   /api/arrivals/?station= next trains each way (see arrivals.py)
 
-import { bullet, el, icon, isLirr, routeText } from "./components.js";
+import { bullet, el, icon, isLirr, isMnr, isRail, routeText } from "./components.js";
 import { severity } from "./geo.js";
 import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
@@ -267,6 +267,7 @@ export function routeWords(option) {
     const name = l.mode === "bus" ? t("mode.bus", { route: l.route })
       : l.mode === "ferry" ? t("ferry.name")
         : isLirr(l.route) ? t("mode.lirr")
+        : isMnr(l.route) ? t("mode.mnr")
           : t("mode.train", { route: l.route });
     return Number.isFinite(l.fare_paid) ? `${name} (${l.fare_paid === 0 ? t("fare.free") : fareText(l.fare_paid)})` : name;
   }).join(" → ");
@@ -290,7 +291,9 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   if (option.over_max_walk) head.append(el("span", "trip-tag over_walk", t("trip.label.over_walk")));
   const total = option.fare?.total ?? fare; // OMNY fare with the free-transfer rules, plus city LIRR tickets (fares.py)
   const unpriced = option.fare ? option.fare.lirr_unpriced : option.lirr;
-  top.append(head, el("span", "trip-fare", unpriced ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total)));
+  const mnrTicket = option.fare ? option.fare.mnr_unpriced : option.mnr; // Metro-North: own ticket, price never shown
+  top.append(head, el("span", "trip-fare", unpriced ? t("trip.plusLirr", { fare: fareText(total) })
+    : mnrTicket ? t("trip.plusMnr", { fare: fareText(total) }) : fareText(total)));
   open.append(top, legChips(option, statuses));
 
   const times = tripTimes(option, departures, when);
@@ -499,11 +502,12 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
           : t("bus.stop", { place: leg.from.name })));
         body.append(stop);
       }
-      const subwayRidesBefore = option.legs.slice(0, i).some((l) => l.kind === "ride" && !isLirr(l.route));
+      const subwayRidesBefore = option.legs.slice(0, i).some((l) => l.kind === "ride" && !isRail(l.route));
       // What you pay boarding this ride: the fare, nothing (free transfer), or an express step-up.
       const paid = leg.fare_paid;
       if (leg.mode === "ferry") body.append(el("p", "meta", t("ferry.typical")));
       const fareLine = leg.mode === "ferry" ? t("ferry.free")
+        : isMnr(leg.route) ? t("trip.mnrTicket")
         : isLirr(leg.route) ? (Number.isFinite(paid) ? t(`lirr.cityTicket.${leg.lirr_period === "peak" ? "peak" : "offPeak"}`, { fare: fareText(paid) }) : t("trip.lirrTicket"))
         : paid === 0 ? t("trip.freeTransfer")
           : Number.isFinite(paid) && i > 0 && option.legs.slice(0, i).some((l) => l.kind === "ride" && l.fare_paid > 0) && paid < 7.25 && leg.mode === "bus" && /^(BM|BxM|QM|SIM|X)\d/.test(leg.route)
@@ -658,7 +662,7 @@ export function routeSummary(option, { statuses, alerts, departures, fare, when 
   head.append(el("strong", "rs-minutes", duration(minutes)));
   (option.labels || []).filter((l) => l !== "walk").forEach((label) => head.append(el("span", `trip-tag ${label}`, t(`trip.label.${label}`))));
   const total = optionFare(option, fare);
-  if (Number.isFinite(total)) head.append(el("span", "rs-fare", total === 0 ? t("fare.free") : (option.fare?.lirr_unpriced ? t("trip.plusLirr", { fare: fareText(total) }) : fareText(total))));
+  if (Number.isFinite(total)) head.append(el("span", "rs-fare", total === 0 ? t("fare.free") : (option.fare?.lirr_unpriced ? t("trip.plusLirr", { fare: fareText(total) }) : option.fare?.mnr_unpriced ? t("trip.plusMnr", { fare: fareText(total) }) : fareText(total))));
   box.append(head);
   box.append(el("p", "rs-times", t("preview.leaveArrive", { leave: clockText(times.leave), arrive: clockText(times.arrive) })));
   if (!option.walk_only) box.append(legChips(option, statuses));

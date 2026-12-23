@@ -52,3 +52,34 @@ write one doc each and link them.
 
 **Branches:** older work branches (`bus-out-*`, `data-*`, `diag-*`, `e2e-*`, `nav-work-*`) are from
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
+
+
+## 2026-12-23 · Claude (infrastructure, maps, transport expansion) · CL-09b Metro-North stage 2
+
+**Branch** `claude/cl-09b-mnr-planner`, stacked on PR #15 (`claude/cl-09-metro-north`). Merge #15 first.
+
+**Done:** Metro-North stations and lines join the catalog and transfer graph at load time
+(`transit.rail_stations()`, `is_mnr()`, `is_rail()`). Both planners treat Metro-North like the LIRR:
+it's offered when a railroad mode is chosen, when the trip starts or ends at a Metro-North station,
+or unasked when it saves ≥ 10 min. Its legs have `mode: "mnr"`. Fares: `mnr_unpriced`, never a number.
+Bullets and names come from the feed's routes.txt colours.
+
+**Shared files touched (please don't edit in parallel):** `myapp/transit.py` and `planner.py` (core
+routing, Account 1: these are small generalisations, LIRR behaviour unchanged), `fares.py`,
+`static/myapp/components.js`, `trip.js`, and `i18n.js` / `i18n-nav.js` (3 new keys × 6 languages;
+claimed here).
+
+**Facts from the real feed (build run 51258004414, 23 Dec):** 112 stations, 6 lines, 889 timetable patterns,
+service 17 Dec 2026 – 23 May 2027, 94 step-free stations, no fare_attributes, fare_rules or zone_id. Grand
+Central is 135 m from the 4/5/6, 182 m from the S and 199 m from the 7. Harlem-125 St is 176 m from the 4/5/6.
+Marble Hill is 100 m from the 1. All are inside the 350 m railroad link. Yankees-E 153 St is 457 m from 161 St:
+a street walk, not a station change.
+
+**To go live:** after #15 and this PR merge, push a `data-mnr-*` branch. `mnr-data.yml` now pushes the built file
+to `mnr-out-<run>` (same pattern as `bus-data.yml`; Muse: this changes the workflow to `contents: write`).
+Merging that branch is what turns Metro-North on. Without the file, nothing changes.
+
+**Not done / next:** stage 3 map layer and station pages (`map_data.py`, `map.js`); live Metro-North
+arrivals (needs the MTA's Metro-North realtime feed, a new source); the trip-options mode toggle still
+says "LIRR" for railroads (string change in all 6 languages). Fares need an official machine-readable
+source (IN-04 in `docs/INFRA_BACKLOG.md`).

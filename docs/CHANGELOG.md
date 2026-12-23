@@ -5,6 +5,10 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
+  offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
+  The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
+  the built data (`mnr-out-*` branch) is merged.
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
