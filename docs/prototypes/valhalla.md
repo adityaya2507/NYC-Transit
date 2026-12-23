@@ -21,9 +21,26 @@ Valhalla's walking times run about 10% shorter than OSRM's for the same distance
 The app's own walking speed can be passed in (`walking_speed`) so times match what riders see today.
 
 **Cycling** routes came back for all 10 trips. Most are sensible: bridges use the bike paths, and distances run 1–40%
-longer than walking because of one-way streets. **One needs a look: Long Island City → Hunters Point South, 5.1 km by bike
-against 1.3 km walking.** Valhalla likely avoids a park path or a street it thinks bikes can't use. Check before the
-Citi Bike card (IN-09b) relies on it.
+longer than walking because of one-way streets.
+
+**The Long Island City → Hunters Point South anomaly is explained and fixed** (diagnosis runs 51330375902 and
+51331586108 on `bench-valhalla-2`). The destination (40.7418, -73.9613) is beside the Hunters Point South ferry landing,
+and the nearest edges Valhalla found were the NYC Ferry routes themselves (`use: ferry`, bicycles allowed on board). So
+the "bike" route rode 2.3 km south over the Pulaski Bridge to Greenpoint and took the boat back (2.5 km of the 5.1 km).
+
+| Bicycle request | Distance |
+|---|---|
+| default, or any `bicycle_type` / `use_roads` / `avoid_bad_surfaces` | 5,051 m (by ferry) |
+| `costing_options.bicycle.use_ferry: 0` | 5,051 m (by ferry: the point sits on the ferry edge, so the route must start there) |
+| **each location with `search_filter: {"exclude_ferry": true}`** | **1,350 m** (walk: 1,306 m) |
+| destination moved to Center Blvd & 51st Ave / 2nd St & 54th Ave / Center Blvd & 57th Ave | 1,084 / 1,419 / 1,458 m |
+
+**Rule for IN-09b (Citi Bike) when it uses Valhalla:** send `"search_filter": {"exclude_ferry": true}` on every
+location and `"use_ferry": 0` in the bicycle costing, and if a maneuver still has `travel_type` ferry (or the route is
+over twice the walking distance), fall back to the labelled estimate. A Citi Bike ride never includes a boat. The same
+filter belongs on walking requests if Valhalla ever serves `/api/walk/` (the pedestrian route here avoided the ferry
+only because a walkway was as close). The benchmark's "boat in route" check also flagged St George → Ballpark, but its
+distance equals the walk (506 m vs 501 m): the word "Ferry" is in a street name there, not a boat ride.
 
 **Can it run for $0?** Probably. 249 MB of tiles and about 130 MB of RAM fit a free Docker web service (512 MB) beside
 nothing else. A second free service sleeps when idle, like the app does, so `/api/walk/` would keep OSRM as the
@@ -32,7 +49,7 @@ it stays on a free plan.
 
 **Recommendation:**
 1. **Use it first for cycling.** Replace the straight-line estimate in `bikeplan.py` with Valhalla `bicycle` routes when
-   Valhalla answers within ~1 s, and keep the labelled estimate otherwise. Fix the LIC anomaly first.
+   Valhalla answers within ~1 s, and keep the labelled estimate otherwise. The LIC anomaly is fixed by the ferry filter above.
 2. **Walking: keep OSRM as primary for now.** Its routes match within 0.4%, so there's no quality reason to move. The
    reasons to move are latency (6 ms vs 290 ms) and not depending on a volunteer-run public server. Revisit once the
    service has run for a week.
