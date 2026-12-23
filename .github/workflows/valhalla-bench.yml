@@ -1,0 +1,43 @@
+name: Valhalla prototype (build NYC tiles, benchmark walking and cycling)
+# IN-12: isolated. Builds Valhalla routing tiles for New York City from an OpenStreetMap extract on a
+# GitHub-hosted runner, measures build time, tile size and memory, then compares routes with the public
+# OSRM foot router the app uses. Manual, or on a push to bench-valhalla-* branches. $0; contents: read.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["bench-valhalla-*"]
+permissions:
+  contents: read
+jobs:
+  valhalla:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: OpenStreetMap extract for New York City (BBBike, ODbL)
+        run: |
+          mkdir -p custom_files
+          curl -sfL -A "nyc-transit-class-project" -o custom_files/nyc.osm.pbf https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf
+          ls -la custom_files | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build tiles and start Valhalla (official scripted image)
+        run: |
+          start=$(date +%s)
+          docker run -d --name valhalla -p 8002:8002 -v "$PWD/custom_files:/custom_files" \
+            -e serve_tiles=True -e build_admins=False -e build_time_zones=False -e build_elevation=False \
+            ghcr.io/valhalla/valhalla-scripted@sha256:a570b2f9affe48824841211d90993be913864be77d387d11225fb0c7b5bab8de  # pinned: the image run 51331586108 benchmarked
+          for i in $(seq 1 360); do curl -sf "http://127.0.0.1:8002/status" >/dev/null && break; sleep 10; done
+          curl -sf "http://127.0.0.1:8002/status" || { docker logs --tail 80 valhalla; exit 1; }
+          end=$(date +%s)
+          {
+            echo ""
+            echo "Tile build + start: $(( end - start )) s"
+            echo "Tiles on disk: $(du -sh custom_files/valhalla_tiles 2>/dev/null | cut -f1) (tar: $(du -sh custom_files/valhalla_tiles.tar 2>/dev/null | cut -f1))"
+            echo "Container memory while serving: $(docker stats --no-stream --format '{{.MemUsage}}' valhalla)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Benchmark
+        run: python scripts/valhalla_bench.py
+      - name: Memory after the benchmark
+        if: always()
+        run: docker stats --no-stream --format 'Memory after benchmark {{.MemUsage}}' valhalla | tee -a "$GITHUB_STEP_SUMMARY" || true
