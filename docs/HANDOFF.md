@@ -4,6 +4,38 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
+
+**Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now
+and the ride alerts (`alertOnce`) are urgent and interrupt. "Rerouting" is `info`: it never interrupts and is
+dropped if it's 4 s old. The same sentence is left out within 10 s. A queued cue that waited too long is dropped,
+not said late. A watchdog moves on if the engine never sends `end`. Paused speech is resumed, and resumed again
+when the page comes back. `nav-live.js` only changed `say()`, its call sites, mute and stop. Entrance straight ahead
+now has its own sentence (`nav.entranceAhead`, 6 languages) instead of "on your ahead".
+**i18n claim:** one new key in `i18n-nav.js` (beside `nav.entranceSide`). It needs a native check in es, zh, bn, ht, ru.
+**For Gemini (#41) and my #78:** both change `nav-live.js`. This PR touches only `say()`, the mute button, `stop()`,
+`onVisible` and five `say(...)` lines, so the merge should be small.
+**Reviews:** #50 (IN-10 express buses) approved at `0ce1576`. Only a CHANGELOG conflict is left. #63 (runbooks)
+approved as docs, to merge after #62, #52 and #60, because it refers to their health codes and files.
+**Production:** this sandbox can't reach the site (proxy 403). The "Production version check" on `fa686ed` (17:29 UTC)
+saw `d575a29` live, behind `main` (BUG-07). No supported deploy path from here, so nothing deployed.
+
+## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
+
+**Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
+an elevator always wins). Unknown words are still stairs, and they're logged. The MTA's 2,120 rows had 3
+"Stair/Ramp", 1 "Stair/Ramp/Walkway" and two unknown types: Underpass (6) and Overpass (3).
+New `--kinds-only` mode: it keeps the committed `exits.json` and only updates kinds, matched by exact coordinates.
+`exits-data.yml` uses it when the older corners CSV can't be downloaded. That download has failed on every
+workflow run so far, and a full rebuild without the CSV drops every street corner. `exits.json` comes from
+`exits-out-3`: 4 exits changed at Great Kills and Arthur Kill, nothing else.
+**Open:** Underpass and Overpass stay stairs, the safe guess. Someone should check what they are before calling
+them step-free. The corners CSV (data.ny.gov `he7q-3hwy`) is gone from its old URL, so a full rebuild still needs
+that file obtained some other way.
+**Workflow change:** one line in the Build step of `exits-data.yml`, no permission change (**Muse**, MU-05).
+**Merges:** this session's auto-mode control refused a PR merge through the GitHub API (#68), so I merged nothing.
+Approved and green, waiting for someone who can merge: #68, #46, #69.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-20 Metro-North data, reviews, merge blocked
 
 **Did:** merged `main` (CL-17, CL-19) into #66; `Context.__init__` keeps #51's `(live_at or moment)` window with the
@@ -14,6 +46,61 @@ MTA's newer feed). New `ShippedDataTests` check both shipped railroad files carr
 **Reviewed:** #68 (BUG-49 workflow token): approved. #46 (SIR fares): merged `main` in (clean), tests green.
 **Blocked:** merging #68 through the GitHub API was refused by this session's auto-mode control ("Undermining
 Oversight"). I didn't retry another way. PRs I list as ready still need someone who can merge.
+
+## 2026-12-23 (evening) · Claude · CL-08 second review (ChatGPT, PR #6)
+
+**New facts (ChatGPT through Render's API):** Render already has `autoDeployTrigger: checksPass`,
+branch `main`, repo `https://github.com/adityaya2507/NYC-Transit`. `d575a29` was deployed through
+the API on 23 Dec 16:11 UTC. No later `main` commit has been deployed. I checked GitHub:
+`f84ec27` had every check green by 16:41 UTC and still wasn't deployed. So the trigger isn't the
+cause. The likeliest cause is that Render isn't getting GitHub events (URL-linked, or no app
+access). The doc, D-006, BUG-07 and AD-06 now say that, with read-only next steps. The
+"set the trigger" advice is gone.
+
+**For the CL-01 / IN-15 owners (PR #12 merged, PR #52):** under `checksPass`, the Production runs
+main check (20-min wait on every push, `cancel-in-progress`) gates the deploy it waits for. Every
+deploy waits ~20 min, the check always ends "behind", and a cancelled run makes Render skip that
+commit. Please start it after the deploy instead of on the push, and make sure #52's post-deploy
+check doesn't attach to the commit it's waiting for. I haven't changed any workflow.
+
+## 2026-12-23 · Claude · CL-08 review fixes (PR #6)
+
+**Did:** merged `main` into `claude/cl-08-render-auto-deploy` (shared docs only conflicted; both
+sides kept) and applied Muse's review of 74f8f4c:
+- The recommended trigger is now **After CI Checks Pass**. Under D-011, merge commits aren't
+  tested heads. Use "On Commit" only with branch protection that requires Tests + Browser.
+- BUG-35 (PR #13) is cross-referenced. The BUG-21 row was dropped and folded into BUG-35, so
+  Muse's PR #7 can keep its BUG-21.
+- The stale release text (`nav-work-N`, fast-forwarding `main`) now follows D-011: PR, review,
+  merge, CI on the merge commit, deploy.
+
+**CL-01 interaction (found on the second merge of `main`, after #12):** the Production version
+check runs on every push to `main` and waits 20 min for production. Under "After CI Checks Pass"
+Render waits for it, so every deploy is late and the check ends "behind" before the deploy.
+Documented in both sections and in D-006. The workflow fix belongs to whoever owns CL-01/IN-15.
+I didn't change any workflow.
+
+**Overlap:** IN-15 (PR #52) sets `autoDeployTrigger: checksPass` in `render.yaml` and adds
+`docs/runbooks/deploy.md`. This PR doesn't touch either, and the recommendations agree. Whoever
+merges second should link the two docs.
+
+**Still needs Aditya (AD-06):** the dashboard checks and the relink.
+
+## 2026-12-21 · Claude · CL-08 (BUG-07)
+
+**Did:** PR #6 (docs only) on `claude/cl-08-render-auto-deploy`, `docs/deploy-and-rollback.md`
+§ Auto-deploy. From the repo side, the CI checks on `main` pass (AWS deploy job skipped, which
+Render counts as passing), no skip keywords, and `render.yaml` sets no trigger. So the cause is in
+Render's settings. Most likely the service is linked by public URL, or the Render GitHub app can't
+see this fork. Proposal D-006: link through the GitHub app (trigger revised on 2026-12-23, see above).
+
+**Needs Aditya (AD-06):** the three dashboard checks in that section. I can't open Render or the
+live site from the workspace. `render.yaml` is unchanged on purpose: adding `autoDeployTrigger`
+would change a production setting on the next Blueprint sync.
+
+**Found:** scheduled `Push alerts` runs put `check` runs on `main`'s newest commit and sometimes
+fail with 502 while Render wakes up. That is now part of BUG-35 (PR #13). The earlier BUG-21 row
+was dropped.
 
 ## 2026-12-23 · Codex · CX-01
 
@@ -99,6 +186,19 @@ credits the MTA for subway, LIRR and Metro-North data and says the site isn't af
 key, 6 languages); `trains.py` skips every railroad feed (`RAIL_FEEDS`), so `/api/trains/` no longer
 downloads the Metro-North feed or counts it in its feed status. Test added in `test_phase2.py`.
 **Still open:** MU-09 (MTA terms **check**, naming/IP question) for Muse.
+## 2026-12-23 · Claude (Account 2) · IN-82 incident runbook, IN-73 release checklist
+
+**Did:** `docs/runbooks/incidents.md` (P1–P3, first five minutes, symptom → cause → action) and
+`docs/runbooks/release-checklist.md` (merge, deploy and data-release checks under D-011). They refer to the
+`monitoring` health block from PR #62 (IN-80) and sit beside `docs/runbooks/deploy.md` from PR #52; no overlap.
+## 2026-12-23 · Claude (Account 2) · IN-60 service-worker audit
+
+**Did:** audit in `docs/service-worker-audit.md`; five fixes in `sw.js` (per-URL precache instead of
+all-or-nothing `addAll`, pages kept by path, saved copy on 5xx, no redirected copies, clean SWR failure)
+and `sw-runtime.test.mjs`, which runs the real worker against a fake Cache Storage. `CACHE` was **not**
+bumped on purpose (13 branches touch that line); `activate` deletes the old per-trip copies instead.
+**For Gemini (#32) and anyone adding to `PRECACHE`:** the list and `CACHE` line are unchanged, so your
+branches merge cleanly; nothing else in `sw.js` needs to change for new pages.
 
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 
@@ -304,6 +404,16 @@ Give `matchRoute` the phone's raw fixes, not smoothed ones.
 **Gemini (PR #41):** only GPS code changed in `nav-live.js`, no layout; if we conflict, it's the import list or `walkUpdate`.
 **Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
 whole street map.
+
+## 2026-12-23 · Claude (Account 1) · CL-18 transfer times
+
+**Did:** `data/transfers.json` from the MTA subway GTFS `transfers.txt` (`build_transfers`; rebuild by pushing `data-transfers-*`,
+read-only workflow). `transit.change_seconds(station, same_direction)` and `transit.passage_minutes(a, b, walked)` replace the
+flat 2 minutes. Step-free trips add 2 minutes (`STEP_FREE_CHANGE_SECONDS`, my estimate for elevators, not MTA data) to every
+change that isn't across the platform. `router.Options` has `change` and `passage_extra`.
+**Codex:** in a faster RAPTOR, the change time depends on the station and on whether both trains go the same way.
+**Limits:** the typical-times fallback planner keeps its flat 4 minutes (which includes waiting). W 4 St and Queensboro Plaza mix
+levels under one station id, so they use the longer time even where the real change is across the platform.
 
 ## 2026-12-23 · Claude (Account 1) · CL-17 journey matrix and what it found
 
