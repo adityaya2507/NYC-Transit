@@ -186,8 +186,10 @@ class TripPlannerTests(SimpleTestCase):
         options = plan_trip(TIMES_SQ_1, start=JAY_ST)["options"]
         self.assertGreaterEqual(len(options), 2)
         self.assertEqual(len({tuple(o["routes"]) for o in options}), len(options))
-        effort = [o["minutes"] + 5 * o["transfers"] for o in options]
-        self.assertEqual(effort, sorted(effort))
+        self.assertIn("fastest", options[0]["labels"])
+        for labelled in (True, False):  # trips that are best at something first, then by effort
+            effort = [o["minutes"] + 5 * o["transfers"] for o in options[1:] if bool(o["labels"]) == labelled]
+            self.assertEqual(effort, sorted(effort))
 
     def test_prefer_puts_that_line_first(self):
         options = plan_trip(TIMES_SQ_1, start=JAY_ST, prefer="A")["options"]
