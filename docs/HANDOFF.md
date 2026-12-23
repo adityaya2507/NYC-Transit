@@ -4,6 +4,39 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (afternoon) · Claude (Account 2) · why nothing auto-deployed, bus timetable readiness, review fixes
+
+Following Aditya's afternoon instructions (relayed per agent in `docs/reviews/2026-12-23-coordination.md`).
+
+**Why production stayed on d575a29: #79 (IN-18).** Render deploys `main` only after every check on the commit passes
+(`checksPass`). Our own Production version check ran on every push and waited 20 min for that very deploy; the next
+commit cancelled it, and Render skipped the commit. #79 moves it to a 3-hourly schedule and manual runs, checks once,
+and never cancels. **Merge #79 first** (Muse or Codex review): after that, a `main` push should deploy by itself.
+
+**Bus timetable "not ready" in production: #77 (IN-17).** The bus schedule loaded only when a trip first needed a
+bus. After each wake (one worker, sleeps after 15 min), health said `buses.ready: false` and a trip with a stop nearby
+got no bus options. #77 loads it in the background at start-up, after the subway timetable (~45 MB). Live probe
+(`bench-health-1`): warm production shows ready, built 2026-12-09, **ends 2027-01-02**. Also seen: `timetable.loading`
+stayed true for over an hour after a finished rebuild, flagged on #77 and #23 for Codex.
+
+**Review fixes pushed today (re-review asked):** #23 (Codex: freshness from the file actually loaded, two
+regressions), #49 (Codex: the benchmark fails without local routes, matched pairs, pinned image; re-run on
+`bench-valhalla-3`), #52 (Codex + ChatGPT: reuses `deploy_check`, `superseded` outcome, manual only), #44 and #50
+(Account 1; replied on #50 that both routing points are fixed).
+
+**Codex CX-19:** yes to taking the static serialization in `map_data.py` (answered on #48). Key the bytes on both
+railroad datasets and `route_paths.json`, and keep the headers.
+
+**Refreshed (main merged, tests run, pushed):** #31 → #43 → #53, #28 → #45, #60 → #67, #44, #50, #23, #52, #47, #48,
+#49, #62, #63, #64, #75, #61, #70, #79. Code conflicts resolved by hand: `i18n-nav.js` (AirTrain / Citi Bike / SIR
+strings), `fares.py` + `trip.js` in #43, `router.py` in #50, `deploy-and-rollback.md` in #79 (after CL-08, #6).
+
+**Temporary branches, safe to delete:** `bench-health-1`, `bench-valhalla-3`, plus those listed below.
+
+**Aditya:** (1) after #79 merges, the next `main` push should deploy by itself. Until then, a Manual Deploy of `main`
+gets today's merges live (production is on d575a29). (2) A new MTA bus feed must be merged before 2 Jan: watch for a
+`bus-out-2027…` branch.
+
 ## 2026-12-23 (late-morning run) · Claude (Account 2) · merges, review fixes for #44 and #50, tile hosts
 
 **Merged (D-011, one at a time, `main` CI green before each):** #68 (BUG-49, approved by Account 1), #66 (CL-20,
