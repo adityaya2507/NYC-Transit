@@ -94,5 +94,97 @@ def main():
             f.write(text)
 
 
+DIAGNOSE = [  # trips whose bike route looked wrong; print why (IN-09b needs sensible bike times)
+    ("Long Island City → Hunters Point South", (40.7447, -73.9485), (40.7418, -73.9613)),
+]
+DIAGNOSE_VARIANTS = [  # (label, bicycle costing options) to see which setting makes the detour
+    ("default", {}),
+    ("Hybrid bike", {"bicycle_type": "Hybrid"}),
+    ("Mountain bike", {"bicycle_type": "Mountain"}),
+    ("use_roads 1.0", {"use_roads": 1.0}),
+    ("avoid_bad_surfaces 0", {"avoid_bad_surfaces": 0.0}),
+    ("Hybrid, use_roads 1.0, avoid_bad_surfaces 0", {"bicycle_type": "Hybrid", "use_roads": 1.0, "avoid_bad_surfaces": 0.0}),
+]
+DIAGNOSE_NEARBY = [  # the same destination moved onto nearby streets, to separate snapping from routing
+    ("Center Blvd & 51st Ave", (40.7429, -73.9597)),
+    ("2nd St & 54th Ave", (40.7400, -73.9575)),
+    ("Center Blvd & 57th Ave", (40.7395, -73.9603)),
+]
+
+
+def route_full(a, b, costing, options=None):
+    body = {"locations": [{"lat": a[0], "lon": a[1]}, {"lat": b[0], "lon": b[1]}], "costing": costing, "units": "kilometers"}
+    if options:
+        body["costing_options"] = {costing: options}
+    return post(f"{VALHALLA}/route", body)[0]
+
+
+def maneuvers(data):
+    lines = []
+    for leg in data["trip"]["legs"]:
+        for m in leg["maneuvers"]:
+            names = ", ".join(m.get("street_names") or []) or "(no name)"
+            lines.append(f"  - {m['length'] * 1000:,.0f} m · {names} · {m.get('travel_type', '')} · {m['instruction']}")
+    return lines
+
+
+def locate(point, costing):
+    body = {"locations": [{"lat": point[0], "lon": point[1]}], "costing": costing, "verbose": True}
+    data = post(f"{VALHALLA}/locate", body)[0]
+    lines = []
+    for edge in (data[0].get("edges") or [])[:4]:
+        info = edge.get("edge_info") or {}
+        e = edge.get("edge") or {}
+        names = ", ".join(info.get("names") or []) or "(no name)"
+        access = e.get("access") or {}
+        lines.append(f"  - {names}: {edge.get('distance', 0):,.0f} m away, use={e.get('use')}, "
+                     f"bike access fwd/back={access.get('bicycle')}, cycle_lane={e.get('cycle_lane')}, "
+                     f"bike_network={e.get('bike_network')}, surface={e.get('surface')}")
+        lines.append("    raw: `" + json.dumps(e, sort_keys=True)[:700] + "`")
+    return lines or ["  - (no edges)"]
+
+
+def diagnose():
+    out = ["### Bike route diagnosis\n"]
+    for label, a, b in DIAGNOSE:
+        out.append(f"**{label}**\n")
+        for costing in ("pedestrian", "bicycle"):
+            try:
+                data = route_full(a, b, costing)
+                out.append(f"{costing}: {data['trip']['summary']['length'] * 1000:,.0f} m\n")
+                out += maneuvers(data) + [""]
+            except Exception as error:  # noqa: BLE001
+                out.append(f"{costing} failed: {error}\n")
+        for name, point in (("origin", a), ("destination", b)):
+            try:
+                out.append(f"Edges a bike can snap to near the {name}:")
+                out += locate(point, "bicycle") + [""]
+            except Exception as error:  # noqa: BLE001
+                out.append(f"locate failed: {error}\n")
+        out.append("| Bicycle costing | m | min |\n|---|---|---|")
+        for vlabel, options in DIAGNOSE_VARIANTS:
+            try:
+                s = route_full(a, b, "bicycle", options)["trip"]["summary"]
+                out.append(f"| {vlabel} | {s['length'] * 1000:,.0f} | {s['time'] / 60:.1f} |")
+            except Exception as error:  # noqa: BLE001
+                out.append(f"| {vlabel} | failed: {error} | |")
+        out.append("")
+        out.append("| Destination moved to | bike m | walk m |\n|---|---|---|")
+        for nlabel, point in DIAGNOSE_NEARBY:
+            bike, walk = valhalla(a, point, "bicycle")[0], valhalla(a, point, "pedestrian")[0]
+            out.append(f"| {nlabel} | {fmt(bike)} | {fmt(walk)} |")
+        try:
+            back = valhalla(b, a, "bicycle")[0]
+            out.append(f"\nReverse direction (destination → origin) by bike: {fmt(back)} m\n")
+        except Exception:  # noqa: BLE001
+            pass
+    text = "\n".join(out) + "\n"
+    print(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(text)
+
+
 if __name__ == "__main__":
     main()
+    diagnose()
