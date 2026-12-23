@@ -65,6 +65,34 @@ def fake_arrivals(route):
                         "updated": now, "available": True, "complete": True, "station": {"id": A["id"], "name": A["name"]}})
 
 
+# A speech engine that behaves like the browser's: one sentence at a time, cancel() cuts off the
+# current one and drops the rest. window.nycSpoken: what was said to the end; nycCut: what was cut off.
+FAKE_SPEECH = """
+(() => {
+  const heard = [], cut = [];
+  let queue = [], timer = null;
+  const synth = {
+    get speaking() { return queue.length > 0; }, pending: false, paused: false,
+    getVoices: () => [], resume() {}, pause() {},
+    speak(u) { queue.push(u); if (timer === null) this._go(); },
+    _go() {
+      const u = queue[0]; if (!u) return;
+      timer = setTimeout(() => { timer = null; queue.shift(); heard.push(u.text); u.onend && u.onend(); if (timer === null) this._go(); }, 1500 + 60 * u.text.length);
+    },
+    cancel() { clearTimeout(timer); timer = null; cut.push(...queue.map((u) => u.text)); queue = []; },
+  };
+  class Utterance { constructor(text) { this.text = text; } }
+  Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
+  window.SpeechSynthesisUtterance = Utterance;
+  window.nycSpoken = heard; window.nycCut = cut;
+})();
+"""
+
+
+def spoken(pg):
+    return pg.evaluate("() => ({heard: [...window.nycSpoken], cut: [...window.nycCut]})")
+
+
 def mock(pg, mode="subway"):
     pg.route("**/api/walk/**", fake_walk)
     pg.route("**/api/trip/**", lambda r: fake_trip(r, mode))
@@ -205,6 +233,7 @@ with sync_playwright() as p:
     # 5. Subway trip: walk -> board -> underground (no GPS) -> off -> walk -> arrive; missed train.
     def subway_trip(bus=False, trip=None):
         ctx = new_ctx(at=(40.7575, -73.9875)); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.add_init_script(FAKE_SPEECH)
         pg.clock.install()
         mock(pg, "bus" if bus else "subway")
         if trip:
@@ -219,6 +248,13 @@ with sync_playwright() as p:
     ent = nav["option"]["legs"][0]["entrance"]
     step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
     check("walk -> board: reaches the platform stage", state(pg)["index"] == 1, banner(pg)[:100])
+    pg.clock.run_for(20000); pg.wait_for_timeout(300)  # real time passing, so each sentence can finish
+    said = spoken(pg)
+    side = [x for x in said["heard"] if x.startswith("The subway entrance is") and "on your ahead" not in x]
+    board = [x for x in said["heard"] if x.startswith("Take the 2 train")]
+    check("voice: the entrance side and the boarding cue are both said in full (CL-23)",
+          side and board and said["heard"].index(side[0]) < said["heard"].index(board[0])
+          and len(board) == 1 and not any(x.startswith(("The subway entrance", "Take the 2")) for x in said["cut"]), json.dumps(said)[:300])
     pg.get_by_text("I'm on the train").click(); pg.wait_for_timeout(600)
     # Underground: no fixes at all for 12 minutes.
     for _ in range(6):
