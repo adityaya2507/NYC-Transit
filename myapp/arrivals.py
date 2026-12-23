@@ -15,7 +15,7 @@ from google.transit import gtfs_realtime_pb2
 
 from .mta import ROUTE_ALIASES
 from .stations import catalog
-from .transit import direction_between, lirr_stations
+from .transit import direction_between, lirr_stations, mnr_stations
 from .transit import station as find_station
 
 LIRR_STATION = "L"  # LIRR station ids are "L" + the feed's stop id
@@ -31,9 +31,14 @@ FEEDS = {
     "nyct%2Fgtfs-nqrw": ["N", "Q", "R", "W"],
     "nyct%2Fgtfs-si": ["SI"],
     "lirr%2Fgtfs-lirr": [f"LIRR-{n}" for n in range(1, 13)],
+    # Metro-North: route ids 1-6 and the static feed's stop ids (checked against the live feed on 23 Dec 2026).
+    "mnr%2Fgtfs-mnr": [f"MNR-{n}" for n in range(1, 7)],
 }
 LIRR_FEED = "lirr%2Fgtfs-lirr"
+MNR_FEED = "mnr%2Fgtfs-mnr"
 LIRR_ROUTE_PREFIX = "LIRR-"  # the LIRR feed numbers its branches 1-12, which would clash with the 1 train
+# Railroad feeds: (route prefix, station id prefix). Their stop ids have no N/S on the end.
+RAIL_FEEDS = {LIRR_FEED: (LIRR_ROUTE_PREFIX, LIRR_STATION), MNR_FEED: ("MNR-", "MN")}
 FEED_FOR_ROUTE = {route: feed for feed, routes in FEEDS.items() for route in routes}
 FEED_TTL_SECONDS = 30
 FEED_TIMEOUT_SECONDS = 10
@@ -43,6 +48,11 @@ PER_DIRECTION = 6
 NORTH, SOUTH = "N", "S"
 # The realtime feed calls the shuttles by other names.
 FEED_ROUTE_NAMES = {"S": "GS", "SS": "SI", "SIR": "SI", **ROUTE_ALIASES}
+# GTFS-realtime schedule_relationship values for service that will NOT run (BUG-38). Written as numbers
+# because older protobuf bindings have no DELETED.
+TRIP_CANCELED, TRIP_DELETED = 3, 7
+NOT_RUNNING = {TRIP_CANCELED, TRIP_DELETED}
+STOP_SKIPPED = 1
 
 _cache = {}  # feed -> (fetched_at, {stop_id: [(epoch, route, last_stop)]})
 _lock = threading.Lock()
@@ -55,13 +65,13 @@ def fetch_feed(feed):
         return response.read()
 
 
-def parse_feed(raw, route_prefix=""):
+def parse_feed(raw, route_prefix="", station_prefix=LIRR_STATION):
     """{stop_id ("127N"): [(epoch seconds, route, last stop id), ...]} for every trip in the feed.
 
     LIRR stop ids have no N/S on the end, so for those the direction is worked out
     from the line's stop order (N = away from the city).
     """
-    return parse_feed_full(raw, route_prefix)["index"]
+    return parse_feed_full(raw, route_prefix, station_prefix)["index"]
 
 
 def _origin_seconds(trip_id):
@@ -70,17 +80,31 @@ def _origin_seconds(trip_id):
     return int(head) * 60 // 100 if head.isdigit() else None
 
 
-def parse_feed_full(raw, route_prefix=""):
+def _direction(trip_id, stops):
+    """"N"/"S" of a subway trip, from its stops or else its id ("043700_2..S26R"), or ""."""
+    for stop in stops:
+        if stop.stop_id[-1:] in (NORTH, SOUTH):
+            return stop.stop_id[-1:]
+    side = trip_id.partition("..")[2][:1]
+    return side if side in (NORTH, SOUTH) else ""
+
+
+def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
     """Everything we use from one feed:
 
     index:    {stop_id: [(epoch, route, last stop id)]} (station boards)
     trips:    [{"id", "route", "dir", "origin", "stops": [(gtfs stop id, epoch)]}] (trip planner, trains)
     vehicles: {trip id: {"stop", "status", "at"}} (where the train last reported)
+    cancelled: [{"id", "route", "dir", "origin", "date"}] subway trips that won't run, so the planner can
+              drop their timetable copy too
     timestamp: when the MTA made the feed
+
+    Cancelled trips and skipped stops are left out of index and trips: a train that skips a stop must
+    not be shown (or boarded) there, and "toward" is the last stop it really makes.
     """
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(raw)
-    index, trips, vehicles = {}, [], {}
+    index, trips, vehicles, cancelled = {}, [], {}, []
     for entity in message.entity:
         if entity.HasField("vehicle"):
             v = entity.vehicle
@@ -90,8 +114,13 @@ def parse_feed_full(raw, route_prefix=""):
         update = entity.trip_update
         route = update.trip.route_id
         route = route_prefix + route if route_prefix else FEED_ROUTE_NAMES.get(route, route)
-        stops = update.stop_time_update
+        listed = update.stop_time_update
+        stops = [] if update.trip.schedule_relationship in NOT_RUNNING else \
+            [s for s in listed if s.schedule_relationship != STOP_SKIPPED]
         if not stops:
+            if not route_prefix and (listed or update.trip.schedule_relationship in NOT_RUNNING):
+                cancelled.append({"id": update.trip.trip_id, "route": route, "dir": _direction(update.trip.trip_id, listed),
+                                  "origin": _origin_seconds(update.trip.trip_id), "date": update.trip.start_date})
             continue
         last_stop = stops[-1].stop_id[:-1] if stops[-1].stop_id[-1:] in (NORTH, SOUTH) else stops[-1].stop_id
         timeline = []
@@ -101,7 +130,7 @@ def parse_feed_full(raw, route_prefix=""):
                 continue
             stop_id = stop.stop_id
             if route_prefix:
-                direction = direction_between(route, LIRR_STATION + stop_id, LIRR_STATION + last_stop)
+                direction = direction_between(route, station_prefix + stop_id, station_prefix + last_stop)
                 if direction is None:
                     continue
                 stop_id += direction
@@ -113,7 +142,8 @@ def parse_feed_full(raw, route_prefix=""):
                 "origin": _origin_seconds(update.trip.trip_id), "date": update.trip.start_date,
                 "stops": timeline, "last": last_stop,
             })
-    return {"index": index, "trips": trips, "vehicles": vehicles, "timestamp": int(message.header.timestamp)}
+    return {"index": index, "trips": trips, "vehicles": vehicles, "cancelled": cancelled,
+            "timestamp": int(message.header.timestamp)}
 
 
 STALE_SERVE_SECONDS = 120  # a feed this old is still shown (marked stale) while a fresh copy downloads
@@ -156,7 +186,7 @@ _failed = {}  # feed -> when the last download failed
 
 def _refresh(feed, event):
     try:
-        data = parse_feed_full(fetch_feed(feed), LIRR_ROUTE_PREFIX if feed == LIRR_FEED else "")
+        data = parse_feed_full(fetch_feed(feed), *RAIL_FEEDS.get(feed, ("", LIRR_STATION)))
         with _lock:
             _cache[feed] = (time.time(), data)
     except (OSError, DecodeError, ValueError):
@@ -181,8 +211,12 @@ def feed_age(feed, now=None):
     return (now or time.time()) - stamp
 
 
-def _names(lirr=False):
-    stations = lirr_stations().values() if lirr else catalog()["stations"]
+def _names(station_id=""):
+    """Stop id -> name for the network a station belongs to. LIRR and Metro-North both number their
+    stops 1, 2, 3..., so each railroad's names are looked up on their own."""
+    stations = next((rail.values() for rail in (lirr_stations(), mnr_stations()) if station_id in rail), None)
+    if stations is None:
+        stations = catalog()["stations"]
     return {g: s["name"] for s in stations for g in s["gtfs_stop_ids"]}
 
 
@@ -198,7 +232,7 @@ def station_arrivals(station, now=None):
                 errors += 1
             else:
                 indexes.append(result)
-    names = _names(lirr=station["id"] in lirr_stations())
+    names = _names(station["id"])
     found = {NORTH: [], SOUTH: []}
     for index in indexes:
         for stop in station["gtfs_stop_ids"]:
