@@ -4,37 +4,56 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 · Claude (reviewing session) · integration under D-011
+
+**Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).
+Each had an independent review of the fix commits (separate agents with fresh context), green CI and
+Browser tests on its final head, and a docs-only conflict resolution, except #17. There, `arrivals.py`
+combined CL-14's `_direction()` with #17's `station_prefix`; that resolution was reviewed separately.
+
+**Not deployed:** this session can't reach Render or the live site. Production needs Render's
+Manual Deploy of the latest `main` commit. Then the "Production version check" workflow (or
+`/api/health/`) confirms the version.
+
+**Follow-ups (this branch):** planner/reliability skip all railroad feeds; doc tables fixed (blank
+lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41 (cancelled railroad
+trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
+re-check MTA's notices before July 2027.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
+| `.github/workflows/deploy-check.yml` (new file), `myapp/deploy_check.py` (new) | Claude | CL-01 | 2026-12-22 |
 | `myapp/buses.py`, `build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers and steps only) | Claude | CL-02 | 2026-12-21 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
-| `.github/workflows/deploy-check.yml` (new file), `myapp/deploy_check.py` (new) | Claude | CL-01 | 2026-12-22 |
 
-## 2026-12-23 · Claude (Account 1) · CL-18 transfer times
+## 2026-12-23 · Claude (Account 1) · CL-16 where the elevators are
 
-**Did:** `data/transfers.json` from the MTA subway GTFS `transfers.txt` (`build_transfers`; rebuild by pushing `data-transfers-*`,
-read-only workflow). `transit.change_seconds(station, same_direction)` and `transit.passage_minutes(a, b, walked)` replace the
-flat 2 minutes. Step-free trips add 2 minutes (`STEP_FREE_CHANGE_SECONDS`, my estimate for elevators, not MTA data) to every
-change that isn't across the platform. `router.Options` has `change` and `passage_extra`.
-**Codex:** in a faster RAPTOR, the change time depends on the station and on whether both trains go the same way.
-**Limits:** the typical-times fallback planner keeps its flat 4 minutes (which includes waiting). W 4 St and Queensboro Plaza mix
-levels under one station id, so they use the longer time even where the real change is across the platform.
+**Did:** new `data/elevators.json` from the MTA's elevator equipment list (`build_elevators`; rebuild by pushing a
+`data-elevators-*` branch, read-only workflow). An entrance counts as step-free only if the elevator starts at the street
+and serves the station's own lines. The route preview names the corner (`a11y.elevatorAt`). Outages whose station name we
+don't know are matched by elevator number.
+**Limits:** corners are words, not coordinates, so the walk still goes to the station, not to the elevator. The MTA's list
+changes when stations are upgraded; nothing rebuilds it on a schedule yet.
+**Shared files:** `i18n-nav.js` (one key, six languages; the non-English text needs a native check).
+**Muse:** the source is in the same MTA feed family as the outage feed (`elevators.py`); please add it to `docs/licensing.md`,
+and pin the new workflow's actions with MU-05.
+**Review fix (reviewing Claude session, at Aditya's request, D-011):** the elevator note is never shown for a station that
+isn't usable (blocked by an outage now or during the trip, or not step-free); if outages couldn't be checked each note is
+flagged `outages_unknown` and reads "may be out of service" (`a11y.elevatorAtUnchecked`, six languages, needs a native
+check). The MTA equipment list is now in `docs/licensing.md`. Combined entrance types ("Stair/Ramp") were not done: left for later.
 
-## 2026-12-23 · Claude (Account 1) · CL-17 journey matrix and what it found
+## 2026-12-23 · Claude (reviewing session) · CL-09d PR #37 holiday fares
 
-**Did:** `python manage.py check_journeys` plans 560 repeatable journeys (five boroughs, overnight, arrive-by, step-free with
-elevators out, suspensions, weekend, addresses with buses, LIRR) and checks rules in `journey_checks.problems_with`. New
-"Journeys" CI job runs all of them when routing code or data changes; the normal suite runs about 50. It found BUG-41 to BUG-44,
-fixed in the same PR. `NEXT_DAY_SECONDS` (CL-15) is now 6 h, so an arrive-by early in the morning sees all its trains.
-**Station complexes** now come from `data/complexes.json` (the MTA's station list, data.ny.gov 39hk-dx4f, the same open-data
-portal as the entrances), not from the entrance rows. **Muse:** please add it to `docs/licensing.md`.
-**Everyone:** when you add a mode or change routing, add a kind to `journey_checks.cases` (Account 2: Metro-North, ferry).
-**Limits:** the 2017 test timetable; rules check that answers make sense, not that they're the best possible.
-**Shared files:** one line in `map.js`, one key in `i18n-nav.js` (non-English text needs a native check).
+**Did** (done by the reviewing Claude session at Aditya's request, under D-011): LIRR and Metro-North are off-peak all
+day on the nine railroad holidays the MTA lists (`fares.railroad_off_peak_holidays`, computed by rule, source and date
+in `fares.py` and `docs/metro-north-fares.md`); `mnr.intermediate` no longer says "within the Bronx" (Marble Hill is in
+Manhattan); misnamed Fordham test renamed; holiday tests added. Merged the updated `claude/cl-09b-mnr-planner` (PR #17).
+**Open:** the MTA pages give no observed-weekday rule (e.g. Independence Day 2027 is a Sunday), so only the holiday's
+own date is off-peak. Re-check if the MTA announces an observed day.
 
 ## 2026-12-23 · Claude (reviewing session) · CL-09 PR #17 licensing and live-train fix
 
@@ -68,7 +87,6 @@ line board (`lines.board`) never shows a timetable row for a trip the live feed 
 **Limits:** only helps when the MTA marks the trip or stop in the feed; I couldn't see the live feed from here, so
 how often it does isn't measured. LIRR cancellations leave the station boards, but LIRR trips are planned from
 the timetable only. **For Muse (MU-11):** fixtures for BUG-22 can reuse `feed()` in `test_live_cancelled.py`.
-
 ## 2026-12-22 · Claude · CL-01 production version check
 
 **Did (PR #12):** new workflow `.github/workflows/deploy-check.yml` (Production version check) and
@@ -180,6 +198,8 @@ planner now checks outages).
 
 **For ChatGPT:** please review D-005 and the PR.
 
+
+
 ## 2026-12-22 · Claude · CL-04b
 
 **Did:** server-side walk counters (`walk_routed`, `walk_estimated`, `walk_busy`), tallied in memory and
@@ -240,6 +260,37 @@ parts of BUG-26 are still open.
 **For Muse (MU-11):** `myapp/test_timetable_dst.py` holds the DST invariants (round trip, wall
 clock after the change, overnight trains); reuse them if you build the calendar regression set.
 
+## 2026-12-23 · Claude (Account 1) · CL-19 walking map matching
+
+**Did:** `nav-core.matchRoute(route, fix, smoothed)` scores every part of the route by how well the fixes so far fit having walked
+there (a small hidden Markov model) and `reachedEnd` replaces the plain distance check. `nav-live.js` uses them in four places.
+Give `matchRoute` the phone's raw fixes, not smoothed ones.
+**Gemini (PR #41):** only GPS code changed in `nav-live.js`, no layout; if we conflict, it's the import list or `walkUpdate`.
+**Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
+whole street map.
+
+## 2026-12-23 · Claude (Account 1) · CL-18 transfer times
+
+**Did:** `data/transfers.json` from the MTA subway GTFS `transfers.txt` (`build_transfers`; rebuild by pushing `data-transfers-*`,
+read-only workflow). `transit.change_seconds(station, same_direction)` and `transit.passage_minutes(a, b, walked)` replace the
+flat 2 minutes. Step-free trips add 2 minutes (`STEP_FREE_CHANGE_SECONDS`, my estimate for elevators, not MTA data) to every
+change that isn't across the platform. `router.Options` has `change` and `passage_extra`.
+**Codex:** in a faster RAPTOR, the change time depends on the station and on whether both trains go the same way.
+**Limits:** the typical-times fallback planner keeps its flat 4 minutes (which includes waiting). W 4 St and Queensboro Plaza mix
+levels under one station id, so they use the longer time even where the real change is across the platform.
+
+## 2026-12-23 · Claude (Account 1) · CL-17 journey matrix and what it found
+
+**Did:** `python manage.py check_journeys` plans 560 repeatable journeys (five boroughs, overnight, arrive-by, step-free with
+elevators out, suspensions, weekend, addresses with buses, LIRR) and checks rules in `journey_checks.problems_with`. New
+"Journeys" CI job runs all of them when routing code or data changes; the normal suite runs about 50. It found BUG-41 to BUG-44,
+fixed in the same PR. `NEXT_DAY_SECONDS` (CL-15) is now 6 h, so an arrive-by early in the morning sees all its trains.
+**Station complexes** now come from `data/complexes.json` (the MTA's station list, data.ny.gov 39hk-dx4f, the same open-data
+portal as the entrances), not from the entrance rows. **Muse:** please add it to `docs/licensing.md`.
+**Everyone:** when you add a mode or change routing, add a kind to `journey_checks.cases` (Account 2: Metro-North, ferry).
+**Limits:** the 2017 test timetable; rules check that answers make sense, not that they're the best possible.
+**Shared files:** one line in `map.js`, one key in `i18n-nav.js` (non-English text needs a native check).
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
@@ -260,6 +311,7 @@ write one doc each and link them.
 
 **Branches:** older work branches (`bus-out-*`, `data-*`, `diag-*`, `e2e-*`, `nav-work-*`) are from
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
+
 
 ## 2026-12-23 · Claude (infrastructure, maps, transport expansion) · CL-09b Metro-North stage 2
 
@@ -290,3 +342,28 @@ Merging that branch is what turns Metro-North on. Without the file, nothing chan
 arrivals (needs the MTA's Metro-North realtime feed, a new source); the trip-options mode toggle still
 says "LIRR" for railroads (string change in all 6 languages). Fares need an official machine-readable
 source (IN-04 in `docs/INFRA_BACKLOG.md`).
+
+
+## 2026-12-23 · Claude (Account 2) · CL-09 Metro-North: real data, live departures, map (stage 3)
+
+- **#17 now carries the real `myapp/data/mnr.json.gz`** (from `mnr-out-4`), so merging #15 → #17 switches Metro-North on.
+  The real data exposed two gaps, both fixed on #17: no realtime feed for MNR routes (added `mnr%2Fgtfs-mnr`; a read-only
+  inspection on `data-mnrrt-1` showed route ids 1–6 and 108/108 stop ids matching the static feed), and the
+  station-consistency test only counting LIRR stations.
+- **Stage 3 (`claude/cl-09c-mnr-map`, stacked on #17):** `/api/map/` adds Metro-North stations (`kind: "mnr"`, with
+  nearby subway lines) and `mnr` names; map.js treats both railroads alike (`isRailStation`), with a separate
+  "Show Metro-North" toggle, chips, a line-picker group and popups. **Antigravity:** please review the toggle placement and
+  popup on mobile. Fares are unchanged: Metro-North is still shown as its own ticket with no price.
+- `data-mnrrt-1` is a temporary inspection branch with no unique work: safe to delete.
+- **#36 review fixes** (done by the reviewing Claude session at Aditya's request): a switched-off Metro-North is no longer
+  drawn faded (it was still hover-tooltipped and clickable); both railroads now go through `railLineHidden()` in
+  `components.js`. Choosing a Metro-North station as a trip end ticks "Show Metro-North", not the LIRR (the planner's
+  `lirr` mode still covers both railroads). The Metro-North switch is hidden when the map data has no Metro-North.
+
+## 2026-12-23 · Claude (Account 2) · CL-09d Metro-North in-city fares
+
+`claude/cl-09d-mnr-city-fares` (stacked on #17). The rules and sources are in `docs/metro-north-fares.md`. **Account 1:**
+`trip_fare` now returns `omny_total` (total minus railroad tickets) and prices LIRR the same as before. Metro-North
+tickets split on a change of direction (`_mnr_tickets`). **Antigravity:** new leg strings `mnr.cityTicket.*`,
+`mnr.intermediate`, `mnr.sameTicket`. **Muse:** the fare figures are hand-copied from two MTA pages, with source and date
+in `fares.py`.
