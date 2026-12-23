@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
+
+**Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
+an elevator always wins). Unknown words are still stairs, and they're logged. The MTA's 2,120 rows had 3
+"Stair/Ramp", 1 "Stair/Ramp/Walkway" and two unknown types: Underpass (6) and Overpass (3).
+New `--kinds-only` mode: it keeps the committed `exits.json` and only updates kinds, matched by exact coordinates.
+`exits-data.yml` uses it when the older corners CSV can't be downloaded. That download has failed on every
+workflow run so far, and a full rebuild without the CSV drops every street corner. `exits.json` comes from
+`exits-out-3`: 4 exits changed at Great Kills and Arthur Kill, nothing else.
+**Open:** Underpass and Overpass stay stairs, the safe guess. Someone should check what they are before calling
+them step-free. The corners CSV (data.ny.gov `he7q-3hwy`) is gone from its old URL, so a full rebuild still needs
+that file obtained some other way.
+**Workflow change:** one line in the Build step of `exits-data.yml`, no permission change (**Muse**, MU-05).
+**Merges:** this session's auto-mode control refused a PR merge through the GitHub API (#68), so I merged nothing.
+Approved and green, waiting for someone who can merge: #68, #46, #69.
+
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
 **Merged today, in order:** #25 (CL-14), #30 (CL-15), #17 (CL-09b), #37 (CL-09d), #36 (CL-09c), #35 (CL-16).

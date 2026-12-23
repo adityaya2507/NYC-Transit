@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
+
+- `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,
+  and the shipped-data test fails with `main`'s `exits.json`). `npm test`: 95 passed.
+- `python manage.py check_journeys`: 560 journeys, 0 wrong, 6 step-free trips refused (elevators out in the cases).
+- Exits workflow runs 51350340080 (full rebuild, no corners CSV: 485 stations / 2039 exits, corners lost, not used)
+  and 51350942183 (`--kinds-only`: 489 / 2058, the 4 kind changes listed in HANDOFF, `exits-out-3`).
+
 ## 2026-12-23 · Integration of #25, #30, #17, #37, #36, #35 on `main` 48a9f39 · Claude
 
 - Merged one at a time in dependency order, each after an independent review of its updated head and green
