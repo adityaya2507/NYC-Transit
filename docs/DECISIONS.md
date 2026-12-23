@@ -4,6 +4,47 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · proposed
+
+**Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North
+GTFS (`gtfsmnr.zip`, the same MTA feed family and developer terms as the LIRR feed we already use)
+on GitHub Actions; nothing reaches riders. Muse's licensing review on PR #15 asked for this entry
+before stage 2.
+
+**Proposal:** use the feed server-side only. It's compiled offline into `data/mnr.json.gz` and
+the browser never fetches MTA servers directly. It credits "MTA" like the LIRR does, with the
+same non-affiliation wording, and uses line names and colours from the feed, under the existing
+MTA naming/IP question in `docs/licensing.md` (MU-09). Planner behaviour like the LIRR's: Metro-North
+is offered only when it saves real time unless the rider turns it on, and it's priced as its own
+ticket, with no OMNY transfer.
+
+**Consequences:** Muse recommends yes (PR #15 review). Stage 2 (planner, fares) waits for this
+decision. No cost, key or account involved.
+
+## D-005 · 2026-12-20 · Step-free trip safety rule · in review (CL-12 PR)
+
+Context: step-free checks were spread across both planners and the entrance picker, and several
+gaps (BUG-14 to BUG-18) could send a wheelchair user somewhere they can't go.
+Decision: `myapp/accessibility.py` is the one place that decides which stations a step-free trip
+may use: fully accessible (MTA list) and accessible elevator working, counting outages scheduled
+for the trip's time. Partially accessible stations count as not step-free. The rider's own start
+and end are allowed, with a warning. Every trip is checked again before it's shown, and failures
+are dropped and logged. `elevator_outages_considered` is true only when the outage list is fresh
+(under 30 min) and every accessible-elevator outage matched a station. Step-free entrances are
+elevators and ramps only, never stairs.
+Consequences: when elevators are out, some step-free trips disappear or get longer, and more
+trips say "outages not checked". That's intended. A street-level elevator outage blocks the whole
+station (or its listed lines), even if another street elevator works. That's conservative.
+Addendum (PR #2 review): a step-free answer never *labels* an option step-free unless it is
+verified. Each option is graded `verified` (every station usable now, outages checked, an elevator
+or ramp entrance known wherever it uses the street), `unverified` (outages unknown, or no known
+step-free entrance) or `not_step_free` (uses a station the rider picked that a wheelchair user
+can't use now). Only `verified` gets the "Step-free" label; the others get "Step-free not
+verified" / "Not step-free", and verified options are listed first. `step_free_status` on the
+answer is the best grade (`none` if there are no options), so "no verified step-free route" is
+explicit. We chose labelling over hiding unverified trips: with the feed down, hiding would leave
+riders with nothing, and the grade plus warning says exactly what wasn't checked.
+
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 
 Aditya (founder, decides), ChatGPT (strategy, review), Claude and Muse (implementation) work
