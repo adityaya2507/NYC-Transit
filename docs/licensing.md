@@ -11,6 +11,7 @@ the current terms.
 | MTA static GTFS (subway, supplemented, buses by borough + MTA Bus Co, LIRR) `rrgtfsfeeds.s3.amazonaws.com` | timetables, shapes, stops | MTA Developer Terms (free; may not imply MTA endorsement) **check** | "Data from the MTA" (shown in the app footer/notes) | allowed under the terms as we read them; no fee |
 | MTA GTFS-realtime (subway, LIRR) `api-endpoint.mta.info` | live trains | same; no key needed since 2024 | same | same; server fetches once per 30 s per feed regardless of users |
 | MTA alerts JSON | status, planned work | same | same | same |
+| MTA elevator/escalator equipment list `api-endpoint.mta.info` (`nyct_ene_equipments.json`) | where each accessible street elevator is (`myapp/data/elevators.json`, built by `build_elevators` in a read-only workflow) | same as MTA GTFS-realtime (MTA Developer Terms; may not imply MTA endorsement) **check** | same ("Data from the MTA"; not affiliated with the MTA) | same; fetched only when the data file is rebuilt, never per user |
 | MTA Bus Time (SIRI, GTFS-rt) | live buses (only with a key) | free key, MTA Bus Time terms, rate limits per key **check** | "MTA Bus Time" on bus popups | key needed (manual sign-up) |
 | data.ny.gov: subway stations, entrances and exits | stations, entrances | NY Open Data terms (open, attribution appreciated) | data source noted in docs | allowed |
 | NYC DOT Staten Island Ferry schedule | ferry times (published pattern, labelled not live) | public schedule | "NYC DOT" | fine |

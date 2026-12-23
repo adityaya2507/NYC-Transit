@@ -242,14 +242,22 @@ def entrance_known(sid):
     return bool(tr.exits_for(sid, step_free=True)) or bool(tr.street_elevators(sid)) or not tr.exits_for(sid)
 
 
-def elevator_places(option):
+def elevator_places(option, blocked, known):
     """[{"station", "at": [street corners]}] for stations the rider enters or leaves from the street where
-    we can't put the elevator on the map (no coordinates) but the MTA says in words where it is."""
+    we can't put the elevator on the map (no coordinates) but the MTA says in words where it is.
+    Never for a station that isn't usable (not accessible, or an elevator is out now or during the
+    trip: `blocked`), so we never send a rider to a broken elevator. If outages couldn't be checked
+    (`known` False) each entry says so ("outages_unknown": True): the elevator may be out."""
     found = []
     for sid in street_doors(option):
+        if not usable(sid, blocked):
+            continue
         places = [p for p in tr.street_elevators(sid) if p]
         if places and not tr.exits_for(sid, step_free=True):
-            found.append({"station": tr.station_name(sid), "at": places})
+            entry = {"station": tr.station_name(sid), "at": places}
+            if not known:
+                entry["outages_unknown"] = True
+            found.append(entry)
     return found
 
 
@@ -275,7 +283,7 @@ def grade_options(options, blocked, known):
     """Grade every option (option["accessibility"]), give it its label, put the best-graded first
     (keeping the planner's order within a grade) and return the answer's step_free_status."""
     for o in options:
-        o["accessibility"] = {**grade(o, blocked, known), "elevators": elevator_places(o)}
+        o["accessibility"] = {**grade(o, blocked, known), "elevators": elevator_places(o, blocked, known)}
         labels = [label for label in o.get("labels", []) if label not in GRADE_LABEL.values()]
         o["labels"] = labels + [GRADE_LABEL[o["accessibility"]["status"]]]
     options.sort(key=lambda o: GRADE_RANK[o["accessibility"]["status"]])

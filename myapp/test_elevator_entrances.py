@@ -110,6 +110,31 @@ class TripTests(SimpleTestCase):
         accessibility.grade_options([option], {UNION_SQ_L}, True)
         self.assertEqual(option["accessibility"]["status"], "not_step_free")
 
+    def test_a_broken_elevator_is_never_recommended(self):
+        # Union Sq's only street elevator is out: the trip must not send the rider to it.
+        option = self.option(UNION_SQ_L, "119")
+        accessibility.grade_options([option], {UNION_SQ_L}, True)
+        self.assertEqual([e["station"] for e in option["accessibility"]["elevators"]
+                          if e["station"] == "14 St-Union Sq"], [])
+
+    def test_a_station_that_is_not_accessible_gets_no_elevator(self):
+        option = self.option(UNION_SQ_L, "119")
+        with patch.object(tr, "is_step_free", side_effect=lambda sid: sid != UNION_SQ_L):
+            accessibility.grade_options([option], set(), True)
+        self.assertNotIn("14 St-Union Sq", [e["station"] for e in option["accessibility"]["elevators"]])
+
+    def test_unchecked_outages_flag_the_elevator(self):
+        option = self.option(UNION_SQ_L, "119")
+        accessibility.grade_options([option], set(), False)
+        self.assertEqual(option["accessibility"]["status"], "unverified")
+        self.assertIn({"station": "14 St-Union Sq", "at": ["14 St and 4th Av (NE corner)"], "outages_unknown": True},
+                      option["accessibility"]["elevators"])
+
+    def test_checked_outages_do_not_flag_the_elevator(self):
+        option = self.option(UNION_SQ_L, "119")
+        accessibility.grade_options([option], set(), True)
+        self.assertTrue(all("outages_unknown" not in e for e in option["accessibility"]["elevators"]))
+
 
 class OutageByNumberTests(SimpleTestCase):
     def status(self, **outage):
