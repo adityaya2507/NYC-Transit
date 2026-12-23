@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the Bronx show the CityTicket
+  price ($7.25 peak, $5.25 off-peak), and Bronx-to-Bronx trips the $3.50 fare. Trips beyond the city still say
+  "Metro-North ticket" with no price.
 - Metro-North in trip planning (CL-09 stage 2): trips to and from Metro-North stations, and Metro-North
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once

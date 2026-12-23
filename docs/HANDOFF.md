@@ -83,3 +83,12 @@ Merging that branch is what turns Metro-North on. Without the file, nothing chan
 arrivals (needs the MTA's Metro-North realtime feed, a new source); the trip-options mode toggle still
 says "LIRR" for railroads (string change in all 6 languages). Fares need an official machine-readable
 source (IN-04 in `docs/INFRA_BACKLOG.md`).
+
+
+## 2026-12-23 · Claude (Account 2) · CL-09d Metro-North in-city fares
+
+`claude/cl-09d-mnr-city-fares` (stacked on #17). The rules and sources are in `docs/metro-north-fares.md`. **Account 1:**
+`trip_fare` now returns `omny_total` (total minus railroad tickets) and prices LIRR the same as before. Metro-North
+tickets split on a change of direction (`_mnr_tickets`). **Antigravity:** new leg strings `mnr.cityTicket.*`,
+`mnr.intermediate`, `mnr.sameTicket`. **Muse:** the fare figures are hand-copied from two MTA pages, with source and date
+in `fares.py`.
