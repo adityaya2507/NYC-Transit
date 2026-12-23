@@ -32,6 +32,18 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 430 OK (9 new in `test_live_cancelled.py`; 8 of them fail without the fix).
 - JavaScript unchanged. Real live feeds can't be reached from this machine: tests use feeds built in protobuf.
 
+## 2026-12-23 · CL-04b review fixes · branch `claude/cl-04b-walk-metrics` · Claude
+
+- `python manage.py test myapp`: 429 OK (1 new: a database error mid-flush keeps the unwritten counts,
+  doesn't repeat written ones, and still closes the connection). Mutation check: without the restore,
+  it fails. `npm test`: 82/82 (1 new: `oncePerJourney`).
+
+## 2026-12-22 · CL-04b walk counters · branch `claude/cl-04b-walk-metrics` · Claude
+
+- `python manage.py test myapp`: 369 OK (7 new in `myapp/test_walk_counts.py`). Mutation check: with no
+  count on cache hits, `test_routed_cached_failed_and_busy_answers_are_told_apart` fails.
+- `npm test`: 76/76 (no JS tests for `nav-live.js`; the module still imports cleanly in Node).
+
 ## 2026-12-23 · CL-09 PR #15 with `main` a3a6f61 (CL-13) merged in · Claude
 
 - `python manage.py test myapp`: 442 OK. `npm test`: 81 passed, 0 failed. Only shared docs conflicted; CL-13 changed only `timetable.py` service-day maths, which Metro-North doesn't touch at build time.

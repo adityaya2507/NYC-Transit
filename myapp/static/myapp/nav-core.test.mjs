@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  announcement, arrived, bearing, compassPoint, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute, turnList, upcomingStops,
+  announcement, arrived, oncePerJourney, bearing, compassPoint, distanceM, guidance, navStages, offRouteCheck, project, sideOf, straightRoute, turnList, upcomingStops,
 } from './nav-core.js';
 
 // An L-shaped walk: 200 m north up 7th Ave, then ~170 m east along W 44th St.
@@ -178,4 +178,16 @@ test('upcoming stops on a ride: the next few with times, and your stop', () => {
   const untimed = upcomingStops({ stops: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] }, 0);
   assert.deepEqual(untimed.map((r) => [r.name, r.time]), [['B', null], ['C', null]]);
   assert.deepEqual(upcomingStops({ stops: [{ name: 'A' }] }, 0), []);
+});
+
+test('usage events: arrival is counted once per journey, however often the arrived stage is shown', () => {
+  const sent = [];
+  const countOnce = oncePerJourney((name) => sent.push(name));
+  assert.equal(countOnce('nav_arrived'), true);
+  assert.equal(countOnce('nav_arrived'), false);
+  countOnce('nav_arrived');
+  assert.deepEqual(sent, ['nav_arrived']);
+  const next = oncePerJourney((name) => sent.push(name)); // a new journey counts again
+  next('nav_arrived');
+  assert.deepEqual(sent, ['nav_arrived', 'nav_arrived']);
 });

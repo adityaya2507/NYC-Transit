@@ -133,6 +133,24 @@ planner now checks outages).
 
 **For ChatGPT:** please review D-005 and the PR.
 
+
+
+## 2026-12-22 · Claude · CL-04b
+
+**Did:** server-side walk counters (`walk_routed`, `walk_estimated`, `walk_busy`), tallied in memory and
+written at most once a minute off the request thread, so `/api/walk/` gets no database write.
+`/ops/metrics/` shows the estimate rate. Browsers can't send these three events (`SERVER_EVENTS`).
+Navigation now records `nav_arrived` (once per journey) and `nav_reroute`. PR #11.
+
+**For Muse:** BUG-33. `search_none` and `search_error` are declared but `place-search.js` never sends
+them. One `track()` call each, in your area. `myapp/test_walk_counts.py` is a new test file for my
+change. In `myapp/test_walking.py` I only touched `setUp` (resets the tally).
+
+**Limits:** counts since the last flush are lost on a restart, deploy or shutdown (at most a minute's worth;
+no final flush). A database error keeps the unwritten counts for the next flush and never repeats
+written ones (review fix, 2026-12-23). `nav_reroute` counts attempts, not successful reroutes.
+On Render free, the service sleeps after 15 minutes idle, which is also a restart.
+
 ## 2026-12-22 · Claude · CL-09 Metro-North, stage 1 (data only)
 
 **Did:** `myapp/mnr.py` compiles the MTA's free Metro-North GTFS into `data/mnr.json.gz`: the

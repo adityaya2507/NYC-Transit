@@ -7,13 +7,14 @@
 
 import { BUS_COLOR, LINE_COLORS, bullet, el, icon } from "./components.js";
 import { getLang, t, tn } from "./i18n.js";
+import { track } from "./feedback.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, getArrivals } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
   announcement, arrived, bearing, blendHeading, cameraZoom, cumulative, distanceM, filterFix, guidance, navStages,
-  offRouteCheck, pointAlong, project, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList, upcomingStops,
+  offRouteCheck, oncePerJourney, pointAlong, project, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
 import "./i18n-nav.js";
@@ -86,6 +87,7 @@ export function startNavigation(opts) {
     try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
   }
   let rerouting = false;
+  const countOnce = oncePerJourney(track); // usage events sent at most once for this journey
   let routeProblem = ""; // "" | "offline" | "down": couldn't get a new walking route, kept the last good one
   // Checked walking routes per stage, kept with the saved trip so a refresh or a dropped
   // connection doesn't swap a real route for a straight-line guess.
@@ -372,7 +374,11 @@ export function startNavigation(opts) {
     if (stage().kind === "board") loadDepartures();
     render();
     if (speak) say(stageSpeech());
-    if (stage().kind === "arrived") { stopWatching(); say(t("nav.arrivedAt", { place: placeName(lastTo()) })); }
+    if (stage().kind === "arrived") {
+      stopWatching();
+      say(t("nav.arrivedAt", { place: placeName(lastTo()) }));
+      countOnce("nav_arrived"); // once per journey (/ops/metrics/)
+    }
   }
 
   const lastTo = () => option.legs[option.legs.length - 1]?.to;
@@ -487,6 +493,7 @@ export function startNavigation(opts) {
     const off = offRouteCheck(offState, p.offset, fix.accuracy, Date.now());
     if (off.reroute && !rerouting && settings.reroute) {
       rerouting = true;
+      track("nav_reroute"); // an attempt: sent when you leave the route, before the new walk is fetched (may fail or be offline)
       say(t("nav.rerouting"));
       render(g, true);
       const ends = walkEnds(stage().leg);
