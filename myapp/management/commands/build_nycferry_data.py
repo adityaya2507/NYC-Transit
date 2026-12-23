@@ -16,3 +16,4 @@ class Command(BaseCommand):
         net = table["network"]
         self.stdout.write(f"{len(table['patterns'])} NYC Ferry patterns, {trips} trips, {len(net['stations'])} landings, "
                           f"{len(net['names'])} routes, {len(table['fares'])} fares -> {nycferry.BUNDLED_PATH}")
+        self.stdout.write(f"left out (not boats): {table.get('skipped', [])}")

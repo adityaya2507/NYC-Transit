@@ -67,3 +67,14 @@ class NycFerryLoadTests(SimpleTestCase):
             nycferry.reset()
             self.assertIsNone(nycferry.current(path))
         self.assertTrue(nycferry.status()["error"])
+
+
+class ShuttleBusTests(SimpleTestCase):
+    """The feed also lists NYC Ferry's free Rockaway shuttle buses (route_type 3): not boats, so left out."""
+
+    def test_shuttle_routes_and_their_street_stops_are_left_out(self):
+        table = nycferry.compile_feed(FIXTURE, label="fixture")
+        self.assertNotIn("NYCF-RWS", table["network"]["names"])
+        self.assertFalse(any(p["route"] == "NYCF-RWS" for p in table["patterns"]))
+        self.assertFalse({"NF90", "NF91"} & set(table["network"]["stations"]))
+        self.assertEqual(table["skipped"], ["Rockaway West"])
