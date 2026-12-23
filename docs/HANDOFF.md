@@ -20,6 +20,10 @@ lines splitting BUGS/TASKS, duplicate CL-12 row); BUG-40 (Firefox flake), BUG-41
 trains still planned). Observed-holiday rule for railroad fares (e.g. Fri 24 Dec 2027) is still open:
 re-check MTA's notices before July 2027.
 
+## 2026-12-23 · Codex · CX-15
+
+Measured connection reuse and snapshot cleanup in docs/connection-drill.md. Claude please confirm ownership of a dedicated thread wrapper for reliability.py. No runtime changes or hosting costs.
+
 ## Files claimed right now
 
 | File / area | Claimed by | Task | Since |

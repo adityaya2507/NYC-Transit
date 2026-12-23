@@ -71,4 +71,4 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 
 ## CX-15 · Codex · 2026-12-23
 
-In progress on `codex/cx-15-connection-lifetime` · Offline PostgreSQL connection lifetime and recovery drill, docs/TASKS.md, docs/HANDOFF.md, docs/TEST_RESULTS.md, docs/CHANGELOG.md and docs/connection-drill.md only.
+[in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-15-connection-lifetime) on `codex/cx-15-connection-lifetime` · Offline PostgreSQL connection lifetime and recovery drill, docs/TASKS.md, docs/HANDOFF.md, docs/TEST_RESULTS.md, docs/CHANGELOG.md and docs/connection-drill.md only.
