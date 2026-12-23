@@ -9,6 +9,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 | File / area | Claimed by | Task | Since |
 |---|---|---|---|
 | `docs/map-engine-evaluation.md` (new) | Claude | CL-03 | 2026-12-20 |
+| `.github/workflows/deploy-check.yml` (new file), `myapp/deploy_check.py` (new) | Claude | CL-01 | 2026-12-22 |
 | `myapp/buses.py`, `build_bus_data.py`, `.github/workflows/bus-data.yml` (triggers and steps only) | Claude | CL-02 | 2026-12-21 |
 | `myapp/accessibility.py` (new), step-free parts of `planner.py` / `transit.py` / `elevators.py` | Claude | CL-12 | 2026-12-20 |
 | `myapp/static/myapp/i18n-nav.js` (5 new step-free keys, all languages) | Claude | CL-12 | 2026-12-20 |
@@ -30,6 +31,56 @@ credits the MTA for subway, LIRR and Metro-North data and says the site isn't af
 key, 6 languages); `trains.py` skips every railroad feed (`RAIL_FEEDS`), so `/api/trains/` no longer
 downloads the Metro-North feed or counts it in its feed status. Test added in `test_phase2.py`.
 **Still open:** MU-09 (MTA terms **check**, naming/IP question) for Muse.
+
+## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
+
+**Did:** review fix on PR #25: `lines.board`'s `tracked` key is now (route, direction, start second, date), so a
+live or cancelled trip in one direction no longer hides the other direction's timetable row that starts at the
+same second. Regression test `test_a_cancelled_train_only_hides_the_timetable_row_going_its_own_way`. Merged
+`main` (CL-09 stage 1) in; only docs conflicted.
+
+## 2026-12-23 · Claude (Account 1) · CL-15 trips across midnight
+
+**Did:** a service day's list (`Timetable.starts_for`, `Buses.starts`, `ferry.routes`, `schedule.departures`) now also
+has the next day's trains starting before 04:00 (`NEXT_DAY_SECONDS`), as times past 24:00. The fixed 24 h shifts CL-13
+left in buses, ferry and the planner's live cutoff now use the real day length. Live trips count from their own date.
+**Account 2:** Metro-North uses the same `Timetable` class, so it gets this without changes.
+**Still open in BUG-26:** holidays for the ferry; stop-level planned work.
+
+## 2026-12-23 · Claude (Account 1) · CL-14 cancelled trains and skipped stops
+
+**Did:** `arrivals.parse_feed_full` leaves out cancelled trips and skipped stops, and lists cancelled subway
+trips in `cancelled`. The planner drops their timetable copies (`router.build_routes(cancelled=)`), and the
+line board (`lines.board`) never shows a timetable row for a trip the live feed tracks or cancels.
+**Limits:** only helps when the MTA marks the trip or stop in the feed; I couldn't see the live feed from here, so
+how often it does isn't measured. LIRR cancellations leave the station boards, but LIRR trips are planned from
+the timetable only. **For Muse (MU-11):** fixtures for BUG-22 can reuse `feed()` in `test_live_cancelled.py`.
+## 2026-12-22 · Claude · CL-01 production version check
+
+**Did (PR #12):** new workflow `.github/workflows/deploy-check.yml` (Production version check) and
+`myapp/deploy_check.py`. After each push to `main` it waits up to 20 min for `/api/health/` `version`
+to equal the pushed commit. Results: match (pass), behind (older `main` commit, deploy pending: a
+warning, not a failure), mismatch / unknown / down (fail). Details in `docs/deploy-and-rollback.md`
+§ Production version check. I didn't edit `deploy.yml` or any existing workflow.
+
+**Limitations:** it hasn't run for real yet (new workflows only run from `main`). Until BUG-07 is
+fixed it will warn "behind" on every merge, which is accurate: the deploy is manual. It checks only
+the version, not database or timetable readiness. If Render is ever set to "After CI Checks Pass", this
+check would delay the deploy by its wait (see the doc).
+
+**For Muse (MU-05):** the new workflow has `permissions: contents: read`, `actions/checkout@v4` with
+`fetch-depth: 0` and `actions/setup-python@v5`, the same tags as `deploy.yml`. Pin them with the rest.
+
+**2026-12-23 (Muse's review on PR #12):** `main` merged in, docs only. Did hardening points 1–3:
+`persist-credentials: false`; a `version` that isn't a hex SHA (or isn't a string) is "unknown"; health
+body capped at 1 MB; annotation text escaped; `--site` https only (http for localhost), `--wait-minutes`
+0–25 and finite, `--expected` must be a SHA. **Not done (point 4):** "behind" still only warns, however
+long it lasts. An escalation needs history between runs, and the push-triggered check has none.
+Proposed follow-up: a daily scheduled run that fails when production has been behind `main` for over
+24 h. But scheduled runs attach checks to `main`'s newest commit (BUG-21), so that should wait for D-006.
+
+**For Aditya:** nothing to set. It uses the `SITE_URL` repository variable if it exists, otherwise
+the onrender.com URL.
 
 ## 2026-12-21 · Claude · CL-02 bus schedule refresh
 
@@ -114,6 +165,24 @@ planner now checks outages).
   may hide trips).
 
 **For ChatGPT:** please review D-005 and the PR.
+
+
+
+## 2026-12-22 · Claude · CL-04b
+
+**Did:** server-side walk counters (`walk_routed`, `walk_estimated`, `walk_busy`), tallied in memory and
+written at most once a minute off the request thread, so `/api/walk/` gets no database write.
+`/ops/metrics/` shows the estimate rate. Browsers can't send these three events (`SERVER_EVENTS`).
+Navigation now records `nav_arrived` (once per journey) and `nav_reroute`. PR #11.
+
+**For Muse:** BUG-33. `search_none` and `search_error` are declared but `place-search.js` never sends
+them. One `track()` call each, in your area. `myapp/test_walk_counts.py` is a new test file for my
+change. In `myapp/test_walking.py` I only touched `setUp` (resets the tally).
+
+**Limits:** counts since the last flush are lost on a restart, deploy or shutdown (at most a minute's worth;
+no final flush). A database error keeps the unwritten counts for the next flush and never repeats
+written ones (review fix, 2026-12-23). `nav_reroute` counts attempts, not successful reroutes.
+On Render free, the service sleeps after 15 minutes idle, which is also a restart.
 
 ## 2026-12-22 · Claude · CL-09 Metro-North, stage 1 (data only)
 
