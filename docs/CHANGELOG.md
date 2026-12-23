@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
 - Navigation handles a missed train: the arrival time follows the next one you can catch, it warns when that may be too late for your connection and offers another way, and "Missed it?" underground plans from the station you're in (BUG-51, CL-22).
 - LIRR trips to and from Nassau and Suffolk now show their ticket price (official 2026 zone fares). Jamaica to Nassau Zone 4 now shows $9.00 peak / $6.75 off-peak; it showed $13.50 / $10.00 by mistake (IN-16).
