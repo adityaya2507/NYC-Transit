@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 (evening) · CL-23 voice guidance on `claude/cl-23-voice-guidance` · Claude (Account 1)
+
+- `python manage.py test myapp`: 622 OK. `npm test`: 105 passed (10 new in `voice.test.mjs`; they fail without `voice.js`).
+- `python e2e/nav_sim.py` against a local server: 36/36. The new voice check uses a fake speech engine that works
+  like the browser's (one sentence at a time, `cancel()` cuts it off). With `main`'s `nav-live.js` it fails:
+  "The subway entrance is on your ahead." is cut off and never heard.
+- Simulated speech, GPS and clock only. Not tried on a phone, with a real voice, or with the screen locked.
+
 ## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
 
 - `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,
@@ -99,6 +107,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 - `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.
 - Only shared docs conflicted (HANDOFF, TEST_RESULTS), no code. Removed the unused `DAY_SECONDS` in `buses.py`.
+## 2026-12-23 · IN-60 service-worker audit · Claude (Account 2)
+
+- `npm test`: 92 passed, 0 failed (10 new in `sw-runtime.test.mjs`; 6 of them fail on the old `sw.js`).
+- `python manage.py test myapp`: 460 OK (no Python change; `test_service_worker_is_served_from_the_root` still passes).
+- Not run: real-device offline checks (iOS standalone, airplane mode): need a phone (IN-62 / AD-03).
 
 ## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
 
