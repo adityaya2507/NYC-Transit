@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Trips to or from the JFK terminals now say what the AirTrain costs ($8.75, paid at Jamaica or Howard Beach), that
+  it's free between terminals and runs every 5–15 minutes, apart from the subway fare.
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and

@@ -1264,6 +1264,12 @@ function renderTripOptions() {
     .map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
+  if (tripResult.airtrain) { // to or from the JFK terminals: the AirTrain's own fare, not in the total (airtrain.py)
+    const a = tripResult.airtrain;
+    warnings.push(el("p", "trip-advisory airtrain-note", t(`airtrain.${a.direction === "to_airport" ? "to" : "from"}`, {
+      fare: `$${a.fare.toFixed(2)}`, min: a.every_min[0], max: a.every_min[1],
+    })));
+  }
   stepFreeNotes(tripResult, chosen).forEach((note) => warnings.push(el("p", "trip-advisory step-free-note", note.text)));
   if (tripResult.elevator_outages_considered === false) warnings.push(el("p", "trip-advisory", t("a11y.outagesUnknown")));
   if ("elevator_outages_considered" in tripResult) warnings.push(el("p", "meta a11y-limits", t("a11y.stepFreeLimits")));
