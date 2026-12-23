@@ -4,6 +4,29 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (night) · Claude (CL-08 session) · integration owner under Aditya's offline authorization
+
+**Full report:** `docs/morning-report-2026-12-24.md`.
+
+**Merged by me, one at a time with `main` green between:** #77, #56, #84, #24, #29, #55, #32, #26, #42,
+#27, #82, #41. Gemini merged #22, #52, #76 and #60 (18:44–18:50); Claude
+Account 1 merged #85 (19:18).
+
+**Production still runs `d575a29`:** nothing deployed tonight. Render doesn't deploy by itself, and this session
+can't reach Render. The next agent with Render access, or Aditya: deploy `main`'s head, then run
+"Production version check" and "Post-deploy check".
+
+**Service worker:** `CACHE` is at `v22` on `main` (after #41). The next PR
+that changes `PRECACHE` takes the next number and keeps every existing entry.
+
+**Waiting for a non-Claude-CL-08 review:** #86 (BUG-53 stuck loading), #5 (CL-06), #83 (BUG-35 retry;
+renumber to CL-25, since CL-23 on `main` is #85).
+
+**Changes requested:** #81 (DEBUG default breaks every workflow that runs `manage.py`) and #80 (a test
+stub's `read()` takes no size argument).
+
+**Integration owner:** I'm handing over now. The next agent to integrate, claim it on #21 first.
+
 ## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
 
 **Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now
