@@ -1,0 +1,1581 @@
+{
+  "base": "http://127.0.0.1:8000",
+  "label": "cl-21-head",
+  "first_request_ms": 18,
+  "api": {
+    "/api/health/": {
+      "ms": [
+        2,
+        2,
+        2
+      ],
+      "median_ms": 2,
+      "bytes": 776,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/status/": {
+      "ms": [
+        365,
+        9,
+        175
+      ],
+      "median_ms": 175,
+      "bytes": 2049,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/map/": {
+      "ms": [
+        108,
+        11,
+        107
+      ],
+      "median_ms": 107,
+      "bytes": 409722,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/stations/": {
+      "ms": [
+        2,
+        2,
+        2
+      ],
+      "median_ms": 2,
+      "bytes": 117244,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/arrivals/?station=317": {
+      "ms": [
+        1,
+        1,
+        1
+      ],
+      "median_ms": 1,
+      "bytes": 1107,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/trains/": {
+      "ms": [
+        55,
+        17,
+        16
+      ],
+      "median_ms": 17,
+      "bytes": 498767,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/trip/?from=317&to=338": {
+      "ms": [
+        680,
+        273,
+        275
+      ],
+      "median_ms": 275,
+      "bytes": 4124,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    },
+    "/api/trip/?from=11&to=40&step_free=1": {
+      "ms": [
+        417,
+        236,
+        225
+      ],
+      "median_ms": 236,
+      "bytes": 3495,
+      "status": [
+        200,
+        200,
+        200
+      ]
+    }
+  },
+  "pages": [
+    {
+      "page": "home",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 269,
+      "ready": true,
+      "ready_ms": 881,
+      "timing": {
+        "ttfb": 12,
+        "dom": 219,
+        "load": 263,
+        "lcp": null,
+        "requests": 45,
+        "kb": 217
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where to?",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "plan",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 272,
+      "ready": true,
+      "ready_ms": 922,
+      "timing": {
+        "ttfb": 7,
+        "dom": 164,
+        "load": 269,
+        "lcp": null,
+        "requests": 85,
+        "kb": 48
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Plan a trip",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "status",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 81,
+      "ready": true,
+      "ready_ms": 868,
+      "timing": {
+        "ttfb": 6,
+        "dom": 77,
+        "load": 77,
+        "lcp": null,
+        "requests": 30,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Subway network",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "stations",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 138,
+      "ready": true,
+      "ready_ms": 860,
+      "timing": {
+        "ttfb": 7,
+        "dom": 131,
+        "load": 133,
+        "lcp": null,
+        "requests": 34,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Find a station",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "station",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 183,
+      "ready": true,
+      "ready_ms": 930,
+      "timing": {
+        "ttfb": 8,
+        "dom": 150,
+        "load": 170,
+        "lcp": null,
+        "requests": 56,
+        "kb": 2
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "explore",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 214,
+      "ready": true,
+      "ready_ms": 951,
+      "timing": {
+        "ttfb": 8,
+        "dom": 177,
+        "load": 210,
+        "lcp": null,
+        "requests": 83,
+        "kb": 50
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "stops",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 82,
+      "ready": true,
+      "ready_ms": 821,
+      "timing": {
+        "ttfb": 6,
+        "dom": 71,
+        "load": 79,
+        "lcp": null,
+        "requests": 26,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "profile",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 120,
+      "ready": true,
+      "ready_ms": 826,
+      "timing": {
+        "ttfb": 5,
+        "dom": 103,
+        "load": 117,
+        "lcp": null,
+        "requests": 36,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Your profile",
+      "horizontal_overflow_px": 0,
+      "axe": [],
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "home",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 219,
+      "ready": true,
+      "ready_ms": 844,
+      "timing": {
+        "ttfb": 4,
+        "dom": 162,
+        "load": 213,
+        "lcp": null,
+        "requests": 45,
+        "kb": 217
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where to?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "plan",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 264,
+      "ready": true,
+      "ready_ms": 857,
+      "timing": {
+        "ttfb": 6,
+        "dom": 148,
+        "load": 244,
+        "lcp": null,
+        "requests": 77,
+        "kb": 45
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Plan a trip",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "status",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 97,
+      "ready": true,
+      "ready_ms": 869,
+      "timing": {
+        "ttfb": 9,
+        "dom": 93,
+        "load": 93,
+        "lcp": null,
+        "requests": 30,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Subway network",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "stations",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 103,
+      "ready": true,
+      "ready_ms": 831,
+      "timing": {
+        "ttfb": 5,
+        "dom": 97,
+        "load": 98,
+        "lcp": null,
+        "requests": 34,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Find a station",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "station",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 479,
+      "ready": true,
+      "ready_ms": 856,
+      "timing": {
+        "ttfb": 328,
+        "dom": 424,
+        "load": 477,
+        "lcp": null,
+        "requests": 57,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "explore",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 161,
+      "ready": true,
+      "ready_ms": 918,
+      "timing": {
+        "ttfb": 11,
+        "dom": 143,
+        "load": 157,
+        "lcp": null,
+        "requests": 74,
+        "kb": 47
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "stops",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 98,
+      "ready": true,
+      "ready_ms": 840,
+      "timing": {
+        "ttfb": 6,
+        "dom": 92,
+        "load": 94,
+        "lcp": null,
+        "requests": 26,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "profile",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 109,
+      "ready": true,
+      "ready_ms": 816,
+      "timing": {
+        "ttfb": 7,
+        "dom": 90,
+        "load": 106,
+        "lcp": null,
+        "requests": 36,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Your profile",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "home",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 184,
+      "ready": true,
+      "ready_ms": 881,
+      "timing": {
+        "ttfb": 3,
+        "dom": 152,
+        "load": 179,
+        "lcp": null,
+        "requests": 45,
+        "kb": 217
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where to?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "plan",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 282,
+      "ready": true,
+      "ready_ms": 907,
+      "timing": {
+        "ttfb": 6,
+        "dom": 159,
+        "load": 277,
+        "lcp": null,
+        "requests": 85,
+        "kb": 49
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Plan a trip",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "status",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 160,
+      "ready": true,
+      "ready_ms": 866,
+      "timing": {
+        "ttfb": 10,
+        "dom": 156,
+        "load": 156,
+        "lcp": null,
+        "requests": 30,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Subway network",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "stations",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 105,
+      "ready": true,
+      "ready_ms": 836,
+      "timing": {
+        "ttfb": 5,
+        "dom": 99,
+        "load": 101,
+        "lcp": null,
+        "requests": 33,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Find a station",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "station",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 217,
+      "ready": true,
+      "ready_ms": 1017,
+      "timing": {
+        "ttfb": 5,
+        "dom": 174,
+        "load": 214,
+        "lcp": null,
+        "requests": 54,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "explore",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 317,
+      "ready": true,
+      "ready_ms": 969,
+      "timing": {
+        "ttfb": 6,
+        "dom": 234,
+        "load": 315,
+        "lcp": null,
+        "requests": 83,
+        "kb": 45
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "stops",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 116,
+      "ready": true,
+      "ready_ms": 821,
+      "timing": {
+        "ttfb": 11,
+        "dom": 110,
+        "load": 113,
+        "lcp": null,
+        "requests": 26,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "profile",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 122,
+      "ready": true,
+      "ready_ms": 818,
+      "timing": {
+        "ttfb": 6,
+        "dom": 101,
+        "load": 119,
+        "lcp": null,
+        "requests": 36,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Your profile",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "desktop",
+      "scheme": "dark"
+    },
+    {
+      "page": "home",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 189,
+      "ready": true,
+      "ready_ms": 860,
+      "timing": {
+        "ttfb": 3,
+        "dom": 149,
+        "load": 182,
+        "lcp": null,
+        "requests": 45,
+        "kb": 217
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where to?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "plan",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 245,
+      "ready": true,
+      "ready_ms": 847,
+      "timing": {
+        "ttfb": 6,
+        "dom": 144,
+        "load": 242,
+        "lcp": null,
+        "requests": 77,
+        "kb": 44
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Plan a trip",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "status",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 100,
+      "ready": true,
+      "ready_ms": 870,
+      "timing": {
+        "ttfb": 6,
+        "dom": 95,
+        "load": 95,
+        "lcp": null,
+        "requests": 30,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Subway network",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "stations",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 102,
+      "ready": true,
+      "ready_ms": 830,
+      "timing": {
+        "ttfb": 8,
+        "dom": 97,
+        "load": 98,
+        "lcp": null,
+        "requests": 34,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Find a station",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "station",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 301,
+      "ready": true,
+      "ready_ms": 890,
+      "timing": {
+        "ttfb": 5,
+        "dom": 275,
+        "load": 298,
+        "lcp": null,
+        "requests": 57,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "explore",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 196,
+      "ready": true,
+      "ready_ms": 898,
+      "timing": {
+        "ttfb": 6,
+        "dom": 152,
+        "load": 169,
+        "lcp": null,
+        "requests": 74,
+        "kb": 44
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "stops",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 95,
+      "ready": true,
+      "ready_ms": 847,
+      "timing": {
+        "ttfb": 7,
+        "dom": 90,
+        "load": 92,
+        "lcp": null,
+        "requests": 26,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "profile",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 115,
+      "ready": true,
+      "ready_ms": 816,
+      "timing": {
+        "ttfb": 7,
+        "dom": 96,
+        "load": 110,
+        "lcp": null,
+        "requests": 36,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Your profile",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "phone",
+      "scheme": "dark"
+    },
+    {
+      "page": "home",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 220,
+      "ready": true,
+      "ready_ms": 848,
+      "timing": {
+        "ttfb": 3,
+        "dom": 161,
+        "load": 211,
+        "lcp": null,
+        "requests": 42,
+        "kb": 215
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where to?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "tablet",
+      "scheme": "light"
+    },
+    {
+      "page": "plan",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 265,
+      "ready": true,
+      "ready_ms": 850,
+      "timing": {
+        "ttfb": 6,
+        "dom": 151,
+        "load": 263,
+        "lcp": null,
+        "requests": 97,
+        "kb": 47
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Plan a trip",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "tablet",
+      "scheme": "light"
+    },
+    {
+      "page": "status",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 105,
+      "ready": true,
+      "ready_ms": 875,
+      "timing": {
+        "ttfb": 6,
+        "dom": 98,
+        "load": 98,
+        "lcp": null,
+        "requests": 26,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Subway network",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "tablet",
+      "scheme": "light"
+    },
+    {
+      "page": "stations",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 89,
+      "ready": true,
+      "ready_ms": 839,
+      "timing": {
+        "ttfb": 6,
+        "dom": 82,
+        "load": 85,
+        "lcp": null,
+        "requests": 29,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Find a station",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "tablet",
+      "scheme": "light"
+    },
+    {
+      "page": "station",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 160,
+      "ready": true,
+      "ready_ms": 854,
+      "timing": {
+        "ttfb": 7,
+        "dom": 101,
+        "load": 156,
+        "lcp": null,
+        "requests": 54,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "tablet",
+      "scheme": "light"
+    },
+    {
+      "page": "explore",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 177,
+      "ready": true,
+      "ready_ms": 929,
+      "timing": {
+        "ttfb": 17,
+        "dom": 153,
+        "load": 175,
+        "lcp": null,
+        "requests": 94,
+        "kb": 47
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "tablet",
+      "scheme": "light"
+    },
+    {
+      "page": "stops",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 102,
+      "ready": true,
+      "ready_ms": 827,
+      "timing": {
+        "ttfb": 7,
+        "dom": 93,
+        "load": 100,
+        "lcp": null,
+        "requests": 21,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "tablet",
+      "scheme": "light"
+    },
+    {
+      "page": "profile",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 110,
+      "ready": true,
+      "ready_ms": 816,
+      "timing": {
+        "ttfb": 6,
+        "dom": 87,
+        "load": 107,
+        "lcp": null,
+        "requests": 32,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Your profile",
+      "horizontal_overflow_px": 0,
+      "engine": "chromium",
+      "viewport": "tablet",
+      "scheme": "light"
+    },
+    {
+      "page": "home",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 544,
+      "ready": true,
+      "ready_ms": 1064,
+      "timing": {
+        "ttfb": 2,
+        "dom": 492,
+        "load": 541,
+        "lcp": null,
+        "requests": 51,
+        "kb": 220
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where to?",
+      "horizontal_overflow_px": 0,
+      "engine": "webkit",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "plan",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 1119,
+      "ready": true,
+      "ready_ms": 876,
+      "timing": {
+        "ttfb": 0,
+        "dom": 406,
+        "load": 528,
+        "lcp": null,
+        "requests": 88,
+        "kb": 362
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Plan a trip",
+      "horizontal_overflow_px": 0,
+      "engine": "webkit",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "status",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 468,
+      "ready": true,
+      "ready_ms": 906,
+      "timing": {
+        "ttfb": 0,
+        "dom": 301,
+        "load": 318,
+        "lcp": null,
+        "requests": 39,
+        "kb": 141
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Subway network",
+      "horizontal_overflow_px": 0,
+      "engine": "webkit",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "stations",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 481,
+      "ready": true,
+      "ready_ms": 925,
+      "timing": {
+        "ttfb": 0,
+        "dom": 309,
+        "load": 323,
+        "lcp": null,
+        "requests": 39,
+        "kb": 196
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Find a station",
+      "horizontal_overflow_px": 0,
+      "engine": "webkit",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "station",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 564,
+      "ready": true,
+      "ready_ms": 928,
+      "timing": {
+        "ttfb": 0,
+        "dom": 324,
+        "load": 404,
+        "lcp": null,
+        "requests": 60,
+        "kb": 259
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "webkit",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "explore",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 614,
+      "ready": true,
+      "ready_ms": 962,
+      "timing": {
+        "ttfb": 0,
+        "dom": 403,
+        "load": 448,
+        "lcp": null,
+        "requests": 77,
+        "kb": 353
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "webkit",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "stops",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 447,
+      "ready": true,
+      "ready_ms": 841,
+      "timing": {
+        "ttfb": 0,
+        "dom": 281,
+        "load": 294,
+        "lcp": null,
+        "requests": 31,
+        "kb": 125
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "webkit",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "profile",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 497,
+      "ready": true,
+      "ready_ms": 841,
+      "timing": {
+        "ttfb": 0,
+        "dom": 318,
+        "load": 346,
+        "lcp": null,
+        "requests": 40,
+        "kb": 195
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Your profile",
+      "horizontal_overflow_px": 0,
+      "engine": "webkit",
+      "viewport": "phone",
+      "scheme": "light"
+    },
+    {
+      "page": "home",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 530,
+      "ready": true,
+      "ready_ms": 874,
+      "timing": {
+        "ttfb": 13,
+        "dom": 404,
+        "load": 524,
+        "lcp": null,
+        "requests": 61,
+        "kb": 267
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where to?",
+      "horizontal_overflow_px": 0,
+      "engine": "firefox",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "plan",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 428,
+      "ready": true,
+      "ready_ms": 949,
+      "timing": {
+        "ttfb": 18,
+        "dom": 265,
+        "load": 426,
+        "lcp": null,
+        "requests": 95,
+        "kb": 46
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Plan a trip",
+      "horizontal_overflow_px": 0,
+      "engine": "firefox",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "status",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 159,
+      "ready": true,
+      "ready_ms": 871,
+      "timing": {
+        "ttfb": 18,
+        "dom": 122,
+        "load": 155,
+        "lcp": null,
+        "requests": 37,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Subway network",
+      "horizontal_overflow_px": 0,
+      "engine": "firefox",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "stations",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 185,
+      "ready": true,
+      "ready_ms": 863,
+      "timing": {
+        "ttfb": 18,
+        "dom": 156,
+        "load": 181,
+        "lcp": null,
+        "requests": 37,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Find a station",
+      "horizontal_overflow_px": 0,
+      "engine": "firefox",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "station",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 199,
+      "ready": true,
+      "ready_ms": 937,
+      "timing": {
+        "ttfb": 18,
+        "dom": 149,
+        "load": 197,
+        "lcp": null,
+        "requests": 58,
+        "kb": 1
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Times Sq-42 St",
+      "horizontal_overflow_px": 0,
+      "engine": "firefox",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "explore",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 302,
+      "ready": true,
+      "ready_ms": 895,
+      "timing": {
+        "ttfb": 18,
+        "dom": 199,
+        "load": 293,
+        "lcp": null,
+        "requests": 84,
+        "kb": 47
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Live subway map",
+      "horizontal_overflow_px": 0,
+      "engine": "firefox",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "stops",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 147,
+      "ready": true,
+      "ready_ms": 836,
+      "timing": {
+        "ttfb": 18,
+        "dom": 123,
+        "load": 144,
+        "lcp": null,
+        "requests": 29,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Where does each train stop?",
+      "horizontal_overflow_px": 0,
+      "engine": "firefox",
+      "viewport": "desktop",
+      "scheme": "light"
+    },
+    {
+      "page": "profile",
+      "label": "cl-21-head",
+      "status": 200,
+      "load_ms": 192,
+      "ready": true,
+      "ready_ms": 860,
+      "timing": {
+        "ttfb": 21,
+        "dom": 157,
+        "load": 188,
+        "lcp": null,
+        "requests": 39,
+        "kb": 0
+      },
+      "stuck": [],
+      "console_errors": [],
+      "failed_requests": [],
+      "h1": "Your profile",
+      "horizontal_overflow_px": 0,
+      "engine": "firefox",
+      "viewport": "desktop",
+      "scheme": "light"
+    }
+  ],
+  "scenarios": {
+    "chromium": [
+      {
+        "name": "trip",
+        "ok": true,
+        "ms": 1667,
+        "detail": "chosen + 0 other ways; 4 steps; summary: 3 min Fastest $3.00 Leave 3:07 PM \u00b7 arrive 3:10 PM R N Q W \u25b8 B 1 transfer Live times Uptown B D trains are running with "
+      },
+      {
+        "name": "update-notice",
+        "ok": true,
+        "ms": 4008,
+        "detail": "A new version of the app is ready. Reload Later"
+      },
+      {
+        "name": "map-layers",
+        "ok": true,
+        "ms": 1778,
+        "detail": "ferry layer: 2 terminals, kept after reload; legend has walk/bus/ferry/entrance rows"
+      },
+      {
+        "name": "step-free",
+        "ok": true,
+        "ms": 408,
+        "detail": "1 step-free options, all boarding/alighting stations accessible"
+      },
+      {
+        "name": "station-board",
+        "ok": true,
+        "ms": 390,
+        "detail": "2 Wakefield-241 St 2 min 3:07 PM"
+      },
+      {
+        "name": "offline",
+        "ok": true,
+        "ms": 6869,
+        "detail": "offline notice shown"
+      },
+      {
+        "name": "large-text",
+        "ok": true,
+        "ms": 2918,
+        "detail": "no horizontal overflow at larger text + high contrast"
+      },
+      {
+        "name": "slow-3g",
+        "ok": true,
+        "ms": 8847,
+        "detail": "slow 3G: load 6829 ms, ready=True after 1097 ms"
+      },
+      {
+        "name": "reduced-motion-dark",
+        "ok": true,
+        "ms": 3588,
+        "detail": "ok"
+      }
+    ],
+    "webkit": [
+      {
+        "name": "trip",
+        "ok": true,
+        "ms": 2395,
+        "detail": "chosen + 0 other ways; 4 steps; summary: 3 min Fastest $3.00 Leave 3:07 PM \u00b7 arrive 3:10 PM R N Q W \u25b8 B 1 transfer Live times Uptown B D trains are running with "
+      },
+      {
+        "name": "update-notice",
+        "ok": true,
+        "ms": 4661,
+        "detail": "A new version of the app is ready. Reload Later"
+      },
+      {
+        "name": "map-layers",
+        "ok": true,
+        "ms": 2438,
+        "detail": "ferry layer: 2 terminals, kept after reload; legend has walk/bus/ferry/entrance rows"
+      },
+      {
+        "name": "step-free",
+        "ok": true,
+        "ms": 409,
+        "detail": "1 step-free options, all boarding/alighting stations accessible"
+      },
+      {
+        "name": "station-board",
+        "ok": true,
+        "ms": 929,
+        "detail": "2 Wakefield-241 St 1 min 3:06 PM"
+      },
+      {
+        "name": "offline",
+        "ok": true,
+        "ms": 3237,
+        "detail": "skipped: WebKit's test driver can't load pages while offline"
+      },
+      {
+        "name": "large-text",
+        "ok": true,
+        "ms": 3457,
+        "detail": "no horizontal overflow at larger text + high contrast"
+      },
+      {
+        "name": "reduced-motion-dark",
+        "ok": true,
+        "ms": 3899,
+        "detail": "ok"
+      }
+    ]
+  }
+}
