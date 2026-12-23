@@ -230,3 +230,7 @@ queries) not re-run on production. Last run (Session A): 87% first hit, 93% top 
 445 Django and 81 JS tests passed. Compared all 493 bundled rows against the original ID and case-insensitive name scans, including real duplicate 23 St entries, and compared the complete GET response byte for byte with JsonResponse of the source file.
 
 Consumer audit on main and the new mode changes in #17, #28, #31, #36 and #37 found no in-place writes to shared catalog rows. Accessibility, arrivals, geocoding, planned work, planner, reliability, spelling, timetable and trains read rows or project new indexes. The exit, map and transit builders group input into new objects. Metro-North and LIRR build separate rail records. Transit combines references into a new lookup, and line_stops projects fresh stop dicts before lines.py adds step_free. Map data projects new dicts. Favorites coerces IDs to strings. Station pages spread into a fresh dict before adding transfers. The importer clears the local snapshot. Restart other processes after an out-of-process import, since other workers and their derived caches are independent. Keep catalog rows and nested lists read-only.
+
+## Codex integration · 2026-12-23
+
+Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 and #40 ran 592 Django tests with the recovery drill enabled, 590 passed and 2 skipped. JavaScript 95 passed. Exact-branch CI and independent review remain required. No production tests.
