@@ -514,8 +514,9 @@ class LirrFareTests(SimpleTestCase):
         self.assertEqual([leg["fare_paid"] for leg in legs], [13.50, 0.0, 3.0])
 
     def test_unknown_zone_says_so(self):
+        # Ronkonkoma is priced from the zone chart now (test_lirr_zone_fares); a station with no zone isn't.
         leg = self.leg("Queens Village", "Atlantic Terminal", 13)
-        leg["from"] = {"name": "Ronkonkoma", "lon": -73.1}
+        leg["from"] = {"name": "Hillside Facility", "lon": -73.7}
         trip = fares.trip_fare([leg])
         self.assertTrue(trip["lirr_unpriced"])
         self.assertEqual(trip["total"], 0.0)

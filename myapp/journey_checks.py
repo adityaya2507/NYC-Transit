@@ -129,6 +129,12 @@ def problems_with(case, answer):
             gap = after["depart"] - before["arrive"]
             if gap < MIN_CHANGE_SECONDS:
                 found.add("change under a minute")
+            here = before["to"].get("id")
+            if here and here == after["from"].get("id") and gap < tr.change_seconds(here, before["direction"] == after["direction"]):
+                found.add("change faster than the MTA allows for")
+            elif here and after["from"].get("id") and tr.same_complex(here, after["from"]["id"]) and \
+                    gap < tr.passage_minutes(here, after["from"]["id"], 0) * 60:
+                found.add("change faster than the MTA allows for")
             if gap > MAX_WAIT_SECONDS and not overnight:
                 found.add("waits over 45 minutes for a change")
         if uses_suspended(o) and not (o["disrupted"] and all(uses_suspended(x) for x in answer["options"])):
