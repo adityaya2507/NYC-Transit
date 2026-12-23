@@ -5,7 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
-- When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24).
+- When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24) Health also says which step a running build is in (`phase`, `loading_since`), so a long `loading` explains itself.
 - Navigation's voice no longer talks over itself: the entrance side is said before the boarding announcement instead of being cut off, a turn interrupts anything less urgent, "rerouting" never cuts off a turn, the same sentence isn't said twice in a row, and speech recovers if the browser pauses or loses it. An entrance straight ahead is said properly in English (CL-23, BUG-52).
 - The bus schedule loads as the server starts, so the first trip after the site wakes up can use buses, and health says the schedule is ready (IN-17).
 - Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).

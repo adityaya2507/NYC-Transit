@@ -4,6 +4,14 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
+
+**Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
+now has `loading_since`, `phase` and `phase_since` while a build runs. Phases: `waiting_lock`, `child`,
+`downloading`, `compiling`, `saving`, `reading`. In-process builds report their own steps; a child build shows
+`child` until it exits. All three are `null` when nothing is loading. After the next deploy, a health read during
+a long `loading: true` says where `work()` sits, which settles the open root-cause question on #86.
+
 ## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
 
 **Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now

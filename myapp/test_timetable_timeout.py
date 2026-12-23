@@ -78,3 +78,75 @@ class ChildTimeoutTests(SimpleTestCase):
                 mock.patch.object(timetable, "download_and_compile", return_value={"patterns": []}) as build:
             self.assertEqual(timetable.build_lowered(), {"patterns": []})
         build.assert_called_once()
+
+
+class BuildPhaseTests(SimpleTestCase):
+    """CL-24 diagnostics: health says where a background build is, so a stuck `loading: true` explains itself."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.out = Path(self.dir.name) / "timetable.json.gz"
+        patcher = mock.patch.dict(timetable._state, {"table": None, "loading": False, "error": None,
+                                                     "loading_since": None, "phase": None, "phase_since": None})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_health_shows_the_child_phase_while_the_child_runs(self):
+        seen = {}
+
+        def child(*args, **kwargs):
+            seen.update(timetable.status())
+            self.out.write_bytes(FIXTURE.read_bytes())
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with mock.patch.object(timetable, "RUNTIME_PATH", self.out), \
+                mock.patch.object(timetable, "BUNDLED_PATH", Path(self.dir.name) / "none.json.gz"), \
+                mock.patch.object(timetable, "downloads_allowed", return_value=True), \
+                mock.patch("subprocess.run", side_effect=child):
+            timetable.ensure_loaded(background=False)
+        self.assertTrue(seen["loading"])
+        self.assertEqual(seen["phase"], timetable.PHASE_CHILD)
+        self.assertRegex(seen["loading_since"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$")
+        self.assertIsNotNone(seen["phase_since"])
+        done = timetable.status()
+        self.assertTrue(done["ready"])
+        self.assertFalse(done["loading"])
+        self.assertIsNone(done["phase"])
+        self.assertIsNone(done["loading_since"])
+
+    def test_an_in_process_build_reports_each_step(self):
+        phases = []
+        real = timetable._set_phase
+
+        def record(phase):
+            phases.append(phase)
+            real(phase)
+
+        class Response:
+            def __init__(self, data):
+                self.data = data
+
+            def read(self, *args):
+                return self.data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        with mock.patch.object(timetable, "_set_phase", side_effect=record), \
+                mock.patch.object(timetable, "SOURCES", ["https://example.invalid/gtfs.zip"]), \
+                mock.patch("urllib.request.urlopen", return_value=Response(b"zip")), \
+                mock.patch("zipfile.ZipFile"), \
+                mock.patch.object(timetable, "compile_gtfs", return_value={"patterns": {"p": 1}}), \
+                mock.patch.object(timetable, "save"):
+            timetable.download_and_compile(self.out)
+        self.assertEqual(phases, [timetable.PHASE_DOWNLOADING, timetable.PHASE_COMPILING, timetable.PHASE_SAVING])
+
+    def test_idle_health_has_no_phase(self):
+        status = timetable.status()
+        self.assertFalse(status["loading"])
+        self.assertIsNone(status["phase"])
+        self.assertIsNone(status["loading_since"])

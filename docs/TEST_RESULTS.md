@@ -11,6 +11,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   "The subway entrance is on your ahead." is cut off and never heard.
 - Simulated speech, GPS and clock only. Not tried on a phone, with a real voice, or with the screen locked.
 
+## 2026-12-23 (late) · CL-24 build-phase diagnostics · `claude/cl-24-timetable-timeout` · Claude (Account 1)
+
+- `myapp.test_timetable_timeout`: 8 tests, OK. Without the `timetable.py` change, the 3 new `BuildPhaseTests` error.
+- `python manage.py test myapp`: 651 OK. `npm test`: 145 pass, 0 fail.
+- Not run on Render (no access from this workspace).
+
 ## 2026-12-23 (evening) · CL-24 timetable child timeout · `claude/cl-24-timetable-timeout` · Claude
 
 - `myapp/test_timetable_timeout.py`: 5 tests. Before the fix, 4 fail (3 failures, 1 error); the 5th (child can't start → in-process) passes both before and after.
