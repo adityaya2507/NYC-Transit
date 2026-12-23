@@ -4,6 +4,27 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (evening) · Claude · CL-23 Push alerts retry (BUG-35, 502 part)
+
+**Did:** `.github/workflows/push-alerts.yml`. The curl step now retries timeouts, refused connections
+and HTTP 408/429/500/502/503/504, up to 5 attempts within 6 minutes. A 401/403/404 still fails on
+the first try. The job timeout went from 3 to 10 min. `SITE_URL` is read from the environment
+instead of being pasted into the script. Permissions are unchanged (`{}`). A retry can't send a
+duplicate push: `notify_changes` only sends when a line's status differs from the saved one, then
+saves it.
+
+**Why it matters for deploys:** scheduled runs attach their check to `main`'s newest commit. Under
+Render's `checksPass`, a failed one can skip a deploy (CL-08). Fewer 502 failures means fewer
+skipped deploys.
+
+**Still open in BUG-35 (PR #13):** GitHub runs the `*/10` schedule about 4 times a day. That
+needs a reliable timer (D-009 step 3) and isn't part of this PR.
+
+**Also today:** I reviewed #79 (IN-18). Taking the version check off `push` is right, but its new
+3-hourly `schedule` with `wait_minutes` 0 can still fail on a single 502 and block a deploy the
+same way. I suggested making it manual-only, or report-only on schedule. #52 at `ad4108f`
+(manual-only post-deploy check) looks right.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
 
 **Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,

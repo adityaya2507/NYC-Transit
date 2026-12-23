@@ -2,7 +2,8 @@ name: Push alerts
 
 # Render's free plan sleeps when nobody visits, so nothing would notice a saved line
 # changing. Every 10 minutes this wakes the site and asks it to check; it only sends
-# a push when a saved line's status actually changed.
+# a push when a saved line's status actually changed. GitHub runs this schedule far less often
+# than every 10 minutes (about 4 times a day, BUG-35); a reliable timer is still open.
 # Set the repository variable SITE_URL (Settings → Secrets and variables → Actions →
 # Variables), e.g. https://nyc-transit-hub.onrender.com, to turn it on.
 on:
@@ -16,10 +17,22 @@ jobs:
   check:
     if: vars.SITE_URL != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 10  # room for every retry below (at most RETRY_MAX_SECONDS + one ATTEMPT_SECONDS)
     steps:
       - name: Check saved lines and send alerts
         env:
           TOKEN: ${{ secrets.PUSH_RUN_TOKEN }}  # matches PUSH_RUN_TOKEN on Render (optional)
+          SITE_URL: ${{ vars.SITE_URL }}  # read from the environment, not pasted into the script
+          # BUG-35 (CL-23): while the free instance wakes up it can answer 502/503 (6 of 31 runs failed on
+          # the first try, with no retry). curl --retry repeats only timeouts and HTTP 408/429/500/502/503/504,
+          # so a wrong token (401/403) or a missing page (404) still fails at once. A repeat can't send the
+          # same alert twice: /api/push/run/ only pushes when a line's status changed since its last saved check.
+          ATTEMPT_SECONDS: "120"     # one request; waking the site takes about 34 s (median)
+          RETRIES: "4"               # up to 5 attempts in all
+          RETRY_DELAY_SECONDS: "20"  # between attempts
+          RETRY_MAX_SECONDS: "360"   # no new attempt after 6 minutes
         run: |
-          curl --fail --silent --show-error --max-time 120 -H "X-Push-Run-Token: $TOKEN" "${{ vars.SITE_URL }}/api/push/run/"
+          curl --fail --silent --show-error --max-time "$ATTEMPT_SECONDS" \
+            --retry "$RETRIES" --retry-delay "$RETRY_DELAY_SECONDS" --retry-max-time "$RETRY_MAX_SECONDS" \
+            --retry-connrefused \
+            -H "X-Push-Run-Token: $TOKEN" "$SITE_URL/api/push/run/"
