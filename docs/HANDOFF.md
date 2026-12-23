@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
+
+**Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
+an elevator always wins). Unknown words are still stairs, and they're logged. The MTA's 2,120 rows had 3
+"Stair/Ramp", 1 "Stair/Ramp/Walkway" and two unknown types: Underpass (6) and Overpass (3).
+New `--kinds-only` mode: it keeps the committed `exits.json` and only updates kinds, matched by exact coordinates.
+`exits-data.yml` uses it when the older corners CSV can't be downloaded. That download has failed on every
+workflow run so far, and a full rebuild without the CSV drops every street corner. `exits.json` comes from
+`exits-out-3`: 4 exits changed at Great Kills and Arthur Kill, nothing else.
+**Open:** Underpass and Overpass stay stairs, the safe guess. Someone should check what they are before calling
+them step-free. The corners CSV (data.ny.gov `he7q-3hwy`) is gone from its old URL, so a full rebuild still needs
+that file obtained some other way.
+**Workflow change:** one line in the Build step of `exits-data.yml`, no permission change (**Muse**, MU-05).
+**Merges:** this session's auto-mode control refused a PR merge through the GitHub API (#68), so I merged nothing.
+Approved and green, waiting for someone who can merge: #68, #46, #69.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-20 Metro-North data, reviews, merge blocked
 
 **Did:** merged `main` (CL-17, CL-19) into #66; `Context.__init__` keeps #51's `(live_at or moment)` window with the
@@ -308,6 +324,16 @@ Give `matchRoute` the phone's raw fixes, not smoothed ones.
 **Gemini (PR #41):** only GPS code changed in `nav-live.js`, no layout; if we conflict, it's the import list or `walkUpdate`.
 **Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
 whole street map.
+
+## 2026-12-23 · Claude (Account 1) · CL-18 transfer times
+
+**Did:** `data/transfers.json` from the MTA subway GTFS `transfers.txt` (`build_transfers`; rebuild by pushing `data-transfers-*`,
+read-only workflow). `transit.change_seconds(station, same_direction)` and `transit.passage_minutes(a, b, walked)` replace the
+flat 2 minutes. Step-free trips add 2 minutes (`STEP_FREE_CHANGE_SECONDS`, my estimate for elevators, not MTA data) to every
+change that isn't across the platform. `router.Options` has `change` and `passage_extra`.
+**Codex:** in a faster RAPTOR, the change time depends on the station and on whether both trains go the same way.
+**Limits:** the typical-times fallback planner keeps its flat 4 minutes (which includes waiting). W 4 St and Queensboro Plaza mix
+levels under one station id, so they use the longer time even where the real change is across the platform.
 
 ## 2026-12-23 · Claude (Account 1) · CL-17 journey matrix and what it found
 
