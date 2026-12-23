@@ -440,7 +440,6 @@ def strip_map(route):
     return _strip_map(route, table.built if table is not None else None)
 
 
-@lru_cache(maxsize=1)
 def _rail_with_transfers(rail, kind, label):
     subway = [s for s in catalog()["stations"] if "lat" in s]
     found = []
@@ -451,11 +450,13 @@ def _rail_with_transfers(rail, kind, label):
     return found
 
 
+@lru_cache(maxsize=1)
 def lirr_with_transfers():
     """LIRR stations, each with the subway lines you can change to nearby (for the map and search)."""
     return _rail_with_transfers(lirr_stations(), "lirr", "LIRR")
 
 
+@lru_cache(maxsize=1)
 def mnr_with_transfers():
     """Metro-North stations, each with the subway lines you can change to nearby (empty until the data is built)."""
     return _rail_with_transfers(mnr_stations(), "mnr", "Metro-North")

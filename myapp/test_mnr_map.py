@@ -10,7 +10,7 @@ from myapp import transit as tr
 
 def _clear():
     mnr.reset()
-    for fn in (tr.lines, tr._stations, tr._graph):
+    for fn in (tr.lines, tr._stations, tr._graph, tr.lirr_with_transfers, tr.mnr_with_transfers):
         fn.cache_clear()
 
 
