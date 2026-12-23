@@ -19,7 +19,7 @@ import {
   stepFreeNotes,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
-import { createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers } from "./map-layers.js";
+import { createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers, createNycFerryLayer } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
@@ -114,6 +114,7 @@ let busLayer = null;
 let stopLayer = null;
 let entranceLayer = null;
 let ferryLayer = null;
+let nycFerryLayer = null;
 let journey = null; // the running journey (journey.js), if any
 let journeyDot = null;
 let stationPanel = null; // {id, timers}
@@ -1496,8 +1497,9 @@ function initLayers() {
   stopLayer = createStopLayer(map, { onDirections: (place) => setTripTo(place) });
   entranceLayer = createEntranceLayer(map);
   const terminal = (id, key) => { const s = byId.get(id); return s ? { name: t(key), lat: s.lat, lon: s.lon } : null; };
+  nycFerryLayer = createNycFerryLayer(map, (epoch) => clockText(new Date(epoch * 1000)));
   ferryLayer = createFerryLayer(map, () => [terminal("501", "ferry.stGeorge"), terminal("330", "ferry.whitehall")]); // St George / South Ferry
-  const apply = { buses: (on) => busLayer.set(on), stops: (on) => stopLayer.set(on), entrances: (on) => entranceLayer.set(on), ferry: (on) => ferryLayer.set(on),
+  const apply = { buses: (on) => busLayer.set(on), stops: (on) => stopLayer.set(on), entrances: (on) => entranceLayer.set(on), ferry: (on) => ferryLayer.set(on), nycferry: (on) => nycFerryLayer.set(on),
     nearby: (on) => { if (!on) nearbyLayer?.remove(); }, walks: () => redraw() };
   for (const [name, set] of Object.entries(apply)) {
     const box = $(`layer-${name}`);

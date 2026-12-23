@@ -2,6 +2,7 @@
 // be readable: live buses (MTA Bus Time, reported positions), bus stops (with live arrivals),
 // and subway entrances/exits. Buses are grouped into clusters until zoomed in.
 
+import { nycFerryPopup } from "./nycferry-text.js";
 import { el } from "./components.js";
 import { t } from "./i18n.js";
 import { getJSON } from "./shell.js";
@@ -20,8 +21,8 @@ const PAD = 0.15;
 const KEY = "nyc-transit-map-layers";
 
 export function savedLayers() {
-  try { return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (_) {
-    return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false };
+  try { return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false, nycferry: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (_) {
+    return { buses: false, stops: false, entrances: false, nearby: true, walks: true, ferry: false, nycferry: false };
   }
 }
 export function saveLayers(state) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} }
@@ -239,5 +240,51 @@ export function createFerryLayer(map, ends) {
     get on() { return on; },
     get count() { return layer.getLayers().length; },
     redraw() { if (on) draw(); },
+  };
+}
+
+/** NYC Ferry (IN-06 stage 3): route lines and landings, each with its next boats from the published
+ *  timetable (popup text in nycferry-text.js). */
+export function createNycFerryLayer(map, clock) {
+  const layer = L.layerGroup();
+  let on = false;
+  let loaded = null;
+  const draw = (data) => {
+    layer.clearLayers();
+    for (const [route, shapes] of Object.entries(data.lines || {})) {
+      const color = data.routes[route]?.color || "#0B4F8A";
+      for (const shape of shapes) {
+        if (shape.length < 2) continue;
+        layer.addLayer(L.polyline(shape, { color, weight: 3, dashArray: "6 6", opacity: 0.85, className: "nycferry-line" })
+          .bindTooltip(`NYC Ferry ${data.routes[route]?.name || route}`, { sticky: true }));
+      }
+    }
+    for (const landing of data.landings || []) {
+      const marker = L.circleMarker([landing.lat, landing.lon], { radius: 6, color: "#0B4F8A", weight: 2, fillColor: "#ffffff", fillOpacity: 1 });
+      marker.bindTooltip(landing.name, { direction: "top" });
+      marker.bindPopup(() => {
+        const box = document.createElement("div");
+        nycFerryPopup(landing, data, clock).forEach((text, i) => {
+          const p = document.createElement(i === 0 ? "h3" : "p");
+          if (i) p.className = "meta";
+          p.textContent = text;
+          box.append(p);
+        });
+        return box;
+      });
+      layer.addLayer(marker);
+    }
+  };
+  const load = async () => {
+    try {
+      const response = await fetch("/api/nycferry/");
+      loaded = response.ok ? await response.json() : null;
+    } catch { loaded = null; }
+    if (on && loaded?.ok) draw(loaded);
+  };
+  return {
+    set(value) { on = value; if (on) { layer.addTo(map); load(); } else layer.remove(); },
+    get on() { return on; },
+    get count() { return layer.getLayers().length; },
   };
 }

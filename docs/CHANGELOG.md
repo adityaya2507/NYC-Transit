@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- NYC Ferry on the map: a layer with the routes and landings; tap a landing for its next boats (published timetable).
 - NYC Ferry in trip planning: when the ferry is clearly quicker (or you ask for it), trips can ride NYC Ferry's
   boats on their published timetable, with the ferry ticket ($5.00, free changes between ferry routes within
   2 hours) shown on its own, apart from the subway fare.

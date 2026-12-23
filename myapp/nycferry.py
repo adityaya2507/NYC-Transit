@@ -151,3 +151,60 @@ def status():
     return {"ready": t is not None, "error": _state["error"], "built": t.built if t else None,
             "patterns": len(t.patterns) if t else 0, "landings": len((_state["network"] or {}).get("stations", {})),
             "fares": len(_state["fares"] or [])}
+
+
+# ---------- the map: landings, routes and the next boats (IN-06 stage 3) ----------
+
+from django.views.decorators.http import require_GET  # noqa: E402 - the map API lives with its data
+
+NEXT_PER_LANDING = 3
+
+
+def next_boats(now=None):
+    """{landing id: [{"route", "toward", "at"}]}: the next scheduled departures today, or None when the
+    timetable doesn't cover today (never shown from an out-of-date timetable)."""
+    from datetime import datetime
+
+    table = current()
+    if table is None:
+        return None
+    moment = now or datetime.now(timetable.NEW_YORK)
+    day, seconds = timetable.service_day(moment)
+    if not table.covers(day):
+        return None
+    midnight = timetable.midnight_epoch(day)
+    names = network()["stations"]
+    found = {}
+    for pattern, starts in zip(table.patterns, table.starts_for(day)):
+        toward = names.get(pattern["stops"][-1], {}).get("name", "")
+        for i, sid in enumerate(pattern["stops"][:-1]):  # no departures from the last stop
+            offset = pattern["offsets"][i]
+            for start in starts:
+                at = start + offset
+                if at >= seconds:
+                    found.setdefault(sid, []).append((at, pattern["route"], toward))
+    return {sid: [{"route": r, "toward": w, "at": int(midnight + at)} for at, r, w in sorted(set(v))[:NEXT_PER_LANDING]]
+            for sid, v in found.items()}
+
+
+@require_GET
+def map_api(request):
+    """GET /api/nycferry/ -> landings, route lines and each landing's next scheduled boats."""
+    from django.http import JsonResponse
+
+    net = network()
+    if not net["stations"]:
+        return JsonResponse({"ok": False, "reason": "not_built"}, status=503)
+    upcoming = next_boats()
+    table = current()
+    ends = max((s["end"] for s in table.services.values() if s.get("end")), default=None) if table else None
+    landings = [{"id": sid, "name": s["name"], "lat": s["lat"], "lon": s["lon"], "accessible": bool(s.get("accessible")),
+                 "routes": s.get("lines", []), "next": (upcoming or {}).get(sid, [])} for sid, s in net["stations"].items()]
+    lines = {route: [p["shape"] for p in patterns] for route, patterns in net["lines"].items()}
+    response = JsonResponse({
+        "ok": True, "routes": net["names"], "lines": lines, "landings": landings,
+        "scheduled": True, "covers_today": upcoming is not None, "timetable_ends": ends,
+        "source": "NYC Ferry GTFS (published timetable, not live)",
+    })
+    response["Cache-Control"] = "public, max-age=60"
+    return response
