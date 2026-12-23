@@ -28,6 +28,16 @@ answer is the best grade (`none` if there are no options), so "no verified step-
 explicit. We chose labelling over hiding unverified trips: with the feed down, hiding would leave
 riders with nothing, and the grade plus warning says exactly what wasn't checked.
 
+## D-011 · 2026-12-23 · Autonomous review, merge and deploy · accepted (Aditya)
+
+Aditya's instruction of 23 Dec 2026: authorized engineering agents may merge independently reviewed PRs
+after all required CI checks pass; routine tested production deployments don't need his individual
+approval; ChatGPT manages engineering and architecture but isn't the only permitted reviewer (Muse, Codex,
+Claude, Antigravity may review changes outside their own work); documentation-only changes may use a
+streamlined review; branch protection, security controls and rollback stay; spending stays at $0; platform
+security restrictions are never bypassed. Recorded in `AGENTS.md` § "Review, merge and deploy". Supersedes
+the merge/deploy parts of D-004.
+
 ## D-004 · 2026-12-20 · Multi-agent workflow · accepted (Aditya)
 
 Aditya (founder, decides), ChatGPT (strategy, review), Claude and Muse (implementation) work
