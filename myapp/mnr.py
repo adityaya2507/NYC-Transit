@@ -29,6 +29,8 @@ ROUTE_PREFIX = "MNR-"
 STATION_PREFIX = "MN"
 GRAND_CENTRAL = (40.752998, -73.977056)  # the city end of every line; patterns are stored running away from it
 USER_AGENT = "nyc-transit-class-project"
+MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024  # the real feed is a few MB; refuse anything far bigger
+MAX_EXTRACT_BYTES = 400 * 1024 * 1024  # unzipped total, so a malformed or hostile zip can't fill the disk
 
 
 def compile_feed(gtfs_dir, label=""):
@@ -44,10 +46,14 @@ def compile_feed(gtfs_dir, label=""):
 def download_and_compile(path=BUNDLED_PATH):
     request = urllib.request.Request(SOURCE, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=timetable.DOWNLOAD_TIMEOUT_SECONDS) as response:
-        raw = response.read()
+        raw = response.read(MAX_DOWNLOAD_BYTES + 1)
+    if len(raw) > MAX_DOWNLOAD_BYTES:
+        raise ValueError(f"the Metro-North feed is over {MAX_DOWNLOAD_BYTES} bytes")
     folder = tempfile.mkdtemp(prefix="mnr-gtfs-")
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            if sum(info.file_size for info in zf.infolist()) > MAX_EXTRACT_BYTES:
+                raise ValueError(f"the Metro-North feed unzips to over {MAX_EXTRACT_BYTES} bytes")
             zf.extractall(folder)
         table = compile_feed(folder, label=SOURCE)
     finally:
@@ -58,7 +64,7 @@ def download_and_compile(path=BUNDLED_PATH):
     return table
 
 
-_state = {"table": None, "network": None, "error": None}
+_state = {"table": None, "network": None, "error": None, "failed": None}  # failed = (path, mtime) of a bad file
 _lock = threading.Lock()
 
 
@@ -74,12 +80,14 @@ def current(path=None):
     with _lock:
         if _state["table"] is None:
             source = Path(path or BUNDLED_PATH)
-            if source.exists():
+            stamp = (str(source), source.stat().st_mtime) if source.exists() else None
+            # A bad file is read (and logged) once, not on every request; a new file is tried again.
+            if stamp and stamp != _state["failed"]:
                 try:
                     _install(timetable._read(source))
-                    _state["error"] = None
+                    _state["error"] = _state["failed"] = None
                 except Exception as error:  # noqa: BLE001 - a bad file means no Metro-North, not a crash
-                    _state["error"] = str(error)
+                    _state["error"], _state["failed"] = str(error), stamp
                     log.warning("mnr: could not read %s: %s", source, error)
         return _state["table"]
 
@@ -93,10 +101,11 @@ def network():
 def reset():
     """Forget the loaded data (tests)."""
     with _lock:
-        _state.update(table=None, network=None, error=None)
+        _state.update(table=None, network=None, error=None, failed=None)
 
 
 def status():
-    t = _state["table"]
+    """For /api/health/ (stage 2). Loads the data first, so it's never "not ready" just because nothing asked yet."""
+    t = current()
     return {"ready": t is not None, "error": _state["error"], "built": t.built if t else None,
             "patterns": len(t.patterns) if t else 0, "stations": len((_state["network"] or {}).get("stations", {}))}

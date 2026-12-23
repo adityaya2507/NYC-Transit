@@ -23,6 +23,7 @@ TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
+STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
 
 # How you change trains (shown on the transfer step):
 SAME_PLATFORM = "same_platform"  # same station, same direction: wait here or just across
@@ -121,11 +122,17 @@ def _all_exits(station_id):
 
 def nearest_entrance(station_id, point, step_free=False, entering=True):
     """(entrance, km): the street entrance of a station closest to a point (straight line).
-    Step-free trips only use elevators and ramps when the station has any. Falls back to
-    (None, km to the station's centre) when we have no entrance data."""
+    Step-free trips only use elevators and ramps. If we know of none at the station, the entrance is
+    None (never stairs: the rider is told to look for the accessible entrance) and the distance is
+    to the nearest entrance we know. Falls back to (None, km to the station's centre) when we have
+    no entrance data."""
     exits = [e for e in _all_exits(station_id) if not entering or e.get("entry", True)]
     if step_free:
-        exits = [e for e in exits if e["kind"] in ("elevator", "ramp")] or exits
+        level = [e for e in exits if e["kind"] in STEP_FREE_ENTRANCE_KINDS]
+        if not level and exits:
+            nearest = min(distance_km(point, (e["lat"], e["lon"])) for e in exits)
+            return None, nearest
+        exits = level
     if exits:
         best = min(exits, key=lambda e: distance_km(point, (e["lat"], e["lon"])))
         return best, distance_km(point, (best["lat"], best["lon"]))
@@ -141,7 +148,8 @@ def entrance_info(exit_):
 
 
 def exits_for(station_id, step_free=False):
-    """The station's exits, elevators first (only elevators and ramps when step_free, if it has any)."""
+    """The station's exits, elevators first (only elevators and ramps when step_free: none if we know
+    of none, rather than stairs)."""
     data = load_exits()
     complex_id = data["complexes"].get(station_id)
     # A complex (Times Sq-42 St is four station ids) shares its exits.
@@ -157,8 +165,7 @@ def exits_for(station_id, step_free=False):
                 found.append(e)
     found.sort(key=lambda e: EXIT_ORDER.get(e["kind"], 9))
     if step_free:
-        level = [e for e in found if e["kind"] in ("elevator", "ramp")]
-        found = level or found
+        found = [e for e in found if e["kind"] in STEP_FREE_ENTRANCE_KINDS]
     return found[:MAX_EXITS]
 
 
@@ -517,7 +524,7 @@ class Weights:
 END = ("end",)
 
 
-def _search(starts, goals, weights, step_free=False):
+def _search(starts, goals, weights, step_free=False, blocked=frozenset()):
     """Dijkstra over (station, line, direction) states.
 
     Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train, and END.
@@ -530,7 +537,8 @@ def _search(starts, goals, weights, step_free=False):
     queue, best, parent = [], {}, {}
     start_ids = {station for station, _ in starts}
     # Step-free: you can only board, change or walk to platforms with elevators (or your own start/end).
-    reachable = (lambda sid: sid in start_ids or sid in goals or is_step_free(sid)) if step_free else (lambda sid: True)
+    usable = lambda sid: is_step_free(sid) and sid not in blocked
+    reachable = (lambda sid: sid in start_ids or sid in goals or usable(sid)) if step_free else (lambda sid: True)
     for station, minutes in starts:
         node = ("at", station, True)
         cost = minutes * weights.walk_factor
@@ -564,7 +572,7 @@ def _search(starts, goals, weights, step_free=False):
         else:
             _, station, route, direction = node
             # Step-free trips only get off (or change) where there are elevators, or at the end.
-            if not step_free or station in goals or is_step_free(station):
+            if not step_free or station in goals or usable(station):
                 steps.append((("at", station, False), 0.0, 0.0))
             for other, minutes in hops.get((route, direction, station), []):
                 steps.append((("ride", other, route, direction), minutes, minutes))
@@ -656,7 +664,7 @@ def service_type(route, direction, stops):
     return None
 
 
-def _legs(path, start_label, end_label=None):
+def _legs(path, start_label, end_label=None, step_free=False):
     legs = []
     ride = None  # (route, direction, [(station, minutes)])
     previous_station = None
@@ -664,7 +672,7 @@ def _legs(path, start_label, end_label=None):
         if node == END:
             if minutes and end_label:  # walk from the last station to an address or place
                 legs.append({"kind": "walk", "from": _place(previous_station), "to": end_label, "minutes": round(minutes, 1), "final": True,
-                             "exit": door(previous_station, end_label, entering=False)})
+                             "exit": door(previous_station, end_label, entering=False, step_free=step_free)})
             continue
         if node[0] == "ride":
             _, station, route, direction = node
@@ -685,7 +693,7 @@ def _legs(path, start_label, end_label=None):
             ride = None
         elif previous_station is None and minutes:
             legs.append({"kind": "walk", "from": start_label, "to": _place(station), "minutes": round(minutes, 1),
-                         "entrance": door(station, start_label)})
+                         "entrance": door(station, start_label, step_free=step_free)})
         elif previous_station is not None and station != previous_station:
             legs.append({"kind": "walk", "from": {"id": previous_station, "name": station_name(previous_station)},
                          "to": {"id": station, "name": station_name(station)}, "minutes": round(minutes, 1)})
@@ -741,17 +749,18 @@ def step_free_ends(ids, blocked=()):
     return good or ids
 
 
-def _start_points(station_id=None, point=None, step_free=False, skip=()):
+def _start_points(station_id=None, point=None, step_free=False, skip=(), blocked=()):
     """[(station, walk minutes)] to begin from: the station (and same-named ones), or stations near a point
-    (leaving out the station ids in `skip`, e.g. LIRR stations when planning by subway)."""
+    (leaving out the station ids in `skip`, e.g. LIRR stations when planning by subway).
+    Step-free: only accessible stations, and from a point never one in `blocked` (elevator out)."""
     if station_id is not None:
         siblings = _siblings(station_id)
-        return [(sid, 0.0) for sid in (step_free_ends(siblings) if step_free else siblings)]
+        return [(sid, 0.0) for sid in (step_free_ends(siblings, blocked) if step_free else siblings)]
     # Shortlist by the station's centre, then measure to the nearest usable entrance: a big
     # station's far entrance can be much closer than its centre (and vice versa).
     shortlist = sorted(
         (distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in _stations().values()
-        if "lat" in s and s["id"] not in skip and (not step_free or is_step_free(s["id"]))
+        if "lat" in s and s["id"] not in skip and (not step_free or (is_step_free(s["id"]) and s["id"] not in blocked))
     )[:START_CHOICES * 2]
     measured = sorted((nearest_entrance(sid, point, step_free)[1], sid) for _, sid in shortlist)[:START_CHOICES]
     near = [(sid, walk_minutes(km)) for km, sid in measured if km <= START_RADIUS_KM]
@@ -855,15 +864,20 @@ def _metrics(legs, problems):
 
 
 def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES,
-              goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None, max_walk_m=None):
+              goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None, max_walk_m=None,
+              blocked=frozenset(), elevators_known=True):
     """Up to MAX_OPTIONS meaningfully different ways from A to B.
 
     A is station `start` or point `location`; B is station `goal` or point `goal_point` (lat, lon).
     `problems` is {route: current status} (from the live alerts); `exclude` are lines not to ride.
     Several searches run with different Weights (fastest, fewest transfers, least walking,
     avoiding disrupted lines) plus a couple that avoid lines already used, then each option
-    is labelled with what it's best at.
+    is labelled with what it's best at. `blocked`: stations whose accessible elevator is out
+    (step-free trips keep off them, see accessibility.status); `elevators_known`: whether that list
+    could be trusted (if not, no option is graded verified step-free).
     """
+    from . import accessibility
+
     stations = _stations()
     problems = problems or {}
     if (goal is None and goal_point is None) or (start is None and location is None):
@@ -874,17 +888,18 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         return {"options": []}
     if same_spot(location if start is None else None, goal_point if goal is None else None):
         return {"options": [], "same_place": True}
-    starts = _start_points(start, location, step_free)
+    starts = _start_points(start, location, step_free, blocked=blocked)
     if goal is not None:
-        goals = {sid: 0.0 for sid in (step_free_ends(_siblings(goal)) if step_free else _siblings(goal))}
+        goals = {sid: 0.0 for sid in (step_free_ends(_siblings(goal), blocked) if step_free else _siblings(goal))}
         end_label = None
     else:
-        goals = dict(walk_limit(_start_points(None, goal_point, step_free), max_walk_m, group=_is_rail_station))
+        goals = dict(walk_limit(_start_points(None, goal_point, step_free, blocked=blocked), max_walk_m, group=_is_rail_station))
         end_label = _point_label(goal_point, goal_name)
     starts = walk_limit(starts, max_walk_m, group=_is_rail_station)
     start_label = {"id": start, "name": stations[start]["name"]} if start else _point_label(location, start_name)
     if not starts or not goals:
         return {"options": []}
+    ends = {sid for sid, _ in starts} | set(goals)  # your own start and end are always allowed (with a warning)
 
     lirr_ends = any(sid in rail_stations() for sid in (start, goal) if sid)
     modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
@@ -923,12 +938,14 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
 
     options, by_key = [], {}
     for name, weights in strategies:
-        path = _search(starts, goals, weights, step_free)
+        path = _search(starts, goals, weights, step_free, blocked)
         if path is None and closed and name == FASTEST:  # only a suspended line gets you there
-            path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free)
+            path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked)
+        if step_free and path is not None and not accessibility.drop_unsafe([path], blocked, ends, accessibility.path_problems):
+            path = None  # last line of defence (see accessibility.drop_unsafe)
         if path is None:
             continue
-        legs = _legs(path, start_label, end_label)
+        legs = _legs(path, start_label, end_label, step_free)
         rides = [leg for leg in legs if leg["kind"] == "ride"]
         if name == FASTEST and rides:
             for leg in rides:
@@ -961,18 +978,15 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         calm = [o for o in options if not o["disrupted"]]
         if calm:
             min(calm, key=lambda o: o["minutes"])["labels"].append(AVOIDS_DISRUPTIONS)
-    if step_free:
-        for o in options:
-            o["labels"].append("step_free")
 
     def order(o):
         return (prefer is not None and prefer not in o["routes"], o is not fastest, not o["labels"], _effort(o))
 
     options.sort(key=order)
     result = {"options": options[:MAX_OPTIONS]}
-    if step_free:
-        ends = [sid for sid in (goal, start) if sid]
-        result["not_step_free"] = [stations[sid]["name"] for sid in ends if not is_step_free(sid)]
+    if step_free:  # grade (and label) every option: verified, unverified or not step-free
+        result["step_free_status"] = accessibility.grade_options(result["options"], blocked, elevators_known)
+        result["not_step_free"] = accessibility.not_step_free(result["options"], [sid for sid in (goal, start) if sid], blocked)
     return result
 
 
@@ -1055,19 +1069,26 @@ def trip_api(request):
         result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
         result["fare"] = FARE_DOLLARS
         result["avoid"] = sorted(avoid)
+        if common["step_free"]:  # say so plainly when there's no step-free option at all
+            from . import accessibility
+            result.setdefault("step_free_status", accessibility.NO_ROUTE)
         return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
+    from . import accessibility
+    a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
     result = plan_trip(
         goal, start=start, location=location, prefer=get.get("prefer") or None,
         step_free=get.get("step_free") in ("1", "true"), modes=modes, goal_point=goal_point,
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
-        exclude=exclude, problems=problems, max_walk_m=max_walk_m,
+        exclude=exclude, problems=problems, max_walk_m=max_walk_m, blocked=a11y.blocked,
+        elevators_known=a11y.known,
     )
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     result["avoid"] = sorted(avoid)
     mark_walk_limit(result, max_walk_m)
     if common["step_free"]:
-        result["elevator_outages_considered"] = False  # the typical-times planner only knows the ADA list
+        result["elevator_outages_considered"] = a11y.known
+        result.setdefault("step_free_status", accessibility.NO_ROUTE)
     stations = _stations()
     result["to"] = {"id": goal, "name": stations[goal]["name"]} if goal else _point_label(goal_point, get.get("to_name"))
     result["from"] = {"id": start, "name": stations[start]["name"]} if start else None
