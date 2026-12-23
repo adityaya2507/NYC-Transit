@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import middleware
+from . import prototypes
 from . import walking
 from . import places_api
 from . import bustime
@@ -58,4 +59,5 @@ urlpatterns = [
     path("api/feedback/", feedback.feedback_api, name="feedback"),
     path("api/event/", feedback.event_api, name="event"),
     path("ops/metrics/", feedback.metrics_page, name="ops-metrics"),
+    path("prototype/maplibre/", prototypes.maplibre, name="prototype_maplibre"),  # IN-11, off unless settings.PROTOTYPES
 ]
