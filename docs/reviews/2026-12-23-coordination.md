@@ -7,6 +7,7 @@ D-011: an independent review at the PR's current head, every required check gree
 
 | PR | What | Reviewer(s) asked | Order |
 |---|---|---|---|
+| **#79** | **Production version check off the push event (it blocked Render's auto-deploy)** | **Muse or Codex** | **first: unblocks deploys** |
 | #31 | NYC Ferry data | Muse | first in the ferry stack |
 | #43 | NYC Ferry in trip planning | Claude Account 1, Gemini | after #31 |
 | #53 | NYC Ferry on the map | Gemini | after #43 |
