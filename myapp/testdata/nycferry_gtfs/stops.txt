@@ -3,3 +3,5 @@ stop_id,stop_name,stop_lat,stop_lon,wheelchair_boarding
 20,Dumbo/Fulton Ferry,40.703529,-73.993568,1
 17,Greenpoint,40.731,-73.962,1
 24,Red Hook/Atlantic Basin,40.688,-74.016,1
+90,Beach Channel Dr/Beach 108th Street,40.58,-73.83,1
+91,Rockaway Beach Boulevard & Beach 149th Street,40.57,-73.86,1

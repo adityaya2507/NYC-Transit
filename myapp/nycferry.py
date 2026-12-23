@@ -36,6 +36,17 @@ WALL_ST_PIER_11 = (40.703278, -74.006278)  # Manhattan hub; patterns are stored 
 USER_AGENT = "nyc-transit-class-project"
 
 
+FERRY_ROUTE_TYPE = "4"
+
+
+def _rows(gtfs_dir, name):
+    path = Path(gtfs_dir) / name
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
 def read_fares(gtfs_dir):
     """[{"id", "price", "currency"}] from fare_attributes.txt, or [] when the feed publishes none."""
     path = Path(gtfs_dir) / "fare_attributes.txt"
@@ -57,9 +68,16 @@ def compile_feed(gtfs_dir, label=""):
     """An unzipped NYC Ferry GTFS folder -> the nycferry.json.gz dict (timetable + network + fares)."""
     from .management.commands.build_transit_data import build_rail
 
-    network = build_rail(gtfs_dir, ROUTE_PREFIX, STATION_PREFIX, city_end=WALL_ST_PIER_11)
+    # Only boats (GTFS route_type 4). The feed also lists NYC Ferry's free shuttle buses (the Rockaway
+    # East/West routes, on street corners): they are not ferries and are left out, by name in "skipped".
+    shuttles = {r["route_id"]: r.get("route_long_name") or r["route_id"] for r in _rows(gtfs_dir, "routes.txt")
+                if (r.get("route_type") or "").strip() != FERRY_ROUTE_TYPE}
+    network = build_rail(gtfs_dir, ROUTE_PREFIX, STATION_PREFIX, skip_routes=set(shuttles), city_end=WALL_ST_PIER_11)
     table = lirr.compile_feed(gtfs_dir, label=label, route_prefix=ROUTE_PREFIX, station_prefix=STATION_PREFIX)
+    boats = set(network["names"])
+    table["patterns"] = [p for p in table["patterns"] if p["route"] in boats]
     table["network"] = network
+    table["skipped"] = sorted(shuttles.values())
     table["fares"] = read_fares(gtfs_dir)
     return table
 
