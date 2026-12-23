@@ -17,6 +17,27 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   510 ms, 313 KB. CI Browser tests run 50860951289 (with real tiles): `/map/` 50, `/plan/` 48.
 - Not run: Browser tests on this branch (docs only); MapLibre options (no tile host reachable).
 
+## 2026-12-23 · CL-09 PR #15 with `main` a3a6f61 (CL-13) merged in · Claude
+
+- `python manage.py test myapp`: 442 OK. `npm test`: 81 passed, 0 failed. Only shared docs conflicted; CL-13 changed only `timetable.py` service-day maths, which Metro-North doesn't touch at build time.
+
+## 2026-12-23 · CL-09 PR #15 with `main` b74454a merged in, Muse's review items · Claude
+
+- `python manage.py test myapp`: 436 OK (15 in `test_mnr.py`, 4 new: shuffled stop_times, oversized
+  download, oversized unzip refused before extracting, bad file logged once then retried when it changes,
+  plus `status()` loading the data). `npm test`: 81 passed, 0 failed.
+- Only shared docs conflicted in the merge, no code.
+
+## 2026-12-22 · CL-09 Metro-North stage 1 · 309df94 · Claude
+
+- `python manage.py test myapp`: 373 tests, all pass (11 new in `test_mnr.py`). Live MTA feeds
+  are unreachable from the sandbox; the suite handles that as before.
+- `npm test`: 76 tests, all pass (after `npm ci` installed `linkedom`; without it 2 files fail to import).
+- Real-feed build, workflow "Build Metro-North data" run 51127288539: success. 6 lines, 112
+  stations (94 step-free), 889 timetable patterns, 23,772 trips, dates 20261217–20270523. Every
+  line's patterns start at Grand Central or a branch junction (Stamford, Bridgeport, Croton-Harmon).
+- Not run: Browser tests (no page changed), search suite (search untouched).
+
 ## 2026-12-23 · PR #16 with `main` b74454a merged in · Claude
 
 - `python manage.py test myapp`: 427 OK. `npm test`: 81 passed, 0 failed.
