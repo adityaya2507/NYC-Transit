@@ -25,7 +25,9 @@ MAX_BODY = 20_000
 EVENTS = {
     "trip_ok", "trip_none", "trip_error", "trip_offline_plan", "search_none", "search_error",
     "nav_start", "nav_arrived", "nav_reroute", "walk_estimated", "feedback_sent",
+    "walk_routed", "walk_busy",  # counted by the server (walking.py), not sent by browsers
 }
+SERVER_EVENTS = {"walk_routed", "walk_estimated", "walk_busy"}  # /api/event/ refuses these
 KINDS = {k for k, _ in Feedback.KINDS}
 POINT_DECIMALS = 3  # ~100 m
 
@@ -69,13 +71,13 @@ def clean_journey(journey):
             "basis": str(journey.get("basis") or "")[:20]}
 
 
-def count(name, day=None):
-    """Add one to today's counter for `name` (a known event)."""
-    if name not in EVENTS:
+def count(name, day=None, n=1):
+    """Add `n` (default one) to today's counter for `name` (a known event)."""
+    if name not in EVENTS or n < 1:
         return False
     day = day or timezone.localdate()
     row, _ = DailyCount.objects.get_or_create(day=day, name=name)
-    DailyCount.objects.filter(pk=row.pk).update(count=F("count") + 1)
+    DailyCount.objects.filter(pk=row.pk).update(count=F("count") + n)
     return True
 
 
@@ -116,7 +118,10 @@ def event_api(request):
     if not _same_origin(request):
         return HttpResponse(status=403)
     data = _json(request) or {}
-    return HttpResponse(status=204 if count(str(data.get("name") or "")) else 400)
+    name = str(data.get("name") or "")
+    if name in SERVER_EVENTS:  # only the server knows how a walk was answered
+        return HttpResponse(status=400)
+    return HttpResponse(status=204 if count(name) else 400)
 
 
 @staff_member_required
@@ -131,6 +136,10 @@ def metrics_page(request):
     rates = {
         "trip_failure": round(100 * (totals.get("trip_none", 0) + totals.get("trip_error", 0)) / trips, 1) if trips else None,
     }
+    fallback = totals.get("walk_estimated", 0) + totals.get("walk_busy", 0)
+    walks = totals.get("walk_routed", 0) + fallback
+    rates["walk_estimate"] = round(100 * fallback / walks, 1) if walks else None
+    rates["walk_busy"] = round(100 * totals.get("walk_busy", 0) / walks, 1) if walks else None
     feedback = Feedback.objects.all()[:50]
     by_kind = {label: Feedback.objects.filter(kind=k, created_at__date__gte=since).count() for k, label in Feedback.KINDS}
     response = render(request, "myapp/ops_metrics.html", {
