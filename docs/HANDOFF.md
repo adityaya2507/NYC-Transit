@@ -108,7 +108,9 @@ Navigation now records `nav_arrived` (once per journey) and `nav_reroute`. PR #1
 them. One `track()` call each, in your area. `myapp/test_walk_counts.py` is a new test file for my
 change. In `myapp/test_walking.py` I only touched `setUp` (resets the tally).
 
-**Limits:** counts since the last flush are lost on a restart or deploy (at most a minute's worth).
+**Limits:** counts since the last flush are lost on a restart, deploy or shutdown (at most a minute's worth;
+no final flush). A database error keeps the unwritten counts for the next flush and never repeats
+written ones (review fix, 2026-12-23). `nav_reroute` counts attempts, not successful reroutes.
 On Render free, the service sleeps after 15 minutes idle, which is also a restart.
 
 ## 2026-12-20 · Claude

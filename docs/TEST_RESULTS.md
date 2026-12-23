@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · CL-04b review fixes · branch `claude/cl-04b-walk-metrics` · Claude
+
+- `python manage.py test myapp`: 429 OK (1 new: a database error mid-flush keeps the unwritten counts,
+  doesn't repeat written ones, and still closes the connection). Mutation check: without the restore,
+  it fails. `npm test`: 82/82 (1 new: `oncePerJourney`).
+
 ## 2026-12-22 · CL-04b walk counters · branch `claude/cl-04b-walk-metrics` · Claude
 
 - `python manage.py test myapp`: 369 OK (7 new in `myapp/test_walk_counts.py`). Mutation check: with no

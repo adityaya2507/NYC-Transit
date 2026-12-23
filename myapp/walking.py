@@ -67,18 +67,28 @@ class RouterBusy(TimeoutError):
 
 
 def _flush():
-    """Write the walk counters to today's DailyCount rows. Never raises."""
+    """Write the walk counters to today's DailyCount rows. Never raises.
+
+    Best effort: a count that can't be written (database down) goes back into the tally for the next
+    flush; counts already written aren't repeated. Still lost: up to COUNT_FLUSH_SECONDS of counts on a
+    restart, deploy, free-plan sleep or shutdown (there's no final flush)."""
     with _tally_lock:
         pending = dict(_tally)
         _tally.clear()
+    from django.db import connection
     try:
-        from django.db import connection
         from .feedback import count
-        for name, n in pending.items():
-            count(name, n=n)
-        connection.close()  # this runs on its own thread: don't leave its connection open
+        for name in list(pending):
+            count(name, n=pending[name])
+            del pending[name]  # written: never replay it
     except Exception:  # counting must never break walking directions
-        pass
+        with _tally_lock:
+            _tally.update(pending)  # not written: try again next time
+    finally:
+        try:
+            connection.close()  # this runs on its own thread: don't leave its connection open
+        except Exception:
+            pass
 
 
 def note(event):

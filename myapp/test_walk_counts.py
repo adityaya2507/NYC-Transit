@@ -50,6 +50,29 @@ class WalkCountTests(TestCase):
         self.assertEqual({r.name: r.count for r in DailyCount.objects.all()}, {"walk_routed": 5, "walk_busy": 2})
         self.assertEqual(dict(walking._tally), {})
 
+    def test_a_database_failure_keeps_unwritten_counts_and_still_closes(self):
+        walking._tally.update({"walk_routed": 5, "walk_busy": 2})
+        real = feedback.count
+        calls = []
+
+        def flaky(name, n=1):
+            calls.append(name)
+            if len(calls) == 2:
+                raise RuntimeError("database down")
+            return real(name, n=n)
+
+        with patch.object(feedback, "count", side_effect=flaky), patch("django.db.connection.close") as close:
+            walking._flush()  # must not raise
+        close.assert_called_once()
+        written = {r.name: r.count for r in DailyCount.objects.all()}
+        self.assertEqual(len(written), 1)  # the first counter went in...
+        first = next(iter(written))
+        self.assertEqual(dict(walking._tally), {k: v for k, v in {"walk_routed": 5, "walk_busy": 2}.items() if k != first})
+        with patch("django.db.connection.close"):  # ...and the next flush writes only the rest, once
+            walking._flush()
+        self.assertEqual({r.name: r.count for r in DailyCount.objects.all()}, {"walk_routed": 5, "walk_busy": 2})
+        self.assertEqual(dict(walking._tally), {})
+
     def test_the_flush_waits_for_its_interval_and_runs_off_the_request(self):
         with patch.object(walking.threading, "Thread") as thread:
             walking.note("walk_routed")
