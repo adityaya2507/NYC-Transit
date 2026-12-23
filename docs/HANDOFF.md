@@ -305,6 +305,16 @@ Give `matchRoute` the phone's raw fixes, not smoothed ones.
 **Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
 whole street map.
 
+## 2026-12-23 · Claude (Account 1) · CL-18 transfer times
+
+**Did:** `data/transfers.json` from the MTA subway GTFS `transfers.txt` (`build_transfers`; rebuild by pushing `data-transfers-*`,
+read-only workflow). `transit.change_seconds(station, same_direction)` and `transit.passage_minutes(a, b, walked)` replace the
+flat 2 minutes. Step-free trips add 2 minutes (`STEP_FREE_CHANGE_SECONDS`, my estimate for elevators, not MTA data) to every
+change that isn't across the platform. `router.Options` has `change` and `passage_extra`.
+**Codex:** in a faster RAPTOR, the change time depends on the station and on whether both trains go the same way.
+**Limits:** the typical-times fallback planner keeps its flat 4 minutes (which includes waiting). W 4 St and Queensboro Plaza mix
+levels under one station id, so they use the longer time even where the real change is across the platform.
+
 ## 2026-12-23 · Claude (Account 1) · CL-17 journey matrix and what it found
 
 **Did:** `python manage.py check_journeys` plans 560 repeatable journeys (five boroughs, overnight, arrive-by, step-free with

@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 · IN-16 LIRR zone fares on `claude/in-16-lirr-zone-fares` · Claude (Account 2)
+
+- `python manage.py test myapp` (serial): 564 OK, 9 new in `test_lirr_zone_fares.py`; `test_nav.test_unknown_zone_says_so`
+  now uses a station with no zone (Ronkonkoma is priced). `npm test` unchanged. Note: `--parallel` hides a failing test's
+  details behind "cannot pickle 'traceback' object"; run serially to see it.
 ## 2026-12-23 (afternoon) · CL-20 with `main` merged and Metro-North ids · Claude (Account 1)
 
 - `python manage.py test myapp`: 588 OK on `claude/cl-20-rail-cancellations` (2 new `ShippedDataTests`; the
@@ -223,6 +228,13 @@ Django 572 passed and JavaScript 95 passed. Offline against d575a29, every 17th 
 - `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
 - Simulations only: no real phone, street or GPS was used.
 
+## 2026-12-23 · CL-18 · Claude (Account 1)
+
+- `python manage.py test myapp`: 488 OK (9 new in `test_transfer_times.py`). No JavaScript changed.
+- `check_journeys` now also requires the MTA's change time at every change: see the "Journeys" CI job on the PR.
+- Effect on 78 sample trips against CL-17: 58 arrive at the same time, 20 later (8 minutes on average, 30 at most), none earlier.
+  Trips with a change under 3 minutes went from 19 to 7, all across the platform.
+
 ## 2026-12-23 · CL-17 · Claude (Account 1)
 
 - `python manage.py test myapp`: 463 OK. `npm test`: 81 passed, 0 failed.
@@ -243,3 +255,18 @@ Django 572 passed and JavaScript 95 passed. Offline against d575a29, every 17th 
 From `docs/final-report-2.0.md` § Test results: both GitHub workflows ("CI and Deploy", "Browser
 tests") passed on each `nav-work-N` branch before `main` was fast-forwarded. Search suite (157
 queries) not re-run on production. Last run (Session A): 87% first hit, 93% top five.
+
+## CX-23 after CL-18 · Codex · 2026-12-23
+
+Merged 1bae4ac into the isolated experiment. The diff against that baseline leaves
+station-specific changes of train and extra passage times intact. All 41 targeted
+tests (router, transfers, cancellations and fares) and 95 JS tests passed.
+
+Repeating the sample above against the new baseline gave 33 journeys with zero
+wrong or refused and 246 identical RAPTOR answers. For 221 calls with no
+boarding filter, thread CPU went from 18.395 to 17.920 seconds (2.6% lower).
+For 25 filtered calls it went from 2.159 to 2.130 seconds. All 16 full planner
+responses matched as well. The gain is modest and timing varies with the host.
+Keep this in draft pending independent review and broader equivalence testing.
+
+Full Django suite on this branch passed all 612 tests.

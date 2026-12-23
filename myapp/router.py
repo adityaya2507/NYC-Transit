@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 INF = float("inf")
 MAX_ROUNDS = 5  # four changes is plenty for anywhere in the city
-CHANGE_SECONDS = 120  # getting from one train to another in the same station
+CHANGE_SECONDS = 120  # getting from one train to another in the same station, unless Options says otherwise
 STREET_WALK_TOLL_SECONDS = 1200  # walking out of the system mid-trip means paying again
 
 
@@ -43,6 +43,8 @@ class Options:
     boardable: object = None  # station -> bool (step-free: elevators working)
     street_walks: bool = True
     max_rounds: int = MAX_ROUNDS
+    change: object = None  # (station, same direction?) -> seconds needed to change trains there
+    passage_extra: int = 0  # seconds added to every walk between platforms or stations (elevators)
 
 
 def build_routes(timetable, day, live_trips=(), live_until=None, cancelled=None):
@@ -93,6 +95,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     options = options or Options()
     allowed = options.allowed or None
     boardable = options.boardable or None
+    change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
     for sid, secs in starts:
@@ -137,7 +140,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                         improved.add(sid)
                 label = previous.get(sid)
                 if label is not None and (boardable is None or boardable(sid)):
-                    ready = label[0] + (CHANGE_SECONDS if label[1][0] == "ride" else 0)
+                    came = label[1]
+                    ready = label[0] + (change(sid, routes[came[1]].direction == r.direction) if came[0] == "ride" else 0)
                     if trip is None or ready <= starts_[trip] + offsets[i]:
                         j = bisect_left(starts_, ready - offsets[i])
                         if j < len(starts_) and (trip is None or j < trip):
@@ -155,7 +159,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                     continue
                 if boardable is not None and not (boardable(sid) and boardable(other)):
                     continue
-                arrive = t + minutes * 60 + (0 if inside else STREET_WALK_TOLL_SECONDS)
+                arrive = t + minutes * 60 + options.passage_extra + (0 if inside else STREET_WALK_TOLL_SECONDS)
                 if arrive < best.get(other, INF) and arrive < best_goal:
                     best[other] = arrive
                     current[other] = (arrive - (0 if inside else STREET_WALK_TOLL_SECONDS),
@@ -165,13 +169,13 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         found = goal_time(current)
         if found and found[0] < best_goal:
             best_goal = found[0]
-            journeys.append(_no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]]), boardable))
+            journeys.append(_no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]]), boardable, change))
         if not marked:
             break
     return journeys
 
 
-def _no_backtracking(journey, boardable):
+def _no_backtracking(journey, boardable, change):
     """Change at the first station both trains share, not one further on: riding past Sutphin Blvd to
     Jamaica Center only to come back through Sutphin on the next train is the same trip, but sillier."""
     parts = journey["parts"]
@@ -184,7 +188,7 @@ def _no_backtracking(journey, boardable):
             sid = r1.stops[x]
             y = r2.index.get(sid)
             if y is not None and i2 < y < j2 and (boardable is None or boardable(sid)) and \
-                    r1.starts[t1] + r1.offsets[x] + CHANGE_SECONDS <= r2.starts[t2] + r2.offsets[y]:
+                    r1.starts[t1] + r1.offsets[x] + change(sid, r1.direction == r2.direction) <= r2.starts[t2] + r2.offsets[y]:
                 parts[n], parts[n + 1] = ("ride", r1, t1, i1, x), ("ride", r2, t2, y, j2)
                 break
     return journey
