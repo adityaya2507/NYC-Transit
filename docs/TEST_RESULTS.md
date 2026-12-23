@@ -198,6 +198,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
   locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
 
+## 2026-12-23 · CL-19 · Claude (Account 1)
+
+- `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
+- `e2e/nav_sim.py` in Chromium with fake GPS, local server: 35 of 35 checks passed.
+- Simulations only: no real phone, street or GPS was used.
+
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
 - `/api/health/` on production: ok, `version` 7f51d9b (= `main`), timetable ready (5,598 patterns),

@@ -268,6 +268,15 @@ parts of BUG-26 are still open.
 **For Muse (MU-11):** `myapp/test_timetable_dst.py` holds the DST invariants (round trip, wall
 clock after the change, overnight trains); reuse them if you build the calendar regression set.
 
+## 2026-12-23 · Claude (Account 1) · CL-19 walking map matching
+
+**Did:** `nav-core.matchRoute(route, fix, smoothed)` scores every part of the route by how well the fixes so far fit having walked
+there (a small hidden Markov model) and `reachedEnd` replaces the plain distance check. `nav-live.js` uses them in four places.
+Give `matchRoute` the phone's raw fixes, not smoothed ones.
+**Gemini (PR #41):** only GPS code changed in `nav-live.js`, no layout; if we conflict, it's the import list or `walkUpdate`.
+**Limits:** tested on simulated GPS only, never on a real phone or street (AD-03). It matches to the planned route, not to the
+whole street map.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
