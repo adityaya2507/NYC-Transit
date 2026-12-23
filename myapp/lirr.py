@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import timetable
 from .timetable import NEW_YORK, OFFSET_ROUND_SECONDS, _csv, _has, _seconds
+from .httpfetch import MAX_ZIP_BYTES, read_capped
 
 log = logging.getLogger(__name__)
 
@@ -67,15 +68,10 @@ def compile_feed(source, label="", route_prefix=ROUTE_PREFIX, station_prefix=STA
         entry = patterns.get(key)
         if entry is None:
             entry = patterns[key] = {"route": route, "dir": direction, "stops": stops, "offsets": offsets, "headsign": sign, "trips": {}}
-        entry["trips"].setdefault(service, []).append((start, trip_id))
+        entry["trips"].setdefault(service, []).append(start)
     for entry in patterns.values():
-        # "ids" runs beside "trips" (same order), so a train the live feed cancels can be found by its
-        # GTFS trip id (BUG-41). Older files have no "ids"; they still load (timetable.Timetable.trip_starts).
-        entry["ids"] = {}
-        for service, pairs in entry["trips"].items():
-            pairs.sort()
-            entry["trips"][service] = [start for start, _ in pairs]
-            entry["ids"][service] = [trip_id for _, trip_id in pairs]
+        for v in entry["trips"].values():
+            v.sort()
     return {"built": datetime.now(NEW_YORK).isoformat(timespec="seconds"), "source": label, "services": services,
             "patterns": list(patterns.values())}
 
@@ -83,7 +79,7 @@ def compile_feed(source, label="", route_prefix=ROUTE_PREFIX, station_prefix=STA
 def download_and_compile(path=RUNTIME_PATH):
     request = urllib.request.Request(SOURCE, headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=timetable.DOWNLOAD_TIMEOUT_SECONDS) as response:
-        raw = response.read()
+        raw = read_capped(response, MAX_ZIP_BYTES)
     with zipfile.ZipFile(io.BytesIO(raw)) as zf:
         table = compile_feed(zf, label=SOURCE)
     if table["patterns"]:

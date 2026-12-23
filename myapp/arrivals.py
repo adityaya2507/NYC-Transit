@@ -14,6 +14,7 @@ from google.protobuf.message import DecodeError
 from google.transit import gtfs_realtime_pb2
 
 from .mta import ROUTE_ALIASES
+from .httpfetch import MAX_FEED_BYTES, read_capped
 from .stations import catalog
 from .transit import direction_between, lirr_stations, mnr_stations
 from .transit import station as find_station
@@ -62,7 +63,7 @@ def fetch_feed(feed):
     """Download one feed's raw protobuf bytes (network call)."""
     request = urllib.request.Request(FEED_BASE + feed, headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=FEED_TIMEOUT_SECONDS) as response:
-        return response.read()
+        return read_capped(response, MAX_FEED_BYTES)
 
 
 def parse_feed(raw, route_prefix="", station_prefix=LIRR_STATION):
@@ -97,8 +98,6 @@ def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
     vehicles: {trip id: {"stop", "status", "at"}} (where the train last reported)
     cancelled: [{"id", "route", "dir", "origin", "date"}] subway trips that won't run, so the planner can
               drop their timetable copy too
-    rail_cancelled: [{"id", "route", "date"}] the same for a railroad feed (route_prefix given): LIRR and
-              Metro-North trip ids are their static GTFS ids
     timestamp: when the MTA made the feed
 
     Cancelled trips and skipped stops are left out of index and trips: a train that skips a stop must
@@ -106,7 +105,7 @@ def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
     """
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(raw)
-    index, trips, vehicles, cancelled, rail_cancelled = {}, [], {}, [], []
+    index, trips, vehicles, cancelled = {}, [], {}, []
     for entity in message.entity:
         if entity.HasField("vehicle"):
             v = entity.vehicle
@@ -123,9 +122,6 @@ def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
             if not route_prefix and (listed or update.trip.schedule_relationship in NOT_RUNNING):
                 cancelled.append({"id": update.trip.trip_id, "route": route, "dir": _direction(update.trip.trip_id, listed),
                                   "origin": _origin_seconds(update.trip.trip_id), "date": update.trip.start_date})
-            elif route_prefix and update.trip.trip_id and (listed or update.trip.schedule_relationship in NOT_RUNNING):
-                # A railroad's trip ids are its static GTFS ids, so the planner finds the timetable copy by id (BUG-41).
-                rail_cancelled.append({"id": update.trip.trip_id, "route": route, "date": update.trip.start_date})
             continue
         last_stop = stops[-1].stop_id[:-1] if stops[-1].stop_id[-1:] in (NORTH, SOUTH) else stops[-1].stop_id
         timeline = []
@@ -148,7 +144,7 @@ def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
                 "stops": timeline, "last": last_stop,
             })
     return {"index": index, "trips": trips, "vehicles": vehicles, "cancelled": cancelled,
-            "rail_cancelled": rail_cancelled, "timestamp": int(message.header.timestamp)}
+            "timestamp": int(message.header.timestamp)}
 
 
 STALE_SERVE_SECONDS = 120  # a feed this old is still shown (marked stale) while a fresh copy downloads
