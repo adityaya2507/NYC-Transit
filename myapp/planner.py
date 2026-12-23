@@ -31,6 +31,7 @@ NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min 
 FAR_WALK_SECONDS = 10 * 60  # an end this far from the subway: wait for the bus schedule to load
 BUS_LOAD_WAIT_SECONDS = 25
 MAX_BUS_PATTERNS_PER_END = 140  # bus patterns running near each end (a pattern is one route, one time band)
+MAX_EXPRESS_PATTERNS_PER_END = 24  # express buses (BM, BxM, QM, SIM, X) get their own share, so they never crowd out local ones
 BUS_WINDOW_BEFORE_SECONDS = 30 * 60
 BUS_FALLBACK_METRES = 4000
 BUS_FALLBACK_STOPS = 6
@@ -206,17 +207,20 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
         i = bisect.bisect_left(starts, lo - run)
         return i < len(starts) and starts[i] <= hi
 
-    def pick(near_list):
+    def pick(near_list, express=False, limit=MAX_BUS_PATTERNS_PER_END):
         out = []
         for _, sid in sorted(near_list):
             for pi in schedule.at_stop.get(sid, ()):
-                if pi not in out and not bus.is_express(schedule.patterns[pi].route) and running(pi):
+                if pi not in out and bus.is_express(schedule.patterns[pi].route) == express and running(pi):
                     out.append(pi)
-                    if len(out) >= MAX_BUS_PATTERNS_PER_END:
+                    if len(out) >= limit:
                         return out
         return out
 
-    chosen = list(dict.fromkeys(pick(near_start) + pick(near_goal)))
+    def pick_all(near_list):
+        return pick(near_list) + pick(near_list, express=True, limit=MAX_EXPRESS_PATTERNS_PER_END)
+
+    chosen = list(dict.fromkeys(pick_all(near_start) + pick_all(near_goal)))
     routes = []
     for pi in chosen:
         starts = schedule.starts(pi, ctx.day)
@@ -502,7 +506,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Show a real choice, not just near-copies of the fastest: the best trip without the LIRR (its own,
     # dearer ticket), the best by subway alone, and the best using a bus, if they're not far off.
     modes = lambda j: {p[1].mode for p in j["parts"] if p[0] == "ride"}
-    kinds = [lambda j: "lirr" not in modes(j), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j)]
+    express = lambda j: any(p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route) for p in j["parts"])
+    kinds = [lambda j: "lirr" not in modes(j), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j),
+             lambda j: not express(j)]  # an express bus costs $7.25: keep a regular-fare choice when there is one
     reach = best + VARIETY_SLACK_SECONDS
     for kind in kinds:
         if any(kind(j) for j in kept):

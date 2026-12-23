@@ -218,7 +218,7 @@ EXPRESS = re.compile(r"^(BM|BxM|BXM|QM|SIM|X)\d", re.I)  # premium-fare express 
 
 
 def is_express(route):
-    """Express buses cost a premium fare (no free transfer from the subway), so trips skip them."""
+    """Express buses (BM, BxM, QM, SIM, X): a premium fare ($7.25, or a step-up after a local ride; fares.py)."""
     return bool(EXPRESS.match(route or ""))
 
 
