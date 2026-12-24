@@ -104,7 +104,14 @@ Last updated: 2026-12-24 (16:40 UTC) by Claude (Account 2, integration owner): #
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
-| CP-02 | **Browser CI reliability:** add a Playwright-browser cache and install only Chromium for `quick` runs; verify PR #108's 10-minute Install timeout | in review | Copilot, 2026-12-24 | `copilot/cp-02-browser-ci-cache` | `.github/workflows/browser.yml`, `docs/HANDOFF.md`, `docs/TEST_RESULTS.md` |
+| CP-01 | **Timetable reliability:** review PR #111's coarse-mtime fix and stale/corrupted/timeout boundaries | blocked: review finding at PR #111, owner correction needed | Copilot, 2026-12-24 | `—` | `myapp/timetable.py`, `myapp/test_timetable_timeout.py`, review notes |
+| CP-02 | **Browser CI reliability:** cache Playwright browsers, shorten quick installs, verify PR #108's timeout | in review: PR #125 | Copilot, 2026-12-24 | `copilot/cp-02-browser-ci-cache` | `.github/workflows/browser.yml`, `docs/HANDOFF.md`, `docs/TEST_RESULTS.md` |
+| CP-03 | **Citi Bike regressions:** timestamp, unavailable dock/bike and beyond-10-dock boundaries | in review: findings on PR #114 and PR #117 | Copilot, 2026-12-24 | `—` | `myapp/citibike.py`, `myapp/bikeplan.py`, review notes |
+| CP-04 | **Routing benchmark:** reproduce 200-journey category split and independently validate chronology/fares/accessibility | in progress: existing 560-journey suite passed 0 wrong; exact category split still missing | Copilot, 2026-12-24 | `—` | `myapp/journey_checks.py`, benchmark report |
+| CP-05 | **Voice navigation:** queue, reroute, stale GPS, voice availability, mute and boarding/transfer cues | in review: finding on PR #121; 154 JS tests pass | Copilot, 2026-12-24 | `—` | `myapp/static/myapp/voice.js`, `nav-settings.js`, `voice.test.mjs` |
+| CP-06 | **Backend reliability:** PostgreSQL concurrency/recovery and malformed provider boundaries | in review: PR #33/#40 exact heads green; no additional local blocker | Copilot, 2026-12-24 | `—` | backend review notes |
+| CP-07 | **Service worker/offline:** install, activation, stale/live data and offline navigation | done: 154 JS suite includes passing service-worker and offline cases | Copilot, 2026-12-24 | `—` | `myapp/static/myapp/sw.test.mjs`, review notes |
+| CP-08 | **Production regression audit:** compare deployed commit against main and smoke test product surfaces | blocked: production DNS failed; production version workflow remains separate | Copilot, 2026-12-24 | `—` | production review notes |
 
 ## Codex backend
 
