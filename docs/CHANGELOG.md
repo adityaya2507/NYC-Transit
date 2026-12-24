@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Search quality is now measured against 519 real queries (up from 300), including businesses, borough-qualified
+  neighbourhoods, misspellings and out-of-area searches that should find nothing, with pass/fail accuracy and
+  latency thresholds so a search regression can't ship unnoticed (MU-02).
 - Trips to or from the JFK terminals now say what the AirTrain costs ($8.75, paid at Jamaica or Howard Beach), that
   it's free between terminals and runs every 5–15 minutes, apart from the subway fare. Only the options that use the
   AirTrain say so, and they show an AirTrain step instead of an hour's walk from Howard Beach or Jamaica (15 minutes

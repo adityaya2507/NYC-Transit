@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
+
+- New `myapp.test_search_gate` (10 tests: gate pass/fail/invalid, coordinates excluded from headline,
+  negative-group floor, cold-only latency floors, baseline regression, stratified sample, group filter,
+  cases file well-formed/unique): 10 OK in Bubblewrap isolation (no network, dummy secret, temp SQLite).
+- No live search-suite run: 519 queries at 2.1 s spacing is ~18 min against production and free providers;
+  deferred to an off-peak run against a deployed build. Gate thresholds are therefore uncalibrated against
+  a fresh baseline until that run.
+
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides
