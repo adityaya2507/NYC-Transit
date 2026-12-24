@@ -332,7 +332,7 @@ class Buses:
         self.first = min(starts) if starts else None
         self.last = max(ends) if ends else None
         self._days = {}
-        self._stand_ins = {}  # (nearest covered weekday, direction) -> the stand-in day to use
+        self._stand_ins = {}  # (feed or None for the whole schedule, nearest covered weekday, step) -> the stand-in day to use
 
     # where
     def near(self, point, metres, limit=None):
