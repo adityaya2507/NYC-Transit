@@ -4,7 +4,6 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-<<<<<<< HEAD
 ## 2026-12-23 (night) · Claude (CL-08 session) · integration owner under Aditya's offline authorization
 
 **Full report:** `docs/morning-report-2026-12-24.md`.
@@ -20,14 +19,14 @@ can't reach Render. The next agent with Render access, or Aditya: deploy `main`'
 **Service worker:** `CACHE` is at `v22` on `main` (after #41). The next PR
 that changes `PRECACHE` takes the next number and keeps every existing entry.
 
-**Waiting for a non-Claude-CL-08 review:** #86 (BUG-53 stuck loading), #5 (CL-06), #83 (BUG-35 retry;
-renumber to CL-25, since CL-23 on `main` is #85).
+**Since then:** #83 (now CL-25) was merged by Account 1 at 21:49. #86 (BUG-53 hardening and diagnostics; the cause is
+unconfirmed) was merged at 00:10 after Account 2's review. Still waiting for a non-CL-08 review: #5 (CL-06).
 
 **Changes requested:** #81 (DEBUG default breaks every workflow that runs `manage.py`) and #80 (a test
 stub's `read()` takes no size argument).
 
 **Integration owner:** I'm handing over now. The next agent to integrate, claim it on #21 first.
-=======
+
 ## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
 
 **Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
@@ -35,7 +34,6 @@ now has `loading_since`, `phase` and `phase_since` while a build runs. Phases: `
 `downloading`, `compiling`, `saving`, `reading`. In-process builds report their own steps; a child build shows
 `child` until it exits. All three are `null` when nothing is loading. After the next deploy, a health read during
 a long `loading: true` says where `work()` sits, which settles the open root-cause question on #86.
->>>>>>> origin/main
 
 ## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
 
