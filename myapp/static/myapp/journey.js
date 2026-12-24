@@ -10,7 +10,7 @@ import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil } from "./trip.js";
 import { doorText } from "./walk.js";
-import { boarding, tripAhead } from "./nav-core.js";
+import { airtrainStep, boarding, tripAhead } from "./nav-core.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-journey";
@@ -26,7 +26,9 @@ export function stagesOf(option) {
   const stages = [];
   option.legs.forEach((leg, i) => {
     const nextRide = option.legs.slice(i + 1).find((l) => l.kind === "ride");
-    if (leg.kind === "walk") stages.push({ kind: "walk", leg, target: leg.to, ends: nextRide?.depart ?? (leg.final ? option.arrive_at : null) });
+    // The AirTrain at JFK (airtrain.py) is a step of its own, not a street walk to the terminal.
+    if (leg.how === "airtrain") stages.push({ kind: "change", leg, target: leg.to, ends: nextRide?.depart ?? null, airtrain: true });
+    else if (leg.kind === "walk") stages.push({ kind: "walk", leg, target: leg.to, ends: nextRide?.depart ?? (leg.final ? option.arrive_at : null) });
     else if (leg.kind === "transfer") stages.push({ kind: "change", leg, target: leg.at, ends: nextRide?.depart ?? null });
     else {
       // Before a ride there's a wait on the platform, unless a walk or change already covers it.
@@ -124,10 +126,20 @@ export function runJourney(container, opts) {
     return tripAhead(option.legs.slice(option.legs.indexOf(ride) + 1), ride.arrive + late, { late });
   }
 
+  /** How to make a change: same platform, the other one, or the AirTrain. */
+  function changeHow(leg, at) {
+    const airtrain = airtrainStep(leg);
+    if (airtrain) return t(...airtrain.how);
+    return leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(at)?.leg.toward?.[0] || "" });
+  }
+
   function stageTitle(stage) {
     switch (stage.kind) {
       case "walk": return t("journey.walkTo", { place: stage.target?.name || "" });
-      case "change": return t("journey.change", { place: stage.target?.name || "" });
+      case "change": {
+        const airtrain = airtrainStep(stage.leg);
+        return airtrain ? t(...airtrain.title) : t("journey.change", { place: stage.target?.name || "" });
+      }
       case "wait": return t("journey.boardAt", { place: stage.leg.from?.name || "" });
       case "ride": return t("journey.getOff", { place: stage.target?.name || "" });
       default: return t("journey.arrived");
@@ -182,7 +194,7 @@ export function runJourney(container, opts) {
       card.append(el("p", "meta", stage.leg.exit ? doorText(stage.leg.exit, false) : doorText(stage.leg.entrance, true)));
     }
     if (stages[index + 1]?.kind === "ride") card.append(boardBox(stages[index + 1]));
-    if (stage.kind === "change") card.append(el("p", "meta", stage.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(index)?.leg.toward?.[0] || "" })));
+    if (stage.kind === "change") card.append(el("p", "meta", changeHow(stage.leg, index)));
 
     const trouble = problem();
     const parts = [card];
@@ -298,7 +310,7 @@ export function runJourney(container, opts) {
           detail.append(more);
         }
       } else if (s.kind === "change") {
-        detail.append(el("p", "meta", s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(i)?.leg.toward?.[0] || "" })));
+        detail.append(el("p", "meta", changeHow(s.leg, i)));
       } else if (s.kind === "arrived") {
         if (timed) detail.append(el("p", "meta", t("journey.eta", { time: clockText(new Date(option.arrive_at * 1000)) })));
         if (option.exits?.length) detail.append(exitList(option.exits, s.leg.to?.name || s.leg.from?.name || "", false));
