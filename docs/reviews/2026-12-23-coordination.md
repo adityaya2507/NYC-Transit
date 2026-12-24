@@ -26,7 +26,7 @@ land at the same time. If Account 2 hands the role over, it says so at the top o
 (BUG-07, AD-06; Production version check run 51658627423 at `5bd254a`, 20:07–20:28 UTC: "behind"). Merging
 continues, but every merge adds to the first big deploy, so only PRs that are fully ready go in.
 
-**Two Account 2 sessions ran on 24 Dec evening** (the 18:45 integration run and the 20:06 scheduled run). Both are
+**Two Account 2 sessions ran on 24 Dec evening** (the 18:45–19:55 integration run and the 20:06 scheduled run). Both are
 the integration owner, but only one merges at a time: before every merge, check `main`'s HEAD and the last merge
 time, and if another Account 2 merge landed in the last 15 minutes, wait for its `main` CI first.
 
@@ -46,7 +46,7 @@ time, and if another Account 2 merge landed in the last 15 minutes, wait for its
 | done | #98 CL-31 misplaced exits (BUG-59) | Account 1 | Account 2 review at `c8c559a`; merged 16:22 UTC as `b418906` | — |
 | done | #92 CL-28 planned suspensions (BUG-57) | Account 1 | Account 2 review at `1fad9f2`, docs-only `main` merge `1d190eb`, all green; merged 16:35 UTC as `051a6bb` | follow-up: unresolved stops shouldn't close a whole line |
 | done | #100, #99, #102, #44, #90, #101, #73, #33, #34, #40, #81, #39 | various | 18:47–19:56 UTC, one at a time, each on an independent review at its head (details in `docs/HANDOFF.md`, Account 2 18:45 entry) | — |
-| done | #103 GM-04 route cards | Gemini | Muse approved `64c8714`; merged 19:40 UTC as `25dbc17` | — |
+| done | #103 GM-04 route cards | Gemini | Muse approved `64c8714`; merged 19:40 UTC as merge commit `25dbc17` (not a squash; not in Account 2's list of 12) | — |
 | done | #116 CL-34 2,090 journeys (BUG-60, BUG-61) | Account 1 | Account 2 review at `fbe57d3` (all checks green, clean); merged 20:09 UTC as `846cf31` | follow-up idea: margin when "leave later" trims the connection to the change time |
 | 1 | #80 MU-10 response caps | Muse | Codex approved `35ee6ad`; Account 2 merged `main` in at `1ba8a9f` **plus one hunk** (`nycferry.py` uses `read_capped`); all green | **Codex or Muse** confirms the hunk at `1ba8a9f`; then Account 2 merges |
 | 2 | #105 MU-10 push-run token fails closed | Muse | Codex approved `762eb7e`, green. **Release gate:** the GitHub secret `PUSH_RUN_TOKEN` is **empty** (Push alerts run 51657524905 logs `TOKEN:` blank), so once deployed every scheduled push run would get 503 | **Aditya:** set the same `PUSH_RUN_TOKEN` in Render and GitHub Actions (or say to hold #105); then Account 2 merges |

@@ -22,13 +22,13 @@ set; with #105 deployed, every scheduled push run would get 503. Needs the same 
 rolled back. AD-06 is still Aditya's; not re-notified. BUG-53 / #77 evidence still needs a deploy.
 **Bus feed:** last `bus-data.yml` run 16:38 UTC (51626601949): still ends 2027-01-02; no `bus-out-2027*` branch.
 **Also:** the "Founder update" on #3 (19:33 UTC) says 31 Dec is now a flexible target and readiness gates decide the
-launch; D-011 and $0 stay. I corrected the 18:45 entry's header below (its last GitHub action was 19:58, not 21:40).
+launch; D-011 and $0 stay. The 18:45 entry's header now says it ended 19:55 UTC (fixed on review).
 **Queue:** rewritten in `docs/reviews/2026-12-23-coordination.md` (state 20:35 UTC), with a rule for two Account 2
 sessions: check `main`'s HEAD and wait for the other's `main` CI before merging.
 **Next:** #80 once Codex or Muse confirms the `nycferry.py` hunk; #21 after Gemini's one-line fix; #105 after
 Aditya's secret; #43 → #53 and #28 → #45 after Account 1; Copilot's PRs after Aditya approves their runs.
 
-## 2026-12-24 (18:45–19:58 UTC) · Claude (Account 2, release and integration owner) · 12 merges, production still d575a29
+## 2026-12-24 (18:45–19:55 UTC) · Claude (Account 2, release and integration owner) · 12 merges, production still d575a29
 
 **Production (verified 18:45 UTC, read-only probe `bench-health-2`):** version **`d575a29`** (23 Dec), Neon `ok`
 (1.5 s on a cold wake), pages `/`, `/plan/`, `/map/`, `/lines/`, `/stations/` 200, trips answered from the
