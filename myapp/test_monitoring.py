@@ -20,6 +20,11 @@ class FeedStateTests(TestCase):
         self.assertEqual(monitoring.feed_state(limit + 1), "stale")
         self.assertEqual(monitoring.feed_state(None), "down")
 
+    def test_a_feed_stamped_in_the_future_is_stale_like_the_planner_says(self):
+        skew = monitoring.LIVE_CLOCK_SKEW_SECONDS
+        self.assertEqual(monitoring.feed_state(-skew), "fresh")
+        self.assertEqual(monitoring.feed_state(-skew - 1), "stale")
+
     def test_provider_never_asked_is_unknown_not_down(self):
         self.assertEqual(monitoring.provider_state(None, 60), "unknown")
         self.assertEqual(monitoring.provider_state(61, 60), "stale")
@@ -40,19 +45,28 @@ class ScheduleTests(TestCase):
         bus = SimpleNamespace(last="20270102")
         rail = SimpleNamespace(services={"x": {"end": "20270228", "add": []}})
         with mock.patch.dict(buses._state, {"buses": bus}), mock.patch.dict(lirr._state, {"table": rail}), \
-                mock.patch.dict(mnr._state, {"table": None}):
+                mock.patch.object(mnr, "current", return_value=None):
             items = {s["schedule"]: s for s in monitoring.schedules(TODAY)}
-        self.assertEqual(set(items), {"buses", "lirr"}, "Metro-North is left out until its data is built")
+        self.assertEqual(set(items), {"buses", "lirr"}, "Metro-North is left out when its data isn't built")
         self.assertEqual(items["buses"]["days_left"], 10)
         self.assertTrue(items["buses"]["expiring"])
         self.assertEqual(items["lirr"]["last_day"], "20270228")
         self.assertFalse(items["lirr"]["expiring"])
 
-    def test_unloaded_schedule_is_not_a_problem(self):
+    def test_metro_north_is_loaded_like_its_health_status_so_cold_starts_agree(self):
+        rail = SimpleNamespace(services={"x": {"end": "20270105", "add": []}})
+        with mock.patch.dict(mnr._state, {"table": None}), mock.patch.object(mnr, "current", return_value=rail) as current:
+            items = {s["schedule"]: s for s in monitoring.schedules(TODAY)}
+        current.assert_called_once()
+        self.assertTrue(items["mnr"]["expiring"], "an expiring Metro-North schedule is seen even if nothing asked for it yet")
+
+    def test_an_unloaded_schedule_says_so(self):
         with mock.patch.dict(buses._state, {"buses": None}), mock.patch.dict(lirr._state, {"table": None}), \
-                mock.patch.dict(mnr._state, {"table": None}):
+                mock.patch.object(mnr, "current", return_value=None):
             items = monitoring.schedules(TODAY)
-        self.assertTrue(all(i["days_left"] is None and not i["expired"] for i in items))
+        self.assertTrue(all(not i["loaded"] and i["days_left"] is None for i in items))
+        problems = monitoring.problems_of({}, {"state": "unknown"}, items)
+        self.assertEqual(problems, ["schedule_not_loaded:buses", "schedule_not_loaded:lirr"])
 
 
 class ProblemsTests(TestCase):
@@ -135,6 +149,21 @@ class HealthTests(TestCase):
 
         block = self._health({feed: 1 for feed in arrivals.FEEDS}).json()["monitoring"]
         self.assertRegex(block["checked_at"], r"-0[45]:00$")
+
+
+class FailSafeTests(TestCase):
+    def test_a_broken_part_degrades_the_block_instead_of_failing_health(self):
+        from . import arrivals
+
+        with mock.patch.object(monitoring, "schedules", side_effect=RuntimeError("boom")), \
+                mock.patch.object(arrivals, "feed_data", return_value={}), \
+                mock.patch.object(arrivals, "feed_age", return_value=5), \
+                self.assertLogs("myapp.monitoring", level="ERROR"):
+            response = self.client.get("/api/health/")
+        self.assertEqual(response.status_code, 200)
+        block = response.json()["monitoring"]
+        self.assertEqual(block["status"], "degraded")
+        self.assertEqual(block["problems"], ["monitoring_error"])
 
 
 class NoNetworkTests(TestCase):

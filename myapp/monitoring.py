@@ -7,14 +7,18 @@ decide what riders see, so "stale" here means "riders are being shown scheduled 
 
 Nothing here downloads anything: it reads what the health check and the rest of the app fetched.
 """
+import logging
 from datetime import datetime
 
 from .accessibility import STALE_OUTAGES_SECONDS
 from .buses import EXPIRY_WARNING_DAYS, NEW_YORK, coverage
-from .planner import LIVE_MAX_AGE_SECONDS
+from .planner import LIVE_CLOCK_SKEW_SECONDS, LIVE_MAX_AGE_SECONDS
+
+log = logging.getLogger(__name__)
 
 FRESH, STALE, DOWN, UNKNOWN = "fresh", "stale", "down", "unknown"
 OK, DEGRADED = "ok", "degraded"
+MONITORING_ERROR = "monitoring_error"
 # Elevator outages: a step-free trip stops trusting the list after this.
 ELEVATORS_STALE_SECONDS = STALE_OUTAGES_SECONDS
 # Service alerts are refreshed when someone opens a page (a minute's cooldown). On the free plan a
@@ -22,11 +26,13 @@ ELEVATORS_STALE_SECONDS = STALE_OUTAGES_SECONDS
 ALERTS_STALE_SECONDS = 60 * 60
 
 
-def feed_state(age_seconds, max_age=LIVE_MAX_AGE_SECONDS):
-    """fresh / stale / down for one realtime feed, from the age of its last copy (None: no copy)."""
+def feed_state(age_seconds, max_age=LIVE_MAX_AGE_SECONDS, skew=LIVE_CLOCK_SKEW_SECONDS):
+    """fresh / stale / down for one realtime feed, from the age of its last copy (None: no copy could be
+    read). The same window the planner accepts (planner.live_feed_is_current): a copy stamped further in
+    the future than the allowed clock skew is rejected there, so it is stale here too."""
     if age_seconds is None:
         return DOWN
-    return FRESH if age_seconds <= max_age else STALE
+    return FRESH if -skew <= age_seconds <= max_age else STALE
 
 
 def feeds_summary(feed_ages, max_age=LIVE_MAX_AGE_SECONDS):
@@ -72,21 +78,25 @@ def last_service_day(services):
     return max(days) if days else None
 
 
-def schedule_summary(name, last, today=None):
-    return {"schedule": name, "last_day": last, **coverage(last, today)}
+def schedule_summary(name, last, today=None, loaded=True):
+    return {"schedule": name, "loaded": loaded, "last_day": last, **coverage(last, today)}
 
 
 def schedules(today=None):
-    """Bus, LIRR and Metro-North schedule ends, from the tables already loaded (never loads one)."""
+    """Bus, LIRR and Metro-North schedule ends. Buses and the LIRR are read from the tables already loaded
+    (loading them is minutes of work; `loaded: false` until then). Metro-North loads the way
+    `mnr.status()` does for the health check, so the list is the same before and after a cold start;
+    it is left out only when its data isn't built."""
     from . import buses, lirr, mnr
 
     out = []
     bus_table = buses._state.get("buses")
-    out.append(schedule_summary("buses", bus_table.last if bus_table else None, today))
+    out.append(schedule_summary("buses", bus_table.last if bus_table else None, today, loaded=bus_table is not None))
     lirr_table = lirr._state.get("table")
-    out.append(schedule_summary("lirr", last_service_day(lirr_table.services) if lirr_table else None, today))
-    mnr_table = mnr._state.get("table")
-    if mnr_table is not None:  # Metro-North only exists once its data is built
+    out.append(schedule_summary("lirr", last_service_day(lirr_table.services) if lirr_table else None, today,
+                                loaded=lirr_table is not None))
+    mnr_table = mnr.current()
+    if mnr_table is not None:
         out.append(schedule_summary("mnr", last_service_day(mnr_table.services), today))
     return out
 
@@ -108,13 +118,25 @@ def problems_of(feeds, elevators_info, schedule_list):
     for item in schedule_list:
         if item["expiring"]:
             problems.append(f"schedule_expiring:{item['schedule']}")
+    for item in schedule_list:
+        if not item.get("loaded", True):
+            problems.append(f"schedule_not_loaded:{item['schedule']}")
     return problems
 
 
 def summary(feed_ages, today=None, now=None):
     """The `monitoring` block of /api/health/. `status` is `degraded` whenever there is a problem;
     it never changes the health check's HTTP status, which stays about the database (deploy checks
-    rely on that)."""
+    rely on that). It never raises: if a part can't be read the block says so instead of failing health."""
+    try:
+        return _summary(feed_ages, today, now)
+    except Exception:  # noqa: BLE001 - monitoring must never take the health check down with it
+        log.exception("monitoring summary failed")
+        return {"status": DEGRADED, "problems": [MONITORING_ERROR],
+                "checked_at": datetime.now(NEW_YORK).isoformat(timespec="seconds")}
+
+
+def _summary(feed_ages, today=None, now=None):
     feeds = feeds_summary(feed_ages)
     elevators_info = elevators_summary()
     schedule_list = schedules(today)
@@ -126,7 +148,8 @@ def summary(feed_ages, today=None, now=None):
         "elevators": elevators_info,
         "alerts": alerts_summary(now),
         "schedules": schedule_list,
-        "thresholds": {"feed_stale_s": LIVE_MAX_AGE_SECONDS, "elevators_stale_s": ELEVATORS_STALE_SECONDS,
-                       "alerts_stale_s": ALERTS_STALE_SECONDS, "schedule_warning_days": EXPIRY_WARNING_DAYS},
+        "thresholds": {"feed_stale_s": LIVE_MAX_AGE_SECONDS, "feed_clock_skew_s": LIVE_CLOCK_SKEW_SECONDS,
+                       "elevators_stale_s": ELEVATORS_STALE_SECONDS, "alerts_stale_s": ALERTS_STALE_SECONDS,
+                       "schedule_warning_days": EXPIRY_WARNING_DAYS},
         "checked_at": datetime.now(NEW_YORK).isoformat(timespec="seconds"),
     }

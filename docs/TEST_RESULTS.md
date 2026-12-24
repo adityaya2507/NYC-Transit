@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · IN-80 (#62) review fixes on current `main` · Claude (Account 2)
+
+- `python manage.py test myapp`: 789 OK, 3 skipped (PostgreSQL-only). `test_monitoring.py` now 18 (new: future-stamped feed,
+  Metro-North loaded on a cold start, unloaded schedules flagged, fail-safe block).
+- `npm test`: 157 passed, 0 failed.
+
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
 - New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and

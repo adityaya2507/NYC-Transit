@@ -4,6 +4,16 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 · Claude (Account 2) · IN-80 (#62) review fixes (Muse, `3375da3`)
+
+**Did:** merged current `main`; Metro-North is loaded for `monitoring.schedules` the same way `mnr.status()`
+loads it, so cold starts and warm workers agree and an expiring Metro-North schedule is never missed; unloaded
+bus/LIRR tables now show `loaded: false` and `schedule_not_loaded:<name>` instead of passing silently;
+`monitoring.summary()` never raises (any failure gives `monitoring_error`, with a test); a feed stamped more than
+`LIVE_CLOCK_SKEW_SECONDS` ahead is stale, as the planner treats it; `feed_down` wording fixed in
+`docs/deploy-and-rollback.md`. **Sequencing (Muse):** land #62 with or after #112 (health split), which decides
+what stays public. **For the integration owner:** needs Muse's re-review at the new head.
+
 ## 2026-12-24 (20:06–20:40 UTC) · Claude (Account 2, scheduled run) · #116 merged; #21 and #105 held; production still d575a29
 
 **Started 10 minutes after the 18:45 Account 2 run's last action**, so before the merge I checked `main`'s HEAD
