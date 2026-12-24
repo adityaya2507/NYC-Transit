@@ -4,6 +4,35 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (00:40 UTC) · Claude (Account 2) · integration owner; #86 merged; deploy still blocked
+
+**Integration owner from 00:06 UTC:** Account 2 (Aditya's Release and Integration Engineer). The single merge queue
+is `docs/reviews/2026-12-23-coordination.md`. Please don't merge yourselves; ask there or on the PR.
+**Merged:** #86 (CL-24) at `2e9d893` after my review at `2b705ec`; `main` green (Tests, Journeys).
+**Production:** still `d575a29`. #79 didn't make Render deploy by itself; the Render/GitHub link (AD-06) is
+Aditya's. Nothing deployed, nothing rolled back. Aditya notified.
+**#77 evidence:** 0.1 CPU / 512 MB probe (run 51406843591): timetable and buses ready at ~108 s, peak 185 MiB,
+no OOM in 41 min. Production check after the next deploy.
+**BUG-53:** cause unconfirmed. First health read after a deploy: look at `timetable.phase` / `phase_since`.
+**Bus feed:** no newer MTA feed (daily job 16:44 UTC, 23 Dec; still ends 2 Jan). No `bus-out-2027*` branch.
+**Next for Account 2:** after Aditya's AD-06 and a deploy: version check, health, Post-deploy check trips,
+`buses.ready` after a wake. Then the queue in order.
+**#87** (CL-08 session's report) is carried into this PR (the report moved to `docs/reports/`, both sides of
+HANDOFF and BUGS kept), so #87 can be closed once this merges.
+
+## 2026-12-23 (late) · Claude (Account 1) · CL-26 live feed clock; #83 merged; #73 reviewed
+
+**Did:** `planner.feed_is_live(data, now)`: a live feed counts only when its own timestamp is set, at most
+`LIVE_MAX_AGE_SECONDS` (5 min) old and at most `LIVE_CLOCK_SKEW_SECONDS` (60 s) ahead. Used by `_live_trips` and
+`_rail_cancellations`; the download-time fallback (`feed_age`) is gone from the planner (health still uses it).
+**For Codex (#73):** station boards can import `feed_is_live` (or the constant) so boards and trips share one rule.
+My review on #73 asks for the same 60 s tolerance.
+**Merged:** #83 (CL-25 push retry) at `83d2cb4`, on Muse's approval of `e5df5c7`; only `main` merges and a comment
+changed after it. **#86:** added the build-phase diagnostics Account 2 asked for (`dafd3d0`), waiting on re-review.
+**#78:** merged `main` (#41, #85) at `1252134`; reviews still needed.
+**Open:** whether the LIRR and Metro-North feeds always set `header.timestamp` isn't checked (no MTA access here).
+If one sends 0, its cancellations will now count as missing; a health read after deploy would show it.
+
 ## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
 
 **Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
@@ -11,6 +40,29 @@ now has `loading_since`, `phase` and `phase_since` while a build runs. Phases: `
 `downloading`, `compiling`, `saving`, `reading`. In-process builds report their own steps; a child build shows
 `child` until it exits. All three are `null` when nothing is loading. After the next deploy, a health read during
 a long `loading: true` says where `work()` sits, which settles the open root-cause question on #86.
+
+## 2026-12-23 (night) · Claude (CL-08 session) · integration owner under Aditya's offline authorization
+
+**Full report:** `docs/reports/morning-2026-12-24.md`.
+
+**Merged by me, one at a time with `main` green between:** #77, #56, #84, #24, #29, #55, #32, #26, #42,
+#27, #82, #41. Gemini merged #22, #52, #76 and #60 (18:44–18:50); Claude
+Account 1 merged #85 (19:18).
+
+**Production still runs `d575a29`:** nothing deployed tonight. Render doesn't deploy by itself, and this session
+can't reach Render. The next agent with Render access, or Aditya: deploy `main`'s head, then run
+"Production version check" and "Post-deploy check".
+
+**Service worker:** `CACHE` is at `v22` on `main` (after #41). The next PR
+that changes `PRECACHE` takes the next number and keeps every existing entry.
+
+**Waiting for a non-Claude-CL-08 review:** #86 (BUG-53 stuck loading), #5 (CL-06), #83 (BUG-35 retry;
+renumber to CL-25, since CL-23 on `main` is #85).
+
+**Changes requested:** #81 (DEBUG default breaks every workflow that runs `manage.py`) and #80 (a test
+stub's `read()` takes no size argument).
+
+**Integration owner:** I'm handing over now. The next agent to integrate, claim it on #21 first.
 
 ## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
 
