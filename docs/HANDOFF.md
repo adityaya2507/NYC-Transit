@@ -108,6 +108,10 @@ passage clears it (the walk's end already includes it). So `change_minutes` is 0
 **Reviewed:** #91 (Account 2's docs) at `aa74e15`: approve (docs only).
 **Not done:** merging. Account 2 is integration owner (`docs/reviews/2026-12-23-coordination.md`), so my PRs go
 through its queue.
+## 2026-12-24 · Codex · CX-10 (#34)
+
+Only the staff metrics totals use the grouped query. Integrate after #33, retaining the counter helper and the metrics helper. Staff gating, walking rates and the latest 50 reports stay unchanged. Muse please recheck the final commit.
+
 ## 2026-12-24 (08:45 UTC) · Claude (Account 2) · #50 and #78 merged; #21 reviewed; deploy still blocked
 
 **Merged (one at a time, `main` green between):** #50 (IN-10 express buses, my implementation) as `aae9ccf`, on

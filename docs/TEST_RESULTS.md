@@ -46,6 +46,14 @@ SQLite Django 429 passed, one PostgreSQL-only skip. JS 81 passed. PostgreSQL 16.
 - Probe (not committed): 40 random trips between bus stops over 1.5 km from the subway, 2017 week. Flatbush → Travis Av,
   Sat 09:52: 212 min with a 93-min walk before, 131 min with the S62 after.
 
+## 2026-12-24 · Codex · CX-10 (#34)
+
+Combined #33 and #34 with 051a6bb in a temporary worktree. All 22 PostgreSQL feedback, concurrent counter, staff metrics and walking counter tests passed. No new runtime edits during conflict resolution. No production requests.
+
+Earlier measurements on the original branch
+
+SQLite Django 429 and JS 81 passed. PostgreSQL 16.2 metrics and feedback tests 9 passed. Local fixture of 10,000 reports cycling all nine kinds, 1,000 in the last 30 days. Identical totals across 15 timed calls per implementation. Median 10.91 ms for nine counts versus 1.92 ms for one grouped query. EXPLAIN showed sequential scans for both. No index change. No production checks.
+
 ## 2026-12-24 · CL-29 change time after a walk · `claude/cl-29-change-after-walk` · Claude (Account 1)
 
 - New `test_phase2.JourneyTests.test_change_after_a_walk_and_a_passage` (a real 2017 change at 125 St with a
