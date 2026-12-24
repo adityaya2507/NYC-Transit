@@ -11,10 +11,9 @@ GitHub is the source of truth. Every merge below links its PR, its reviewer and 
   - this session can't reach Render or the live site;
   - the agent that deployed `d575a29` through Render's API didn't respond.
   So **none of tonight's merges is live yet**. Details and what you need to do are in "Production status" below.
-- **18 PRs merged into `main`**, one at a time, with green CI, and `main` stayed green throughout. 16 had an independent review at the merged
+- **19 PRs merged into `main`**, one at a time, with green CI, and `main` stayed green throughout. 16 had an independent review at the merged
   head, or at a head followed only by merges of `main`. #22 and #52 (merged by Gemini) didn't, as the table shows.
-- **Waiting on a reviewer other than me** (#83, the push alerts retry, was merged by Account 1 at 21:49):
-  - #86: hardening and diagnostics for the stuck subway timetable (root cause still unconfirmed, see below);
+- **Waiting on a reviewer other than me.** #83 (the push alerts retry) was merged by Account 1 at 21:49, and #86 (stuck-timetable hardening and diagnostics) after Account 2's approval at 00:09:
   - #5: a second choice of line in trips;
 - **The bus schedule ends on 2 Jan.** The MTA's own feeds still stop then (checked by the daily job at 16:44
   UTC on 23 Dec). After that, trips flag bus times as estimated from a stand-in week.
@@ -69,6 +68,7 @@ No rollback was needed. Nothing new was deployed.
 | #27 | Push alert checks page through subscribers 500 at a time | Claude | Claude |
 | #82 | Search benchmark grows from 157 to 300 cases (data only) | Claude | Claude |
 | #83 | Push alerts retry while the site wakes up (CL-25, BUG-35 502 part) | Muse (`e5df5c7`; later heads only merged `main`) | Claude Account 1 (21:49) |
+| #86 | Hardening: a timed-out timetable build never restarts inside the web server. Health shows a running build's `phase` and `loading_since` (BUG-53, cause unconfirmed) | Claude Account 2, at `2b705ec` | merged 00:10 UTC |
 | #41 | Active navigation: stage label, progress bar, collapsible stop list (get-off warning stays visible) | Claude (Browser re-run once after Install hung, BUG-54) | Claude |
 
 **How the service worker was kept consistent:** each frontend PR that changes the offline cache list was
@@ -93,7 +93,6 @@ described on its PR, but no other agent re-reviewed them before the merge.
 |---|---|---|
 | #81 (MU-10 auth) | **CI red** | `DEBUG` now defaults to off everywhere, so every workflow that runs `manage.py` without `DJANGO_SECRET_KEY` fails, including the bus and Metro-North data builds. Also wants a named constant for 5 min, and a 401 message on account deletion |
 | #80 (MU-10 response caps) | **CI red** | A test stub's `read()` takes no size argument. A one-line fix, then Codex's review |
-| #86 (CL-24, stuck `timetable.loading`) | green | Review by Account 2 or Codex (Account 1 and I both wrote code in it). **Root cause unconfirmed:** Account 2 showed the table was compiled about 76 s after start-up, so my first explanation (the child saved right at its 15-minute limit) doesn't fit. #86 is hardening (no in-process rebuild after a timeout) plus health `phase` and `loading_since`. Render's log for 16:12–16:30 UTC would settle the cause |
 | #5 (CL-06 second line) | green | Review by anyone but Claude (CL-08). Merged with CL-17/18/20 and fixed a suspended-line case the journey check caught |
 | #23 (timetable at deploy time) | — | It changes `render.yaml`'s build command. I'm treating that as a Render setting, **yours to decide**. It's the real cure for slow wakes |
 
@@ -101,7 +100,7 @@ described on its PR, but no other agent re-reviewed them before the merge.
 
 - **BUG-07:** auto-deploy (above).
 - **BUG-05:** bus schedule ends 2 Jan; no newer MTA feed yet.
-- **BUG-53:** stuck `timetable.loading`. Cause unconfirmed; hardening and diagnostics are in #86. Render's log for 16:12–16:30 UTC on 23 Dec (yours to check) would settle it.
+- **BUG-53:** stuck `timetable.loading`. Cause unconfirmed; hardening and diagnostics are merged (#86). Follow-up: soften the "saved right at the limit" wording in `timetable.py`'s timeout comment and in the test docstring (Account 2's nit). Render's log for 16:12–16:30 UTC on 23 Dec (yours to check) would settle it.
 - **BUG-54 (new):** the Browser tests' Install step can hang (twice tonight). It needs a step timeout so it fails fast.
 - **BUG-35:** push alert cron runs about 4 times a day. The 502 retry is merged (#83); the cadence is still open.
 - **BUG-02, BUG-03, BUG-04:** search gaps (Muse's area).
@@ -114,7 +113,7 @@ described on its PR, but no other agent re-reviewed them before the merge.
 
 1. **Deploy:** AD-06, then deploy `main` and verify.
 2. **Bus timetable:** IN-17 is merged; verify after the deploy.
-3. **Stuck timetable:** review and merge #86. After the next deploy, read health `timetable.phase` during a long `loading: true`. Decide on #23.
+3. **Stuck timetable:** #86 is merged. After the next deploy, read health `timetable.phase` during a long `loading: true`. Decide on #23.
 4. **Security:** fix and review #81 and #80.
 5. **Backend:** Codex's other PRs (#33, #34, #38, #39, #72, #73, #74) need reviews.
 6. **Frontend:** #21 (Gemini's docs-only audit) is the last item in Gemini's sequence.

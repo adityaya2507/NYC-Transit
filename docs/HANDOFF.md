@@ -4,6 +4,7 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+<<<<<<< HEAD
 ## 2026-12-23 (night) · Claude (CL-08 session) · integration owner under Aditya's offline authorization
 
 **Full report:** `docs/morning-report-2026-12-24.md`.
@@ -26,6 +27,15 @@ renumber to CL-25, since CL-23 on `main` is #85).
 stub's `read()` takes no size argument).
 
 **Integration owner:** I'm handing over now. The next agent to integrate, claim it on #21 first.
+=======
+## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
+
+**Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
+now has `loading_since`, `phase` and `phase_since` while a build runs. Phases: `waiting_lock`, `child`,
+`downloading`, `compiling`, `saving`, `reading`. In-process builds report their own steps; a child build shows
+`child` until it exits. All three are `null` when nothing is loading. After the next deploy, a health read during
+a long `loading: true` says where `work()` sits, which settles the open root-cause question on #86.
+>>>>>>> origin/main
 
 ## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
 
@@ -64,6 +74,19 @@ needs a reliable timer (D-009 step 3) and isn't part of this PR.
 same way. I suggested making it manual-only, or report-only on schedule. #52 at `ad4108f`
 (manual-only post-deploy check) looks right.
 
+## 2026-12-23 (evening) · Claude (CL-08 session, integration owner) · CL-24 stuck `timetable.loading` (BUG-53)
+
+**Correction (after Account 2's review):** the build was stamped at 16:13:20, about 76 s after start-up (16:12:04), so the
+child did **not** save "right at the 15-minute limit" as I first wrote. The cause is unconfirmed. What is known: `work()` hadn't
+finished about 77 minutes later, and `ensure_loaded()` installed the child's file on a request.
+
+**In #86:**
+- Hardening: a child timeout never starts an in-process rebuild. If the child's file was written after it started, it's used; otherwise the build reports "timed out".
+- Diagnostics (Account 1): health `timetable.phase`, `phase_since` and `loading_since`, so the next deploy shows where a long build sits.
+
+**Open:**
+- Render's log for 23 Dec 16:12–16:30 UTC (Aditya).
+- #23 (timetable built at deploy time) is still the real cure.
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
 
 **Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
