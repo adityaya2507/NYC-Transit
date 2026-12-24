@@ -7,7 +7,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 ## 2026-12-24 (20:20 UTC) · Claude (Account 1) · BUG-62 outages matched by equipment number
 
 - `accessibility.status()` now places an outage by its equipment number in `elevators.json` first, and by station name and lines only for elevators missing from that list. Shared names such as Gun Hill Rd and Pelham Pkwy no longer block both stations.
-- The audit's 36 St and 7 Av entries had no listed elevators on the ambiguous stations, so they already matched one station each in practice.
+- For 36 St and 7 Av, `elevators.json` lists elevators only at 7 Av (F/G, 240), so an outage there now matches by number. An outage under either name whose elevator isn't in the list still falls back to the name and blocks every match (errs safe, as before).
 - #116 (CL-34) has all CI green at fbe57d3 and is waiting for review. #120 (CL-35 audit) is green and needs a docs review. Its BUGS row for BUG-62 should become "fixing (this PR)" when both merge; that's a docs conflict only, so keep both sides.
 
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
