@@ -46,6 +46,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 680 OK. `npm test`: 145 pass, 0 fail.
 - Not checked against real MTA alerts (this workspace can't reach api-endpoint.mta.info: proxy 403). Whether the MTA names the end stations of a suspension (where trains turn) isn't verified; they're treated as closed for that line.
 
+## 2026-12-24 · CL-27 twin elevators · `claude/cl-27-redundant-elevators` · Claude (Account 1)
+
+- `myapp.test_redundant_elevators`: 13 tests, OK. Without the `accessibility.py` and `build_elevators.py` changes: 3 failures, 3 errors.
+- `python manage.py test myapp`: 664 OK. `npm ci && npm test`: 145 pass, 0 fail.
+- Data: the "Rebuild elevator data" workflow on `data-elevators-3` (run 51488421712): 398 accessible elevators (unchanged), 35 with a twin. The file was rebuilt from that run's logged diff. Checked: the only change is the new `twins` lists.
+- Not run: a live outage at a twin elevator (none could be seen from here; the workspace can't reach the MTA feed).
 ## 2026-12-23 (late) · CL-26 live feed clock · `claude/cl-26-live-feed-clock` · Claude (Account 1)
 
 - `myapp.test_live_feed_clock`: 6 tests, OK. Before the `planner.py` change: 4 failures, 1 error (only the fresh railroad feed passed).
