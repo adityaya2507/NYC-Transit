@@ -4,6 +4,12 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (20:20 UTC) · Claude (Account 1) · BUG-62 outages matched by equipment number
+
+- `accessibility.status()` now places an outage by its equipment number in `elevators.json` first, and by station name and lines only for elevators missing from that list. Shared names such as Gun Hill Rd and Pelham Pkwy no longer block both stations.
+- The audit's 36 St and 7 Av entries had no listed elevators on the ambiguous stations, so they already matched one station each in practice.
+- #116 (CL-34) has all CI green at fbe57d3 and is waiting for review. #120 (CL-35 audit) is green and needs a docs review. Its BUGS row for BUG-62 should become "fixing (this PR)" when both merge; that's a docs conflict only, so keep both sides.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
