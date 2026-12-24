@@ -1329,7 +1329,7 @@ function renderTripOptions() {
     for (const option of others) {
       const card = option.walk_only
         ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
-        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, onOpen: () => chooseOption(option) });
+        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen: () => chooseOption(option) });
       card.classList.add("alt-option");
       const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
       if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
@@ -1351,7 +1351,10 @@ function renderTripOptions() {
   const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
   if (fittedFor !== where) { // a new trip only, not refreshes
     fittedFor = where;
-    if (isPhone()) showSheetForPreview();
+    if (isPhone()) {
+      showSheetForPreview();
+      summary.scrollIntoView({ block: "nearest" });
+    }
     fitTrip(chosen);
   }
   redraw();
