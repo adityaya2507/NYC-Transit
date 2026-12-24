@@ -2,6 +2,7 @@
 import io
 from datetime import date, datetime
 from pathlib import Path
+from unittest import mock
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -126,6 +127,40 @@ class StandInDayTests(SimpleTestCase):
 
     def test_inside_the_schedule_nothing_changes(self):
         self.assertEqual(self.schedule().reference_day(date(2026, 12, 25)), (date(2026, 12, 25), True))
+
+    def test_each_feed_gets_its_own_stand_in(self):
+        # CL-30 (BUG-58): the Staten Island feed starts later than the others. A Saturday before the
+        # schedule borrows a Saturday each feed covers, so Staten Island isn't left without buses.
+        b = buses.Buses.__new__(buses.Buses)
+        sat = {"days": "0000010", "add": [], "remove": []}
+        b.services = {"m:SAT": dict(sat, start="20261008", end="20270102"), "si:SAT": dict(sat, start="20261012", end="20270102")}
+        b.first, b.last, b._stand_ins = "20261008", "20270102", {}
+        self.assertEqual(b.services_on(date(2017, 7, 15)), {"m:SAT", "si:SAT"})
+        self.assertFalse(b.reference_day(date(2017, 7, 15))[1])
+        self.assertEqual(b.services_on(date(2026, 10, 10)), {"m:SAT", "si:SAT"})  # SI has no 10 Oct: its own Saturday
+        self.assertFalse(b.reference_day(date(2026, 10, 10))[1])  # so those times are a stand-in
+        self.assertEqual(b.reference_day(date(2026, 10, 17)), (date(2026, 10, 17), True))
+
+    def test_a_partial_first_day_is_not_a_stand_in(self):
+        # A feed's first day can carry only a handful of trips (the old feed ran the rest): skip it.
+        b = buses.Buses.__new__(buses.Buses)
+        b.services = {"q:WKD": {"days": "1111100", "start": "20261009", "end": "20270102", "add": [], "remove": []},
+                      "q:FEW": {"days": "1111001", "start": "20261008", "end": "20270102", "add": [], "remove": []}}
+        b.first, b.last, b._stand_ins = "20261008", "20270102", {}
+        b.patterns = [mock.Mock(trips={"q:WKD": [1] * 50, "q:FEW": [1]})]
+        ref, exact = b.reference_day(date(2017, 7, 13))  # a Thursday before the schedule
+        self.assertEqual((ref, exact), (date(2026, 10, 15), False))
+        self.assertEqual(b.services_on(date(2017, 7, 13)), {"q:WKD", "q:FEW"})
+
+    def test_the_bundled_schedule_has_buses_in_every_borough_on_every_stand_in_day(self):
+        schedule = buses.current(wait_seconds=60)
+        self.assertIsNotNone(schedule)
+        for day in (date(2017, 7, d) for d in range(10, 17)):  # the test timetable's week
+            active = schedule.services_on(day)
+            feeds = {sid.split(":")[0] for sid in active}
+            self.assertEqual(feeds, {sid.split(":")[0] for sid in schedule.services}, day)
+            trips = sum(len(p.trips.get(sid, ())) for p in schedule.patterns for sid in active)
+            self.assertGreater(trips, 20000, day)
 
     def test_the_bundled_schedule_gives_fridays_in_january_a_full_weekday(self):
         schedule = buses.current(wait_seconds=60)

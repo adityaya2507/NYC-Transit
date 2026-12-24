@@ -65,3 +65,10 @@ plain link to the MTA fares page).
 2. Move map tiles off `tile.openstreetmap.org` before any promotion.
 3. Read and record the current MTA developer terms and Firebase free-tier limits (marked **check**).
 4. Have the privacy policy and terms drafts reviewed before publishing them.
+
+## NYC Ferry (added 2026-12-23, IN-06)
+
+| Source | Licence | What we use | Obligations |
+|---|---|---|---|
+| NYC Ferry static GTFS (`nycferry.connexionz.net/rtt/public/resource/gtfs.zip`, linked from ferry.nyc/developer-tools) | NYC Ferry Developer Terms: "non-exclusive, non-transferable, non-assignable, revocable" rights to use the developer tools to support our product, subject to the ferry.nyc Terms and Conditions. No attribution or caching rules are stated | Routes, landings, timetable, published fares. Built in CI, bundled | Stop if revoked. **Muse (MU-09): please read the linked ferry.nyc Terms and Conditions and confirm.** |
+

@@ -13,7 +13,7 @@ from .stations import catalog
 from .test_favorites import CONFIG, auth, fake_verify
 
 SUB_URL = "/api/push/subscriptions/"
-SUBSCRIPTION = {"endpoint": "https://push.example.com/abc", "keys": {"p256dh": "pub", "auth": "secret"}}
+SUBSCRIPTION = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": "BAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8", "auth": "AAECAwQFBgcICQoLDA0ODw"}}
 
 
 def statuses(**by_route):
