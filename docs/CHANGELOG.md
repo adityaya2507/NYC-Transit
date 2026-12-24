@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Trips no longer tell you to set off early and then wait a long time for a connection: the earlier trains are the latest that still make it (BUG-61). Trips no longer ride past a station both trains stop at, walk, and come back through it (BUG-60). Journey checks grow from 600 to 2,090 (CL-34).
 - Trips planned for a time with planned work go around it: when the MTA says there are no trains on part of a line (the usual weekend "no [1] trains between 125 St and 191 St"), no option boards, leaves or rides through those stations on that line, unless nothing else gets there. A whole-line planned suspension now closes the line too (BUG-57, CL-28).
 - A station's exit list and the entrance a walk heads for no longer include another station's exits: Herald Sq
   showed Union Sq's stairs at Broadway & 14th St, and Union St (R) an elevator in Greenpoint (CL-31, BUG-59).
