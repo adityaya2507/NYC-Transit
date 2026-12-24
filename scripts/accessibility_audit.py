@@ -26,7 +26,8 @@ for s in acc_st:
         continue
     covered = set()
     for eid, e in es:
-        covered |= set(e["lines"] or s["lines"])
+        # No line data: only a single-line station can say which platform it reaches; elsewhere it covers nothing.
+        covered |= set(e["lines"] or (s["lines"] if len(s["lines"]) == 1 else ()))
     missing = set(s["lines"]) - covered
     if missing:
         gaps.append((s, sorted(missing), sorted(covered & set(s["lines"]))))

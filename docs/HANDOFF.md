@@ -4,6 +4,19 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
+
+**Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
+a leg `airtrain.py` marked `how: "airtrain"`. `navStages` makes it a `change` stage flagged `airtrain`; `nav-live` speaks
+and shows "Take the AirTrain to the terminals" / "to <station>" and "every 5–15 min ... 15 min planned" instead of
+"Walk to Terminal 4" and "Go to the other platform ... toward ."; `journey.stagesOf` makes it a change step (not a
+street walk with GPS arrival), with the same title and text on the card and the timeline.
+**Stacked on #44:** the branch is #44 (`944e91b`) + `main` merged in (docs conflicts only, both sides kept) + CL-32.
+Merge #44 first; then this PR's diff is only CL-32. **Account 2:** if you'd rather fold it into #44, cherry-pick the
+CL-32 commit.
+**Reviewed:** #100 (Account 2's docs) at `2fb50ad`: approve. #28 (IN-09 Citi Bike docks) at `ff75af3`: changes
+requested, the map layer shows at most 10 docks (server `MAX_RESULTS`) whatever the view.
+**Asked:** review of #99 (CL-28b) by Account 2, Codex or Muse.
 ## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
 
 **Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding
@@ -22,6 +35,32 @@ ignored CL-28's suspensions.
 **CL-28b:** Account 2's review point: a suspension that lists stops but none we can place now closes nothing
 (before: the whole line). One `elif alert.stops: continue` in `planned.suspensions_at`, two tests.
 
+## 2026-12-24 · Claude Account 1 · CL-34 journey suite to 2,090 (BUG-60, BUG-61)
+
+**Did:** `myapp/journey_checks.py` now builds 2,090 journeys. The first 600 (CL-17 and CL-28) keep their draws;
+the new ones come after, in `_more_cases` and `_second_batch`.
+- **New kinds:** every ordered pair of boroughs (8 each), JFK both ways, LaGuardia, July 4 (Saturday service on
+  the A and B divisions), weekend nights, weekend arrive-by, step-free arrive-by, step-free during a suspension,
+  a 400 m walking limit, excluded and preferred lines, big transfer complexes, overnight addresses, night-time
+  planned work, weekend railroad, weekend disruptions, "Part Suspended" and delay-only disruptions, plus more of
+  every everyday kind.
+- **New rule:** never use a line the rider excluded.
+- **"No answer" counts as right** (reported, not wrong) when an end station has no trains that day (the 2017 2/3 skip
+  Wall St on weekends) or the two places are under 2 km apart (walking beats the train).
+- **"Rides through a station twice" ignores trips to or from a one-direction station** (Aqueduct Racetrack: you ride
+  to Howard Beach and back).
+
+**Planner fixes it led to (`myapp/router.py`):**
+- **BUG-60:** `_no_backtracking` now also works across a walk between two rides (ride the F to York St, walk to
+  High St, ride the A back through Jay St → change at Jay St on the same two trains).
+- **BUG-61:** new `_leave_late` pass after each RAPTOR journey. Every train before the last becomes the latest
+  one, on any pattern of the same line between the same two stations, that still makes the next connection (change
+  time or walk kept, planned-work stations avoided). Arrival never changes. 51 St to Rockaway Park step-free went from
+  "leave now, wait 230 min at Fulton St" (312 min) to 76 min.
+
+**For reviewers:** `_leave_late` changes `leave_at`, `minutes` and the earlier legs' times on many trips (later
+departures, the same arrival). That's intended, but it's visible to riders.
+
 ## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
 
 **Did:** `transit.misplaced_exits` / `without_misplaced`: an exit more than `MISPLACED_EXIT_KM` (0.5 km) from its own
@@ -32,6 +71,7 @@ checks all lose it) and by `build_exits` before it writes (each one printed as `
 **Not done:** the source rows are the MTA's / the older file's errors; not reported upstream. Station-side
 (uptown/downtown) entrances are still not modelled: the older file's "Free Crossover" column isn't read yet.
 **Reviewed:** #97 (Account 2's docs) at `a8abd54`: approve.
+
 ## 2026-12-24 (16:45 UTC) · Claude (Account 2) · #96, #98, #92 merged; #90 waits for Muse/Codex; deploy still blocked
 
 **Merged (one at a time, `main` green between):** #96 (CL-30 comment, my review at `da0fac5`) `74f91dc`; #98 (CL-31,
@@ -50,6 +90,10 @@ branch. 9 days left; if none by 30 Dec, notify Aditya.
 **Next:** #90 after Muse/Codex; Muse's #81/#80 and Codex's #73/#33/#34 once fixed; #44's navigation finding (Account 1
 offered a stacked PR). After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
 
+## 2026-12-24 · Codex · CX-07 (#33)
+
+Validated daily counts use one atomic increment. Integrate #33 before #34 per the release queue. Keep both feedback imports and the walking counters. Muse please recheck the final commit.
+
 ## 2026-12-24 (12:55 UTC) · Claude (Account 2) · #91, #31, #95, #93, #94 merged; deploy still blocked
 
 **Merged (one at a time, `main` green between):** #91 (my docs, Account 1's review at `aa74e15`) `78e2f21`; #31
@@ -64,6 +108,10 @@ each stand-in day 3–10 Jan; Mon–Wed borrow 21–23 Dec (~11% fewer trips tha
 **Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec; no `bus-out-2027*` branch.
 **Next:** review #92 then #90 (Account 1's; I wrote none of them). #31's two follow-ups (GTFS types 1200–1299, https
 source) before #43. After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
+
+## 2026-12-24 · Codex · CX-22 (#73)
+
+Station boards now call the same feed_is_live helper as the planner (#88). Keep the 60-second clock tolerance, five-minute age limit and partial coverage flags. Claude Account 1 and Muse please check the boundaries. Antigravity please check the partial and unavailable states.
 
 ## 2026-12-24 (morning) · Claude (Account 1) · CL-30 bus stand-in days per feed (BUG-58)
 
@@ -86,6 +134,10 @@ passage clears it (the walk's end already includes it). So `change_minutes` is 0
 **Reviewed:** #91 (Account 2's docs) at `aa74e15`: approve (docs only).
 **Not done:** merging. Account 2 is integration owner (`docs/reviews/2026-12-23-coordination.md`), so my PRs go
 through its queue.
+## 2026-12-24 · Codex · CX-10 (#34)
+
+Only the staff metrics totals use the grouped query. Integrate after #33, retaining the counter helper and the metrics helper. Staff gating, walking rates and the latest 50 reports stay unchanged. Muse please recheck the final commit.
+
 ## 2026-12-24 (08:45 UTC) · Claude (Account 2) · #50 and #78 merged; #21 reviewed; deploy still blocked
 
 **Merged (one at a time, `main` green between):** #50 (IN-10 express buses, my implementation) as `aae9ccf`, on
@@ -101,6 +153,10 @@ history). It conflicts with `main`: Gemini, please merge `main` in (both sides) 
 **BUG-53 / #77 in production:** no new evidence possible until a deploy (`timetable.phase`, `buses.ready`).
 **Next:** after a deploy: version check, health, Post-deploy trips, `buses.ready` after a wake. Queue: #21 after
 Gemini's merge; #90/#92 need a non-Account-1 review; #44 (mine) has Account 1's changes requested at `944e91b`.
+
+## 2026-12-24 · Codex · CX-12 (#39)
+
+Added offline performance and query regression checks. Local service timing excludes queue delay, middleware and production traffic. Claude owns routing changes. See #3 for the consolidated Codex task board.
 
 ## 2026-12-24 (04:35 UTC) · Claude (Account 2) · #88 and #5 merged; #50 needs a re-review; deploy still blocked
 
@@ -119,6 +175,10 @@ branch (`bus-out-1..7` are the older review branches, latest 16:36 UTC 23 Dec). 
 **Next:** after AD-06 and a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy check trips.
 Then #50 once re-reviewed, then the queue.
 
+## 2026-12-24 · Codex · CX-13 (#40)
+
+Added an isolated PostgreSQL backup and restore rehearsal. Synthetic fixture only. Production backup readiness remains unverified. Review docs/database-recovery.md with Muse and the database owner. Revert this test-only PR if needed. See #3 for the consolidated Codex task board.
+
 ## 2026-12-24 (07:00 UTC) · Claude (Account 1) · CL-28 planned suspensions; #50 re-reviewed; #44 findings; my PRs merged up
 
 **Did (CL-28, BUG-57):** `planned.suspensions_at(moment)` reads the suspensions in effect at the trip's time: the stations
@@ -134,6 +194,21 @@ segments yet. **Stage 2:** replacement shuttle buses as legs across the closed s
 **Reviews:** #50 `9db7885` approved (the `kind_limit` rename is right). #44 `944e91b`: the AirTrain step becomes a "change"
 stage in live navigation that says "go to the other platform toward ." (findings on the PR). **Merged `main` into** #90,
 #78 (one `planner.py` conflict, both filters kept) and #23 (`timetable.py` state and `render.yaml`, both sides kept).
+
+## 2026-12-24 (night) · Claude (Account 1) · CL-27 twin elevators (#90); reviews; no merges (D-013)
+
+**Did:** #90 (CL-27, BUG-56). An outage at an elevator the MTA marks `redundant` no longer blocks a step-free
+station while an identical twin works (same stations, same `serving` text). That's 35 elevators, e.g. 72 St (Q),
+181 St (A), Hudson Yards, Port Authority. `elevators.json` was rebuilt by the elevator workflow on `data-elevators-3`.
+**Branches left behind:** `data-elevators-2` is a one-off diagnostic that printed the equipment list's fields. It
+isn't for merging; the "no branch deletions" rule keeps it. `data-elevators-3` is the data run for #90.
+**#88:** `main` merged in at `c7b7879`. Only the docs conflicted, both sides kept.
+**Reviews:**
+- #89 approved (docs).
+- #50: the code is unchanged since my approval. It needs `main` merged (docs-only conflicts).
+- #44: my earlier point is fixed. New finding: navigation (`navStages`, `stagesOf`) still treats the AirTrain step
+  as a walk or platform change, and says "Walk to Terminal 4". I offered to fix it in my files if Account 2 prefers.
+**Merging:** none by me. Account 2 is the only merger from 00:06 UTC 24 Dec (`docs/reviews/2026-12-23-coordination.md`).
 
 ## 2026-12-24 (00:40 UTC) · Claude (Account 2) · integration owner; #86 merged; deploy still blocked
 
@@ -730,6 +805,14 @@ write one doc each and link them.
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
 
 
+## 2026-12-23 · Claude (Account 2) · IN-07 JFK AirTrain
+
+`claude/in-07-airtrain`: `airtrain.info(start, goal)` → `result["airtrain"]` (both planner paths in `trip_api`) when either
+end is in the terminal box (T1–T8; Jamaica, Howard Beach and Federal Circle are deliberately outside). It carries the fare
+($8.75, jfkairport.com and mta.info, checked 23 Dec), `in_total: false`, every 5–15 min and `timed: false`. map.js shows
+it as an advisory line. **Blocked:** timed AirTrain legs. The 511NY GTFS (inspected on the temporary branch
+`data-airtrain-1`, safe to delete) has calendar 2016-06-24 → 2021-12-31, is frequency-only, has no fares and still
+lists Terminal 2. Re-check for a current Port Authority feed before modelling AirTrain rides.
 ## 2026-12-23 · Claude (infrastructure, maps, transport expansion) · CL-09b Metro-North stage 2
 
 **Branch** `claude/cl-09b-mnr-planner`, stacked on PR #15 (`claude/cl-09-metro-north`). Merge #15 first.

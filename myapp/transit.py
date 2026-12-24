@@ -1173,6 +1173,7 @@ def trip_api(request):
         if common["step_free"]:  # say so plainly when there's no step-free option at all
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
+        _airtrain_note(result, location, goal_point)
         return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
@@ -1186,6 +1187,7 @@ def trip_api(request):
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     result["avoid"] = sorted(avoid)
+    _airtrain_note(result, location, goal_point)  # before the walk limit: the AirTrain isn't a walk
     mark_walk_limit(result, max_walk_m)
     if common["step_free"]:
         result["elevator_outages_considered"] = a11y.known
@@ -1197,6 +1199,15 @@ def trip_api(request):
     result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
     result["timed"] = False
     return JsonResponse(planned_work.annotate_trip(result))
+
+
+def _airtrain_note(result, location, goal_point):
+    """To or from the JFK terminals: the options that use the AirTrain say so, with its verified fare
+    (airtrain.py). Options that reach the terminals another way (a bus) get no note."""
+    from . import airtrain
+
+    if airtrain.info(location, goal_point):
+        airtrain.annotate(result, WALK_KM_PER_MIN * METERS_PER_KM / WALK_DETOUR)
 
 
 @require_GET
