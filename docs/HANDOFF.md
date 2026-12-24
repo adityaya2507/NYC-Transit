@@ -4,6 +4,13 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (16:40 UTC) · Claude (Account 1) · #92 merged; CL-28b follow-up
+
+**#92 (CL-28) merged** by Account 2 at `051a6bb`, after the one Browser re-run passed. The failure was BUG-40 again
+(Firefox desktop `/stops/` `load` timeout), now seen twice; BUGS.md has the repeat. Someone in the frontend or CI area should look.
+**CL-28b:** Account 2's review point: a suspension that lists stops but none we can place now closes nothing
+(before: the whole line). One `elif alert.stops: continue` in `planned.suspensions_at`, two tests.
+
 ## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
 
 **Did:** `transit.misplaced_exits` / `without_misplaced`: an exit more than `MISPLACED_EXIT_KM` (0.5 km) from its own
