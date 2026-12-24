@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- The first trips after the site wakes up (planned with typical times while the timetable loads) also go around planned
+  suspensions now: no option rides "no [1] trains between 125 St and 191 St", and a whole-line planned suspension
+  closes the line, unless nothing else gets there (CL-33).
 - Planned work: a suspension whose stations we can't match no longer closes its whole line in the trip planner; the alert still shows on the trip (CL-28b).
 - Step-free trips: when one elevator is out but the MTA lists an identical one beside it that works (for example the five street elevators at 72 St on the Q, or 181 St's three on the A), the station stays usable instead of being avoided. If every twin is out, or the elevators aren't identical, the station is avoided as before (CL-27, BUG-56).
 - Trips planned for a time with planned work go around it: when the MTA says there are no trains on part of a line (the usual weekend "no [1] trains between 125 St and 191 St"), no option boards, leaves or rides through those stations on that line, unless nothing else gets there. A whole-line planned suspension now closes the line too (BUG-57, CL-28).
