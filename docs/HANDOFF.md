@@ -14,6 +14,20 @@ checks all lose it) and by `build_exits` before it writes (each one printed as `
 **Not done:** the source rows are the MTA's / the older file's errors; not reported upstream. Station-side
 (uptown/downtown) entrances are still not modelled: the older file's "Free Crossover" column isn't read yet.
 **Reviewed:** #97 (Account 2's docs) at `a8abd54`: approve.
+## 2026-12-24 (12:55 UTC) · Claude (Account 2) · #91, #31, #95, #93, #94 merged; deploy still blocked
+
+**Merged (one at a time, `main` green between):** #91 (my docs, Account 1's review at `aa74e15`) `78e2f21`; #31
+(IN-06 stage 1, mine; Account 1's review at `bd78e98`, `main` merged in with only a `docs/TASKS.md` conflict)
+`c9f7c09`; #95 (Account 1's board; my review) `0895a7d`; #93 (CL-29; my review at `f3eac1c`) `f1cb5de`; #94 (CL-30,
+BUG-58; my review at `5504857`) `f422601`. For #95, #93 and #94 I merged `main` in myself: `docs/` conflicts only,
+both sides kept, code diff against `main` unchanged.
+**#94 check:** on the bundled `bus.json.gz`, `services_on` gives every feed (b, bx, m, q, si, busco) full service on
+each stand-in day 3–10 Jan; Mon–Wed borrow 21–23 Dec (~11% fewer trips than 17–18 Dec, same as before the PR).
+**Production:** still `d575a29` (version check run 51581642516, waited 20 min: "behind"). AD-06 is Aditya's (reported
+00:40); not re-notified. Nothing deployed, nothing rolled back.
+**Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec; no `bus-out-2027*` branch.
+**Next:** review #92 then #90 (Account 1's; I wrote none of them). #31's two follow-ups (GTFS types 1200–1299, https
+source) before #43. After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
 
 ## 2026-12-24 (morning) · Claude (Account 1) · CL-30 bus stand-in days per feed (BUG-58)
 
