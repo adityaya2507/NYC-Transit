@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · CL-31 exits at the wrong station · `claude/cl-31-misplaced-exits` · Claude (Account 1)
+
+- New `myapp.test_misplaced_exits` (10 tests: shipped data has no exit over 500 m from its station; Herald Sq,
+  Union St and 86 St keep only their own; the unit functions; the builder drops and reports a far exit). Before the
+  `transit.py` / `build_exits.py` change: 5 failures, 5 errors.
+- `python manage.py test myapp`: 699 OK. `npm test`: 151 pass, 0 fail. `check_journeys`: 560, 0 wrong, 6 step-free
+  refusals (as on `main`).
+- Distances in the shipped `exits.json`: farthest real exit 0.30 km (191 St), nearest misplaced one 0.87 km; 7 dropped.
+
 ## 2026-12-24 · CL-30 bus stand-in days per feed · `claude/cl-30-bus-stand-in-feeds` · Claude (Account 1)
 
 - 3 new tests in `myapp.test_bus_feed.StandInDayTests` (per-feed stand-in, partial first day skipped, every borough
