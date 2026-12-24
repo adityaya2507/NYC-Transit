@@ -75,11 +75,11 @@ Last reviewed: December 2026.
 | Routing | JFK and LaGuardia need AirTrain / buses | No data in the app yet (phase 3) |
 | Map | Train positions are estimates (the subway feeds have no GPS) | Shown as estimates; nothing better is published |
 | Map | `/api/trains/` sends every train (~480 KB) every 20 s | Filter to the visible area or send changes only; server-sent events |
-| Live data | Feed cache is per gunicorn worker, so `/api/health/` can show `null` feed ages while trains are live | Shared cache (or one worker) if it matters |
+| Live data | Feed cache is per gunicorn worker, so `/api/health/diagnostics/` can show `null` feed ages while trains are live | Shared cache (or one worker) if it matters |
 | Routing | LIRR trips still use typical times | Add LIRR to the timetable |
 | Data | Exit street names come from an older MTA release | Refresh with the current dataset when Chrome can fetch it |
 | Hosting | Free Render instance sleeps | Cron keeps it mostly awake; paid plan fixes it |
-| Database | Old Render Postgres may still be set as `OLD_DATABASE_URL` | `/api/health/` shows `database.provider` and `old_database_configured`; remove the variable once Neon is confirmed ([steps](neon-migration.md)) |
+| Database | Old Render Postgres may still be set as `OLD_DATABASE_URL` | `/api/health/diagnostics/` (staff/token) shows `database.provider` and `old_database_configured`; remove the variable once Neon is confirmed ([steps](neon-migration.md)) |
 | Security | Content-Security-Policy is report-only | Switch on with `CSP_ENFORCE=1` after checking Google sign-in with it enforced |
 | Personal | Saved places and trip history live on one device | Sync them to the account (needs a small model + API) |
 | Reliability | History starts at deployment; our sampling, not MTA on-time data | Grows automatically; MTA's official metrics could be added from data.ny.gov |

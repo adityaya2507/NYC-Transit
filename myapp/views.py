@@ -1,3 +1,4 @@
+import hmac
 import os
 import time
 
@@ -82,9 +83,9 @@ def status_api(request):
 STARTED_AT = time.time()
 
 
-def _csp_recent():
+def _csp_report_count():
     from .middleware import RECENT
-    return list(RECENT)
+    return len(RECENT)
 
 
 def database_health():
@@ -111,15 +112,47 @@ def database_health():
     }
 
 
-def health_api(request):
-    """GET /api/health/ -> timetable, live feeds, database and version (for checking a deploy).
+def _version():
+    return (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None
 
-    Feed ages are read through the same cache the trip planner and train map use (a fresh
-    fetch at most every 30 s), so they're accurate whichever worker answers.
+
+def health_api(request):
+    """GET /api/health/ -> cheap public liveness/readiness for deploy checks and monitors.
+
+    Only what existing monitors need: `ok`, `version` (deploy check), timetable and bus
+    readiness (browser CI waits for `"ready": true`), bus-schedule expiry warning, and
+    whether the database answers. No feed fetches and no diagnostic detail here; that
+    lives behind auth in health_diagnostics_api. Rate-limited like every other API
+    (generously; see middleware.RATE_LIMITS).
     """
+    from . import buses, timetable
+
+    database_ok = database_health()["ok"]
+    table = timetable.status()
+    bus = buses.status()
+    response = JsonResponse({
+        "ok": database_ok and table["ready"],
+        "version": _version(),
+        "timetable": {"ready": table["ready"], "loading": table["loading"]},
+        "buses": {"ready": bus["ready"], "loading": bus["loading"],
+                  "days_left": bus["days_left"], "expiring": bus["expiring"],
+                  "expired": bus["expired"]},
+        "database": {"ok": database_ok},
+    }, status=200 if database_ok else 503)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+DIAGNOSTICS_CACHE_KEY = "health-diagnostics-v1"
+DIAGNOSTICS_CACHE_SECONDS = 15
+
+
+def _diagnostics_payload():
+    """The full diagnostic picture. Anything detailed added later (e.g. a monitoring
+    block) belongs here, never in the public health payload."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from . import arrivals, timetable
+    from . import arrivals, buses, lirr, timetable
 
     def age(feed):
         try:
@@ -133,18 +166,50 @@ def health_api(request):
         feeds = dict(pool.map(age, arrivals.FEEDS))
     database = database_health()
     table = timetable.status()
-    ok = database["ok"] and table["ready"]
-    response = JsonResponse({
-        "ok": ok,
+    return {
+        "ok": database["ok"] and table["ready"],
+        "version": _version(),
         "timetable": table,
-        "buses": __import__("myapp.buses", fromlist=["status"]).status(),
-        "lirr": __import__("myapp.lirr", fromlist=["status"]).status(),
+        "buses": buses.status(),
+        "lirr": lirr.status(),
         "feed_ages": feeds,
         "database": database,
-        "version": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,
-        "csp_reports": _csp_recent(),
+        # Count only: report bodies are never republished, even to diagnostics callers.
+        "csp_report_count": _csp_report_count(),
         "uptime_s": int(time.time() - STARTED_AT),
-    }, status=200 if database["ok"] else 503)
+    }
+
+
+def _diagnostics_authorised(request):
+    """Staff session, or the HEALTH_DIAGNOSTICS_TOKEN header. Fails closed: with no
+    token configured and no staff session, nobody gets diagnostics."""
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated and user.is_active and user.is_staff:
+        return True
+    expected = os.environ.get("HEALTH_DIAGNOSTICS_TOKEN") or ""
+    supplied = request.headers.get("X-Health-Token") or ""
+    return bool(expected) and hmac.compare_digest(supplied, expected)
+
+
+def health_diagnostics_api(request):
+    """GET /api/health/diagnostics/ -> full diagnostics, staff/token only.
+
+    Feed ages are read through the same cache the trip planner and train map use (a fresh
+    fetch at most every 30 s). The payload is cached briefly and the endpoint is
+    rate-limited, so even authorised callers cannot make it do unbounded work.
+    """
+    if not _diagnostics_authorised(request):
+        response = JsonResponse({"error": "Diagnostics need a staff sign-in or the health token."},
+                                status=401)
+        response["Cache-Control"] = "no-store"
+        return response
+    from django.core.cache import cache
+
+    payload = cache.get(DIAGNOSTICS_CACHE_KEY)
+    if payload is None:
+        payload = _diagnostics_payload()
+        cache.set(DIAGNOSTICS_CACHE_KEY, payload, DIAGNOSTICS_CACHE_SECONDS)
+    response = JsonResponse(payload, status=200 if payload["database"]["ok"] else 503)
     response["Cache-Control"] = "no-store"
     return response
 

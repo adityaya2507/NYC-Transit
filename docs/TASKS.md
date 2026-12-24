@@ -80,6 +80,7 @@ Last updated: 2026-12-24 (16:40 UTC) by Claude (Account 2, integration owner): #
 | MU-07 | **Regression pass after every merge:** Django + JS suites, Browser tests workflow (Playwright + Lighthouse), record in TEST_RESULTS | open | Muse | | `docs/TEST_RESULTS.md` |
 | MU-08 | Accessibility manual pass (continues X1): VoiceOver / keyboard on planner and navigation | open | Muse | | templates, CSS (claim in HANDOFF) |
 | MU-09 | Licensing review (continues D1/Y1): MTA developer terms, Firebase limits, OSM attribution, items marked "check" in `docs/licensing.md` | open | Muse | | `docs/licensing.md` |
+| MU-10 | **Health-endpoint split:** public `/api/health/` stays cheap/minimal (liveness, version, timetable/bus readiness) and rate-limited; detailed diagnostics move behind staff/token auth with a coarse limit and short cache; CSP reports are count-only and stored without query strings | in progress | Muse, 2026-12-25 | `muse/mu-10-health-split` | `myapp/views.py`, `myapp/middleware.py`, `myapp/urls.py`, `render.yaml`, `myapp/test_health_split.py` (new), `myapp/test_security.py`, `myapp/test_phase2.py`, `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md`, `docs/architecture.md`, `docs/runbooks/incidents.md`, `docs/runbooks/release-checklist.md`, `docs/ROADMAP.md` |
 
 ## Aditya: needs a person
 

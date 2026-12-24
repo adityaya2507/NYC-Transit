@@ -588,16 +588,18 @@ class TripApiTests(TestCase):
         self.assertEqual(data["basis"], "typical")
 
     def test_health(self):
-        with mock.patch("myapp.arrivals.feed_data", side_effect=OSError("down")):
+        # MU-10: public health is minimal readiness only and does no feed work;
+        # feed ages / database detail live in authenticated diagnostics
+        # (myapp.test_health_split covers those).
+        with mock.patch("myapp.arrivals.feed_data", side_effect=OSError("down")) as feed_data:
             response = self.client.get("/api/health/")
         data = response.json()
         self.assertEqual(response.status_code, 200)
-        self.assertIn("timetable", data)
-        self.assertIn("feed_ages", data)
-        self.assertTrue(all(v is None for v in data["feed_ages"].values()))  # feeds down: no ages, no crash
+        feed_data.assert_not_called()
+        self.assertIn("ready", data["timetable"])
+        self.assertNotIn("feed_ages", data)
+        self.assertEqual(set(data["database"]), {"ok"})
         self.assertTrue(data["database"]["ok"])
-        self.assertEqual(data["database"]["provider"], "sqlite")
-        self.assertFalse(data["database"]["old_database_configured"])
         self.assertEqual(response["Cache-Control"], "no-store")
 
     def test_security_headers_and_compression(self):

@@ -38,6 +38,7 @@ urlpatterns = [
     path("api/arrivals/", arrivals.arrivals_api, name="arrivals"),
     path("api/trains/", trains.trains_api, name="trains"),
     path("api/health/", views.health_api, name="health"),
+    path("api/health/diagnostics/", views.health_diagnostics_api, name="health-diagnostics"),
     path("api/reliability/", reliability.reliability_api, name="reliability"),
     path("api/lines/compare/", lines.compare_api, name="line-compare-api"),
     path("api/lines/<str:route>/", lines.line_api, name="line-detail"),

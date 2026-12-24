@@ -4,6 +4,26 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 · Muse · MU-10 health-endpoint split (in progress)
+
+**Did:** public `GET /api/health/` is now cheap readiness only (`ok`, `version`,
+`timetable.ready/loading`, `buses.ready/loading/days_left/expiring/expired`,
+`database.ok`; no feed fetches) and is rate-limited like every other API
+(120/min/IP, generous for deploy-check polling and CI readiness loops). Full
+diagnostics moved to `GET /api/health/diagnostics/` (staff session or
+`X-Health-Token` matching `HEALTH_DIAGNOSTICS_TOKEN`, fail-closed; 30/min/IP;
+15 s payload cache). CSP reports are count-only in diagnostics, never republished,
+and report URIs are stored/logged with query/fragment/userinfo stripped.
+**Consumers checked:** deploy check needs only `version`; browser CI needs 200 +
+`"ready": true`; e2e needs 200; no JS consumer; Render's health check is
+`/api/push/key/`, unchanged.
+**For #62 (monitoring):** whichever of MU-10/#62 merges second rebases so the
+`monitoring` block is added inside `views._diagnostics_payload()` — diagnostics
+must not be born public or unlimited. Runbooks that anticipated monitoring codes
+in public health now point at diagnostics.
+**Not done:** production still runs `d575a29` (merged-not-deployed); nothing here
+is live until a deploy. Independent review requested from Account 2.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for

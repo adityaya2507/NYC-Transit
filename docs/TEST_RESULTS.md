@@ -3,6 +3,20 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-10 health-endpoint split · `muse/mu-10-health-split` (on `ac6032b`) · Muse
+
+- New `myapp.test_health_split` (7 tests: public payload minimal + no feed work, diagnostics
+  fail-closed without token, token/staff access, non-staff refused, 15 s diagnostics cache,
+  diagnostics rate limit, CSP URIs stripped and never republished). Updated
+  `test_security` (health generously but finitely limited) and `test_phase2.test_health`.
+- Bubblewrap sandbox (disposable copy, private home, dummy credentials, temp SQLite,
+  `TIMETABLE_DOWNLOAD=0`, network disabled and verified unreachable, no `/home` visible):
+  `manage.py check` clean; `test_health_split + test_security + test_deploy_check` 39 tests OK
+  (3 skipped: deploy-check git-ancestry tests need a git checkout, absent in the disposable copy);
+  `test_phase2 + test_bus_feed` 70 tests OK.
+- Not run: full Django suite and browser tests (targeted suites above cover the changed surface;
+  CI on the PR is the full gate). Production not checked: still `d575a29`, merged-not-deployed.
+
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
 - New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and

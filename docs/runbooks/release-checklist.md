@@ -34,5 +34,5 @@ paste the result into `docs/TEST_RESULTS.md`.
 ## Data releases (bus, LIRR, Metro-North, ferry)
 
 - [ ] Built by the GitHub job from the official feed (branch `bus-out-*`, `mnr-out-*`, …), not by hand.
-- [ ] The covered dates (`/api/health/` `monitoring.schedules` once #62 is merged; `buses.covers` until then) reach further than the bundled copy.
+- [ ] The covered dates (`/api/health/diagnostics/` `monitoring.schedules` once #62 is merged; `buses.covers` there until then) reach further than the bundled copy.
 - [ ] The data file is the only change; tests still pass with it.

@@ -5,6 +5,10 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- The public health check now answers with just readiness (version, timetable/bus ready, database answering) and is
+  rate-limited like the rest of the API; detailed diagnostics need a staff sign-in or token, and browser policy
+  reports are counted, never republished (MU-10).
+
 - On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
   to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
   to the other platform" (CL-32, on top of #44).
