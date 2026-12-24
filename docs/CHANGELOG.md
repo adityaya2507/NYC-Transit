@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
+  to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
+  to the other platform" (CL-32, on top of #44).
 - Trips to or from the JFK terminals now say what the AirTrain costs ($8.75, paid at Jamaica or Howard Beach), that
   it's free between terminals and runs every 5–15 minutes, apart from the subway fare. Only the options that use the
   AirTrain say so, and they show an AirTrain step instead of an hour's walk from Howard Beach or Jamaica (15 minutes

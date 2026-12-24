@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
+
+- New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and
+  `journey.test.mjs` "the AirTrain step at JFK says to take the AirTrain". Without the `nav-core.js` / `journey.js` /
+  `nav-live.js` change: 2 failures.
+- `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
+- `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
+
 ## 2026-12-24 · CL-31 exits at the wrong station · `claude/cl-31-misplaced-exits` · Claude (Account 1)
 
 - New `myapp.test_misplaced_exits` (10 tests: shipped data has no exit over 500 m from its station; Herald Sq,

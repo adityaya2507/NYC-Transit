@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  announcement, arrived, boarding, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
+  airtrainStep, announcement, arrived, boarding, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
   straightRoute, tripAhead, turnList, upcomingStops,
 } from './nav-core.js';
 
@@ -337,4 +337,29 @@ test('the wait is not counted twice, and your walking pace counts', () => {
   assert.equal(tripAhead([oldAnswer, { kind: 'ride', minutes: 10 }], T).arrive, T + 18 * 60);
   assert.equal(tripAhead([{ kind: 'walk', minutes: 10 }], T, { pace: (s) => s * 1.5 }).arrive, T + 15 * 60);
   assert.equal(tripAhead([{ kind: 'walk', minutes: 10, transfer: true }], T, { pace: (s) => s * 1.5 }).arrive, T + 10 * 60);
+});
+
+// JFK trips (airtrain.py): the walk between Howard Beach or Jamaica and the terminals is the AirTrain.
+const HOWARD_BEACH = { id: 'H03', name: 'Howard Beach-JFK Airport', lat: 40.6604, lon: -73.8302 };
+const TERMINAL_4 = { name: 'Terminal 4', lat: 40.6441, lon: -73.7822 };
+const airtrainLeg = (from, to) => ({ kind: 'walk', transfer: true, how: 'airtrain', from, to, minutes: 15, walked_minutes: 69,
+  airtrain: { fare: 8.75, every_min: [4, 12], timed: false } });
+const aRide = { kind: 'ride', route: 'A', from: { id: 'A27', name: '59 St-Columbus Circle', lat: 40.768, lon: -73.982 }, to: HOWARD_BEACH, toward: ['Far Rockaway'] };
+
+test('navigation: the AirTrain is its own step, not a walk to the terminal or a platform change', () => {
+  const toAirport = navStages({ legs: [aRide, airtrainLeg(HOWARD_BEACH, TERMINAL_4)] });
+  assert.deepEqual(toAirport.map((s) => s.kind), ['board', 'ride', 'change', 'arrived']);
+  assert.equal(toAirport[2].airtrain, true);
+  assert.deepEqual(airtrainStep(toAirport[2].leg), {
+    title: ['airtrain.stepTo', {}],
+    how: ['airtrain.stepHow', { min: 4, max: 12, allow: 15 }],
+  });
+  // Leaving the airport: the first step, titled with the station it takes you to.
+  const back = { ...aRide, from: HOWARD_BEACH, to: aRide.from };
+  const fromAirport = navStages({ legs: [airtrainLeg(TERMINAL_4, HOWARD_BEACH), back] });
+  assert.deepEqual(fromAirport.map((s) => s.kind), ['change', 'board', 'ride', 'arrived']);
+  assert.deepEqual(airtrainStep(fromAirport[0].leg).title, ['airtrain.stepFrom', { place: 'Howard Beach-JFK Airport' }]);
+  // Any other walk or change is unchanged.
+  assert.equal(airtrainStep({ kind: 'walk', from: HOWARD_BEACH, to: TERMINAL_4, minutes: 69 }), null);
+  assert.equal(airtrainStep({ kind: 'transfer', how: 'same_platform' }), null);
 });
