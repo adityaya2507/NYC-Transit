@@ -15,6 +15,7 @@ from django.views.decorators.http import require_http_methods
 
 from .favorites import firebase_login_required
 
+RECENT_SIGN_IN_SECONDS = 5 * 60  # account deletion needs a sign-in this fresh
 ENDPOINT_SHOWN = 60  # push endpoints are long, opaque URLs; the start is enough to recognise one
 
 
@@ -46,7 +47,7 @@ def me_api(request):
         response["Cache-Control"] = "no-store"
         return response
     auth_time = getattr(request, "firebase_claims", {}).get("auth_time", 0)
-    if time.time() - auth_time > 5 * 60:
+    if not auth_time or time.time() - auth_time > RECENT_SIGN_IN_SECONDS:
         return JsonResponse({"error": "Please sign in again to delete your account."}, status=401)
     user.delete()  # favorites and push subscriptions go with it (on_delete=CASCADE)
     return HttpResponse(status=204)

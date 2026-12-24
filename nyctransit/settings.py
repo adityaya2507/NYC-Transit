@@ -25,10 +25,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get(
     'DJANGO_SECRET_KEY', 'django-insecure-gcp_9ke+uc684x3*kemlub=2drc5gwv#*yx!szz4c&q+8@6_=d'
 )
-# On Render (it sets RENDER=true) debug is off unless explicitly turned on, so a missing
-# variable can never expose debug pages in production.
-DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'  # fail closed everywhere; opt in locally
-if not DEBUG and SECRET_KEY.startswith('django-insecure-'):
+# Debug is off unless explicitly turned on (DJANGO_DEBUG=1 for local development), so a
+# missing variable can never expose debug pages in production.
+DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
+# The built-in development key must never serve real traffic. Enforce that where it
+# matters -- on Render, or whenever DJANGO_DEBUG is set explicitly (a deliberate
+# non-debug run) -- but not in CI/data-build workflows, which set neither variable
+# and never serve requests.
+if not DEBUG and SECRET_KEY.startswith('django-insecure-') and (
+        os.environ.get('RENDER') or 'DJANGO_DEBUG' in os.environ):
     from django.core.exceptions import ImproperlyConfigured
     raise ImproperlyConfigured('Set DJANGO_SECRET_KEY: the built-in development key must not be used with DEBUG off.')
 
