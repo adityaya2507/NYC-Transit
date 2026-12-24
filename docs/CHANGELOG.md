@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Security: the push-alert run endpoint now fails closed on Render when its token is not configured, instead of accepting unauthenticated triggers (MU-10).
+
 - The first trips after the site wakes up (planned with typical times while the timetable loads) also go around planned
   suspensions now: no option rides "no [1] trains between 125 St and 191 St", and a whole-line planned suspension
   closes the line, unless nothing else gets there (CL-33).

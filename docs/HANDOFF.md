@@ -22,6 +22,11 @@ ignored CL-28's suspensions.
 **CL-28b:** Account 2's review point: a suspension that lists stops but none we can place now closes nothing
 (before: the whole line). One `elif alert.stops: continue` in `planned.suspensions_at`, two tests.
 
+## 2026-12-25 · Muse · MU-10 push-run token fail-closed
+
+**Did:** `/api/push/run/` returns 503 on Render when `PUSH_RUN_TOKEN` is unset (local dev without the token stays open); `render.yaml` now generates `PUSH_RUN_TOKEN` for blueprint deploys. **Before this deploys:** the same token value must exist in Render's environment and as the GitHub Actions secret, or scheduled push runs will 503 — Aditya/Account 2 to confirm which side is already set. **Tests:** `myapp.test_nav` 66 OK in Bubblewrap isolation (network disabled, dummy secret, temp SQLite).
+**Queue:** #81 head `ecea901` (duplicate-content commit over `5a15756`; Tests green) and #80 head `35ee6ad` (all checks green) await independent review, then Account 2 merges. Production still `d575a29`, merged not deployed (AD-06).
+
 ## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
 
 **Did:** `transit.misplaced_exits` / `without_misplaced`: an exit more than `MISPLACED_EXIT_KM` (0.5 km) from its own

@@ -322,8 +322,12 @@ def push_run_api(request):
     from .mta import route_statuses
     from .views import refresh_if_stale
 
-    # With PUSH_RUN_TOKEN set (Render) only the scheduled job, which sends it, can trigger a run.
+    # Only the scheduled job, which sends PUSH_RUN_TOKEN, may trigger a run. On Render a
+    # missing token fails closed instead of leaving the endpoint open to anyone; local
+    # development without the token stays open so the endpoint can be tried by hand.
     expected = os.environ.get("PUSH_RUN_TOKEN", "")
+    if not expected and os.environ.get("RENDER"):
+        return JsonResponse({"error": "Push runs are not configured."}, status=503)
     if expected:
         import hmac
         given = request.headers.get("X-Push-Run-Token", "")

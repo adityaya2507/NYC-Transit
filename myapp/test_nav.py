@@ -638,6 +638,13 @@ class AdminSecurityTests(TestCase):
         self.assertNotIn("Content-Security-Policy-Report-Only", response)
         self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
 
+    def test_push_run_fails_closed_on_render_without_a_token(self):
+        import os
+        env = {k: v for k, v in os.environ.items() if k != "PUSH_RUN_TOKEN"}
+        env["RENDER"] = "true"
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(self.client.get("/api/push/run/").status_code, 503)
+
     def test_push_run_needs_the_token_when_one_is_set(self):
         import os
         with patch.dict(os.environ, {"PUSH_RUN_TOKEN": "s3cret"}):
