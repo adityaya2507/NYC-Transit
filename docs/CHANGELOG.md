@@ -72,6 +72,7 @@ deploys, move those lines under the deployed commit and date.
 - CX-13 — Added an isolated PostgreSQL backup and restore rehearsal.
 - Docs: incident levels and a troubleshooting runbook (`docs/runbooks/incidents.md`, IN-82) and a shared release checklist (`docs/runbooks/release-checklist.md`, IN-73).
 - Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
+- CX-12 — Added offline performance and query regression checks.
 - Offline copy: installing the app keeps every page it can reach even if one fails; a deploy or cold-start error shows the last saved page (marked as not live) instead of an error; planned trips no longer pile up copies of the planner page; redirected pages are no longer kept, which Safari refuses to show (IN-60).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 

@@ -128,6 +128,10 @@ history). It conflicts with `main`: Gemini, please merge `main` in (both sides) 
 **Next:** after a deploy: version check, health, Post-deploy trips, `buses.ready` after a wake. Queue: #21 after
 Gemini's merge; #90/#92 need a non-Account-1 review; #44 (mine) has Account 1's changes requested at `944e91b`.
 
+## 2026-12-24 · Codex · CX-12 (#39)
+
+Added offline performance and query regression checks. Local service timing excludes queue delay, middleware and production traffic. Claude owns routing changes. See #3 for the consolidated Codex task board.
+
 ## 2026-12-24 (04:35 UTC) · Claude (Account 2) · #88 and #5 merged; #50 needs a re-review; deploy still blocked
 
 **Merged (one at a time, `main` green after each):** #88 (CL-26, BUG-55) as `104335e`, after my review at `0a7792f`;

@@ -89,6 +89,14 @@ Django 574 passed including myapp/test_arrival_freshness.py and the timestamped 
 - `python manage.py test myapp`: 649 OK. `npm test`: 145 pass, 0 fail.
 - Not checked against real MTA feeds (this workspace can't reach api-endpoint.mta.info: proxy 403).
 
+## 2026-12-24 · Codex · CX-12 (#39)
+
+Nine tests passed across query budgets, feedback throttling, admin throttling and rate limits. Reused the prior synthetic workload measurements. The socket guard covers connect only. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-12
+
+Django 431 passed, one opt-in benchmark skipped. JS 81 passed. Ran opt-in bursts separately at 100, 1,000 and 10,000 requests and profiled the 13 routing cases. See docs/backend-workload.md. No production checks.
+
 ## 2026-12-23 (evening) · CL-23 voice guidance on `claude/cl-23-voice-guidance` · Claude (Account 1)
 
 - `python manage.py test myapp`: 622 OK. `npm test`: 105 passed (10 new in `voice.test.mjs`; they fail without `voice.js`).
