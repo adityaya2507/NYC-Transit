@@ -30,6 +30,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   refusals (as on `main`).
 - Distances in the shipped `exits.json`: farthest real exit 0.30 km (191 St), nearest misplaced one 0.87 km; 7 dropped.
 
+## 2026-12-24 · Codex · CX-07 (#33)
+
+Combined #33 and #34 with 051a6bb in a temporary worktree. All 22 PostgreSQL feedback, concurrent counter, staff metrics and walking counter tests passed. No new runtime edits during conflict resolution. No production requests.
+
+Earlier measurements on the original branch
+
+SQLite Django 429 passed, one PostgreSQL-only skip. JS 81 passed. PostgreSQL 16.2 counter and feedback tests 10 passed, including eight simultaneous first writers. CaptureQueriesContext inside an outer transaction measured 5 to 1 statements on first write including savepoints, 2 to 1 thereafter. Median of five batches of 500 existing trip_ok increments from feedback.count versus direct helper on SQLite 223.5 to 12.7 ms and PostgreSQL 419.2 to 76.7 ms. Each total verified at 2,502. No production checks.
+
 ## 2026-12-24 · CL-30 bus stand-in days per feed · `claude/cl-30-bus-stand-in-feeds` · Claude (Account 1)
 
 - 3 new tests in `myapp.test_bus_feed.StandInDayTests` (per-feed stand-in, partial first day skipped, every borough

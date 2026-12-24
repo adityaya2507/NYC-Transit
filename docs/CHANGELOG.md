@@ -79,6 +79,7 @@ deploys, move those lines under the deployed commit and date.
   112 stations) for the planner. No change riders can see yet.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- CX-07 — Validated counters now use one atomic insert or increment after #11. Validation remains outside persistence and errors propagate to the walking retry handler.
 - CX-09 — Push checks read up to 500 devices at a time.
 - CX-01 — Saved-line alerts now load route favorites once per group of users.
 - CI: a read-only "Production version check" after every push to `main` says whether production
