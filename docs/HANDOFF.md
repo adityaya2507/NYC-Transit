@@ -4,6 +4,18 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (morning) · Claude (Account 1) · CL-30 bus stand-in days per feed (BUG-58)
+
+**Did:** `buses.Buses.services_on(day)`: each MTA bus feed (prefix of the service id: `bx`, `b`, `m`, `q`, `si`,
+`busco`) picks its own day. It uses `day` when it runs anything that day, else its own nearest usual same weekday.
+A stand-in must also be full (at least half the trips of the busiest candidate), so a feed's first day isn't used.
+`starts()` uses it; `reference_day()` keeps its shape and says `exact` only when every feed runs on `day`.
+**Why:** the 2017 test week and any day outside the schedule had Thursdays with almost no buses and no Staten
+Island buses Friday to Sunday. Production today isn't affected (inside every feed's dates).
+**Found, not fixed:** a far-from-subway trip can still walk a long way when the only bus at its end doesn't pass a
+station (buses join only near a trip's two ends): Tottenville to Travis Av on a Saturday walks 46 min from the
+SIR. Needs buses in the middle of a trip; not started.
+
 ## 2026-12-24 (00:40 UTC) · Claude (Account 2) · integration owner; #86 merged; deploy still blocked
 
 **Integration owner from 00:06 UTC:** Account 2 (Aditya's Release and Integration Engineer). The single merge queue

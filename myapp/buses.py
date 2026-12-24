@@ -61,6 +61,7 @@ GRID = 0.005  # ~500 m cells for finding stops near a point
 # Keeping the schedule current (CL-02)
 NEW_YORK = ZoneInfo("America/New_York")
 STAND_IN_WEEKS = 4  # outside the schedule, look at this many same weekdays it covers and take the usual one
+FULL_DAY_SHARE = 0.5  # a stand-in day runs at least this share of the busiest candidate's trips
 EXPIRY_WARNING_DAYS = 21  # health says "expiring" this many days before the last day the schedule covers
 
 
@@ -247,6 +248,11 @@ def _metres(a, b):
     return 6371000 * math.hypot((b[0] - a[0]) * k, (b[1] - a[1]) * k * math.cos(a[0] * k))
 
 
+def _feed(service_id):
+    """The feed a service id comes from: "si" for "si:YU_..." ("" when it has no prefix)."""
+    return service_id.split(":", 1)[0] if ":" in service_id else ""
+
+
 def _active(services, day):
     stamp = day.strftime("%Y%m%d")
     weekday = day.weekday()
@@ -349,37 +355,90 @@ class Buses:
         return {"id": None, "name": name, "lat": lat, "lon": lon, "bus_stop": stop_id}
 
     # when
-    def reference_day(self, day):
-        """The day whose service to use: `day` itself, or (when the bundled schedule doesn't reach it)
-        the nearest day of the same weekday it does cover."""
-        if _active(self.services, day) or not self.first:
+    def _feeds(self):
+        """{feed: (its services, first YYYYMMDD, last YYYYMMDD)}. Service ids are "<feed>:<id>" (one MTA
+        feed per borough, plus MTA Bus Co.); the feeds don't start and end on the same day."""
+        feeds = getattr(self, "_feed_cache", None)
+        if feeds is None:
+            grouped = defaultdict(dict)
+            for sid, s in self.services.items():
+                grouped[_feed(sid)][sid] = s
+            feeds = {}
+            for name, services in grouped.items():
+                starts = [s["start"] for s in services.values() if s["start"]]
+                ends = [s["end"] for s in services.values() if s["end"]]
+                feeds[name] = (services, min(starts) if starts else None, max(ends) if ends else None)
+            self._feed_cache = feeds
+        return feeds
+
+    def _trips_on(self, services, day):
+        """How many trips the given services run on `day` (each service counts once without patterns)."""
+        counts = getattr(self, "_service_trips", None)
+        if counts is None:
+            counts = defaultdict(int)
+            for p in getattr(self, "patterns", None) or ():
+                for sid, starts in p.trips.items():
+                    counts[sid] += len(starts)
+            self._service_trips = counts
+        active = _active(services, day)
+        return sum(counts.get(sid, 0) for sid in active) if counts else len(active)
+
+    def _feed_day(self, name, day):
+        """(the day whose service feed `name` uses for `day`, whether that's `day` itself)."""
+        services, first, last = self._feeds()[name]
+        if _active(services, day) or not first:
             return day, True
-        first = datetime.strptime(self.first, "%Y%m%d").date()
-        last = datetime.strptime(self.last, "%Y%m%d").date()
+        first, last = (datetime.strptime(x, "%Y%m%d").date() for x in (first, last))
         if day < first:
             nearest, step = first + timedelta(days=(day.weekday() - first.weekday()) % 7), timedelta(weeks=1)
         elif day > last:
             nearest, step = last - timedelta(days=(last.weekday() - day.weekday()) % 7), timedelta(weeks=-1)
         else:
             return day, False  # inside the dates but nothing runs (a gap in the feed): keep the day
-        return self._usual_weekday(nearest, step, first, last), False
+        return self._usual_weekday(nearest, step, first, last, name), False
 
-    def _usual_weekday(self, nearest, step, first, last):
+    def reference_day(self, day):
+        """The day whose service to use, and whether it is `day` itself for every feed. When a feed
+        doesn't reach `day`, its nearest usual day of the same weekday stands in (see services_on); the
+        day returned is the whole schedule's stand-in, for display."""
+        exact = all(self._feed_day(name, day)[1] for name in self._feeds())
+        if exact or not self.first:
+            return day, exact
+        first, last = (datetime.strptime(x, "%Y%m%d").date() for x in (self.first, self.last))
+        if day < first:
+            return self._usual_weekday(first + timedelta(days=(day.weekday() - first.weekday()) % 7), timedelta(weeks=1), first, last), False
+        if day > last:
+            return self._usual_weekday(last - timedelta(days=(last.weekday() - day.weekday()) % 7), timedelta(weeks=-1), first, last), False
+        return day, False  # inside the dates, but a feed doesn't reach this day (or has a gap)
+
+    def services_on(self, day):
+        """The service ids to run on `day`: each feed's own, or its stand-in day's when it doesn't reach `day`
+        (BUG-58: Staten Island's feed starts four days after the others)."""
+        out = set()
+        for name, (services, _, _) in self._feeds().items():
+            out |= _active(services, self._feed_day(name, day)[0])
+        return out
+
+    def _usual_weekday(self, nearest, step, first, last, feed=None):
         """The nearest of the next STAND_IN_WEEKS same weekdays (from `nearest`, going by `step`) that is
-        an ordinary day: one the feed adds no special service to. The MTA marks holidays and recess
-        weeks by adding services in calendar_dates (New Year's Day runs a Sunday schedule), so they
-        never stand in for an ordinary Friday. If every candidate is special, the nearest one."""
-        key = (nearest, step)
+        an ordinary, full day. Ordinary: the feed adds no special service to it. The MTA marks holidays and
+        recess weeks by adding services in calendar_dates (New Year's Day runs a Sunday schedule), so they
+        never stand in for an ordinary Friday. Full: at least FULL_DAY_SHARE of the busiest candidate's
+        trips (a feed's first day can carry a handful, the old feed having run the rest). If no candidate
+        is both, the nearest full one; failing that, the nearest."""
+        services = self.services if feed is None else self._feeds()[feed][0]
+        key = (feed, nearest, step)
         if key not in self._stand_ins:
-            chosen, day = nearest, nearest
+            candidates, day = [], nearest
             for _ in range(STAND_IN_WEEKS):
                 if not first <= day <= last:
                     break
                 stamp = day.strftime("%Y%m%d")
-                if not any(stamp in s["add"] for s in self.services.values()):
-                    chosen = day
-                    break
+                candidates.append((day, not any(stamp in s["add"] for s in services.values()), self._trips_on(services, day)))
                 day += step
+            busiest = max((n for _, _, n in candidates), default=0)
+            full = [c for c in candidates if c[2] >= FULL_DAY_SHARE * busiest]
+            chosen = next((d for d, ordinary, _ in full if ordinary), full[0][0] if full else nearest)
             self._stand_ins[key] = chosen
         return self._stand_ins[key]
 
@@ -390,10 +449,8 @@ class Buses:
         if key not in self._days:
             if len(self._days) > 3:
                 self._days.clear()
-            ref, _ = self.reference_day(day)
-            prev, _ = self.reference_day(day - timedelta(days=1))
-            after, _ = self.reference_day(day + timedelta(days=1))
-            self._days[key] = (_active(self.services, ref), _active(self.services, prev), _active(self.services, after), {})
+            self._days[key] = (self.services_on(day), self.services_on(day - timedelta(days=1)),
+                               self.services_on(day + timedelta(days=1)), {})
         today, yesterday, tomorrow, cache = self._days[key]
         if pattern_index not in cache:
             p = self.patterns[pattern_index]
