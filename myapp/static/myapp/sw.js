@@ -10,12 +10,12 @@ const BADGE = "/static/myapp/icons/badge-96.png";
 // Live things (train times, alerts, trips) always come from the network; if it's down we show
 // the last copy we have and the page says how old it is. Nothing cached is shown as live.
 
-const CACHE = "nyc-transit-v15"; // bump to drop old copies after a big change
+const CACHE = "nyc-transit-v23"; // bump to drop old copies after a big change
 // sw.test.mjs checks that every module these pages import is in this list.
 const PRECACHE = [
   "/", "/plan/", "/map/", "/lines/", "/stops/", "/stations/", "/profile/",
   "/api/map/", "/api/stations/",
-  "/static/myapp/site.css", "/static/myapp/map.js", "/static/myapp/trip.js", "/static/myapp/components.js",
+  "/static/myapp/site.css", "/static/myapp/active-nav.css", "/static/myapp/home.css", "/static/myapp/profile.css", "/static/myapp/pwa.css", "/static/myapp/route-cards.css", "/static/myapp/errors.js", "/static/myapp/map.js", "/static/myapp/sheet-logic.js", "/static/myapp/trip.js", "/static/myapp/route-cards.js", "/static/myapp/components.js",
   "/static/myapp/i18n.js", "/static/myapp/shell.js", "/static/myapp/geo.js", "/static/myapp/stations.js",
   "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js",
   "/static/myapp/map-layers.js", "/static/myapp/journey.js",
@@ -25,7 +25,7 @@ const PRECACHE = [
   "/static/myapp/charts.js", "/static/myapp/favorites.js", "/static/myapp/auth.js", "/static/myapp/push.js", "/static/myapp/account-delete.js", "/lines/planned/",
   "/static/myapp/vendor/leaflet/leaflet.js", "/static/myapp/vendor/leaflet/leaflet.css",
   "/static/myapp/walk.js", "/static/myapp/i18n-nav.js", "/static/myapp/nav.css",
-  "/static/myapp/nav-core.js", "/static/myapp/nav-live.js", "/static/myapp/nearby.js", "/static/myapp/place-search.js",
+  "/static/myapp/nav-core.js", "/static/myapp/nav-live.js", "/static/myapp/voice.js", "/static/myapp/nearby.js", "/static/myapp/place-search.js",
   "/static/myapp/nav-settings.js", "/static/myapp/stops.js", "/static/myapp/planned.js", "/static/myapp/assistant.js", "/static/myapp/feedback.js",
 ];
 // Data that changes rarely: show the cached copy at once, refresh it in the background.
@@ -36,15 +36,47 @@ const FRESH_FIRST = [/^\/static\//, /^\/api\/status\/$/, /^\/api\/alerts\//, /^\
   /^\/api\/reliability\//, /^\/api\/planned\//, /^\/api\/lines\//];
 // On a very slow connection, give the network this long before showing the saved copy.
 const SLOW_NETWORK_MS = 8000;
+const SERVER_ERROR = 500;
+
+/** Can this answer be kept? Only complete same-site 200s that didn't come through a redirect:
+ * Safari refuses to show a page the worker answers with a redirected response. */
+function keepable(response) {
+  return !!response && response.ok && response.status === 200 && !response.redirected && response.type !== "opaque";
+}
+
+/** Pages are kept under their path alone: /plan/?from=…&to=… would otherwise add a copy per trip. */
+function cacheKey(request) {
+  if (request.mode !== "navigate") return request;
+  const url = new URL(request.url);
+  return url.origin + url.pathname;
+}
+
+/** Fill the offline copy one URL at a time. cache.addAll gives up on the first failure (a cold
+ * start timing out, one missing file), which used to leave nothing cached at all. */
+async function precache() {
+  const cache = await caches.open(CACHE);
+  const results = await Promise.allSettled(PRECACHE.map(async (url) => {
+    const response = await fetch(url, { cache: "no-cache" });
+    if (!keepable(response)) throw new Error(`${url}: ${response.status}`);
+    await cache.put(url, response);
+  }));
+  return results.filter((r) => r.status === "rejected").length; // missed now, picked up when visited
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => {}).then(() => self.skipWaiting()));
+  event.waitUntil(precache().catch(() => 0).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keep = [CACHE];
     for (const key of await caches.keys()) if (!keep.includes(key)) await caches.delete(key);
+    // Drop page copies kept with their query string by earlier versions (one per planned trip).
+    const cache = await caches.open(CACHE);
+    for (const request of await cache.keys()) {
+      const url = new URL(request.url);
+      if (url.search && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/static/")) await cache.delete(request);
+    }
     await self.clients.claim();
   })());
 });
@@ -53,9 +85,9 @@ async function staleWhileRevalidate(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
   const network = fetch(request).then((response) => {
-    if (response.ok) cache.put(request, response.clone());
+    if (keepable(response)) cache.put(request, response.clone());
     return response;
-  }).catch(() => cached);
+  }).catch(() => cached || Response.error());
   return cached || network;
 }
 
@@ -68,9 +100,13 @@ function fromCache(response) {
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
+  const key = cacheKey(request);
+  const cached = await cache.match(key, { ignoreSearch: request.mode === "navigate" });
   const network = fetch(request).then((response) => {
-    if (response.ok) cache.put(request, response.clone());
+    if (keepable(response)) cache.put(key, response.clone());
+    // A server error (a deploy or a cold start on the free plan answers 502/503) with a copy in
+    // hand: show the copy, marked as not live, rather than an error page.
+    if (response.status >= SERVER_ERROR && cached) return fromCache(cached.clone());
     return response;
   });
   try {
