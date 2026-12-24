@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- The first trips after the site wakes up (planned with typical times while the timetable loads) also go around planned
+  suspensions now: no option rides "no [1] trains between 125 St and 191 St", and a whole-line planned suspension
+  closes the line, unless nothing else gets there (CL-33).
 - Planned work: a suspension whose stations we can't match no longer closes its whole line in the trip planner; the alert still shows on the trip (CL-28b).
 - Trips planned for a time with planned work go around it: when the MTA says there are no trains on part of a line (the usual weekend "no [1] trains between 125 St and 191 St"), no option boards, leaves or rides through those stations on that line, unless nothing else gets there. A whole-line planned suspension now closes the line too (BUG-57, CL-28).
 - A station's exit list and the entrance a walk heads for no longer include another station's exits: Herald Sq
