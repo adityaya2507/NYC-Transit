@@ -35,6 +35,19 @@ no OOM in 41 min. Production check after the next deploy.
 **#87** (CL-08 session's report) is carried into this PR (the report moved to `docs/reports/`, both sides of
 HANDOFF and BUGS kept), so #87 can be closed once this merges.
 
+## 2026-12-23 (late) · Claude (Account 1) · CL-26 live feed clock; #83 merged; #73 reviewed
+
+**Did:** `planner.feed_is_live(data, now)`: a live feed counts only when its own timestamp is set, at most
+`LIVE_MAX_AGE_SECONDS` (5 min) old and at most `LIVE_CLOCK_SKEW_SECONDS` (60 s) ahead. Used by `_live_trips` and
+`_rail_cancellations`; the download-time fallback (`feed_age`) is gone from the planner (health still uses it).
+**For Codex (#73):** station boards can import `feed_is_live` (or the constant) so boards and trips share one rule.
+My review on #73 asks for the same 60 s tolerance.
+**Merged:** #83 (CL-25 push retry) at `83d2cb4`, on Muse's approval of `e5df5c7`; only `main` merges and a comment
+changed after it. **#86:** added the build-phase diagnostics Account 2 asked for (`dafd3d0`), waiting on re-review.
+**#78:** merged `main` (#41, #85) at `1252134`; reviews still needed.
+**Open:** whether the LIRR and Metro-North feeds always set `header.timestamp` isn't checked (no MTA access here).
+If one sends 0, its cancellations will now count as missing; a health read after deploy would show it.
+
 ## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
 
 **Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
@@ -116,6 +129,20 @@ finished about 77 minutes later, and `ensure_loaded()` installed the child's fil
 **Open:**
 - Render's log for 23 Dec 16:12–16:30 UTC (Aditya).
 - #23 (timetable built at deploy time) is still the real cure.
+
+## 2026-12-23 (evening) · Claude · CL-06 (PR #5): `main` merged in again
+
+**Did:** merged `main` (CL-17 arrive-by, CL-18 change times, CL-20 rail cancellations, ...) into
+`claude/cl-06-trip-alternatives`. Four code conflicts in `myapp/planner.py`, resolved like this:
+- The nearby-station search now goes through CL-17's `search()`, so with "arrive by" it keeps
+  only trips that make the deadline.
+- `_choose` ranks by CL-17's `cost()` (leave later with a deadline, arrive sooner without). That
+  applies to the nearby-start split and to the "different line" slot too.
+- The merge turned up a case for CL-17's journey check. From 168 St with the 1 suspended, the
+  fallback (suspended lines allowed) found a trip on the 1. The nearby search then found the C
+  from 163 St, but the 1 trip stayed. **Fix:** when any candidate avoids every suspended line,
+  trips that use one are dropped. There's a new test in `test_trip_alternatives.py`.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
 
 **Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
@@ -526,6 +553,34 @@ portal as the entrances), not from the entrance rows. **Muse:** please add it to
 **Everyone:** when you add a mode or change routing, add a kind to `journey_checks.cases` (Account 2: Metro-North, ferry).
 **Limits:** the 2017 test timetable; rules check that answers make sense, not that they're the best possible.
 **Shared files:** one line in `map.js`, one key in `i18n-nav.js` (non-English text needs a native check).
+
+## 2026-12-23 · Claude · CL-06 review fixes (Muse)
+
+Merged `main` (CL-12, CL-02, BUG-32) into `claude/cl-06-trip-alternatives`. The docs keep both sides.
+Added two step-free tests for walk starts. Both make Clark St and High St step-free in the test data,
+because neither is in the real data: one with High St's elevator working (offered and graded), one
+with it out (never used). The nearby-station search now checks `EXTRA_SEARCH_BUDGET_SECONDS` first.
+Still open: checking against current service. It needs the live site or the MTA feed, which this
+workspace can't reach.
+
+## 2026-12-21 · Claude · CL-06 (BUG-01)
+
+**Did:** PR #5 on `claude/cl-06-trip-alternatives`. The timed planner now offers a second line
+where one exists. Clark St → Lucky Strike (W 42nd) used to give one card (the 2). Now it gives the
+2/3 and the A/C (walk to High St). Cause: the "another line" search skipped only route `2`, so it
+found the same trip on the `3`, which merges into the same card. Fix in `myapp/planner.py`:
+`_same_ride_lines`, `_nearby_starts`, a "different line" slot in `_choose`, and a first walk leg
+from station to station.
+
+**Not reproduced:** Clark St → Bellerose already gives 2 to 4 options on the 2017 test timetable.
+The workspace can't reach the MTA feed or production, so I couldn't re-check either case on the
+current timetable. Aditya or Muse: please re-check both on the live site after a deploy.
+
+**Overlap:** PR #2 (CL-12) and PR #4 (CL-02) also edit `myapp/planner.py`, in different functions.
+Whichever merges second may need a small rebase. The new step-free test patches
+`planner._blocked_stations` to return `(set(), True)`. If CL-12 changes that return shape, update the patch.
+
+**Issues are disabled** on the repo, so the claim and progress for CL-06 are on PR #5, not on an issue.
 
 ## 2026-12-20 · Claude
 
