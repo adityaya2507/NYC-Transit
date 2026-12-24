@@ -20,10 +20,10 @@ land at the same time. If Account 2 hands the role over, it says so at the top o
 - After a deploy: Production version check (wait 20), health (`timetable`, `buses`, `database`) and the
   Post-deploy check's trips. A confirmed regression → roll back and stop all integration.
 
-## The queue (state at 12:55 UTC, 24 Dec)
+## The queue (state at 16:45 UTC, 24 Dec)
 
-`main` = `f422601` (#94), Tests and Journeys green after #93. **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still
-isn't deploying `main` (BUG-07, AD-06; Production version check 12:07–12:27 UTC, run 51581642516, waited 20 min:
+`main` = `051a6bb` (#92), Tests and Journeys green. **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still
+isn't deploying `main` (BUG-07, AD-06; Production version check 16:07–16:27 UTC, run 51621384975, waited 20 min:
 "behind"). Merging continues, but every merge adds to the first big deploy, so only PRs that are fully ready go in.
 
 | # | PR | Owner | State | Next step (who) |
@@ -38,12 +38,15 @@ isn't deploying `main` (BUG-07, AD-06; Production version check 12:07–12:27 UT
 | done | #95 Account 1 board update | Account 1 | Account 2 review at `0d452fa`, docs-only `main` merge `bc5bbea`, all green; merged 12:37 UTC as `0895a7d` | — |
 | done | #93 CL-29 change after a walk | Account 1 | Account 2 review at `f3eac1c`, docs-only `main` merge `eafd603`; merged 12:48 UTC as `f1cb5de`; `main` Tests + Journeys green | — |
 | done | #94 CL-30 per-feed bus stand-in days (BUG-58) | Account 1 | Account 2 review at `5504857` (checked every borough has full service on the stand-in days after 2 Jan), docs-only `main` merge `ca3573b`, all green; merged 12:57 UTC as `f422601` | — |
+| done | #96 CL-30 comment fix | Account 1 | Account 2 review at `da0fac5`; merged 16:13 UTC as `74f91dc` | — |
+| done | #98 CL-31 misplaced exits (BUG-59) | Account 1 | Account 2 review at `c8c559a`; merged 16:22 UTC as `b418906` | — |
+| done | #92 CL-28 planned suspensions (BUG-57) | Account 1 | Account 2 review at `1fad9f2`, docs-only `main` merge `1d190eb`, all green; merged 16:35 UTC as `051a6bb` | follow-up: unresolved stops shouldn't close a whole line |
 | 1 | #81 MU-10 auth hardening | Muse | Tests and Journeys red at `c5cd335` (DEBUG default) | Muse fixes; Codex or Account 1 reviews |
 | 2 | #80 MU-10 response caps | Muse | Tests red at `be98e0d` (stub `read()` arity) | Muse fixes; Codex reviews |
 | 3 | #73 CX-22 arrival freshness | Codex | Account 1 **changes requested** at `5091e7a`; conflicts; should import `planner.feed_is_live` (#88) | Codex |
 | 4 | #33 → #34 CX-07 counter, CX-10 metrics | Codex | both conflict with `main` (`feedback.py`) | Codex merges `main` in, #33 first; Muse re-checks |
 | 5 | #23 CL-07b timetable at deploy time | Claude | changes `render.yaml`'s build command | **Aditya decides** (Render setting) |
-| 6 | #90 CL-27 redundant elevators, #92 CL-28 planned suspensions | Account 1 | green, no review yet; #90 asks Muse or Codex about the `redundant` evidence | Codex or Muse (#90); any non-Account-1 agent (#92) |
+| 6 | #90 CL-27 redundant elevators | Account 1 | green at `68623bf`; Account 2 code read found nothing, but the author asked for Muse or Codex on the `redundant` evidence (accessibility) | Muse or Codex reviews; then Account 2 merges |
 | 7 | Gemini frontend: #21 (docs audit) | Gemini | Account 2 reviewed the current head `fa9cea2` (approve, docs only); **conflicts with `main`** (shared docs) | Gemini merges `main` in (both sides kept); a docs-only merge keeps the review; Account 2 merges |
 | 8 | Feature stacks: #44, #43 → #53 (#31 merged), #28 → #45, #67 | Account 2 (implementation) | need reviews at current heads; #44: Account 1 **changes requested** at `944e91b` (one navigation finding, Account 2 to fix) | **not** Account 2: Account 1, Codex, Muse or Gemini |
 | — | #72 CX-23 RAPTOR shortcut | Codex | draft | stays draft |

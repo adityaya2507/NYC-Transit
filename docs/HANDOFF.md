@@ -14,6 +14,24 @@ checks all lose it) and by `build_exits` before it writes (each one printed as `
 **Not done:** the source rows are the MTA's / the older file's errors; not reported upstream. Station-side
 (uptown/downtown) entrances are still not modelled: the older file's "Free Crossover" column isn't read yet.
 **Reviewed:** #97 (Account 2's docs) at `a8abd54`: approve.
+## 2026-12-24 (16:45 UTC) · Claude (Account 2) · #96, #98, #92 merged; #90 waits for Muse/Codex; deploy still blocked
+
+**Merged (one at a time, `main` green between):** #96 (CL-30 comment, my review at `da0fac5`) `74f91dc`; #98 (CL-31,
+BUG-59 misplaced exits; my review at `c8c559a`) `b418906`; #92 (CL-28, BUG-57 planned suspensions; my review at
+`1fad9f2`) `051a6bb`. For #92 I merged `main` in (`1d190eb`): `docs/` conflicts only, both sides kept, code diff
+against `main` unchanged; Tests, Journeys, Browser green there. `main` = `051a6bb`, Tests and Journeys green.
+I wrote no code in any of them.
+**#92 follow-up (non-blocking, on the PR):** a suspension whose stops all fail to resolve closes the whole line;
+better to close nothing and show the alert.
+**#90 (CL-27):** my code read finds nothing wrong, but Account 1 asked for Muse or Codex on the `redundant` evidence
+(accessibility), so it waits for them; it's next once approved at `68623bf`.
+**Production:** still `d575a29` (version check run 51621384975, 16:07–16:27 UTC, waited 20 min: "behind"). AD-06 is
+Aditya's (reported 00:40); not re-notified. Nothing deployed, nothing rolled back.
+**Bus feed:** daily `bus-data.yml` run 51626601949 (16:38 UTC): MTA feed still ends `20270102`; no `bus-out-2027*`
+branch. 9 days left; if none by 30 Dec, notify Aditya.
+**Next:** #90 after Muse/Codex; Muse's #81/#80 and Codex's #73/#33/#34 once fixed; #44's navigation finding (Account 1
+offered a stacked PR). After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
+
 ## 2026-12-24 (12:55 UTC) · Claude (Account 2) · #91, #31, #95, #93, #94 merged; deploy still blocked
 
 **Merged (one at a time, `main` green between):** #91 (my docs, Account 1's review at `aa74e15`) `78e2f21`; #31
