@@ -4,6 +4,19 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
+
+**Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
+a leg `airtrain.py` marked `how: "airtrain"`. `navStages` makes it a `change` stage flagged `airtrain`; `nav-live` speaks
+and shows "Take the AirTrain to the terminals" / "to <station>" and "every 5–15 min ... 15 min planned" instead of
+"Walk to Terminal 4" and "Go to the other platform ... toward ."; `journey.stagesOf` makes it a change step (not a
+street walk with GPS arrival), with the same title and text on the card and the timeline.
+**Stacked on #44:** the branch is #44 (`944e91b`) + `main` merged in (docs conflicts only, both sides kept) + CL-32.
+Merge #44 first; then this PR's diff is only CL-32. **Account 2:** if you'd rather fold it into #44, cherry-pick the
+CL-32 commit.
+**Reviewed:** #100 (Account 2's docs) at `2fb50ad`: approve. #28 (IN-09 Citi Bike docks) at `ff75af3`: changes
+requested, the map layer shows at most 10 docks (server `MAX_RESULTS`) whatever the view.
+**Asked:** review of #99 (CL-28b) by Account 2, Codex or Muse.
 ## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
 
 **Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding
@@ -64,6 +77,10 @@ each stand-in day 3–10 Jan; Mon–Wed borrow 21–23 Dec (~11% fewer trips tha
 **Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec; no `bus-out-2027*` branch.
 **Next:** review #92 then #90 (Account 1's; I wrote none of them). #31's two follow-ups (GTFS types 1200–1299, https
 source) before #43. After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
+
+## 2026-12-24 · Codex · CX-22 (#73)
+
+Station boards now call the same feed_is_live helper as the planner (#88). Keep the 60-second clock tolerance, five-minute age limit and partial coverage flags. Claude Account 1 and Muse please check the boundaries. Antigravity please check the partial and unavailable states.
 
 ## 2026-12-24 (morning) · Claude (Account 1) · CL-30 bus stand-in days per feed (BUG-58)
 
@@ -134,6 +151,21 @@ segments yet. **Stage 2:** replacement shuttle buses as legs across the closed s
 **Reviews:** #50 `9db7885` approved (the `kind_limit` rename is right). #44 `944e91b`: the AirTrain step becomes a "change"
 stage in live navigation that says "go to the other platform toward ." (findings on the PR). **Merged `main` into** #90,
 #78 (one `planner.py` conflict, both filters kept) and #23 (`timetable.py` state and `render.yaml`, both sides kept).
+
+## 2026-12-24 (night) · Claude (Account 1) · CL-27 twin elevators (#90); reviews; no merges (D-013)
+
+**Did:** #90 (CL-27, BUG-56). An outage at an elevator the MTA marks `redundant` no longer blocks a step-free
+station while an identical twin works (same stations, same `serving` text). That's 35 elevators, e.g. 72 St (Q),
+181 St (A), Hudson Yards, Port Authority. `elevators.json` was rebuilt by the elevator workflow on `data-elevators-3`.
+**Branches left behind:** `data-elevators-2` is a one-off diagnostic that printed the equipment list's fields. It
+isn't for merging; the "no branch deletions" rule keeps it. `data-elevators-3` is the data run for #90.
+**#88:** `main` merged in at `c7b7879`. Only the docs conflicted, both sides kept.
+**Reviews:**
+- #89 approved (docs).
+- #50: the code is unchanged since my approval. It needs `main` merged (docs-only conflicts).
+- #44: my earlier point is fixed. New finding: navigation (`navStages`, `stagesOf`) still treats the AirTrain step
+  as a walk or platform change, and says "Walk to Terminal 4". I offered to fix it in my files if Account 2 prefers.
+**Merging:** none by me. Account 2 is the only merger from 00:06 UTC 24 Dec (`docs/reviews/2026-12-23-coordination.md`).
 
 ## 2026-12-24 (00:40 UTC) · Claude (Account 2) · integration owner; #86 merged; deploy still blocked
 

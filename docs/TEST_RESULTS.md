@@ -9,6 +9,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   `sw-runtime.test.mjs`: kept and shown offline, no prefetch, network first online, opaque not kept, week-old not shown,
   limit with oldest dropped, other hosts untouched, activate keeps the tile cache). Browser tests: CI.
 ## 2026-12-23 · IN-16 LIRR zone fares on `claude/in-16-lirr-zone-fares` · Claude (Account 2)
+## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
+
+- New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and
+  `journey.test.mjs` "the AirTrain step at JFK says to take the AirTrain". Without the `nav-core.js` / `journey.js` /
+  `nav-live.js` change: 2 failures.
+- `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
+- `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides
@@ -45,6 +52,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 677 OK. `npm test`: 151 pass, 0 fail.
 - Synthetic: no such change was found in the bundled data (Account 2 looked on #78), so this is a guard.
 
+## 2026-12-24 · Codex · CX-22 (#73)
+
+Before the clock fix the +1 and +60 second tests failed. After using planner.feed_is_live all 82 arrival, clock, transit and rail cancellation tests passed, including rejection at +61 seconds. No production requests.
+
+Earlier measurements on the original branch
+
+Django 574 passed including myapp/test_arrival_freshness.py and the timestamped fixture in myapp/test_transit.py. JavaScript 95 passed. On d575a29 a newly cached 1,200-second-old synthetic observation showed one train with complete and available both true. The fix returned zero rows and both flags false with no extra fetch. Covered missing and future timestamps, exact age boundary, mixed feeds and timeout recovery. No production checks.
+
 ## 2026-12-24 · CL-28 planned suspensions · `claude/cl-28-planned-suspensions` · Claude (Account 1)
 
 - `myapp.test_planned_suspensions`: 14 tests, OK. Without the `router.py` / `planner.py` / `planned.py` / `transit.py` changes: 14 errors (no `closed_stops`, `suspensions` or `suspensions_at`). Reproduced first: Times Sq to W 168 St on Saturday 11:00 (2017 timetable) with the 1 closed from 125 St to 191 St still gave the 1 straight through; now the 1 to Columbus Circle and the A.
@@ -52,6 +67,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 680 OK. `npm test`: 145 pass, 0 fail.
 - Not checked against real MTA alerts (this workspace can't reach api-endpoint.mta.info: proxy 403). Whether the MTA names the end stations of a suspension (where trains turn) isn't verified; they're treated as closed for that line.
 
+## 2026-12-24 · CL-27 twin elevators · `claude/cl-27-redundant-elevators` · Claude (Account 1)
+
+- `myapp.test_redundant_elevators`: 13 tests, OK. Without the `accessibility.py` and `build_elevators.py` changes: 3 failures, 3 errors.
+- `python manage.py test myapp`: 664 OK. `npm ci && npm test`: 145 pass, 0 fail.
+- Data: the "Rebuild elevator data" workflow on `data-elevators-3` (run 51488421712): 398 accessible elevators (unchanged), 35 with a twin. The file was rebuilt from that run's logged diff. Checked: the only change is the new `twins` lists.
+- Not run: a live outage at a twin elevator (none could be seen from here; the workspace can't reach the MTA feed).
 ## 2026-12-23 (late) · CL-26 live feed clock · `claude/cl-26-live-feed-clock` · Claude (Account 1)
 
 - `myapp.test_live_feed_clock`: 6 tests, OK. Before the `planner.py` change: 4 failures, 1 error (only the fresh railroad feed passed).

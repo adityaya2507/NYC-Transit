@@ -6,6 +6,9 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Offline, the map shows the streets you've already looked at in the last week (up to about 600 map squares) instead of a blank background. Nothing is downloaded ahead (IN-14 stage 1).
+- On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
+  to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
+  to the other platform" (CL-32, on top of #44).
 - Trips to or from the JFK terminals now say what the AirTrain costs ($8.75, paid at Jamaica or Howard Beach), that
   it's free between terminals and runs every 5–15 minutes, apart from the subway fare. Only the options that use the
   AirTrain say so, and they show an AirTrain step instead of an hour's walk from Howard Beach or Jamaica (15 minutes
@@ -14,6 +17,7 @@ deploys, move those lines under the deployed commit and date.
   suspensions now: no option rides "no [1] trains between 125 St and 191 St", and a whole-line planned suspension
   closes the line, unless nothing else gets there (CL-33).
 - Planned work: a suspension whose stations we can't match no longer closes its whole line in the trip planner; the alert still shows on the trip (CL-28b).
+- Step-free trips: when one elevator is out but the MTA lists an identical one beside it that works (for example the five street elevators at 72 St on the Q, or 181 St's three on the A), the station stays usable instead of being avoided. If every twin is out, or the elevators aren't identical, the station is avoided as before (CL-27, BUG-56).
 - Trips planned for a time with planned work go around it: when the MTA says there are no trains on part of a line (the usual weekend "no [1] trains between 125 St and 191 St"), no option boards, leaves or rides through those stations on that line, unless nothing else gets there. A whole-line planned suspension now closes the line too (BUG-57, CL-28).
 - A station's exit list and the entrance a walk heads for no longer include another station's exits: Herald Sq
   showed Union Sq's stairs at Broadway & 14th St, and Union St (R) an elevator in Greenpoint (CL-31, BUG-59).
@@ -29,6 +33,7 @@ deploys, move those lines under the deployed commit and date.
 - Trips never use a suspended line when walking to a nearby station avoids it (CL-06, PR #5).
 - Trip planner: when the fastest line isn't the only one, a second line is offered. From Clark St to
   W 42nd St you now see the 2/3 and the A/C (a 5-minute walk to High St), not just the 2 (CL-06, PR #5).
+- Station boards omit predictions with no timestamp, over five minutes old or more than one minute ahead. Fresh feeds still appear when other feeds are missing.
 - Trips use live train times only when the MTA feed's own timestamp is recent: a feed dated more than a minute ahead of our clock, or not dated at all, now counts as unavailable (the trip says "scheduled") instead of live. Same for the LIRR and Metro-North cancellation feeds (BUG-55, CL-26).
 - When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24) Health also says which step a running build is in (`phase`, `loading_since`), so a long `loading` explains itself.
 - Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
