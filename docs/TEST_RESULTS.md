@@ -3,6 +3,22 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · Copilot sprint CP-01 through CP-08 checkpoint
+
+- `python manage.py test myapp.test_timetable_timeout`: 9/9 pass on PR #111. An additional manual stale-file probe at 0.5 s before build start was falsely accepted.
+- `python manage.py test myapp.test_citibike myapp.test_bikeplan`: 19/19 pass on PR #117; PR #114 clock boundary 13/13 pass.
+- `python manage.py check_journeys`: 560 journeys, 0 wrong, 279 s.
+- `npm ci && npm test`: 154/154 pass on PR #121. The first run lacked `linkedom`; after `npm ci`, all voice and service-worker cases passed.
+- Local Playwright setup: all engines 22.236 s; cached Chromium-only 0.365 s.
+- Ruby YAML parse and `git diff --check` pass for CP-02.
+- Production smoke test not run: production hostname DNS resolution failed.
+
+## 2026-12-24 · CP-02 Browser CI cache · `copilot/cp-02-browser-ci-cache` · Copilot
+
+- Local baseline with Playwright 1.63.0: package install 2.109 s; initial Chromium/WebKit/Firefox setup 22.236 s.
+- Re-running Chromium-only setup after browser downloads took 0.365 s locally, demonstrating the cache benefit and quick-mode saving.
+- `.github/workflows/browser.yml` change has no application behavior. Validation pending: Ruby YAML parse and exact-head GitHub Actions.
+
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
 - New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and

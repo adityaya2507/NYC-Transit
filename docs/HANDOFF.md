@@ -4,6 +4,24 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (20:34 UTC) · Copilot · CP-01 through CP-08 sprint checkpoint
+
+- CP-01: PR #111 at `7af097f` has 9/9 timeout tests but accepts a preexisting file mtime 0.5 s before `started` during `TimeoutExpired`. Posted a stale-file false-positive finding and asked for a file-identity/mtime-before-run correction.
+- CP-02: PR #108's 10-minute timeout is correct. Opened independent PR #125 with a Playwright browser cache and Chromium-only quick installs.
+- CP-03: PR #114 and PR #117 pass 13/13 and 19/19 respectively. Clock skew is correct at 60/61 s. Posted malformed and negative Citi Bike count findings on both PRs.
+- CP-04: `python manage.py check_journeys` passed 560 journeys, 0 wrong, 279 s. The exact 50/40/40/20/20/30 category split is not yet represented.
+- CP-05: after `npm ci`, `npm test` passes 154/154. Posted PR #121's live-session voice preference and delayed `voiceschanged` gap. iPhone acoustic testing remains owed.
+- CP-06: PR #33/#40 exact heads had green Django/Browser/Journeys CI in the latest integration snapshot. Local PostgreSQL concurrency evidence remains from the prior report.
+- CP-07: the full JS suite includes passing cache upgrade, interrupted install, missing asset, offline copy, reconnection and live-data separation cases.
+- CP-08: production DNS resolution failed in this session; no page smoke or production behavior is claimed. The production version check is separate and not enough to prove endpoints.
+
+## 2026-12-24 (20:34 UTC) · Copilot · CP-02 Browser CI cache
+
+- Claimed the CP-02 isolated improvement. PR #108 already adds `timeout-minutes: 10` to the Browser `Install` step.
+- Current workflow already caches pip. It repeatedly downloads and installs Playwright browsers, and `quick` still installs all Chromium/WebKit/Firefox binaries. The planned change adds a Playwright-browser cache and selects Chromium only for `quick`.
+- Implemented on `copilot/cp-02-browser-ci-cache`: `.github/workflows/browser.yml` now caches `~/.cache/ms-playwright`, keeps the 10-minute Install timeout, and skips WebKit/Firefox in quick mode.
+- Local baseline: Playwright package install 2.109 s; installing all three browser engines took 22.236 s in this environment. A cached Chromium-only rerun took 0.365 s. Cache hit performance in GitHub Actions still needs the exact workflow run.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
