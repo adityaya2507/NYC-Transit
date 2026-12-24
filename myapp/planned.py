@@ -169,7 +169,8 @@ def suspensions_at(moment):
     we can't tell where, and the trip just shows the alert, as before). Beyond UNPLANNED_HORIZON only planned
     work counts, as in statuses_at. Stations the MTA names at both ends of a suspension may still have trains
     turning there; they are closed too, which costs a longer trip at worst, never a wait for a train that
-    doesn't come. Directions aren't told apart (the stored alert keeps no N/S suffix)."""
+    doesn't come. Stops we can't place are ignored; if none can be placed, nothing is closed and
+    the alert only shows on the card. Directions aren't told apart (the stored alert keeps no N/S suffix)."""
     moment = moment.astimezone(NEW_YORK)
     far = moment - timezone.now() > UNPLANNED_HORIZON
     segments, lines, alerts = {}, set(), []
@@ -185,6 +186,8 @@ def suspensions_at(moment):
         if stations:
             for route in routes:
                 segments[route] = segments.get(route, frozenset()) | frozenset(stations)
+        elif alert.stops:
+            continue  # it names stops we can't place (CL-28b): never close a whole line on a data mismatch
         elif not any(w in (alert.alert_type or "").lower() for w in PART_WORDS):
             lines.update(routes)
         else:
