@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Trips use live train times only when the MTA feed's own timestamp is recent: a feed dated more than a minute ahead of our clock, or not dated at all, now counts as unavailable (the trip says "scheduled") instead of live. Same for the LIRR and Metro-North cancellation feeds (BUG-55, CL-26).
 - When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24) Health also says which step a running build is in (`phase`, `loading_since`), so a long `loading` explains itself.
 - Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
   instead of giving up on the first "502" (BUG-35, CL-25, PR #83).

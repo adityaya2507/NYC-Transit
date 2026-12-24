@@ -22,6 +22,7 @@ from .schedule import _day as service_date
 
 LIVE_WINDOW_SECONDS = 90 * 60  # live trains matter for trips starting within this
 LIVE_MAX_AGE_SECONDS = 5 * 60  # older feeds are ignored (and the trip says "scheduled")
+LIVE_CLOCK_SKEW_SECONDS = 60  # a feed may be stamped this far ahead of our clock; further ahead isn't trusted
 SIMILAR_SLACK_SECONDS = 120  # an extra change has to save more than this to be worth showing
 MAX_SLACK_SECONDS = 15 * 60
 MAX_SLACK_SHARE = 0.5
@@ -44,10 +45,18 @@ RAIL_MODES = ("lirr", "mnr")  # railroads: own ticket and timetable, offered una
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 
 
+def feed_is_live(data, now):
+    """True when a live feed's own timestamp says it's current: dated, at most LIVE_MAX_AGE_SECONDS old and
+    at most LIVE_CLOCK_SKEW_SECONDS ahead of `now` (CL-26). The download time doesn't count: a feed we just
+    fetched can still hold old predictions, and one with no date has predictions of unknown age."""
+    stamp = (data or {}).get("timestamp")
+    return bool(stamp) and -LIVE_CLOCK_SKEW_SECONDS <= now - stamp <= LIVE_MAX_AGE_SECONDS
+
+
 def _live_trips(day, now):
     """(live trips for router, {(route, dir): cutoff seconds}, {(route, dir): cancelled start seconds},
     feeds used, feeds missing)."""
-    from .arrivals import FEEDS, RAIL_FEEDS, feed_age, feed_data
+    from .arrivals import FEEDS, RAIL_FEEDS, feed_data
 
     # Railroad feeds (LIRR, Metro-North) never yield subway trips or cancellations, so they're not
     # fetched here and a railroad feed being down doesn't count as missing live subway data.
@@ -72,8 +81,7 @@ def _live_trips(day, now):
     with ThreadPoolExecutor(max_workers=len(feeds)) as pool:
         results = list(pool.map(get, feeds))
     for feed, data in results:
-        age = None if data is None else (now - data["timestamp"] if data.get("timestamp") else feed_age(feed, now))
-        if data is None or age is None or age > LIVE_MAX_AGE_SECONDS:
+        if not feed_is_live(data, now):
             missing.append(feed)
             continue
         used.append(feed)
@@ -108,7 +116,7 @@ def _rail_cancellations(now):
     """({railroad feed: [{"id", "route", "date"}] cancelled trains}, feeds that couldn't be read fresh), for
     the railroads whose timetable is loaded (BUG-41). Fetched apart from the subway feeds: a railroad feed
     being down must never count as missing live subway data."""
-    from .arrivals import LIRR_FEED, MNR_FEED, feed_age, feed_data
+    from .arrivals import LIRR_FEED, MNR_FEED, feed_data
 
     feeds = [feed for feed, source in ((LIRR_FEED, lirr_timetable), (MNR_FEED, mnr_timetable)) if source.current() is not None]
     found, missing = {}, []
@@ -117,8 +125,7 @@ def _rail_cancellations(now):
             data = feed_data(feed)
         except Exception:  # noqa: BLE001 (an unreadable feed only means no cancellations are known)
             data = None
-        age = None if data is None else (now - data["timestamp"] if data.get("timestamp") else feed_age(feed, now))
-        if data is None or age is None or age > LIVE_MAX_AGE_SECONDS:
+        if not feed_is_live(data, now):
             missing.append(feed)
             continue
         found[feed] = data.get("rail_cancelled", [])
