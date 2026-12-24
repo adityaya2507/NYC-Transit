@@ -4,6 +4,28 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-013 · 2026-12-23 · Integration while Aditya is offline · accepted (Aditya, 23 Dec)
+
+**Context:** Aditya authorized agents to merge and deploy approved changes while he's offline. Rules:
+- an independent review at the current head, and every required check green;
+- merge one at a time and check `main` in between;
+- one integration owner at a time;
+- no spending, no permission changes, no destructive database operations, no branch deletions, no load tests.
+
+**Practice adopted:**
+- The integration owner claims the role on #21 and hands over there.
+- Before each merge, the owner checks `main`'s CI and its newest commit. A merge of `main` into a PR that
+  conflicted only in docs keeps both sides. Any code conflict resolution is described on the PR.
+- Every frontend PR that changes the service worker's `PRECACHE` takes the **next** `CACHE` version at merge
+  time and keeps every earlier entry.
+- A hung CI job gets one re-run. The hang is logged in BUGS.
+
+**Consequences:**
+- Tonight's merges are recorded in `docs/reports/morning-2026-12-24.md`.
+- Deploys still depend on Render (BUG-07).
+- Overlap between agents at the start of the night shows the claim has to be visible where every agent
+  looks. Next time, post the claim in HANDOFF as well.
+
 ## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · accepted (under D-011, 2026-12-23)
 
 **Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North
