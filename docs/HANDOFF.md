@@ -4,6 +4,14 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
+
+**Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
+now has `loading_since`, `phase` and `phase_since` while a build runs. Phases: `waiting_lock`, `child`,
+`downloading`, `compiling`, `saving`, `reading`. In-process builds report their own steps; a child build shows
+`child` until it exits. All three are `null` when nothing is loading. After the next deploy, a health read during
+a long `loading: true` says where `work()` sits, which settles the open root-cause question on #86.
+
 ## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
 
 **Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now
@@ -19,6 +27,41 @@ now has its own sentence (`nav.entranceAhead`, 6 languages) instead of "on your 
 approved as docs, to merge after #62, #52 and #60, because it refers to their health codes and files.
 **Production:** this sandbox can't reach the site (proxy 403). The "Production version check" on `fa686ed` (17:29 UTC)
 saw `d575a29` live, behind `main` (BUG-07). No supported deploy path from here, so nothing deployed.
+
+## 2026-12-23 (evening) · Claude · CL-25 (was CL-23) Push alerts retry (BUG-35, 502 part)
+
+**Did:** `.github/workflows/push-alerts.yml`. The curl step now retries timeouts, refused connections
+and HTTP 408/429/500/502/503/504, up to 5 attempts within 6 minutes. A 401/403/404 still fails on
+the first try. The job timeout went from 3 to 10 min. `SITE_URL` is read from the environment
+instead of being pasted into the script. Permissions are unchanged (`{}`). A retry can't send a
+duplicate push: `notify_changes` only sends when a line's status differs from the saved one, then
+saves it.
+
+**Why it matters for deploys:** scheduled runs attach their check to `main`'s newest commit. Under
+Render's `checksPass`, a failed one can skip a deploy (CL-08). Fewer 502 failures means fewer
+skipped deploys.
+
+**Still open in BUG-35 (PR #13):** GitHub runs the `*/10` schedule about 4 times a day. That
+needs a reliable timer (D-009 step 3) and isn't part of this PR.
+
+**Also today:** I reviewed #79 (IN-18). Taking the version check off `push` is right, but its new
+3-hourly `schedule` with `wait_minutes` 0 can still fail on a single 502 and block a deploy the
+same way. I suggested making it manual-only, or report-only on schedule. #52 at `ad4108f`
+(manual-only post-deploy check) looks right.
+
+## 2026-12-23 (evening) · Claude (CL-08 session, integration owner) · CL-24 stuck `timetable.loading` (BUG-53)
+
+**Correction (after Account 2's review):** the build was stamped at 16:13:20, about 76 s after start-up (16:12:04), so the
+child did **not** save "right at the 15-minute limit" as I first wrote. The cause is unconfirmed. What is known: `work()` hadn't
+finished about 77 minutes later, and `ensure_loaded()` installed the child's file on a request.
+
+**In #86:**
+- Hardening: a child timeout never starts an in-process rebuild. If the child's file was written after it started, it's used; otherwise the build reports "timed out".
+- Diagnostics (Account 1): health `timetable.phase`, `phase_since` and `loading_since`, so the next deploy shows where a long build sits.
+
+**Open:**
+- Render's log for 23 Dec 16:12–16:30 UTC (Aditya).
+- #23 (timetable built at deploy time) is still the real cure.
 
 ## 2026-12-23 (evening) · Claude · CL-06 (PR #5): `main` merged in again
 
