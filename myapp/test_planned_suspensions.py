@@ -182,6 +182,16 @@ class SuspensionsAtTests(TestCase):
         found = planned.suspensions_at(self.now)
         self.assertEqual((found["segments"], found["lines"], found["alerts"]), ({}, set(), []))
 
+    def test_a_suspension_whose_stops_are_all_unknown_closes_nothing(self):
+        # CL-28b: stops given but none in the station index (a data mismatch) must not close the whole line.
+        make_alert("x", "Planned - Suspended", "No [1] trains between two stations", ["1"], self.window, stops=["Z98", "Z99"])
+        found = planned.suspensions_at(self.now)
+        self.assertEqual((found["segments"], found["lines"], found["alerts"]), ({}, set(), []))
+
+    def test_unknown_stops_beside_known_ones_are_ignored(self):
+        make_alert("m", "Planned - Part Suspended", "No [1] trains", ["1"], self.window, stops=["113", "Z99"])
+        self.assertEqual(planned.suspensions_at(self.now)["segments"], {"1": station_ids(["113"])})
+
     def test_other_kinds_and_other_times_close_nothing(self):
         make_alert("s", "Planned - Stops Skipped", "[1] trains skip 157 St", ["1"], self.window, stops=["113"])
         make_alert("later", "Planned - Part Suspended", "next weekend", ["1"],
