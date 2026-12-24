@@ -386,14 +386,16 @@ def _bus_ride_leg(r, i, k):
 
 def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=False, goal_point=None,
                start_name=None, goal_name=None, exclude=(), problems=None, depart=None, arrive_by=None,
-               table=None, live=True, modes=None, avoid=(), max_walk_m=None, arrive_window=ARRIVE_BY_WINDOW_SECONDS):
+               table=None, live=True, modes=None, avoid=(), max_walk_m=None, arrive_window=ARRIVE_BY_WINDOW_SECONDS,
+               suspensions=None):
     """Like transit.plan_trip, with real times. depart / arrive_by are datetimes (default: now).
 
     `avoid`: kinds of transport not to use ("bus", "rail" = LIRR, "ferry"). `max_walk_m`: walk at most
     this far to the first stop and from the last one, when any stop is that close (see transit.walk_limit).
     Every option of an `arrive_by` trip gets there on time and leaves in the future. If the deadline can't
     be met any more, the answer has `arrive_by_missed` and the soonest trips instead. `arrive_window` is
-    how long before the deadline to look for a departure.
+    how long before the deadline to look for a departure. `suspensions` (planned.suspensions_at): lines and
+    stations with no trains at the trip's time; used only when nothing else gets there (CL-28).
     """
     avoid = set(avoid or ())
     table = table or timetable.current()
@@ -447,6 +449,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
 
     excluded = {r.upper() for r in exclude} | ({ferry.ROUTE} if "ferry" in avoid else set())
     closed = {r for r, status in problems.items() if status in tr.CLOSED_STATUSES}
+    suspensions = suspensions or {}
+    closed |= set(suspensions.get("lines") or ())
+    segments = {r: frozenset(s) for r, s in (suspensions.get("segments") or {}).items() if s}
     disrupted = {r for r, status in problems.items() if status not in tr.GOOD_STATUSES}
     ends = {sid for sid, _ in starts} | set(goals)  # your own start and end are always allowed (with a warning)
     boardable = (lambda sid: sid in ends or (tr.is_step_free(sid) and sid not in blocked)) if step_free else None
@@ -482,6 +487,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     def run(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
             options.boardable = boardable
+        if options.closed_stops is None:  # every search keeps off suspended stations unless told otherwise
+            options.closed_stops = segments
         options.change = change
         options.passage_extra = tr.STEP_FREE_CHANGE_SECONDS if step_free else 0
         return router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
@@ -502,15 +509,16 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
                 return plan_timed(goal=goal, start=start, location=location, prefer=prefer, step_free=step_free, goal_point=goal_point,
                                   start_name=start_name, goal_name=goal_name, exclude=exclude, problems=problems, arrive_by=arrive_by,
                                   table=table, live=live, modes=modes, avoid=avoid, max_walk_m=max_walk_m,
-                                  arrive_window=ARRIVE_BY_WIDE_WINDOW_SECONDS)
+                                  arrive_window=ARRIVE_BY_WIDE_WINDOW_SECONDS, suspensions=suspensions)
             return {"options": [], "timed": True, "no_service": True}
     else:
         depart_seconds = timetable.service_day(moment)[1]
 
     started = time.monotonic()
     found = run(depart_seconds, base_options)
-    if not found and closed:  # only a suspended line goes there
-        found = run(depart_seconds, router.Options(allowed=lambda r: not tr.is_rail(r) and r not in excluded, boardable=boardable))
+    if not found and (closed or segments):  # only a suspended line goes there
+        found = run(depart_seconds, router.Options(allowed=lambda r: not tr.is_rail(r) and r not in excluded, boardable=boardable,
+                                                   closed_stops={}))
     if not found:
         return None  # not reachable on the timetable: let the typical-times planner answer (or say no route)
 
@@ -586,11 +594,11 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     if len(close) < len(starts):
         candidates += search(router.Options(allowed=allowed(), boardable=boardable, street_walks=False), close)
 
-    if closed:
+    if closed or segments:
         # A suspended line only when nothing else gets there. The first search can come up empty and fall
         # back to allowing it (168 St, a 1 station, with the 1 suspended), while a later search finds a
         # way that avoids it (the C from 163 St, a short walk away): then the suspended trips go.
-        running = [j for j in candidates if not closed & set(routes_of(j))]
+        running = [j for j in candidates if not closed & set(routes_of(j)) and not _rides_through(j, segments)]
         candidates = running or candidates
     if target is not None:  # every search above keeps to the deadline; this makes sure a new one can't forget
         candidates = [j for j in candidates if j["arrive"] <= target] or candidates
@@ -666,6 +674,16 @@ def _latest_departure(run, target, earliest, options):
         else:
             high = mid
     return ok
+
+
+def _rides_through(journey, segments):
+    """Does a scheduled ride in `journey` board, leave or pass a station where its line is suspended?"""
+    for p in journey["parts"]:
+        if p[0] == "ride" and not p[1].live:
+            shut = segments.get(p[1].route)
+            if shut and any(sid in shut for sid in p[1].stops[p[3]:p[4] + 1]):
+                return True
+    return False
 
 
 def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, arrive_by):
