@@ -10,7 +10,7 @@ Waiting is real here: a train that left a minute before you got to the platform 
 gone, the 5 runs local at night, the B doesn't run on weekends. Trains in the live
 feeds replace their scheduled versions, so delays and cancellations count too.
 """
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 
 INF = float("inf")
@@ -31,6 +31,8 @@ class Route:
     live: bool = False
     index: dict = field(default_factory=dict)
     mode: str = "subway"  # or "bus"
+    no_pickup: frozenset = frozenset()  # stop positions where it can't be boarded (express buses; GTFS pickup_type)
+    no_dropoff: frozenset = frozenset()  # and where it doesn't let riders off (drop_off_type)
 
     def __post_init__(self):
         if not self.index:
@@ -45,6 +47,9 @@ class Options:
     max_rounds: int = MAX_ROUNDS
     change: object = None  # (station, same direction?) -> seconds needed to change trains there
     passage_extra: int = 0  # seconds added to every walk between platforms or stations (elevators)
+    # {route: stations} where that line isn't running (planned work, CL-28): no boarding, getting off or riding
+    # through them. Only scheduled patterns: a live train is a real train, so the feed's own stops count.
+    closed_stops: dict = None
 
 
 def build_routes(timetable, day, live_trips=(), live_until=None, cancelled=None):
@@ -96,6 +101,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     allowed = options.allowed or (lambda route: True)
     boardable = options.boardable or (lambda station: True)
     change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
+    closed_stops = options.closed_stops or {}
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
     for sid, secs in starts:
@@ -130,16 +136,20 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 continue
             trip, board = None, None
             starts_, offsets = r.starts, r.offsets
+            shut = None if r.live else closed_stops.get(r.route)
             for i in range(first, len(r.stops)):
                 sid = r.stops[i]
-                if trip is not None:
+                if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
+                    trip = None
+                    continue
+                if trip is not None and i not in r.no_dropoff:
                     arrive = starts_[trip] + offsets[i]
                     if arrive < best.get(sid, INF) and arrive < best_goal and boardable(sid):
                         best[sid] = arrive
                         current[sid] = (arrive, ("ride", ri, trip, board, i))
                         improved.add(sid)
                 label = previous.get(sid)
-                if label is not None and boardable(sid):
+                if label is not None and boardable(sid) and i not in r.no_pickup:
                     came = label[1]
                     ready = label[0] + (change(sid, routes[came[1]].direction == r.direction) if came[0] == "ride" else 0)
                     if trip is None or ready <= starts_[trip] + offsets[i]:
@@ -169,7 +179,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         found = goal_time(current)
         if found and found[0] < best_goal:
             best_goal = found[0]
-            journeys.append(_no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]]), boardable, change))
+            journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]]), boardable, change)
+            journeys.append(_leave_late(journey, change, routes, serving, closed_stops))
         if not marked:
             break
     return journeys
@@ -177,20 +188,79 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
 
 def _no_backtracking(journey, boardable, change):
     """Change at the first station both trains share, not one further on: riding past Sutphin Blvd to
-    Jamaica Center only to come back through Sutphin on the next train is the same trip, but sillier."""
+    Jamaica Center only to come back through Sutphin on the next train is the same trip, but sillier.
+
+    The same goes across a walk between the two rides (CL-34): the F past Jay St-MetroTech to York St, a
+    walk to High St and the A back through Jay St is one change at Jay St, on the same two trains."""
     parts = journey["parts"]
-    for n in range(len(parts) - 1):
-        if parts[n][0] != "ride" or parts[n + 1][0] != "ride":
+    n = 0
+    while n < len(parts) - 1:
+        gap = 1 if parts[n + 1][0] == "ride" else 2 if (
+            n + 2 < len(parts) and parts[n + 1][0] == "walk" and parts[n + 2][0] == "ride") else 0
+        if parts[n][0] != "ride" or not gap:
+            n += 1
             continue
         _, r1, t1, i1, j1 = parts[n]
-        _, r2, t2, i2, j2 = parts[n + 1]
+        _, r2, t2, i2, j2 = parts[n + gap]
         for x in range(i1 + 1, j1):
             sid = r1.stops[x]
             y = r2.index.get(sid)
-            if y is not None and i2 < y < j2 and boardable(sid) and \
+            if y is not None and i2 < y < j2 and boardable(sid) and x not in r1.no_dropoff and y not in r2.no_pickup and \
                     r1.starts[t1] + r1.offsets[x] + change(sid, r1.direction == r2.direction) <= r2.starts[t2] + r2.offsets[y]:
-                parts[n], parts[n + 1] = ("ride", r1, t1, i1, x), ("ride", r2, t2, y, j2)
+                parts[n:n + gap + 1] = [("ride", r1, t1, i1, x), ("ride", r2, t2, y, j2)]
                 break
+        n += 1
+    return journey
+
+
+def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
+    """Take the latest earlier trains that still make each connection, so no one is told to leave now and
+    wait hours on a platform (CL-34: a step-free trip from 51 St waited 230 min at Fulton St for the one A
+    that runs to Rockaway Park). Any pattern of the same line between the same two stations will do (a
+    line's later trains are often another pattern). The last train, and so the arrival, never changes."""
+    parts = journey["parts"]
+    closed_stops = closed_stops or {}
+    rides = [n for n, p in enumerate(parts) if p[0] == "ride"]
+    for a in range(len(rides) - 2, -1, -1):
+        n, m = rides[a], rides[a + 1]
+        between = parts[n + 1:m]
+        if any(p[0] != "walk" for p in between):
+            continue
+        _, r, trip, i, j = parts[n]
+        _, r2, trip2, i2, _ = parts[m]
+        board_next = r2.starts[trip2] + r2.offsets[i2]
+        walked = sum(p[4] - p[3] for p in between)
+        board_sid, off_sid = r.stops[i], r.stops[j]
+        best = (r.starts[trip] + r.offsets[i], r, trip, i, j)
+        candidates = [(r, i)] + [(routes[ri], x) for ri, x in (serving or {}).get(board_sid, ()) if routes[ri] is not r]
+        for cand, x in candidates:
+            y = cand.index.get(off_sid)
+            if cand.route != r.route or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
+                continue
+            shut = None if cand.live else closed_stops.get(cand.route)
+            if shut and any(sid in shut for sid in cand.stops[x:y + 1]):
+                continue
+            need = walked if between else change(off_sid, cand.direction == r2.direction)
+            latest = bisect_right(cand.starts, board_next - need - cand.offsets[y]) - 1
+            if latest >= 0 and cand.starts[latest] + cand.offsets[x] > best[0]:
+                best = (cand.starts[latest] + cand.offsets[x], cand, latest, x, y)
+        departs, r_new, trip_new, i_new, j_new = best
+        if r_new is r and trip_new == trip:
+            continue
+        shift = departs - (r.starts[trip] + r.offsets[i])
+        parts[n] = ("ride", r_new, trip_new, i_new, j_new)
+        t = r_new.starts[trip_new] + r_new.offsets[j_new]
+        for k in range(n + 1, m):  # the walks after it set off when it arrives
+            _, a_sid, b_sid, dep, arr, inside = parts[k]
+            parts[k] = ("walk", a_sid, b_sid, t, t + arr - dep, inside)
+            t += arr - dep
+        if a == 0:  # and so does everything before the first train
+            for k in range(n):
+                p = parts[k]
+                if p[0] == "start":
+                    parts[k] = (p[0], p[1], p[2], p[3] + shift)
+                elif p[0] == "walk":
+                    parts[k] = ("walk", p[1], p[2], p[3] + shift, p[4] + shift, p[5])
     return journey
 
 

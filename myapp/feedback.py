@@ -12,14 +12,15 @@ import json
 from datetime import timedelta
 
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db.models import F
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from .daily_counters import increment_daily_count
 from .models import DailyCount, Feedback
+from .feedback_metrics import feedback_by_kind
 
 MAX_BODY = 20_000
 EVENTS = {
@@ -76,8 +77,7 @@ def count(name, day=None, n=1):
     if name not in EVENTS or n < 1:
         return False
     day = day or timezone.localdate()
-    row, _ = DailyCount.objects.get_or_create(day=day, name=name)
-    DailyCount.objects.filter(pk=row.pk).update(count=F("count") + n)
+    increment_daily_count(day, name, n)
     return True
 
 
@@ -141,7 +141,7 @@ def metrics_page(request):
     rates["walk_estimate"] = round(100 * fallback / walks, 1) if walks else None
     rates["walk_busy"] = round(100 * totals.get("walk_busy", 0) / walks, 1) if walks else None
     feedback = Feedback.objects.all()[:50]
-    by_kind = {label: Feedback.objects.filter(kind=k, created_at__date__gte=since).count() for k, label in Feedback.KINDS}
+    by_kind = feedback_by_kind(since)
     response = render(request, "myapp/ops_metrics.html", {
         "days": days, "names": names, "grid": [(d, [table.get((d, n), 0) for n in names]) for d in days],
         "totals": [totals[n] for n in names], "rates": rates, "feedback": feedback, "by_kind": by_kind,

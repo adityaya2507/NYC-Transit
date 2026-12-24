@@ -144,6 +144,62 @@ export function upcomingStops(leg, nowSeconds, count = 3) {
   return out;
 }
 
+// ---------- Missed trains and connections ----------
+
+export const MISSED_AFTER_S = 180; // this long past the planned time with nothing live: it has probably left
+export const LATE_GRACE_S = 90; // live times are whole minutes, so ignore smaller differences than this
+const UNKNOWN_CHANGE_MIN = 2; // changing trains, when the trip doesn't say how long it takes
+
+/**
+ * The train or bus you can still catch for this ride, standing where it leaves from.
+ * departures = minutes until each live one, as read at `readAt` (epoch s). Returns {at, late, overdue}:
+ * at = when it leaves (null if there's no saying), late = seconds after the planned one (0 if about the
+ * same), overdue = the planned one should have left and nothing live says when the next one is.
+ */
+export function boarding(leg, departures, readAt, now) {
+  const planned = Number.isFinite(leg?.depart) ? leg.depart : null;
+  const lateBy = (at) => (planned !== null && at - planned > LATE_GRACE_S ? at - planned : 0);
+  const live = (departures || []).filter((m) => m >= 0).map((m) => readAt + m * 60).filter((at) => at >= now - 30);
+  if (live.length) {
+    const at = Math.max(now, Math.min(...live));
+    return { at, late: lateBy(at), overdue: false };
+  }
+  if (planned === null) return { at: null, late: 0, overdue: false };
+  if (now - planned > MISSED_AFTER_S) return { at: null, late: now - planned, overdue: true };
+  return { at: Math.max(now, planned), late: 0, overdue: false };
+}
+
+/** Seconds a ride takes. */
+export const rideSeconds = (leg) =>
+  (Number.isFinite(leg.arrive) && Number.isFinite(leg.depart) ? leg.arrive - leg.depart : (leg.minutes || 0) * 60);
+
+/**
+ * Follow the legs still ahead, starting at `at` (epoch s). Returns {arrive, missed}: when you'd get
+ * there, and the first ride that leaves before you reach it (null if none). After a missed one the
+ * time is an estimate: the one after it is taken to be `late` seconds behind, as your first one was.
+ */
+export function tripAhead(legs, at, { late = 0, pace = (seconds) => seconds } = {}) {
+  let missed = null;
+  legs.forEach((leg, i) => {
+    if (leg.kind === "ride") {
+      if (Number.isFinite(leg.depart)) {
+        if (at - leg.depart > LATE_GRACE_S) {
+          missed = missed || leg;
+          at = Math.max(at, leg.depart + late);
+        } else at = Math.max(at, leg.depart);
+      }
+      at += rideSeconds(leg);
+    } else if (leg.kind === "transfer") {
+      // In a timed trip `minutes` includes the wait, which the next departure already gives.
+      const timed = Number.isFinite(legs[i + 1]?.depart);
+      const minutes = Number.isFinite(leg.change_minutes) ? leg.change_minutes
+        : timed ? Math.min(leg.minutes || 0, UNKNOWN_CHANGE_MIN) : leg.minutes || 0;
+      at += minutes * 60;
+    } else at += leg.transfer ? (leg.minutes || 0) * 60 : pace((leg.minutes || 0) * 60);
+  });
+  return { arrive: at, missed };
+}
+
 /**
  * Off-route detector with patience: call with each fix; it says when to reroute.
  * state = {count, lastReroute}; returns {off, reroute}
@@ -190,12 +246,28 @@ export function straightRoute(from, to) {
 }
 
 /** The stages of a trip option for live navigation. */
+/**
+ * The AirTrain step of a JFK trip (airtrain.py marks the walk to or from the terminals `how: "airtrain"`):
+ * its title and how it works, as [i18n key, values] pairs, or null for any other leg. Navigation shows this
+ * instead of "walk to Terminal 4" or "go to the other platform", since the rider leaves fare control and
+ * takes the AirTrain there.
+ */
+export function airtrainStep(leg) {
+  if (leg?.how !== "airtrain") return null;
+  const every = leg.airtrain?.every_min || [];
+  return {
+    title: leg.to?.id ? ["airtrain.stepFrom", { place: leg.to.name || "" }] : ["airtrain.stepTo", {}],
+    how: ["airtrain.stepHow", { min: every[0] ?? "", max: every[1] ?? "", allow: Math.max(1, Math.round(leg.minutes || 0)) }],
+  };
+}
+
 export function navStages(option) {
   const stages = [];
   const legs = option.legs || [];
   legs.forEach((leg, i) => {
     const street = leg.kind === "walk" && !leg.transfer && (!leg.from?.id || !leg.to?.id) && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat);
-    if (street) stages.push({ kind: "walk", leg, index: i });
+    if (leg.how === "airtrain") stages.push({ kind: "change", leg, index: i, airtrain: true }); // never a street walk
+    else if (street) stages.push({ kind: "walk", leg, index: i });
     else if (leg.kind === "walk" || leg.kind === "transfer") stages.push({ kind: "change", leg, index: i });
     else {
       stages.push({ kind: "board", leg, index: i });

@@ -23,7 +23,7 @@ def fake_verify(token):
     if not token.startswith("good-"):
         raise firebase_auth.InvalidToken("bad token")
     uid = token[len("good-"):]
-    return {"sub": uid, "email": f"{uid}@example.com"}
+    return {"sub": uid, "email": f"{uid}@example.com", "email_verified": True, "auth_time": time.time()}
 
 
 def auth(uid="alice"):

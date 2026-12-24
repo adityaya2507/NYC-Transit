@@ -13,10 +13,12 @@ import { clockText, departuresFor, getArrivals } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  announcement, bearing, blendHeading, cameraZoom, cumulative, distanceM, filterFix, guidance, matchRoute, navStages,
-  offRouteCheck, oncePerJourney, pointAlong, reachedEnd, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute, turnList, upcomingStops,
+  airtrainStep, announcement, bearing, blendHeading, boarding, cameraZoom, cumulative, distanceM, filterFix, guidance, matchRoute, navStages,
+  offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
+  tripAhead, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
+import { createVoice } from "./voice.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-nav";
@@ -69,6 +71,7 @@ export function startNavigation(opts) {
   let route = null; // current walking route
   let routeFor = -1;
   let stepsOpen = false; // "All steps" opened by the rider
+  let stopsOpen = false; // "All upcoming stops" opened by the rider
   let routeLayer = null;
   let fix = null; // {lat, lon, accuracy, heading, at}
   let lastFix = null;
@@ -77,13 +80,19 @@ export function startNavigation(opts) {
   let headingUp = false;
   let watchId = null;
   let wakeLock = null;
-  let departures = null;
+  const voice = createVoice({
+    synth: window.speechSynthesis,
+    Utterance: window.SpeechSynthesisUtterance,
+    lang: () => VOICE_LANGS[getLang()] || "en-US",
+    muted,
+  });
+  let departures = null; // minutes until each live one, as of departuresAt
+  let departuresAt = 0;
   const alerted = new Set(); // one spoken alert per stage and kind (approaching, next stop, missed)
-  const MISSED_AFTER_S = 180;
   function alertOnce(id, text) {
     if (alerted.has(id)) return;
     alerted.add(id);
-    say(text);
+    say(text, "urgent"); // approaching your stop, next stop, missed it: never behind a routine cue
     try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
   }
   let rerouting = false;
@@ -141,7 +150,7 @@ export function startNavigation(opts) {
   const muteBtn = control(muted() ? "volume-x" : "volume-2", t(muted() ? "nav.unmute" : "nav.mute"), () => {
     const now = !muted();
     try { localStorage.setItem(MUTE_KEY, now ? "1" : "0"); } catch (_) {}
-    if (now) window.speechSynthesis?.cancel();
+    if (now) voice.cancel();
     muteBtn.replaceChildren(icon(now ? "volume-x" : "volume-2"));
     muteBtn.setAttribute("aria-label", t(now ? "nav.unmute" : "nav.mute"));
     muteBtn.setAttribute("aria-pressed", String(now));
@@ -284,21 +293,16 @@ export function startNavigation(opts) {
   }
 
   // ---------- voice ----------
-  function say(text) {
-    if (muted() || !text || !("speechSynthesis" in window)) return;
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = VOICE_LANGS[getLang()] || "en-US";
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (_) { /* no voice on this browser */ }
+  // Cues wait their turn instead of cancelling each other (voice.js, CL-23).
+  function say(text, priority = "normal") {
+    voice.say(text, { priority });
   }
 
   // ---------- screen wake lock ----------
   async function keepAwake() {
     try { if ("wakeLock" in navigator && document.visibilityState === "visible") wakeLock = await navigator.wakeLock.request("screen"); } catch (_) {}
   }
-  const onVisible = () => { if (document.visibilityState === "visible") keepAwake(); };
+  const onVisible = () => { if (document.visibilityState === "visible") { keepAwake(); voice.resume(); } };
   document.addEventListener("visibilitychange", onVisible);
 
   // ---------- stages ----------
@@ -391,13 +395,14 @@ export function startNavigation(opts) {
     if (s.kind === "board" && s.leg.mode === "bus" && s.leg.from?.bus_stop) {
       try {
         const live = await getJSON(`/api/bus-arrivals/?stop=${encodeURIComponent(s.leg.from.bus_stop)}&route=${encodeURIComponent(s.leg.route)}`, { timeout: 8000, retries: 0 });
-        if (live.live) { departures = live.minutes; render(); }
+        if (live.live) { departures = live.minutes; departuresAt = Date.now() / 1000; render(); }
       } catch (_) { /* scheduled times only */ }
       return;
     }
     if (s.kind !== "board" || !s.leg.from?.id) return;
     try {
       departures = departuresFor(s.leg, await getArrivals(s.leg.from.id));
+      departuresAt = Date.now() / 1000;
       render();
     } catch (_) { /* no live times */ }
   }
@@ -411,7 +416,7 @@ export function startNavigation(opts) {
       }
         return t("nav.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "", stops: s.leg.stops?.length ? s.leg.stops.length - 1 : "" });
       case "ride": return t("nav.sayRide", { place: s.leg.to?.name || "" });
-      case "change": return s.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: s.leg.to?.name || "" });
+      case "change": return stageSpeechFor(s);
       default: return "";
     }
   }
@@ -488,7 +493,8 @@ export function startNavigation(opts) {
       const s = stage();
       const next = stages[index + 1];
       if (next?.kind === "board" && s.leg.entrance) {
-        say(t("nav.entranceSide", { side: t(`nav.side.${sideOf(heading ?? bearing(fix, end), fix, end)}`) }));
+        const side = sideOf(heading ?? bearing(fix, end), fix, end); // "ahead" gets its own sentence ("on your ahead")
+        say(side === "ahead" ? t("nav.entranceAhead") : t("nav.entranceSide", { side: t(`nav.side.${side}`) }));
       }
       go(index + 1, { speak: next?.kind !== "arrived" });
       return;
@@ -497,7 +503,7 @@ export function startNavigation(opts) {
     if (off.reroute && !rerouting && settings.reroute) {
       rerouting = true;
       track("nav_reroute"); // an attempt: sent when you leave the route, before the new walk is fetched (may fail or be offline)
-      say(t("nav.rerouting"));
+      say(t("nav.rerouting"), "info"); // never cuts off a turn
       render(g, true);
       const ends = walkEnds(stage().leg);
       const from = { lat: fix.lat, lon: fix.lon };
@@ -525,7 +531,7 @@ export function startNavigation(opts) {
     const cue = g.step ? announcement(spoken, g.next, g.toNext) : null;
     if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what: stepText(g.step, placeName(stage().leg.to)) }));
     if (cue === "now") {
-      say(stepText(g.step, placeName(stage().leg.to)));
+      say(stepText(g.step, placeName(stage().leg.to)), "urgent"); // the turn is here: interrupts anything less urgent
       try { navigator.vibrate?.(180); } catch (_) {} // a tap on the wrist/pocket at the turn (Android; iPhone browsers ignore it)
     }
     render(g, off.off);
@@ -539,23 +545,25 @@ export function startNavigation(opts) {
     return ARROWS[step.modifier] || "arrow-up";
   }
 
-  function etaSeconds(g) {
-    // Walk the remaining stages forward in time from now.
-    let tS = Date.now() / 1000;
+  /**
+   * The rest of the trip from now: {arrive, missed, wait}. missed = the next ride you'd get to too late;
+   * wait = the train you're waiting for (see boarding()), only while you wait for one.
+   */
+  function forecast(g) {
     const s = stage();
-    if (s.kind === "walk") tS += paced(g ? g.remainingS : (route ? route.duration_s : s.leg.minutes * 60));
-    stages.slice(index + (s.kind === "walk" ? 1 : 0)).forEach((x) => {
-      if (x === s && x.kind === "ride") {
-        const arrive = Number.isFinite(x.leg.arrive) ? x.leg.arrive + shift : null;
-        tS = arrive && arrive > tS ? arrive : tS + 60;
-        return;
-      }
-      if (x.kind === "board") { if (Number.isFinite(x.leg.depart)) tS = Math.max(tS, x.leg.depart + shift); }
-      else if (x.kind === "ride") tS += Number.isFinite(x.leg.arrive) && Number.isFinite(x.leg.depart) ? x.leg.arrive - x.leg.depart : x.leg.minutes * 60;
-      else if (x.kind === "walk") tS += paced((x.leg.minutes || 0) * 60);
-      else if (x.kind === "change") tS += (x.leg.minutes || 0) * 60;
-    });
-    return tS;
+    const now = Date.now() / 1000;
+    if (s.kind === "arrived") return { arrive: now, missed: null, wait: null };
+    const after = option.legs.slice(s.index + 1);
+    const wait = s.kind === "board" ? boarding(s.leg, departures, departuresAt, now) : null;
+    const options = { late: wait ? wait.late : shift, pace: paced };
+    if (s.kind === "change") return { ...tripAhead([s.leg, ...after], now, options), wait };
+    let at; // when this stage ends
+    if (s.kind === "walk") at = now + paced(g ? g.remainingS : (route ? route.duration_s : s.leg.minutes * 60));
+    else if (s.kind === "ride") {
+      const arrive = Number.isFinite(s.leg.arrive) ? s.leg.arrive + shift : null;
+      at = arrive && arrive > now ? arrive : now + 60;
+    } else at = (wait.at ?? now) + rideSeconds(s.leg);
+    return { ...tripAhead(after, at, options), wait };
   }
 
   function remainingWalkM(g) {
@@ -569,12 +577,14 @@ export function startNavigation(opts) {
     const head = el("div", "nav-instruction");
     const sub = el("div", "nav-then");
     const actions = el("div", "nav-actions");
+    if (s.kind === "walk" && route && !g) {
+      g = guidance(route, fix && routeFor === index ? matchRoute(route, walkFix || fix, fix).along : manualAlong());
+    }
+    const ahead = forecast(g);
     if (s.kind === "walk") {
       if (!route) {
         head.append(el("p", "nav-dist", ""), el("p", "nav-text", t("walk.loading")));
       } else {
-        if (!g && fix && routeFor === index) g = guidance(route, matchRoute(route, walkFix || fix, fix).along);
-        if (!g) g = guidance(route, manualAlong());
         const step = g.step;
         if (step?.at && step.type !== "arrive") {
           nextMarker = nextMarker || L.circleMarker(step.at, { radius: 9, color: "#fff", weight: 3, fillColor: ROUTE_CASING, fillOpacity: 1, interactive: false });
@@ -604,11 +614,9 @@ export function startNavigation(opts) {
     } else if (s.kind === "board") {
       const line = el("p", "nav-text");
       line.append(document.createTextNode(`${t("nav.board")} `), bullet(s.leg.route), document.createTextNode(` ${t("trip.toward", { place: s.leg.toward?.join(" / ") || "" })}`));
-      const live = (departures || []).find((m) => m >= 0);
-      const scheduled = Number.isFinite(s.leg.depart) ? Math.max(0, Math.round((s.leg.depart - Date.now() / 1000) / 60)) : null;
       // Long past the planned time with nothing live: don't claim it's "arriving now".
-      const overdue = live === undefined && Number.isFinite(s.leg.depart) && Date.now() / 1000 - s.leg.depart > MISSED_AFTER_S;
-      const mins = overdue ? null : live ?? scheduled;
+      const { at, overdue } = ahead.wait;
+      const mins = at === null ? null : Math.max(0, Math.round((at - Date.now() / 1000) / 60));
       head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t(`nav.${vehicle(s.leg)}Now`) : t(`nav.${vehicle(s.leg)}In`, { min: mins })), line);
       const isBus = s.leg.mode === "bus";
       if (mins !== null && mins <= 2) alertOnce(`near:${index}`, t(isBus ? "alert.busNear" : "alert.trainNear", { line: s.leg.route, min: mins }));
@@ -630,9 +638,16 @@ export function startNavigation(opts) {
       const { next, left } = rideProgress(s.leg, Date.now() / 1000 - shift);
       head.append(el("p", "nav-dist", tn("journey.stopsLeft", Math.max(1, left))), el("p", "nav-text", t("journey.getOff", { place: s.leg.to?.name || "" })));
       if (next) sub.append(el("span", null, t("nav.nextStopEstimated", { place: next.name })));
-      // The next few stops with their times (schedule times moved by how late you boarded), and yours.
+      // Collapse upcoming stops to next + exit so the map stays visible, with an optional expand.
       const coming = upcomingStops(s.leg, Date.now() / 1000 - shift);
       if (coming.length > 1) {
+        const stopCount = coming.filter((r) => !r.gap).length;
+        const more = el("details", "nav-coming-more");
+        more.open = stopsOpen;
+        more.addEventListener("toggle", () => { stopsOpen = more.open; });
+        const yours = coming.find((r) => r.yours) || coming[coming.length - 1];
+        const etaExit = Number.isFinite(yours?.time) ? ` · ~${clockText(new Date((yours.time + shift) * 1000))}` : "";
+        const sum = el("summary", null, `${t("nav.showStops", { count: stopCount })} · ${t("nav.exitStop", { place: yours?.name || s.leg.to?.name || "" })}${etaExit}`);
         const list = el("ol", "nav-coming");
         list.setAttribute("aria-label", t("nav.comingStops"));
         coming.forEach((r) => {
@@ -641,7 +656,8 @@ export function startNavigation(opts) {
           li.append(el("span", null, r.name), el("span", "meta", Number.isFinite(r.time) ? `~${clockText(new Date((r.time + shift) * 1000))}` : ""));
           list.append(li);
         });
-        sub.append(list);
+        more.append(sum, list);
+        sub.append(more);
       }
       if (left <= 1) {
         sub.append(el("span", "nav-warn", t("alert.yourStopNext", { place: s.leg.to?.name || "" })));
@@ -653,7 +669,9 @@ export function startNavigation(opts) {
       actions.append(button(t("nav.gotOff"), () => go(index + 1), "primary"));
     } else if (s.kind === "change") {
       head.append(el("p", "nav-dist", ""), el("p", "nav-text", stageSpeech()));
-      if (s.leg.how) sub.append(el("span", null, s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: "" })));
+      const airtrain = airtrainStep(s.leg);
+      if (airtrain) sub.append(el("span", null, t(...airtrain.how)));
+      else if (s.leg.how) sub.append(el("span", null, s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: "" })));
       actions.append(button(t("journey.next"), () => go(index + 1), "primary"));
     } else {
       const pin = el("span", "nav-arrow");
@@ -662,32 +680,67 @@ export function startNavigation(opts) {
       words.append(el("p", "nav-dist", t("nav.arrived")), el("p", "nav-text", placeName(lastTo())));
       head.append(pin, words);
     }
+    // Running late: say so while there's still time to choose another way (not on the first walk).
+    if (ahead.missed && (s.kind === "board" || stages.slice(0, index + 1).some((x) => x.kind === "ride"))) {
+      const { route: line, from, depart } = ahead.missed;
+      const warning = t("alert.connectionRisk", { line, place: from?.name || "", time: clockText(new Date(depart * 1000)) });
+      sub.append(el("span", "nav-warn nav-connection", warning));
+      alertOnce(`connection:${line}:${depart}`, warning);
+      if (s.kind === "change") actions.append(button(t("journey.reroute"), replanHere));
+    }
     if (gpsProblem) sub.append(el("span", "nav-warn", gpsProblem));
     else if (s.kind === "walk" || s.kind === "arrived") {
       const state = gpsState();
       if (state === "stale") sub.append(el("span", "nav-warn", t("nav.gpsStale")));
       else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
     }
+    const stageKey = s.kind === "board"
+      ? (s.leg?.mode === "bus" ? "bus" : s.leg?.mode === "ferry" ? "ferry" : "board")
+      : s.kind;
+    const pillText = off ? t(rerouting ? "nav.stage.rerouting" : "nav.stage.offRoute") : t(`nav.stage.${stageKey || "navigate"}`);
+    const stageEyebrow = el("div", "nav-stage-row");
+    stageEyebrow.append(
+      el("span", "nav-stage-pill", pillText),
+      el("span", "nav-stage-count", t("nav.stepCount", { n: index + 1, total: stages.length })),
+    );
+    banner.dataset.stage = s.kind;
     banner.classList.toggle("off-route", !!off);
-    banner.replaceChildren(head, sub);
+    banner.replaceChildren(stageEyebrow, head, sub);
 
-    // bottom sheet: time left, distance, arrival
-    const eta = etaSeconds(g);
+    // bottom sheet: progress bar, time left, distance, arrival
+    const progress = el("div", "nav-progress");
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", t("nav.progressLabel", { n: index + 1, total: stages.length }));
+    progress.setAttribute("aria-valuemin", "1");
+    progress.setAttribute("aria-valuemax", String(stages.length));
+    progress.setAttribute("aria-valuenow", String(index + 1));
+    stages.forEach((_, i) => {
+      const cls = i < index ? "done" : i === index ? "current" : "";
+      progress.append(el("span", `nav-progress-seg ${cls}`.trim()));
+    });
+
+    const eta = ahead.arrive;
+    const unknown = !!ahead.wait?.overdue; // no idea when the next one comes, so no arrival time either
     const minsLeft = Math.max(0, Math.round((eta - Date.now() / 1000) / 60));
     const summary = el("div", "nav-summary");
-    if (s.kind === "arrived") summary.append(el("strong", "nav-left", t("nav.arrived")));
+    const summaryTop = el("div", "nav-summary-top");
+    if (s.kind === "arrived") summaryTop.append(el("strong", "nav-left", t("nav.arrived")));
     else {
-      summary.append(el("strong", "nav-left", t("nav.minLeft", { min: minsLeft })));
+      if (!unknown) summaryTop.append(el("strong", "nav-left", t("nav.minLeft", { min: minsLeft })));
       const facts = [];
       const walkLeft = remainingWalkM(g);
       if (walkLeft > 0) facts.push(t("nav.walkLeft", { dist: distanceText(walkLeft) }));
-      facts.push(t("trip.eta", { time: clockText(new Date(eta * 1000)) }));
-      summary.append(el("span", "meta", facts.join(" · ")));
+      if (!unknown) facts.push(t("trip.eta", { time: clockText(new Date(eta * 1000)) }));
+      summaryTop.append(el("span", "meta", facts.join(" · ")));
+    }
+    summary.append(summaryTop);
+    if (s.kind !== "arrived") {
       // The next ride, so you know what you're walking to.
       const nextBoard = stages.slice(index).find((x) => x.kind === "board");
       if (nextBoard && s.kind !== "ride") {
         const line = el("p", "nav-next-ride");
-        const when = Number.isFinite(nextBoard.leg.depart) ? ` · ${clockText(new Date((nextBoard.leg.depart + shift) * 1000))}` : "";
+        const leaves = nextBoard === s ? ahead.wait.at : nextBoard.leg === ahead.missed ? null : nextBoard.leg.depart;
+        const when = Number.isFinite(leaves) ? ` · ${clockText(new Date(leaves * 1000))}` : "";
         line.append(document.createTextNode(`${t("nav.nextRide")} `), bullet(nextBoard.leg.route),
           document.createTextNode(` ${t("trip.toward", { place: nextBoard.leg.toward?.[0] || "" })} · ${nextBoard.leg.from?.name || ""}${when}`));
         summary.append(line);
@@ -699,12 +752,17 @@ export function startNavigation(opts) {
     steps.addEventListener("toggle", () => { stepsOpen = steps.open; });
     const summaryLine = el("summary", null, t("nav.allSteps"));
     steps.append(summaryLine, stepsList(g));
-    sheet.replaceChildren(summary, actions, steps, end);
+    sheet.dataset.stage = s.kind;
+    sheet.replaceChildren(progress, summary, actions, steps, end);
     if (option.walk_only || stages.some((x) => x.kind === "walk")) {
       const credit = el("p", "meta nav-credit");
       credit.textContent = route?.attribution || "© OpenStreetMap contributors";
       sheet.append(credit);
     }
+    requestAnimationFrame(() => {
+      document.body.style.setProperty("--nav-sheet-h", `${Math.ceil(sheet.offsetHeight || 0)}px`);
+      document.body.style.setProperty("--nav-banner-h", `${Math.ceil(banner.offsetHeight || 0)}px`);
+    });
   }
 
   function manualAlong() {
@@ -747,7 +805,11 @@ export function startNavigation(opts) {
     });
     return list;
   }
-  const stageSpeechFor = (x) => (x.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: x.leg.to?.name || "" }));
+  function stageSpeechFor(x) {
+    const airtrain = airtrainStep(x.leg);
+    if (airtrain) return t(...airtrain.title);
+    return x.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: x.leg.to?.name || "" });
+  }
 
   function button(label, run, kind = "") {
     const b = el("button", `btn small ${kind}`.trim(), label);
@@ -757,7 +819,12 @@ export function startNavigation(opts) {
   }
 
   function replanHere() {
-    const here = fix ? { lat: fix.lat, lon: fix.lon, name: t("trip.myLocation"), here: true } : (stage().leg.from?.id ? { id: stage().leg.from.id, name: stage().leg.from.name } : null);
+    // Underground the last fix can be from the station you started at: then use the station you're in now.
+    const { from, at } = stage().leg;
+    const station = [from, at].find((place) => place?.id);
+    const useFix = fix && (!station || Date.now() - fix.at < FRESH_FIX_MS);
+    const here = useFix ? { lat: fix.lat, lon: fix.lon, name: t("trip.myLocation"), here: true }
+      : station ? { id: station.id, name: station.name } : null;
     stop();
     opts.onReplan?.(here);
   }
@@ -765,7 +832,7 @@ export function startNavigation(opts) {
   function stop() {
     stopWatching();
     timers.forEach(clearInterval);
-    window.speechSynthesis?.cancel();
+    voice.cancel();
     try { wakeLock?.release(); } catch (_) {}
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("nyc:nav-settings", onSettings);
