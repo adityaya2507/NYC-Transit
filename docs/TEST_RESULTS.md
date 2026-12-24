@@ -21,6 +21,22 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `myapp.test_planned_suspensions`: 16 OK (2 new). Before the `planned.py` change: 1 failure (all-unknown stops closed line 1).
 - `python manage.py test myapp`: 715 OK. `npm test`: 151 pass, 0 fail.
 
+## 2026-12-24 · CL-34 journey suite · `claude/cl-34-journey-matrix` · Claude Account 1
+
+- Current `main` (`051a6bb`) on the old 600: 0 wrong, 6 step-free refused (533 s).
+- **All 2,090 journeys** on this branch: **0 wrong**, 13 reported as expected. 12 are step-free trips with no step-free way
+  (an elevator that's out is on the only route; 6 of them are the same as `main`'s). 1 is a Saturday trip from Wall St
+  (2/3), which had no weekend trains in the 2017 timetable. Two shards on 2 CPUs: 661 s + 611 s.
+- First runs, before the fixes, flagged:
+  - 2 real backtracks across a walk (BUG-60);
+  - a 230-min platform wait (BUG-61);
+  - 7 "no answer" excluded-line trips that excluded the only lines out of the start's complex (generator fixed);
+  - 1 Aqueduct Racetrack one-direction false alarm (rule fixed);
+  - 1 no-service and 1 walking-beats-train case (now expected).
+- `python manage.py test myapp`: 723 OK (11 new: `BacktrackingAcrossAWalkTests` ×3, `LeaveLateTests` ×3,
+  `LeaveLateAcrossPatternsTests` ×2, the excluded-line rule, the first 600 keep their draws, 1,000+ distinct).
+  The BUG-60 and BUG-61 tests fail without the `router.py` change. `npm test`: 151 passed, 0 failed.
+
 ## 2026-12-24 · CL-31 exits at the wrong station · `claude/cl-31-misplaced-exits` · Claude (Account 1)
 
 - New `myapp.test_misplaced_exits` (10 tests: shipped data has no exit over 500 m from its station; Herald Sq,
