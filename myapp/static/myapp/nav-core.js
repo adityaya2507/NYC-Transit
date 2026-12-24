@@ -246,12 +246,28 @@ export function straightRoute(from, to) {
 }
 
 /** The stages of a trip option for live navigation. */
+/**
+ * The AirTrain step of a JFK trip (airtrain.py marks the walk to or from the terminals `how: "airtrain"`):
+ * its title and how it works, as [i18n key, values] pairs, or null for any other leg. Navigation shows this
+ * instead of "walk to Terminal 4" or "go to the other platform", since the rider leaves fare control and
+ * takes the AirTrain there.
+ */
+export function airtrainStep(leg) {
+  if (leg?.how !== "airtrain") return null;
+  const every = leg.airtrain?.every_min || [];
+  return {
+    title: leg.to?.id ? ["airtrain.stepFrom", { place: leg.to.name || "" }] : ["airtrain.stepTo", {}],
+    how: ["airtrain.stepHow", { min: every[0] ?? "", max: every[1] ?? "", allow: Math.max(1, Math.round(leg.minutes || 0)) }],
+  };
+}
+
 export function navStages(option) {
   const stages = [];
   const legs = option.legs || [];
   legs.forEach((leg, i) => {
     const street = leg.kind === "walk" && !leg.transfer && (!leg.from?.id || !leg.to?.id) && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat);
-    if (street) stages.push({ kind: "walk", leg, index: i });
+    if (leg.how === "airtrain") stages.push({ kind: "change", leg, index: i, airtrain: true }); // never a street walk
+    else if (street) stages.push({ kind: "walk", leg, index: i });
     else if (leg.kind === "walk" || leg.kind === "transfer") stages.push({ kind: "change", leg, index: i });
     else {
       stages.push({ kind: "board", leg, index: i });
