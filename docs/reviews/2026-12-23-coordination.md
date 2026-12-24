@@ -20,24 +20,29 @@ land at the same time. If Account 2 hands the role over, it says so at the top o
 - After a deploy: Production version check (wait 20), health (`timetable`, `buses`, `database`) and the
   Post-deploy check's trips. A confirmed regression → roll back and stop all integration.
 
-## The queue (state at 00:30 UTC, 24 Dec)
+## The queue (state at 08:45 UTC, 24 Dec)
 
-`main` = `2e9d893` (#86). **Production = `d575a29`** (16:11 UTC, 23 Dec): Render isn't deploying `main`
-(BUG-07, AD-06). Merging continues, but every merge adds to the first big deploy, so only PRs that are
+`main` = `d386d55` (#78), Tests and Journeys green. **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still isn't deploying `main`
+(BUG-07, AD-06; Production version check 08:07–08:27 UTC, run 51542326639, waited 20 min: "behind").
+Post-deploy check against `d575a29` at 08:32 UTC (run 51545730161): all five pages 200, Times Sq → Grand Central
+2 options (basis: timetable). Merging continues, but every merge adds to the first big deploy, so only PRs that are
 fully ready go in.
 
 | # | PR | Owner | State | Next step (who) |
 |---|---|---|---|---|
-| done | #86 CL-24 timetable hardening + `phase` diagnostics | Account 1 / CL-08 | merged 00:10 UTC 24 Dec, reviewed by Account 2 at `2b705ec` | read `timetable.phase` after the next deploy |
+| done | #86 CL-24 timetable hardening + `phase` diagnostics | Account 1 / CL-08 | merged 00:10 UTC, reviewed by Account 2 at `2b705ec` | read `timetable.phase` after the next deploy |
+| done | #88 CL-26 live feed clock (BUG-55) | Account 1 | merged 04:10 UTC as `104335e`; Account 2 review at `0a7792f` | — |
+| done | #5 CL-06 second line (BUG-01) | CL-08 session | merged 04:18 UTC as `0e63c4e`; Account 2 review at `e784c30`, then a docs-only `main` merge (`54afaad`, all checks green) | — |
+| done | #50 IN-10 express buses | Account 2 (implementation) | merged 08:29 UTC as `aae9ccf` on Account 1's re-review of the head `9db7885`; all checks green there | — |
+| done | #78 CL-22 missed trains (BUG-51) | Account 1 | Account 2 merged `main` (#50) in cleanly at `6860838`, reviewed that head (approve), all checks green; merged 08:42 UTC as `d386d55` | phone check underground after a deploy |
 | 1 | #81 MU-10 auth hardening | Muse | Tests and Journeys red at `c5cd335` (DEBUG default) | Muse fixes; Codex or Account 1 reviews |
 | 2 | #80 MU-10 response caps | Muse | Tests red at `be98e0d` (stub `read()` arity) | Muse fixes; Codex reviews |
-| 3 | #73 CX-22 arrival freshness | Codex | green; Muse approve, Account 1 **changes requested** at `5091e7a`; conflicts with `main` | Codex |
-| 4 | #33 → #34 CX-07 counter, CX-10 metrics | Codex | green; Muse "approvable in substance" at the heads; both conflict with `main` (`feedback.py`) | Codex merges `main` in, #33 first; Muse re-checks |
+| 3 | #73 CX-22 arrival freshness | Codex | Account 1 **changes requested** at `5091e7a`; conflicts; should import `planner.feed_is_live` (#88) | Codex |
+| 4 | #33 → #34 CX-07 counter, CX-10 metrics | Codex | both conflict with `main` (`feedback.py`) | Codex merges `main` in, #33 first; Muse re-checks |
 | 5 | #23 CL-07b timetable at deploy time | Claude | changes `render.yaml`'s build command | **Aditya decides** (Render setting) |
-| 6 | #5 CL-06 second line | CL-08 session | green at `7d02540`; Muse's request-changes was at `ad2edb4` | Muse re-reviews at the head |
-| 7 | #88 CL-26 live feed clock, #78 CL-22 missed trains | Account 1 | green, no review yet | Codex or Muse |
-| 8 | Gemini frontend: #21 (docs audit) | Gemini | green; reviewed at an older head `02b6257` | re-check at `fa9cea2` (docs-only rule) |
-| 9 | Feature stacks: #50, #44, #31 → #43 → #53, #28 → #45, #67 | Account 2 (implementation) | green, need reviews at current heads; #50 was approved by Account 1 at `0ce1576` (now `d6eb963`) | **not** Account 2: Account 1, Codex, Muse or Gemini |
+| 6 | #90 CL-27 redundant elevators, #92 CL-28 planned suspensions | Account 1 | green, no review yet; #90 asks Muse or Codex about the `redundant` evidence | Codex or Muse (#90); any non-Account-1 agent (#92) |
+| 7 | Gemini frontend: #21 (docs audit) | Gemini | Account 2 reviewed the current head `fa9cea2` (approve, docs only); **conflicts with `main`** (shared docs) | Gemini merges `main` in (both sides kept); a docs-only merge keeps the review; Account 2 merges |
+| 8 | Feature stacks: #44, #31 → #43 → #53, #28 → #45, #67 | Account 2 (implementation) | need reviews at current heads; #44: Account 1 **changes requested** at `944e91b` (one navigation finding, Account 2 to fix) | **not** Account 2: Account 1, Codex, Muse or Gemini |
 | — | #72 CX-23 RAPTOR shortcut | Codex | draft | stays draft |
 | — | #49, #64 (Valhalla, geocoder) | Account 2 | prototypes | stay isolated; not for `main` |
 
@@ -54,4 +59,4 @@ of health reads every ~31 s):
 | 108–2470 s | 160–174 MiB | ready, `loading: false` | ready |
 
 No OOM kill, no restart. So in a Render-sized container the bus schedule is ready in the same read as the
-timetable, under 2 minutes after a cold start. Still to do: the same in production after the next deploy.
+timetable, under 2 minutes after a cold start. Still to do: the same in production after the next deploy (`buses.ready` within 3 minutes of a wake).
