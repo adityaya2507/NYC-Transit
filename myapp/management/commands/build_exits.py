@@ -25,6 +25,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from myapp.map_data import distance_km
 from myapp.stations import catalog
+from myapp.transit import misplaced_exits, without_misplaced
 
 EXITS_PATH = Path(__file__).resolve().parents[2] / "data" / "exits.json"
 MATCH_KM = 0.03  # an exit in both files within 30 m is the same exit
@@ -208,6 +209,11 @@ class Command(BaseCommand):
                 data = build(options["entrances"], options["corners"], unknown, types)
         except (OSError, KeyError, ValueError) as exc:
             raise CommandError(str(exc)) from exc
+        # An exit far from its station belongs to another one; both source files have some (BUG-59).
+        stations = {s["id"]: s for s in catalog()["stations"]}
+        for sid, e, km in misplaced_exits(data["exits"], stations):
+            self.stdout.write(f"Dropped: station {sid} exit at {e['lat']},{e['lon']} ({e.get('streets') or 'no street'}) is {km:.2f} km away")
+        data["exits"] = without_misplaced(data["exits"], stations)
         EXITS_PATH.write_text(json.dumps(data, separators=(",", ":")) + "\n")
         self.stdout.write(f"Exits for {len(data['exits'])} stations")
         self.stdout.write("Entrance types: " + ", ".join(f"{k or '(none)'} {v} -> {entrance_kind(k)}" for k, v in types.most_common()))

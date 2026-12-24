@@ -1,10 +1,16 @@
-// On every page: install the service worker (offline copy of the app and map data) and
-// show a banner while the connection is down, so cached numbers are never mistaken for live ones.
+// On every page: install the service worker (offline copy of the app and map data),
+// show a clear offline banner while disconnected, notify when an update is ready,
+// and offer a tasteful dismissible Add to Home Screen prompt when supported.
 
-import { el } from "./components.js";
+import { el, icon } from "./components.js";
+import { canShowInstallBanner } from "./errors.js";
 import { t } from "./i18n.js";
 
 const WORKER_URL = "/sw.js";
+const INSTALL_DISMISS_KEY = "nyc-transit-install-dismissed";
+const INSTALL_DISMISS_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+
+let deferredInstallPrompt = null;
 
 if ("serviceWorker" in navigator) {
   // A page that already had a worker and gets a new one is running the old code: offer a reload
@@ -14,19 +20,95 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register(WORKER_URL).catch(() => { /* the site still works without it */ });
 }
 
-/** "A new version is ready" with a Reload button; dismissible. */
+function isStandalone() {
+  return window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function installDismissed() {
+  try {
+    const raw = Number(localStorage.getItem(INSTALL_DISMISS_KEY) || 0);
+    return raw > 0 && Date.now() - raw < INSTALL_DISMISS_MS;
+  } catch (_) {
+    return false;
+  }
+}
+
+function dismissInstall() {
+  try { localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now())); } catch (_) {}
+  document.getElementById("install-banner")?.remove();
+}
+
+/** "A new version is ready" floating card with Reload button; dismissible. */
 export function showUpdate() {
   if (document.getElementById("update-banner")) return;
+  document.getElementById("install-banner")?.remove();
   const banner = el("div", "update-banner");
   banner.id = "update-banner";
   banner.setAttribute("role", "status");
+
+  const copy = el("div", "pwa-copy");
+  copy.append(
+    el("strong", null, t("net.updated")),
+    el("span", null, t("net.updatedHint")),
+  );
+
   const reload = el("button", "btn small primary", t("net.reload"));
   reload.type = "button";
   reload.addEventListener("click", () => window.location.reload());
-  const later = el("button", "text-btn", t("net.later"));
+
+  const later = el("button", "text-btn pwa-dismiss");
   later.type = "button";
+  later.setAttribute("aria-label", t("net.later"));
+  later.append(icon("x"));
   later.addEventListener("click", () => banner.remove());
-  banner.append(el("span", null, t("net.updated")), reload, later);
+
+  banner.append(icon("refresh-cw"), copy, reload, later);
+  document.body.append(banner);
+}
+
+/** Dismissible Add-to-Home-Screen banner triggered only when browser allows install. */
+function showInstallBanner() {
+  const allowed = canShowInstallBanner({
+    hasPrompt: Boolean(deferredInstallPrompt),
+    standalone: isStandalone(),
+    dismissed: installDismissed(),
+    updateVisible: Boolean(document.getElementById("update-banner")),
+    installVisible: Boolean(document.getElementById("install-banner")),
+    navigating: document.body.classList.contains("navigating"),
+  });
+  if (!allowed) return;
+
+  const banner = el("div", "install-banner");
+  banner.id = "install-banner";
+  banner.setAttribute("role", "region");
+  banner.setAttribute("aria-label", t("net.installTitle"));
+
+  const copy = el("div", "pwa-copy");
+  copy.append(
+    el("strong", null, t("net.installTitle")),
+    el("span", null, t("net.installHint")),
+  );
+
+  const installBtn = el("button", "btn small primary", t("net.installAction"));
+  installBtn.type = "button";
+  installBtn.addEventListener("click", async () => {
+    const prompt = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    if (!prompt) { banner.remove(); return; }
+    try {
+      await prompt.prompt();
+      await prompt.userChoice;
+    } catch (_) { /* cancelled or unavailable */ }
+    dismissInstall();
+  });
+
+  const closeBtn = el("button", "pwa-dismiss");
+  closeBtn.type = "button";
+  closeBtn.setAttribute("aria-label", t("net.installDismiss"));
+  closeBtn.append(icon("x"));
+  closeBtn.addEventListener("click", dismissInstall);
+
+  banner.append(icon("download"), copy, installBtn, closeBtn);
   document.body.append(banner);
 }
 
@@ -37,11 +119,21 @@ function renderBanner() {
     banner = el("div", "offline-banner");
     banner.id = "offline-banner";
     banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
     document.body.append(banner);
   }
-  banner.textContent = t("net.offline");
+  banner.replaceChildren(icon("cloud-off"), el("span", null, t("net.offline")));
 }
 
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  showInstallBanner();
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  document.getElementById("install-banner")?.remove();
+});
 window.addEventListener("online", renderBanner);
 window.addEventListener("offline", renderBanner);
 document.getElementById("lang")?.addEventListener("change", renderBanner);
