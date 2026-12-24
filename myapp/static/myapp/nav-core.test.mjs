@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  announcement, arrived, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
-  straightRoute, turnList, upcomingStops,
+  announcement, arrived, boarding, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
+  straightRoute, tripAhead, turnList, upcomingStops,
 } from './nav-core.js';
 
 // An L-shaped walk: 200 m north up 7th Ave, then ~170 m east along W 44th St.
@@ -291,4 +291,50 @@ test('following the route: leaving it still shows as off the route', () => {
   const [y, x] = at(90, 150);
   matchRoute(walk, { lat: at(0, 140)[0], lon: at(0, 140)[1], accuracy: 8, at: 100000 });
   assert.ok(matchRoute(walk, { lat: y, lon: x, accuracy: 8, at: 160000 }).offset > 85);
+});
+
+// ---------- missed trains and connections ----------
+const T = 1_800_000_000;
+const rideLeg = (route, departMin, arriveMin) => ({ kind: 'ride', route, from: { name: `${route} stop` }, depart: T + departMin * 60, arrive: T + arriveMin * 60, minutes: arriveMin - departMin });
+
+test('waiting: the planned train, then the next live one once it has gone', () => {
+  const leg = rideLeg('Q', 5, 20);
+  assert.deepEqual(boarding(leg, null, 0, T), { at: T + 300, late: 0, overdue: false });
+  // live says 6 minutes for a train planned in 5: the same train, not a late one
+  assert.deepEqual(boarding(leg, [6, 14], T, T), { at: T + 360, late: 0, overdue: false });
+  // 7 minutes on, the planned one has gone and the next is 9 minutes away
+  const now = T + 7 * 60;
+  assert.deepEqual(boarding(leg, [9], now, now), { at: now + 540, late: 11 * 60, overdue: false });
+});
+
+test('waiting: nothing live and long past the planned time says so instead of "now"', () => {
+  const leg = rideLeg('Q', 5, 20);
+  assert.equal(boarding(leg, [], 0, T + 6 * 60).overdue, false); // a minute late is normal
+  const gone = boarding(leg, [], 0, T + 9 * 60);
+  assert.deepEqual([gone.at, gone.overdue], [null, true]);
+  // live minutes read long ago (the connection dropped) don't count down for ever
+  assert.equal(boarding(leg, [2], T, T + 9 * 60).overdue, true);
+  assert.deepEqual(boarding({ kind: 'ride' }, null, 0, T), { at: null, late: 0, overdue: false }); // no times at all
+});
+
+test('a later train uses up the slack before it delays you', () => {
+  const change = { kind: 'transfer', minutes: 8, change_minutes: 3 };
+  const next = rideLeg('LIRR', 28, 60);
+  const walk = { kind: 'walk', minutes: 5, final: true };
+  // Off the first train at :20 as planned, or up to 5 minutes late: same connection, same arrival.
+  for (const lateMin of [0, 5]) {
+    assert.deepEqual(tripAhead([change, next, walk], T + (20 + lateMin) * 60, { late: lateMin * 60 }), { arrive: T + 65 * 60, missed: null });
+  }
+  const tooLate = tripAhead([change, next, walk], T + 30 * 60, { late: 600 });
+  assert.equal(tooLate.missed, next);
+  assert.ok(tooLate.arrive > T + 65 * 60);
+});
+
+test('the wait is not counted twice, and your walking pace counts', () => {
+  const oldAnswer = { kind: 'transfer', minutes: 8 }; // saved before the server sent change_minutes
+  assert.equal(tripAhead([oldAnswer, rideLeg('N', 28, 40)], T + 25 * 60).missed, null);
+  // typical times (no clock times): the transfer's minutes are all there is
+  assert.equal(tripAhead([oldAnswer, { kind: 'ride', minutes: 10 }], T).arrive, T + 18 * 60);
+  assert.equal(tripAhead([{ kind: 'walk', minutes: 10 }], T, { pace: (s) => s * 1.5 }).arrive, T + 15 * 60);
+  assert.equal(tripAhead([{ kind: 'walk', minutes: 10, transfer: true }], T, { pace: (s) => s * 1.5 }).arrive, T + 10 * 60);
 });

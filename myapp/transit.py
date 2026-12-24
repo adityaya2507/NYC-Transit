@@ -22,10 +22,15 @@ from .fares import trip_fare
 TRANSIT_PATH = Path(__file__).with_name("data") / "transit.json"
 EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
 COMPLEXES_PATH = Path(__file__).with_name("data") / "complexes.json"  # the MTA's own list of joined stations
+TRANSFERS_PATH = Path(__file__).with_name("data") / "transfers.json"  # built by build_transfers
 ELEVATORS_PATH = Path(__file__).with_name("data") / "elevators.json"  # built by build_elevators
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
+# An exit this far from its own station belongs to another one (BUG-59: Herald Sq listed Union Sq's stairs,
+# Union St a Greenpoint Av elevator). The farthest real exit in exits.json is 0.30 km (191 St's Broadway
+# building); the nearest misplaced one is 0.87 km.
+MISPLACED_EXIT_KM = 0.5
 
 # How you change trains (shown on the transfer step):
 SAME_PLATFORM = "same_platform"  # same station, same direction: wait here or just across
@@ -36,6 +41,10 @@ WALK_OUTSIDE = "outside"  # leave, walk on the street, tap in again
 NORTH, SOUTH = "N", "S"
 INF = float("inf")
 FARE_DOLLARS = 3.00  # one subway ride, with free transfers inside the system
+SUBWAY_CHANGE_SECONDS = 180  # the MTA's usual time to change trains in a station
+CROSS_PLATFORM_SECONDS = 60  # step off one train and onto the other
+OTHER_CHANGE_SECONDS = 120  # bus stops, the ferry and the LIRR: the MTA's list has only the subway
+STEP_FREE_CHANGE_SECONDS = 120  # waiting for elevators, on top, for every change that isn't across the platform
 TRANSFER_MIN = 4.0  # changing trains: walk to the other platform + wait
 CHANGE_PENALTY_MIN = 5.0  # riders would rather stay on one train: each change counts as this much slower
 MIN_HOP_MIN = 0.5  # no hop between stations is quicker than this
@@ -103,11 +112,33 @@ def load_exits():
     if not EXITS_PATH.exists():
         return {"exits": {}, "complexes": {}}
     data = json.loads(EXITS_PATH.read_text())
+    data["exits"] = without_misplaced(data["exits"], {s["id"]: s for s in catalog()["stations"]})
     # The complex ids in the entrance data have mistakes (it put Herald Sq in Union Sq's complex) and gaps,
     # so use the MTA's station list: a station it doesn't join to another is a complex of its own (BUG-47).
     joined = json.loads(COMPLEXES_PATH.read_text())["complexes"]
     data["complexes"] = {s["id"]: joined.get(s["id"], s["id"]) for s in catalog()["stations"]}
     return data
+
+
+def misplaced_exits(exits, stations):
+    """[(station id, exit, km)]: exits farther than MISPLACED_EXIT_KM from their own station. `exits` is
+    exits.json's {station id: [exit]}, `stations` {station id: station}; a station without coordinates keeps all."""
+    found = []
+    for sid, listed in exits.items():
+        station = stations.get(sid) or {}
+        if "lat" not in station:
+            continue
+        for e in listed:
+            km = distance_km((station["lat"], station["lon"]), (e["lat"], e["lon"]))
+            if km > MISPLACED_EXIT_KM:
+                found.append((sid, e, km))
+    return found
+
+
+def without_misplaced(exits, stations):
+    """`exits` without the misplaced ones (misplaced_exits), so no trip is sent to another station's exit."""
+    drop = {(sid, id(e)) for sid, e, _ in misplaced_exits(exits, stations)}
+    return {sid: [e for e in listed if (sid, id(e)) not in drop] for sid, listed in exits.items()}
 
 
 @lru_cache(maxsize=1)
@@ -194,6 +225,35 @@ def exits_for(station_id, step_free=False):
     if step_free:
         found = [e for e in found if e["kind"] in STEP_FREE_ENTRANCE_KINDS]
     return found[:MAX_EXITS]
+
+
+@lru_cache(maxsize=1)
+def _transfers():
+    if not TRANSFERS_PATH.exists():
+        return {"same": {}, "between": {}}
+    return json.loads(TRANSFERS_PATH.read_text())
+
+
+@lru_cache(maxsize=1)
+def _subway_ids():
+    return frozenset(s["id"] for s in catalog()["stations"])
+
+
+def change_seconds(station_id, same_direction=False):
+    """How long to allow for changing trains within one station, by the MTA's own numbers. Its 0 means
+    the other train is across the platform, which is only true going the same way."""
+    listed = _transfers()["same"].get(station_id)
+    if listed is None:  # a subway station the MTA doesn't list, or else a bus stop or the LIRR
+        return SUBWAY_CHANGE_SECONDS if station_id in _subway_ids() else OTHER_CHANGE_SECONDS
+    if listed == 0:
+        return CROSS_PLATFORM_SECONDS if same_direction else SUBWAY_CHANGE_SECONDS
+    return listed
+
+
+def passage_minutes(a, b, walked):
+    """Minutes to change between two joined stations: the MTA's time or the walk, whichever is longer."""
+    listed = _transfers()["between"].get("|".join(sorted((a, b))))
+    return walked if listed is None else max(walked, listed / 60)
 
 
 def same_complex(a, b):
@@ -528,6 +588,8 @@ def _graph():
                 minutes = walk_minutes(km)
                 # "inside": a passage within one complex (free). Otherwise it's a walk on the street.
                 inside = joined
+                if inside:
+                    minutes = passage_minutes(a["id"], b["id"], minutes)
                 walks.setdefault(a["id"], []).append((b["id"], minutes, inside))
                 walks.setdefault(b["id"], []).append((a["id"], minutes, inside))
     return hops, {k: sorted(v) for k, v in served.items()}, walks
@@ -1081,7 +1143,8 @@ def trip_api(request):
         from . import planner, timetable
         try:
             result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by, modes=modes,
-                                        avoid=avoid, max_walk_m=max_walk_m)
+                                        avoid=avoid, max_walk_m=max_walk_m,
+                                        suspensions=planned_work.suspensions_for_trip(depart, arrive_by))
         except Exception:  # never let the new engine take trip planning down
             import logging
             logging.getLogger(__name__).exception("timed planner failed; using typical times")

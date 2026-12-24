@@ -227,7 +227,7 @@ def _names(station_id=""):
 
 def station_arrivals(station, now=None):
     """{"N": [...], "S": [...]}: the next trains at a station, each {route, toward, minutes}."""
-    from .planner import LIVE_MAX_AGE_SECONDS
+    from .planner import feed_is_live
 
     feeds = sorted({FEED_FOR_ROUTE[r] for r in station["lines"] if r in FEED_FOR_ROUTE})
     with ThreadPoolExecutor(max_workers=max(1, len(feeds))) as pool:
@@ -237,8 +237,7 @@ def station_arrivals(station, now=None):
     now = time.time() if now is None else now
     indexes = []
     for data in results:
-        stamp = data.get("timestamp") if data else None
-        if stamp and 0 <= now - stamp <= LIVE_MAX_AGE_SECONDS:
+        if feed_is_live(data, now):
             indexes.append(data["index"])
     errors = len(feeds) - len(indexes)
     names = _names(station["id"])
