@@ -70,21 +70,25 @@ Estimates are engineering hours including manual/unit checks, excluding PR revie
 
 ---
 
-## Current PR reconciliation (2026-12-23, rebased onto `main` `f4e8438`)
+## Current PR reconciliation (2026-12-24, rebased onto `main` `051a6bb`)
 
-Historical audit above reflects `2026-12-20` (`main` `e745910`). Current active Gemini PRs and integration order:
+Historical audit above reflects `2026-12-20` (`main` `e745910`). Status of Gemini PRs against `main` (`051a6bb`):
 
 | PR | Branch | Scope & mapped `GM-*` IDs | Current status |
 |---|---|---|---|
-| **#21** | `gemini/gm-00-frontend-audit` | Historical frontend audit, 4-app benchmark & backlog docs | Docs-only; rebased onto `f4e8438` and reconciled here. |
-| **#22** | `gemini/gm-01-plan-mobile-ux` | `GM-01`, `GM-02`, `GM-06`, `GM-07`, `GM-08` (planner viewport lock, autocomplete clipping & grid spacing, WCAG `--faint` contrast, header z-index & localized layer groups) | Review fixes pushed (`8e8bde3`); CI/Browser green; merge first. |
-| **#24** | `gemini/gm-03-sheet-gestures` | `GM-03`, `GM-10` (bottom-sheet drag/flick/`pointercancel`/multi-touch state machine + unit tests, optional-rail core bounds filter, fit-network control, instant train count) | Review fixes pushed (`536dd7e`); CI/Browser green; merge after #22. |
-| **#29** | `gemini/gm-home-redesign` | `GM-05` + homepage redesign (`home.css`, honest live badge gating, 6-lang strings, wrapping mobile shortcuts) | Review fixes pushed (`0e2e0aa`); CI/Browser green; merge before #32. |
-| **#32** | `gemini/gm-pwa-offline-errors` | `GM-09` (friendly error classifier, honest offline/waking copy, 6-lang update/install banners, `canShowInstallBanner` guard tests, `sw.js` `v17`) | Review fixes pushed (`d54afd5`); CI/Browser green; rebase after #29. |
-| **#41** | `gemini/gm-active-nav-ui` | `GM-12` + active navigation redesign (compact board/ride header, collapsible upcoming stops, visible attribution above sheet, `320px`/landscape CSS, 6-lang strings, `sw.js` `v20`) | Review fixes & fresh screenshots pushed (`b4a03bc`); merge after #22 and Claude #11. |
-| **#42** | `gemini/gm-profile-redesign` | Profile & onboarding redesign (accurate guest privacy copy, 6-lang onboarding pillars, Bento cards, `sw.js` `v19`) | Review fixes & guest screenshots pushed (`60dcf07`); CI/Browser green. |
+| **#21** | `gemini/gm-00-frontend-audit` | Historical frontend audit, 4-app benchmark & backlog docs | **OPEN** (docs-only; rebased onto `051a6bb` and reconciled here). |
+| **#22** | `gemini/gm-01-plan-mobile-ux` | `GM-01`, `GM-02`, `GM-06`, `GM-07`, `GM-08` (planner viewport lock, autocomplete clipping & grid spacing, WCAG `--faint` contrast, header z-index & localized layer groups) | **MERGED** into `main`. |
+| **#24** | `gemini/gm-03-sheet-gestures` | `GM-03`, `GM-10` (bottom-sheet drag/flick/`pointercancel`/multi-touch state machine + unit tests, optional-rail core bounds filter, fit-network control, instant train count) | **MERGED** into `main`. |
+| **#29** | `gemini/gm-home-redesign` | `GM-05` + homepage redesign (`home.css`, honest live badge gating, 6-lang strings, wrapping mobile shortcuts) | **MERGED** into `main`. |
+| **#32** | `gemini/gm-pwa-offline-errors` | `GM-09` (friendly error classifier, honest offline/waking copy, 6-lang update/install banners, `canShowInstallBanner` guard tests, `sw.js` precache) | **MERGED** into `main`. |
+| **#41** | `gemini/gm-active-nav-ui` | `GM-12` + active navigation redesign (compact board/ride header, collapsible upcoming stops, visible attribution above sheet, `320px`/landscape CSS, 6-lang strings) | **MERGED** into `main`. |
+| **#42** | `gemini/gm-profile-redesign` | Profile & onboarding redesign (accurate guest privacy copy, 6-lang onboarding pillars, Bento cards) | **MERGED** into `main`. |
+| **#55** | `gemini/gm-04-route-cards` | `GM-04` pure helpers & multimodal tokens (`route-cards.js`, `route-cards.css`, `route-cards.test.mjs`) | **MERGED** into `main` (helpers landed; `trip.js`/`map.html`/`sw.js` wiring is next). |
+| **#56** | `gemini/gm-profile-auth-tests` | Authenticated profile & fixture tests (`nav-profile-fixtures.test.mjs`) | **MERGED** into `main`. |
+| **#57** | `gemini/gm-docs-followup` | Documentation follow-ups | **MERGED** into `main`. |
+| **#84** | `gemini/gm-stations-320px-theme` | Stations directory `320px` grid clamping & light/dark contrast (`stations.css`, `sw.js` cache bump) | **MERGED** into `main`. |
 
-**Next high-value priority:** **`GM-04`** (route comparison cards, alert collapsing without hiding safety alerts, and `CL-12` accessibility caveats) once Claude confirms the `trip.js` handoff.
+**Next high-value priority:** Wire **`GM-04`** (`route-cards.js` / `route-cards.css`) into `trip.js`, `map.html`, and `sw.js` (coordinating `trip.js` with Claude), followed by integrated main audit (mobile keyboard autocomplete, `320px`–`430px` widths, 6-language long-string checks, Lighthouse, and PWA/offline polish).
 
 ---
 
