@@ -35,6 +35,32 @@ ignored CL-28's suspensions.
 **CL-28b:** Account 2's review point: a suspension that lists stops but none we can place now closes nothing
 (before: the whole line). One `elif alert.stops: continue` in `planned.suspensions_at`, two tests.
 
+## 2026-12-24 · Claude Account 1 · CL-34 journey suite to 2,090 (BUG-60, BUG-61)
+
+**Did:** `myapp/journey_checks.py` now builds 2,090 journeys. The first 600 (CL-17 and CL-28) keep their draws;
+the new ones come after, in `_more_cases` and `_second_batch`.
+- **New kinds:** every ordered pair of boroughs (8 each), JFK both ways, LaGuardia, July 4 (Saturday service on
+  the A and B divisions), weekend nights, weekend arrive-by, step-free arrive-by, step-free during a suspension,
+  a 400 m walking limit, excluded and preferred lines, big transfer complexes, overnight addresses, night-time
+  planned work, weekend railroad, weekend disruptions, "Part Suspended" and delay-only disruptions, plus more of
+  every everyday kind.
+- **New rule:** never use a line the rider excluded.
+- **"No answer" counts as right** (reported, not wrong) when an end station has no trains that day (the 2017 2/3 skip
+  Wall St on weekends) or the two places are under 2 km apart (walking beats the train).
+- **"Rides through a station twice" ignores trips to or from a one-direction station** (Aqueduct Racetrack: you ride
+  to Howard Beach and back).
+
+**Planner fixes it led to (`myapp/router.py`):**
+- **BUG-60:** `_no_backtracking` now also works across a walk between two rides (ride the F to York St, walk to
+  High St, ride the A back through Jay St → change at Jay St on the same two trains).
+- **BUG-61:** new `_leave_late` pass after each RAPTOR journey. Every train before the last becomes the latest
+  one, on any pattern of the same line between the same two stations, that still makes the next connection (change
+  time or walk kept, planned-work stations avoided). Arrival never changes. 51 St to Rockaway Park step-free went from
+  "leave now, wait 230 min at Fulton St" (312 min) to 76 min.
+
+**For reviewers:** `_leave_late` changes `leave_at`, `minutes` and the earlier legs' times on many trips (later
+departures, the same arrival). That's intended, but it's visible to riders.
+
 ## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
 
 **Did:** `transit.misplaced_exits` / `without_misplaced`: an exit more than `MISPLACED_EXIT_KM` (0.5 km) from its own
