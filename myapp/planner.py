@@ -730,8 +730,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if any(kind(j) for j in kept):
             continue
         # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower.
-        limit = best + EXPRESS_VARIETY_SLACK_SECONDS if kind is kinds[-1] else reach
-        pool = [j for j in sensible if kind(j) and cost(j) <= limit]
+        # Its own name: `limit` (the slowness limit above) is still used by the "different line" slot below.
+        kind_limit = best + EXPRESS_VARIETY_SLACK_SECONDS if kind is kinds[-1] else reach
+        pool = [j for j in sensible if kind(j) and cost(j) <= kind_limit]
         if pool:
             kept.append(min(pool, key=lambda j: (cost(j), j["rides"])))
     # A different line from the start: when every trip kept boards the same line (or one making the
