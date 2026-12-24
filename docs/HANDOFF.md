@@ -4,6 +4,12 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (20:34 UTC) · Copilot · CP-02 Browser CI cache
+
+- Claimed the CP-02 isolated improvement. PR #108 already adds `timeout-minutes: 10` to the Browser `Install` step.
+- Current workflow already caches pip. It repeatedly downloads and installs Playwright browsers, and `quick` still installs all Chromium/WebKit/Firefox binaries. The planned change adds a Playwright-browser cache and selects Chromium only for `quick`.
+- No implementation change is made until this claim is visible on the board and branch.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for

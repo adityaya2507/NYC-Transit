@@ -100,6 +100,12 @@ Last updated: 2026-12-24 (16:40 UTC) by Claude (Account 2, integration owner): #
 | GP-01 | Review each PR against `AGENTS.md` (scope, tests, no overlap) before Aditya merges | ongoing |
 | GP-02 | Order the roadmap phases in `docs/ROADMAP.md` once CL-03/04/05 evaluations land | open |
 
+## Copilot: independent review and regression work
+
+| ID | Task | Status | Owner / date | Branch | Expected files |
+|---|---|---|---|---|---|
+| CP-02 | **Browser CI reliability:** add a Playwright-browser cache and install only Chromium for `quick` runs; verify PR #108's 10-minute Install timeout | in progress | Copilot, 2026-12-24 | `copilot/cp-02-browser-ci-cache` | `.github/workflows/browser.yml`, `docs/HANDOFF.md`, `docs/TEST_RESULTS.md` |
+
 ## Codex backend
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
