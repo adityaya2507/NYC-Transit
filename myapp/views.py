@@ -139,6 +139,7 @@ def health_api(request):
         "timetable": table,
         "buses": __import__("myapp.buses", fromlist=["status"]).status(),
         "lirr": __import__("myapp.lirr", fromlist=["status"]).status(),
+        "citibike": __import__("myapp.citibike", fromlist=["status"]).status(),  # cache state only, no fetch
         "feed_ages": feeds,
         "database": database,
         "version": (os.environ.get("RENDER_GIT_COMMIT") or "")[:7] or None,

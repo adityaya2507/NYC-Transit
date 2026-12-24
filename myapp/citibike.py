@@ -1,0 +1,170 @@
+"""Citi Bike docks near a point, from Citi Bike's public GBFS feeds (IN-09).
+
+Data: Citi Bike's General Bikeshare Feed Specification feeds, published by Lyft Bikes and Scooters
+(the operator) under its Data License Agreement (https://ride.citibikenyc.com/data-sharing-policy):
+a royalty-free licence to use and redistribute the data in a product, without implying endorsement
+and without using the Citi Bike marks as our own. No key needed. See docs/licensing.md.
+
+Two feeds:
+- station_information: where each dock is and how many docks it has (changes rarely, cached 6 h);
+- station_status: bikes, e-bikes and free docks now, and whether the station is renting and
+  returning (cached STATUS_CACHE_SECONDS; GBFS says it is at most 5 minutes behind).
+
+We never guess availability. A station whose own report is older than STALE_SECONDS is marked
+`stale` and shows no counts. If the status feed can't be reached, the answer says so (`ok: false`)
+and lists docks without counts, never as if they had bikes.
+"""
+import json
+import math
+import time
+import urllib.request
+
+from django.conf import settings
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET
+
+GBFS_BASE = "https://gbfs.citibikenyc.com/gbfs/en/"
+INFO_URL = GBFS_BASE + "station_information.json"
+STATUS_URL = GBFS_BASE + "station_status.json"
+LICENSE_URL = "https://ride.citibikenyc.com/data-sharing-policy"
+ATTRIBUTION = "Station data: Citi Bike (Lyft Bikes and Scooters), under its Data License Agreement"
+USER_AGENT = "nyc-transit-class-project"
+FETCH_TIMEOUT_SECONDS = 10
+INFO_CACHE_SECONDS = 6 * 3600
+STATUS_CACHE_SECONDS = 60
+STALE_SECONDS = 15 * 60  # a station that hasn't reported for this long: counts not shown
+DEFAULT_RADIUS_M = 600
+MAX_RADIUS_M = 2000
+MAX_RESULTS = 10  # the nearest docks (trip planning, IN-09 stage 2)
+MAP_MAX_RESULTS = 250  # the map layer asks for every dock in its view (Midtown at zoom 15 holds several dozen)
+EARTH_M = 6_371_000
+
+_cache = {"info": None, "info_at": 0.0, "status": None, "status_at": 0.0, "status_error": None}
+
+
+def _get(url):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
+        return json.load(response)
+
+
+def _stations():
+    """{station_id: {name, lat, lon, capacity}} from station_information (cached)."""
+    now = time.time()
+    if _cache["info"] is None or now - _cache["info_at"] > INFO_CACHE_SECONDS:
+        try:
+            raw = _get(getattr(settings, "CITIBIKE_INFO_URL", INFO_URL))
+            _cache["info"] = {
+                str(s["station_id"]): {"name": s.get("name", ""), "lat": float(s["lat"]), "lon": float(s["lon"]),
+                                       "capacity": s.get("capacity")}
+                for s in raw.get("data", {}).get("stations", []) if "lat" in s and "lon" in s
+            }
+            _cache["info_at"] = now
+        except Exception:  # noqa: BLE001 - keep the last list if we have one
+            if _cache["info"] is None:
+                raise
+    return _cache["info"]
+
+
+def _status():
+    """({station_id: status}, error or None) from station_status (cached briefly)."""
+    now = time.time()
+    if _cache["status"] is None or now - _cache["status_at"] > STATUS_CACHE_SECONDS:
+        try:
+            raw = _get(getattr(settings, "CITIBIKE_STATUS_URL", STATUS_URL))
+            _cache["status"] = {str(s["station_id"]): s for s in raw.get("data", {}).get("stations", [])}
+            _cache["status_at"], _cache["status_error"] = now, None
+        except Exception as error:  # noqa: BLE001
+            _cache["status_error"] = str(error)
+            # Old counts are worse than none: drop them once they're past the stale limit.
+            if _cache["status"] is not None and now - _cache["status_at"] > STALE_SECONDS:
+                _cache["status"] = None
+    return _cache["status"] or {}, _cache["status_error"]
+
+
+def metres(a, b):
+    lat1, lon1, lat2, lon2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    return 2 * EARTH_M * math.asin(math.sqrt(h))
+
+
+def _ebikes(status):
+    """E-bikes available, only when the feed says so (num_ebikes_available); otherwise None, not a guess."""
+    value = status.get("num_ebikes_available")
+    return int(value) if isinstance(value, (int, float)) else None
+
+
+def describe(station_id, info, status, now):
+    """One dock for the API: counts only when the station is installed, reporting and fresh."""
+    out = {"id": station_id, "name": info["name"], "lat": info["lat"], "lon": info["lon"], "capacity": info.get("capacity")}
+    if not status:
+        return {**out, "known": False, "reason": "no_status"}
+    reported = status.get("last_reported")
+    age = None if not isinstance(reported, (int, float)) or reported <= 0 else max(0, int(now - reported))
+    if not status.get("is_installed", 1):
+        return {**out, "known": False, "reason": "not_installed"}
+    if age is None or age > STALE_SECONDS:
+        return {**out, "known": False, "reason": "stale", "age_seconds": age}
+    bikes = int(status.get("num_bikes_available") or 0)
+    ebikes = _ebikes(status)
+    return {**out, "known": True, "age_seconds": age,
+            "renting": bool(status.get("is_renting", 1)), "returning": bool(status.get("is_returning", 1)),
+            "bikes": bikes, "ebikes": ebikes, "classic": None if ebikes is None else max(0, bikes - ebikes),
+            "docks": int(status.get("num_docks_available") or 0)}
+
+
+def near(point, radius_m=DEFAULT_RADIUS_M, limit=MAX_RESULTS, now=None):
+    """Docks within radius_m of point, nearest first, with live counts where they're trustworthy."""
+    now = now or time.time()
+    stations = _stations()
+    statuses, error = _status()
+    found = []
+    for sid, info in stations.items():
+        d = metres(point, (info["lat"], info["lon"]))
+        if d <= radius_m:
+            found.append((d, sid, info))
+    found.sort(key=lambda x: x[0])
+    docks = [{**describe(sid, info, statuses.get(sid), now), "metres": round(d)} for d, sid, info in found[:limit]]
+    return {"ok": error is None and bool(statuses), "error": error, "stations": docks,
+            "attribution": ATTRIBUTION, "license_url": LICENSE_URL}
+
+
+def status():
+    """For /api/health/."""
+    return {"stations": len(_cache["info"] or {}), "status_age_seconds": int(time.time() - _cache["status_at"]) if _cache["status_at"] else None,
+            "error": _cache["status_error"]}
+
+
+def reset():
+    _cache.update(info=None, info_at=0.0, status=None, status_at=0.0, status_error=None)
+
+
+def _float(value):
+    try:
+        x = float(value)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
+NYC_BOX = (40.45, -74.30, 40.95, -73.65)  # lat/lon box the app serves (Citi Bike also runs in Jersey City)
+
+
+@require_GET
+def citibike_api(request):
+    """GET /api/citibike/?lat=&lon=&radius=&limit= -> nearest Citi Bike docks with bikes, e-bikes and docks."""
+    lat, lon = _float(request.GET.get("lat")), _float(request.GET.get("lon"))
+    if lat is None or lon is None or not (NYC_BOX[0] <= lat <= NYC_BOX[2] and NYC_BOX[1] <= lon <= NYC_BOX[3]):
+        return JsonResponse({"error": "lat and lon inside New York City are required."}, status=400)
+    radius = _float(request.GET.get("radius")) or DEFAULT_RADIUS_M
+    radius = max(50, min(MAX_RADIUS_M, radius))
+    # limit=: how many docks (the map asks for its whole view, up to MAP_MAX_RESULTS; default the nearest 10)
+    limit = int(max(1, min(MAP_MAX_RESULTS, _float(request.GET.get("limit")) or MAX_RESULTS)))
+    try:
+        result = near((lat, lon), radius, limit=limit)
+    except Exception:  # noqa: BLE001 - station list unreachable and none cached
+        return JsonResponse({"ok": False, "error": "Citi Bike data is unavailable right now.", "stations": [],
+                             "attribution": ATTRIBUTION, "license_url": LICENSE_URL}, status=503)
+    response = JsonResponse(result)
+    response["Cache-Control"] = f"public, max-age={STATUS_CACHE_SECONDS}"
+    return response
