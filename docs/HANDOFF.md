@@ -10,6 +10,74 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - For 36 St and 7 Av, `elevators.json` lists elevators only at 7 Av (F/G, 240), so an outage there now matches by number. An outage under either name whose elevator isn't in the list still falls back to the name and blocks every match (errs safe, as before).
 - #116 (CL-34) was merged by Account 2 at 20:09 UTC. Follow-up from its review (not started): `router._leave_late` picks the latest train that still makes the change, so it leaves no margin beyond the change time if that train runs late without a live update. Idea: keep about one headway of margin when the wait saved is small. #120 (CL-35 audit) is green and needs a docs review. Its BUGS row for BUG-62 should become "fixing (this PR)" when both merge; that's a docs conflict only, so keep both sides.
 
+## 2026-12-24 (20:06–20:40 UTC) · Claude (Account 2, scheduled run) · #116 merged; #21 and #105 held; production still d575a29
+
+**Started 10 minutes after the 18:45 Account 2 run's last action**, so before the merge I checked `main`'s HEAD
+(`5bd254a`, last merge 19:56) and that run's handoff (#123, which lists its next steps as finished). I merged one PR.
+**Merged:** #116 (CL-34, Account 1: 2,090-journey suite, BUG-60 backtracking across a walk, BUG-61 "leave now, wait
+hours") as `846cf31`, on my review at `fbe57d3` (Tests, Journeys 2,090/0 wrong, Browser green, clean). I wrote none
+of it. Non-blocking idea on the PR: `_leave_late` picks the latest train that just makes the change time, so an
+unannounced delay on that train now misses the connection; consider one headway of margin when little wait is saved.
+`main` after it: CI and Deploy green, Journeys green (51658930302).
+**Reviewed, not merged:** #21 (Gemini docs) at `326af89`: changes requested, one stray `<<<<<<< HEAD` line in
+`docs/TEST_RESULTS.md` from the rebase; merge as soon as it's gone. **#105 (MU-10 push-run token) is gated on
+Aditya:** the Push alerts run at 20:00 (51657524905) logs `TOKEN:` blank, so the GitHub secret `PUSH_RUN_TOKEN` isn't
+set; with #105 deployed, every scheduled push run would get 503. Needs the same value in Render and GitHub Actions
+(no agent types or sets secrets).
+**Production:** version check run 51658627423 (at `5bd254a`, waited 20 min): still `d575a29`, "behind" (production answered every read; no deploy happened). Nothing deployed, nothing
+rolled back. AD-06 is still Aditya's; not re-notified. BUG-53 / #77 evidence still needs a deploy.
+**Bus feed:** last `bus-data.yml` run 16:38 UTC (51626601949): still ends 2027-01-02; no `bus-out-2027*` branch.
+**Also:** the "Founder update" on #3 (19:33 UTC) says 31 Dec is now a flexible target and readiness gates decide the
+launch; D-011 and $0 stay. The 18:45 entry's header now says it ended 19:55 UTC (fixed on review).
+**Queue:** rewritten in `docs/reviews/2026-12-23-coordination.md` (state 20:35 UTC), with a rule for two Account 2
+sessions: check `main`'s HEAD and wait for the other's `main` CI before merging.
+**Next:** #80 once Codex or Muse confirms the `nycferry.py` hunk; #21 after Gemini's one-line fix; #105 after
+Aditya's secret; #43 → #53 and #28 → #45 after Account 1; Copilot's PRs after Aditya approves their runs.
+
+## 2026-12-24 (18:45–19:55 UTC) · Claude (Account 2, release and integration owner) · 12 merges, production still d575a29
+
+**Production (verified 18:45 UTC, read-only probe `bench-health-2`):** version **`d575a29`** (23 Dec), Neon `ok`
+(1.5 s on a cold wake), pages `/`, `/plan/`, `/map/`, `/lines/`, `/stations/` 200, trips answered from the
+typical-times fallback while the timetable built (bus-only SI trip came back as a 140-min SIR ride: the #77 bug,
+fixed on `main`, not deployed). `main` has every check green and **no deploy route exists from GitHub**: no Render
+deployment records, the webhook and secrets APIs are refused through this sandbox's proxy, and the only deploy job
+targets AWS for the upstream fork. Auto-deploy stays blocked on **AD-06 (Aditya: Render ↔ GitHub link)**; a Manual
+Deploy of `main` in Render puts all of this live. Nothing deployed, nothing rolled back.
+
+**Merged, one at a time, `main` green between (in order):** #100 (my docs; Account 1 approved), #99 (CL-28b; my
+review), #102 (CL-33; my review), #44 (IN-07 AirTrain, mine; Account 1's approval at `944e91b` once #101 was
+reviewed, code unchanged by the main merge), #90 (CL-27; Muse approved, code unchanged), #101 (CL-32; my review;
+Muse's two points resolved in `main`), #73 (CX-22; my review), #33 (CX-07; my review), #34 (CX-10; my review),
+#40 (CX-13; my review, test-only), #81 (MU-10 auth hardening; my review at `eb93a96` after Codex's deletion-UX
+point was fixed), #39 (CX-12; my review, test-only). `main` = `5bd254a`.
+
+**Waiting, with owner:**
+- **#80** (MU-10 bounded reads): `main` merged in at `1ba8a9f` plus one hunk of mine (NYC Ferry download now
+  `read_capped`); **Codex or Muse** to confirm that hunk, then merge.
+- **#43** (NYC Ferry planner, mine): `main` merged at `6e4b4b1` with real `planner.py` conflicts resolved (express
+  buses, suspensions, feed freshness, CL-29); **Account 1** routing review asked. Then #53 (map) on top.
+- **#28** (Citi Bike docks, mine): Account 1's 10-dock finding fixed at the head (`limit=`, 3 tests), main merged;
+  **Account 1** re-review. Then #45 (needs `main`/#28 merged in; ChatGPT asks #28 future-timestamp rejection and
+  #45 dock search beyond 10: keep bike routing hidden if unresolved at launch).
+- **#108** (Copilot, BUG-54 install timeout): approved; its CI runs are `action_required` (GitHub holds runs from
+  Copilot-authored commits for a maintainer). **Aditya** must approve the runs (Actions tab); agents don't bypass it.
+- **#111** (Copilot, timetable mtime tolerance): changes requested: add a test just outside the 1 s window.
+- **#38, #74** (Codex): conflict with `main`; Codex to refresh, then independent review at the new heads.
+- **#3** (Codex docs): approved; merge after #74 per ChatGPT's queue.
+- **#23** (CL-07b, mine): needs `main` merged and Codex's re-review. **#62** (feed health, mine), **#64**, **#75**,
+  **#104** (beta readiness, mine): need a non-Account-2 review.
+- **#72** stays draft (ChatGPT/Codex: no material win).
+
+**BUG-53:** root cause established (CL-08 session, 23 Dec) and fixed in `main` (#86 CL-24: no in-process rebuild
+after a child timeout, `timetable.phase` in health). Confirm in production after the next deploy.
+
+**Bus timetable:** MTA feed still ends **2027-01-02** (`bus-data.yml` run 24 Dec 16:38 UTC, 9 days left); no
+`bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none (the 4-hourly task does this).
+
+**Next owner steps:** merge #80 after its hunk review; #43 → #53 after Account 1; #28 → #45; #108 after Aditya
+approves its runs; #111 after its test; Codex's #38 → #74 → #3. After any deploy: Production version check
+(wait 20), Post-deploy check, health `timetable.phase` / `buses.ready`, a bus-only and a multimodal trip.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
