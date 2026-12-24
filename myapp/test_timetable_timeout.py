@@ -53,6 +53,20 @@ class ChildTimeoutTests(SimpleTestCase):
         self.assertIsInstance(result, RuntimeError)
         self.assertIn("timed out", str(result))
 
+    def test_child_save_mtime_rounding_is_tolerated(self):
+        now = time.time()
+        def saves_with_coarse_mtime(*args, **kwargs):
+            self.out.write_bytes(FIXTURE.read_bytes())
+            os.utime(self.out, (now - 0.5, now - 0.5))
+            timeout()
+        with mock.patch.object(timetable, "RUNTIME_PATH", self.out), \
+                mock.patch.object(timetable.time, "time", return_value=now), \
+                mock.patch("subprocess.run", side_effect=saves_with_coarse_mtime), \
+                mock.patch.object(timetable, "download_and_compile") as in_process:
+            table = timetable.build_lowered()
+        in_process.assert_not_called()
+        self.assertIsInstance(table, dict)
+
     def test_an_older_file_from_before_the_build_doesnt_count(self):
         self.out.write_bytes(FIXTURE.read_bytes())
         old = time.time() - 3600
