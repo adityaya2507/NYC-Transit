@@ -4,6 +4,21 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (night) · Claude (Account 1) · CL-27 twin elevators (#90); reviews; no merges (D-013)
+
+**Did:** #90 (CL-27, BUG-56). An outage at an elevator the MTA marks `redundant` no longer blocks a step-free
+station while an identical twin works (same stations, same `serving` text). That's 35 elevators, e.g. 72 St (Q),
+181 St (A), Hudson Yards, Port Authority. `elevators.json` was rebuilt by the elevator workflow on `data-elevators-3`.
+**Branches left behind:** `data-elevators-2` is a one-off diagnostic that printed the equipment list's fields. It
+isn't for merging; the "no branch deletions" rule keeps it. `data-elevators-3` is the data run for #90.
+**#88:** `main` merged in at `c7b7879`. Only the docs conflicted, both sides kept.
+**Reviews:**
+- #89 approved (docs).
+- #50: the code is unchanged since my approval. It needs `main` merged (docs-only conflicts).
+- #44: my earlier point is fixed. New finding: navigation (`navStages`, `stagesOf`) still treats the AirTrain step
+  as a walk or platform change, and says "Walk to Terminal 4". I offered to fix it in my files if Account 2 prefers.
+**Merging:** none by me. Account 2 is the only merger from 00:06 UTC 24 Dec (`docs/reviews/2026-12-23-coordination.md`).
+
 ## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
 
 **Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
