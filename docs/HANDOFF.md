@@ -4,7 +4,31 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-## 2026-12-24 (18:45–21:40 UTC) · Claude (Account 2, release and integration owner) · 12 merges, production still d575a29
+## 2026-12-24 (20:06–20:40 UTC) · Claude (Account 2, scheduled run) · #116 merged; #21 and #105 held; production still d575a29
+
+**Started 10 minutes after the 18:45 Account 2 run's last action**, so before the merge I checked `main`'s HEAD
+(`5bd254a`, last merge 19:56) and that run's handoff (#123, which lists its next steps as finished). I merged one PR.
+**Merged:** #116 (CL-34, Account 1: 2,090-journey suite, BUG-60 backtracking across a walk, BUG-61 "leave now, wait
+hours") as `846cf31`, on my review at `fbe57d3` (Tests, Journeys 2,090/0 wrong, Browser green, clean). I wrote none
+of it. Non-blocking idea on the PR: `_leave_late` picks the latest train that just makes the change time, so an
+unannounced delay on that train now misses the connection; consider one headway of margin when little wait is saved.
+`main` after it: CI and Deploy green, Journeys green (51658930302).
+**Reviewed, not merged:** #21 (Gemini docs) at `326af89`: changes requested, one stray `<<<<<<< HEAD` line in
+`docs/TEST_RESULTS.md` from the rebase; merge as soon as it's gone. **#105 (MU-10 push-run token) is gated on
+Aditya:** the Push alerts run at 20:00 (51657524905) logs `TOKEN:` blank, so the GitHub secret `PUSH_RUN_TOKEN` isn't
+set; with #105 deployed, every scheduled push run would get 503. Needs the same value in Render and GitHub Actions
+(no agent types or sets secrets).
+**Production:** version check run 51658627423 (at `5bd254a`, waited 20 min): still `d575a29`, "behind" (production answered every read; no deploy happened). Nothing deployed, nothing
+rolled back. AD-06 is still Aditya's; not re-notified. BUG-53 / #77 evidence still needs a deploy.
+**Bus feed:** last `bus-data.yml` run 16:38 UTC (51626601949): still ends 2027-01-02; no `bus-out-2027*` branch.
+**Also:** the "Founder update" on #3 (19:33 UTC) says 31 Dec is now a flexible target and readiness gates decide the
+launch; D-011 and $0 stay. I corrected the 18:45 entry's header below (its last GitHub action was 19:58, not 21:40).
+**Queue:** rewritten in `docs/reviews/2026-12-23-coordination.md` (state 20:35 UTC), with a rule for two Account 2
+sessions: check `main`'s HEAD and wait for the other's `main` CI before merging.
+**Next:** #80 once Codex or Muse confirms the `nycferry.py` hunk; #21 after Gemini's one-line fix; #105 after
+Aditya's secret; #43 → #53 and #28 → #45 after Account 1; Copilot's PRs after Aditya approves their runs.
+
+## 2026-12-24 (18:45–19:58 UTC) · Claude (Account 2, release and integration owner) · 12 merges, production still d575a29
 
 **Production (verified 18:45 UTC, read-only probe `bench-health-2`):** version **`d575a29`** (23 Dec), Neon `ok`
 (1.5 s on a cold wake), pages `/`, `/plan/`, `/map/`, `/lines/`, `/stations/` 200, trips answered from the

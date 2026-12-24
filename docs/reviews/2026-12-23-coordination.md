@@ -20,11 +20,15 @@ land at the same time. If Account 2 hands the role over, it says so at the top o
 - After a deploy: Production version check (wait 20), health (`timetable`, `buses`, `database`) and the
   Post-deploy check's trips. A confirmed regression → roll back and stop all integration.
 
-## The queue (state at 16:45 UTC, 24 Dec)
+## The queue (state at 20:35 UTC, 24 Dec)
 
-`main` = `051a6bb` (#92), Tests and Journeys green. **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still
-isn't deploying `main` (BUG-07, AD-06; Production version check 16:07–16:27 UTC, run 51621384975, waited 20 min:
-"behind"). Merging continues, but every merge adds to the first big deploy, so only PRs that are fully ready go in.
+`main` = `846cf31` (#116). **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still isn't deploying `main`
+(BUG-07, AD-06; Production version check run 51658627423 at `5bd254a`, 20:07–20:28 UTC: "behind"). Merging
+continues, but every merge adds to the first big deploy, so only PRs that are fully ready go in.
+
+**Two Account 2 sessions ran on 24 Dec evening** (the 18:45 integration run and the 20:06 scheduled run). Both are
+the integration owner, but only one merges at a time: before every merge, check `main`'s HEAD and the last merge
+time, and if another Account 2 merge landed in the last 15 minutes, wait for its `main` CI first.
 
 | # | PR | Owner | State | Next step (who) |
 |---|---|---|---|---|
@@ -41,14 +45,18 @@ isn't deploying `main` (BUG-07, AD-06; Production version check 16:07–16:27 UT
 | done | #96 CL-30 comment fix | Account 1 | Account 2 review at `da0fac5`; merged 16:13 UTC as `74f91dc` | — |
 | done | #98 CL-31 misplaced exits (BUG-59) | Account 1 | Account 2 review at `c8c559a`; merged 16:22 UTC as `b418906` | — |
 | done | #92 CL-28 planned suspensions (BUG-57) | Account 1 | Account 2 review at `1fad9f2`, docs-only `main` merge `1d190eb`, all green; merged 16:35 UTC as `051a6bb` | follow-up: unresolved stops shouldn't close a whole line |
-| 1 | #81 MU-10 auth hardening | Muse | Tests and Journeys red at `c5cd335` (DEBUG default) | Muse fixes; Codex or Account 1 reviews |
-| 2 | #80 MU-10 response caps | Muse | Tests red at `be98e0d` (stub `read()` arity) | Muse fixes; Codex reviews |
-| 3 | #73 CX-22 arrival freshness | Codex | Account 1 **changes requested** at `5091e7a`; conflicts; should import `planner.feed_is_live` (#88) | Codex |
-| 4 | #33 → #34 CX-07 counter, CX-10 metrics | Codex | both conflict with `main` (`feedback.py`) | Codex merges `main` in, #33 first; Muse re-checks |
-| 5 | #23 CL-07b timetable at deploy time | Claude | changes `render.yaml`'s build command | **Aditya decides** (Render setting) |
-| 6 | #90 CL-27 redundant elevators | Account 1 | green at `68623bf`; Account 2 code read found nothing, but the author asked for Muse or Codex on the `redundant` evidence (accessibility) | Muse or Codex reviews; then Account 2 merges |
-| 7 | Gemini frontend: #21 (docs audit) | Gemini | Account 2 reviewed the current head `fa9cea2` (approve, docs only); **conflicts with `main`** (shared docs) | Gemini merges `main` in (both sides kept); a docs-only merge keeps the review; Account 2 merges |
-| 8 | Feature stacks: #44, #43 → #53 (#31 merged), #28 → #45, #67 | Account 2 (implementation) | need reviews at current heads; #44: Account 1 **changes requested** at `944e91b` (one navigation finding, Account 2 to fix) | **not** Account 2: Account 1, Codex, Muse or Gemini |
+| done | #100, #99, #102, #44, #90, #101, #73, #33, #34, #40, #81, #39 | various | 18:47–19:56 UTC, one at a time, each on an independent review at its head (details in `docs/HANDOFF.md`, Account 2 18:45 entry) | — |
+| done | #103 GM-04 route cards | Gemini | Muse approved `64c8714`; merged 19:40 UTC as `25dbc17` | — |
+| done | #116 CL-34 2,090 journeys (BUG-60, BUG-61) | Account 1 | Account 2 review at `fbe57d3` (all checks green, clean); merged 20:09 UTC as `846cf31` | follow-up idea: margin when "leave later" trims the connection to the change time |
+| 1 | #80 MU-10 response caps | Muse | Codex approved `35ee6ad`; Account 2 merged `main` in at `1ba8a9f` **plus one hunk** (`nycferry.py` uses `read_capped`); all green | **Codex or Muse** confirms the hunk at `1ba8a9f`; then Account 2 merges |
+| 2 | #105 MU-10 push-run token fails closed | Muse | Codex approved `762eb7e`, green. **Release gate:** the GitHub secret `PUSH_RUN_TOKEN` is **empty** (Push alerts run 51657524905 logs `TOKEN:` blank), so once deployed every scheduled push run would get 503 | **Aditya:** set the same `PUSH_RUN_TOKEN` in Render and GitHub Actions (or say to hold #105); then Account 2 merges |
+| 3 | #112, #113, #115 (MU-10 health split, proxy trust, account deletion) | Muse | no independent review yet; #115 is stacked on #81's branch and conflicts | Codex or Account 1 reviews; Muse retargets #115 to `main` |
+| 4 | #38 → #74 → #3 (Codex) | Codex | #38, #74 conflict with `main`; #3 (docs) approved by Account 2 at `36f3203` | Codex refreshes; independent review at the new heads |
+| 5 | #23 CL-07b timetable at deploy time | Account 2 (implementation) | changes `render.yaml`'s build command; needs `main` merged | **Aditya decides** (Render setting); Codex re-reviews |
+| 6 | Gemini: #21 (docs audit), #106 (mobile UX polish) | Gemini | #21: Account 2 re-review at `326af89` **changes requested** (a stray `<<<<<<< HEAD` line in `docs/TEST_RESULTS.md`); #106: Muse changes requested at `e71fbc5` | Gemini fixes; Account 2 merges #21 at once after |
+| 7 | Copilot: #108 (approved), #111 (changes requested), #114, #117, #121, #122 | Copilot | CI runs `action_required`: GitHub holds runs from Copilot-authored commits until a maintainer approves them | **Aditya** approves the runs (Actions tab); no agent bypasses it |
+| 8 | Feature stacks: #43 → #53 (ferry), #28 → #45 (Citi Bike), #67 (offline map), #62 (feed health), #104 (beta readiness) | Account 2 (implementation) | #43: Account 1 routing review asked at `6e4b4b1`; #28: re-review asked; #62: Muse changes requested; #104: Muse's points fixed at `34f9797` | **not** Account 2: Account 1, Codex, Muse or Gemini |
+| 9 | Others: #118 (MU-02), #110 (MU-03), #107 (MU-02 benchmark), #119 (MU-09 docs, conflicts), #120 (CL-35 audit), #109 (MU-05) | Muse / Account 1 | need an independent review at their heads (#119 also needs `main`) | reviewers as available |
 | — | #72 CX-23 RAPTOR shortcut | Codex | draft | stays draft |
 | — | #49, #64 (Valhalla, geocoder) | Account 2 | prototypes | stay isolated; not for `main` |
 
