@@ -8,7 +8,8 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 - Claimed the CP-02 isolated improvement. PR #108 already adds `timeout-minutes: 10` to the Browser `Install` step.
 - Current workflow already caches pip. It repeatedly downloads and installs Playwright browsers, and `quick` still installs all Chromium/WebKit/Firefox binaries. The planned change adds a Playwright-browser cache and selects Chromium only for `quick`.
-- No implementation change is made until this claim is visible on the board and branch.
+- Implemented on `copilot/cp-02-browser-ci-cache`: `.github/workflows/browser.yml` now caches `~/.cache/ms-playwright`, keeps the 10-minute Install timeout, and skips WebKit/Firefox in quick mode.
+- Local baseline: Playwright package install 2.109 s; installing all three browser engines took 22.236 s in this environment. A cached Chromium-only rerun took 0.365 s. Cache hit performance in GitHub Actions still needs the exact workflow run.
 
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
