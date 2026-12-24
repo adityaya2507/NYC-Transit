@@ -22,7 +22,7 @@ import time
 import urllib.request
 import zipfile
 from bisect import bisect_left
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -164,12 +164,15 @@ def download_and_compile(path=RUNTIME_PATH):
     last_error = None
     for url in SOURCES:
         try:
+            _set_phase(PHASE_DOWNLOADING)
             request = urllib.request.Request(url, headers={"User-Agent": "nyc-transit-class-project"})
             with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
                 raw = read_capped(response, MAX_ZIP_BYTES)
+            _set_phase(PHASE_COMPILING)
             with zipfile.ZipFile(io.BytesIO(raw)) as zf:
                 table = compile_gtfs(zf, label=url)
             if table["patterns"]:
+                _set_phase(PHASE_SAVING)
                 save(table, path)
                 return table
         except Exception as error:  # try the next source
@@ -180,8 +183,29 @@ def download_and_compile(path=RUNTIME_PATH):
 
 # ---------- using it ----------
 
-_state = {"table": None, "loading": False, "error": None, "loaded_at": None}
+_state = {"table": None, "loading": False, "error": None, "loaded_at": None,
+          "loading_since": None, "phase": None, "phase_since": None}
 _lock = threading.Lock()
+
+# CL-24 diagnostics: where a background build is, so health shows why `loading` stays true. In the child process
+# these only change the child's own copy; the web process sees `child` until the child exits.
+PHASE_WAITING_LOCK = "waiting_lock"  # another worker process holds the build lock
+PHASE_CHILD = "child"  # the niced child process is downloading and compiling
+PHASE_DOWNLOADING = "downloading"  # in-process build: fetching the GTFS zip
+PHASE_COMPILING = "compiling"  # in-process build: compiling it
+PHASE_SAVING = "saving"  # in-process build: writing the file
+PHASE_READING = "reading"  # reading the finished file into memory
+
+
+def _set_phase(phase):
+    _state["phase"] = phase
+    _state["phase_since"] = time.time() if phase else None
+
+
+def _utc_iso(epoch):
+    if epoch is None:
+        return None
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat(timespec="seconds")
 
 
 def _read(path):
@@ -209,6 +233,8 @@ def ensure_loaded(background=True):
         if fresh or _state["loading"] or not downloads_allowed():
             return _state["table"]
         _state["loading"] = True
+        _state["loading_since"] = time.time()
+        _set_phase(None)
 
     def work():
         try:
@@ -218,6 +244,8 @@ def ensure_loaded(background=True):
             _state["error"] = str(error)
         finally:
             _state["loading"] = False
+            _state["loading_since"] = None
+            _set_phase(None)
 
     if background:
         threading.Thread(target=work, name="timetable", daemon=True).start()
@@ -249,14 +277,26 @@ def build_lowered():
     import sys
 
     root = Path(__file__).resolve().parent.parent
+    started = time.time()
+    _set_phase(PHASE_CHILD)
     try:
         done = subprocess.run([sys.executable, "-c", _CHILD_CODE.format(nice=CHILD_NICE)], cwd=root,
                               timeout=CHILD_TIMEOUT_SECONDS, capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        # CL-24: never start the whole build again in the web process after a timeout. On Render's tenth of a CPU
+        # the child can save the table right at the limit; production then rebuilt in-process for over an hour
+        # with health saying `loading: true`. `save()` writes atomically, so a file newer than this build is whole.
+        if RUNTIME_PATH.exists() and RUNTIME_PATH.stat().st_mtime >= started:
+            log.warning("timetable: child build passed %s s after saving the table; using that table", CHILD_TIMEOUT_SECONDS)
+            _set_phase(PHASE_READING)
+            return _read(RUNTIME_PATH)
+        raise RuntimeError(f"timetable build timed out after {CHILD_TIMEOUT_SECONDS} s") from None
     except (OSError, subprocess.SubprocessError) as error:
         log.warning("timetable: child build didn't run (%s); building in-process", error)
         return download_and_compile()
     if done.returncode != 0:
         raise RuntimeError(f"timetable build failed: {(done.stderr or '').strip().splitlines()[-1:] or done.returncode}")
+    _set_phase(PHASE_READING)
     return _read(RUNTIME_PATH)
 
 
@@ -276,9 +316,11 @@ def _with_file_lock(build):
         if time.time() - lock_path.stat().st_mtime > 10 * 60:  # a crashed builder
             lock_path.unlink(missing_ok=True)
             return _with_file_lock(build)
+        _set_phase(PHASE_WAITING_LOCK)
         for _ in range(180):  # wait for the other process
             time.sleep(1)
             if not lock_path.exists() and RUNTIME_PATH.exists():
+                _set_phase(PHASE_READING)
                 return _read(RUNTIME_PATH)
         raise RuntimeError("timed out waiting for another process to build the timetable")
     try:
@@ -299,6 +341,9 @@ def status():
         "ready": table is not None,
         "built": table.built if table else None,
         "loading": _state["loading"],
+        "loading_since": _utc_iso(_state["loading_since"]) if _state["loading"] else None,
+        "phase": _state["phase"] if _state["loading"] else None,
+        "phase_since": _utc_iso(_state["phase_since"]) if _state["loading"] else None,
         "error": _state["error"],
         "patterns": len(table.patterns) if table else 0,
     }
