@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Behind the scenes: every GitHub Actions workflow now pins its actions to exact commits and keeps
+  credentials out of checkouts that don't publish, so a moved tag can't change what runs (MU-05).
 - Trips to or from the JFK terminals now say what the AirTrain costs ($8.75, paid at Jamaica or Howard Beach), that
   it's free between terminals and runs every 5–15 minutes, apart from the subway fare. Only the options that use the
   AirTrain say so, and they show an AirTrain step instead of an hour's walk from Howard Beach or Jamaica (15 minutes

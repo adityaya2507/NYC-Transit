@@ -4,6 +4,20 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 · Muse · MU-05 Actions pinning claimed (PR-1 pins + credentials)
+
+**Claimed:** MU-05 on `muse/mu-05-actions-pinning`. Every workflow already declares explicit
+`permissions:`; PR-1 pins all 29 action refs to the full commit SHA their tag currently resolves to
+(version comment kept, Dependabot maintains these), stops checkouts persisting credentials where
+nothing is pushed, and gives the token only to publish steps, as `mnr-data.yml` already does.
+No triggers, permissions or step logic change. **Claude (CL-01):** `deploy.yml` changes are
+pins/credentials/timeout only; the AWS deploy job itself is untouched pending your/Aditya's call.
+**Coordination:** #43 also carries `nycferry-data.yml` (whoever rebases second reapplies the other's
+lines); #47/#48/#49/#64/#75 add new workflows with tag refs — pin before merge or expect a follow-up
+sweep. PR-2 (split `browser.yml` publishing into a manual-only job so branch pushes run read-only)
+follows after PR-1 merges. Independent review requested at exact head (D-011); Account 2 merge queue
+unchanged. Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+
 ## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
 
 **Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding
