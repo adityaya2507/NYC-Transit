@@ -36,6 +36,8 @@ NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min 
 FAR_WALK_SECONDS = 10 * 60  # an end this far from the subway: wait for the bus schedule to load
 BUS_LOAD_WAIT_SECONDS = 25
 MAX_BUS_PATTERNS_PER_END = 140  # bus patterns running near each end (a pattern is one route, one time band)
+EXPRESS_VARIETY_SLACK_SECONDS = 60 * 60  # how much slower the regular-fare choice beside an express bus may be
+MAX_EXPRESS_PATTERNS_PER_END = 24  # express buses (BM, BxM, QM, SIM, X) get their own share, so they never crowd out local ones
 BUS_WINDOW_BEFORE_SECONDS = 30 * 60
 BUS_FALLBACK_METRES = 4000
 BUS_FALLBACK_STOPS = 6
@@ -45,6 +47,9 @@ NEARBY_START_WALK_SECONDS = 8 * 60  # from a station: other lines this close on 
 NO_SIBLING_MODES = ("bus", "ferry", "lirr")  # modes whose "same ride" lines aren't looked up (see _same_ride_lines)
 RAIL_MODES = ("lirr", "mnr")  # railroads: own ticket and timetable, offered unasked only when clearly quicker
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
+# An express bus costs $7.25 against $3.00 (review of #50): it leads the list only when it beats the best
+# regular-fare trip by this much, and each extra express boarding (another $7.25) must save this much too.
+EXPRESS_MIN_SAVING_SECONDS = 10 * 60
 
 
 def feed_is_live(data, now):
@@ -291,22 +296,26 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
         i = bisect.bisect_left(starts, lo - run)
         return i < len(starts) and starts[i] <= hi
 
-    def pick(near_list):
+    def pick(near_list, express=False, limit=MAX_BUS_PATTERNS_PER_END):
         out = []
         for _, sid in sorted(near_list):
             for pi in schedule.at_stop.get(sid, ()):
-                if pi not in out and not bus.is_express(schedule.patterns[pi].route) and running(pi):
+                if pi not in out and bus.is_express(schedule.patterns[pi].route) == express and running(pi):
                     out.append(pi)
-                    if len(out) >= MAX_BUS_PATTERNS_PER_END:
+                    if len(out) >= limit:
                         return out
         return out
 
-    chosen = list(dict.fromkeys(pick(near_start) + pick(near_goal)))
+    def pick_all(near_list):
+        return pick(near_list) + pick(near_list, express=True, limit=MAX_EXPRESS_PATTERNS_PER_END)
+
+    chosen = list(dict.fromkeys(pick_all(near_start) + pick_all(near_goal)))
     routes = []
     for pi in chosen:
         starts = schedule.starts(pi, ctx.day)
         p = schedule.patterns[pi]
-        r = router.Route(p.route, p.dir, [bus.node(x) for x in p.stops], p.offsets, starts, p.headsign, mode="bus")
+        r = router.Route(p.route, p.dir, [bus.node(x) for x in p.stops], p.offsets, starts, p.headsign, mode="bus",
+                         no_pickup=p.no_pickup, no_dropoff=p.no_dropoff)
         r.pattern = p
         routes.append(r)
     if not routes:
@@ -547,6 +556,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     if lirr_requested and lirr_ready and fastest_modes & set(RAIL_MODES):
         extra_runs.append(router.Options(allowed=allowed(with_lirr=False), boardable=boardable))  # to compare with the LIRR
     bus_routes = {r.route for r in routes_all if r.mode == "bus"}
+    express_routes = {r for r in bus_routes if bus.is_express(r)}
+    if express_routes & set(routes_of(fastest)):
+        extra_runs.insert(0, router.Options(allowed=allowed(express_routes), boardable=boardable))  # the regular-fare way
     if bus_routes and "bus" in fastest_modes and not far:
         extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
     for n, options in enumerate(extra_runs):
@@ -675,10 +687,17 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Each extra change has to save more than two minutes, or the simpler trip wins.
     # A trip on the LIRR (its own ticket) never pushes out one that doesn't need it.
     rail = lambda j: any(p[0] == "ride" and p[1].mode in RAIL_MODES for p in j["parts"])
-    comparable = lambda o, j: rail(j) or not rail(o)
+    express = lambda j: any(p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route) for p in j["parts"])
+    premium = lambda j: rail(j) or express(j)  # its own ticket, or the $7.25 express fare
+    comparable = lambda o, j: premium(j) or not premium(o)
+    express_boardings = lambda j: sum(1 for p in j["parts"] if p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route))
+    # A change has to save SIMILAR_SLACK_SECONDS; one that also costs a second (or third) express fare,
+    # EXPRESS_MIN_SAVING_SECONDS more each. The first express fare is judged by the lead rule in the labels below.
+    slack = lambda o, j: SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) + \
+        EXPRESS_MIN_SAVING_SECONDS * max(0, express_boardings(j) - max(express_boardings(o), 1))
     kept = []
     for j in found:
-        if any(comparable(o, j) and o["rides"] < j["rides"] and cost(o) <= cost(j) + SIMILAR_SLACK_SECONDS * (j["rides"] - o["rides"]) for o in found):
+        if any(comparable(o, j) and o["rides"] < j["rides"] and cost(o) <= cost(j) + slack(o, j) for o in found):
             continue
         kept.append(j)
     no_pointless_changes = list(kept) + [
@@ -704,12 +723,16 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Show a real choice, not just near-copies of the fastest: the best trip without the LIRR (its own,
     # dearer ticket), the best by subway alone, and the best using a bus, if they're not far off.
     modes = lambda j: {p[1].mode for p in j["parts"] if p[0] == "ride"}
-    kinds = [lambda j: not modes(j) & set(RAIL_MODES), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j)]
+    kinds = [lambda j: not modes(j) & set(RAIL_MODES), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j),
+             lambda j: not express(j)]  # an express bus costs $7.25: keep a regular-fare choice when there is one
     reach = best + VARIETY_SLACK_SECONDS
     for kind in kinds:
         if any(kind(j) for j in kept):
             continue
-        pool = [j for j in sensible if kind(j) and cost(j) <= reach]
+        # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower.
+        # Its own name: `limit` (the slowness limit above) is still used by the "different line" slot below.
+        kind_limit = best + EXPRESS_VARIETY_SLACK_SECONDS if kind is kinds[-1] else reach
+        pool = [j for j in sensible if kind(j) and cost(j) <= kind_limit]
         if pool:
             kept.append(min(pool, key=lambda j: (cost(j), j["rides"])))
     # A different line from the start: when every trip kept boards the same line (or one making the
@@ -783,12 +806,25 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         calm = [o for o in options if not o["disrupted"]]
         if calm:
             min(calm, key=lambda o: when(o))["labels"].append(tr.AVOIDS_DISRUPTIONS)
+    # An express bus leads only when it clearly beats the regular fare (EXPRESS_MIN_SAVING_SECONDS);
+    # otherwise the best regular-fare trip goes first and the express stays as the alternative.
+    lead = fastest
+    if _uses_express(fastest):
+        regular = [o for o in options if not _uses_express(o)]
+        if regular:
+            best_regular = min(regular, key=lambda o: (when(o), o["transfers"]))
+            if when(best_regular) - when(fastest) < EXPRESS_MIN_SAVING_SECONDS:
+                lead = best_regular
     if arrive_by is not None:  # leave as late as possible
-        options.sort(key=lambda o: (o is not fastest, -o["leave_at"]))
+        options.sort(key=lambda o: (o is not lead, o is not fastest, -o["leave_at"]))
     else:
-        options.sort(key=lambda o: (prefer is not None and prefer not in o["routes"], o is not fastest,
+        options.sort(key=lambda o: (prefer is not None and prefer not in o["routes"], o is not lead, o is not fastest,
                                     not o["labels"], when(o) + tr.CHANGE_PENALTY_MIN * 60 * o["transfers"]))
     return options[:tr.MAX_OPTIONS]
+
+
+def _uses_express(option):
+    return any(leg["kind"] == "ride" and leg.get("mode") == "bus" and bus.is_express(leg["route"]) for leg in option["legs"])
 
 
 def _leave(j):
