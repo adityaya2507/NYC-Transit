@@ -5,6 +5,11 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Buses are only boarded and left where the MTA's timetable says they stop: express buses pick up only in the
+  outer boroughs, let off only in Manhattan (and the reverse going home), and never stop on highways like the NJ
+  Turnpike or the Gowanus Expressway (IN-10 review).
+- Express buses (BM, BxM, QM, SIM, X) can now be part of a trip, at the express fare, with a regular-fare choice
+  shown beside them.
 - Trips never use a suspended line when walking to a nearby station avoids it (CL-06, PR #5).
 - Trip planner: when the fastest line isn't the only one, a second line is offered. From Clark St to
   W 42nd St you now see the 2/3 and the A/C (a 5-minute walk to High St), not just the 2 (CL-06, PR #5).
