@@ -65,3 +65,27 @@ export async function getIdToken() {
   const user = firebase && firebase.auth.currentUser;
   return user ? user.getIdToken() : null;
 }
+
+/**
+ * Delete the Firebase sign-in account itself, not just our server record.
+ * Deletion needs a recent sign-in; the server already required one, but if
+ * Firebase still says no, reauthenticate once and retry. Resolves true only
+ * if the account is gone, so the caller can word the result honestly.
+ */
+export async function deleteFirebaseUser() {
+  const user = firebase && firebase.auth.currentUser;
+  if (!user) return false;
+  try {
+    await firebase.sdk.deleteUser(user);
+    return true;
+  } catch (err) {
+    if (!err || err.code !== "auth/requires-recent-login") return false;
+  }
+  try {
+    await firebase.sdk.reauthenticateWithPopup(user, new firebase.sdk.GoogleAuthProvider());
+    await firebase.sdk.deleteUser(user);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

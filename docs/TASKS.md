@@ -54,6 +54,7 @@ Last updated: 2026-12-23 by Claude (Account 2): CL-09 stage 1 and D-011 merged; 
 | MU-06 | **Documentation consistency** (BUG-13): fix contradictions between README and `docs/`, mark stale docs | open | Muse | | `README.md`, `docs/*` |
 | MU-07 | **Regression pass after every merge:** Django + JS suites, Browser tests workflow (Playwright + Lighthouse), record in TEST_RESULTS | open | Muse | | `docs/TEST_RESULTS.md` |
 | MU-08 | Accessibility manual pass (continues X1): VoiceOver / keyboard on planner and navigation | open | Muse | | templates, CSS (claim in HANDOFF) |
+| MU-10 | **Account deletion completeness:** deleting an account also deletes the Firebase sign-in account, clears on-device data (saved places, history, commute, preferences) and offline caches, and says plainly what stays (reports sent without an account can't be linked or deleted with it). Stacked on the fresh-sign-in deletion change; land after it | in progress | Muse, 2026-12-25 | `muse/mu-10-account-deletion` | `myapp/account.py`, `myapp/test_security.py`, `static/myapp/account-delete.js` (new) + test, `auth.js`, `profile.js`, `push.js`, `i18n.js`, `sw.js`, `templates/myapp/profile.html`, docs |
 | MU-09 | Licensing review (continues D1/Y1): MTA developer terms, Firebase limits, OSM attribution, items marked "check" in `docs/licensing.md` | open | Muse | | `docs/licensing.md` |
 
 ## Aditya: needs a person

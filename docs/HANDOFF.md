@@ -4,6 +4,29 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 · Muse · MU-10 account deletion completeness (claim + handoff)
+
+**Shared-file claim:** `myapp/static/myapp/profile.js`, `myapp/templates/myapp/profile.html` and
+`myapp/static/myapp/i18n.js` for this branch, plus `auth.js`, `push.js`, `sw.js` (precache line),
+new `account-delete.js` + its test, and `myapp/account.py` / `myapp/test_security.py` wording.
+Please don't edit those on another branch until this lands or is handed back here.
+
+**Did:** account deletion is now complete and can't half-happen. The server delete runs first;
+a rejection (sign-in too old) leaves the account, alert subscription and toggle untouched and
+offers a fresh sign-in plus a fresh confirmation (no auto-retry). On success, with no further
+authenticated call to our server (one would recreate the deleted record), the page deletes the
+Firebase sign-in account (reauthenticating once if Firebase asks), removes the browser alert
+subscription locally, clears every `nyc-transit-` local/session storage key and the service
+worker's caches, and signs out. If the Firebase account can't be removed, the wording says so
+and that signing in again starts a new, empty account. Confirm/server-data wording in all six
+languages now states that reports sent without an account aren't linked to it and stay.
+**Stacking:** land after the fresh-sign-in deletion change this branch is based on.
+**Open / follow-up:** no server tombstone — with the Firebase account deleted, a stray token
+can still recreate an empty record until it expires (under an hour); a suppression list would
+mean storing an identifier for deleted accounts, which needs a privacy decision first.
+Other devices keep their on-device data until used; browser QA of the real Firebase delete
+popup flow still needed before deploy.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
 
 **Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,

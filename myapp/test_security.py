@@ -43,6 +43,7 @@ class MyDataTests(TestCase):
         self.assertEqual(data["alert_devices"][0]["lines_watched"], ["A"])
         self.assertLess(len(data["alert_devices"][0]["endpoint"]), 80)  # never the full device address
         self.assertNotIn("p256dh", str(data))
+        self.assertIn("feedback", str(data["not_linked_to_your_account"]))
 
     def test_delete_needs_a_fresh_sign_in(self):
         def stale_verify(token):

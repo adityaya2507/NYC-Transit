@@ -51,3 +51,48 @@ test('local unsubscribe makes no server call (one would recreate the account)', 
     globalThis.fetch = realFetch;
   }
 });
+
+import { clearLocalData } from './account-delete.js';
+
+const fakeStorage = (entries) => {
+  const map = new Map(Object.entries(entries));
+  return {
+    get length() { return map.size; },
+    key: (i) => [...map.keys()][i] ?? null,
+    removeItem: (k) => map.delete(k),
+    keys: () => [...map.keys()],
+  };
+};
+
+test('clearLocalData removes every app key and cache, nothing else', async () => {
+  const local = fakeStorage({
+    'nyc-transit-places': '{}', 'nyc-transit-recent': '[]', 'nyc-transit-commute': '{}',
+    'nyc-transit-prefs': '{}', 'nyc-transit-line-station-A': 'x', 'other-site': 'keep',
+  });
+  const session = fakeStorage({ 'nyc-transit-journey': '{}', keep: '1' });
+  const deleted = [];
+  const cacheStorage = {
+    keys: async () => ['nyc-transit-v15', 'nyc-transit-v14'],
+    delete: async (name) => { deleted.push(name); return true; },
+  };
+  const result = await clearLocalData({ local, session, cacheStorage });
+  assert.deepEqual(local.keys(), ['other-site']);
+  assert.deepEqual(session.keys(), ['keep']);
+  assert.deepEqual(deleted, ['nyc-transit-v15', 'nyc-transit-v14']);
+  assert.equal(result.removedKeys, 6);
+  assert.equal(result.cachesCleared, 2);
+});
+
+test('clearLocalData is best effort when storage or caches are unavailable', async () => {
+  assert.deepEqual(await clearLocalData({ local: null, session: null, cacheStorage: null }),
+    { removedKeys: 0, cachesCleared: 0 });
+});
+
+test('a cleanup failure still reports the account deleted, with no details', async () => {
+  const result = await runAccountDeletion({
+    deleteServerAccount: async () => {},
+    cleanup: async () => { throw new Error('firebase said no'); },
+  });
+  assert.equal(result.outcome, 'deleted');
+  assert.equal(result.cleanup, null); // caller shows the honest "sign-in remains" wording
+});
