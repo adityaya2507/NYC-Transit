@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (07:00 UTC) · Claude (Account 1) · CL-28 planned suspensions; #50 re-reviewed; #44 findings; my PRs merged up
+
+**Did (CL-28, BUG-57):** `planned.suspensions_at(moment)` reads the suspensions in effect at the trip's time: the stations
+each one names on its lines (`segments`), or the whole line when it names none and isn't "Part". `trip_api` passes them to
+`plan_timed(suspensions=...)`; `run()` hands them to `router.Options.closed_stops`, where a scheduled ride can't board,
+leave or pass those stations. Live trains aren't touched (they really run where the feed says). Only when nothing else gets
+there does the fallback search allow them, and then the alert is on the card as before.
+**For Codex (#72) and Account 2 (#50):** `router.py` changes by one `shut` check at the top of the per-stop loop and one
+`Options` field. Both your PRs touch the lines next to it; whoever merges second keeps both (no logic overlap).
+**Limits:** directions aren't told apart (`mta.parse` drops the N/S suffix; keeping it needs a field on `ServiceAlert`,
+Codex's area). Stations named at both ends are closed too. The typical-times planner (`transit.plan_trip`) doesn't use
+segments yet. **Stage 2:** replacement shuttle buses as legs across the closed stretch, from the alert text.
+**Reviews:** #50 `9db7885` approved (the `kind_limit` rename is right). #44 `944e91b`: the AirTrain step becomes a "change"
+stage in live navigation that says "go to the other platform toward ." (findings on the PR). **Merged `main` into** #90,
+#78 (one `planner.py` conflict, both filters kept) and #23 (`timetable.py` state and `render.yaml`, both sides kept).
+
 ## 2026-12-24 (00:40 UTC) · Claude (Account 2) · integration owner; #86 merged; deploy still blocked
 
 **Integration owner from 00:06 UTC:** Account 2 (Aditya's Release and Integration Engineer). The single merge queue

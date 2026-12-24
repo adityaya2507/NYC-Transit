@@ -45,6 +45,9 @@ class Options:
     max_rounds: int = MAX_ROUNDS
     change: object = None  # (station, same direction?) -> seconds needed to change trains there
     passage_extra: int = 0  # seconds added to every walk between platforms or stations (elevators)
+    # {route: stations} where that line isn't running (planned work, CL-28): no boarding, getting off or riding
+    # through them. Only scheduled patterns: a live train is a real train, so the feed's own stops count.
+    closed_stops: dict = None
 
 
 def build_routes(timetable, day, live_trips=(), live_until=None, cancelled=None):
@@ -96,6 +99,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     allowed = options.allowed or (lambda route: True)
     boardable = options.boardable or (lambda station: True)
     change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
+    closed_stops = options.closed_stops or {}
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
     for sid, secs in starts:
@@ -130,8 +134,12 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 continue
             trip, board = None, None
             starts_, offsets = r.starts, r.offsets
+            shut = None if r.live else closed_stops.get(r.route)
             for i in range(first, len(r.stops)):
                 sid = r.stops[i]
+                if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
+                    trip = None
+                    continue
                 if trip is not None:
                     arrive = starts_[trip] + offsets[i]
                     if arrive < best.get(sid, INF) and arrive < best_goal and boardable(sid):

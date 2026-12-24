@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Trips planned for a time with planned work go around it: when the MTA says there are no trains on part of a line (the usual weekend "no [1] trains between 125 St and 191 St"), no option boards, leaves or rides through those stations on that line, unless nothing else gets there. A whole-line planned suspension now closes the line too (BUG-57, CL-28).
 - Trips never use a suspended line when walking to a nearby station avoids it (CL-06, PR #5).
 - Trip planner: when the fastest line isn't the only one, a second line is offered. From Clark St to
   W 42nd St you now see the 2/3 and the A/C (a 5-minute walk to High St), not just the 2 (CL-06, PR #5).

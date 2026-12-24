@@ -1117,7 +1117,8 @@ def trip_api(request):
         from . import planner, timetable
         try:
             result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by, modes=modes,
-                                        avoid=avoid, max_walk_m=max_walk_m)
+                                        avoid=avoid, max_walk_m=max_walk_m,
+                                        suspensions=planned_work.suspensions_for_trip(depart, arrive_by))
         except Exception:  # never let the new engine take trip planning down
             import logging
             logging.getLogger(__name__).exception("timed planner failed; using typical times")
