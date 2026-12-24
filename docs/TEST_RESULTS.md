@@ -11,6 +11,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Probe (not committed): 40 random trips between bus stops over 1.5 km from the subway, 2017 week. Flatbush → Travis Av,
   Sat 09:52: 212 min with a 93-min walk before, 131 min with the S62 after.
 
+## 2026-12-24 · CL-29 change time after a walk · `claude/cl-29-change-after-walk` · Claude (Account 1)
+
+- New `test_phase2.JourneyTests.test_change_after_a_walk_and_a_passage` (a real 2017 change at 125 St with a
+  shown walk and a hidden passage put in, both orders). Before the `planner.py` change it fails:
+  `change_minutes` 2.0 instead of 0, `minutes` 7.0 instead of 5.0.
+- `python manage.py test myapp`: 677 OK. `npm test`: 151 pass, 0 fail.
+- Synthetic: no such change was found in the bundled data (Account 2 looked on #78), so this is a guard.
+
 ## 2026-12-23 (late) · CL-26 live feed clock · `claude/cl-26-live-feed-clock` · Claude (Account 1)
 
 - `myapp.test_live_feed_clock`: 6 tests, OK. Before the `planner.py` change: 4 failures, 1 error (only the fresh railroad feed passed).
