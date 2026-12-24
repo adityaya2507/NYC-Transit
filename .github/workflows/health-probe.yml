@@ -1,0 +1,30 @@
+name: Production health probe
+
+# Temporary, read-only: production version, full health (timetable phase, buses, database), main pages and a few
+# real journeys. GET requests only, a handful in total (not a load test). Pushes nothing.
+on:
+  push:
+    branches: ["bench-health-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Health, pages, journeys
+        run: |
+          B=https://nyc-transit-hub-bwtw.onrender.com
+          curl -s -m 90 -o /dev/null -w "wake: %{http_code} %{time_total}s\n" $B/api/push/key/
+          curl -s -m 90 $B/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); d.pop('feed_ages',None); d.pop('csp_reports',None); print(json.dumps(d, indent=1))"
+          for p in / /plan/ /map/ /lines/ /stations/ /status/; do curl -s -m 60 -o /dev/null -w "page $p %{http_code} %{time_total}s\n" $B$p; done
+          trip() { curl -s -m 90 "$B/api/trip/?$2" | python3 -c "import json,sys
+          d=json.load(sys.stdin); o=d.get('options') or []
+          print('trip $1:', d.get('basis'), len(o), 'options', [x.get('routes') for x in o][:3], 'minutes', [x.get('minutes') for x in o][:3])"; }
+          trip subway_timesq_grandcentral "from=317&to=402"
+          trip bus_only_si "lat=40.6080&lon=-74.1500&to_lat=40.6260&to_lon=-74.1180"
+          trip multimodal_fresh_meadows "lat=40.7347&lon=-73.7820&to_lat=40.7536&to_lon=-73.9810"
+          trip lirr_penn_jamaica "lat=40.7506&lon=-73.9935&to_lat=40.6990&to_lon=-73.8084&modes=subway,lirr"
+          curl -s -m 60 $B/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); print('after trips: version', d.get('version'), 'buses', d['buses'].get('ready'), 'timetable', {k:d['timetable'].get(k) for k in ('ready','loading','phase','built')})"
