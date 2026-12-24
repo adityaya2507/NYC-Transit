@@ -27,6 +27,10 @@ ELEVATORS_PATH = Path(__file__).with_name("data") / "elevators.json"  # built by
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
+# An exit this far from its own station belongs to another one (BUG-59: Herald Sq listed Union Sq's stairs,
+# Union St a Greenpoint Av elevator). The farthest real exit in exits.json is 0.30 km (191 St's Broadway
+# building); the nearest misplaced one is 0.87 km.
+MISPLACED_EXIT_KM = 0.5
 
 # How you change trains (shown on the transfer step):
 SAME_PLATFORM = "same_platform"  # same station, same direction: wait here or just across
@@ -108,11 +112,33 @@ def load_exits():
     if not EXITS_PATH.exists():
         return {"exits": {}, "complexes": {}}
     data = json.loads(EXITS_PATH.read_text())
+    data["exits"] = without_misplaced(data["exits"], {s["id"]: s for s in catalog()["stations"]})
     # The complex ids in the entrance data have mistakes (it put Herald Sq in Union Sq's complex) and gaps,
     # so use the MTA's station list: a station it doesn't join to another is a complex of its own (BUG-47).
     joined = json.loads(COMPLEXES_PATH.read_text())["complexes"]
     data["complexes"] = {s["id"]: joined.get(s["id"], s["id"]) for s in catalog()["stations"]}
     return data
+
+
+def misplaced_exits(exits, stations):
+    """[(station id, exit, km)]: exits farther than MISPLACED_EXIT_KM from their own station. `exits` is
+    exits.json's {station id: [exit]}, `stations` {station id: station}; a station without coordinates keeps all."""
+    found = []
+    for sid, listed in exits.items():
+        station = stations.get(sid) or {}
+        if "lat" not in station:
+            continue
+        for e in listed:
+            km = distance_km((station["lat"], station["lon"]), (e["lat"], e["lon"]))
+            if km > MISPLACED_EXIT_KM:
+                found.append((sid, e, km))
+    return found
+
+
+def without_misplaced(exits, stations):
+    """`exits` without the misplaced ones (misplaced_exits), so no trip is sent to another station's exit."""
+    drop = {(sid, id(e)) for sid, e, _ in misplaced_exits(exits, stations)}
+    return {sid: [e for e in listed if (sid, id(e)) not in drop] for sid, listed in exits.items()}
 
 
 @lru_cache(maxsize=1)

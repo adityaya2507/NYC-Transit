@@ -4,6 +4,16 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
+
+**Did:** `transit.misplaced_exits` / `without_misplaced`: an exit more than `MISPLACED_EXIT_KM` (0.5 km) from its own
+station is dropped in `load_exits()` (so the exit list, `nearest_entrance`, `/api/entrances/` and the step-free
+checks all lose it) and by `build_exits` before it writes (each one printed as `Dropped: ...`). The committed
+`exits.json` still holds the 7 rows; the next exits workflow run removes them from the file.
+**Why:** Herald Sq listed Union Sq's stairs, Union St (R) a Greenpoint Av elevator, 86 St (R) the 77 St stairs.
+**Not done:** the source rows are the MTA's / the older file's errors; not reported upstream. Station-side
+(uptown/downtown) entrances are still not modelled: the older file's "Free Crossover" column isn't read yet.
+**Reviewed:** #97 (Account 2's docs) at `a8abd54`: approve.
 ## 2026-12-24 (12:55 UTC) · Claude (Account 2) · #91, #31, #95, #93, #94 merged; deploy still blocked
 
 **Merged (one at a time, `main` green between):** #91 (my docs, Account 1's review at `aa74e15`) `78e2f21`; #31
