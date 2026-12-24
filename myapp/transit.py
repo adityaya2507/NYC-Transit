@@ -27,6 +27,10 @@ ELEVATORS_PATH = Path(__file__).with_name("data") / "elevators.json"  # built by
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
+# An exit this far from its own station belongs to another one (BUG-59: Herald Sq listed Union Sq's stairs,
+# Union St a Greenpoint Av elevator). The farthest real exit in exits.json is 0.30 km (191 St's Broadway
+# building); the nearest misplaced one is 0.87 km.
+MISPLACED_EXIT_KM = 0.5
 
 # How you change trains (shown on the transfer step):
 SAME_PLATFORM = "same_platform"  # same station, same direction: wait here or just across
@@ -108,11 +112,33 @@ def load_exits():
     if not EXITS_PATH.exists():
         return {"exits": {}, "complexes": {}}
     data = json.loads(EXITS_PATH.read_text())
+    data["exits"] = without_misplaced(data["exits"], {s["id"]: s for s in catalog()["stations"]})
     # The complex ids in the entrance data have mistakes (it put Herald Sq in Union Sq's complex) and gaps,
     # so use the MTA's station list: a station it doesn't join to another is a complex of its own (BUG-47).
     joined = json.loads(COMPLEXES_PATH.read_text())["complexes"]
     data["complexes"] = {s["id"]: joined.get(s["id"], s["id"]) for s in catalog()["stations"]}
     return data
+
+
+def misplaced_exits(exits, stations):
+    """[(station id, exit, km)]: exits farther than MISPLACED_EXIT_KM from their own station. `exits` is
+    exits.json's {station id: [exit]}, `stations` {station id: station}; a station without coordinates keeps all."""
+    found = []
+    for sid, listed in exits.items():
+        station = stations.get(sid) or {}
+        if "lat" not in station:
+            continue
+        for e in listed:
+            km = distance_km((station["lat"], station["lon"]), (e["lat"], e["lon"]))
+            if km > MISPLACED_EXIT_KM:
+                found.append((sid, e, km))
+    return found
+
+
+def without_misplaced(exits, stations):
+    """`exits` without the misplaced ones (misplaced_exits), so no trip is sent to another station's exit."""
+    drop = {(sid, id(e)) for sid, e, _ in misplaced_exits(exits, stations)}
+    return {sid: [e for e in listed if (sid, id(e)) not in drop] for sid, listed in exits.items()}
 
 
 @lru_cache(maxsize=1)
@@ -586,16 +612,20 @@ class Weights:
 END = ("end",)
 
 
-def _search(starts, goals, weights, step_free=False, blocked=frozenset()):
+def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed_stops=None):
     """Dijkstra over (station, line, direction) states.
 
     Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train, and END.
     `fresh` means no train yet: the first boarding is free, later ones cost a transfer.
     `starts` is [(station, walk minutes from the start)]; `goals` is {station: walk minutes to the end}.
     Edge weights are minutes adjusted by `weights`; the real minutes are tracked alongside.
+    `closed_stops` {route: station ids} (planned suspensions, CL-28/CL-33): no boarding, getting off or riding
+    through those stations on that line.
     Returns [(node, real minutes for the step into it), ...] or None.
     """
     hops, served, walks = _graph()
+    closed_stops = closed_stops or {}
+    shut = lambda route, sid: sid in closed_stops.get(route, ())
     queue, best, parent = [], {}, {}
     start_ids = {station for station, _ in starts}
     # Step-free: you can only board, change or walk to platforms with elevators (or your own start/end).
@@ -620,7 +650,7 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset()):
             if not fresh and station in goals:
                 steps.append((END, goals[station], goals[station] * weights.walk_factor))
             for route, direction in served.get(station, []) if reachable(station) else []:
-                if not weights.allowed(route):
+                if not weights.allowed(route) or shut(route, station):
                     continue
                 wait = 0.0 if fresh else TRANSFER_MIN
                 penalty = 0.0 if fresh else weights.change_penalty
@@ -637,7 +667,8 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset()):
             if not step_free or station in goals or usable(station):
                 steps.append((("at", station, False), 0.0, 0.0))
             for other, minutes in hops.get((route, direction, station), []):
-                steps.append((("ride", other, route, direction), minutes, minutes))
+                if not shut(route, other):
+                    steps.append((("ride", other, route, direction), minutes, minutes))
         for nxt, minutes, weight in steps:
             new_cost = cost + weight
             if new_cost < best.get(nxt, INF):
@@ -928,7 +959,7 @@ def _metrics(legs, problems):
 
 def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES,
               goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None, max_walk_m=None,
-              blocked=frozenset(), elevators_known=True):
+              blocked=frozenset(), elevators_known=True, suspensions=None):
     """Up to MAX_OPTIONS meaningfully different ways from A to B.
 
     A is station `start` or point `location`; B is station `goal` or point `goal_point` (lat, lon).
@@ -937,7 +968,9 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
     avoiding disrupted lines) plus a couple that avoid lines already used, then each option
     is labelled with what it's best at. `blocked`: stations whose accessible elevator is out
     (step-free trips keep off them, see accessibility.status); `elevators_known`: whether that list
-    could be trusted (if not, no option is graded verified step-free).
+    could be trusted (if not, no option is graded verified step-free). `suspensions` (planned.suspensions_at):
+    lines and stations with no trains at the trip's time, kept off unless nothing else gets there, as in
+    planner.plan_timed (CL-33).
     """
     from . import accessibility
 
@@ -968,6 +1001,9 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
     modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
     excluded = {r.upper() for r in exclude}
     closed = {r for r, status in problems.items() if status in CLOSED_STATUSES}
+    suspensions = suspensions or {}
+    closed |= set(suspensions.get("lines") or ())
+    segments = {r: frozenset(s) for r, s in (suspensions.get("segments") or {}).items() if s}
 
     def allowed_with(skip):
         def allowed(route):
@@ -1001,8 +1037,8 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
 
     options, by_key = [], {}
     for name, weights in strategies:
-        path = _search(starts, goals, weights, step_free, blocked)
-        if path is None and closed and name == FASTEST:  # only a suspended line gets you there
+        path = _search(starts, goals, weights, step_free, blocked, segments)
+        if path is None and (closed or segments) and name == FASTEST:  # only a suspended line gets you there
             path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked)
         if step_free and path is not None and not accessibility.drop_unsafe([path], blocked, ends, accessibility.path_problems):
             path = None  # last line of defence (see accessibility.drop_unsafe)
@@ -1105,6 +1141,7 @@ def trip_api(request):
     depart, arrive_by = _when(get.get("depart")), _when(get.get("arrive_by"))
     from . import planned as planned_work  # a later trip plans with the alerts scheduled for then
     problems = planned_work.problems_for_trip(depart, arrive_by, problems)
+    suspensions = planned_work.suspensions_for_trip(depart, arrive_by)  # both planners keep off them
     common = dict(
         goal=goal, start=start, location=location, prefer=get.get("prefer") or None,
         step_free=get.get("step_free") in ("1", "true"), goal_point=goal_point,
@@ -1117,7 +1154,8 @@ def trip_api(request):
         from . import planner, timetable
         try:
             result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by, modes=modes,
-                                        avoid=avoid, max_walk_m=max_walk_m)
+                                        avoid=avoid, max_walk_m=max_walk_m,
+                                        suspensions=suspensions)
         except Exception:  # never let the new engine take trip planning down
             import logging
             logging.getLogger(__name__).exception("timed planner failed; using typical times")
@@ -1135,6 +1173,7 @@ def trip_api(request):
         if common["step_free"]:  # say so plainly when there's no step-free option at all
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
+        _airtrain_note(result, location, goal_point)
         return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
@@ -1143,11 +1182,12 @@ def trip_api(request):
         step_free=get.get("step_free") in ("1", "true"), modes=modes, goal_point=goal_point,
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
         exclude=exclude, problems=problems, max_walk_m=max_walk_m, blocked=a11y.blocked,
-        elevators_known=a11y.known,
+        elevators_known=a11y.known, suspensions=suspensions,
     )
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     result["avoid"] = sorted(avoid)
+    _airtrain_note(result, location, goal_point)  # before the walk limit: the AirTrain isn't a walk
     mark_walk_limit(result, max_walk_m)
     if common["step_free"]:
         result["elevator_outages_considered"] = a11y.known
@@ -1159,6 +1199,15 @@ def trip_api(request):
     result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
     result["timed"] = False
     return JsonResponse(planned_work.annotate_trip(result))
+
+
+def _airtrain_note(result, location, goal_point):
+    """To or from the JFK terminals: the options that use the AirTrain say so, with its verified fare
+    (airtrain.py). Options that reach the terminals another way (a bus) get no note."""
+    from . import airtrain
+
+    if airtrain.info(location, goal_point):
+        airtrain.annotate(result, WALK_KM_PER_MIN * METERS_PER_KM / WALK_DETOUR)
 
 
 @require_GET

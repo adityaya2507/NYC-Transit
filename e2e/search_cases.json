@@ -1,163 +1,2106 @@
 {
-  "about": "Search regression suite: [query, words the right answer's name/address contains, lat, lon, group]. lat/lon null = any branch counts (chains). A result is right when its text contains the words and it lies within 1.5 km of the point.",
-  "radius_km": 1.5,
-  "cases": [
-    ["69-10 34th Avenue", "69-10 34", 40.7537, -73.8946, "address"],
-    ["84-42 250th Street", "84-42 250", 40.7348, -73.7165, "address"],
-    ["350 5th Avenue", "350 5", 40.7484, -73.9857, "address"],
-    ["55 Clark Street", "55 Clark", 40.6977, -73.9932, "address"],
-    ["1 Centre Street", "1 Centre", 40.7130, -74.0040, "address"],
-    ["30-30 Thomson Avenue", "30-30", 40.7446, -73.9370, "address"],
-    ["2 Metrotech Center", "2 Metrotech", 40.6937, -73.9862, "address"],
-    ["450 Clarkson Avenue", "450 Clarkson", 40.6557, -73.9445, "address"],
-    ["1000 Richmond Terrace", "1000 Richmond", 40.6436, -74.1027, "address"],
-    ["2900 Southern Boulevard", "2900 Southern", 40.8623, -73.8809, "address"],
-    ["89-00 Sutphin Boulevard", "89", 40.7040, -73.8080, "address"],
-    ["1 Bay Street Staten Island", "1 Bay", 40.6430, -74.0740, "address"],
-    ["120 Broadway", "120 Broadway", 40.7085, -74.0108, "address"],
-    ["250 Bedford Avenue", "250 Bedford", 40.7168, -73.9590, "address"],
-    ["41-17 Main Street Flushing", "41", 40.7578, -73.8300, "address"],
-    ["1 East 161st Street", "161", 40.8296, -73.9262, "address"],
-    ["2 Broadway", "2 Broadway", 40.7043, -74.0128, "address"],
-    ["10 Columbus Circle", "10 Columbus", 40.7684, -73.9826, "address"],
-    ["30 Rockefeller Plaza", "30 Rockefeller", 40.7590, -73.9794, "address"],
-    ["620 Atlantic Avenue", "620 Atlantic", 40.6826, -73.9754, "address"],
-    ["Broadway and West 42nd Street", "42", 40.7570, -73.9866, "intersection"],
-    ["Flatbush Avenue & Atlantic Avenue", "Atlantic", 40.6845, -73.9772, "intersection"],
-    ["Roosevelt Avenue and 74th Street", "74", 40.7466, -73.8912, "intersection"],
-    ["Fordham Road and Grand Concourse", "Fordham", 40.8622, -73.9010, "intersection"],
-    ["Canal Street and Mott Street", "Canal", 40.7166, -73.9985, "intersection"],
-    ["10001", "10001", 40.7506, -73.9972, "postal"],
-    ["11372", "11372", 40.7516, -73.8836, "postal"],
-    ["10314", "10314", 40.6000, -74.1500, "postal"],
-    ["11201", "11201", 40.6940, -73.9900, "postal"],
-    ["10451", "10451", 40.8200, -73.9240, "postal"],
-    ["40.7580, -73.9855", "40.758", 40.7580, -73.9855, "coordinates"],
-    ["40.6892 -74.0445", "40.689", 40.6892, -74.0445, "coordinates"],
-    ["NYU Tandon", "Tandon", 40.6942, -73.9866, "university"],
-    ["NYU Langone", "Langone", 40.7421, -73.9739, "university"],
-    ["Columbia University", "Columbia", 40.8075, -73.9626, "university"],
-    ["Baruch College", "Baruch", 40.7402, -73.9834, "university"],
-    ["Hunter College", "Hunter", 40.7685, -73.9646, "university"],
-    ["LaGuardia Community College", "LaGuardia Community", 40.7446, -73.9355, "university"],
-    ["Brooklyn College", "Brooklyn College", 40.6311, -73.9524, "university"],
-    ["Queens College", "Queens College", 40.7366, -73.8170, "university"],
-    ["Fordham University", "Fordham", 40.8614, -73.8857, "university"],
-    ["The New School", "New School", 40.7355, -73.9971, "university"],
-    ["City College of New York", "City College", 40.8200, -73.9493, "university"],
-    ["Pratt Institute", "Pratt", 40.6914, -73.9632, "university"],
-    ["Bobst Library", "Bobst", 40.7295, -73.9972, "university"],
-    ["Juilliard School", "Juilliard", 40.7738, -73.9830, "university"],
-    ["St. John's University", "John", 40.7223, -73.7949, "university"],
-    ["CUNY Graduate Center", "Graduate Center", 40.7486, -73.9837, "university"],
-    ["John Jay College", "John Jay", 40.7703, -73.9884, "university"],
-    ["Lehman College", "Lehman", 40.8730, -73.8940, "university"],
-    ["JFK Airport", "Kennedy", 40.6413, -73.7781, "airport"],
-    ["LaGuardia Airport", "LaGuardia", 40.7769, -73.8740, "airport"],
-    ["LGA", "LaGuardia", 40.7769, -73.8740, "airport"],
-    ["JFK Terminal 4", "Terminal 4", 40.6441, -73.7823, "airport"],
-    ["LaGuardia Terminal B", "Terminal B", 40.7741, -73.8720, "airport"],
-    ["Empire State Building", "Empire State", 40.7484, -73.9857, "attraction"],
-    ["Statue of Liberty", "Statue of Liberty", 40.6892, -74.0445, "attraction"],
-    ["Brooklyn Bridge", "Brooklyn Bridge", 40.7061, -73.9969, "attraction"],
-    ["Yankee Stadium", "Yankee Stadium", 40.8296, -73.9262, "attraction"],
-    ["Citi Field", "Citi Field", 40.7571, -73.8458, "attraction"],
-    ["Barclays Center", "Barclays", 40.6826, -73.9754, "attraction"],
-    ["Metropolitan Museum of Art", "Metropolitan Museum", 40.7794, -73.9632, "attraction"],
-    ["the Met", "Metropolitan Museum", 40.7794, -73.9632, "attraction"],
-    ["MoMA", "Museum of Modern Art", 40.7614, -73.9776, "attraction"],
-    ["American Museum of Natural History", "Natural History", 40.7813, -73.9740, "attraction"],
-    ["Bronx Zoo", "Bronx Zoo", 40.8506, -73.8769, "attraction"],
-    ["Rockefeller Center", "Rockefeller", 40.7587, -73.9787, "attraction"],
-    ["One World Trade Center", "World Trade", 40.7127, -74.0134, "attraction"],
-    ["9/11 Memorial", "Memorial", 40.7115, -74.0134, "attraction"],
-    ["Apollo Theater", "Apollo", 40.8100, -73.9500, "attraction"],
-    ["Madison Square Garden", "Madison Square Garden", 40.7505, -73.9934, "attraction"],
-    ["MSG", "Madison Square Garden", 40.7505, -73.9934, "attraction"],
-    ["Lincoln Center", "Lincoln Center", 40.7725, -73.9835, "attraction"],
-    ["Guggenheim Museum", "Guggenheim", 40.7830, -73.9590, "attraction"],
-    ["Brooklyn Museum", "Brooklyn Museum", 40.6712, -73.9636, "attraction"],
-    ["Coney Island", "Coney Island", 40.5755, -73.9707, "attraction"],
-    ["Times Square", "Times Square", 40.7580, -73.9855, "attraction"],
-    ["Chelsea Market", "Chelsea Market", 40.7424, -74.0060, "attraction"],
-    ["The High Line", "High Line", 40.7480, -74.0048, "attraction"],
-    ["Intrepid Museum", "Intrepid", 40.7645, -73.9996, "attraction"],
-    ["Central Park", "Central Park", 40.7812, -73.9665, "park"],
-    ["Fort Tryon Park", "Fort Tryon", 40.8626, -73.9320, "park"],
-    ["Prospect Park", "Prospect Park", 40.6602, -73.9690, "park"],
-    ["Flushing Meadows Corona Park", "Flushing Meadows", 40.7400, -73.8407, "park"],
-    ["Bryant Park", "Bryant Park", 40.7536, -73.9832, "park"],
-    ["Washington Square Park", "Washington Square", 40.7308, -73.9973, "park"],
-    ["Pelham Bay Park", "Pelham Bay", 40.8655, -73.8086, "park"],
-    ["Van Cortlandt Park", "Van Cortlandt", 40.8972, -73.8862, "park"],
-    ["Snug Harbor", "Snug Harbor", 40.6437, -74.1027, "park"],
-    ["Brooklyn Bridge Park", "Brooklyn Bridge Park", 40.7003, -73.9967, "park"],
-    ["Grand Central Terminal", "Grand Central", 40.7527, -73.9772, "station"],
-    ["Penn Station", "Penn", 40.7506, -73.9935, "station"],
-    ["Jamaica Station", "Jamaica", 40.6995, -73.8085, "station"],
-    ["St. George Ferry Terminal", "St. George", 40.6437, -74.0736, "station"],
-    ["Atlantic Terminal", "Atlantic Terminal", 40.6846, -73.9776, "station"],
-    ["Port Authority Bus Terminal", "Port Authority", 40.7570, -73.9903, "station"],
-    ["Whitehall Terminal", "Whitehall", 40.7013, -74.0130, "station"],
-    ["Fulton Center", "Fulton", 40.7102, -74.0080, "station"],
-    ["Oculus", "Oculus", 40.7115, -74.0110, "station"],
-    ["Hudson Yards", "Hudson Yards", 40.7536, -74.0007, "station"],
-    ["Mount Sinai Hospital", "Mount Sinai", 40.7900, -73.9524, "hospital"],
-    ["Bellevue Hospital", "Bellevue", 40.7392, -73.9758, "hospital"],
-    ["NewYork-Presbyterian Weill Cornell", "Weill Cornell", 40.7644, -73.9542, "hospital"],
-    ["Kings County Hospital", "Kings County", 40.6556, -73.9442, "hospital"],
-    ["Elmhurst Hospital", "Elmhurst Hospital", 40.7448, -73.8858, "hospital"],
-    ["Montefiore Medical Center", "Montefiore", 40.8800, -73.8800, "hospital"],
-    ["Staten Island University Hospital", "Staten Island University", 40.5840, -74.0870, "hospital"],
-    ["Lenox Hill Hospital", "Lenox Hill", 40.7737, -73.9605, "hospital"],
-    ["Plaza Hotel", "Plaza", 40.7645, -73.9744, "hotel"],
-    ["Waldorf Astoria", "Waldorf", 40.7564, -73.9740, "hotel"],
-    ["The Standard High Line", "Standard", 40.7407, -74.0080, "hotel"],
-    ["Hotel Chelsea", "Chelsea", 40.7445, -73.9970, "hotel"],
-    ["TWA Hotel", "TWA Hotel", 40.6455, -73.7790, "hotel"],
-    ["Macy's Herald Square", "Macy", 40.7508, -73.9890, "shop"],
-    ["Bloomingdale's", "Bloomingdale", 40.7621, -73.9673, "shop"],
-    ["Queens Center Mall", "Queens Center", 40.7347, -73.8698, "shop"],
-    ["Staten Island Mall", "Staten Island Mall", 40.5822, -74.1676, "shop"],
-    ["Bay Plaza Shopping Center", "Bay Plaza", 40.8668, -73.8286, "shop"],
-    ["Kings Plaza", "Kings Plaza", 40.6098, -73.9218, "shop"],
-    ["Apple Fifth Avenue", "Apple", 40.7637, -73.9730, "shop"],
-    ["Trader Joe's Union Square", "Trader Joe", 40.7344, -73.9903, "shop"],
-    ["Whole Foods Gowanus", "Whole Foods", 40.6745, -73.9893, "shop"],
-    ["IKEA Brooklyn", "IKEA", 40.6720, -74.0110, "shop"],
-    ["Katz's Delicatessen", "Katz", 40.7223, -73.9874, "restaurant"],
-    ["Peter Luger Steak House", "Peter Luger", 40.7099, -73.9623, "restaurant"],
-    ["Joe's Pizza", "Joe's Pizza", null, null, "restaurant"],
-    ["Russ & Daughters", "Russ", 40.7226, -73.9882, "restaurant"],
-    ["Juniors Restaurant", "Junior", null, null, "restaurant"],
-    ["Lombardi's", "Lombardi", 40.7216, -73.9956, "restaurant"],
-    ["Di Fara Pizza", "Di Fara", 40.6250, -73.9614, "restaurant"],
-    ["Sylvia's Restaurant", "Sylvia", 40.8085, -73.9445, "restaurant"],
-    ["Grimaldi's", "Grimaldi", 40.7025, -73.9934, "restaurant"],
-    ["Carnegie Hall", "Carnegie Hall", 40.7651, -73.9799, "attraction"],
-    ["Shake Shack Madison Square Park", "Shake Shack", 40.7414, -73.9882, "name+place"],
-    ["MTA headquarters 2 Broadway", "2 Broadway", 40.7043, -74.0128, "name+place"],
-    ["Starbucks Astoria", "Starbucks", 40.7644, -73.9235, "name+place"],
-    ["Duane Reade 250 Broadway", "Duane Reade", 40.7130, -74.0080, "name+place"],
-    ["pizza near Union Square", "pizza", 40.7359, -73.9911, "name+place"],
-    ["Joe's Pizza Carmine Street", "Joe's Pizza", 40.7306, -73.9890, "name+place"],
-    ["CVS Jackson Heights", "CVS", 40.7500, -73.8840, "name+place"],
-    ["Target Atlantic Terminal", "Target", 40.6846, -73.9776, "name+place"],
-    ["Fort Tyron Park", "Fort Tryon", 40.8626, -73.9320, "misspelling"],
-    ["Barclay Center", "Barclays", 40.6826, -73.9754, "misspelling"],
-    ["Yanke Stadium", "Yankee", 40.8296, -73.9262, "misspelling"],
-    ["Metropolitan Musuem", "Metropolitan Museum", 40.7794, -73.9632, "misspelling"],
-    ["Colombia University", "Columbia", 40.8075, -73.9626, "misspelling"],
-    ["Brooklyn Brige", "Brooklyn Bridge", 40.7061, -73.9969, "misspelling"],
-    ["Grand Centrl", "Grand Central", 40.7527, -73.9772, "misspelling"],
-    ["Empire State", "Empire State", 40.7484, -73.9857, "partial"],
-    ["Natural History Museum", "Natural History", 40.7813, -73.9740, "partial"],
-    ["Flushing Meadows", "Flushing Meadows", 40.7400, -73.8407, "partial"],
-    ["Rockefeller", "Rockefeller", 40.7587, -73.9787, "partial"],
-    ["Ft Greene Park", "Fort Greene", 40.6912, -73.9755, "abbreviation"],
-    ["Mt Sinai", "Mount Sinai", 40.7900, -73.9524, "abbreviation"],
-    ["St Patrick's Cathedral", "Patrick", 40.7585, -73.9760, "abbreviation"],
-    ["Jackson Hts", "Jackson Heights", 40.7557, -73.8831, "abbreviation"],
-    ["Times Sq", "Times Square", 40.7580, -73.9855, "abbreviation"]
+ "about": "Search regression suite: [query, words the right answer's name/address contains, lat, lon, group]. lat/lon null = any branch counts (chains). A result is right when its text contains the words and it lies within 1.5 km of the point.",
+ "radius_km": 1.5,
+ "cases": [
+  [
+   "69-10 34th Avenue",
+   "69-10 34",
+   40.7537,
+   -73.8946,
+   "address"
+  ],
+  [
+   "84-42 250th Street",
+   "84-42 250",
+   40.7348,
+   -73.7165,
+   "address"
+  ],
+  [
+   "350 5th Avenue",
+   "350 5",
+   40.7484,
+   -73.9857,
+   "address"
+  ],
+  [
+   "55 Clark Street",
+   "55 Clark",
+   40.6977,
+   -73.9932,
+   "address"
+  ],
+  [
+   "1 Centre Street",
+   "1 Centre",
+   40.713,
+   -74.004,
+   "address"
+  ],
+  [
+   "30-30 Thomson Avenue",
+   "30-30",
+   40.7446,
+   -73.937,
+   "address"
+  ],
+  [
+   "2 Metrotech Center",
+   "2 Metrotech",
+   40.6937,
+   -73.9862,
+   "address"
+  ],
+  [
+   "450 Clarkson Avenue",
+   "450 Clarkson",
+   40.6557,
+   -73.9445,
+   "address"
+  ],
+  [
+   "1000 Richmond Terrace",
+   "1000 Richmond",
+   40.6436,
+   -74.1027,
+   "address"
+  ],
+  [
+   "2900 Southern Boulevard",
+   "2900 Southern",
+   40.8623,
+   -73.8809,
+   "address"
+  ],
+  [
+   "89-00 Sutphin Boulevard",
+   "89",
+   40.704,
+   -73.808,
+   "address"
+  ],
+  [
+   "1 Bay Street Staten Island",
+   "1 Bay",
+   40.643,
+   -74.074,
+   "address"
+  ],
+  [
+   "120 Broadway",
+   "120 Broadway",
+   40.7085,
+   -74.0108,
+   "address"
+  ],
+  [
+   "250 Bedford Avenue",
+   "250 Bedford",
+   40.7168,
+   -73.959,
+   "address"
+  ],
+  [
+   "41-17 Main Street Flushing",
+   "41",
+   40.7578,
+   -73.83,
+   "address"
+  ],
+  [
+   "1 East 161st Street",
+   "161",
+   40.8296,
+   -73.9262,
+   "address"
+  ],
+  [
+   "2 Broadway",
+   "2 Broadway",
+   40.7043,
+   -74.0128,
+   "address"
+  ],
+  [
+   "10 Columbus Circle",
+   "10 Columbus",
+   40.7684,
+   -73.9826,
+   "address"
+  ],
+  [
+   "30 Rockefeller Plaza",
+   "30 Rockefeller",
+   40.759,
+   -73.9794,
+   "address"
+  ],
+  [
+   "620 Atlantic Avenue",
+   "620 Atlantic",
+   40.6826,
+   -73.9754,
+   "address"
+  ],
+  [
+   "Broadway and West 42nd Street",
+   "42",
+   40.757,
+   -73.9866,
+   "intersection"
+  ],
+  [
+   "Flatbush Avenue & Atlantic Avenue",
+   "Atlantic",
+   40.6845,
+   -73.9772,
+   "intersection"
+  ],
+  [
+   "Roosevelt Avenue and 74th Street",
+   "74",
+   40.7466,
+   -73.8912,
+   "intersection"
+  ],
+  [
+   "Fordham Road and Grand Concourse",
+   "Fordham",
+   40.8622,
+   -73.901,
+   "intersection"
+  ],
+  [
+   "Canal Street and Mott Street",
+   "Canal",
+   40.7166,
+   -73.9985,
+   "intersection"
+  ],
+  [
+   "10001",
+   "10001",
+   40.7506,
+   -73.9972,
+   "postal"
+  ],
+  [
+   "11372",
+   "11372",
+   40.7516,
+   -73.8836,
+   "postal"
+  ],
+  [
+   "10314",
+   "10314",
+   40.6,
+   -74.15,
+   "postal"
+  ],
+  [
+   "11201",
+   "11201",
+   40.694,
+   -73.99,
+   "postal"
+  ],
+  [
+   "10451",
+   "10451",
+   40.82,
+   -73.924,
+   "postal"
+  ],
+  [
+   "40.7580, -73.9855",
+   "40.758",
+   40.758,
+   -73.9855,
+   "coordinates"
+  ],
+  [
+   "40.6892 -74.0445",
+   "40.689",
+   40.6892,
+   -74.0445,
+   "coordinates"
+  ],
+  [
+   "NYU Tandon",
+   "Tandon",
+   40.6942,
+   -73.9866,
+   "university"
+  ],
+  [
+   "NYU Langone",
+   "Langone",
+   40.7421,
+   -73.9739,
+   "university"
+  ],
+  [
+   "Columbia University",
+   "Columbia",
+   40.8075,
+   -73.9626,
+   "university"
+  ],
+  [
+   "Baruch College",
+   "Baruch",
+   40.7402,
+   -73.9834,
+   "university"
+  ],
+  [
+   "Hunter College",
+   "Hunter",
+   40.7685,
+   -73.9646,
+   "university"
+  ],
+  [
+   "LaGuardia Community College",
+   "LaGuardia Community",
+   40.7446,
+   -73.9355,
+   "university"
+  ],
+  [
+   "Brooklyn College",
+   "Brooklyn College",
+   40.6311,
+   -73.9524,
+   "university"
+  ],
+  [
+   "Queens College",
+   "Queens College",
+   40.7366,
+   -73.817,
+   "university"
+  ],
+  [
+   "Fordham University",
+   "Fordham",
+   40.8614,
+   -73.8857,
+   "university"
+  ],
+  [
+   "The New School",
+   "New School",
+   40.7355,
+   -73.9971,
+   "university"
+  ],
+  [
+   "City College of New York",
+   "City College",
+   40.82,
+   -73.9493,
+   "university"
+  ],
+  [
+   "Pratt Institute",
+   "Pratt",
+   40.6914,
+   -73.9632,
+   "university"
+  ],
+  [
+   "Bobst Library",
+   "Bobst",
+   40.7295,
+   -73.9972,
+   "university"
+  ],
+  [
+   "Juilliard School",
+   "Juilliard",
+   40.7738,
+   -73.983,
+   "university"
+  ],
+  [
+   "St. John's University",
+   "John",
+   40.7223,
+   -73.7949,
+   "university"
+  ],
+  [
+   "CUNY Graduate Center",
+   "Graduate Center",
+   40.7486,
+   -73.9837,
+   "university"
+  ],
+  [
+   "John Jay College",
+   "John Jay",
+   40.7703,
+   -73.9884,
+   "university"
+  ],
+  [
+   "Lehman College",
+   "Lehman",
+   40.873,
+   -73.894,
+   "university"
+  ],
+  [
+   "JFK Airport",
+   "Kennedy",
+   40.6413,
+   -73.7781,
+   "airport"
+  ],
+  [
+   "LaGuardia Airport",
+   "LaGuardia",
+   40.7769,
+   -73.874,
+   "airport"
+  ],
+  [
+   "LGA",
+   "LaGuardia",
+   40.7769,
+   -73.874,
+   "airport"
+  ],
+  [
+   "JFK Terminal 4",
+   "Terminal 4",
+   40.6441,
+   -73.7823,
+   "airport"
+  ],
+  [
+   "LaGuardia Terminal B",
+   "Terminal B",
+   40.7741,
+   -73.872,
+   "airport"
+  ],
+  [
+   "Empire State Building",
+   "Empire State",
+   40.7484,
+   -73.9857,
+   "attraction"
+  ],
+  [
+   "Statue of Liberty",
+   "Statue of Liberty",
+   40.6892,
+   -74.0445,
+   "attraction"
+  ],
+  [
+   "Brooklyn Bridge",
+   "Brooklyn Bridge",
+   40.7061,
+   -73.9969,
+   "attraction"
+  ],
+  [
+   "Yankee Stadium",
+   "Yankee Stadium",
+   40.8296,
+   -73.9262,
+   "attraction"
+  ],
+  [
+   "Citi Field",
+   "Citi Field",
+   40.7571,
+   -73.8458,
+   "attraction"
+  ],
+  [
+   "Barclays Center",
+   "Barclays",
+   40.6826,
+   -73.9754,
+   "attraction"
+  ],
+  [
+   "Metropolitan Museum of Art",
+   "Metropolitan Museum",
+   40.7794,
+   -73.9632,
+   "attraction"
+  ],
+  [
+   "the Met",
+   "Metropolitan Museum",
+   40.7794,
+   -73.9632,
+   "attraction"
+  ],
+  [
+   "MoMA",
+   "Museum of Modern Art",
+   40.7614,
+   -73.9776,
+   "attraction"
+  ],
+  [
+   "American Museum of Natural History",
+   "Natural History",
+   40.7813,
+   -73.974,
+   "attraction"
+  ],
+  [
+   "Bronx Zoo",
+   "Bronx Zoo",
+   40.8506,
+   -73.8769,
+   "attraction"
+  ],
+  [
+   "Rockefeller Center",
+   "Rockefeller",
+   40.7587,
+   -73.9787,
+   "attraction"
+  ],
+  [
+   "One World Trade Center",
+   "World Trade",
+   40.7127,
+   -74.0134,
+   "attraction"
+  ],
+  [
+   "9/11 Memorial",
+   "Memorial",
+   40.7115,
+   -74.0134,
+   "attraction"
+  ],
+  [
+   "Apollo Theater",
+   "Apollo",
+   40.81,
+   -73.95,
+   "attraction"
+  ],
+  [
+   "Madison Square Garden",
+   "Madison Square Garden",
+   40.7505,
+   -73.9934,
+   "attraction"
+  ],
+  [
+   "MSG",
+   "Madison Square Garden",
+   40.7505,
+   -73.9934,
+   "attraction"
+  ],
+  [
+   "Lincoln Center",
+   "Lincoln Center",
+   40.7725,
+   -73.9835,
+   "attraction"
+  ],
+  [
+   "Guggenheim Museum",
+   "Guggenheim",
+   40.783,
+   -73.959,
+   "attraction"
+  ],
+  [
+   "Brooklyn Museum",
+   "Brooklyn Museum",
+   40.6712,
+   -73.9636,
+   "attraction"
+  ],
+  [
+   "Coney Island",
+   "Coney Island",
+   40.5755,
+   -73.9707,
+   "attraction"
+  ],
+  [
+   "Times Square",
+   "Times Square",
+   40.758,
+   -73.9855,
+   "attraction"
+  ],
+  [
+   "Chelsea Market",
+   "Chelsea Market",
+   40.7424,
+   -74.006,
+   "attraction"
+  ],
+  [
+   "The High Line",
+   "High Line",
+   40.748,
+   -74.0048,
+   "attraction"
+  ],
+  [
+   "Intrepid Museum",
+   "Intrepid",
+   40.7645,
+   -73.9996,
+   "attraction"
+  ],
+  [
+   "Central Park",
+   "Central Park",
+   40.7812,
+   -73.9665,
+   "park"
+  ],
+  [
+   "Fort Tryon Park",
+   "Fort Tryon",
+   40.8626,
+   -73.932,
+   "park"
+  ],
+  [
+   "Prospect Park",
+   "Prospect Park",
+   40.6602,
+   -73.969,
+   "park"
+  ],
+  [
+   "Flushing Meadows Corona Park",
+   "Flushing Meadows",
+   40.74,
+   -73.8407,
+   "park"
+  ],
+  [
+   "Bryant Park",
+   "Bryant Park",
+   40.7536,
+   -73.9832,
+   "park"
+  ],
+  [
+   "Washington Square Park",
+   "Washington Square",
+   40.7308,
+   -73.9973,
+   "park"
+  ],
+  [
+   "Pelham Bay Park",
+   "Pelham Bay",
+   40.8655,
+   -73.8086,
+   "park"
+  ],
+  [
+   "Van Cortlandt Park",
+   "Van Cortlandt",
+   40.8972,
+   -73.8862,
+   "park"
+  ],
+  [
+   "Snug Harbor",
+   "Snug Harbor",
+   40.6437,
+   -74.1027,
+   "park"
+  ],
+  [
+   "Brooklyn Bridge Park",
+   "Brooklyn Bridge Park",
+   40.7003,
+   -73.9967,
+   "park"
+  ],
+  [
+   "Grand Central Terminal",
+   "Grand Central",
+   40.7527,
+   -73.9772,
+   "station"
+  ],
+  [
+   "Penn Station",
+   "Penn",
+   40.7506,
+   -73.9935,
+   "station"
+  ],
+  [
+   "Jamaica Station",
+   "Jamaica",
+   40.6995,
+   -73.8085,
+   "station"
+  ],
+  [
+   "St. George Ferry Terminal",
+   "St. George",
+   40.6437,
+   -74.0736,
+   "station"
+  ],
+  [
+   "Atlantic Terminal",
+   "Atlantic Terminal",
+   40.6846,
+   -73.9776,
+   "station"
+  ],
+  [
+   "Port Authority Bus Terminal",
+   "Port Authority",
+   40.757,
+   -73.9903,
+   "station"
+  ],
+  [
+   "Whitehall Terminal",
+   "Whitehall",
+   40.7013,
+   -74.013,
+   "station"
+  ],
+  [
+   "Fulton Center",
+   "Fulton",
+   40.7102,
+   -74.008,
+   "station"
+  ],
+  [
+   "Oculus",
+   "Oculus",
+   40.7115,
+   -74.011,
+   "station"
+  ],
+  [
+   "Hudson Yards",
+   "Hudson Yards",
+   40.7536,
+   -74.0007,
+   "station"
+  ],
+  [
+   "Mount Sinai Hospital",
+   "Mount Sinai",
+   40.79,
+   -73.9524,
+   "hospital"
+  ],
+  [
+   "Bellevue Hospital",
+   "Bellevue",
+   40.7392,
+   -73.9758,
+   "hospital"
+  ],
+  [
+   "NewYork-Presbyterian Weill Cornell",
+   "Weill Cornell",
+   40.7644,
+   -73.9542,
+   "hospital"
+  ],
+  [
+   "Kings County Hospital",
+   "Kings County",
+   40.6556,
+   -73.9442,
+   "hospital"
+  ],
+  [
+   "Elmhurst Hospital",
+   "Elmhurst Hospital",
+   40.7448,
+   -73.8858,
+   "hospital"
+  ],
+  [
+   "Montefiore Medical Center",
+   "Montefiore",
+   40.88,
+   -73.88,
+   "hospital"
+  ],
+  [
+   "Staten Island University Hospital",
+   "Staten Island University",
+   40.584,
+   -74.087,
+   "hospital"
+  ],
+  [
+   "Lenox Hill Hospital",
+   "Lenox Hill",
+   40.7737,
+   -73.9605,
+   "hospital"
+  ],
+  [
+   "Plaza Hotel",
+   "Plaza",
+   40.7645,
+   -73.9744,
+   "hotel"
+  ],
+  [
+   "Waldorf Astoria",
+   "Waldorf",
+   40.7564,
+   -73.974,
+   "hotel"
+  ],
+  [
+   "The Standard High Line",
+   "Standard",
+   40.7407,
+   -74.008,
+   "hotel"
+  ],
+  [
+   "Hotel Chelsea",
+   "Chelsea",
+   40.7445,
+   -73.997,
+   "hotel"
+  ],
+  [
+   "TWA Hotel",
+   "TWA Hotel",
+   40.6455,
+   -73.779,
+   "hotel"
+  ],
+  [
+   "Macy's Herald Square",
+   "Macy",
+   40.7508,
+   -73.989,
+   "shop"
+  ],
+  [
+   "Bloomingdale's",
+   "Bloomingdale",
+   40.7621,
+   -73.9673,
+   "shop"
+  ],
+  [
+   "Queens Center Mall",
+   "Queens Center",
+   40.7347,
+   -73.8698,
+   "shop"
+  ],
+  [
+   "Staten Island Mall",
+   "Staten Island Mall",
+   40.5822,
+   -74.1676,
+   "shop"
+  ],
+  [
+   "Bay Plaza Shopping Center",
+   "Bay Plaza",
+   40.8668,
+   -73.8286,
+   "shop"
+  ],
+  [
+   "Kings Plaza",
+   "Kings Plaza",
+   40.6098,
+   -73.9218,
+   "shop"
+  ],
+  [
+   "Apple Fifth Avenue",
+   "Apple",
+   40.7637,
+   -73.973,
+   "shop"
+  ],
+  [
+   "Trader Joe's Union Square",
+   "Trader Joe",
+   40.7344,
+   -73.9903,
+   "shop"
+  ],
+  [
+   "Whole Foods Gowanus",
+   "Whole Foods",
+   40.6745,
+   -73.9893,
+   "shop"
+  ],
+  [
+   "IKEA Brooklyn",
+   "IKEA",
+   40.672,
+   -74.011,
+   "shop"
+  ],
+  [
+   "Katz's Delicatessen",
+   "Katz",
+   40.7223,
+   -73.9874,
+   "restaurant"
+  ],
+  [
+   "Peter Luger Steak House",
+   "Peter Luger",
+   40.7099,
+   -73.9623,
+   "restaurant"
+  ],
+  [
+   "Joe's Pizza",
+   "Joe's Pizza",
+   null,
+   null,
+   "restaurant"
+  ],
+  [
+   "Russ & Daughters",
+   "Russ",
+   40.7226,
+   -73.9882,
+   "restaurant"
+  ],
+  [
+   "Juniors Restaurant",
+   "Junior",
+   null,
+   null,
+   "restaurant"
+  ],
+  [
+   "Lombardi's",
+   "Lombardi",
+   40.7216,
+   -73.9956,
+   "restaurant"
+  ],
+  [
+   "Di Fara Pizza",
+   "Di Fara",
+   40.625,
+   -73.9614,
+   "restaurant"
+  ],
+  [
+   "Sylvia's Restaurant",
+   "Sylvia",
+   40.8085,
+   -73.9445,
+   "restaurant"
+  ],
+  [
+   "Grimaldi's",
+   "Grimaldi",
+   40.7025,
+   -73.9934,
+   "restaurant"
+  ],
+  [
+   "Carnegie Hall",
+   "Carnegie Hall",
+   40.7651,
+   -73.9799,
+   "attraction"
+  ],
+  [
+   "Shake Shack Madison Square Park",
+   "Shake Shack",
+   40.7414,
+   -73.9882,
+   "name+place"
+  ],
+  [
+   "MTA headquarters 2 Broadway",
+   "2 Broadway",
+   40.7043,
+   -74.0128,
+   "name+place"
+  ],
+  [
+   "Starbucks Astoria",
+   "Starbucks",
+   40.7644,
+   -73.9235,
+   "name+place"
+  ],
+  [
+   "Duane Reade 250 Broadway",
+   "Duane Reade",
+   40.713,
+   -74.008,
+   "name+place"
+  ],
+  [
+   "pizza near Union Square",
+   "pizza",
+   40.7359,
+   -73.9911,
+   "name+place"
+  ],
+  [
+   "Joe's Pizza Carmine Street",
+   "Joe's Pizza",
+   40.7306,
+   -73.989,
+   "name+place"
+  ],
+  [
+   "CVS Jackson Heights",
+   "CVS",
+   40.75,
+   -73.884,
+   "name+place"
+  ],
+  [
+   "Target Atlantic Terminal",
+   "Target",
+   40.6846,
+   -73.9776,
+   "name+place"
+  ],
+  [
+   "Fort Tyron Park",
+   "Fort Tryon",
+   40.8626,
+   -73.932,
+   "misspelling"
+  ],
+  [
+   "Barclay Center",
+   "Barclays",
+   40.6826,
+   -73.9754,
+   "misspelling"
+  ],
+  [
+   "Yanke Stadium",
+   "Yankee",
+   40.8296,
+   -73.9262,
+   "misspelling"
+  ],
+  [
+   "Metropolitan Musuem",
+   "Metropolitan Museum",
+   40.7794,
+   -73.9632,
+   "misspelling"
+  ],
+  [
+   "Colombia University",
+   "Columbia",
+   40.8075,
+   -73.9626,
+   "misspelling"
+  ],
+  [
+   "Brooklyn Brige",
+   "Brooklyn Bridge",
+   40.7061,
+   -73.9969,
+   "misspelling"
+  ],
+  [
+   "Grand Centrl",
+   "Grand Central",
+   40.7527,
+   -73.9772,
+   "misspelling"
+  ],
+  [
+   "Empire State",
+   "Empire State",
+   40.7484,
+   -73.9857,
+   "partial"
+  ],
+  [
+   "Natural History Museum",
+   "Natural History",
+   40.7813,
+   -73.974,
+   "partial"
+  ],
+  [
+   "Flushing Meadows",
+   "Flushing Meadows",
+   40.74,
+   -73.8407,
+   "partial"
+  ],
+  [
+   "Rockefeller",
+   "Rockefeller",
+   40.7587,
+   -73.9787,
+   "partial"
+  ],
+  [
+   "Ft Greene Park",
+   "Fort Greene",
+   40.6912,
+   -73.9755,
+   "abbreviation"
+  ],
+  [
+   "Mt Sinai",
+   "Mount Sinai",
+   40.79,
+   -73.9524,
+   "abbreviation"
+  ],
+  [
+   "St Patrick's Cathedral",
+   "Patrick",
+   40.7585,
+   -73.976,
+   "abbreviation"
+  ],
+  [
+   "Jackson Hts",
+   "Jackson Heights",
+   40.7557,
+   -73.8831,
+   "abbreviation"
+  ],
+  [
+   "Times Sq",
+   "Times Square",
+   40.758,
+   -73.9855,
+   "abbreviation"
+  ],
+  [
+   "Chipotle Times Square",
+   "Chipotle",
+   40.758,
+   -73.9855,
+   "chain-branch"
+  ],
+  [
+   "Chipotle Astoria",
+   "Chipotle",
+   40.764,
+   -73.923,
+   "chain-branch"
+  ],
+  [
+   "Apple Store Fifth Avenue",
+   "Apple",
+   40.7636,
+   -73.973,
+   "chain-branch"
+  ],
+  [
+   "Apple Store Williamsburg",
+   "Apple",
+   40.716,
+   -73.961,
+   "chain-branch"
+  ],
+  [
+   "Lucky Strike Manhattan",
+   "Lucky Strike",
+   40.756,
+   -73.992,
+   "chain-branch"
+  ],
+  [
+   "Starbucks Penn Station",
+   "Starbucks",
+   40.7505,
+   -73.9935,
+   "chain-branch"
+  ],
+  [
+   "Starbucks Flushing",
+   "Starbucks",
+   40.7675,
+   -73.833,
+   "chain-branch"
+  ],
+  [
+   "CVS Times Square",
+   "CVS",
+   40.758,
+   -73.9855,
+   "chain-branch"
+  ],
+  [
+   "Duane Reade Wall Street",
+   "Duane Reade",
+   40.7075,
+   -74.011,
+   "chain-branch"
+  ],
+  [
+   "Target Herald Square",
+   "Target",
+   40.749,
+   -73.9877,
+   "chain-branch"
+  ],
+  [
+   "Target Bronx Terminal Market",
+   "Target",
+   40.827,
+   -73.929,
+   "chain-branch"
+  ],
+  [
+   "Trader Joe's Brooklyn Heights",
+   "Trader Joe",
+   40.695,
+   -73.993,
+   "chain-branch"
+  ],
+  [
+   "Whole Foods Bryant Park",
+   "Whole Foods",
+   40.7536,
+   -73.9832,
+   "chain-branch"
+  ],
+  [
+   "McDonald's Jamaica Queens",
+   "McDonald",
+   40.702,
+   -73.795,
+   "chain-branch"
+  ],
+  [
+   "Shake Shack Harlem",
+   "Shake Shack",
+   40.811,
+   -73.946,
+   "chain-branch"
+  ],
+  [
+   "Dunkin' Staten Island Ferry",
+   "Dunkin",
+   40.701,
+   -74.013,
+   "chain-branch"
+  ],
+  [
+   "Walgreens Union Square",
+   "Walgreens",
+   40.7359,
+   -73.9911,
+   "chain-branch"
+  ],
+  [
+   "Rite Aid Bay Ridge",
+   "Rite Aid",
+   40.625,
+   -74.03,
+   "chain-branch"
+  ],
+  [
+   "Barnes & Noble Union Square",
+   "Barnes",
+   40.737,
+   -73.99,
+   "chain-branch"
+  ],
+  [
+   "Best Buy Atlantic Terminal",
+   "Best Buy",
+   40.684,
+   -73.978,
+   "chain-branch"
+  ],
+  [
+   "Home Depot Long Island City",
+   "Home Depot",
+   40.745,
+   -73.94,
+   "chain-branch"
+  ],
+  [
+   "Costco Sunset Park",
+   "Costco",
+   40.655,
+   -74.005,
+   "chain-branch"
+  ],
+  [
+   "IKEA Red Hook",
+   "IKEA",
+   40.675,
+   -74.011,
+   "chain-branch"
+  ],
+  [
+   "Five Guys Penn Station",
+   "Five Guys",
+   40.7505,
+   -73.9935,
+   "chain-branch"
+  ],
+  [
+   "Pret A Manger Grand Central",
+   "Pret",
+   40.7527,
+   -73.9772,
+   "chain-branch"
+  ],
+  [
+   "Sweetgreen Flatiron",
+   "Sweetgreen",
+   40.741,
+   -73.989,
+   "chain-branch"
+  ],
+  [
+   "Cava Upper West Side",
+   "Cava",
+   40.787,
+   -73.975,
+   "chain-branch"
+  ],
+  [
+   "Dig Inn Midtown",
+   "Dig",
+   40.754,
+   -73.984,
+   "chain-branch"
+  ],
+  [
+   "Gregorys Coffee FiDi",
+   "Gregorys",
+   40.707,
+   -74.011,
+   "chain-branch"
+  ],
+  [
+   "Blank Street Williamsburg",
+   "Blank Street",
+   40.716,
+   -73.961,
+   "chain-branch"
+  ],
+  [
+   "37-10 114th Street",
+   "37-10 114",
+   40.757,
+   -73.843,
+   "queens-hyphen"
+  ],
+  [
+   "3710 114th Street Corona",
+   "37-10 114",
+   40.757,
+   -73.843,
+   "queens-hyphen"
+  ],
+  [
+   "82-11 37th Avenue",
+   "82-11 37",
+   40.748,
+   -73.885,
+   "queens-hyphen"
+  ],
+  [
+   "40-04 61st Street Woodside",
+   "40-04 61",
+   40.744,
+   -73.903,
+   "queens-hyphen"
+  ],
+  [
+   "31-19 Newtown Avenue",
+   "31-19 Newtown",
+   40.767,
+   -73.921,
+   "queens-hyphen"
+  ],
+  [
+   "23-01 31st Street Astoria",
+   "23-01 31",
+   40.774,
+   -73.918,
+   "queens-hyphen"
+  ],
+  [
+   "90-02 Queens Boulevard",
+   "90-02 Queens",
+   40.734,
+   -73.87,
+   "queens-hyphen"
+  ],
+  [
+   "63-108 Woodhaven Boulevard",
+   "63-108 Woodhaven",
+   40.726,
+   -73.864,
+   "queens-hyphen"
+  ],
+  [
+   "108-10 72nd Avenue Forest Hills",
+   "108-10 72",
+   40.72,
+   -73.845,
+   "queens-hyphen"
+  ],
+  [
+   "136-20 38th Avenue Flushing",
+   "136-20 38",
+   40.762,
+   -73.83,
+   "queens-hyphen"
+  ],
+  [
+   "43-22 50th Street Woodside",
+   "43-22 50",
+   40.743,
+   -73.906,
+   "queens-hyphen"
+  ],
+  [
+   "75-01 31st Avenue East Elmhurst",
+   "75-01 31",
+   40.762,
+   -73.885,
+   "queens-hyphen"
+  ],
+  [
+   "101-15 Lefferts Boulevard",
+   "101-15 Lefferts",
+   40.685,
+   -73.83,
+   "queens-hyphen"
+  ],
+  [
+   "120-55 Queens Boulevard Kew Gardens",
+   "120-55 Queens",
+   40.71,
+   -73.83,
+   "queens-hyphen"
+  ],
+  [
+   "22-55 31st Street",
+   "22-55 31",
+   40.775,
+   -73.917,
+   "queens-hyphen"
+  ],
+  [
+   "30 30 Thomson Avenue",
+   "30-30 Thomson",
+   40.742,
+   -73.94,
+   "queens-hyphen"
+  ],
+  [
+   "89 00 Sutphin Boulevard",
+   "89-00 Sutphin",
+   40.702,
+   -73.808,
+   "queens-hyphen"
+  ],
+  [
+   "69 10 thirty fourth avenue",
+   "69-10 34",
+   40.7537,
+   -73.8946,
+   "queens-hyphen"
+  ],
+  [
+   "41-17 Main St",
+   "41-17 Main",
+   40.759,
+   -73.83,
+   "queens-hyphen"
+  ],
+  [
+   "84-42 250 St",
+   "84-42 250",
+   40.7348,
+   -73.7165,
+   "queens-hyphen"
+  ],
+  [
+   "1 Police Plaza",
+   "1 Police Plaza",
+   40.7122,
+   -74.0019,
+   "exact-address"
+  ],
+  [
+   "26 Federal Plaza",
+   "26 Federal Plaza",
+   40.715,
+   -74.004,
+   "exact-address"
+  ],
+  [
+   "405 Lexington Avenue",
+   "405 Lexington",
+   40.7516,
+   -73.975,
+   "exact-address"
+  ],
+  [
+   "200 Vesey Street",
+   "200 Vesey",
+   40.713,
+   -74.015,
+   "exact-address"
+  ],
+  [
+   "11 Wall Street",
+   "11 Wall",
+   40.707,
+   -74.011,
+   "exact-address"
+  ],
+  [
+   "1 Bowling Green",
+   "1 Bowling Green",
+   40.704,
+   -74.0137,
+   "exact-address"
+  ],
+  [
+   "245 Park Avenue",
+   "245 Park",
+   40.755,
+   -73.973,
+   "exact-address"
+  ],
+  [
+   "601 Lexington Avenue",
+   "601 Lexington",
+   40.758,
+   -73.97,
+   "exact-address"
+  ],
+  [
+   "900 Third Avenue",
+   "900 3",
+   40.758,
+   -73.968,
+   "exact-address"
+  ],
+  [
+   "1290 Avenue of the Americas",
+   "1290 Avenue of the Americas",
+   40.761,
+   -73.98,
+   "exact-address"
+  ],
+  [
+   "75 Rockefeller Plaza",
+   "75 Rockefeller",
+   40.759,
+   -73.98,
+   "exact-address"
+  ],
+  [
+   "4 Times Square",
+   "4 Times Square",
+   40.756,
+   -73.986,
+   "exact-address"
+  ],
+  [
+   "1500 Broadway",
+   "1500 Broadway",
+   40.758,
+   -73.986,
+   "exact-address"
+  ],
+  [
+   "888 Seventh Avenue",
+   "888 7",
+   40.765,
+   -73.98,
+   "exact-address"
+  ],
+  [
+   "375 Park Avenue",
+   "375 Park",
+   40.76,
+   -73.972,
+   "exact-address"
+  ],
+  [
+   "200 Madison Avenue",
+   "200 Madison",
+   40.75,
+   -73.98,
+   "exact-address"
+  ],
+  [
+   "1 Penn Plaza",
+   "1 Penn Plaza",
+   40.7505,
+   -73.9935,
+   "exact-address"
+  ],
+  [
+   "330 Jay Street Brooklyn",
+   "330 Jay",
+   40.693,
+   -73.988,
+   "exact-address"
+  ],
+  [
+   "209 Joralemon Street",
+   "209 Joralemon",
+   40.693,
+   -73.99,
+   "exact-address"
+  ],
+  [
+   "1 Metrotech Center",
+   "1 Metrotech",
+   40.693,
+   -73.986,
+   "exact-address"
+  ],
+  [
+   "90-04 161st Street Jamaica",
+   "90-04 161",
+   40.705,
+   -73.8,
+   "exact-address"
+  ],
+  [
+   "851 Grand Concourse",
+   "851 Grand Concourse",
+   40.827,
+   -73.925,
+   "exact-address"
+  ],
+  [
+   "130 Stuyvesant Place",
+   "130 Stuyvesant",
+   40.642,
+   -74.107,
+   "exact-address"
+  ],
+  [
+   "450 Clarkson Avenue Brooklyn",
+   "450 Clarkson",
+   40.656,
+   -73.945,
+   "exact-address"
+  ],
+  [
+   "620 Eighth Avenue",
+   "620 8",
+   40.756,
+   -73.99,
+   "exact-address"
+  ],
+  [
+   "Chrysler Building",
+   "Chrysler",
+   40.7516,
+   -73.9755,
+   "landmark"
+  ],
+  [
+   "Flatiron Building",
+   "Flatiron",
+   40.7411,
+   -73.9897,
+   "landmark"
+  ],
+  [
+   "Woolworth Building",
+   "Woolworth",
+   40.7124,
+   -74.0083,
+   "landmark"
+  ],
+  [
+   "Brooklyn Academy of Music",
+   "Brooklyn Academy",
+   40.686,
+   -73.978,
+   "landmark"
+  ],
+  [
+   "New York Public Library",
+   "New York Public Library",
+   40.7532,
+   -73.9822,
+   "landmark"
+  ],
+  [
+   "Bryant Park Library",
+   "Library",
+   40.7532,
+   -73.9822,
+   "landmark"
+  ],
+  [
+   "Radio City Music Hall",
+   "Radio City",
+   40.7597,
+   -73.98,
+   "landmark"
+  ],
+  [
+   "St. Paul's Chapel",
+   "St. Paul",
+   40.711,
+   -74.009,
+   "landmark"
+  ],
+  [
+   "Trinity Church Wall Street",
+   "Trinity Church",
+   40.708,
+   -74.012,
+   "landmark"
+  ],
+  [
+   "Federal Hall",
+   "Federal Hall",
+   40.7073,
+   -74.0103,
+   "landmark"
+  ],
+  [
+   "Castle Clinton",
+   "Castle Clinton",
+   40.7033,
+   -74.0167,
+   "landmark"
+  ],
+  [
+   "Governors Island Ferry",
+   "Governors Island",
+   40.701,
+   -74.013,
+   "landmark"
+  ],
+  [
+   "Roosevelt Island Tramway",
+   "Roosevelt Island Tram",
+   40.761,
+   -73.954,
+   "landmark"
+  ],
+  [
+   "Queens Museum",
+   "Queens Museum",
+   40.746,
+   -73.847,
+   "landmark"
+  ],
+  [
+   "New York Hall of Science",
+   "Hall of Science",
+   40.747,
+   -73.851,
+   "landmark"
+  ],
+  [
+   "Bronx Museum of the Arts",
+   "Bronx Museum",
+   40.831,
+   -73.923,
+   "landmark"
+  ],
+  [
+   "Staten Island Zoo",
+   "Staten Island Zoo",
+   40.625,
+   -74.115,
+   "landmark"
+  ],
+  [
+   "Alice Austen House",
+   "Alice Austen",
+   40.615,
+   -74.063,
+   "landmark"
+  ],
+  [
+   "Louis Armstrong House",
+   "Louis Armstrong",
+   40.754,
+   -73.862,
+   "landmark"
+  ],
+  [
+   "Noguchi Museum",
+   "Noguchi",
+   40.768,
+   -73.938,
+   "landmark"
+  ],
+  [
+   "14 St-Union Sq station",
+   "Union Sq",
+   40.7359,
+   -73.9911,
+   "station"
+  ],
+  [
+   "34 St-Herald Sq",
+   "Herald Sq",
+   40.749,
+   -73.9877,
+   "station"
+  ],
+  [
+   "42 St-Port Authority",
+   "Port Authority",
+   40.757,
+   -73.99,
+   "station"
+  ],
+  [
+   "59 St-Columbus Circle",
+   "Columbus Circle",
+   40.768,
+   -73.982,
+   "station"
+  ],
+  [
+   "86 St Q station",
+   "86 St",
+   40.777,
+   -73.951,
+   "station"
+  ],
+  [
+   "125 St A C B D",
+   "125 St",
+   40.811,
+   -73.946,
+   "station"
+  ],
+  [
+   "168 St-Washington Heights",
+   "168 St",
+   40.84,
+   -73.94,
+   "station"
+  ],
+  [
+   "Dyckman St station",
+   "Dyckman",
+   40.86,
+   -73.927,
+   "station"
+  ],
+  [
+   "Bedford Av L",
+   "Bedford Av",
+   40.717,
+   -73.956,
+   "station"
+  ],
+  [
+   "Lorimer St station",
+   "Lorimer",
+   40.714,
+   -73.95,
+   "station"
+  ],
+  [
+   "Court Sq station",
+   "Court Sq",
+   40.747,
+   -73.945,
+   "station"
+  ],
+  [
+   "Jackson Heights-Roosevelt Av",
+   "Roosevelt Av",
+   40.746,
+   -73.891,
+   "station"
+  ],
+  [
+   "Flushing-Main St",
+   "Main St",
+   40.759,
+   -73.83,
+   "station"
+  ],
+  [
+   "Jamaica Center-Parsons Archer",
+   "Jamaica Center",
+   40.702,
+   -73.8,
+   "station"
+  ],
+  [
+   "Far Rockaway-Mott Av",
+   "Far Rockaway",
+   40.604,
+   -73.755,
+   "station"
+  ],
+  [
+   "Coney Island-Stillwell Av",
+   "Stillwell",
+   40.577,
+   -73.981,
+   "station"
+  ],
+  [
+   "Bay Ridge-95 St",
+   "95 St",
+   40.616,
+   -74.031,
+   "station"
+  ],
+  [
+   "Hunts Point Av station",
+   "Hunts Point",
+   40.82,
+   -73.89,
+   "station"
+  ],
+  [
+   "Pelham Bay Park station",
+   "Pelham Bay Park",
+   40.852,
+   -73.828,
+   "station"
+  ],
+  [
+   "Woodlawn station 4",
+   "Woodlawn",
+   40.886,
+   -73.878,
+   "station"
+  ],
+  [
+   "Broadway",
+   "Broadway",
+   40.758,
+   -73.9855,
+   "ambiguous"
+  ],
+  [
+   "Main Street",
+   "Main",
+   40.759,
+   -73.83,
+   "ambiguous"
+  ],
+  [
+   "Church Street",
+   "Church",
+   40.712,
+   -74.01,
+   "ambiguous"
+  ],
+  [
+   "Washington Street",
+   "Washington",
+   40.705,
+   -74.015,
+   "ambiguous"
+  ],
+  [
+   "Atlantic Avenue",
+   "Atlantic",
+   40.684,
+   -73.978,
+   "ambiguous"
+  ],
+  [
+   "Fifth Avenue",
+   "5",
+   40.758,
+   -73.978,
+   "ambiguous"
+  ],
+  [
+   "Central Park West",
+   "Central Park West",
+   40.782,
+   -73.97,
+   "ambiguous"
+  ],
+  [
+   "Prospect Park West",
+   "Prospect Park West",
+   40.666,
+   -73.98,
+   "ambiguous"
+  ],
+  [
+   "Grand Street",
+   "Grand",
+   40.715,
+   -73.99,
+   "ambiguous"
+  ],
+  [
+   "Houston Street",
+   "Houston",
+   40.724,
+   -73.995,
+   "ambiguous"
+  ],
+  [
+   "Delancey Street",
+   "Delancey",
+   40.718,
+   -73.988,
+   "ambiguous"
+  ],
+  [
+   "Bedford Avenue",
+   "Bedford",
+   40.717,
+   -73.956,
+   "ambiguous"
+  ],
+  [
+   "Flatbush Avenue",
+   "Flatbush",
+   40.684,
+   -73.978,
+   "ambiguous"
+  ],
+  [
+   "Queens Boulevard",
+   "Queens Boulevard",
+   40.734,
+   -73.87,
+   "ambiguous"
+  ],
+  [
+   "Northern Boulevard",
+   "Northern Boulevard",
+   40.762,
+   -73.83,
+   "ambiguous"
+  ],
+  [
+   "Astoria Boulevard",
+   "Astoria Boulevard",
+   40.772,
+   -73.917,
+   "ambiguous"
+  ],
+  [
+   "Roosevelt Avenue",
+   "Roosevelt Avenue",
+   40.746,
+   -73.891,
+   "ambiguous"
+  ],
+  [
+   "Jamaica Avenue",
+   "Jamaica Avenue",
+   40.702,
+   -73.8,
+   "ambiguous"
+  ],
+  [
+   "Liberty Avenue",
+   "Liberty Avenue",
+   40.68,
+   -73.85,
+   "ambiguous"
+  ],
+  [
+   "Hillside Avenue",
+   "Hillside Avenue",
+   40.71,
+   -73.8,
+   "ambiguous"
+  ],
+  [
+   "Richmond Avenue",
+   "Richmond Avenue",
+   40.58,
+   -74.17,
+   "ambiguous"
+  ],
+  [
+   "Forest Avenue Staten Island",
+   "Forest Avenue",
+   40.63,
+   -74.12,
+   "ambiguous"
+  ],
+  [
+   "Bay Street",
+   "Bay",
+   40.642,
+   -74.076,
+   "ambiguous"
+  ],
+  [
+   "Water Street",
+   "Water",
+   40.703,
+   -74.01,
+   "ambiguous"
+  ],
+  [
+   "Park Avenue",
+   "Park Avenue",
+   40.755,
+   -73.973,
+   "ambiguous"
+  ],
+  [
+   "Madison Avenue",
+   "Madison Avenue",
+   40.76,
+   -73.97,
+   "ambiguous"
+  ],
+  [
+   "Lexington Avenue",
+   "Lexington Avenue",
+   40.752,
+   -73.975,
+   "ambiguous"
+  ],
+  [
+   "Third Avenue",
+   "3",
+   40.76,
+   -73.968,
+   "ambiguous"
   ]
+ ]
 }

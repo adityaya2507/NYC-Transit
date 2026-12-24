@@ -39,6 +39,7 @@ log = logging.getLogger(__name__)
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 KEY_LABEL = b"nyc-transit-hub vapid key\0"
 GOOD_SERVICE = "Good Service"
+SUBSCRIPTION_BATCH_SIZE = 500
 PUSH_TTL_SECONDS = 60 * 60  # an alert older than an hour isn't worth delivering
 HEADLINE_CHARS = 140  # keep the "why" short enough for a lock screen
 PUSH_TIMEOUT_SECONDS = 10
@@ -169,6 +170,27 @@ def _current(routes, statuses):
     return {r: statuses.get(r, {}).get("status", GOOD_SERVICE) for r in routes}
 
 
+def _subscriptions_with_routes():
+    # Descend by primary key so new devices wait for the next run. Materialize
+    # each page before delivery and capture its boundary before GONE deletes it.
+    pending = PushSubscription.objects.order_by("-pk")
+    while batch := list(pending[:SUBSCRIPTION_BATCH_SIZE]):
+        boundary = batch[-1].pk
+        yield from _routes_for_batch(batch)
+        if len(batch) < SUBSCRIPTION_BATCH_SIZE:
+            break
+        pending = PushSubscription.objects.filter(pk__lt=boundary).order_by("-pk")
+
+
+def _routes_for_batch(subscriptions):
+    routes = {sub.user_id: [] for sub in subscriptions}
+    favorites = Favorite.objects.filter(user_id__in=routes.keys(), kind=Favorite.ROUTE)
+    for user_id, name in favorites.order_by("created_at").values_list("user_id", "name"):
+        routes[user_id].append(name)
+    for sub in subscriptions:
+        yield sub, routes[sub.user_id]
+
+
 def notify_changes(statuses):
     """Push to every subscriber whose saved lines changed since they last heard. Returns pushes sent."""
     if not is_enabled() or not _lock.acquire(blocking=False):
@@ -176,8 +198,8 @@ def notify_changes(statuses):
     sent = 0
     try:
         why = None  # looked up only if someone needs a message
-        for sub in PushSubscription.objects.select_related("user"):
-            current = _current(_saved_routes(sub.user), statuses)
+        for sub, routes in _subscriptions_with_routes():
+            current = _current(routes, statuses)
             # Lines saved after the last check just start being watched: no alert for them yet.
             changed = [r for r in current if r in sub.last_statuses and sub.last_statuses[r] != current[r]]
             if changed:
