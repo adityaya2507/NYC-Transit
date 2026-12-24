@@ -5,6 +5,10 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Licensing/commercial register updated (MU-09, docs only): MTA and NYC Ferry terms read and
+  dated, Overpass mirrors disclosed, privacy/terms drafts corrected against the actual data
+  flows, bundled-data provenance manifest added. Nothing user-facing changed.
+
 - On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
   to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
   to the other platform" (CL-32, on top of #44).

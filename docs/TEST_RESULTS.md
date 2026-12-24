@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+
+## 2026-12-25 · MU-09 licensing/commercial docs · `muse/mu-09-licensing-commercial` · Muse
+
+- Docs-only change (licensing register, privacy/terms drafts, beta-landing copy, data
+  provenance README, coordination docs). No code changed, so no test suite was run; verified by
+  grep against `main@ac6032b` (provider hosts, localStorage keys, models, account/feedback/
+  metrics code) and by reading the provider terms pages cited in `docs/licensing.md` on
+  2026-12-25. Drafts remain unpublished and unlinked.
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
 - New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and

@@ -79,7 +79,7 @@ Last updated: 2026-12-24 (16:40 UTC) by Claude (Account 2, integration owner): #
 | MU-06 | **Documentation consistency** (BUG-13): fix contradictions between README and `docs/`, mark stale docs | open | Muse | | `README.md`, `docs/*` |
 | MU-07 | **Regression pass after every merge:** Django + JS suites, Browser tests workflow (Playwright + Lighthouse), record in TEST_RESULTS | open | Muse | | `docs/TEST_RESULTS.md` |
 | MU-08 | Accessibility manual pass (continues X1): VoiceOver / keyboard on planner and navigation | open | Muse | | templates, CSS (claim in HANDOFF) |
-| MU-09 | Licensing review (continues D1/Y1): MTA developer terms, Firebase limits, OSM attribution, items marked "check" in `docs/licensing.md` | open | Muse | | `docs/licensing.md` |
+| MU-09 | Licensing/commercial register + privacy/terms factual review (continues D1/Y1): MTA/Ferry terms read 2026-12-25, Overpass mirrors, attribution gaps, owner decisions recorded in `docs/licensing.md` | in progress | Muse, 2026-12-25 | `muse/mu-09-licensing-commercial` | `docs/licensing.md`, `docs/privacy-policy-draft.md`, `docs/terms-of-use-draft.md`, `docs/beta-landing.md`, `myapp/data/README.md` |
 
 ## Aditya: needs a person
 
