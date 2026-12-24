@@ -4,6 +4,21 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (19:35 UTC) · Copilot · independent review and isolated fixes
+
+**Reviewed:** #110 (`10ab870`) search fallback, #103 (`64c8714`) route cards, #105 (`762eb7e`) push-run fail-closed,
+#81 (`eb93a96`) account deletion/DEBUG, #80 (`35ee6ad`) bounded provider reads. Exact-head targeted suites passed:
+154 JS, 151 JS, 66 Django, 87 Django and 2 HTTP-fetch tests respectively.
+**Citi Bike:** #28/#45 have independent follow-ups. PR #114 rejects future GBFS timestamps beyond 60 s clock skew;
+PR #117 searches up to 250 docks for bike-trip planning and has 11-dock/future-timestamp regressions. Both suites
+pass (13/13 and 19/19).
+**Voice:** PR #121 improves natural/enhanced voice selection, JFK/NYC/rail normalization, 0.92 rate and persisted
+preview selection. Full JS suite passes 154/154.
+**CI reliability:** PR #108 adds a 10-minute Playwright install timeout.
+**Timetable:** PR #111 fixes the child-saved-table mtime race. Targeted suite 9/9; full Django suite 714/714.
+**Integration:** Account 2 must merge under D-011 one PR at a time after exact-head required CI and a non-author
+review. No implementation PR should be approved or merged by its author.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for

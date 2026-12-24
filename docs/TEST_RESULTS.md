@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · Copilot independent review and isolated fixes
+
+- Citi Bike: PR #114 clock-skew suite 13/13 pass; PR #117 Citi Bike/bike-plan suites 19/19 pass.
+- Timetable: PR #111 targeted timeout suite 9/9 pass; full Django suite 714/714 pass after the fix.
+- Voice: PR #121 full JavaScript suite 154/154 pass.
+- Exact-head PR checks: #110 154/154 JS; #103 151/151 JS; #105 66/66 Django; #81 87/87 Django; #80 2/2 HTTP-fetch tests.
+- Rechecks: #90 13/13 Django accessibility tests; #74 docs-only diff check; PR #73 4/4 arrival-freshness tests.
+- PostgreSQL 16: #33 4/4 concurrency tests; #40 2/2 recovery-drill tests.
+
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
 - New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and
