@@ -589,6 +589,14 @@ write one doc each and link them.
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
 
 
+## 2026-12-23 · Claude (infrastructure) · CL-07b build-time timetable
+
+`render.yaml`'s build command now ends with `python manage.py build_timetable`. It writes
+`myapp/data/timetable.json.gz`, which is part of the deployed code and survives sleep. `ensure_loaded()` counts a
+bundled file under 2 days old as fresh, so no download or compile is needed after a wake. A failed download warns and
+exits 0, so it never fails a deploy, and the server falls back to the old run-time download. **Render note:** the
+build command only changes if the service follows `render.yaml` (Blueprint sync). If the service was set up by
+hand, Aditya needs to paste the same build command into Render → Settings → Build Command once (CL-08/D-006).
 ## 2026-12-23 · Claude (infrastructure, maps, transport expansion) · CL-09b Metro-North stage 2
 
 **Branch** `claude/cl-09b-mnr-planner`, stacked on PR #15 (`claude/cl-09-metro-north`). Merge #15 first.

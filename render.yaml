@@ -8,7 +8,7 @@ services:
     runtime: python
     plan: free
     autoDeployTrigger: checksPass  # deploy main only after its CI checks pass (docs/runbooks/deploy.md)
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput && python manage.py build_timetable  # D-009: timetable survives sleep; never fails the build
     startCommand: gunicorn nyctransit.wsgi:application --workers 1 --threads 8 --timeout 60
     healthCheckPath: /api/push/key/
     envVars:

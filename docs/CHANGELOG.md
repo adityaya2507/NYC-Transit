@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,
+  so trips use real times straight away instead of typical times for 1–2 minutes after every wake.
 - Trips never use a suspended line when walking to a nearby station avoids it (CL-06, PR #5).
 - Trip planner: when the fastest line isn't the only one, a second line is offered. From Clark St to
   W 42nd St you now see the 2/3 and the A/C (a 5-minute walk to High St), not just the 2 (CL-06, PR #5).
