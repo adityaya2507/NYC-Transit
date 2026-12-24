@@ -5,6 +5,9 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Behind-the-scenes hardening: the site now only trusts proxy forwarding headers in the deployment
+  that actually sits behind that proxy (MU-10). Rate limits and the admin sign-in guard behave
+  exactly as before in production.
 - On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
   to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
   to the other platform" (CL-32, on top of #44).

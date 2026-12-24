@@ -3,6 +3,23 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-10 proxy-header trust gating · `muse/mu-10-proxy-trust` · Muse
+
+- New `myapp.test_proxy_trust` (10 tests: trust off ignores `X-Forwarded-For` and spoofed headers
+  share one bucket; trust on keeps the last, proxy-appended entry; garbage falls back to
+  `REMOTE_ADDR`; addresses normalised incl. IPv4-mapped IPv6; IPv6 rate-limit buckets are /64
+  while the exact address stays available; admin allowlist under both trust modes). The existing
+  forwarded-header tests in `test_security.py` and `test_transit.py` now run with
+  `TRUST_PROXY_HEADERS` on, as `render.yaml` sets it in production, and still pass.
+- Targeted: `test_proxy_trust + test_security + test_transit + test_walking + test_feedback`:
+  85 tests OK. Full suite: `python manage.py test myapp`: 752 tests OK (3 skipped).
+  `python manage.py check`: no issues.
+- Environment matrix (settings probe): unset / `0` / unrecognised value → trust off,
+  `SECURE_PROXY_SSL_HEADER=None`, forwarded headers ignored; `1` → trust on, header honoured,
+  last forwarded entry is the visitor address (production behaviour unchanged).
+- Run in the isolated sandbox (disposable copy, dummy credentials, temporary SQLite, timetable
+  download off, no network). JS tests not run: no JavaScript changed.
+
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
 - New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and
