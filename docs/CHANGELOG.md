@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Step-free trips: when one elevator is out but the MTA lists an identical one beside it that works (for example the five street elevators at 72 St on the Q, or 181 St's three on the A), the station stays usable instead of being avoided. If every twin is out, or the elevators aren't identical, the station is avoided as before (CL-27, BUG-56).
 - When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24) Health also says which step a running build is in (`phase`, `loading_since`), so a long `loading` explains itself.
 - Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
   instead of giving up on the first "502" (BUG-35, CL-25, PR #83).
