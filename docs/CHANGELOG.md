@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- When a trip says to leave later instead of waiting at a change, it now leaves 2 minutes of spare time at that change (on top of the change time or walk), so a train running a minute or two late still makes the connection. Arrival times don't change (CL-37).
 - Trips no longer tell you to set off early and then wait a long time for a connection: the earlier trains are the latest that still make it (BUG-61). Trips no longer ride past a station both trains stop at, walk, and come back through it (BUG-60). Journey checks grow from 600 to 2,090 (CL-34).
 - On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
   to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go

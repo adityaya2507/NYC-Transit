@@ -17,6 +17,9 @@ INF = float("inf")
 MAX_ROUNDS = 5  # four changes is plenty for anywhere in the city
 CHANGE_SECONDS = 120  # getting from one train to another in the same station, unless Options says otherwise
 STREET_WALK_TOLL_SECONDS = 1200  # walking out of the system mid-trip means paying again
+# "Leave later" (_leave_late) keeps this much more than the change time or walk on a connection it moves, so a
+# train a minute or two late still makes it (CL-37). Never a reason to take a train earlier than RAPTOR's.
+LEAVE_LATE_SPARE_SECONDS = 120
 
 
 @dataclass
@@ -217,7 +220,8 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
     """Take the latest earlier trains that still make each connection, so no one is told to leave now and
     wait hours on a platform (CL-34: a step-free trip from 51 St waited 230 min at Fulton St for the one A
     that runs to Rockaway Park). Any pattern of the same line between the same two stations will do (a
-    line's later trains are often another pattern). The last train, and so the arrival, never changes."""
+    line's later trains are often another pattern). The last train, and so the arrival, never changes.
+    A moved train keeps LEAVE_LATE_SPARE_SECONDS on top of the change time or walk (CL-37)."""
     parts = journey["parts"]
     closed_stops = closed_stops or {}
     rides = [n for n, p in enumerate(parts) if p[0] == "ride"]
@@ -240,7 +244,7 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
             shut = None if cand.live else closed_stops.get(cand.route)
             if shut and any(sid in shut for sid in cand.stops[x:y + 1]):
                 continue
-            need = walked if between else change(off_sid, cand.direction == r2.direction)
+            need = (walked if between else change(off_sid, cand.direction == r2.direction)) + LEAVE_LATE_SPARE_SECONDS
             latest = bisect_right(cand.starts, board_next - need - cand.offsets[y]) - 1
             if latest >= 0 and cand.starts[latest] + cand.offsets[x] > best[0]:
                 best = (cand.starts[latest] + cand.offsets[x], cand, latest, x, y)

@@ -4,6 +4,15 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (22:30 UTC) · Claude (Account 1) · CL-37 spare time on "leave later" connections; #113 reviewed
+
+**CL-37 (`router._leave_late` only):** Account 2's follow-up on #116. A moved train now keeps `LEAVE_LATE_SPARE_SECONDS`
+(120 s) on top of the change time or walk. RAPTOR's own first train is never replaced by an earlier one, so trips whose
+connection already had less spare are unchanged. Riders leave up to 2 minutes earlier than with #116; arrivals unchanged.
+**Reviewed #113 (Muse, proxy trust) at `f1d87f5`: changes requested.** Trust defaults off and only `render.yaml` turns
+it on, but the live service isn't Blueprint-managed; deployed without the variable, every visitor shares Render's proxy
+address as one rate-limit bucket. Suggested defaulting on when Render's own `RENDER` variable is set.
+
 ## 2026-12-24 (20:06–20:40 UTC) · Claude (Account 2, scheduled run) · #116 merged; #21 and #105 held; production still d575a29
 
 **Started 10 minutes after the 18:45 Account 2 run's last action**, so before the merge I checked `main`'s HEAD
