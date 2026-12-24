@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   {% include "myapp/_head.html" %}
+  <link rel="stylesheet" href="{% static 'myapp/profile.css' %}">
   <title>Your profile · NYC Transit Hub</title>
 </head>
 <body data-page="profile">
@@ -19,6 +20,21 @@
         <button id="profile-sign-out" class="btn" type="button" hidden><span class="icon" style="--icon:url('{% static 'myapp/vendor/lucide/log-out.svg' %}')" aria-hidden="true"></span><span data-i18n="signOut">Sign out</span></button>
       </div>
     </section>
+
+    <div class="profile-pillars" aria-label="Quick setup" data-i18n-aria="profile.quickSetup">
+      <a class="profile-pillar" href="#places">
+        <strong data-i18n="profile.pillar1Title">1. Save frequent places</strong>
+        <span data-i18n="profile.pillar1Text">Set Home, Work, or College for one-tap trips from anywhere.</span>
+      </a>
+      <a class="profile-pillar" href="#alerts-card">
+        <strong data-i18n="profile.pillar2Title">2. Alerts and preferences</strong>
+        <span data-i18n="profile.pillar2Text">Enable step-free routing by default and optional line alerts.</span>
+      </a>
+      <a class="profile-pillar" href="#data-card">
+        <strong data-i18n="profile.pillar3Title">3. Your data and privacy</strong>
+        <span data-i18n="profile.pillar3Text">Guest mode works without an account. Review or clear saved data anytime.</span>
+      </a>
+    </div>
 
     <div class="profile-grid">
       <section id="places" class="hub-card" aria-labelledby="places-title">

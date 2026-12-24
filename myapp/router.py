@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 INF = float("inf")
 MAX_ROUNDS = 5  # four changes is plenty for anywhere in the city
-CHANGE_SECONDS = 120  # getting from one train to another in the same station
+CHANGE_SECONDS = 120  # getting from one train to another in the same station, unless Options says otherwise
 STREET_WALK_TOLL_SECONDS = 1200  # walking out of the system mid-trip means paying again
 
 
@@ -31,6 +31,8 @@ class Route:
     live: bool = False
     index: dict = field(default_factory=dict)
     mode: str = "subway"  # or "bus"
+    no_pickup: frozenset = frozenset()  # stop positions where it can't be boarded (express buses; GTFS pickup_type)
+    no_dropoff: frozenset = frozenset()  # and where it doesn't let riders off (drop_off_type)
 
     def __post_init__(self):
         if not self.index:
@@ -43,6 +45,11 @@ class Options:
     boardable: object = None  # station -> bool (step-free: elevators working)
     street_walks: bool = True
     max_rounds: int = MAX_ROUNDS
+    change: object = None  # (station, same direction?) -> seconds needed to change trains there
+    passage_extra: int = 0  # seconds added to every walk between platforms or stations (elevators)
+    # {route: stations} where that line isn't running (planned work, CL-28): no boarding, getting off or riding
+    # through them. Only scheduled patterns: a live train is a real train, so the feed's own stops count.
+    closed_stops: dict = None
 
 
 def build_routes(timetable, day, live_trips=(), live_until=None, cancelled=None):
@@ -93,6 +100,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     options = options or Options()
     allowed = options.allowed or (lambda route: True)
     boardable = options.boardable or (lambda station: True)
+    change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
+    closed_stops = options.closed_stops or {}
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
     for sid, secs in starts:
@@ -127,17 +136,22 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 continue
             trip, board = None, None
             starts_, offsets = r.starts, r.offsets
+            shut = None if r.live else closed_stops.get(r.route)
             for i in range(first, len(r.stops)):
                 sid = r.stops[i]
-                if trip is not None:
+                if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
+                    trip = None
+                    continue
+                if trip is not None and i not in r.no_dropoff:
                     arrive = starts_[trip] + offsets[i]
                     if arrive < best.get(sid, INF) and arrive < best_goal and boardable(sid):
                         best[sid] = arrive
                         current[sid] = (arrive, ("ride", ri, trip, board, i))
                         improved.add(sid)
                 label = previous.get(sid)
-                if label is not None and boardable(sid):
-                    ready = label[0] + (CHANGE_SECONDS if label[1][0] == "ride" else 0)
+                if label is not None and boardable(sid) and i not in r.no_pickup:
+                    came = label[1]
+                    ready = label[0] + (change(sid, routes[came[1]].direction == r.direction) if came[0] == "ride" else 0)
                     if trip is None or ready <= starts_[trip] + offsets[i]:
                         j = bisect_left(starts_, ready - offsets[i])
                         if j < len(starts_) and (trip is None or j < trip):
@@ -155,7 +169,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                     continue
                 if not (boardable(sid) and boardable(other)) and options.boardable:
                     continue
-                arrive = t + minutes * 60 + (0 if inside else STREET_WALK_TOLL_SECONDS)
+                arrive = t + minutes * 60 + options.passage_extra + (0 if inside else STREET_WALK_TOLL_SECONDS)
                 if arrive < best.get(other, INF) and arrive < best_goal:
                     best[other] = arrive
                     current[other] = (arrive - (0 if inside else STREET_WALK_TOLL_SECONDS),
@@ -165,13 +179,13 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         found = goal_time(current)
         if found and found[0] < best_goal:
             best_goal = found[0]
-            journeys.append(_no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]]), boardable))
+            journeys.append(_no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]]), boardable, change))
         if not marked:
             break
     return journeys
 
 
-def _no_backtracking(journey, boardable):
+def _no_backtracking(journey, boardable, change):
     """Change at the first station both trains share, not one further on: riding past Sutphin Blvd to
     Jamaica Center only to come back through Sutphin on the next train is the same trip, but sillier."""
     parts = journey["parts"]
@@ -183,8 +197,8 @@ def _no_backtracking(journey, boardable):
         for x in range(i1 + 1, j1):
             sid = r1.stops[x]
             y = r2.index.get(sid)
-            if y is not None and i2 < y < j2 and boardable(sid) and \
-                    r1.starts[t1] + r1.offsets[x] + CHANGE_SECONDS <= r2.starts[t2] + r2.offsets[y]:
+            if y is not None and i2 < y < j2 and boardable(sid) and x not in r1.no_dropoff and y not in r2.no_pickup and \
+                    r1.starts[t1] + r1.offsets[x] + change(sid, r1.direction == r2.direction) <= r2.starts[t2] + r2.offsets[y]:
                 parts[n], parts[n + 1] = ("ride", r1, t1, i1, x), ("ride", r2, t2, y, j2)
                 break
     return journey
