@@ -477,8 +477,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             boardable = lambda sid: bus.is_node(sid) or old_boardable(sid)  # every MTA bus kneels and has a ramp
 
     def change(sid, same_direction):
-        seconds = tr.change_seconds(sid, same_direction)
-        return seconds + (tr.STEP_FREE_CHANGE_SECONDS if step_free and seconds > tr.CROSS_PLATFORM_SECONDS else 0)
+        return _change_seconds(sid, same_direction, step_free)
 
     def run(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
@@ -593,6 +592,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         # way that avoids it (the C from 163 St, a short walk away): then the suspended trips go.
         running = [j for j in candidates if not closed & set(routes_of(j))]
         candidates = running or candidates
+    if target is not None:  # every search above keeps to the deadline; this makes sure a new one can't forget
+        candidates = [j for j in candidates if j["arrive"] <= target] or candidates
     if step_free:  # last line of defence: never show a step-free trip through an unusable station
         candidates = accessibility.drop_unsafe(candidates, blocked, ends)
     options = _choose(candidates, ctx, start_label, end_label, problems, step_free, prefer, arrive_by if target is not None else None)
@@ -840,6 +841,12 @@ def _leave(j):
     return r.starts[trip] + r.offsets[i] - walk - between
 
 
+def _change_seconds(sid, same_direction, step_free):
+    """Time to allow for changing trains at a station (more when it means taking elevators)."""
+    seconds = tr.change_seconds(sid, same_direction)
+    return seconds + (tr.STEP_FREE_CHANGE_SECONDS if step_free and seconds > tr.CROSS_PLATFORM_SECONDS else 0)
+
+
 def _legs(j, ctx, start_label, end_label, step_free=False):
     legs = []
     parts = j["parts"]
@@ -884,6 +891,7 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         if prev_ride is not None:
             ready = prev_ride[1]
             walked = False
+            passage = None  # seconds between two joined stations shown as one
             for w in pending_walks:
                 a, b = w[1], w[2]
                 minutes = round((w[4] - w[3]) / 60, 1)
@@ -901,6 +909,7 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
                     walked = True
                     continue
                 if tr.same_complex(a, b) and tr.station_name(a) == tr.station_name(b):
+                    passage = (passage or 0) + w[4] - w[3]
                     continue  # one station under two ids: part of the change of trains
                 legs.append({"kind": "walk", "from": {"id": a, "name": tr.station_name(a)}, "to": {"id": b, "name": tr.station_name(b)},
                              "minutes": minutes, "transfer": True, "how": tr.WALK_INSIDE if w[5] else tr.WALK_OUTSIDE})
@@ -916,8 +925,14 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
             else:
                 how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM
             at = _place(board) if bus.is_node(board) else {"id": board, "name": tr.station_name(board)}
-            legs.append({"kind": "transfer", "at": at,
-                         "minutes": round(max(0, depart - ready) / 60, 1), "how": how})
+            spare = max(0, depart - ready)
+            if passage is not None:
+                needed = passage
+            else:  # after a walk you're already where the next one leaves from
+                needed = 0 if walked else _change_seconds(board, prev_ride[0]["direction"] == r.direction, step_free)
+            # `minutes` is the change and the wait together; `change_minutes` is only the change.
+            legs.append({"kind": "transfer", "at": at, "minutes": round(spare / 60, 1),
+                         "change_minutes": round(min(needed, spare) / 60, 1), "how": how})
         pending_walks = []
         legs.append(leg)
         prev_ride = (leg, arrive)
