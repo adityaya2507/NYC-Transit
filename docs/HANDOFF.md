@@ -145,6 +145,10 @@ branch (`bus-out-1..7` are the older review branches, latest 16:36 UTC 23 Dec). 
 **Next:** after AD-06 and a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy check trips.
 Then #50 once re-reviewed, then the queue.
 
+## 2026-12-24 · Codex · CX-13 (#40)
+
+Added an isolated PostgreSQL backup and restore rehearsal. Synthetic fixture only. Production backup readiness remains unverified. Review docs/database-recovery.md with Muse and the database owner. Revert this test-only PR if needed. See #3 for the consolidated Codex task board.
+
 ## 2026-12-24 (07:00 UTC) · Claude (Account 1) · CL-28 planned suspensions; #50 re-reviewed; #44 findings; my PRs merged up
 
 **Did (CL-28, BUG-57):** `planned.suspensions_at(moment)` reads the suspensions in effect at the trip's time: the stations

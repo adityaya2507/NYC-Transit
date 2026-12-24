@@ -97,6 +97,19 @@ Django 574 passed including myapp/test_arrival_freshness.py and the timestamped 
   "The subway entrance is on your ahead." is cut off and never heard.
 - Simulated speech, GPS and clock only. Not tried on a phone, with a real voice, or with the screen locked.
 
+## 2026-12-24 · Codex · CX-13 (#40)
+
+Both recovery tests passed with NYC_RECOVERY_DRILL=1 and local PostgreSQL 16.2 binaries, including startup timeout cleanup. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-13
+
+PostgreSQL 16.2 custom-format dump and transaction restore to an empty second database passed. Full Django suite with NYC_RECOVERY_DRILL=1 passed 428 tests. JS 81 passed. No launch of external services. No production checks.
+
+
+### CX-13 review, based on f4e8438
+
+PostgreSQL 16.2 tools on PATH, isolated Linux test environment. `NYC_RECOVERY_DRILL=1 python manage.py test myapp.test_recovery` passed 2 tests, including the timeout and cleanup failure simulation. `NYC_RECOVERY_DRILL=1 python manage.py test myapp` passed 444 tests. `npm test` passed 81. The disposable cluster used only its private socket and the child environment excluded service credentials. Verified both owners and rechecked the original rows after the restore-only insert. No production recovery or recovery-time claim.
+
 ## 2026-12-23 (evening) · CL-25 Push alerts retry · `claude/cl-23-push-alerts-retry` · Claude
 
 - The workflow's own `run:` script, executed locally against a stub server (short delays): 502, 502, 200 →
