@@ -3,6 +3,49 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-23 (late) · CL-26 live feed clock · `claude/cl-26-live-feed-clock` · Claude (Account 1)
+
+- `myapp.test_live_feed_clock`: 6 tests, OK. Before the `planner.py` change: 4 failures, 1 error (only the fresh railroad feed passed).
+- `python manage.py test myapp`: 649 OK. `npm test`: 145 pass, 0 fail.
+- Not checked against real MTA feeds (this workspace can't reach api-endpoint.mta.info: proxy 403).
+
+## 2026-12-23 (evening) · CL-23 voice guidance on `claude/cl-23-voice-guidance` · Claude (Account 1)
+
+- `python manage.py test myapp`: 622 OK. `npm test`: 105 passed (10 new in `voice.test.mjs`; they fail without `voice.js`).
+- `python e2e/nav_sim.py` against a local server: 36/36. The new voice check uses a fake speech engine that works
+  like the browser's (one sentence at a time, `cancel()` cuts it off). With `main`'s `nav-live.js` it fails:
+  "The subway entrance is on your ahead." is cut off and never heard.
+- Simulated speech, GPS and clock only. Not tried on a phone, with a real voice, or with the screen locked.
+
+## 2026-12-23 (evening) · CL-25 Push alerts retry · `claude/cl-23-push-alerts-retry` · Claude
+
+- The workflow's own `run:` script, executed locally against a stub server (short delays): 502, 502, 200 →
+  3 requests, exit 0. Six 503s → 5 requests, exit 22. 401 → 1 request, exit 22. 404 → 1 request, exit 22.
+  Nothing listening → 3 connection attempts (RETRIES=2), then a failure. curl 8.5.0 (the version on ubuntu-24.04 runners).
+- `python manage.py test myapp`: 622 OK. `npm ci && npm test`: 95 passed, 0 failed (no app code changed).
+- Not run: the real workflow against production (the workspace can't reach the live site). It runs on its
+  schedule after merge, or by hand from Actions → Push alerts → Run workflow.
+
+## 2026-12-23 (late) · CL-24 build-phase diagnostics · `claude/cl-24-timetable-timeout` · Claude (Account 1)
+
+- `myapp.test_timetable_timeout`: 8 tests, OK. Without the `timetable.py` change, the 3 new `BuildPhaseTests` error.
+- `python manage.py test myapp`: 651 OK. `npm test`: 145 pass, 0 fail.
+- Not run on Render (no access from this workspace).
+
+## 2026-12-23 (evening) · CL-24 timetable child timeout · `claude/cl-24-timetable-timeout` · Claude
+
+- `myapp/test_timetable_timeout.py`: 5 tests. Before the fix, 4 fail (3 failures, 1 error); the 5th (child can't start → in-process) passes both before and after.
+- `python manage.py test myapp`: 642 OK. `npm test`: 105 passed, 0 failed.
+- Not reproduced on Render itself (no access from this workspace). The production state matches the code path (BUG-53).
+
+## 2026-12-23 (evening) · CL-06 PR #5 with `main` 0d53841 merged in · Claude
+
+- `python manage.py test myapp`: 631 OK (1 new: `SuspendedLineTests`, which fails without the fix).
+  `npm test`: 95 passed, 0 failed.
+- `python manage.py check_journeys`: before the fix, 560 journeys and **1 wrong** (302 → 156 with the
+  1/D suspended used the 1 though the C was a short walk away). After: **0 wrong**, 6 step-free trips
+  refused (the same as `main`).
+
 ## 2026-12-23 · CL-21 combined entrance types on `claude/cl-21-combined-entrances` · Claude (Account 1)
 
 - `python manage.py test myapp`: 582 OK (12 new in `test_build_exits.py`; they error or fail without the change,
@@ -99,6 +142,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 - `python manage.py test myapp`: 463 OK. `npm ci && npm test`: 81 passed, 0 failed.
 - Only shared docs conflicted (HANDOFF, TEST_RESULTS), no code. Removed the unused `DAY_SECONDS` in `buses.py`.
+## 2026-12-23 · IN-60 service-worker audit · Claude (Account 2)
+
+- `npm test`: 92 passed, 0 failed (10 new in `sw-runtime.test.mjs`; 6 of them fail on the old `sw.js`).
+- `python manage.py test myapp`: 460 OK (no Python change; `test_service_worker_is_served_from_the_root` still passes).
+- Not run: real-device offline checks (iOS standalone, airplane mode): need a phone (IN-62 / AD-03).
 
 ## 2026-12-23 · CL-14 PR #25 board direction-key fix, `main` (CL-09 stage 1) merged in · Claude (reviewing session)
 
@@ -180,6 +228,27 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Not run: the workflow itself against production. A new workflow can only run once it's on `main`
   (push trigger and Run workflow both need that), and the workspace can't reach the live site.
   First real run: the push that merges this.
+
+## 2026-12-23 · Codex · CX-09
+
+Django 426 passed and JS 81 passed with zero failures. Measured tracemalloc peak bytes around notify_changes for one user with one unchanged saved line. Compared #26 (29da71d) with descending keyset pages at 100, 1,000 and 10,000 devices respectively. Peaks went from 95,595 to 97,914, from 1,023,801 to 920,873 and from 10,374,011 to 1,004,384. At 10k the two elapsed samples increased from 0.541 to 0.730 s and 0.775 to 0.885 s. Each page adds reads. Separate local single-source HTTP bursts of 100, 1k and 10k requests to the push key endpoint hit rate limiting in larger bursts and cannot establish multi-user capacity. Local SQLite and mocked delivery only. No production checks.
+
+## 2026-12-23 · Codex · CX-01
+
+Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged devices, CaptureQueriesContext around notify_changes measured 101 statements on b74454a and 2 after batching. Local SQLite and mocked delivery only. No production checks.
+
+## 2026-12-23 · CL-06 (PR #5) with `main` b74454a merged in · Claude
+
+- `python manage.py test myapp`: **429 tests, all pass** (includes 8 in `myapp/test_trip_alternatives.py`,
+  2 of them new for Muse's review: a walk start to a step-free nearby station is offered and graded,
+  and it's never used when that station's elevator is out).
+- `npm test`: **81 tests, all pass**.
+- Mutation check: with `boardable` removed from the walk-start search and `drop_unsafe` disabled,
+  2 step-free tests fail.
+- Clark St → W 42nd on the merged code: still 2/3 and A/C at 08:30, 12:00 and 18:30.
+  Jay St → Times Sq is the same as `main`.
+- Not done: checking against the current MTA service. This workspace can't reach the MTA feeds or
+  production (proxy 403), so the checks use the bundled 2017 timetable. Please check on the live site after deploy.
 
 ## 2026-12-23 · PR #10 with `main` 9d87a12 merged in · Claude
 
@@ -264,6 +333,18 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   there, or the line barely ran on that 2017 day). An earlier 500-journey version of the check, before the fixes: 57 rule breaks.
 - Two older tests expected the old answers (Jay St to Times Sq now uses the passage from Port Authority); updated.
 
+## 2026-12-21 · CL-06 (PR #5) · claude/cl-06-trip-alternatives · Claude
+
+- `python manage.py test myapp`: **368 tests, all pass** (includes the 6 new ones in
+  `myapp/test_trip_alternatives.py`).
+- `npm test`: **76 tests, all pass**.
+- The new tests fail on the old planner (3 failures, 1 error), so they catch BUG-01.
+- An early version broke `test_phase2.test_brooklyn_to_midtown_weekday` (a walk-start trip pushed
+  out A → 2). Fixed by keeping walk-start trips to the "other line" slot. Jay St → Times Sq now
+  matches `main` exactly.
+- Not run: Browser tests (Playwright + Lighthouse) and the search suite. No UI or search change.
+  The workspace can't reach the MTA feeds or production.
+
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
 - `/api/health/` on production: ok, `version` 7f51d9b (= `main`), timetable ready (5,598 patterns),
@@ -277,3 +358,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 From `docs/final-report-2.0.md` § Test results: both GitHub workflows ("CI and Deploy", "Browser
 tests") passed on each `nav-work-N` branch before `main` was fast-forwarded. Search suite (157
 queries) not re-run on production. Last run (Session A): 87% first hit, 93% top five.
+
+## CX-09 · 2026-12-23 · stacked on #26 at 757959f
+
+- Django 433 and JS 81 passed. All six focused PostgreSQL 16.2 push tests passed, including the 501-device case with four SQL statements, two owners and no sends.
+- [Mixed owner measurements](https://github.com/adityaya2507/NYC-Transit/pull/27#issuecomment-7982338112) on the same push implementation show lower memory but more reads and slower local checks at 10k devices. Require independent security review and repeat after #26 lands.
+
+## Codex integration · 2026-12-23
+
+Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 and #40 ran 592 Django tests with the recovery drill enabled, 590 passed and 2 skipped. JavaScript 95 passed. Exact-branch CI and independent review remain required. No production tests.

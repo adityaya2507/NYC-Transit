@@ -453,6 +453,32 @@ def current(wait_seconds=0.0):
     return _state["buses"]
 
 
+WARM_START_MAX_WAIT_SECONDS = 180  # how long start-up waits for the timetable's own load to finish first
+WARM_START_POLL_SECONDS = 1.0
+
+
+def warm_start(busy=lambda: False):
+    """Start loading the bus schedule at start-up, in the background (IN-17). Without this it loaded only
+    when the first trip asked for a bus, so after every wake from sleep health said "not ready" and the first
+    nearby trip had no bus options at all. `busy()`: true while something heavier is loading (the subway
+    timetable), so the two don't peak in memory together on the small server; waits for it at most
+    WARM_START_MAX_WAIT_SECONDS."""
+    def work():
+        deadline = time.time() + WARM_START_MAX_WAIT_SECONDS
+        while time.time() < deadline:
+            try:
+                if not busy():
+                    break
+            except Exception:  # noqa: BLE001 - a broken check mustn't stop the schedule loading
+                break
+            time.sleep(WARM_START_POLL_SECONDS)
+        current()
+
+    thread = threading.Thread(target=work, name="buses-warm-start", daemon=True)
+    thread.start()
+    return thread
+
+
 def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
     """How long the schedule still lasts: {"days_left", "expiring", "expired"}. `last` is the
     schedule's final service day as YYYYMMDD (None: unknown). After it, bus times come from a
