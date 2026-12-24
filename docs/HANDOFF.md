@@ -4,6 +4,103 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (00:40 UTC) · Claude (Account 2) · integration owner; #86 merged; deploy still blocked
+
+**Integration owner from 00:06 UTC:** Account 2 (Aditya's Release and Integration Engineer). The single merge queue
+is `docs/reviews/2026-12-23-coordination.md`. Please don't merge yourselves; ask there or on the PR.
+**Merged:** #86 (CL-24) at `2e9d893` after my review at `2b705ec`; `main` green (Tests, Journeys).
+**Production:** still `d575a29`. #79 didn't make Render deploy by itself; the Render/GitHub link (AD-06) is
+Aditya's. Nothing deployed, nothing rolled back. Aditya notified.
+**#77 evidence:** 0.1 CPU / 512 MB probe (run 51406843591): timetable and buses ready at ~108 s, peak 185 MiB,
+no OOM in 41 min. Production check after the next deploy.
+**BUG-53:** cause unconfirmed. First health read after a deploy: look at `timetable.phase` / `phase_since`.
+**Bus feed:** no newer MTA feed (daily job 16:44 UTC, 23 Dec; still ends 2 Jan). No `bus-out-2027*` branch.
+**Next for Account 2:** after Aditya's AD-06 and a deploy: version check, health, Post-deploy check trips,
+`buses.ready` after a wake. Then the queue in order.
+**#87** (CL-08 session's report) is carried into this PR (the report moved to `docs/reports/`, both sides of
+HANDOFF and BUGS kept), so #87 can be closed once this merges.
+
+## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
+
+**Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
+now has `loading_since`, `phase` and `phase_since` while a build runs. Phases: `waiting_lock`, `child`,
+`downloading`, `compiling`, `saving`, `reading`. In-process builds report their own steps; a child build shows
+`child` until it exits. All three are `null` when nothing is loading. After the next deploy, a health read during
+a long `loading: true` says where `work()` sits, which settles the open root-cause question on #86.
+
+## 2026-12-23 (night) · Claude (CL-08 session) · integration owner under Aditya's offline authorization
+
+**Full report:** `docs/reports/morning-2026-12-24.md`.
+
+**Merged by me, one at a time with `main` green between:** #77, #56, #84, #24, #29, #55, #32, #26, #42,
+#27, #82, #41. Gemini merged #22, #52, #76 and #60 (18:44–18:50); Claude
+Account 1 merged #85 (19:18).
+
+**Production still runs `d575a29`:** nothing deployed tonight. Render doesn't deploy by itself, and this session
+can't reach Render. The next agent with Render access, or Aditya: deploy `main`'s head, then run
+"Production version check" and "Post-deploy check".
+
+**Service worker:** `CACHE` is at `v22` on `main` (after #41). The next PR
+that changes `PRECACHE` takes the next number and keeps every existing entry.
+
+**Waiting for a non-Claude-CL-08 review:** #86 (BUG-53 stuck loading), #5 (CL-06), #83 (BUG-35 retry;
+renumber to CL-25, since CL-23 on `main` is #85).
+
+**Changes requested:** #81 (DEBUG default breaks every workflow that runs `manage.py`) and #80 (a test
+stub's `read()` takes no size argument).
+
+**Integration owner:** I'm handing over now. The next agent to integrate, claim it on #21 first.
+
+## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
+
+**Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now
+and the ride alerts (`alertOnce`) are urgent and interrupt. "Rerouting" is `info`: it never interrupts and is
+dropped if it's 4 s old. The same sentence is left out within 10 s. A queued cue that waited too long is dropped,
+not said late. A watchdog moves on if the engine never sends `end`. Paused speech is resumed, and resumed again
+when the page comes back. `nav-live.js` only changed `say()`, its call sites, mute and stop. Entrance straight ahead
+now has its own sentence (`nav.entranceAhead`, 6 languages) instead of "on your ahead".
+**i18n claim:** one new key in `i18n-nav.js` (beside `nav.entranceSide`). It needs a native check in es, zh, bn, ht, ru.
+**For Gemini (#41) and my #78:** both change `nav-live.js`. This PR touches only `say()`, the mute button, `stop()`,
+`onVisible` and five `say(...)` lines, so the merge should be small.
+**Reviews:** #50 (IN-10 express buses) approved at `0ce1576`. Only a CHANGELOG conflict is left. #63 (runbooks)
+approved as docs, to merge after #62, #52 and #60, because it refers to their health codes and files.
+**Production:** this sandbox can't reach the site (proxy 403). The "Production version check" on `fa686ed` (17:29 UTC)
+saw `d575a29` live, behind `main` (BUG-07). No supported deploy path from here, so nothing deployed.
+
+## 2026-12-23 (evening) · Claude · CL-25 (was CL-23) Push alerts retry (BUG-35, 502 part)
+
+**Did:** `.github/workflows/push-alerts.yml`. The curl step now retries timeouts, refused connections
+and HTTP 408/429/500/502/503/504, up to 5 attempts within 6 minutes. A 401/403/404 still fails on
+the first try. The job timeout went from 3 to 10 min. `SITE_URL` is read from the environment
+instead of being pasted into the script. Permissions are unchanged (`{}`). A retry can't send a
+duplicate push: `notify_changes` only sends when a line's status differs from the saved one, then
+saves it.
+
+**Why it matters for deploys:** scheduled runs attach their check to `main`'s newest commit. Under
+Render's `checksPass`, a failed one can skip a deploy (CL-08). Fewer 502 failures means fewer
+skipped deploys.
+
+**Still open in BUG-35 (PR #13):** GitHub runs the `*/10` schedule about 4 times a day. That
+needs a reliable timer (D-009 step 3) and isn't part of this PR.
+
+**Also today:** I reviewed #79 (IN-18). Taking the version check off `push` is right, but its new
+3-hourly `schedule` with `wait_minutes` 0 can still fail on a single 502 and block a deploy the
+same way. I suggested making it manual-only, or report-only on schedule. #52 at `ad4108f`
+(manual-only post-deploy check) looks right.
+
+## 2026-12-23 (evening) · Claude (CL-08 session, integration owner) · CL-24 stuck `timetable.loading` (BUG-53)
+
+**Correction (after Account 2's review):** the build was stamped at 16:13:20, about 76 s after start-up (16:12:04), so the
+child did **not** save "right at the 15-minute limit" as I first wrote. The cause is unconfirmed. What is known: `work()` hadn't
+finished about 77 minutes later, and `ensure_loaded()` installed the child's file on a request.
+
+**In #86:**
+- Hardening: a child timeout never starts an in-process rebuild. If the child's file was written after it started, it's used; otherwise the build reports "timed out".
+- Diagnostics (Account 1): health `timetable.phase`, `phase_since` and `loading_since`, so the next deploy shows where a long build sits.
+
+**Open:**
+- Render's log for 23 Dec 16:12–16:30 UTC (Aditya).
+- #23 (timetable built at deploy time) is still the real cure.
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
 
 **Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
@@ -85,6 +182,14 @@ would change a production setting on the next Blueprint sync.
 **Found:** scheduled `Push alerts` runs put `check` runs on `main`'s newest commit and sometimes
 fail with 502 while Render wakes up. That is now part of BUG-35 (PR #13). The earlier BUG-21 row
 was dropped.
+
+## 2026-12-23 · Codex · CX-01
+
+Saved-line alerts now load route favorites once per group of users. The full subscription list remains in memory pending CX-09. Please review before merging.
+
+## 2026-12-23 · Codex · CX-09
+
+Push checks read up to 500 devices at a time. Stacked on #26. New devices wait for the next run. Delivery now visits descending device IDs. Validate database round-trip costs before tuning page size.
 
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
@@ -171,6 +276,14 @@ downloads the Metro-North feed or counts it in its feed status. Test added in `t
 **Did:** `docs/runbooks/incidents.md` (P1–P3, first five minutes, symptom → cause → action) and
 `docs/runbooks/release-checklist.md` (merge, deploy and data-release checks under D-011). They refer to the
 `monitoring` health block from PR #62 (IN-80) and sit beside `docs/runbooks/deploy.md` from PR #52; no overlap.
+## 2026-12-23 · Claude (Account 2) · IN-60 service-worker audit
+
+**Did:** audit in `docs/service-worker-audit.md`; five fixes in `sw.js` (per-URL precache instead of
+all-or-nothing `addAll`, pages kept by path, saved copy on 5xx, no redirected copies, clean SWR failure)
+and `sw-runtime.test.mjs`, which runs the real worker against a fake Cache Storage. `CACHE` was **not**
+bumped on purpose (13 branches touch that line); `activate` deletes the old per-trip copies instead.
+**For Gemini (#32) and anyone adding to `PRECACHE`:** the list and `CACHE` line are unchanged, so your
+branches merge cleanly; nothing else in `sw.js` needs to change for new pages.
 
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 
