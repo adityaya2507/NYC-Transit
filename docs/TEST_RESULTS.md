@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
+
+- New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides
+  the closed 125 St–191 St stretch; the 1 still runs Times Sq–79 St; a whole-line suspension; the only-line fallback)
+  and `test_trip_api_typical_times_plan_with_the_suspensions_too`. Without the `transit.py` change: 6 errors.
+- `python manage.py test myapp`: 719 tests OK. `npm test`: 151 pass, 0 fail.
+
 ## 2026-12-24 · CL-31 exits at the wrong station · `claude/cl-31-misplaced-exits` · Claude (Account 1)
 
 - New `myapp.test_misplaced_exits` (10 tests: shipped data has no exit over 500 m from its station; Herald Sq,

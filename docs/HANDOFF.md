@@ -4,6 +4,18 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
+
+**Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding
+into them); `plan_trip(suspensions=)` adds whole-line suspensions to the closed lines and uses the segments, with
+the same "only if nothing else gets there" fallback as `planner.plan_timed`. `trip_api` computes
+`suspensions_for_trip` once and gives it to both planners.
+**Why:** typical times answer while the timetable loads, i.e. the first minutes after every Render wake, and they
+ignored CL-28's suspensions.
+**For Account 2 (#43, #44):** both touch `trip_api` near the `plan_timed` / `plan_trip` calls; mine changes the
+`suspensions=` argument of one and adds it to the other. Whoever merges second keeps both.
+**Not done:** shuttle-bus legs (CL-28 stage 2); directions (needs N/S kept on `ServiceAlert`, Codex's area).
+
 ## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
 
 **Did:** `transit.misplaced_exits` / `without_misplaced`: an exit more than `MISPLACED_EXIT_KM` (0.5 km) from its own
