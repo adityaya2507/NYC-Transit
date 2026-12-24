@@ -254,6 +254,7 @@ export function legChips(option, statuses) {
   const row = el("div", "trip-chips");
   const parts = [];
   for (const leg of option.legs) {
+    if (leg.how === "airtrain") parts.push(el("span", "trip-ride-chip airtrain-chip", "AirTrain")); // airtrain.py
     if (leg.kind === "walk" && !leg.transfer && leg.minutes >= 1) parts.push(walkChip(leg.minutes));
     if (leg.kind === "ride") {
       const group = el("span", "trip-ride-chip");
@@ -515,6 +516,15 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
           : t("trip.howOther", { place: next?.toward?.[0] || "" });
       body.append(el("p", "trip-how", how), el("p", "meta", isTimed(option)
         ? t("trip.waitMin", { min: Math.round(leg.minutes) }) : t("trip.aboutMin", { min: duration(leg.minutes) })));
+      elapsed += leg.minutes;
+    } else if (leg.how === "airtrain") {
+      // The street walk to or from the JFK terminals is really the AirTrain: no published ride time (airtrain.py)
+      mark.append(icon("train-front"));
+      const a = leg.airtrain || {};
+      const every = a.every_min || [];
+      body.append(el("h3", "trip-step-title", leg.to?.id ? t("airtrain.stepFrom", { place: leg.to.name }) : t("airtrain.stepTo")));
+      body.append(el("p", "trip-how", t("airtrain.stepHow", { min: every[0], max: every[1], allow: Math.round(leg.minutes) })));
+      if (Number.isFinite(a.fare)) body.append(el("p", "meta", fareText(a.fare)));
       elapsed += leg.minutes;
     } else if (leg.kind === "walk") {
       mark.append(icon("footprints"));

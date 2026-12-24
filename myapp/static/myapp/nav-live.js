@@ -13,7 +13,7 @@ import { clockText, departuresFor, getArrivals } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  announcement, bearing, blendHeading, boarding, cameraZoom, cumulative, distanceM, filterFix, guidance, matchRoute, navStages,
+  airtrainStep, announcement, bearing, blendHeading, boarding, cameraZoom, cumulative, distanceM, filterFix, guidance, matchRoute, navStages,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
   tripAhead, turnList, upcomingStops,
 } from "./nav-core.js";
@@ -416,7 +416,7 @@ export function startNavigation(opts) {
       }
         return t("nav.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "", stops: s.leg.stops?.length ? s.leg.stops.length - 1 : "" });
       case "ride": return t("nav.sayRide", { place: s.leg.to?.name || "" });
-      case "change": return s.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: s.leg.to?.name || "" });
+      case "change": return stageSpeechFor(s);
       default: return "";
     }
   }
@@ -669,7 +669,9 @@ export function startNavigation(opts) {
       actions.append(button(t("nav.gotOff"), () => go(index + 1), "primary"));
     } else if (s.kind === "change") {
       head.append(el("p", "nav-dist", ""), el("p", "nav-text", stageSpeech()));
-      if (s.leg.how) sub.append(el("span", null, s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: "" })));
+      const airtrain = airtrainStep(s.leg);
+      if (airtrain) sub.append(el("span", null, t(...airtrain.how)));
+      else if (s.leg.how) sub.append(el("span", null, s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: "" })));
       actions.append(button(t("journey.next"), () => go(index + 1), "primary"));
     } else {
       const pin = el("span", "nav-arrow");
@@ -803,7 +805,11 @@ export function startNavigation(opts) {
     });
     return list;
   }
-  const stageSpeechFor = (x) => (x.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: x.leg.to?.name || "" }));
+  function stageSpeechFor(x) {
+    const airtrain = airtrainStep(x.leg);
+    if (airtrain) return t(...airtrain.title);
+    return x.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: x.leg.to?.name || "" });
+  }
 
   function button(label, run, kind = "") {
     const b = el("button", `btn small ${kind}`.trim(), label);
