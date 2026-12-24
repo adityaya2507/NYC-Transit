@@ -46,6 +46,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 677 OK. `npm test`: 151 pass, 0 fail.
 - Synthetic: no such change was found in the bundled data (Account 2 looked on #78), so this is a guard.
 
+## 2026-12-24 · Codex · CX-22 (#73)
+
+Before the clock fix the +1 and +60 second tests failed. After using planner.feed_is_live all 82 arrival, clock, transit and rail cancellation tests passed, including rejection at +61 seconds. No production requests.
+
+Earlier measurements on the original branch
+
+Django 574 passed including myapp/test_arrival_freshness.py and the timestamped fixture in myapp/test_transit.py. JavaScript 95 passed. On d575a29 a newly cached 1,200-second-old synthetic observation showed one train with complete and available both true. The fix returned zero rows and both flags false with no extra fetch. Covered missing and future timestamps, exact age boundary, mixed feeds and timeout recovery. No production checks.
+
 ## 2026-12-24 · CL-28 planned suspensions · `claude/cl-28-planned-suspensions` · Claude (Account 1)
 
 - `myapp.test_planned_suspensions`: 14 tests, OK. Without the `router.py` / `planner.py` / `planned.py` / `transit.py` changes: 14 errors (no `closed_stops`, `suspensions` or `suspensions_at`). Reproduced first: Times Sq to W 168 St on Saturday 11:00 (2017 timetable) with the 1 closed from 125 St to 191 St still gave the 1 straight through; now the 1 to Columbus Circle and the A.

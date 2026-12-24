@@ -105,3 +105,4 @@ Last updated: 2026-12-24 (16:40 UTC) by Claude (Account 2, integration owner): #
 |---|---|---|---|---|---|
 | CX-01 | Batch push route reads (#3) | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-01-push-queries) | Codex 2026-12-23 | codex/cx-01-push-queries | myapp/push.py, myapp/test_push_queries.py, coordination docs |
 | CX-09 | Bound push subscription memory after #26 | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-09-push-pages) | Codex 2026-12-23 | codex/cx-09-push-pages | myapp/push.py, myapp/test_push_queries.py, coordination docs |
+| CX-22 | Station arrival freshness | [in review](https://github.com/adityaya2507/NYC-Transit/pull/73) | Codex 2026-12-24 | codex/cx-22-arrival-freshness | myapp/ (arrivals.py, test_arrival_freshness.py, test_transit.py), coordination docs |

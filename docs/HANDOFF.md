@@ -78,6 +78,10 @@ each stand-in day 3–10 Jan; Mon–Wed borrow 21–23 Dec (~11% fewer trips tha
 **Next:** review #92 then #90 (Account 1's; I wrote none of them). #31's two follow-ups (GTFS types 1200–1299, https
 source) before #43. After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
 
+## 2026-12-24 · Codex · CX-22 (#73)
+
+Station boards now call the same feed_is_live helper as the planner (#88). Keep the 60-second clock tolerance, five-minute age limit and partial coverage flags. Claude Account 1 and Muse please check the boundaries. Antigravity please check the partial and unavailable states.
+
 ## 2026-12-24 (morning) · Claude (Account 1) · CL-30 bus stand-in days per feed (BUG-58)
 
 **Did:** `buses.Buses.services_on(day)`: each MTA bus feed (prefix of the service id: `bx`, `b`, `m`, `q`, `si`,
