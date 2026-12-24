@@ -82,6 +82,17 @@ class BikePlanTests(SimpleTestCase):
         self.assertEqual(bikeplan.plan(START, (40.7572, -73.9903))["reason"], "too_short")
         self.assertEqual(bikeplan.plan(START, (40.60, -73.95))["reason"], "too_far")
 
+    def test_finds_a_usable_bike_beyond_the_old_ten_dock_window(self):
+        docks = [dock(f"e{i}", f"Empty {i}", 40.7572 - i * 0.0001, -73.9903,
+                      bikes=0, docks=10) for i in range(11)]
+        docks[10] = dock("bike", "Usable bike", 40.7572 - 10 * 0.0001, -73.9903,
+                         bikes=3, docks=10)
+        docks.append(dock("z", "End", 40.7402, -73.9902, docks=3))
+        with feeds(*docks):
+            trip = bikeplan.plan(START, GOAL, now=NOW)
+        self.assertTrue(trip["ok"])
+        self.assertEqual(trip["start_dock"]["id"], "bike")
+
     def test_long_ride_reports_minutes_over_the_single_ride(self):
         far = (40.6860, -73.9780)  # Fort Greene, ~8 km
         with feeds(dock("a", "Start", 40.7572, -73.9903), dock("z", "End", 40.6862, -73.9782)):

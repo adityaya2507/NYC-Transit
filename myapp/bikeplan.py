@@ -48,10 +48,10 @@ def plan(start, goal, now=None):
         return {"ok": False, "reason": "too_short"}
     if straight > MAX_TRIP_M:
         return {"ok": False, "reason": "too_far"}
-    here = citibike.near(start, DOCK_RADIUS_M, now=now)
+    here = citibike.near(start, DOCK_RADIUS_M, limit=citibike.MAP_MAX_RESULTS, now=now)
     if not here["ok"]:
         return {"ok": False, "reason": "live_status_unavailable"}
-    there = citibike.near(goal, DOCK_RADIUS_M, now=now)
+    there = citibike.near(goal, DOCK_RADIUS_M, limit=citibike.MAP_MAX_RESULTS, now=now)
     if not there["ok"]:
         return {"ok": False, "reason": "live_status_unavailable"}
     take = _pick(here["stations"], lambda d: d.get("renting") and d.get("bikes", 0) > 0)
