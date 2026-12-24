@@ -102,3 +102,32 @@ class ApiTests(SimpleTestCase):
             r = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]})
         self.assertEqual(r.status_code, 503)
         self.assertEqual(r.json()["stations"], [])
+
+
+class MapViewTests(SimpleTestCase):
+    """Review of #28 (Account 1): the map asks for every dock in its view, not just the nearest 10."""
+
+    def setUp(self):
+        citibike.reset()
+        stations = [{"station_id": f"s{i}", "name": f"Dock {i}", "lat": 40.754 + i * 0.0005, "lon": -73.987, "capacity": 20}
+                    for i in range(30)]  # 30 docks ~55 m apart in a line north of Times Sq
+        self.info = {"data": {"stations": stations}}
+        self.status = {"data": {"stations": [
+            {"station_id": f"s{i}", "num_bikes_available": 3, "num_docks_available": 10, "is_installed": 1,
+             "is_renting": 1, "is_returning": 1, "last_reported": NOW - 30} for i in range(30)]}}
+
+    def get(self, **params):
+        with mock.patch.object(citibike, "_get", fake_get(self.info, self.status)), mock.patch("time.time", return_value=NOW):
+            return self.client.get("/api/citibike/", {"lat": 40.754, "lon": -73.987, "radius": 2000, **params}).json()["stations"]
+
+    def test_the_map_gets_every_dock_in_range(self):
+        docks = self.get(limit=citibike.MAP_MAX_RESULTS)
+        self.assertEqual(len(docks), 30)
+        self.assertGreater(max(d["metres"] for d in docks), 1500)
+
+    def test_without_a_limit_it_is_still_the_nearest_ten(self):
+        self.assertEqual(len(self.get()), citibike.MAX_RESULTS)
+
+    def test_the_limit_is_capped(self):
+        self.assertEqual(len(self.get(limit=10_000)), 30)
+        self.assertEqual(len(self.get(limit="junk")), citibike.MAX_RESULTS)

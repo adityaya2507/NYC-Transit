@@ -143,6 +143,7 @@ export function createBusLayer(map, { onStatus, route = null } = {}) {
 
   return {
     set(value) {
+      if (value === on) return; // a second set(true) must not add another moveend handler
       on = value;
       if (on) { layer.addTo(map); map.on("moveend", onMove); refresh(); schedule(); } else {
         map.off("moveend", onMove); clearTimeout(timer); layer.remove(); onStatus?.("");
@@ -260,6 +261,7 @@ export function bikeText(dock) {
 export const bikeColor = (dock) => (!dock.known ? BIKE_COLORS.unknown : dock.renting && dock.bikes > 0 ? BIKE_COLORS.some : BIKE_COLORS.none);
 
 /** Citi Bike docks (zoomed in), with bikes, e-bikes and free docks from Citi Bike's live feed. */
+const BIKES_MAP_LIMIT = 250; // every dock in the view (citibike.MAP_MAX_RESULTS), not just the nearest 10
 export function createBikeLayer(map, { onStatus } = {}) {
   const layer = L.layerGroup();
   let on = false;
@@ -272,7 +274,7 @@ export function createBikeLayer(map, { onStatus } = {}) {
     const c = map.getCenter();
     const radius = Math.min(BIKES_MAX_RADIUS_M, Math.round(c.distanceTo(map.getBounds().getNorthEast())));
     let data;
-    try { data = await getJSON(`/api/citibike/?lat=${c.lat.toFixed(5)}&lon=${c.lng.toFixed(5)}&radius=${radius}`, { timeout: 10000, retries: 0 }); } catch (_) {
+    try { data = await getJSON(`/api/citibike/?lat=${c.lat.toFixed(5)}&lon=${c.lng.toFixed(5)}&radius=${radius}&limit=${BIKES_MAP_LIMIT}`, { timeout: 10000, retries: 0 }); } catch (_) {
       if (mine === seq) onStatus?.(t("bike.unavailable"));
       return;
     }
@@ -289,6 +291,7 @@ export function createBikeLayer(map, { onStatus } = {}) {
   const schedule = () => { clearTimeout(timer); timer = setTimeout(() => { refresh(); schedule(); }, BIKES_POLL_MS); };
   return {
     set(value) {
+      if (value === on) return; // a second set(true) must not add another moveend handler
       on = value;
       if (on) { layer.addTo(map); map.on("moveend", onMove); refresh(); schedule(); } else {
         map.off("moveend", onMove); clearTimeout(timer); layer.clearLayers(); layer.remove(); onStatus?.("");
