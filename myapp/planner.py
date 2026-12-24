@@ -925,14 +925,19 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
                     legs.append(walk)
                     ready = w[4]
                     walked = True
+                    passage = None  # a passage before this walk is already in `ready`
                     continue
                 if tr.same_complex(a, b) and tr.station_name(a) == tr.station_name(b):
-                    passage = (passage or 0) + w[4] - w[3]
+                    if walked:  # after a shown walk: you're ready once through it, nothing more to allow
+                        ready = w[4]
+                    else:
+                        passage = (passage or 0) + w[4] - w[3]
                     continue  # one station under two ids: part of the change of trains
                 legs.append({"kind": "walk", "from": {"id": a, "name": tr.station_name(a)}, "to": {"id": b, "name": tr.station_name(b)},
                              "minutes": minutes, "transfer": True, "how": tr.WALK_INSIDE if w[5] else tr.WALK_OUTSIDE})
                 ready = w[4]
                 walked = True
+                passage = None
             pending_walks = []
             if walked and depart - ready < 60:
                 legs.append(leg)

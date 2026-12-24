@@ -5,6 +5,7 @@ the actual trains of that summer: the B doesn't run on weekends, the C doesn't r
 night, the 2/3 run express on Broadway, and so on.
 """
 import csv
+import dataclasses
 import tempfile
 import threading
 import time
@@ -281,6 +282,38 @@ class JourneyTests(SimpleTestCase):
                 if leg["kind"] == "transfer":
                     self.assertEqual(leg["change_minutes"] == 0, before["kind"] == "walk", (before["kind"], leg))
         self.assertTrue(any(leg["change_minutes"] < leg["minutes"] for leg in changes))  # some have time to spare
+
+    def test_change_after_a_walk_and_a_passage(self):
+        # CL-29: a change with a shown walk and a hidden passage (one station under two ids), in
+        # either order. You're ready once both are done, and nothing more is needed after that.
+        captured = []
+        real_legs = planner._legs
+        with mock.patch.object(planner, "_legs", side_effect=lambda j, ctx, *a, **k: captured.append((j, ctx, a, k)) or real_legs(j, ctx, *a, **k)):
+            plan(start="360", goal="58", depart=at(WEEKDAY, 17, 30))
+        j, ctx, args, kwargs = next(c for c in captured if sum(p[0] == "ride" for p in c[0]["parts"]) >= 2)
+        parts = [p for p in j["parts"] if p[0] != "walk"]
+        x = next(n for n, p in enumerate(parts) if p[0] == "ride" and n > 1)
+        first, second = parts[x - 1], parts[x]
+        arrive = first[1].starts[first[2]] + first[1].offsets[first[4]]
+        depart = second[1].starts[second[2]] + second[1].offsets[second[3]]
+        here = first[1].stops[first[4]]
+        other = next(s for s in ("317", "174", "58", "360") if not tr.same_complex(here, s) and s != here)
+        walk_s, passage_s = 60, 120
+        depart = max(depart, arrive + walk_s + passage_s + 300)
+        shifted = second[1].starts[:]
+        shifted[second[2]] = depart - second[1].offsets[second[3]]
+        ride = dataclasses.replace(second[1], starts=shifted)
+        walk_first = [("walk", here, other, arrive, arrive + walk_s, False),
+                      ("walk", other, other, arrive + walk_s, arrive + walk_s + passage_s, True)]
+        passage_first = [("walk", here, here, arrive, arrive + passage_s, True),
+                         ("walk", here, other, arrive + passage_s, arrive + passage_s + walk_s, False)]
+        for walks in (walk_first, passage_first):
+            j2 = dict(j, parts=parts[:x] + walks + [(second[0], ride) + tuple(second[2:])] + parts[x + 1:])
+            legs = real_legs(j2, ctx, *args, **kwargs)
+            change = next(leg for leg in legs if leg["kind"] == "transfer")
+            ready = arrive + walk_s + passage_s
+            self.assertEqual(change["change_minutes"], 0, (walks, change))
+            self.assertEqual(change["minutes"], round((depart - ready) / 60, 1), (walks, change))
 
     def test_exits_for_the_last_station(self):
         result = plan(start="174", goal="317", depart=at(WEEKDAY, 15))
