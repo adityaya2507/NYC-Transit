@@ -31,6 +31,8 @@ class Route:
     live: bool = False
     index: dict = field(default_factory=dict)
     mode: str = "subway"  # or "bus"
+    no_pickup: frozenset = frozenset()  # stop positions where it can't be boarded (express buses; GTFS pickup_type)
+    no_dropoff: frozenset = frozenset()  # and where it doesn't let riders off (drop_off_type)
 
     def __post_init__(self):
         if not self.index:
@@ -140,14 +142,14 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
                     trip = None
                     continue
-                if trip is not None:
+                if trip is not None and i not in r.no_dropoff:
                     arrive = starts_[trip] + offsets[i]
                     if arrive < best.get(sid, INF) and arrive < best_goal and boardable(sid):
                         best[sid] = arrive
                         current[sid] = (arrive, ("ride", ri, trip, board, i))
                         improved.add(sid)
                 label = previous.get(sid)
-                if label is not None and boardable(sid):
+                if label is not None and boardable(sid) and i not in r.no_pickup:
                     came = label[1]
                     ready = label[0] + (change(sid, routes[came[1]].direction == r.direction) if came[0] == "ride" else 0)
                     if trip is None or ready <= starts_[trip] + offsets[i]:
@@ -195,7 +197,7 @@ def _no_backtracking(journey, boardable, change):
         for x in range(i1 + 1, j1):
             sid = r1.stops[x]
             y = r2.index.get(sid)
-            if y is not None and i2 < y < j2 and boardable(sid) and \
+            if y is not None and i2 < y < j2 and boardable(sid) and x not in r1.no_dropoff and y not in r2.no_pickup and \
                     r1.starts[t1] + r1.offsets[x] + change(sid, r1.direction == r2.direction) <= r2.starts[t2] + r2.offsets[y]:
                 parts[n], parts[n + 1] = ("ride", r1, t1, i1, x), ("ride", r2, t2, y, j2)
                 break
