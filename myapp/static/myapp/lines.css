@@ -282,7 +282,12 @@
   .lx-hero { gap: 16px; }
   .lx-hero::after { width: 200px; opacity: .3; }
   .lx-health { gap: 14px; }
-  .lx-filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; margin-right: calc(-1 * var(--gutter)); }
+  .lx-filters {
+    flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; padding-right: 28px;
+    scrollbar-width: none; margin-right: calc(-1 * var(--gutter));
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+  }
   .lx-grid { grid-template-columns: 1fr; }
   .lx-card-meta { padding-left: 0; }
   .lp-actions { width: 100%; }

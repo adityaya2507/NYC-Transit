@@ -44,10 +44,53 @@ def fake_trip(route, mode="subway"):
                         "live_feeds": 8, "live_missing": 0, "from": {"id": A["id"], "name": A["name"]}, "to": {"id": B["id"], "name": B["name"]}})
 
 
+def fake_connection(route):
+    """The same trip, then a change to an R that leaves 5 minutes after you arrive (2 of them to change trains)."""
+    fake = {}
+    fake_trip(type("Capture", (), {"fulfill": staticmethod(lambda json: fake.update(json))}))
+    for option in fake["options"]:
+        first, last = option["legs"][1], option["legs"][2]
+        depart = first["arrive"] + 300
+        ride = {**first, "route": "R", "from": first["to"], "to": {"id": "33", "name": "36 St"}, "depart": depart, "arrive": depart + 600, "minutes": 10,
+                "stops": [{**first["stops"][1], "time": depart}, {"id": "33", "name": "36 St", "min": 10, "time": depart + 600}]}
+        change = {"kind": "transfer", "at": first["to"], "minutes": 5, "change_minutes": 2, "how": "other_platform"}
+        option["legs"] = [option["legs"][0], first, change, ride, last]
+        option["arrive_at"] = ride["arrive"] + 180
+    route.fulfill(json=fake)
+
+
 def fake_arrivals(route):
     now = int(time.time())
     route.fulfill(json={"arrivals": {"N": [], "S": [{"route": "2", "toward": "Brooklyn", "minutes": 3, "at": now + 180}]},
                         "updated": now, "available": True, "complete": True, "station": {"id": A["id"], "name": A["name"]}})
+
+
+# A speech engine that behaves like the browser's: one sentence at a time, cancel() cuts off the
+# current one and drops the rest. window.nycSpoken: what was said to the end; nycCut: what was cut off.
+FAKE_SPEECH = """
+(() => {
+  const heard = [], cut = [];
+  let queue = [], timer = null;
+  const synth = {
+    get speaking() { return queue.length > 0; }, pending: false, paused: false,
+    getVoices: () => [], resume() {}, pause() {},
+    speak(u) { queue.push(u); if (timer === null) this._go(); },
+    _go() {
+      const u = queue[0]; if (!u) return;
+      timer = setTimeout(() => { timer = null; queue.shift(); heard.push(u.text); u.onend && u.onend(); if (timer === null) this._go(); }, 1500 + 60 * u.text.length);
+    },
+    cancel() { clearTimeout(timer); timer = null; cut.push(...queue.map((u) => u.text)); queue = []; },
+  };
+  class Utterance { constructor(text) { this.text = text; } }
+  Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
+  window.SpeechSynthesisUtterance = Utterance;
+  window.nycSpoken = heard; window.nycCut = cut;
+})();
+"""
+
+
+def spoken(pg):
+    return pg.evaluate("() => ({heard: [...window.nycSpoken], cut: [...window.nycCut]})")
 
 
 def mock(pg, mode="subway"):
@@ -188,10 +231,13 @@ with sync_playwright() as p:
     ctx.close()
 
     # 5. Subway trip: walk -> board -> underground (no GPS) -> off -> walk -> arrive; missed train.
-    def subway_trip(bus=False):
+    def subway_trip(bus=False, trip=None):
         ctx = new_ctx(at=(40.7575, -73.9875)); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.add_init_script(FAKE_SPEECH)
         pg.clock.install()
         mock(pg, "bus" if bus else "subway")
+        if trip:
+            pg.route("**/api/trip/**", trip)
         pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(2500)
         pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800)
         pg.locator("#trip-start").click(); pg.wait_for_timeout(1500)
@@ -202,6 +248,13 @@ with sync_playwright() as p:
     ent = nav["option"]["legs"][0]["entrance"]
     step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
     check("walk -> board: reaches the platform stage", state(pg)["index"] == 1, banner(pg)[:100])
+    pg.clock.run_for(20000); pg.wait_for_timeout(300)  # real time passing, so each sentence can finish
+    said = spoken(pg)
+    side = [x for x in said["heard"] if x.startswith("The subway entrance is") and "on your ahead" not in x]
+    board = [x for x in said["heard"] if x.startswith("Take the 2 train")]
+    check("voice: the entrance side and the boarding cue are both said in full (CL-23)",
+          side and board and said["heard"].index(side[0]) < said["heard"].index(board[0])
+          and len(board) == 1 and not any(x.startswith(("The subway entrance", "Take the 2")) for x in said["cut"]), json.dumps(said)[:300])
     pg.get_by_text("I'm on the train").click(); pg.wait_for_timeout(600)
     # Underground: no fixes at all for 12 minutes.
     for _ in range(6):
@@ -226,6 +279,11 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1500)
     text = banner(pg)
     check("missed train with live data: shows the next train", "Train in" in text or "arriving" in text, text[:80])
+    # 3 minutes' wait (fake_arrivals) + the ride + the last walk, from now; a minute either way for rounding
+    legs = nav["option"]["legs"]
+    shown = pg.evaluate("""(s) => [document.querySelector('.nav-summary .meta').textContent, [-60, 0, 60].map((x) =>
+        new Date(Date.now() + (s + x) * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}))]""", (3 + legs[1]["minutes"] + legs[2]["minutes"]) * 60)
+    check("missed train with live data: the arrival time includes the wait for the next one", any(x in shown[0] for x in shown[1]), json.dumps(shown))
     ctx.close()
     # Missed train (b): no live data -> alert, then "Missed it?" plans again from here.
     ctx, pg, errs = subway_trip()
@@ -242,6 +300,40 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Missed it").first.click(); pg.wait_for_timeout(2500)
     check("missed train: a new trip is planned from where you are", replans and pg.locator(".nav-screen").count() == 0, replans[:1])
     check("no page errors (missed train)", not errs, "; ".join(errs[:2]))
+    ctx.close()
+
+    # Missed train (c): underground, so the last GPS fix is old -> plan from the station, not from that fix.
+    ctx, pg, errs = subway_trip()
+    pg.unroute("**/api/arrivals/**"); pg.route("**/api/arrivals/**", lambda r: r.abort())
+    nav = pg.evaluate("JSON.parse(localStorage.getItem('nyc-transit-nav'))"); ent = nav["option"]["legs"][0]["entrance"]
+    step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
+    for _ in range(5):
+        pg.clock.fast_forward(120000); pg.wait_for_timeout(300)
+    seen = pg.evaluate("document.querySelector('.nav-summary').textContent")
+    check("missed train without live data: no made-up arrival time", "arrival" not in seen and "min left" not in seen, seen[:120])
+    replans = []
+    pg.on("request", lambda r: replans.append(r.url) if "/api/trip/" in r.url else None)
+    pg.get_by_role("button", name="Missed it").first.click(); pg.wait_for_timeout(2500)
+    check("missed train underground: planned from the station you're in", replans and f"from={A['id']}" in replans[0], replans[:1])
+    check("no page errors (missed train underground)", not errs, "; ".join(errs[:2]))
+    ctx.close()
+
+    # Connections: on time, nothing to warn about; boarding 12 minutes late, the R 5 minutes later is at risk.
+    ctx, pg, errs = subway_trip(trip=fake_connection)
+    nav = pg.evaluate("JSON.parse(localStorage.getItem('nyc-transit-nav'))"); ent = nav["option"]["legs"][0]["entrance"]
+    step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
+    check("connection: no warning while you're on time", state(pg)["index"] == 1 and "too late" not in banner(pg), banner(pg)[:120])
+    for _ in range(8):
+        pg.clock.fast_forward(120000); pg.wait_for_timeout(300)
+    pg.get_by_text("I'm on the train").click(); pg.wait_for_timeout(600)
+    check("connection: boarding late warns about the next train", "too late for the" in banner(pg) and " R at " in banner(pg), banner(pg)[:260])
+    pg.clock.fast_forward(20 * 60000); pg.wait_for_timeout(300)
+    pg.get_by_text("I got off").click(); pg.wait_for_timeout(600)
+    replans = []
+    pg.on("request", lambda r: replans.append(r.url) if "/api/trip/" in r.url else None)
+    pg.get_by_role("button", name="Find another way").first.click(); pg.wait_for_timeout(2500)
+    check("connection: another way is planned from the station you're changing at", replans and f"from={B['id']}" in replans[0], replans[:1])
+    check("no page errors (connection)", not errs, "; ".join(errs[:2]))
     ctx.close()
 
     # Bus: walk -> bus stop -> on the bus -> off -> walk.
