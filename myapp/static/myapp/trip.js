@@ -312,16 +312,18 @@ export function routeWords(option) {
 
 /** One way to get there, as a compact card: how long, what it costs, the sequence of rides, and
  *  when to leave. The whole card opens the trip; "Details" reveals the rest without leaving the list. */
-const MODE_PILL_LABELS = {
-  subway: "Subway",
-  bus: "Bus",
+const MODE_PILL_KEY = {
+  subway: "mode.subway",
+  bus: "mode.bus",
+  ferry: "mode.ferry",
+  nyc_ferry: "mode.nycFerry",
+  citibike: "mode.citibike",
+};
+const MODE_PROPER_NOUN = {
   lirr: "LIRR",
   mnr: "MNR",
-  ferry: "Ferry",
-  nyc_ferry: "NYC Ferry",
   airtrain: "AirTrain",
   path: "PATH",
-  citibike: "Citi Bike",
 };
 
 export function optionCard(option, { statuses, alerts, departures, fare, onOpen, best, when = { mode: "now" }, result = null }) {
@@ -342,7 +344,8 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   const fareLabel = fareDesc.kind === "free" ? t("fare.free")
     : fareDesc.kind === "plus_lirr" ? t("trip.plusLirr", { fare: fareText(fareDesc.amount) })
     : fareDesc.kind === "plus_mnr" ? t("trip.plusMnr", { fare: fareText(fareDesc.amount) })
-    : fareDesc.kind === "separate_ticket" ? `${fareText(fareDesc.amount)} + ticket`
+    : fareDesc.kind === "separate_ticket"
+      ? (fareDesc.amount == null ? t("trip.ticketSeparate") : t("trip.plusTicket", { fare: fareText(fareDesc.amount) }))
     : fareDesc.kind === "known" ? fareText(fareDesc.amount)
     : "";
   if (fareLabel) top.append(head, el("span", "trip-fare", fareLabel));
@@ -373,7 +376,8 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     const badges = el("div", "route-card-badges");
     if (showModePills) {
       rideModes.forEach((mode) => {
-        const pill = el("span", "mode-pill", MODE_PILL_LABELS[mode] || mode);
+        const label = MODE_PROPER_NOUN[mode] || (MODE_PILL_KEY[mode] ? t(MODE_PILL_KEY[mode]) : mode);
+        const pill = el("span", "mode-pill", label);
         pill.dataset.mode = mode;
         badges.append(pill);
       });
@@ -381,6 +385,8 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     if (freshness) {
       const freshLabel = freshness === "live" ? t("preview.live")
         : freshness === "outdated" ? t("bus.outdated")
+        : freshness === "stale" ? t("freshness.stale")
+        : freshness === "mixed" ? t("freshness.mixed")
         : t("preview.scheduled");
       const fb = el("span", "freshness-badge", freshLabel);
       fb.dataset.freshness = freshness;
@@ -389,7 +395,8 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     if (a11yGrade === "not_step_free") {
       badges.append(el("span", "trip-flag bad", t("trip.notStepFree")));
     } else if (a11yGrade === "unverified") {
-      badges.append(el("span", "trip-flag planned", t("a11y.outagesUnknown")));
+      const outagesUnknown = (option.accessibility?.elevators || []).some((e) => e.outages_unknown);
+      badges.append(el("span", "trip-flag planned", t(outagesUnknown ? "a11y.badgeOutagesUnknown" : "a11y.badgeUnverified")));
     }
     open.append(badges);
   }
