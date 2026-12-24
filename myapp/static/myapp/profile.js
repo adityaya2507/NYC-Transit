@@ -98,13 +98,15 @@ function renderPlaces() {
 
 function openPlaceForm(kind) {
   editing = kind;
-  $("place-form").hidden = false;
+  const form = $("place-form");
+  form.hidden = false;
   $("place-label").hidden = kind !== "other";
   $("place-label").value = "";
   $("place-form-label").textContent = t(kind === "other" ? "profile.newPlace" : "profile.setPlace", { place: t(`places.${kind}`) });
   $("place-query").value = "";
   $("place-results").replaceChildren();
-  $("place-query").focus();
+  $("place-query").focus({ preventScroll: true });
+  form.scrollIntoView?.({ block: "end", behavior: "smooth" });
 }
 
 function closePlaceForm() {

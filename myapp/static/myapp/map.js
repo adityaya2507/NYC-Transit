@@ -591,6 +591,11 @@ function renderResults() {
   $("map-results").replaceChildren(
     ...(query && !results.length ? [el("p", "meta", t("station.none"))] : results.map((s) => stationButton(s))),
   );
+  if (query && isPhone()) {
+    const stops = sheetStops();
+    const target = Math.max(sheetPeekPx() + 240, stops[1] || 480);
+    if (sheetHeight < target) setSheet(Math.min(target, stops[stops.length - 1] || target));
+  }
 }
 
 function renderChips() {

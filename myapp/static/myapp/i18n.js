@@ -3632,8 +3632,10 @@ export const STATUS_WORDS = {
 
 let current = DEFAULT_LANG;
 try {
+  const qLang = globalThis.location?.search ? new URLSearchParams(globalThis.location.search).get("lang") : null;
   const saved = globalThis.localStorage?.getItem(LANG_KEY);
-  if (saved && Object.hasOwn(LANGUAGES, saved)) current = saved;
+  if (qLang && Object.hasOwn(LANGUAGES, qLang)) current = qLang;
+  else if (saved && Object.hasOwn(LANGUAGES, saved)) current = saved;
 } catch (_) { /* storage blocked: stay in English */ }
 
 export const getLang = () => current;

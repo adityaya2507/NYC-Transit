@@ -3,8 +3,11 @@
 
 .profile {
   max-width: 1120px;
-  padding: clamp(16px, 2.8vw, 32px) var(--gutter) 56px;
+  padding: clamp(16px, 2.8vw, 32px) var(--gutter) 96px;
   gap: 20px;
+}
+#place-form {
+  scroll-margin-bottom: 92px;
 }
 
 /* ---------- Hero card ---------- */

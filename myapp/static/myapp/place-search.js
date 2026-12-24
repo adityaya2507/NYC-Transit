@@ -162,7 +162,11 @@ export function mergePlaces(nyc, osm, query = "", serverFirst = false) {
   const merged = [];
   for (const p of [...first, ...rest]) {
     const k = squash(p.name);
-    if (merged.some((m) => metres(m, p) < SAME_PLACE_M && (squash(m.name).includes(k.slice(0, 6)) || k.includes(squash(m.name).slice(0, 6))))) continue;
+    const d = squash(p.detail || p.sub || "");
+    if (merged.some((m) =>
+      (k && squash(m.name) === k && squash(m.detail || m.sub || "") === d) ||
+      (metres(m, p) < SAME_PLACE_M && (squash(m.name).includes(k.slice(0, 6)) || k.includes(squash(m.name).slice(0, 6))))
+    )) continue;
     merged.push(p);
   }
   return merged;
