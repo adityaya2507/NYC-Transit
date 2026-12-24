@@ -9,11 +9,34 @@ deploys, move those lines under the deployed commit and date.
   it's free between terminals and runs every 5–15 minutes, apart from the subway fare. Only the options that use the
   AirTrain say so, and they show an AirTrain step instead of an hour's walk from Howard Beach or Jamaica (15 minutes
   planned, marked not timed: the ride time isn't published). Options that reach the terminals by bus get no note.
+- Trips planned for a time with planned work go around it: when the MTA says there are no trains on part of a line (the usual weekend "no [1] trains between 125 St and 191 St"), no option boards, leaves or rides through those stations on that line, unless nothing else gets there. A whole-line planned suspension now closes the line too (BUG-57, CL-28).
+- A station's exit list and the entrance a walk heads for no longer include another station's exits: Herald Sq
+  showed Union Sq's stairs at Broadway & 14th St, and Union St (R) an elevator in Greenpoint (CL-31, BUG-59).
+- Bus times on days the bundled schedule doesn't reach come from each borough's own usual day, so Staten Island
+  keeps its buses and a feed's half-empty first day is never used (CL-30, BUG-58).
+- Navigation's missed-connection warning uses the right slack when a change has both a walk between platforms
+  and a passage inside one station: the passage is no longer counted twice or left out (CL-29).
+- Buses are only boarded and left where the MTA's timetable says they stop: express buses pick up only in the
+  outer boroughs, let off only in Manhattan (and the reverse going home), and never stop on highways like the NJ
+  Turnpike or the Gowanus Expressway (IN-10 review).
+- Express buses (BM, BxM, QM, SIM, X) can now be part of a trip, at the express fare, with a regular-fare choice
+  shown beside them.
+- Trips never use a suspended line when walking to a nearby station avoids it (CL-06, PR #5).
+- Trip planner: when the fastest line isn't the only one, a second line is offered. From Clark St to
+  W 42nd St you now see the 2/3 and the A/C (a 5-minute walk to High St), not just the 2 (CL-06, PR #5).
+- Trips use live train times only when the MTA feed's own timestamp is recent: a feed dated more than a minute ahead of our clock, or not dated at all, now counts as unavailable (the trip says "scheduled") instead of live. Same for the LIRR and Metro-North cancellation feeds (BUG-55, CL-26).
+- When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24) Health also says which step a running build is in (`phase`, `loading_since`), so a long `loading` explains itself.
+- Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
+  instead of giving up on the first "502" (BUG-35, CL-25, PR #83).
+- Navigation's voice no longer talks over itself: the entrance side is said before the boarding announcement instead of being cut off, a turn interrupts anything less urgent, "rerouting" never cuts off a turn, the same sentence isn't said twice in a row, and speech recovers if the browser pauses or loses it. An entrance straight ahead is said properly in English (CL-23, BUG-52).
+- The bus schedule loads as the server starts, so the first trip after the site wakes up can use buses, and health says the schedule is ready (IN-17).
+- Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
   on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
   (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
 - Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
+- Navigation handles a missed train: the arrival time follows the next one you can catch, it warns when that may be too late for your connection and offers another way, and "Missed it?" underground plans from the station you're in (BUG-51, CL-22).
 - LIRR trips to and from Nassau and Suffolk now show their ticket price (official 2026 zone fares). Jamaica to Nassau Zone 4 now shows $9.00 peak / $6.75 off-peak; it showed $13.50 / $10.00 by mistake (IN-16).
 - Trip plans no longer offer a LIRR or Metro-North train that the MTA's live feed says is cancelled (BUG-41, CL-20). The LIRR and Metro-North schedule data are rebuilt from the MTA's current feeds (23 Dec) with each train's trip id.
 - When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
@@ -34,8 +57,12 @@ deploys, move those lines under the deployed commit and date.
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
   the built data (`mnr-out-*` branch) is merged.
+- NYC Ferry data build (IN-06 stage 1): compiles NYC Ferry's official GTFS (routes, landings, timetable and the fares
+  the feed publishes). No change riders can see yet.
 
+- Docs: incident levels and a troubleshooting runbook (`docs/runbooks/incidents.md`, IN-82) and a shared release checklist (`docs/runbooks/release-checklist.md`, IN-73).
 - Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
+- Offline copy: installing the app keeps every page it can reach even if one fails; a deploy or cold-start error shows the last saved page (marked as not live) instead of an error; planned trips no longer pile up copies of the planner page; redirected pages are no longer kept, which Safari refuses to show (IN-60).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 
 - Ops: `/ops/metrics/` shows how often walking directions fall back to estimates; navigation arrivals and reroutes are now counted (CL-04b, PR #11).
@@ -43,6 +70,8 @@ deploys, move those lines under the deployed commit and date.
   112 stations) for the planner. No change riders can see yet.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- CX-09 — Push checks read up to 500 devices at a time.
+- CX-01 — Saved-line alerts now load route favorites once per group of users.
 - CI: a read-only "Production version check" after every push to `main` says whether production
   runs that commit, an older one (deploy pending) or one outside `main` (CL-01, PR #12).
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
