@@ -6,7 +6,7 @@ terms once they're reviewed.
 ## NYC Transit Hub (public beta)
 
 **Door to door across New York City, on the real MTA timetable.**
-Plan a trip by subway, bus, Staten Island Ferry or LIRR, see when your train really leaves, and get
+Plan a trip by subway, bus, Staten Island Ferry, NYC Ferry, LIRR or Metro-North, see when your train really leaves, and get
 walked to the right entrance. Free, no ads, and it works in your phone's browser; add it to your
 home screen to use it like an app.
 
@@ -50,8 +50,9 @@ your taps ("I'm on the train", "I got off"), and says the stop-by-stop progress 
 accessible and skip those with an elevator reported out. That data can be out of date and doesn't
 cover platform gaps, so check before you travel.
 
-**What's not included yet?** Metro-North, NYC Ferry, PATH, AirTrain JFK, the Roosevelt Island
-Tram and Citi Bike aren't in trip planning yet; live bus positions need an MTA Bus Time key.
+**What's not included yet?** PATH, the Roosevelt Island Tram and Citi Bike aren't in trip planning
+yet; JFK AirTrain is shown as a step with its fare and how often it runs, not timed to a schedule;
+live bus positions need an MTA Bus Time key.
 
 **How do I report a problem?** "Report a problem" on a trip (you choose whether to attach it) or
 in Profile.

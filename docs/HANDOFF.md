@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 · Muse · MU-09 licensing/commercial register (docs only, complements #104)
+
+**Did:** read MTA data-feed terms + developer page and ferry.nyc legal page (2026-12-25, URLs in
+`docs/licensing.md`); register now marks verified/check/blocked per source. Blocked for promotion:
+OSM tiles (BUG-10/CL-03) and the `maps.mail.ru` Overpass mirror (wiki: suspended since
+2026-03-16; browser-direct, undisclosed — removal is MU-03 code, not done here). Privacy/terms
+drafts corrected against code (Overpass mirrors + browser IP, Google Fonts, reverse-geocode
+point, account deletion does not delete the Firebase/Google account, "clear everything" scope,
+feedback/metrics fields, CSP-report/log query-string caveat); drafts stay unpublished/unlinked.
+Beta-landing FAQ un-staled (Metro-North/NYC Ferry/AirTrain). Added `myapp/data/README.md`
+provenance manifest. **Owner decisions needed** are listed as **check** in `docs/licensing.md`
+(MTA IP/name licence, NYC Ferry commercial scope + revocation plan, Firebase plan, GitHub
+Actions minutes, repo LICENSE, `nyctransit.zip`, privacy placeholders/retention/governing law).
+No code, templates, CSS or i18n touched; no claim needed. Complements #104's
+`docs/beta-readiness.md` (B4/B5) without duplicating it.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
