@@ -10,6 +10,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   `nav-live.js` change: 2 failures.
 - `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
 - `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
+## 2026-12-25 · MU-03 stage 1 Photon fallback · `muse/mu-03-photon-fallback` · Muse
+
+- `node --test myapp/static/myapp/place-search.test.mjs`: 8 pass, 0 fail (1 new: browser Photon is
+  fallback-only — healthy server answer triggers no duplicate Photon request, fetch stubbed).
+
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides

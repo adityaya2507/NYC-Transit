@@ -13,7 +13,7 @@ import "./i18n-nav.js";
 const RECENT_KEY = "nyc-transit-recent-searches";
 const MAX_RECENT = 8;
 const DELAY_MS = 220;
-const MIN_CHARS = 2;
+const MIN_CHARS = 3; // matches the server's MIN_QUERY_CHARS: shorter text never leaves the device
 const MAX_PLACES = 6;
 const MAX_STATIONS = 3;
 const SEARCH_TIMEOUT_MS = 9000;
@@ -49,16 +49,33 @@ export async function searchServer(url, timeout = SEARCH_TIMEOUT_MS) {
 }
 
 /**
- * Everything the search box does for one query: the server search and Photon from the browser in
- * parallel; for "business + place" text the business is also looked for near the place the server
+ * Should the browser ask Photon itself? Only as a fallback: the server search failed, or it
+ * reported Photon degraded (paused/timeout/error). A healthy server answer already includes
+ * Photon's results, so a parallel browser request would be a duplicate (MU-03/BUG-08).
+ */
+export function needsBrowserPhoton(data, full = false) {
+  if (full) return false; // Enter/full search is Nominatim's, server-side only
+  if (!data || data.problem) return true;
+  return Array.isArray(data.degraded) && data.degraded.includes("photon");
+}
+
+/**
+ * Everything the search box does for one query: the server search (GeoSearch + Photon), with
+ * Photon from the browser only as a fallback when the server's Photon is degraded; for
+ * "business + place" text the business is also looked for near the place the server
  * found; then the two merged, best first. Returns {places, data} (data = the server's answer).
  * The search regression suite (e2e/search_suite.py) calls this too, so it measures the real thing.
  */
 export async function searchPlaces(query, { area = null, full = false } = {}) {
   const url = `/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}${area ? `&near=${area.lat},${area.lon}` : ""}`;
-  const [server, found] = await Promise.all([searchServer(url), full ? Promise.resolve(null) : photonSearch(query, area).then((r) => r, () => null)]);
-  let data = server;
-  let places = found;
+  let data = await searchServer(url);
+  // The server already asks Photon (MU-03/BUG-08): asking again from the browser on every
+  // keystroke doubled the load on a fair-use service. The browser asks only when the server
+  // says its Photon was degraded, or the server search itself failed — the cases where the
+  // browser's own request can still find the place (cloud hosts are sometimes refused).
+  let places = needsBrowserPhoton(data, full)
+    ? await photonSearch(query, area).catch(() => [])
+    : [];
   if (data.split) {
     // "Shake Shack Madison Square Park": the server found the place; look for the business near it.
     const spot = { lat: data.split.lat, lon: data.split.lon };

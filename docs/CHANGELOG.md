@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Place search no longer asks the OpenStreetMap Photon service twice for every query — the browser
+  only asks directly when our server's lookup is degraded, halving load on a donated service (MU-03).
 - On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
   to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
   to the other platform" (CL-32, on top of #44).

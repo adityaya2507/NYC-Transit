@@ -17,6 +17,20 @@ CL-32 commit.
 **Reviewed:** #100 (Account 2's docs) at `2fb50ad`: approve. #28 (IN-09 Citi Bike docks) at `ff75af3`: changes
 requested, the map layer shows at most 10 docks (server `MAX_RESULTS`) whatever the view.
 **Asked:** review of #99 (CL-28b) by Account 2, Codex or Muse.
+## 2026-12-25 · Muse · MU-03 stage 1: browser Photon is fallback-only (BUG-08)
+
+**Claimed:** MU-03 on `muse/mu-03-photon-fallback`. The server already asks Photon on every
+autocomplete query; the browser asked again in parallel, doubling load on a fair-use service.
+Now the browser asks only when the server reports Photon degraded or the server search failed
+(the cloud-host-refused case the hedge existed for), and the client minimum query length matches
+the server's 3, so shorter text never leaves the device. Licensing/privacy drafts now name the
+Overpass mirrors the browser may contact. **Not done:** Overpass hedge (up to 3 mirrors) and
+OSM tile usage (BUG-10, with CL-03) remain MU-03 follow-ups; search-results attribution in the
+dropdown is still owed. **Coordination:** #106 also touches `place-search.js` (changes requested
+on its `mergePlaces` dedup); whoever merges second rebases — the hunks are separate.
+Independent review requested at exact head (D-011); Account 2 queue unchanged.
+Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+
 ## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
 
 **Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding

@@ -90,3 +90,30 @@ test("places in New Jersey are left out even inside the box around NYC", async (
   assert.equal(out.length, 1);
   assert.equal(out[0].lon, -73.9935);
 });
+
+test('browser Photon is a fallback only, never a duplicate of the server search (MU-03)', async () => {
+  const { needsBrowserPhoton, searchPlaces } = await import('./place-search.js');
+  assert.equal(needsBrowserPhoton({ results: [{ name: 'x' }], status: 'ok' }), false);
+  assert.equal(needsBrowserPhoton({ results: [], status: 'no_match' }), false);
+  assert.equal(needsBrowserPhoton({ results: [], degraded: ['photon'] }), true);
+  assert.equal(needsBrowserPhoton({ results: [], degraded: ['geosearch'] }), false);
+  assert.equal(needsBrowserPhoton({ results: [], problem: 'down' }), true);
+  assert.equal(needsBrowserPhoton(null), true);
+  assert.equal(needsBrowserPhoton({ problem: 'down' }, true), false); // full search: Nominatim only
+
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).startsWith('/api/geocode/')) {
+      return { ok: true, status: 200, json: async () => ({ results: [{ name: 'Central Park', label: 'Manhattan', lat: 40.7825, lon: -73.9655 }], status: 'ok' }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ features: [] }) };
+  };
+  try {
+    const { places } = await searchPlaces('central park');
+    assert.deepEqual(places.map((p) => p.name), ['Central Park']);
+    assert.equal(calls.filter((u) => u.includes('photon.komoot.io')).length, 0,
+      'healthy server answer must not trigger a duplicate browser Photon request');
+  } finally { globalThis.fetch = realFetch; }
+});
