@@ -86,8 +86,25 @@ class Command(BaseCommand):
         parser.add_argument("--out", default=str(ELEVATORS_PATH))
 
     def handle(self, *args, **options):
+        rows = json.loads(Path(options["equipments"]).read_text())
+        from collections import Counter, defaultdict
+        keys = Counter(k for r in rows for k in r)
+        self.stdout.write(f"DIAG rows={len(rows)} keys={dict(keys)}")
+        for k in keys:
+            vals = Counter(str(r.get(k)) for r in rows)
+            if len(vals) <= 12:
+                self.stdout.write(f"DIAG field {k}: {dict(vals)}")
+        by = defaultdict(list)
+        for r in rows:
+            if r.get("equipmenttype") == "EL" and r.get("ADA") == "Y" and r.get("isactive") == "Y":
+                by[r.get("stationcomplexid") or r.get("station")].append(r)
+        multi = [v for v in by.values() if len(v) > 1]
+        self.stdout.write(f"DIAG complexes with >1 ADA elevator: {len(multi)} of {len(by)}")
+        for v in multi[:40]:
+            for r in v:
+                self.stdout.write("DIAG row " + json.dumps({k: r.get(k) for k in ("station", "equipmentno", "serving", "redundant", "alternativeroute", "nextadanorth", "nextadasouth", "linesservedbyelevator", "elevatorsgtfsstopid")}))
         try:
-            data = build(json.loads(Path(options["equipments"]).read_text()))
+            data = build(rows)
         except (OSError, ValueError, AttributeError, TypeError) as exc:
             raise CommandError(f"Can't read the equipment list: {exc}") from exc
         if len(data["elevators"]) < MIN_ELEVATORS:
