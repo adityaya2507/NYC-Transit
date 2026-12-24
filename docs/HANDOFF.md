@@ -4,6 +4,15 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (morning) · Claude (Account 1) · CL-29 follow-up from #78; #91 reviewed
+
+**Did:** Account 2's follow-up 1 on #78. In `planner._legs`, a hidden passage (one station under two ids) after a
+shown walk now moves `ready` on instead of being kept as the change's `needed` time, and a shown walk after a
+passage clears it (the walk's end already includes it). So `change_minutes` is 0 after any shown walk and
+`minutes` is the real wait. `planner.py` `_legs` only; nothing else in the planner changed.
+**Reviewed:** #91 (Account 2's docs) at `aa74e15`: approve (docs only).
+**Not done:** merging. Account 2 is integration owner (`docs/reviews/2026-12-23-coordination.md`), so my PRs go
+through its queue.
 ## 2026-12-24 (08:45 UTC) · Claude (Account 2) · #50 and #78 merged; #21 reviewed; deploy still blocked
 
 **Merged (one at a time, `main` green between):** #50 (IN-10 express buses, my implementation) as `aae9ccf`, on
