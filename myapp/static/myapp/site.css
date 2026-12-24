@@ -660,8 +660,8 @@ body[data-page="plan"] .trip-planner > .section-title { position: absolute; widt
 .popup .btn { min-height: 40px; padding: 8px 14px; margin-top: 6px; }
 .leaflet-container a.btn { color: var(--ink); }
 .leaflet-container a.btn.primary { color: #fff; }
-.leaflet-control-attribution { font-size: 11px; background: color-mix(in srgb, var(--surface) 80%, transparent) !important; color: var(--muted); }
-.leaflet-control-attribution a { color: var(--muted); }
+.leaflet-control-attribution { font-size: 11px; background: color-mix(in srgb, var(--surface) 90%, transparent) !important; color: var(--ink) !important; border-radius: 6px; padding: 2px 6px !important; }
+.leaflet-control-attribution a { color: var(--accent) !important; }
 /* Map controls: one rounded column, like Apple Maps' buttons */
 .leaflet-touch .leaflet-bar, .leaflet-bar { border: 1px solid var(--rule) !important; border-radius: var(--radius-md) !important; box-shadow: var(--shadow) !important; overflow: hidden; background: var(--surface); }
 .leaflet-bar a, .leaflet-touch .leaflet-bar a {

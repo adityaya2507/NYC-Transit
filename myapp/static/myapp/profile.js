@@ -106,7 +106,8 @@ function openPlaceForm(kind) {
   $("place-query").value = "";
   $("place-results").replaceChildren();
   $("place-query").focus({ preventScroll: true });
-  form.scrollIntoView?.({ block: "end", behavior: "smooth" });
+  const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  form.scrollIntoView?.({ block: "end", behavior: reduced ? "auto" : "smooth" });
 }
 
 function closePlaceForm() {

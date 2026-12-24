@@ -28,6 +28,7 @@ import {
   SHEET_STOPS,
   chooseSnapStop,
   clampSheetHeight,
+  shouldExpandSheetForSearch,
   computeSheetPeekPx,
   computeSheetStops,
   countVisibleTrains,
@@ -1672,6 +1673,10 @@ function setSheet(px) {
   sheetHeight = clampSheetHeight(px, max, peek, SHEET_STOPS);
   $("map-panel").style.setProperty("--sheet-h", `${sheetHeight}px`);
   const open = sheetHeight > peek + 20;
+  if (!open) {
+    const q = $("map-query")?.value?.trim();
+    if (q) searchCollapsedQuery = q;
+  }
   $("map-panel").classList.toggle("collapsed", !open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");
