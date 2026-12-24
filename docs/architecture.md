@@ -10,7 +10,7 @@ Browser (vanilla ES modules, Leaflet)            Django app on Render (gunicorn 
 home.js / profile.js / places.js     ──HTTP──▶   /api/trip      transit.py ─▶ planner.py ─▶ router.py (RAPTOR)
 map.js / trip.js / station-page.js                              (falls back to transit.py typical times)
 journey.js / live-trains.js                      /api/trains    trains.py    (estimated train positions)
-dashboard.js / stops.js / reliability-card.js    /api/health    views.py     (timetable, feeds, database, version)
+dashboard.js / stops.js / reliability-card.js    /api/health    views.py     (public readiness; detail at /api/health/diagnostics/, staff/token)
                                                  /api/reliability reliability.py (status history ─▶ Postgres)
                                                  /api/csp-report  middleware.py  (security-policy reports)
                                                  /api/line      transit.py
@@ -80,7 +80,7 @@ few MB of memory.
 bundled `data/timetable.json.gz` if present) and, if that's missing or more than 2 days
 old, downloads and compiles the MTA's static GTFS in a background thread. A file lock
 stops two gunicorn workers compiling at once. `/api/health/` reports
-`{"timetable": {"ready", "built", "loading", "error", "patterns"}, "feed_ages": {…}}` so a deploy can be checked.
+`{"ok", "version", "timetable": {"ready", "loading"}, "buses": {…}, "database": {"ok"}}` so a deploy can be checked; full detail (feed ages, patterns, provider) is at `/api/health/diagnostics/` for staff/token callers.
 
 ### RAPTOR (`myapp/router.py`)
 
@@ -238,7 +238,7 @@ Nothing simulated is ever shown as live: if a feed can't be reached, the page sa
   cacheable and also kept by the service worker.
 - The routing graph and data files load once per process (`lru_cache`); the timetable
   loads once per process in the background.
-- gunicorn runs 2 workers. The feed cache is in memory per worker, so `/api/health/` can
+- gunicorn runs 2 workers. The feed cache is in memory per worker, so `/api/health/diagnostics/` can
   show `null` feed ages when it lands on a worker that hasn't fetched the feeds yet; the
   other worker's `/api/trains/` can still be fresh.
 - `/api/trains/` returns every train in one response (~480 KB at a busy time), every
@@ -272,7 +272,7 @@ id sequences; it only reads the old database and is safe to re-run. See
   `Permissions-Policy` (location only for this site), `Cross-Origin-Opener-Policy:
   same-origin-allow-popups` (the Google sign-in popup must report back), and a
   Content-Security-Policy sent as **report-only**: browsers report anything it would block
-  to `/api/csp-report/` (rate-limited log; the last few show in `/api/health/`). Set
+  to `/api/csp-report/` (rate-limited log, URIs stored without query strings; only a count shows in diagnostics). Set
   `CSP_ENFORCE=1` to enforce it once a real Google sign-in has been checked with it on.
 - Responses are gzip-compressed (`GZipMiddleware`); static files are pre-compressed by whitenoise.
 
@@ -362,7 +362,7 @@ The app guides you door to door along real streets; the subway is optional.
   which side of the street to wait on (buses stop at the right-hand curb, so "eastbound side"), the
   stops with scheduled times, and a line on the map in bus blue.
 - **Live bus times** need an MTA Bus Time key (free, but it needs a sign-up). Until there is one, bus
-  legs say "scheduled". `/api/health/` reports `buses` (loaded, patterns, dates covered).
+  legs say "scheduled". Public `/api/health/` reports bus readiness/expiry; diagnostics reports `buses` in full (loaded, patterns, dates covered).
 
 ## LIRR in the timed planner (December 2026)
 

@@ -63,9 +63,17 @@ class RateLimitTests(TestCase):
         other = self.client.get("/api/trip/", REMOTE_ADDR="5.6.7.8")
         self.assertNotEqual(other.status_code, 429)  # someone else isn't affected
 
-    def test_health_and_pages_are_never_limited(self):
-        for _ in range(5):
-            self.assertNotEqual(self.client.get("/api/health/").status_code, 429)
+    def test_health_is_generously_but_finite_limited(self):
+        # MU-10: health is no longer exempt. The limit stays generous enough for
+        # deploy checks (poll every 30 s) and CI readiness loops.
+        limit = dict(middleware.RATE_LIMITS)["/api/health/"]
+        self.assertGreaterEqual(limit, 120)
+        codes = [self.client.get("/api/health/", REMOTE_ADDR="1.2.3.4").status_code
+                 for _ in range(limit + 1)]
+        self.assertNotIn(429, codes[:limit])
+        self.assertEqual(codes[-1], 429)
+        other = self.client.get("/api/health/", REMOTE_ADDR="5.6.7.8")
+        self.assertNotEqual(other.status_code, 429)
 
     def test_forwarded_header_cannot_dodge_the_limit(self):
         limit = dict(middleware.RATE_LIMITS)["/api/trip/"]

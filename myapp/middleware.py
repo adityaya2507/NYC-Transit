@@ -58,7 +58,25 @@ log = logging.getLogger("csp")
 MAX_REPORTS_PER_HOUR = 200
 MAX_BODY_BYTES = 16 * 1024
 _window = {"start": 0.0, "count": 0}
-RECENT = []  # the last few, for /api/health/
+RECENT = []  # the last few (sanitised); only their count is ever reported
+
+
+def _clean_report_uri(value):
+    """A CSP report URI with query, fragment and any userinfo removed, so trip/search
+    text a browser puts in a document URI is never stored or logged."""
+    from urllib.parse import urlsplit
+
+    text = str(value or "")
+    try:
+        parts = urlsplit(text)
+    except ValueError:
+        return text.split("?", 1)[0].split("#", 1)[0][:200]
+    if not parts.scheme or not parts.netloc:
+        return text.split("?", 1)[0].split("#", 1)[0][:200]
+    host = parts.hostname or ""
+    if parts.port:
+        host = f"{host}:{parts.port}"
+    return f"{parts.scheme}://{host}{parts.path}"[:200]
 
 
 @csrf_exempt
@@ -74,7 +92,9 @@ def csp_report(request):
             report = json.loads(request.body or b"{}").get("csp-report", {})
         except ValueError:
             report = {}
-        entry = {k: str(report.get(k, ""))[:200] for k in ("violated-directive", "blocked-uri", "document-uri")}
+        entry = {"violated-directive": str(report.get("violated-directive", ""))[:200],
+                 "blocked-uri": _clean_report_uri(report.get("blocked-uri", "")),
+                 "document-uri": _clean_report_uri(report.get("document-uri", ""))}
         log.warning("CSP report: %s", entry)
         RECENT.append(entry)
         del RECENT[:-10]
@@ -95,6 +115,8 @@ RATE_LIMITS = [
     ("/api/me/", 20),
     ("/api/feedback/", 5),  # a few reports a minute is plenty for a person
     ("/api/event/", 120),
+    ("/api/health/diagnostics/", 30),  # does real work; auth + short cache on top
+    ("/api/health/", 120),  # generous: deploy checks poll, CI waits for readiness
     ("/api/", 600),  # generous: a campus or office shares one address
 ]
 RATE_WINDOW_SECONDS = 60
@@ -109,7 +131,7 @@ class RateLimitMiddleware:
 
     def __call__(self, request):
         path = request.path
-        if path.startswith("/api/") and path != "/api/health/":
+        if path.startswith("/api/"):
             from .geocode import client_ip
 
             prefix, limit = next((p, n) for p, n in RATE_LIMITS if path.startswith(p))

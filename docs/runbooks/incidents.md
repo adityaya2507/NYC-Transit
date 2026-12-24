@@ -2,7 +2,7 @@
 
 The health problem codes below (`feed_down`, `feed_stale`, `schedule_expired:*`, `schedule_expiring:*`,
 `elevators_stale`) come from the `monitoring` block added by #62 (IN-80); until it is merged, read
-`feed_ages` and `buses.days_left` in `/api/health/` instead.
+`feed_ages` in `/api/health/diagnostics/` (staff/token) and `buses.days_left` in `/api/health/` instead.
 
 For anyone on the team (agents included) who notices the live site misbehaving. Production:
 https://nyc-transit-hub-bwtw.onrender.com (Render free plan, one instance, sleeps after 15 min idle).
@@ -19,7 +19,7 @@ switch it recommends and why, in `docs/HANDOFF.md`, and doesn't flip it.
 | **P3** | Degraded but honest | Cold start of 25–40 s; alerts an hour old at night; one search provider slow | Record in `docs/BUGS.md`; schedule with the backlog |
 
 Not an incident by itself: the first visit after idle taking 25–40 s (BUG-06, free plan), or
-`schedule_expiring:*` in health (once #62 is merged; it is a deadline: rebuild the data before it becomes P2).
+`schedule_expiring:*` in diagnostics (once #62 is merged, in `/api/health/diagnostics/`; it is a deadline: rebuild the data before it becomes P2).
 
 ## First five minutes
 
