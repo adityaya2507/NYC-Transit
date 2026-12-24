@@ -5,6 +5,15 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Buses are only boarded and left where the MTA's timetable says they stop: express buses pick up only in the
+  outer boroughs, let off only in Manhattan (and the reverse going home), and never stop on highways like the NJ
+  Turnpike or the Gowanus Expressway (IN-10 review).
+- Express buses (BM, BxM, QM, SIM, X) can now be part of a trip, at the express fare, with a regular-fare choice
+  shown beside them.
+- Trips never use a suspended line when walking to a nearby station avoids it (CL-06, PR #5).
+- Trip planner: when the fastest line isn't the only one, a second line is offered. From Clark St to
+  W 42nd St you now see the 2/3 and the A/C (a 5-minute walk to High St), not just the 2 (CL-06, PR #5).
+- Trips use live train times only when the MTA feed's own timestamp is recent: a feed dated more than a minute ahead of our clock, or not dated at all, now counts as unavailable (the trip says "scheduled") instead of live. Same for the LIRR and Metro-North cancellation feeds (BUG-55, CL-26).
 - When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24) Health also says which step a running build is in (`phase`, `loading_since`), so a long `loading` explains itself.
 - Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
   instead of giving up on the first "502" (BUG-35, CL-25, PR #83).
@@ -16,6 +25,7 @@ deploys, move those lines under the deployed commit and date.
   (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
 - Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
+- Navigation handles a missed train: the arrival time follows the next one you can catch, it warns when that may be too late for your connection and offers another way, and "Missed it?" underground plans from the station you're in (BUG-51, CL-22).
 - LIRR trips to and from Nassau and Suffolk now show their ticket price (official 2026 zone fares). Jamaica to Nassau Zone 4 now shows $9.00 peak / $6.75 off-peak; it showed $13.50 / $10.00 by mistake (IN-16).
 - Trip plans no longer offer a LIRR or Metro-North train that the MTA's live feed says is cancelled (BUG-41, CL-20). The LIRR and Metro-North schedule data are rebuilt from the MTA's current feeds (23 Dec) with each train's trip id.
 - When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
