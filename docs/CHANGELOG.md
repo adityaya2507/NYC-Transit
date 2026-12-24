@@ -5,6 +5,10 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Trips to or from the JFK terminals now say what the AirTrain costs ($8.75, paid at Jamaica or Howard Beach), that
+  it's free between terminals and runs every 5–15 minutes, apart from the subway fare. Only the options that use the
+  AirTrain say so, and they show an AirTrain step instead of an hour's walk from Howard Beach or Jamaica (15 minutes
+  planned, marked not timed: the ride time isn't published). Options that reach the terminals by bus get no note.
 - The first trips after the site wakes up (planned with typical times while the timetable loads) also go around planned
   suspensions now: no option rides "no [1] trains between 125 St and 191 St", and a whole-line planned suspension
   closes the line, unless nothing else gets there (CL-33).

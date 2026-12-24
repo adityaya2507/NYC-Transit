@@ -730,6 +730,14 @@ write one doc each and link them.
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
 
 
+## 2026-12-23 · Claude (Account 2) · IN-07 JFK AirTrain
+
+`claude/in-07-airtrain`: `airtrain.info(start, goal)` → `result["airtrain"]` (both planner paths in `trip_api`) when either
+end is in the terminal box (T1–T8; Jamaica, Howard Beach and Federal Circle are deliberately outside). It carries the fare
+($8.75, jfkairport.com and mta.info, checked 23 Dec), `in_total: false`, every 5–15 min and `timed: false`. map.js shows
+it as an advisory line. **Blocked:** timed AirTrain legs. The 511NY GTFS (inspected on the temporary branch
+`data-airtrain-1`, safe to delete) has calendar 2016-06-24 → 2021-12-31, is frequency-only, has no fares and still
+lists Terminal 2. Re-check for a current Port Authority feed before modelling AirTrain rides.
 ## 2026-12-23 · Claude (infrastructure, maps, transport expansion) · CL-09b Metro-North stage 2
 
 **Branch** `claude/cl-09b-mnr-planner`, stacked on PR #15 (`claude/cl-09-metro-north`). Merge #15 first.
