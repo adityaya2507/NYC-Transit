@@ -38,3 +38,24 @@ test('waiting: long after the planned train it says so, with no arrival time', (
   assert.match(text, /has left/);
   assert.doesNotMatch(text, /Arrive \d/);
 });
+
+test('journey: the AirTrain step at JFK says to take the AirTrain, not to walk or change platforms', () => {
+  const howardBeach = { id: 'H03', name: 'Howard Beach-JFK Airport', lat: 40.6604, lon: -73.8302 };
+  const terminal = { name: 'Terminal 4', lat: 40.6441, lon: -73.7822 };
+  const ride = { kind: 'ride', route: 'A', direction: 'S', toward: ['Far Rockaway'], from: stop('A'), to: howardBeach, depart: NOW - 1800, arrive: NOW - 60, minutes: 29,
+    stops: [{ ...stop('A'), time: NOW - 1800 }, { ...howardBeach, time: NOW - 60 }] };
+  const airtrain = { kind: 'walk', transfer: true, final: true, how: 'airtrain', from: howardBeach, to: terminal, minutes: 15, walked_minutes: 69,
+    airtrain: { fare: 8.75, every_min: [5, 15], timed: false } };
+  const option = { leave_at: ride.depart, arrive_at: NOW + 840, times_estimated: true, legs: [ride, airtrain] };
+  const box = document.getElementById('box');
+  const journey = runJourney(box, { option, to: terminal, index: 2, onReroute() {}, onEnd() {} });
+  const card = box.querySelector('.journey-card');
+  const text = card.textContent;
+  const timeline = box.textContent;
+  journey.stop();
+  assert.ok(card.classList.contains('change'));
+  assert.match(text, /AirTrain/);
+  assert.match(text, /every 5–15 min/);
+  assert.doesNotMatch(text, /Walk to Terminal 4|other platform/i);
+  assert.doesNotMatch(timeline, /Walk 69 min|Walk 15 min/);
+});

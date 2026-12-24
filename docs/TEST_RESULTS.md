@@ -3,6 +3,24 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
+
+- New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and
+  `journey.test.mjs` "the AirTrain step at JFK says to take the AirTrain". Without the `nav-core.js` / `journey.js` /
+  `nav-live.js` change: 2 failures.
+- `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
+- `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
+## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
+
+- New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides
+  the closed 125 St–191 St stretch; the 1 still runs Times Sq–79 St; a whole-line suspension; the only-line fallback)
+  and `test_trip_api_typical_times_plan_with_the_suspensions_too`. Without the `transit.py` change: 6 errors.
+- `python manage.py test myapp`: 719 tests OK. `npm test`: 151 pass, 0 fail.
+## 2026-12-24 · CL-28b unresolved suspension stops · `claude/cl-28b-unresolved-stops` · Claude (Account 1)
+
+- `myapp.test_planned_suspensions`: 16 OK (2 new). Before the `planned.py` change: 1 failure (all-unknown stops closed line 1).
+- `python manage.py test myapp`: 715 OK. `npm test`: 151 pass, 0 fail.
+
 ## 2026-12-24 · CL-31 exits at the wrong station · `claude/cl-31-misplaced-exits` · Claude (Account 1)
 
 - New `myapp.test_misplaced_exits` (10 tests: shipped data has no exit over 500 m from its station; Herald Sq,
@@ -12,6 +30,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   refusals (as on `main`).
 - Distances in the shipped `exits.json`: farthest real exit 0.30 km (191 St), nearest misplaced one 0.87 km; 7 dropped.
 
+## 2026-12-24 · Codex · CX-07 (#33)
+
+Combined #33 and #34 with 051a6bb in a temporary worktree. All 22 PostgreSQL feedback, concurrent counter, staff metrics and walking counter tests passed. No new runtime edits during conflict resolution. No production requests.
+
+Earlier measurements on the original branch
+
+SQLite Django 429 passed, one PostgreSQL-only skip. JS 81 passed. PostgreSQL 16.2 counter and feedback tests 10 passed, including eight simultaneous first writers. CaptureQueriesContext inside an outer transaction measured 5 to 1 statements on first write including savepoints, 2 to 1 thereafter. Median of five batches of 500 existing trip_ok increments from feedback.count versus direct helper on SQLite 223.5 to 12.7 ms and PostgreSQL 419.2 to 76.7 ms. Each total verified at 2,502. No production checks.
+
 ## 2026-12-24 · CL-30 bus stand-in days per feed · `claude/cl-30-bus-stand-in-feeds` · Claude (Account 1)
 
 - 3 new tests in `myapp.test_bus_feed.StandInDayTests` (per-feed stand-in, partial first day skipped, every borough
@@ -19,6 +45,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 679 OK. `npm test`: 151 pass, 0 fail. `test_routing_matrix` OK. `check_journeys`: 560, 0 wrong, 6 step-free refusals (as on `main`).
 - Probe (not committed): 40 random trips between bus stops over 1.5 km from the subway, 2017 week. Flatbush → Travis Av,
   Sat 09:52: 212 min with a 93-min walk before, 131 min with the S62 after.
+
+## 2026-12-24 · Codex · CX-10 (#34)
+
+Combined #33 and #34 with 051a6bb in a temporary worktree. All 22 PostgreSQL feedback, concurrent counter, staff metrics and walking counter tests passed. No new runtime edits during conflict resolution. No production requests.
+
+Earlier measurements on the original branch
+
+SQLite Django 429 and JS 81 passed. PostgreSQL 16.2 metrics and feedback tests 9 passed. Local fixture of 10,000 reports cycling all nine kinds, 1,000 in the last 30 days. Identical totals across 15 timed calls per implementation. Median 10.91 ms for nine counts versus 1.92 ms for one grouped query. EXPLAIN showed sequential scans for both. No index change. No production checks.
 
 ## 2026-12-24 · CL-29 change time after a walk · `claude/cl-29-change-after-walk` · Claude (Account 1)
 
@@ -28,6 +62,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 677 OK. `npm test`: 151 pass, 0 fail.
 - Synthetic: no such change was found in the bundled data (Account 2 looked on #78), so this is a guard.
 
+## 2026-12-24 · Codex · CX-22 (#73)
+
+Before the clock fix the +1 and +60 second tests failed. After using planner.feed_is_live all 82 arrival, clock, transit and rail cancellation tests passed, including rejection at +61 seconds. No production requests.
+
+Earlier measurements on the original branch
+
+Django 574 passed including myapp/test_arrival_freshness.py and the timestamped fixture in myapp/test_transit.py. JavaScript 95 passed. On d575a29 a newly cached 1,200-second-old synthetic observation showed one train with complete and available both true. The fix returned zero rows and both flags false with no extra fetch. Covered missing and future timestamps, exact age boundary, mixed feeds and timeout recovery. No production checks.
+
 ## 2026-12-24 · CL-28 planned suspensions · `claude/cl-28-planned-suspensions` · Claude (Account 1)
 
 - `myapp.test_planned_suspensions`: 14 tests, OK. Without the `router.py` / `planner.py` / `planned.py` / `transit.py` changes: 14 errors (no `closed_stops`, `suspensions` or `suspensions_at`). Reproduced first: Times Sq to W 168 St on Saturday 11:00 (2017 timetable) with the 1 closed from 125 St to 191 St still gave the 1 straight through; now the 1 to Columbus Circle and the A.
@@ -35,6 +77,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 680 OK. `npm test`: 145 pass, 0 fail.
 - Not checked against real MTA alerts (this workspace can't reach api-endpoint.mta.info: proxy 403). Whether the MTA names the end stations of a suspension (where trains turn) isn't verified; they're treated as closed for that line.
 
+## 2026-12-24 · CL-27 twin elevators · `claude/cl-27-redundant-elevators` · Claude (Account 1)
+
+- `myapp.test_redundant_elevators`: 13 tests, OK. Without the `accessibility.py` and `build_elevators.py` changes: 3 failures, 3 errors.
+- `python manage.py test myapp`: 664 OK. `npm ci && npm test`: 145 pass, 0 fail.
+- Data: the "Rebuild elevator data" workflow on `data-elevators-3` (run 51488421712): 398 accessible elevators (unchanged), 35 with a twin. The file was rebuilt from that run's logged diff. Checked: the only change is the new `twins` lists.
+- Not run: a live outage at a twin elevator (none could be seen from here; the workspace can't reach the MTA feed).
 ## 2026-12-23 (late) · CL-26 live feed clock · `claude/cl-26-live-feed-clock` · Claude (Account 1)
 
 - `myapp.test_live_feed_clock`: 6 tests, OK. Before the `planner.py` change: 4 failures, 1 error (only the fresh railroad feed passed).
@@ -48,6 +96,19 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   like the browser's (one sentence at a time, `cancel()` cuts it off). With `main`'s `nav-live.js` it fails:
   "The subway entrance is on your ahead." is cut off and never heard.
 - Simulated speech, GPS and clock only. Not tried on a phone, with a real voice, or with the screen locked.
+
+## 2026-12-24 · Codex · CX-13 (#40)
+
+Both recovery tests passed with NYC_RECOVERY_DRILL=1 and local PostgreSQL 16.2 binaries, including startup timeout cleanup. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-13
+
+PostgreSQL 16.2 custom-format dump and transaction restore to an empty second database passed. Full Django suite with NYC_RECOVERY_DRILL=1 passed 428 tests. JS 81 passed. No launch of external services. No production checks.
+
+
+### CX-13 review, based on f4e8438
+
+PostgreSQL 16.2 tools on PATH, isolated Linux test environment. `NYC_RECOVERY_DRILL=1 python manage.py test myapp.test_recovery` passed 2 tests, including the timeout and cleanup failure simulation. `NYC_RECOVERY_DRILL=1 python manage.py test myapp` passed 444 tests. `npm test` passed 81. The disposable cluster used only its private socket and the child environment excluded service credentials. Verified both owners and rechecked the original rows after the restore-only insert. No production recovery or recovery-time claim.
 
 ## 2026-12-23 (evening) · CL-25 Push alerts retry · `claude/cl-23-push-alerts-retry` · Claude
 
