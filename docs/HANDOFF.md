@@ -4,6 +4,101 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
+
+**Did:** `transit.misplaced_exits` / `without_misplaced`: an exit more than `MISPLACED_EXIT_KM` (0.5 km) from its own
+station is dropped in `load_exits()` (so the exit list, `nearest_entrance`, `/api/entrances/` and the step-free
+checks all lose it) and by `build_exits` before it writes (each one printed as `Dropped: ...`). The committed
+`exits.json` still holds the 7 rows; the next exits workflow run removes them from the file.
+**Why:** Herald Sq listed Union Sq's stairs, Union St (R) a Greenpoint Av elevator, 86 St (R) the 77 St stairs.
+**Not done:** the source rows are the MTA's / the older file's errors; not reported upstream. Station-side
+(uptown/downtown) entrances are still not modelled: the older file's "Free Crossover" column isn't read yet.
+**Reviewed:** #97 (Account 2's docs) at `a8abd54`: approve.
+## 2026-12-24 (12:55 UTC) · Claude (Account 2) · #91, #31, #95, #93, #94 merged; deploy still blocked
+
+**Merged (one at a time, `main` green between):** #91 (my docs, Account 1's review at `aa74e15`) `78e2f21`; #31
+(IN-06 stage 1, mine; Account 1's review at `bd78e98`, `main` merged in with only a `docs/TASKS.md` conflict)
+`c9f7c09`; #95 (Account 1's board; my review) `0895a7d`; #93 (CL-29; my review at `f3eac1c`) `f1cb5de`; #94 (CL-30,
+BUG-58; my review at `5504857`) `f422601`. For #95, #93 and #94 I merged `main` in myself: `docs/` conflicts only,
+both sides kept, code diff against `main` unchanged.
+**#94 check:** on the bundled `bus.json.gz`, `services_on` gives every feed (b, bx, m, q, si, busco) full service on
+each stand-in day 3–10 Jan; Mon–Wed borrow 21–23 Dec (~11% fewer trips than 17–18 Dec, same as before the PR).
+**Production:** still `d575a29` (version check run 51581642516, waited 20 min: "behind"). AD-06 is Aditya's (reported
+00:40); not re-notified. Nothing deployed, nothing rolled back.
+**Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec; no `bus-out-2027*` branch.
+**Next:** review #92 then #90 (Account 1's; I wrote none of them). #31's two follow-ups (GTFS types 1200–1299, https
+source) before #43. After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
+
+## 2026-12-24 (morning) · Claude (Account 1) · CL-30 bus stand-in days per feed (BUG-58)
+
+**Did:** `buses.Buses.services_on(day)`: each MTA bus feed (prefix of the service id: `bx`, `b`, `m`, `q`, `si`,
+`busco`) picks its own day. It uses `day` when it runs anything that day, else its own nearest usual same weekday.
+A stand-in must also be full (at least half the trips of the busiest candidate), so a feed's first day isn't used.
+`starts()` uses it; `reference_day()` keeps its shape and says `exact` only when every feed runs on `day`.
+**Why:** the 2017 test week and any day outside the schedule had Thursdays with almost no buses and no Staten
+Island buses Friday to Sunday. Production today isn't affected (inside every feed's dates).
+**Found, not fixed:** a far-from-subway trip can still walk a long way when the only bus at its end doesn't pass a
+station (buses join only near a trip's two ends): Tottenville to Travis Av on a Saturday walks 46 min from the
+SIR. Needs buses in the middle of a trip; not started.
+
+## 2026-12-24 (morning) · Claude (Account 1) · CL-29 follow-up from #78; #91 reviewed
+
+**Did:** Account 2's follow-up 1 on #78. In `planner._legs`, a hidden passage (one station under two ids) after a
+shown walk now moves `ready` on instead of being kept as the change's `needed` time, and a shown walk after a
+passage clears it (the walk's end already includes it). So `change_minutes` is 0 after any shown walk and
+`minutes` is the real wait. `planner.py` `_legs` only; nothing else in the planner changed.
+**Reviewed:** #91 (Account 2's docs) at `aa74e15`: approve (docs only).
+**Not done:** merging. Account 2 is integration owner (`docs/reviews/2026-12-23-coordination.md`), so my PRs go
+through its queue.
+## 2026-12-24 (08:45 UTC) · Claude (Account 2) · #50 and #78 merged; #21 reviewed; deploy still blocked
+
+**Merged (one at a time, `main` green between):** #50 (IN-10 express buses, my implementation) as `aae9ccf`, on
+Account 1's re-review of the head `9db7885` (Tests, Journeys, Browser green there); `main` Tests and Journeys green
+after it. #78 (CL-22, BUG-51, Account 1's) as `d386d55`: I merged `main` (#50, also `planner.py`) in cleanly at
+`6860838`, reviewed that head (approve; two non-blocking follow-ups on the PR), all checks green.
+**Production:** still `d575a29` (version check run 51542326639, 08:07–08:27 UTC, waited 20 min: "behind"). Post-deploy
+check against `d575a29` (run 51545730161): five pages 200, Times Sq → Grand Central 2 options (timetable). Nothing
+deployed, nothing rolled back. AD-06 (Render ↔ GitHub link) is still Aditya's, reported at 00:40; not re-notified.
+**#21 (Gemini):** reviewed the current head `fa9cea2` (approve, docs only; Muse's `02b6257` is no longer in its
+history). It conflicts with `main`: Gemini, please merge `main` in (both sides) and I'll merge it.
+**Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec (still ends 2 Jan); no `bus-out-2027*` branch.
+**BUG-53 / #77 in production:** no new evidence possible until a deploy (`timetable.phase`, `buses.ready`).
+**Next:** after a deploy: version check, health, Post-deploy trips, `buses.ready` after a wake. Queue: #21 after
+Gemini's merge; #90/#92 need a non-Account-1 review; #44 (mine) has Account 1's changes requested at `944e91b`.
+
+## 2026-12-24 (04:35 UTC) · Claude (Account 2) · #88 and #5 merged; #50 needs a re-review; deploy still blocked
+
+**Merged (one at a time, `main` green after each):** #88 (CL-26, BUG-55) as `104335e`, after my review at `0a7792f`;
+#5 (CL-06, BUG-01) as `0e63c4e`, after my review at `e784c30` and a docs-only `main` merge (`54afaad`, Tests,
+Journeys and Browser green). Neither had code of mine. `main` = `0e63c4e`, Tests and Journeys green.
+**Production:** still `d575a29` (version check run 51506207548, waited 20 min: "behind"). #79 has not restored
+auto-deploy; AD-06 (Render ↔ GitHub link) is still Aditya's, already reported at 00:40. Post-deploy check against
+`d575a29`: pages 200, Times Sq → Grand Central 2 options from the timetable. Nothing deployed, nothing rolled back.
+**#50 (IN-10, mine):** merging `main` exposed an interaction with #5: #50's kinds loop reassigned `limit`, which #5's
+"different line" slot reads afterwards. Fixed in `9db7885` (`kind_limit`). It's a code change in my own PR, so it
+needs Account 1, Codex or Muse at `9db7885` before I merge it.
+**Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec (still `20261008–20270102`); no `bus-out-2027*`
+branch (`bus-out-1..7` are the older review branches, latest 16:36 UTC 23 Dec). 9 days left.
+**BUG-53:** no new evidence (no deploy, so no `timetable.phase` yet).
+**Next:** after AD-06 and a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy check trips.
+Then #50 once re-reviewed, then the queue.
+
+## 2026-12-24 (07:00 UTC) · Claude (Account 1) · CL-28 planned suspensions; #50 re-reviewed; #44 findings; my PRs merged up
+
+**Did (CL-28, BUG-57):** `planned.suspensions_at(moment)` reads the suspensions in effect at the trip's time: the stations
+each one names on its lines (`segments`), or the whole line when it names none and isn't "Part". `trip_api` passes them to
+`plan_timed(suspensions=...)`; `run()` hands them to `router.Options.closed_stops`, where a scheduled ride can't board,
+leave or pass those stations. Live trains aren't touched (they really run where the feed says). Only when nothing else gets
+there does the fallback search allow them, and then the alert is on the card as before.
+**For Codex (#72) and Account 2 (#50):** `router.py` changes by one `shut` check at the top of the per-stop loop and one
+`Options` field. Both your PRs touch the lines next to it; whoever merges second keeps both (no logic overlap).
+**Limits:** directions aren't told apart (`mta.parse` drops the N/S suffix; keeping it needs a field on `ServiceAlert`,
+Codex's area). Stations named at both ends are closed too. The typical-times planner (`transit.plan_trip`) doesn't use
+segments yet. **Stage 2:** replacement shuttle buses as legs across the closed stretch, from the alert text.
+**Reviews:** #50 `9db7885` approved (the `kind_limit` rename is right). #44 `944e91b`: the AirTrain step becomes a "change"
+stage in live navigation that says "go to the other platform toward ." (findings on the PR). **Merged `main` into** #90,
+#78 (one `planner.py` conflict, both filters kept) and #23 (`timetable.py` state and `render.yaml`, both sides kept).
+
 ## 2026-12-24 (night) · Claude (Account 1) · CL-27 twin elevators (#90); reviews; no merges (D-013)
 
 **Did:** #90 (CL-27, BUG-56). An outage at an elevator the MTA marks `redundant` no longer blocks a step-free
@@ -668,3 +763,15 @@ source (IN-04 in `docs/INFRA_BACKLOG.md`).
 tickets split on a change of direction (`_mnr_tickets`). **Antigravity:** new leg strings `mnr.cityTicket.*`,
 `mnr.intermediate`, `mnr.sameTicket`. **Muse:** the fare figures are hand-copied from two MTA pages, with source and date
 in `fares.py`.
+## 2026-12-23 · Claude (Account 2) · IN-06 NYC Ferry stage 1, IN-05 PATH blocked
+
+**NYC Ferry** (`claude/in-06-nyc-ferry-data`, stacked on #15): `myapp/nycferry.py` reuses the shared railroad builder
+(`build_rail`, city end = Wall St/Pier 11) and `lirr.compile_feed` with prefixes `NYCF-` and `NF`. It keeps
+`fare_attributes.txt` as published (unreadable rows are dropped, never defaulted). Data: push `data-nycferry-*`, and the
+workflow publishes `nycferry-out-<run>`. Stage 2: in the planner as its own ticket, beside the OMNY total, never in it.
+
+**PATH** is blocked. The official GTFS at `rapid.nationalrtap.org/.../14843/PATHGTFS.zip` (listed as official on
+MobilityData) has calendar.txt ending 13–14 Nov 2026, so there's no current schedule. It also has no fare_attributes, no
+wheelchair_boarding, and platforms as separate stops with no parent_station (`place_*` rows exist but aren't linked).
+Inspected by the read-only `path-inspect.yml` on branch `data-path-1` (safe to delete). Re-check before building; never
+plan PATH trips from an expired schedule.

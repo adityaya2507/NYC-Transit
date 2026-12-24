@@ -1,4 +1,4 @@
-"""Rules every planned trip must obey, and a repeatable set of 560 New York journeys to check them on (CL-17).
+"""Rules every planned trip must obey, and a repeatable set of 600 New York journeys to check them on (CL-17).
 
     python manage.py check_journeys            # all of them (about 5 minutes)
     python manage.py check_journeys --every 8  # a quick sample (the normal test suite runs this one)
@@ -26,7 +26,8 @@ MAX_EARLY_SECONDS = 60 * 60  # an arrive-by trip shouldn't get there more than a
 ROUNDING_MINUTES = 1.5
 SUSPENDABLE = ["1", "2", "4", "6", "7", "A", "C", "E", "F", "N", "Q", "R", "L", "D"]
 COUNTS = {"depart": 120, "overnight": 80, "arrive_by": 120, "step_free": 80, "disrupted": 60, "weekend": 40,
-          "address": 40, "railroad": 20}
+          "address": 40, "railroad": 20, "planned_work": 40}
+PLANNED_WORK_STATIONS = (3, 7)  # a weekend suspension closes this many stations in a row (from, to)
 
 
 @dataclass
@@ -91,6 +92,24 @@ def cases(table):
                                     "depart": at(WEDNESDAY, [8, 12, 18])}))
     for _ in range(COUNTS["railroad"]):
         out.append(Case("railroad", {**pair(), "modes": ["subway", tr.LIRR], "depart": at(WEDNESDAY, [8, 12, 18])}))
+    # CL-28: weekend work closes a stretch of one line (no trains between two stations). Last, so the
+    # random draws above (and the journeys they pick) stay the same.
+    patterns = defaultdict(list)
+    for p in table.patterns:
+        if p["route"] in SUSPENDABLE and len(p["stops"]) > PLANNED_WORK_STATIONS[1]:
+            patterns[p["route"]].append(p["stops"])
+    for _ in range(COUNTS["planned_work"]):
+        line = rnd.choice(sorted(patterns))
+        stops = rnd.choice(patterns[line])
+        size = rnd.randint(*PLANNED_WORK_STATIONS)
+        first = rnd.randrange(1, len(stops) - size)  # at least one open station on each side
+        closed = frozenset(stops[first:first + size])
+        # From one side of the closed stretch to the other, on that line: the trip the work gets in the way of.
+        ends = {"start": rnd.choice(stops[:first]), "goal": rnd.choice(stops[first + size:])}
+        if ends["start"] in closed or ends["goal"] in closed or tr.same_complex(ends["start"], ends["goal"]):
+            ends = pair()  # a pattern that passes a station twice: any trip instead
+        out.append(Case("planned_work", {**ends, "depart": at(rnd.choice([SATURDAY, SUNDAY]), [9, 14, 20]),
+                                         "suspensions": {"segments": {line: closed}}}))
     return out
 
 
@@ -104,6 +123,14 @@ def problems_with(case, answer):
     overnight = (ask.get("depart") or ask["arrive_by"]).hour < 6 or (ask.get("depart") or ask["arrive_by"]).hour == 23
     suspended = {r for r, s in ask.get("problems", {}).items() if s in tr.CLOSED_STATUSES}
     uses_suspended = lambda o: any(leg.get("route") in suspended for leg in o["legs"])
+    segments = (ask.get("suspensions") or {}).get("segments") or {}
+
+    def through_closed(o):  # rides a line where it isn't running (CL-28)
+        for leg in o["legs"]:
+            shut = segments.get(leg.get("route")) if leg["kind"] == "ride" else None
+            if shut and ({leg["from"].get("id"), leg["to"].get("id")} | {s.get("id") for s in leg.get("stops", [])}) & shut:
+                return True
+        return False
     for o in answer["options"]:
         rides = [leg for leg in o["legs"] if leg["kind"] == "ride"]
         if not rides:
@@ -139,6 +166,8 @@ def problems_with(case, answer):
                 found.add("waits over 45 minutes for a change")
         if uses_suspended(o) and not (o["disrupted"] and all(uses_suspended(x) for x in answer["options"])):
             found.add("uses a suspended line though another way exists")
+        if through_closed(o) and not all(through_closed(x) for x in answer["options"]):
+            found.add("rides through planned work though another way exists")
         for end, leg, side in (("start", o["legs"][0], "from"), ("goal", o["legs"][-1], "to")):
             sid = (leg.get(side) or {}).get("id")
             if end in ask and not (sid and tr.same_complex(sid, ask[end])):
@@ -158,6 +187,20 @@ def problems_with(case, answer):
     return sorted(found)
 
 
+def _planned_work_avoidable(case, answer):
+    """Every option rides through the closed stretch: right only if there's no way at all without that line."""
+    segments = (case.ask.get("suspensions") or {}).get("segments") or {}
+    if not segments or not answer["options"]:
+        return []
+    shut = lambda leg: segments.get(leg.get("route")) or frozenset()
+    touches = lambda leg: leg["kind"] == "ride" and bool(
+        ({leg["from"].get("id"), leg["to"].get("id")} | {s.get("id") for s in leg.get("stops", [])}) & shut(leg))
+    if not all(any(touches(leg) for leg in o["legs"]) for o in answer["options"]):
+        return []  # problems_with judges the mixed case
+    without = planner.plan_timed(live=False, **{**case.ask, "exclude": [*case.ask.get("exclude", ()), *segments]})
+    return ["rides through planned work though another way exists"] if without and without["options"] else []
+
+
 def run(every=1, table=None, progress=None):
     """Plan every `every`th journey. Returns (number checked, [(case, problems)], [refused cases]).
 
@@ -174,7 +217,7 @@ def run(every=1, table=None, progress=None):
                 refused.append(case)
             elif answer is None:
                 wrong.append((case, ["no answer"]))
-            elif found := problems_with(case, answer):
+            elif found := problems_with(case, answer) or _planned_work_avoidable(case, answer):
                 wrong.append((case, found))
             if progress:
                 progress(n, len(chosen))

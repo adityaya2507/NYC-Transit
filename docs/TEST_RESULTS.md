@@ -3,6 +3,38 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · CL-31 exits at the wrong station · `claude/cl-31-misplaced-exits` · Claude (Account 1)
+
+- New `myapp.test_misplaced_exits` (10 tests: shipped data has no exit over 500 m from its station; Herald Sq,
+  Union St and 86 St keep only their own; the unit functions; the builder drops and reports a far exit). Before the
+  `transit.py` / `build_exits.py` change: 5 failures, 5 errors.
+- `python manage.py test myapp`: 699 OK. `npm test`: 151 pass, 0 fail. `check_journeys`: 560, 0 wrong, 6 step-free
+  refusals (as on `main`).
+- Distances in the shipped `exits.json`: farthest real exit 0.30 km (191 St), nearest misplaced one 0.87 km; 7 dropped.
+
+## 2026-12-24 · CL-30 bus stand-in days per feed · `claude/cl-30-bus-stand-in-feeds` · Claude (Account 1)
+
+- 3 new tests in `myapp.test_bus_feed.StandInDayTests` (per-feed stand-in, partial first day skipped, every borough
+  has buses on each day of the 2017 test week in the bundled schedule). Before the `buses.py` change: 2 errors, 1 failure.
+- `python manage.py test myapp`: 679 OK. `npm test`: 151 pass, 0 fail. `test_routing_matrix` OK. `check_journeys`: 560, 0 wrong, 6 step-free refusals (as on `main`).
+- Probe (not committed): 40 random trips between bus stops over 1.5 km from the subway, 2017 week. Flatbush → Travis Av,
+  Sat 09:52: 212 min with a 93-min walk before, 131 min with the S62 after.
+
+## 2026-12-24 · CL-29 change time after a walk · `claude/cl-29-change-after-walk` · Claude (Account 1)
+
+- New `test_phase2.JourneyTests.test_change_after_a_walk_and_a_passage` (a real 2017 change at 125 St with a
+  shown walk and a hidden passage put in, both orders). Before the `planner.py` change it fails:
+  `change_minutes` 2.0 instead of 0, `minutes` 7.0 instead of 5.0.
+- `python manage.py test myapp`: 677 OK. `npm test`: 151 pass, 0 fail.
+- Synthetic: no such change was found in the bundled data (Account 2 looked on #78), so this is a guard.
+
+## 2026-12-24 · CL-28 planned suspensions · `claude/cl-28-planned-suspensions` · Claude (Account 1)
+
+- `myapp.test_planned_suspensions`: 14 tests, OK. Without the `router.py` / `planner.py` / `planned.py` / `transit.py` changes: 14 errors (no `closed_stops`, `suspensions` or `suspensions_at`). Reproduced first: Times Sq to W 168 St on Saturday 11:00 (2017 timetable) with the 1 closed from 125 St to 191 St still gave the 1 straight through; now the 1 to Columbus Circle and the A.
+- `python manage.py check_journeys`: 600 journeys (40 new planned-work ones, each from one side of a closed stretch to the other), 0 wrong, 6 step-free trips refused (as before). With the planner ignoring the suspensions, 13 of the 40 are flagged "rides through planned work though another way exists".
+- `python manage.py test myapp`: 680 OK. `npm test`: 145 pass, 0 fail.
+- Not checked against real MTA alerts (this workspace can't reach api-endpoint.mta.info: proxy 403). Whether the MTA names the end stations of a suspension (where trains turn) isn't verified; they're treated as closed for that line.
+
 ## 2026-12-24 · CL-27 twin elevators · `claude/cl-27-redundant-elevators` · Claude (Account 1)
 
 - `myapp.test_redundant_elevators`: 13 tests, OK. Without the `accessibility.py` and `build_elevators.py` changes: 3 failures, 3 errors.
