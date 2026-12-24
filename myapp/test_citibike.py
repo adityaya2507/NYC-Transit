@@ -64,6 +64,15 @@ class NearTests(SimpleTestCase):
         self.assertNotIn("bikes", docks["d"])
         self.assertEqual((docks["e"]["known"], docks["e"]["reason"]), (False, "not_installed"))
 
+    def test_future_reported_timestamps_are_not_trusted_as_live(self):
+        status = {"station_id": "a", "num_bikes_available": 5, "num_docks_available": 30,
+                  "is_installed": 1, "is_renting": 1, "is_returning": 1,
+                  "last_reported": NOW + citibike.CITIBIKE_CLOCK_SKEW_SECONDS + 1}
+        dock = citibike.describe("a", INFO["data"]["stations"][0], status, NOW)
+        self.assertFalse(dock["known"])
+        self.assertEqual(dock["reason"], "stale")
+        self.assertNotIn("bikes", dock)
+
     def test_status_feed_down_lists_docks_without_counts(self):
         with mock.patch.object(citibike, "_get", fake_get(status=OSError("timeout"))):
             result = citibike.near(TIMES_SQ, 600, now=NOW)
