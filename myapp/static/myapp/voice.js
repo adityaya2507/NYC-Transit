@@ -22,6 +22,34 @@ export const MAX_QUEUED = 4;
 export const CHARS_PER_SECOND = 10; // slow speech, so a long sentence isn't cut as "stuck"
 export const STUCK_MARGIN_MS = 4000;
 export const RESTART_DELAY_MS = 60; // after cancel(), Chrome can drop an immediate speak()
+export const VOICE_KEY = "nyc-transit-nav-voice";
+
+export function normalizeSpeech(text) {
+  return String(text || "")
+    .replace(/\s+/g, " ")
+    .replace(/\bJFK\b/g, "J F K")
+    .replace(/\bNYC\b/g, "New York")
+    .replace(/\bAirTrain\b/g, "Air Train")
+    .replace(/\bLIRR\b/g, "L I R R")
+    .replace(/\bMNR\b/g, "M N R")
+    .trim();
+}
+
+export function voiceScore(voice, code) {
+  const want = String(code || "en-US").toLowerCase();
+  const have = String(voice?.lang || "").toLowerCase();
+  let score = have === want ? 100 : have.split(/[-_]/)[0] === want.split("-")[0] ? 50 : 0;
+  if (!score) return 0;
+  const name = String(voice?.name || "").toLowerCase();
+  if (/natural|enhanced|premium|neural|wavenet|siri/.test(name)) score += 40;
+  if (/compact|novelty|boing|bad news|good news|whisper/.test(name)) score -= 30;
+  if (voice?.localService) score += 15;
+  return score;
+}
+
+export function chooseVoice(voices, code) {
+  return [...(voices || [])].sort((a, b) => voiceScore(b, code) - voiceScore(a, code))[0] || null;
+}
 
 export const expectedMs = (text) => Math.round((text.length / CHARS_PER_SECOND) * 1000) + STUCK_MARGIN_MS;
 
@@ -41,14 +69,18 @@ export function createVoice(opts = {}) {
   let current = null; // {text, priority, utterance, watchdog}
   let restart = null; // pending timer after a cancel
   const said = new Map(); // text -> when it was last started
+  const preferredVoice = opts.preferredVoice || null;
 
   const available = () => !!(synth && Utterance);
 
   function voiceFor(code) {
     try {
       const voices = synth.getVoices?.() || [];
-      const base = code.split("-")[0];
-      return voices.find((v) => v.lang === code) || voices.find((v) => (v.lang || "").split(/[-_]/)[0] === base) || null;
+      if (preferredVoice) {
+        const preferred = voices.find((v) => v.voiceURI === preferredVoice);
+        if (preferred) return preferred;
+      }
+      return chooseVoice(voices, code);
     } catch (_) {
       return null;
     }
@@ -65,8 +97,10 @@ export function createVoice(opts = {}) {
     const code = lang();
     let u;
     try {
-      u = new Utterance(item.text);
+      u = new Utterance(normalizeSpeech(item.text));
       u.lang = code;
+      u.rate = 0.92;
+      u.pitch = 1;
       const voice = voiceFor(code);
       if (voice) u.voice = voice;
     } catch (_) {

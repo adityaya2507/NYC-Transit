@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVoice, expectedMs, MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS } from './voice.js';
+import { chooseVoice, createVoice, expectedMs, normalizeSpeech, MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS } from './voice.js';
 
 // A fake speechSynthesis that behaves like the real one: cancel() stops the current utterance and
 // drops the ones waiting (firing no `end`, as Safari does), speak() queues.
@@ -153,4 +153,14 @@ test('cancel() stops everything, and an old utterance ending late changes nothin
   advance(60000);
   assert.deepEqual(heard, []);
   assert.equal(synth.speaking, false);
+});
+
+test('voice selection prefers natural voices and acronyms are normalized for speech', () => {
+  const voices = [
+    { lang: 'en-US', name: 'Alex', localService: true, voiceURI: 'alex' },
+    { lang: 'en-US', name: 'Samantha Natural', localService: true, voiceURI: 'samantha' },
+  ];
+  assert.equal(chooseVoice(voices, 'en-US').voiceURI, 'samantha');
+  assert.equal(normalizeSpeech('Take the JFK AirTrain at NYC'), 'Take the J F K Air Train at New York');
+  assert.equal(normalizeSpeech('Take  LIRR  then MNR'), 'Take L I R R then M N R');
 });

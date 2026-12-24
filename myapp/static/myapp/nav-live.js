@@ -18,7 +18,7 @@ import {
   tripAhead, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
-import { createVoice } from "./voice.js";
+import { createVoice, VOICE_KEY } from "./voice.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-nav";
@@ -85,6 +85,7 @@ export function startNavigation(opts) {
     Utterance: window.SpeechSynthesisUtterance,
     lang: () => VOICE_LANGS[getLang()] || "en-US",
     muted,
+    preferredVoice: (() => { try { return localStorage.getItem(VOICE_KEY) || null; } catch (_) { return null; } })(),
   });
   let departures = null; // minutes until each live one, as of departuresAt
   let departuresAt = 0;
