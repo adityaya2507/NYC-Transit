@@ -4,6 +4,12 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 · Muse · MU-02 keyboard autocomplete
+
+**Did:** regression tests for keyboard selection in place search (new `place-search-keyboard.test.mjs`, 9 tests) exposed and fixed four bugs in `attachPlaceSearch`: Escape could be undone by a pending debounce/in-flight answer re-rendering the dropdown; double Enter could double-pick; IME composition Enter picked a suggestion instead of confirming text; arrow-key order didn't match display order (station rows created before place rows but shown after), so auto-highlight lit a row that wasn't first shown. Highlight is now preserved by name across async re-renders of the same query. Full JS suite 162/162.
+**Overlap:** #110 touches `searchPlaces`/`MIN_CHARS` in the same file, different hunks; #106 no longer touches `place-search.js`. Suggested order #107 → #110 → this.
+**Benchmark:** medium-confidence candidates verified offline: 250 solid (224 verified + 26 corrected), taking 519 → 769 once added; 231 remain to 1,000. Next stage adds them after #107 merges.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for

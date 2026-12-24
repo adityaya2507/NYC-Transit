@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-02 keyboard autocomplete · `muse/mu-02-keyboard-autocomplete` · Muse
+
+- New `place-search-keyboard.test.mjs`: 9 tests (arrow wrap + aria, Enter picks highlighted, stale-response guard, Escape, double Enter, IME composition, display-order arrows, highlight preserved across re-render). 3 failed before the fix, exposing real bugs; full JS suite 162/162 pass after.
+
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
 - New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and

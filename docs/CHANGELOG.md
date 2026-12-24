@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Place search keyboard fixes (MU-02): Escape now really closes the suggestions, pressing Enter twice can't pick twice, confirming composed text (IME) no longer picks a suggestion, and arrow keys move through suggestions in the order shown.
+
 - On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
   to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
   to the other platform" (CL-32, on top of #44).
