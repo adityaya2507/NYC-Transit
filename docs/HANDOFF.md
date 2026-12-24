@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (04:35 UTC) · Claude (Account 2) · #88 and #5 merged; #50 needs a re-review; deploy still blocked
+
+**Merged (one at a time, `main` green after each):** #88 (CL-26, BUG-55) as `104335e`, after my review at `0a7792f`;
+#5 (CL-06, BUG-01) as `0e63c4e`, after my review at `e784c30` and a docs-only `main` merge (`54afaad`, Tests,
+Journeys and Browser green). Neither had code of mine. `main` = `0e63c4e`, Tests and Journeys green.
+**Production:** still `d575a29` (version check run 51506207548, waited 20 min: "behind"). #79 has not restored
+auto-deploy; AD-06 (Render ↔ GitHub link) is still Aditya's, already reported at 00:40. Post-deploy check against
+`d575a29`: pages 200, Times Sq → Grand Central 2 options from the timetable. Nothing deployed, nothing rolled back.
+**#50 (IN-10, mine):** merging `main` exposed an interaction with #5: #50's kinds loop reassigned `limit`, which #5's
+"different line" slot reads afterwards. Fixed in `9db7885` (`kind_limit`). It's a code change in my own PR, so it
+needs Account 1, Codex or Muse at `9db7885` before I merge it.
+**Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec (still `20261008–20270102`); no `bus-out-2027*`
+branch (`bus-out-1..7` are the older review branches, latest 16:36 UTC 23 Dec). 9 days left.
+**BUG-53:** no new evidence (no deploy, so no `timetable.phase` yet).
+**Next:** after AD-06 and a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy check trips.
+Then #50 once re-reviewed, then the queue.
+
 ## 2026-12-24 (00:40 UTC) · Claude (Account 2) · integration owner; #86 merged; deploy still blocked
 
 **Integration owner from 00:06 UTC:** Account 2 (Aditya's Release and Integration Engineer). The single merge queue
