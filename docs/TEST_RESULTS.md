@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · CL-36 no free subway transfer across a railroad ride (BUG-63) · `claude/cl-36-own-ticket-transfer` · Claude (Account 1)
+
+- New: `myapp/test_own_ticket_transfer.py`, 8 tests. Without the `fares.py` change, 2 fail (subway → LIRR → subway and
+  subway → Metro-North → subway: second subway `0.0` instead of `3.0`); the 6 that keep subway/bus transfers, the express
+  step-up and the two-hour window pass before and after.
+- `python manage.py test myapp`: 779 OK, 3 skipped (the usual live-feed and PostgreSQL-only skips). `npm test`: 157 pass, 0 fail.
+- Journeys suite not rerun: the change is in fares only; routing is unchanged.
+
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
 - New: `nav-core.test.mjs` "the AirTrain is its own step" (to and from the airport, other legs untouched) and

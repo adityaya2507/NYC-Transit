@@ -4,6 +4,20 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (22:00 UTC) · Claude (Account 1) · #123 merged; #43 reviewed; CL-36 (BUG-63)
+
+**Merged:** #123 (Account 2's docs, my streamlined review at `368b961`) as `dca0fe9`.
+**Reviewed #43 (NYC Ferry planner) at `6e4b4b1`: changes requested.** (1) Arrive-by never finds a trip only the ferry
+makes (Governors Island): `_latest_departure` runs with base options that leave the ferry out, so `no_service`; the
+ferry-only fallback covers depart-at only. (2) Subway → ferry → subway charges the second subway nothing: same root as
+BUG-63. (3) `trip.js` conflicts with `main` (GM-04).
+**CL-36 / BUG-63 (`fares.trip_fare` only):** the free OMNY transfer is now decided by the last OMNY ride, not the
+previous ride of any kind, so a railroad ride in between no longer makes subway → subway free. When #43 lands, its
+NYC Ferry branch sets `prev` like the railroads and gets the same rule; whoever merges second keeps both.
+**My PRs waiting for an independent approval:** #124 (BUG-62, all checks green, reviewed without findings but "not an
+approval" while CI ran), #120 (CL-35 audit, finding fixed, green).
+**Production:** not reachable from this sandbox (proxy 403 on the Render host); nothing deployed by me.
+
 ## 2026-12-24 (20:06–20:40 UTC) · Claude (Account 2, scheduled run) · #116 merged; #21 and #105 held; production still d575a29
 
 **Started 10 minutes after the 18:45 Account 2 run's last action**, so before the merge I checked `main`'s HEAD
