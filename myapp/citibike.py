@@ -33,6 +33,7 @@ FETCH_TIMEOUT_SECONDS = 10
 INFO_CACHE_SECONDS = 6 * 3600
 STATUS_CACHE_SECONDS = 60
 STALE_SECONDS = 15 * 60  # a station that hasn't reported for this long: counts not shown
+CITIBIKE_CLOCK_SKEW_SECONDS = 60
 DEFAULT_RADIUS_M = 600
 MAX_RADIUS_M = 2000
 MAX_RESULTS = 10  # the nearest docks (trip planning, IN-09 stage 2)
@@ -100,7 +101,13 @@ def describe(station_id, info, status, now):
     if not status:
         return {**out, "known": False, "reason": "no_status"}
     reported = status.get("last_reported")
-    age = None if not isinstance(reported, (int, float)) or reported <= 0 else max(0, int(now - reported))
+    if not isinstance(reported, (int, float)) or reported <= 0:
+        age = None
+    else:
+        age = max(0, int(now - reported))
+    if isinstance(reported, (int, float)) and reported > 0 and reported - now > CITIBIKE_CLOCK_SKEW_SECONDS:
+        return {**out, "known": False, "reason": "stale",
+                "age_seconds": int(reported - now)}
     if not status.get("is_installed", 1):
         return {**out, "known": False, "reason": "not_installed"}
     if age is None or age > STALE_SECONDS:
