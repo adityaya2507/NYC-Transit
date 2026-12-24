@@ -343,7 +343,7 @@ test('the wait is not counted twice, and your walking pace counts', () => {
 const HOWARD_BEACH = { id: 'H03', name: 'Howard Beach-JFK Airport', lat: 40.6604, lon: -73.8302 };
 const TERMINAL_4 = { name: 'Terminal 4', lat: 40.6441, lon: -73.7822 };
 const airtrainLeg = (from, to) => ({ kind: 'walk', transfer: true, how: 'airtrain', from, to, minutes: 15, walked_minutes: 69,
-  airtrain: { fare: 8.75, every_min: [4, 12], timed: false } });
+  airtrain: { fare: 8.75, every_min: [5, 15], timed: false } });
 const aRide = { kind: 'ride', route: 'A', from: { id: 'A27', name: '59 St-Columbus Circle', lat: 40.768, lon: -73.982 }, to: HOWARD_BEACH, toward: ['Far Rockaway'] };
 
 test('navigation: the AirTrain is its own step, not a walk to the terminal or a platform change', () => {
@@ -352,7 +352,7 @@ test('navigation: the AirTrain is its own step, not a walk to the terminal or a 
   assert.equal(toAirport[2].airtrain, true);
   assert.deepEqual(airtrainStep(toAirport[2].leg), {
     title: ['airtrain.stepTo', {}],
-    how: ['airtrain.stepHow', { min: 4, max: 12, allow: 15 }],
+    how: ['airtrain.stepHow', { min: 5, max: 15, allow: 15 }],
   });
   // Leaving the airport: the first step, titled with the station it takes you to.
   const back = { ...aRide, from: HOWARD_BEACH, to: aRide.from };

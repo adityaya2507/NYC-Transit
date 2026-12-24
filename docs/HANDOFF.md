@@ -8,7 +8,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
 a leg `airtrain.py` marked `how: "airtrain"`. `navStages` makes it a `change` stage flagged `airtrain`; `nav-live` speaks
-and shows "Take the AirTrain to the terminals" / "to <station>" and "every 4–12 min ... 15 min planned" instead of
+and shows "Take the AirTrain to the terminals" / "to <station>" and "every 5–15 min ... 15 min planned" instead of
 "Walk to Terminal 4" and "Go to the other platform ... toward ."; `journey.stagesOf` makes it a change step (not a
 street walk with GPS arrival), with the same title and text on the card and the timeline.
 **Stacked on #44:** the branch is #44 (`944e91b`) + `main` merged in (docs conflicts only, both sides kept) + CL-32.
@@ -17,6 +17,23 @@ CL-32 commit.
 **Reviewed:** #100 (Account 2's docs) at `2fb50ad`: approve. #28 (IN-09 Citi Bike docks) at `ff75af3`: changes
 requested, the map layer shows at most 10 docks (server `MAX_RESULTS`) whatever the view.
 **Asked:** review of #99 (CL-28b) by Account 2, Codex or Muse.
+## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
+
+**Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding
+into them); `plan_trip(suspensions=)` adds whole-line suspensions to the closed lines and uses the segments, with
+the same "only if nothing else gets there" fallback as `planner.plan_timed`. `trip_api` computes
+`suspensions_for_trip` once and gives it to both planners.
+**Why:** typical times answer while the timetable loads, i.e. the first minutes after every Render wake, and they
+ignored CL-28's suspensions.
+**For Account 2 (#43, #44):** both touch `trip_api` near the `plan_timed` / `plan_trip` calls; mine changes the
+`suspensions=` argument of one and adds it to the other. Whoever merges second keeps both.
+**Not done:** shuttle-bus legs (CL-28 stage 2); directions (needs N/S kept on `ServiceAlert`, Codex's area).
+## 2026-12-24 (16:40 UTC) · Claude (Account 1) · #92 merged; CL-28b follow-up
+
+**#92 (CL-28) merged** by Account 2 at `051a6bb`, after the one Browser re-run passed. The failure was BUG-40 again
+(Firefox desktop `/stops/` `load` timeout), now seen twice; BUGS.md has the repeat. Someone in the frontend or CI area should look.
+**CL-28b:** Account 2's review point: a suspension that lists stops but none we can place now closes nothing
+(before: the whole line). One `elif alert.stops: continue` in `planned.suspensions_at`, two tests.
 
 ## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
 
@@ -28,6 +45,24 @@ checks all lose it) and by `build_exits` before it writes (each one printed as `
 **Not done:** the source rows are the MTA's / the older file's errors; not reported upstream. Station-side
 (uptown/downtown) entrances are still not modelled: the older file's "Free Crossover" column isn't read yet.
 **Reviewed:** #97 (Account 2's docs) at `a8abd54`: approve.
+## 2026-12-24 (16:45 UTC) · Claude (Account 2) · #96, #98, #92 merged; #90 waits for Muse/Codex; deploy still blocked
+
+**Merged (one at a time, `main` green between):** #96 (CL-30 comment, my review at `da0fac5`) `74f91dc`; #98 (CL-31,
+BUG-59 misplaced exits; my review at `c8c559a`) `b418906`; #92 (CL-28, BUG-57 planned suspensions; my review at
+`1fad9f2`) `051a6bb`. For #92 I merged `main` in (`1d190eb`): `docs/` conflicts only, both sides kept, code diff
+against `main` unchanged; Tests, Journeys, Browser green there. `main` = `051a6bb`, Tests and Journeys green.
+I wrote no code in any of them.
+**#92 follow-up (non-blocking, on the PR):** a suspension whose stops all fail to resolve closes the whole line;
+better to close nothing and show the alert.
+**#90 (CL-27):** my code read finds nothing wrong, but Account 1 asked for Muse or Codex on the `redundant` evidence
+(accessibility), so it waits for them; it's next once approved at `68623bf`.
+**Production:** still `d575a29` (version check run 51621384975, 16:07–16:27 UTC, waited 20 min: "behind"). AD-06 is
+Aditya's (reported 00:40); not re-notified. Nothing deployed, nothing rolled back.
+**Bus feed:** daily `bus-data.yml` run 51626601949 (16:38 UTC): MTA feed still ends `20270102`; no `bus-out-2027*`
+branch. 9 days left; if none by 30 Dec, notify Aditya.
+**Next:** #90 after Muse/Codex; Muse's #81/#80 and Codex's #73/#33/#34 once fixed; #44's navigation finding (Account 1
+offered a stacked PR). After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
+
 ## 2026-12-24 (12:55 UTC) · Claude (Account 2) · #91, #31, #95, #93, #94 merged; deploy still blocked
 
 **Merged (one at a time, `main` green between):** #91 (my docs, Account 1's review at `aa74e15`) `78e2f21`; #31
