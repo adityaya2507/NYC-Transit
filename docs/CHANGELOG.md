@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Bus times on days the bundled schedule doesn't reach come from each borough's own usual day, so Staten Island
+  keeps its buses and a feed's half-empty first day is never used (CL-30, BUG-58).
 - Navigation's missed-connection warning uses the right slack when a change has both a walk between platforms
   and a passage inside one station: the passage is no longer counted twice or left out (CL-29).
 - Buses are only boarded and left where the MTA's timetable says they stop: express buses pick up only in the
