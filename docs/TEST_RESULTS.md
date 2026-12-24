@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · CL-28b unresolved suspension stops · `claude/cl-28b-unresolved-stops` · Claude (Account 1)
+
+- `myapp.test_planned_suspensions`: 16 OK (2 new). Before the `planned.py` change: 1 failure (all-unknown stops closed line 1).
+- `python manage.py test myapp`: 715 OK. `npm test`: 151 pass, 0 fail.
+
 ## 2026-12-24 · CL-31 exits at the wrong station · `claude/cl-31-misplaced-exits` · Claude (Account 1)
 
 - New `myapp.test_misplaced_exits` (10 tests: shipped data has no exit over 500 m from its station; Herald Sq,
