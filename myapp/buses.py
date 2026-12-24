@@ -42,6 +42,10 @@ FEEDS = {  # borough feeds + MTA Bus Company; first URL that works wins
     "busco": ["https://rrgtfsfeeds.s3.amazonaws.com/gtfs_busco.zip", "http://web.mta.info/developers/data/busco/google_transit.zip"],
 }
 ROUND_SECONDS = 30
+# GTFS pickup_type / drop_off_type: 1 = none at this stop (express buses pick up only in the outer
+# boroughs, drop off only in Manhattan, and pass highway timing points such as the NJ Turnpike with neither;
+# 2 and 3, by arrangement, still count as a stop). Review of #50.
+NO_SERVICE_FLAG = "1"
 MERGE_SECONDS = 90  # neighbouring hours whose running times differ by less than this share a group
 NODE_PREFIX = "bus:"
 BUS_BLUE = "#0039A6"
@@ -124,12 +128,14 @@ def compile_feeds(feeds):
                 return
             route, direction, service, sign = info
             rows.sort()
-            seq = [stop for _, _, stop in rows]
+            seq = [stop for _, _, stop, _, _ in rows]
+            no_pickup = tuple(i for i, row in enumerate(rows) if row[3] == NO_SERVICE_FLAG)
+            no_dropoff = tuple(i for i, row in enumerate(rows) if row[4] == NO_SERVICE_FLAG)
             start = rows[0][1]
-            offsets = [round((t - start) / ROUND_SECONDS) * ROUND_SECONDS for _, t, _ in rows]
+            offsets = [round((t - start) / ROUND_SECONDS) * ROUND_SECONDS for _, t, _, _, _ in rows]
             for i in range(1, len(offsets)):  # never earlier than the stop before
                 offsets[i] = max(offsets[i], offsets[i - 1])
-            gkey = (route, direction, tuple(seq))
+            gkey = (route, direction, tuple(seq), no_pickup, no_dropoff)
             groups[gkey].append((service, start, offsets))
             signs[gkey][sign] += 1
 
@@ -146,7 +152,8 @@ def compile_feeds(feeds):
                 current, rows = trip_id, []
             clock = row.get("departure_time") or row.get("arrival_time")
             if clock and trip_id in trips:
-                rows.append((int(row["stop_sequence"]), _seconds(clock), row["stop_id"]))
+                rows.append((int(row["stop_sequence"]), _seconds(clock), row["stop_id"],
+                             (row.get("pickup_type") or "0").strip(), (row.get("drop_off_type") or "0").strip()))
         if current is not None:
             finish(current, rows)
         if leftovers:
@@ -155,7 +162,7 @@ def compile_feeds(feeds):
 
     patterns = []
     for gkey, trips in groups.items():
-        route, direction, seq = gkey
+        route, direction, seq, no_pickup, no_dropoff = gkey
         trips.sort(key=lambda x: x[1])
         by_hour = defaultdict(list)
         for trip in trips:
@@ -178,7 +185,8 @@ def compile_feeds(feeds):
             for service, start, _ in members:
                 starts[service].append(start)
             patterns.append({"route": route, "dir": direction, "stops": list(seq), "offsets": profile, "headsign": headsign,
-                             "trips": {s: sorted(v) for s, v in starts.items()}})
+                             "trips": {s: sorted(v) for s, v in starts.items()},
+                             "no_pickup": list(no_pickup), "no_dropoff": list(no_dropoff)})
     used = sorted({sid for p in patterns for sid in p["stops"]})
     index = {sid: i for i, sid in enumerate(used)}
     return {
@@ -191,7 +199,10 @@ def compile_feeds(feeds):
         "routes": routes,
         "patterns": [{"route": p["route"], "dir": p["dir"], "headsign": p["headsign"],
                       "stops": _pack([index[x] for x in p["stops"]]), "offsets": _pack(p["offsets"]),
-                      "trips": {svc: _pack(v) for svc, v in p["trips"].items()}} for p in patterns],
+                      "trips": {svc: _pack(v) for svc, v in p["trips"].items()},
+                      # positions in "stops" where the bus doesn't pick up / let off (left out when none)
+                      **({"no_pickup": _pack(p["no_pickup"])} if p["no_pickup"] else {}),
+                      **({"no_dropoff": _pack(p["no_dropoff"])} if p["no_dropoff"] else {})} for p in patterns],
     }
 
 
@@ -219,7 +230,7 @@ EXPRESS = re.compile(r"^(BM|BxM|BXM|QM|SIM|X)\d", re.I)  # premium-fare express 
 
 
 def is_express(route):
-    """Express buses cost a premium fare (no free transfer from the subway), so trips skip them."""
+    """Express buses (BM, BxM, QM, SIM, X): a premium fare ($7.25, or a step-up after a local ride; fares.py)."""
     return bool(EXPRESS.match(route or ""))
 
 
@@ -250,7 +261,7 @@ def _active(services, day):
 
 class Pattern:
     """One bus stop pattern; numbers in compact arrays (there are ~9,000 of these)."""
-    __slots__ = ("route", "dir", "headsign", "stop_index", "offsets", "trips", "stops")
+    __slots__ = ("route", "dir", "headsign", "stop_index", "offsets", "trips", "stops", "no_pickup", "no_dropoff")
 
     def __init__(self, raw, stop_ids):
         intern = sys.intern
@@ -265,6 +276,10 @@ class Pattern:
             self.offsets = array("i", raw["offsets"])
             self.trips = {intern(svc): array("i", v) for svc, v in raw["trips"].items()}
         self.stops = _StopIds(self.stop_index, stop_ids)
+        # Positions where the bus doesn't pick up / let off (GTFS pickup_type / drop_off_type 1); older files
+        # have neither key, and then every stop counts as both, as before.
+        self.no_pickup = frozenset(_unpack(raw["no_pickup"])) if raw.get("no_pickup") else frozenset()
+        self.no_dropoff = frozenset(_unpack(raw["no_dropoff"])) if raw.get("no_dropoff") else frozenset()
 
     def __getitem__(self, key):  # p["route"], p["stops"]... like the plain dicts used to be
         return getattr(self, key)
@@ -436,6 +451,32 @@ def current(wait_seconds=0.0):
     while _state["buses"] is None and _state["loading"] and time.time() < deadline:
         time.sleep(0.1)
     return _state["buses"]
+
+
+WARM_START_MAX_WAIT_SECONDS = 180  # how long start-up waits for the timetable's own load to finish first
+WARM_START_POLL_SECONDS = 1.0
+
+
+def warm_start(busy=lambda: False):
+    """Start loading the bus schedule at start-up, in the background (IN-17). Without this it loaded only
+    when the first trip asked for a bus, so after every wake from sleep health said "not ready" and the first
+    nearby trip had no bus options at all. `busy()`: true while something heavier is loading (the subway
+    timetable), so the two don't peak in memory together on the small server; waits for it at most
+    WARM_START_MAX_WAIT_SECONDS."""
+    def work():
+        deadline = time.time() + WARM_START_MAX_WAIT_SECONDS
+        while time.time() < deadline:
+            try:
+                if not busy():
+                    break
+            except Exception:  # noqa: BLE001 - a broken check mustn't stop the schedule loading
+                break
+            time.sleep(WARM_START_POLL_SECONDS)
+        current()
+
+    thread = threading.Thread(target=work, name="buses-warm-start", daemon=True)
+    thread.start()
+    return thread
 
 
 def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
