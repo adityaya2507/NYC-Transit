@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-10 push-run token fail-closed · `muse/mu-10-push-run-token` · Muse
+
+- `python manage.py test myapp.test_nav`: 66 tests OK, in Bubblewrap isolation (disposable copy, private home, dummy secret, temporary SQLite, `TIMETABLE_DOWNLOAD=0`, network disabled). Includes the new fail-closed-on-Render test and the existing token test. Full suite/CI to run on the PR head.
+
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides

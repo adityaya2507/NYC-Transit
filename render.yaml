@@ -20,5 +20,7 @@ services:
         generateValue: true
       - key: PUSH_VAPID_SECRET  # the push alert key pair is derived from this
         generateValue: true
+      - key: PUSH_RUN_TOKEN  # copy the same value into the GitHub Actions secret of this name
+        generateValue: true
       - key: DATABASE_URL  # postgresql://...neon.tech/neondb?sslmode=require
         sync: false
