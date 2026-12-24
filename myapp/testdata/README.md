@@ -6,3 +6,5 @@ downloading anything. The live site downloads the current timetable from the MTA
 `mnr_gtfs/` is a hand-made six-station Metro-North-shaped GTFS (two lines, three trips, no
 shapes.txt) for `myapp/test_mnr.py`. Stop ids and names follow the real feed's style, but the
 times are invented: it tests the build, not the schedule.
+
+- `nycferry_gtfs/`: a tiny NYC Ferry-style feed (2 routes, 4 landings) for `test_nycferry.py`. Its fare is a test value, not the real price.
