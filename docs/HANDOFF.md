@@ -170,6 +170,16 @@ MTA's newer feed). New `ShippedDataTests` check both shipped railroad files carr
 **Blocked:** merging #68 through the GitHub API was refused by this session's auto-mode control ("Undermining
 Oversight"). I didn't retry another way. PRs I list as ready still need someone who can merge.
 
+## 2026-12-23 · Claude (Account 1) · CL-22 missed trains and connections
+
+**Did:** `nav-core.boarding` (the train you can still catch) and `tripAhead` (arrival, and the first ride you'd miss) now
+drive the times in `nav-live.js` and `journey.js`. Transfer legs have a new `change_minutes`: `minutes` also includes the
+wait. `plan_timed` has a last on-time filter for arrive-by trips (promised on #51; no known case needed it).
+**Limits:** after a missed connection the arrival is an estimate (the next one is taken to be as late as you were). The
+connection's own live times aren't checked, so the warning says "may". The new sentence needs a native check in 5 languages.
+**For Gemini (#41):** both change `nav-live.js`; `etaSeconds` is now `forecast()`. Whichever merges second needs a small merge.
+**Noticed:** journey mode (`journey.js`) now only opens for a journey saved earlier; the Start button opens navigation.
+
 ## 2026-12-23 (evening) · Claude · CL-08 second review (ChatGPT, PR #6)
 
 **New facts (ChatGPT through Render's API):** Render already has `autoDeployTrigger: checksPass`,

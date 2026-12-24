@@ -273,6 +273,14 @@ class JourneyTests(SimpleTestCase):
         for leg in changes:
             self.assertIn(leg["how"], (tr.SAME_PLATFORM, tr.OTHER_PLATFORM))
             self.assertGreaterEqual(leg["minutes"], 0)
+            self.assertLessEqual(leg["change_minutes"], leg["minutes"])
+        # CL-22: the change on its own, so navigation knows how late you can be and still make it
+        # (nothing more once a walk between platforms has already been counted).
+        for legs in (o["legs"] for o in result["options"]):
+            for before, leg in zip(legs, legs[1:]):
+                if leg["kind"] == "transfer":
+                    self.assertEqual(leg["change_minutes"] == 0, before["kind"] == "walk", (before["kind"], leg))
+        self.assertTrue(any(leg["change_minutes"] < leg["minutes"] for leg in changes))  # some have time to spare
 
     def test_exits_for_the_last_station(self):
         result = plan(start="174", goal="317", depart=at(WEEKDAY, 15))

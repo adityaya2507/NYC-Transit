@@ -63,6 +63,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp` (serial): 564 OK, 9 new in `test_lirr_zone_fares.py`; `test_nav.test_unknown_zone_says_so`
   now uses a station with no zone (Ronkonkoma is priced). `npm test` unchanged. Note: `--parallel` hides a failing test's
   details behind "cannot pickle 'traceback' object"; run serially to see it.
+## 2026-12-23 · CL-22 missed trains on `claude/cl-22-missed-train` · Claude (Account 1)
+
+- `python manage.py test myapp`: 611 OK before one test was extended; `myapp.test_phase2` with it: 53 OK. `npm test`: 101 passed (6 new).
+- `check_journeys`: 560 journeys, 0 wrong.
+- `e2e/nav_sim.py` (Chromium, local server): 43/43. With `main`'s scripts the new missed-train and connection checks fail.
+- Simulated GPS, clock and trips only: not tried on a phone or underground.
+
 ## 2026-12-23 (afternoon) · CL-20 with `main` merged and Metro-North ids · Claude (Account 1)
 - `python manage.py test myapp`: 588 OK on `claude/cl-20-rail-cancellations` (2 new `ShippedDataTests`; the
   Metro-North one fails with `main`'s `mnr.json.gz`: 0 ids for 23,772 trains). `npm test`: 95 passed.
