@@ -26,6 +26,10 @@ class UsableLandingTests(_Planner):
         with patch.object(nycferry, "network", return_value=_with_landing_access(GREENPOINT_LANDING, False)):
             self.assertFalse(accessibility.usable(GREENPOINT_LANDING, set()))
 
+    def test_blocked_landing_is_not_usable(self):
+        _install_fixture()
+        self.assertFalse(accessibility.usable(PIER_11_LANDING, {PIER_11_LANDING}))
+
     def test_unknown_landing_id_is_not_usable(self):
         _install_fixture()
         self.assertFalse(accessibility.usable("NF999999", set()))

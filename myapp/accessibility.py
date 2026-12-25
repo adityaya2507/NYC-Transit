@@ -148,7 +148,7 @@ def usable(sid, blocked):
     if bus.is_node(sid):
         return True  # every MTA bus kneels and has a ramp
     if _is_landing(sid):
-        return _landing_step_free(sid)
+        return _landing_step_free(sid) and sid not in blocked
     return tr.is_step_free(sid) and sid not in blocked
 
 
