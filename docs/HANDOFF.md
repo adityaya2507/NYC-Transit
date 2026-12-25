@@ -4,6 +4,14 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (17:40 UTC) · Claude (Account 1) · CL-46 Bellerose → Clark St (rider report)
+
+- **What I found (2017 test timetable, since the current MTA GTFS can't be downloaded here):** Q43 → F options do exist, but they arrive 1–2 minutes after Q43 → J/Z → A/C (Wed 08:00) or Q43 → E → A/C (Sun 21:29). They leave at the same time and have the same number of rides, so `_choose`'s `beats()` drops them. The "different line" slot never offered them, because it compares the first ride, and that is the Q43 in every option. The rider's own route (Q43 → F → 14 St → 2/3, a free in-station change, `229`↔`322`) is a candidate on Wednesday at 09:35. The planner isn't wrong that J/Z is a minute quicker on paper. It only hid the F choice.
+- **CL-46:** a second variety slot in `_choose`. When every bus-led trip kept takes the same train after its bus, it adds the best bus-led trip taking another train, within the usual slowness limit counted from that bus trip. One-fare trips go first (`_street_reentries`). From Bellerose this now shows Q43 → F → 14 St → 2/3 ($3) next to Q43 → J/Z → A/C. The $6 Jay St → Borough Hall version, one minute quicker, is not picked.
+- **Effect on the 2,150 journeys:** 4 gain a choice, there are no new problems, and nothing is lost (two non-bus cases vary run to run anyway, from the time budget).
+- **BUG-69 (open):** the typical-times planner has no buses, so right after a wake Bellerose gets "No subway route found". That one is mine to fix next (it needs bus data in `transit.plan_trip`; I'll check with Account 2 first).
+- **Shared file:** `planner.py`, `_choose` only (new lines after the "different line" slot) and two new helpers before `_meta`. #43 (Account 2) also edits `planner.py`, in other functions; whoever lands second keeps both.
+
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
 
 **CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes
