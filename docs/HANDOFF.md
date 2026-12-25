@@ -139,6 +139,13 @@ after its timetable time, like a train. Buses and shuttle buses now get `BUS_MIS
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
 
+## 2026-12-25 · Codex · CX-27
+
+Follow-up to #143 on the catalog introduced in #38. Simultaneous station requests now share one
+parse and one encoding per process. [Measurements and rollback](station-cold-load.md). Muse to
+review failure recovery and invalidation. Account 2 to sequence after independent review and CI.
+No change to cross-worker invalidation or derived index construction.
+
 ## 2026-12-25 · Codex · CX-25
 
 [Offline measurements](endpoint-baseline.md) cover six handlers at one, four and eight workers on 0eb91a2.
