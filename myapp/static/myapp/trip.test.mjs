@@ -169,3 +169,9 @@ test('the ride summary names the bus route, not just "Bus" (BUG-64)', () => {
   const words = routeWords({ legs: [{ kind: 'ride', mode: 'bus', route: 'Q36', fare_paid: 3 }, { ...ride, also: [], route: 'F', fare_paid: 0 }] });
   assert.equal(words, 'Q36 bus ($3.00) → F train (free)');
 });
+
+test('the train after a shuttle bus says free re-entry is unconfirmed (D-014)', async () => {
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('./i18n-nav.js', import.meta.url), 'utf8'));
+  assert.equal((src.match(/"shuttle\.reentry":/g) || []).length, 6); // every language
+  assert.match(src, /"shuttle\.reentry": "Included: re-entry after the shuttle bus is usually free/);
+});

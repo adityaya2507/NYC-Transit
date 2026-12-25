@@ -17,7 +17,7 @@ closed station, every 10 minutes all service day, taking twice the train's time 
 `estimated`, the card says so, and it is free; the next train is priced as if the line were running (one subway trip).
 **Consequences:** trips to stations only the closed line serves (191 St, 215 St on the 1) get a direct answer. The
 times can be off where the real shuttle runs a different route or less often; the constants are in `shuttles.py`.
-If the MTA charges again on re-entry at a shuttle's end, the fare would be too low: to verify on an official page.
+If the MTA charges again on re-entry at a shuttle's end, the fare would be too low: to verify on an official page. Until then the train after a shuttle says re-entry is usually free but unconfirmed (`after_shuttle`, all 6 languages). Two separate closed stretches on one line get two shuttles. Shuttles run the whole service day of the suspension that applies at the trip's start, like CL-28's closure: a long trip that outlasts the work window can still be offered one.
 
 ## D-013 · 2026-12-23 · Integration while Aditya is offline · accepted (Aditya, 23 Dec)
 

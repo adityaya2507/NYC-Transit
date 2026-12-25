@@ -648,6 +648,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       if (leg.mode === "shuttle") body.append(el("p", "trip-how shuttle-how", t("shuttle.how", { min: leg.every_min || "" })));
       const fareLine = leg.mode === "ferry" ? t("ferry.free")
         : leg.mode === "shuttle" ? t("shuttle.free")
+        : leg.after_shuttle && paid === 0 ? t("shuttle.reentry") // D-014: free re-entry not confirmed by the MTA
         : leg.sir_free ? t("sir.free")
         : isMnr(leg.route) ? (paid === 0 ? t("mnr.sameTicket")
           : Number.isFinite(paid) ? t(leg.mnr_period === "any" ? "mnr.intermediate" : `mnr.cityTicket.${leg.mnr_period === "peak" ? "peak" : "offPeak"}`, { fare: fareText(paid) })

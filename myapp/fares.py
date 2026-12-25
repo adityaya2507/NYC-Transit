@@ -284,6 +284,9 @@ def _kind(leg):
     return "subway"
 
 
+SHUTTLE_REENTRY_NOTE = "shuttle_reentry_unverified"  # CL-38 / D-014: free re-entry after a shuttle isn't confirmed
+
+
 def trip_fare(legs):
     """{"total", "rides_paid", "transfers_used", "express", "lirr", "notes"} for one trip's legs."""
     total, paid_at, transfer_left = 0.0, None, False
@@ -298,6 +301,7 @@ def trip_fare(legs):
     rail_tickets = 0.0  # railroad ticket prices included in total (never OMNY)
     mnr_done = set()  # later rides of a Metro-North stretch, already priced with its first ride
     prev_period = None
+    after_shuttle = False  # the previous ride was a replacement shuttle bus (CL-38)
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
             # Out of the station: a free out-of-system transfer, or else re-entering costs again.
@@ -307,6 +311,10 @@ def trip_fare(legs):
         if leg["kind"] != "ride":
             continue
         kind = _kind(leg)
+        if after_shuttle and kind == "subway":
+            leg["after_shuttle"] = True
+            notes.append(SHUTTLE_REENTRY_NOTE)
+        after_shuttle = after_shuttle and kind == "shuttle"
         depart = leg.get("depart")
         before = total
         if kind == "ferry":
@@ -315,7 +323,9 @@ def trip_fare(legs):
         if kind == "shuttle":
             # A replacement shuttle bus for planned work (CL-38) is free and stands in for the train: the ride
             # goes on as one subway trip, so the next train is the same fare, as if the line were running.
+            # Not confirmed on an official MTA page (D-014), so the next subway ride says so (`after_shuttle`).
             leg["fare_paid"] = 0.0
+            after_shuttle = True
             continue
         if sir_free(leg):
             leg["fare_paid"] = 0.0  # SIR between stations without fare control: free, no transfer used
