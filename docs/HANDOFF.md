@@ -6,7 +6,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-25 (05:40 UTC) · Claude (Account 1) · CL-39 (BUG-40); #131 and #62 reviewed
 
-**CL-39 (BUG-40, Firefox `/stops/` never reaching `load`):** both failures (run 51286248156 on #37, run 51623058076 on
+**CL-39 (#132; BUG-40, Firefox `/stops/` never reaching `load`):** both failures (run 51286248156 on #37, run 51623058076 on
 #92) were Firefox desktop on `/stops/` only, `goto` timing out at 90 s. `/stops/` was the only tested page that called
 `history.replaceState` on every first run of its module script, even with the address unchanged: a same-document
 navigation while the page is still loading. New `url-state.js` `replaceUrl()` changes the address only when it differs;
