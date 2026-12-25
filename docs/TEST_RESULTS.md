@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
+
+- Reproduced first (scratch simulation, 300 walks per accuracy, 200 m up 7th Ave then right onto W 44th St, 1 fix/s, Gaussian error 0.6 x accuracy per axis, through the real `filterFix`, `smooth`, `matchRoute`, `guidance`, `announcement`): plain "turn now" more than 40 m before the corner in 0/288 walks at ±10 m, 4/258 at ±25 m, 20/217 at ±40 m, 36/144 at ±60 m, 44/153 at ±80 m.
+- `npm test`: 168 pass, 0 fail (2 new in `nav-core.test.mjs`: `turnCue` cases, and a seeded 200-walk simulation at ±10/40/60/80 m). With the threshold disabled both fail (plain "now" at ±40 m).
+- `python manage.py test myapp`: 812 OK (3 skipped).
+- Not tested: real phones (simulated only); the spoken words on a real speech engine.
+
 ## 2026-12-25 · CL-40 express or local in navigation · `claude/cl-40-express-local-nav` · Claude (Account 1)
 
 - `npm test`: 161 pass, 0 fail (3 new in `nav-live.test.mjs`, 1 new in `journey.test.mjs`). Without the `nav-live.js` / `journey.js` change, all 4 fail.
