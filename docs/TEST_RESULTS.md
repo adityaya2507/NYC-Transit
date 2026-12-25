@@ -15,7 +15,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   `routeWords`). Without the `trip.js`/`nav-core.js` changes: 3 fail.
 - BUG-64: `trip.test.mjs` checks the ride summary says "Q36 bus" (it said "Bus" before the key rename).
 - Account 2's review (`a18144b`): the train after a shuttle carries `after_shuttle` and says free re-entry is unconfirmed (6 languages); two separate closed stretches make two shuttles. New tests: `test_two_separate_closed_stretches_are_two_shuttles`, the re-entry flag in `test_subway_shuttle_subway_is_one_fare`, the string in every language (`trip.test.mjs`).
-- `python manage.py test myapp`: 805 OK, 3 skipped. `npm test`: 161 pass, 0 fail.
+- `python manage.py test myapp`: 808 OK, 3 skipped. `npm test`: 161 pass, 0 fail.
 - Journey suite: 60 new `planned_work_shuttle` journeys (2,150 in all); the 60 alone: 0 wrong, 21 use a shuttle.
 
 ## 2026-12-25 · CL-24b timetable timeout keeps the child's table by file identity · `claude/cl-24b-mtime-slack` · Claude (Account 1)
