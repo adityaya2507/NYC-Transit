@@ -1,7 +1,8 @@
 """Bundled MTA station catalog. Treat the shared catalog and its rows as read-only."""
 import json
-from functools import cached_property, lru_cache
+from functools import cached_property
 from pathlib import Path
+from threading import Lock
 
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
@@ -12,11 +13,17 @@ CATALOG_PATH = Path(__file__).with_name("data") / "stations.json"
 class _Snapshot:
     def __init__(self):
         self.data = json.loads(CATALOG_PATH.read_text())
+        self._payload = None
 
-    @cached_property
+    @property
     def payload(self):
         # Cache bytes only. Headers and cookies belong to individual responses.
-        return JsonResponse(self.data).content
+        # cached_property permits duplicate first evaluations on Python 3.12+.
+        if self._payload is None:
+            with _load_lock:
+                if self._payload is None:
+                    self._payload = JsonResponse(self.data).content
+        return self._payload
 
     @cached_property
     def by_id(self):
@@ -34,9 +41,27 @@ class _Snapshot:
         return index
 
 
-@lru_cache(maxsize=1)
+_current = None
+_load_lock = Lock()
+
+
 def _snapshot():
-    return _Snapshot()
+    global _current
+    # Keep warm station lookups off the lock. Publish only a fully parsed catalog.
+    snapshot = _current
+    if snapshot is not None:
+        return snapshot
+    with _load_lock:
+        if _current is None:
+            _current = _Snapshot()
+        return _current
+
+
+def _clear_catalog():
+    global _current
+    # A read that started before import must not repopulate the cache after invalidation.
+    with _load_lock:
+        _current = None
 
 
 def catalog():
@@ -44,7 +69,7 @@ def catalog():
 
 
 # import_stations calls this after replacing the file. Discard all derived data together.
-catalog.cache_clear = _snapshot.cache_clear
+catalog.cache_clear = _clear_catalog
 
 
 def station_by_id(station_id):

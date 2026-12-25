@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - At stations with several lines (W 4 St, 125 St, Herald Sq) or behind trains that skip your stop, navigation, journey mode and the trip cards now still find your own live train, instead of falling back to the timetable time because other trains filled the list (BUG-67, CL-45).
+- Simultaneous station-list requests share the first catalog load after startup or a refresh (CX-27).
 - NYC Ferry in trip planning: when the ferry is clearly quicker (or you ask for it), trips can ride NYC Ferry's
   boats on their published timetable, with the ferry ticket ($5.00, free changes between ferry routes within
   2 hours) shown on its own, apart from the subway fare.
