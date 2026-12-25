@@ -101,6 +101,10 @@ Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #
 | AD-05 | Onboard Muse: give it this repo and point it at `AGENTS.md` | open |
 | AD-06 | Render auto-deploy (CL-08, D-006): "After CI Checks Pass" is already on. Run the read-only checks in `docs/deploy-and-rollback.md` § Auto-deploy → Next steps (Render GitHub app access to `NYC-Transit`; is the service GitHub-connected or URL-linked; Render Events for `f84ec27` / `fa686ed`). No relinking or access change unless that shows it's needed | open |
 
+## Codex · map response
+
+[CX-19 in review](https://github.com/adityaya2507/NYC-Transit/pull/140) · 2026-12-25 · `codex/cx-19-map-payload` per #48. Static serialization and concurrent loads in myapp/map_data.py and myapp/test_map_payload.py.
+
 ## ChatGPT: strategy and review
 
 | ID | Task | Status |
@@ -117,7 +121,3 @@ Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #
 | CX-10 | Grouped staff feedback totals | [in review](https://github.com/adityaya2507/NYC-Transit/pull/34) | Codex 2026-12-24 | codex/cx-10-metrics | myapp/ (feedback.py, feedback_metrics.py, test_feedback_metrics.py), coordination docs |
 | CX-09 | Bound push subscription memory after #26 | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-09-push-pages) | Codex 2026-12-23 | codex/cx-09-push-pages | myapp/push.py, myapp/test_push_queries.py, coordination docs |
 | CX-22 | Station arrival freshness | [in review](https://github.com/adityaya2507/NYC-Transit/pull/73) | Codex 2026-12-24 | codex/cx-22-arrival-freshness | myapp/ (arrivals.py, test_arrival_freshness.py, test_transit.py), coordination docs |
-
-## CX-19 · Codex · 2026-12-25
-
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-19-map-payload) on `codex/cx-19-map-payload` per #48. Static serialization and concurrent loads in myapp/map_data.py and myapp/test_map_payload.py.

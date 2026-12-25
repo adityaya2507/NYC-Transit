@@ -51,9 +51,11 @@ class MapPayloadTests(SimpleTestCase):
 
     def test_bad_build_releases_lock_and_retries(self):
         with patch.object(m, "_serialize_map", side_effect=[ValueError, b"ok"]) as build:
-            with self.assertRaises(ValueError):
-                m._map_bytes()
-            self.assertEqual(m._map_bytes(), b"ok")
+            with ThreadPoolExecutor(4) as pool:
+                pending = [pool.submit(m._map_bytes) for _ in range(4)]
+                results = [future.exception(timeout=10) or future.result() for future in pending]
+            self.assertEqual(sum(isinstance(r, ValueError) for r in results), 1)
+            self.assertEqual(results.count(b"ok"), 3)
             self.assertEqual(m._map_bytes(), b"ok")
             self.assertEqual(build.call_count, 2)
 
