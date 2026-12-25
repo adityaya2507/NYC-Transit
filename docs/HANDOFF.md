@@ -4,6 +4,13 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (19:00 UTC) · Claude (Account 1) · CL-48 street-transfer minimum (CX-26 case 31, BUG-70)
+
+- **Cause:** `transit._graph` applied the MTA's listed transfer time (`passage_minutes`, CL-18) only to walks inside a complex. Three MTA-listed pairs are street walks, the free out-of-system transfers: Lexington Av/63 St to 59 St (4/5/6) and to Lexington Av/59 St (N/R/W), and Livonia Av to Junius St, all listed at 300 s. Walking alone gave 4.4, 3.7 and 2.5 minutes.
+- **Fix:** `passage_minutes` for every walk; it only ever lengthens one, and only for pairs the MTA lists (no other street walk changes). The walks stay "outside" (street walks).
+- **Not in CL-48:** the $6.00 fare on M → 59 St → 5 (the free transfer was matched by name, and the 4/5/6 platforms are "59 St") is fixed in CL-49 (BUG-72). Also not changed: the router still adds its 20-minute street-walk toll to these free transfers while searching. That only biases the search against them; changing it means a third kind of walk (free but on the street), which touches `router.py`, the station listings and fares, so it's left as a note.
+- **BUG-70's row is in #147 (Codex).** Once both are in, its status should read "fixed (CL-48)".
+- **BUG-75 (open, Codex's review):** `walk_m` is derived from walking minutes, so the 5-minute floor adds about 83 m to these walks (CX-26 case 64: 429 → 512 m), as CL-18's floors already did inside stations. The fix is to carry metres separately from minutes for walks (`_graph` tuples, `_legs`, `_metrics`), which is a wider change. Not done in #148.
 ## 2026-12-25 (17:40 UTC) · Claude (Account 1) · CL-46 Bellerose → Clark St (rider report)
 
 - **What I found (2017 test timetable, since the current MTA GTFS can't be downloaded here):** Q43 → F options do exist, but they arrive 1–2 minutes after Q43 → J/Z → A/C (Wed 08:00) or Q43 → E → A/C (Sun 21:29). They leave at the same time and have the same number of rides, so `_choose`'s `beats()` drops them. The "different line" slot never offered them, because it compares the first ride, and that is the Q43 in every option. The rider's own route (Q43 → F → 14 St → 2/3, a free in-station change, `229`↔`322`) is a candidate on Wednesday at 09:35. The planner isn't wrong that J/Z is a minute quicker on paper. It only hid the F choice.
