@@ -23,6 +23,10 @@ The planners use `status()` while searching, and `journey_problems()` / `path_pr
 every trip again before it's shown. If a trip breaks the rule anyway, that's a bug: it's dropped
 and logged, never shown.
 
+An outage only blocks a station when no identical twin elevator works (CL-27): the MTA marks some elevators
+`redundant`, and build_elevators gives one "twins" only when another redundant elevator at the same stations
+has the same `serving` text. Anything less certain blocks the station, as before.
+
 We say we "considered elevator outages" only when that is true: the last refresh worked (or the
 list we kept is under STALE_OUTAGES_SECONDS old), and every accessible-elevator outage in it could
 be matched to one of our stations.
@@ -61,6 +65,7 @@ class Status:
     blocked: set = field(default_factory=set)  # station ids whose accessible elevator is out
     known: bool = True  # True only if the outage data is fresh and complete
     unmatched: list = field(default_factory=list)  # outage station names we couldn't place
+    covered: list = field(default_factory=list)  # out elevators whose identical twin works (CL-27)
     reason: str = ""  # why `known` is False (for logs and tests)
 
 
@@ -87,6 +92,12 @@ def _counts_at(outage, depart):
     return back is None or back > depart
 
 
+def has_working_twin(elevator, out):
+    """Is there an identical elevator (the MTA's `redundant`, same stations, same `serving`: build_elevators)
+    that isn't out too? `out` = equipment numbers out for this trip, now or scheduled."""
+    return any(twin not in out for twin in elevator.get("twins") or ())
+
+
 def status(depart=None):
     """The Status for a trip leaving at `depart` (aware datetime; default now)."""
     from . import elevators
@@ -104,17 +115,24 @@ def status(depart=None):
         if age is None or age > STALE_OUTAGES_SECONDS:
             result.known, result.reason = False, warning
     names = _name_index()
-    for o in outages:
-        if not _counts_at(o, depart):
-            continue
-        here = names.get(o["station"], [])
-        hit = [s for s in here if not o["lines"] or set(o["lines"]) & set(s["lines"])]
-        if not hit:  # a station name we don't know: the elevator's own number says where it is
-            listed = tr.load_elevators().get(o.get("equipment"), {})
-            hit = [s for s in tr.catalog()["stations"] if s["id"] in listed.get("stations", ())]
+    counted = [o for o in outages if _counts_at(o, depart)]
+    out = {o.get("equipment") for o in counted}
+    listed_all = tr.load_elevators()
+    stations = tr.catalog()["stations"]
+    for o in counted:
+        # The elevator's own number says exactly where it is (BUG-62): names like "7 Av" or "Gun Hill Rd"
+        # belong to two or three stations with shared lines, so a name would block all of them.
+        listed = listed_all.get(o.get("equipment"), {})
+        hit = [s for s in stations if s["id"] in listed.get("stations", ())]
+        if not hit:  # an elevator missing from the MTA list: fall back to the station name and lines
+            here = names.get(o["station"], [])
+            hit = [s for s in here if not o["lines"] or set(o["lines"]) & set(s["lines"])]
         if not hit:
             # We can't tell which station this is, so we can't keep trips away from it.
             result.unmatched.append(o["station"])
+            continue
+        if has_working_twin(listed_all.get(o.get("equipment"), {}), out):
+            result.covered.append(o.get("equipment"))  # same access from a working twin: the station stays usable
             continue
         result.blocked.update(s["id"] for s in hit)
     if result.unmatched:
