@@ -53,7 +53,52 @@ def summary(rows):
                 sql=[min(queries), max(queries)], errors=sum(not r[2] for r in rows))
 
 
+def checked_samples(name, samples):
+    rows = []
+    for ms, queries, status, body in samples:
+        ok = status == 200 and valid(name, json.loads(body))
+        rows.append((ms, queries, ok))
+    return rows
+
+
+def collect_runs(name, workers, run_worker):
+    with ThreadPoolExecutor(workers) as pool:
+        jobs = [pool.submit(run_worker) for _ in range(workers)]
+    # Workers and connection cleanup must finish before any fixture validation.
+    return [checked_samples(name, job.result()) for job in jobs]
+
+
 class BaselineTests(SimpleTestCase):
+    def test_validation_runs_after_every_worker_has_finished(self):
+        workers = 4
+        gate = threading.Barrier(workers, timeout=BARRIER_TIMEOUT_SECONDS)
+        threads = set()
+
+        def worker():
+            threads.add(threading.current_thread())
+            gate.wait()
+            return [(1, 0, 200, b'{"stations":[1]}')]
+
+        def decode(body):
+            self.assertEqual(len(threads), workers)
+            self.assertFalse(any(t.is_alive() for t in threads))
+            return json.JSONDecoder().decode(body.decode())
+
+        with patch.object(json, "loads", side_effect=decode) as decoder:
+            self.assertEqual(collect_runs("stations", workers, worker), [[(1, 0, True)]] * workers)
+            self.assertEqual(decoder.call_count, workers)
+
+    def test_validation_keeps_measurements_and_rejects_bad_responses(self):
+        samples = [
+            (1.5, 2, 200, b'{"stations":[1],"shapes":[1]}'),
+            (2, 0, 200, b'{"stations":[1],"shapes":[]}'),
+            (3, 4, 503, b"unavailable"),
+        ]
+        self.assertEqual(checked_samples("map", samples),
+                         [(1.5, 2, True), (2, 0, False), (3, 4, False)])
+        with self.assertRaises(json.JSONDecodeError):
+            checked_samples("map", [(1, 0, 200, b"bad json")])
+
     def test_tails_and_error_count(self):
         rows = [(i, i % 2, i > 1) for i in range(1, 101)]
         self.assertEqual(summary(rows[::-1]), dict(n=100, median=50.5, p95=95, p99=99,
@@ -110,8 +155,9 @@ class EndpointBaseline(TransactionTestCase):
                             request = factory.get(PATHS[name])
                             response = resolve(request.path).func(request)
                             ms = (time.perf_counter_ns() - start) / 1e6
-                            ok = response.status_code == 200 and valid(name, json.loads(response.content))
-                            rows.append((ms, count, ok))
+                            # Keep at most WARM_REQUESTS + workers bodies across the cell.
+                            # Decoding here can stall a different worker inside its timed view.
+                            rows.append((ms, count, response.status_code, response.content))
                             del response
                 return rows
             except Exception:
@@ -128,9 +174,7 @@ class EndpointBaseline(TransactionTestCase):
                 table = load_timetable()
                 self.enterContext(patch.object(timetable, "current", lambda *a, **k: table))
                 self.enterContext(patch.object(timetable, "status", lambda: {"ready": True}))
-            with ThreadPoolExecutor(workers) as pool:
-                jobs = [pool.submit(run_worker) for _ in range(workers)]
-                runs = [job.result() for job in jobs]
+            runs = collect_runs(name, workers, run_worker)
         cold = summary([run[0] for run in runs])
         warm = summary([row for run in runs for row in run[1:]])
         print("CX25", json.dumps(dict(endpoint=name, workers=workers, cold=cold, warm=warm,

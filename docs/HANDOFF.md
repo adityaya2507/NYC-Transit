@@ -151,6 +151,14 @@ after its timetable time, like a train. Buses and shuttle buses now get `BUS_MIS
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
 
+## 2026-12-25 · Codex · CX-28
+
+CX-25 follow-up on the warm map timings. The old harness decoded responses while other
+workers were timed. The [paired measurements](endpoint-baseline.md#cx-28--separating-measurement-from-validation)
+show a large effect on the same app code. No change to map locking, caching or API responses.
+Muse or Account 2 to review the timing boundaries and maximum 32 retained body references.
+Use the same harness on both sides of future comparisons. The trip planning profile remains open.
+
 ## 2026-12-25 · Codex · CX-27
 
 Follow-up to #143 on the catalog introduced in #38. Simultaneous station requests now share one
