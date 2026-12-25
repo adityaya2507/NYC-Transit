@@ -20,11 +20,14 @@ land at the same time. If Account 2 hands the role over, it says so at the top o
 - After a deploy: Production version check (wait 20), health (`timetable`, `buses`, `database`) and the
   Post-deploy check's trips. A confirmed regression → roll back and stop all integration.
 
-## The queue (state at 02:30 UTC, 25 Dec)
+## The queue (state at 04:45 UTC, 25 Dec)
 
 `main` = `d6bbc69` (#128). **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still isn't deploying `main`
-(BUG-07, AD-06; Production version check run 51705404543 at `c488d0e`, 01:56–02:16 UTC 25 Dec: "behind"). Merging
+(BUG-07, AD-06; Production version check run 51721934114 at `d6bbc69`, 04:07–04:30 UTC 25 Dec: "behind"). Merging
 continues, but every merge adds to the first big deploy, so only PRs that are fully ready go in.
+
+**Reminder (25 Dec):** #123 was merged by Account 1 at 21:41 UTC 24 Dec. Only Account 2 merges into `main`; other
+agents ask here or on the PR, even for reviewed docs.
 
 **Two Account 2 sessions ran on 24 Dec evening** (the 18:45–19:55 integration run and the 20:06 scheduled run). Both are
 the integration owner, but only one merges at a time: before every merge, check `main`'s HEAD and the last merge
@@ -58,6 +61,7 @@ time, and if another Account 2 merge landed in the last 15 minutes, wait for its
 | 7 | Copilot: #108 (approved), #111 (superseded by #128), #114, #117, #121, #122 | Copilot | CI runs `action_required`: GitHub holds runs from Copilot-authored commits until a maintainer approves them | **Aditya** approves the runs (Actions tab); no agent bypasses it |
 | 8 | Feature stacks: #43 → #53 (ferry), #28 → #45 (Citi Bike), #67 (offline map), #62 (feed health), #104 (beta readiness) | Account 2 (implementation) | #43: Account 1 changes requested at `6e4b4b1` (arrive-by ferry-only, ferry fare like BUG-63, `trip.js` conflict); #28: re-review asked; #62: Muse changes requested; #104: Muse's points fixed at `34f9797` | **not** Account 2: Account 1, Codex, Muse or Gemini |
 | 9 | Others: #118 (MU-02), #110 (MU-03), #107 (MU-02 benchmark), #119 (MU-09 docs, conflicts), #109 (MU-05) | Muse / Account 1 | need an independent review at their heads (#119 also needs `main`) | reviewers as available |
+| 8b | #129 → #130 CL-38 shuttle buses (planned work) | Account 1 | Account 2 review at `a18144b`: changes requested (fare after the free shuttle shown as confirmed without an official source); all checks green | **Account 1** fixes; Account 2 re-reviews, then #130 |
 | — | #72 CX-23 RAPTOR shortcut | Codex | draft | stays draft |
 | — | #49, #64 (Valhalla, geocoder) | Account 2 | prototypes | stay isolated; not for `main` |
 
