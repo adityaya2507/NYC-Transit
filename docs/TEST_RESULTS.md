@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-49 one-fare choice (BUG-71, BUG-72) · `claude/cl-49-one-fare-choice` · Claude (Account 1)
+- **Integrated head (Codex's review at `3c140b9`):** #145 (with #43 and `main`) and #148 merged in. The one-fare variety kind and the "who leads" rule now leave out own-ticket trips (`OWN_TICKET_MODES`: railroads and NYC Ferry), and the one-fare kind also leaves out express buses. New `FerryAndOneFareTests` on the ferry fixture: Greenpoint → Pier 11 at 08:30 Wed keeps G → walk → 3 ($6, quickest) first instead of promoting the ferry ($4.50, own ticket) as the one-fare trip. That test fails with `RAIL_MODES` in the lead rule. Pier 11 → Greenpoint at 07:40/07:50 still offers a one-fare subway trip beside the ferry. `python manage.py test myapp`: 900 OK (4 skipped). `npm test`: 194 pass, 0 fail.
+
+- Reproduced first. CX-26 case 68 (67 Av → 145 St, 17:30) on the 2017 fixture: `d575a29` gives R → E → B ($3), and every `main` commit since CL-18 (`1bae4ac`) gives R → walk → D ($6), with M → B ($3) 6.5 min later. Bisected over 70 first-parent commits; the cause is the MTA change times, which are correct. On #145's code, 150 of the 2,150 journeys showed only two-fare trips (e.g. Elmhurst Av → Bedford Park Blvd, Sun 00:25: E → walk → D and E → walk → 4, both $6, while E → D → 4 is $3 and 4.5 min later).
+- New `test_one_fare_choice.py` (13 tests): a one-fare trip is offered when every other pays twice; a $6 trip saving 4 min doesn't lead, one saving 6.5 min still does; card fares agree with street changes; what counts as a re-entry; the Lex/63 → 59 St fare. On #145's code 6 of the 13 fail. New shuttle test: 1 → A → 168 St → shuttle ($3) leads N → walk → A ($6, 2 min sooner). It fails on #145's code. `test_to_a_closed_station_by_train_then_shuttle_bus` now picks the 1 → shuttle trip by its rides, because the one-fare 1 → A → shuttle trip is now listed before it.
+- All 2,150 journeys before/after (optional-search budget off, `PYTHONHASHSEED=0`): 13 problem cases on both sides, the same ones. 293 changed, 150 gain a one-fare choice, 226 lead with a cheaper trip, 0 dearer, 0 lose their cheapest.
+- `_choose` time on 50 journeys: 0.047 s against 0.037 s (re-entries are counted once per trip).
+- `python manage.py test myapp`: 857 OK (3 skipped: network-only); before the shuttle-test update, 1 failure (above). `npm test`: 193 pass, 0 fail.
 ## 2026-12-25 · CL-52 typical-times start stations (BUG-78) · `claude/cl-52-typical-start-stations` · Claude (Account 1)
 
 - New `myapp.test_typical_start_stations` (5 tests): 2 fail on `main` `f6fadf5` (Bellerose → Clark St and back get no
