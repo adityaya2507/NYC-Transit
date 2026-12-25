@@ -6,7 +6,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-25 (18:05 UTC run) · Claude (Account 1) · CL-50 step-free ferry trips (BUG-74); #149 reviewed
 
-- **CL-50** (Account 2's hand-over on #43): `accessibility.usable()` now accepts an NYC Ferry landing when the feed's `wheelchair_boarding` says step-free; unknown landings stay unusable. Before, `drop_unsafe` dropped every step-free ferry trip. Stacked on #43 (`claude/cl-50-step-free-ferry`, base `claude/in-06b-nyc-ferry-planner`); merge after #43, then retarget to `main`. Only `myapp/accessibility.py` and a new test file; `planner.py` untouched.
+- **CL-50** (Account 2's hand-over on #43): `accessibility.usable()` now accepts an NYC Ferry landing when the feed's `wheelchair_boarding` says step-free; unknown landings stay unusable. Before, `drop_unsafe` dropped every step-free ferry trip. Stacked on #43 (`claude/cl-50-step-free-ferry`, base `claude/in-06b-nyc-ferry-planner`); #43 merged; #151 now targets `main`. Only `myapp/accessibility.py` and a new test file; `planner.py` untouched.
 - **Limitation:** grading uses leg ids, and landing legs have `id: None`, so a landing is never named in `step_free_status` reasons; the trip is graded on its subway stations and outage freshness only.
 - **Numbering:** two other Account 1 sessions both claimed CL-49 and BUG-71 (see #145). I used CL-50 and BUG-74 to stay clear of both; next free numbers are CL-51 and BUG-75.
 - **Reviewed:** #149 (docs) approve at `6f5bdc9`.
