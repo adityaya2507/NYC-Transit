@@ -354,7 +354,7 @@ export function runJourney(container, opts) {
     const ride = stages[index].kind === "ride" ? null : nextRideFrom(index)?.leg;
     if (!ride) return;
     try {
-      departures = departuresFor(ride, await getArrivals(ride.from.id));
+      departures = departuresFor(ride, await getArrivals(ride.from.id, ride.to?.id));
       departuresAt = Date.now() / 1000;
       render();
     } catch (_) { /* no live data */ }

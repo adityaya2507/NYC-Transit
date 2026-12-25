@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-44 live trains that won't stop where you get off · `claude/cl-44-trains-that-skip-your-stop` · Claude (Account 1)
+
+- New: `myapp/test_arrivals_reach.py` (3 tests: Clark St to Wall St on the 2/3 with one train skipping Wall St; the board without `to` is unchanged; the API takes `to` and ignores an unknown id). New `trip.test.mjs` test: `departuresFor` drops `stops_at: false` and keeps trains with no stop list.
+- Without the `arrivals.py` change: 2 errors and 1 failure. Without the `trip.js` filter: 1 failure.
+- `python manage.py test myapp`: 815 OK (3 skipped). `npm test`: 174 pass, 0 fail. On `main` 8a0f6fc.
+
 ## 2026-12-25 · CL-42 weak-GPS arrival wording · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
 
 - Reproduced first: on `main` (`8b40d3e`), `walkUpdate` says `nav.nowUnsure` for every step, so with a ±60 m fix the arrive step said "Arrive at … around here. The GPS is weak, so check the street sign." (noted in Account 2's #135 review).

@@ -86,13 +86,16 @@ export function planBetween(start, end, { prefer, stepFree, modes, exclude, when
   return getJSON(`/api/trip/?${params}`, { timeout: TRIP_TIMEOUT_MS });
 }
 
-export const getArrivals = (stationId) => getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}`);
+/** Live trains at a station. With `toId` (where you get off), trains that won't stop there say `stops_at: false` (CL-44). */
+export const getArrivals = (stationId, toId) =>
+  getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}${toId ? `&to=${encodeURIComponent(toId)}` : ""}`);
 
 /** Minutes until each train that can make this ride (its line or an "or" line, right direction). */
 export function departuresFor(leg, arrivals) {
   if (leg?.mode === "shuttle") return []; // a shuttle bus (CL-38) has no live times; the line's trains aren't running there
   const routes = [leg.route, ...(leg.also || [])];
-  return (arrivals?.arrivals?.[leg.direction] || []).filter((a) => routes.includes(a.route)).map((a) => a.minutes);
+  // A train that skips your stop, turns short or takes another branch can't make this ride (CL-44).
+  return (arrivals?.arrivals?.[leg.direction] || []).filter((a) => routes.includes(a.route) && a.stops_at !== false).map((a) => a.minutes);
 }
 
 /** Lines in this option that have a problem right now, and the active alerts about them. */
