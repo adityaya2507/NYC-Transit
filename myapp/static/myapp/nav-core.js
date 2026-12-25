@@ -227,6 +227,25 @@ export function announcement(spoken, stepIndex, toNextM) {
   return null;
 }
 
+/**
+ * Fixes worse than this (metres) can't tell which corner the rider is at: simulated walks with
+ * ±40 m fixes said "turn now" more than 40 m before the corner in 9% of walks (±80 m: 29%), ±25 m
+ * in under 2% (CL-41). Above it, a turn is named by its street, with no distance and no "now".
+ */
+export const CUE_UNSURE_ACCURACY_M = 30;
+
+/**
+ * announcement() with the GPS taken into account: "soon" | "now" | "soonUnsure" | "nowUnsure" | null.
+ * The *Unsure cues are for a fix that can't place the rider within a corner: same moments, same
+ * once-only keys (so a cue is never said twice when the GPS improves), different words.
+ * Unknown accuracy keeps the plain cues (a phone always reports one; tests and old saves may not).
+ */
+export function turnCue(spoken, stepIndex, toNextM, accuracyM) {
+  const cue = announcement(spoken, stepIndex, toNextM);
+  if (!cue) return null;
+  return Number.isFinite(accuracyM) && accuracyM > CUE_UNSURE_ACCURACY_M ? `${cue}Unsure` : cue;
+}
+
 /** Which side something is on when walking with this heading: "left" | "right" | "ahead". */
 export function sideOf(heading, from, target) {
   const diff = ((bearing(from, target) - heading + 540) % 360) - 180;

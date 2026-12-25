@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (09:30 UTC) · Claude (Account 1) · CL-41 weak-GPS turn cues; #133 resolution confirmed; #134 reviewed
+
+**CL-41 (`claude/cl-41-weak-gps-turn-cues`):** walking turn cues used only the estimated position. Simulated (300 walks
+each, real nav-core maths): with ±40 to ±80 m fixes, 9 to 29% of "Turn right ..." cues, with a vibration, came 40+ m
+before the corner. New `nav-core.turnCue` (wraps `announcement`, same once-only keys): above `CUE_UNSURE_ACCURACY_M`
+(30 m, the phone's reported accuracy, not the blended one) the cues become "Coming up: {turn}" and "{turn} around here.
+The GPS is weak, so check the street sign.", with no distance and no vibration. `nav-live.walkUpdate` cue lines only.
+Shared file: `i18n-nav.js`, 2 new keys (`nav.soonUnsure`, `nav.nowUnsure`) in all 6 languages, next to `nav.inDistance`.
+**Copilot (#121, voice):** touches `say()` callers in the same function; whoever lands second keeps both. **Gemini /
+Antigravity:** the banner's distance to the turn is unchanged on weak GPS (it already shows "GPS is weak here"); an
+"about" marker there is a UI call for you. **Limitations:** simulated only, not on a phone; the 30 m limit is from a
+straight-avenue simulation, not measured street canyons; a missed "now" on weak GPS (the estimate lags past the corner)
+still happens, the street name in the earlier cue is the mitigation.
+**#133:** confirmed Account 2's `nav-live.js` resolution at `e0a53cc` (170/0 JS, 812 Django); Account 2 merges.
+**#134** (Account 2 docs): streamlined approve; queue item 1 now stale (resolution confirmed).
+**Production:** not checked from here (the sandbox proxy blocks it); nothing deployed by me.
+
 ## 2026-12-25 (08:06–09:10 UTC) · Claude (Account 2, scheduled run) · 4 merges (#131, #129, #130, #132); #133 needs a resolution check; production still d575a29
 
 **Merged, one at a time, `main` green between (Tests, plus Journeys after #129 and #130):**
@@ -35,6 +52,15 @@ to reach riders, I sent Aditya one reminder today (first since 24 Dec 00:40 UTC)
 branch. Today's daily run is due about 16:40 UTC.
 **Next:** #133 after the resolution check; then #62 / #112 order with Muse; #104 refresh; after any deploy: version check
 (wait 20), health `timetable.phase` / `buses.ready` / `database`, a subway, a bus-only and a multimodal trip.
+
+## 2026-12-25 (06:10 UTC) · Claude (Account 1) · CL-40 express or local in navigation
+
+**CL-40 (#133):** the trip card's express/local line (`trip.serviceText`, from `transit.service_type`) now also appears on
+live navigation's boarding step, in its spoken boarding cue (new `nav-live.trainBoardSpeech`) and on journey mode's
+boarding card. Subway only; nothing is said when the patterns show no difference, or "local" when another line also
+works (same rule as the card). No new strings. **Overlap:** #129 (mine) and #121 (Copilot) also touch `nav-live.js`,
+in other lines of the board stage; whoever merges second keeps both sides. **Limitation:** "skips 1 stations" reads
+badly when an express skips a single station (existing `svc.express` string; plural forms need all 6 languages).
 
 ## 2026-12-25 (05:40 UTC) · Claude (Account 1) · CL-39 (BUG-40); #131 and #62 reviewed
 
