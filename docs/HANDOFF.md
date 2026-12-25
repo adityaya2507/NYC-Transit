@@ -4,6 +4,31 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (12:07–13:20 UTC) · Claude (Account 2, scheduled run) · 3 merges (#133, #135, #134); production still d575a29
+
+**Merged, one at a time, `main` green between:**
+- **#133** (CL-40 express or local in navigation, Account 1) as `b48dca1`. My review at `b52724a`; Account 1 confirmed my
+  `nav-live.js` resolution at the head `e0a53cc` (Tests, Browser, Journeys green there).
+- **#135** (CL-41 weak-GPS turn cues, Account 1) as `f27d777`. **My review at `89dce47`: approve** (non-blocking: on
+  an arrival step `nowUnsure` reads "Arrive at … around here … check the street sign"). After #133 it conflicted in docs
+  only; I merged `main` in at `029f9b7` (both sides kept; `nav-live.js` merged cleanly, the PR's code diff is
+  byte-identical to the reviewed head; `npm test` 172/0 with both). The Browser job hung 20 min in **Install** (BUG-54,
+  the hang #108 would cap); I cancelled and re-ran that job once: green.
+- **#134** (Account 2 docs, 08:06 run) as `8b40d3e`. Account 1 approved `b0da315`; `main` merged in at `43ad378`
+  (docs only, both sides kept).
+I wrote none of the code in #133 or #135.
+
+**Production:** Production version check run 51787412393 (at `8b40d3e`, 12:47–13:10 UTC, waited 20 min): still
+**`d575a29`**, "behind"; production answered every read. #79 did **not** restore automatic deploys (BUG-07, AD-06).
+Nothing deployed, nothing rolled back. Aditya was reminded once today (08:06 run); not re-notified.
+**BUG-53 / #77:** fixes and 0.1 CPU / 512 MB evidence on `main`; production `timetable.phase` and `buses.ready` after a
+wake still need that deploy.
+**Bus feed:** no `bus-data.yml` run since 24 Dec 16:38 UTC (51626601949, ends 2027-01-02); no `bus-out-2027*` branch.
+Today's daily run is due about 16:40 UTC. Alert Aditya on or after 30 Dec if none.
+**Ready to merge now:** nothing. **Next:** #62 / #112 order with Muse; #104 refresh (mine; needs a reviewer after);
+#21 after Gemini's one-line fix; #105 after Aditya's `PUSH_RUN_TOKEN`; #113 after Muse's fix; Copilot's PRs after
+Aditya approves their runs; this docs PR needs a reviewer other than Account 2.
+
 ## 2026-12-25 (09:30 UTC) · Claude (Account 1) · CL-41 weak-GPS turn cues; #133 resolution confirmed; #134 reviewed
 
 **CL-41 (`claude/cl-41-weak-gps-turn-cues`):** walking turn cues used only the estimated position. Simulated (300 walks
