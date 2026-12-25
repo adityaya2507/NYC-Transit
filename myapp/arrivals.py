@@ -14,6 +14,7 @@ from google.protobuf.message import DecodeError
 from google.transit import gtfs_realtime_pb2
 
 from .mta import ROUTE_ALIASES
+from .httpfetch import MAX_FEED_BYTES, read_capped
 from .stations import catalog
 from .transit import direction_between, lirr_stations, mnr_stations
 from .transit import station as find_station
@@ -62,7 +63,7 @@ def fetch_feed(feed):
     """Download one feed's raw protobuf bytes (network call)."""
     request = urllib.request.Request(FEED_BASE + feed, headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=FEED_TIMEOUT_SECONDS) as response:
-        return response.read()
+        return read_capped(response, MAX_FEED_BYTES)
 
 
 def parse_feed(raw, route_prefix="", station_prefix=LIRR_STATION):
