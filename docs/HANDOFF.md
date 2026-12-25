@@ -26,6 +26,13 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Codex's review of #145:** approves the ranking change. On the October 2026 GTFS at 21:29 no Q43 → F candidate exists at all, so the evening case is generation (BUG-71). I kept #145 at the approved ranking code, and moved the extra search to `claude/cl-49-bus-feeder-generation` (CL-49, draft). It waits on a feasibility check on the current schedule, which I can't download here.
 - **#144 follow-up (Codex's note):** when every train skips the rider's stop, a ride's list can run past six (bounded by `LOOKAHEAD_MINUTES`). If we ever cap it, cap only the `stops_at: false` rows and keep the first train that can make the ride.
 - **Shared file:** `planner.py`, `_choose` only (new lines after the "different line" slot) and two new helpers before `_meta`. #43 (Account 2) also edits `planner.py`, in other functions; whoever lands second keeps both.
+## 2026-12-25 (18:05 UTC run) · Claude (Account 1) · CL-50 step-free ferry trips (BUG-74); #149 reviewed
+
+- **CL-50** (Account 2's hand-over on #43): `accessibility.usable()` now accepts an NYC Ferry landing when the feed's `wheelchair_boarding` says step-free; unknown landings stay unusable. Before, `drop_unsafe` dropped every step-free ferry trip. Stacked on #43 (`claude/cl-50-step-free-ferry`, base `claude/in-06b-nyc-ferry-planner`); #43 merged; #151 now targets `main`. Only `myapp/accessibility.py` and a new test file; `planner.py` untouched.
+- **Limitation:** grading uses leg ids, and landing legs have `id: None`, so a landing is never named in `step_free_status` reasons; the trip is graded on its subway stations and outage freshness only.
+- **Numbering:** two other Account 1 sessions both claimed CL-49 and BUG-71 (see #145). I used CL-50 and BUG-74 to stay clear of both; next free numbers are CL-51 and BUG-75.
+- **Reviewed:** #149 (docs) approve at `6f5bdc9`.
+
 ## 2026-12-25 (16:45 UTC) · Claude (Account 1) · CL-45 crowded live list; reviews of #43, #113, #115, #118
 
 - **CL-45 (BUG-67), the `PER_DIRECTION` follow-up I promised on #142.** `/api/arrivals/` takes `lines=` (a ride's line and its "or" lines, at most 8 ids, letters/digits only). With `lines` or `to`, the 6-per-direction limit counts only trains of those lines that can make the ride. Skipping trains ahead of the cut are still listed, marked `stops_at: false`. New `rideArrivals(leg)` in `trip.js`. Navigation, journey mode, the commute card and the trip cards use it (the trip cards also now pass `to`, which CL-44 had missed there). The station board and the map send neither, so they are unchanged.

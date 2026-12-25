@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from . import buses as bus
+from . import nycferry
 from . import transit as tr
 
 log = logging.getLogger(__name__)
@@ -146,7 +147,19 @@ def usable(sid, blocked):
     """Can a wheelchair user board, get off, change or walk at this stop right now?"""
     if bus.is_node(sid):
         return True  # every MTA bus kneels and has a ramp
+    if _is_landing(sid):
+        return _landing_step_free(sid) and sid not in blocked
     return tr.is_step_free(sid) and sid not in blocked
+
+
+def _is_landing(sid):
+    """An NYC Ferry landing id ("NF87"). Landings are never in the MTA's station or elevator lists."""
+    return isinstance(sid, str) and sid.startswith(nycferry.STATION_PREFIX)
+
+
+def _landing_step_free(sid):
+    """Step-free when NYC Ferry's own feed says so (wheelchair_boarding=1); an unknown landing is not (BUG-74)."""
+    return bool(nycferry.network()["stations"].get(sid, {}).get("accessible"))
 
 
 def journey_problems(journey, blocked, ends):
