@@ -59,3 +59,15 @@ test('journey: the AirTrain step at JFK says to take the AirTrain, not to walk o
   assert.doesNotMatch(text, /Walk to Terminal 4|other platform/i);
   assert.doesNotMatch(timeline, /Walk 69 min|Walk 15 min/);
 });
+
+test('journey: the boarding card says express or local before you board (CL-40), and not during the ride', () => {
+  const box = document.getElementById('box');
+  const option = trip(-4);
+  option.legs[0].service = { type: 'express', skips: 4, local: ['1'] };
+  const card = (index) => {
+    const journey = runJourney(box, { option, to: stop('C'), index, onReroute() {}, onEnd() {} });
+    try { return box.querySelector('.journey-card').textContent; } finally { journey.stop(); }
+  };
+  assert.match(card(0), /The 2 runs express here: it skips 4 stations \(1 stops at every one\)/);
+  assert.doesNotMatch(card(1), /runs express/);
+});

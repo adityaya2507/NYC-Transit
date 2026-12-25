@@ -8,7 +8,7 @@ import { LINE_COLORS, bullet, el, icon, routeText } from "./components.js";
 import { distanceKm, severity } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
-import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil } from "./trip.js";
+import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil, serviceText } from "./trip.js";
 import { doorText } from "./walk.js";
 import { airtrainStep, boarding, changeHow as changeHowKey, tripAhead } from "./nav-core.js";
 import "./i18n-nav.js";
@@ -180,6 +180,9 @@ export function runJourney(container, opts) {
         card.append(line);
       }
       card.append(el("p", "meta", `${t("trip.toward", { place: ride.toward.join(" / ") })}`));
+      // Express or local (CL-40): which of the trains on this platform to take, before boarding.
+      const service = stage.kind === "wait" ? serviceText(ride) : "";
+      if (service) card.append(el("p", `trip-how trip-service ${ride.service.type}`, service));
       if (stage.kind === "walk" && timed && Number.isFinite(option.leave_at) && option.leave_at > now) {
         card.append(el("p", "meta", t("journey.leaveIn", { min: minutesUntil(option.leave_at) })));
       }
