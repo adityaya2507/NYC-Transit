@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-54 blocked ferry landings in the step-free first pass (BUG-79) · `claude/cl-54-blocked-landing-first-pass` · Claude (Account 1)
+- Reproduced on `main` `99e0bea`: Pier 11 → Greenpoint fixture, step-free, `subway` + `nycferry`, Greenpoint landing NF17 blocked. `accessibility.drop_unsafe` logged "step-free check dropped a trip using [('NF17', 'get off'), ('NF17', 'end')]" three times.
+- New `BlockedLandingFirstPassTests` in `myapp.test_step_free_ferry` (2 tests). Both fail on `main` (the logged drops, and the search's `boardable` returns True for a blocked NF87). Both pass with the change.
+- `python manage.py test myapp`: 924 tests, OK (4 skipped). `npm test`: 194 pass, 0 fail.
+
 ## 2026-12-25 · CL-53 walking metres without the change-time floor (BUG-75) · `claude/cl-53-walk-metres` · Claude (Account 1)
 
 - Reproduced on `main` (`0c095fe`): typical planner, 57 St → 77 St, M → Lexington Av/63 St → walk → 59 St → 6. The 5-minute street change (CL-48) showed as 320 m of walking; the walk alone is 4.4 min, 282 m.
