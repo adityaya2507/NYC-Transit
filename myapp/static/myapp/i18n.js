@@ -528,6 +528,8 @@ export const STRINGS = {
     "profile.deleteConfirm": "Delete your account data from our server? Your saved lines, stations and alert devices will be removed and you'll be signed out. This can't be undone.",
     "profile.deleted": "Your account data was deleted.",
     "profile.dataFailed": "That didn't work: {error}",
+    "profile.deleteNeedsSignIn": "Deleting needs a recent sign-in, so nothing was deleted and your alerts are unchanged. Sign in again now?",
+    "profile.deleteSignInAgain": "Signed in. Tap \"Delete my account data\" again and confirm to finish.",
     "home.busyHubs": "Busy stations",
     "subnav.label": "Service status pages",
     "subnav.lines": "Line status",
@@ -1126,6 +1128,8 @@ export const STRINGS = {
     "profile.deleteConfirm": "¿Eliminar los datos de tu cuenta de nuestro servidor? Se borrarán tus líneas, estaciones y dispositivos con avisos, y se cerrará tu sesión. No se puede deshacer.",
     "profile.deleted": "Se eliminaron los datos de tu cuenta.",
     "profile.dataFailed": "No funcionó: {error}",
+    "profile.deleteNeedsSignIn": "Para eliminarla hace falta un inicio de sesión reciente, así que no se eliminó nada y tus avisos no cambiaron. ¿Iniciar sesión otra vez ahora?",
+    "profile.deleteSignInAgain": "Sesión iniciada. Toca «Eliminar los datos de mi cuenta» otra vez y confirma para terminar.",
     "home.busyHubs": "Estaciones concurridas",
     "subnav.label": "Páginas de estado del servicio",
     "subnav.lines": "Estado de líneas",
@@ -1724,6 +1728,8 @@ export const STRINGS = {
     "profile.deleteConfirm": "要从我们的服务器删除你的账户数据吗？你收藏的线路、车站和提醒设备都会被删除，并会退出登录。此操作无法撤销。",
     "profile.deleted": "你的账户数据已删除。",
     "profile.dataFailed": "操作失败：{error}",
+    "profile.deleteNeedsSignIn": "删除需要最近登录过，所以什么都没有删除，你的提醒也没有改变。现在重新登录吗？",
+    "profile.deleteSignInAgain": "已登录。再点一次“删除我的账户数据”并确认即可完成。",
     "home.busyHubs": "繁忙车站",
     "subnav.label": "运行状态页面",
     "subnav.lines": "线路状态",
@@ -2312,6 +2318,8 @@ export const STRINGS = {
     "profile.deleteConfirm": "আমাদের সার্ভার থেকে আপনার অ্যাকাউন্টের ডেটা মুছবেন? আপনার সংরক্ষিত লাইন, স্টেশন ও সতর্কতা ডিভাইস মুছে যাবে এবং আপনি সাইন আউট হবেন। এটি ফেরানো যাবে না।",
     "profile.deleted": "আপনার অ্যাকাউন্টের ডেটা মুছে ফেলা হয়েছে।",
     "profile.dataFailed": "কাজ হয়নি: {error}",
+    "profile.deleteNeedsSignIn": "মুছতে হলে সম্প্রতি সাইন ইন করা থাকতে হবে, তাই কিছুই মোছা হয়নি এবং আপনার সতর্কতা আগের মতোই আছে। এখন আবার সাইন ইন করবেন?",
+    "profile.deleteSignInAgain": "সাইন ইন হয়েছে। শেষ করতে আবার “আমার অ্যাকাউন্টের ডেটা মুছুন” চাপুন এবং নিশ্চিত করুন।",
     "home.busyHubs": "ব্যস্ত স্টেশন",
     "subnav.label": "সার্ভিস স্ট্যাটাস পাতা",
     "subnav.lines": "লাইনের অবস্থা",
@@ -2900,6 +2908,8 @@ export const STRINGS = {
     "profile.deleteConfirm": "Efase done kont ou sou sèvè nou an? Liy, estasyon ak aparèy avètisman ou yo ap efase epi w ap dekonekte. Ou pa ka defèt sa.",
     "profile.deleted": "Done kont ou efase.",
     "profile.dataFailed": "Sa pa mache: {error}",
+    "profile.deleteNeedsSignIn": "Pou efase l, ou dwe te fèk konekte, kidonk anyen pa efase epi avètisman ou yo pa chanje. Konekte ankò kounye a?",
+    "profile.deleteSignInAgain": "Ou konekte. Tape «Efase done kont mwen» ankò epi konfime pou w fini.",
     "home.busyHubs": "Estasyon ki gen anpil moun",
     "subnav.label": "Paj eta sèvis",
     "subnav.lines": "Eta liy yo",
@@ -3488,6 +3498,8 @@ export const STRINGS = {
     "profile.deleteConfirm": "Удалить данные вашего аккаунта с нашего сервера? Сохранённые линии, станции и устройства с уведомлениями будут удалены, а вы выйдете из аккаунта. Это нельзя отменить.",
     "profile.deleted": "Данные аккаунта удалены.",
     "profile.dataFailed": "Не получилось: {error}",
+    "profile.deleteNeedsSignIn": "Для удаления нужен недавний вход, поэтому ничего не удалено, а уведомления не изменились. Войти снова сейчас?",
+    "profile.deleteSignInAgain": "Вы вошли. Нажмите «Удалить данные аккаунта» ещё раз и подтвердите, чтобы завершить.",
     "home.busyHubs": "Крупные станции",
     "subnav.label": "Страницы статуса",
     "subnav.lines": "Статус линий",
@@ -3636,11 +3648,20 @@ export const STATUS_WORDS = {
   },
 };
 
-let current = DEFAULT_LANG;
-try {
-  const saved = globalThis.localStorage?.getItem(LANG_KEY);
-  if (saved && Object.hasOwn(LANGUAGES, saved)) current = saved;
-} catch (_) { /* storage blocked: stay in English */ }
+export function resolveInitialLang(search = globalThis.location?.search, store = globalThis.localStorage) {
+  try {
+    const qLang = search ? new URLSearchParams(search).get("lang")?.trim().toLowerCase() : null;
+    if (qLang && Object.hasOwn(LANGUAGES, qLang)) {
+      try { store?.setItem(LANG_KEY, qLang); } catch (_) {}
+      return qLang;
+    }
+    const saved = store?.getItem(LANG_KEY);
+    if (saved && Object.hasOwn(LANGUAGES, saved)) return saved;
+  } catch (_) { /* storage blocked: stay in English */ }
+  return DEFAULT_LANG;
+}
+
+let current = resolveInitialLang();
 
 export const getLang = () => current;
 export const locale = () => LOCALES[current];

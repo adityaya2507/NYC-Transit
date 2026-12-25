@@ -25,6 +25,7 @@ import zipfile
 from pathlib import Path
 
 from . import lirr, timetable
+from .httpfetch import MAX_ZIP_BYTES, read_capped
 
 log = logging.getLogger(__name__)
 
@@ -90,7 +91,7 @@ def compile_feed(gtfs_dir, label=""):
 def download_and_compile(path=BUNDLED_PATH):
     request = urllib.request.Request(SOURCE, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=timetable.DOWNLOAD_TIMEOUT_SECONDS) as response:
-        raw = response.read()
+        raw = read_capped(response, MAX_ZIP_BYTES)  # MU-10: every provider read is bounded
     folder = tempfile.mkdtemp(prefix="nycferry-gtfs-")
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:

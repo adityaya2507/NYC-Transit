@@ -17,6 +17,7 @@ from . import lirr as lirr_timetable
 from . import mnr as mnr_timetable
 from . import ferry
 from . import nycferry
+from . import shuttles as shuttle_buses
 from . import router, timetable
 from . import transit as tr
 from .schedule import _day as service_date
@@ -45,9 +46,11 @@ BUS_FALLBACK_STOPS = 6
 BUS_WINDOW_AFTER_SECONDS = 3 * 3600
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
 NEARBY_START_WALK_SECONDS = 8 * 60  # from a station: other lines this close on foot count as alternatives (Clark St -> High St)
-NO_SIBLING_MODES = ("bus", "ferry", "lirr")  # modes whose "same ride" lines aren't looked up (see _same_ride_lines)
+NO_SIBLING_MODES = ("bus", "ferry", "lirr", "shuttle")  # modes whose "same ride" lines aren't looked up (see _same_ride_lines)
 RAIL_MODES = ("lirr", "mnr")  # railroads: own ticket and timetable, offered unasked only when clearly quicker
 OWN_TICKET_MODES = RAIL_MODES + ("nycferry",)  # never let these push out a trip on OMNY alone
+SHUTTLE_STOP = shuttle_buses.SHUTTLE_STOP  # a change from a train to a replacement shuttle bus (CL-38)
+FROM_SHUTTLE = shuttle_buses.FROM_SHUTTLE  # and from the shuttle bus back to a train
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 # NYC Ferry (IN-06 stage 2): its own $-ticket and published (not live) timetable, so like the railroads it is
 # offered unasked only when clearly quicker, or when the rider asks for it (modes=...,nycferry).
@@ -436,6 +439,17 @@ def _merge_network(ctx, extras):
     return routes, serving, walks
 
 
+def _with_routes(routes, serving, more):
+    """The network plus `more` routes, leaving the shared lists untouched."""
+    if not more:
+        return routes, serving
+    serving = dict(serving)
+    for ri, r in enumerate(more, start=len(routes)):
+        for i, sid in enumerate(r.stops):
+            serving[sid] = serving.get(sid, []) + [(ri, i)]
+    return routes + more, serving
+
+
 def _place(n):
     if _is_landing(n):
         landing = nycferry.network()["stations"][n]
@@ -569,6 +583,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     ferry_ready = ferry_extras is not None
     extras = _combine(bus_extras, ferry_extras)
     routes_all, serving_all, walks_all = _merge_network(ctx, extras)
+    # CL-38: free shuttle buses across a suspended stretch, when its alert says they run
+    routes_all, serving_all = _with_routes(routes_all, serving_all,
+                                           shuttle_buses.shuttle_routes(table, suspensions.get("shuttles")))
     if extras:
         starts = starts + tr.walk_limit(extras[1], max_walk_m, seconds=True)
         goals = {**goals, **{n: w for n, w in tr.walk_limit(list(extras[2].items()), max_walk_m, seconds=True) if n not in goals}}
@@ -599,6 +616,13 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         if earliest < now < target:  # you can't leave before now
             earliest = now
         depart_seconds = _latest_departure(run, target, earliest, base_options)
+        if depart_seconds is None and ferry_ready and not ferry_requested:
+            # Only the ferry gets there in time (Governors Island, say): base_options leaves NYC Ferry out unless it
+            # was asked for, so try again with it and plan the rest of the trip from there (review of #43).
+            ferry_options = router.Options(allowed=allowed(with_ferry=True), boardable=boardable)
+            depart_seconds = _latest_departure(run, target, earliest, ferry_options)
+            if depart_seconds is not None:
+                base_options = ferry_options
         if depart_seconds is None and earliest == now:
             missed, target, depart_seconds = True, None, now  # too late already: the soonest trips instead
         elif depart_seconds is None:
@@ -785,7 +809,7 @@ def _latest_departure(run, target, earliest, options):
 def _rides_through(journey, segments):
     """Does a scheduled ride in `journey` board, leave or pass a station where its line is suspended?"""
     for p in journey["parts"]:
-        if p[0] == "ride" and not p[1].live:
+        if p[0] == "ride" and not p[1].live and p[1].mode != shuttle_buses.SHUTTLE_MODE:
             shut = segments.get(p[1].route)
             if shut and any(sid in shut for sid in p[1].stops[p[3]:p[4] + 1]):
                 return True
@@ -1015,6 +1039,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
             leg = ferry.ride_leg(r, tr._place)
         elif r.mode == FERRY_MODE:
             leg = _nycferry_ride_leg(r, i, k)
+        elif r.mode == shuttle_buses.SHUTTLE_MODE:
+            leg = shuttle_buses.ride_leg(r, i, k)
         else:
             visited = [(sid, (r.offsets[x] - r.offsets[i]) / 60) for x, sid in enumerate(r.stops[i:k + 1], start=i)]
             leg = tr._ride_leg(r.route, r.direction, visited)
@@ -1066,7 +1092,11 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
                 legs.append(leg)
                 prev_ride = (leg, arrive)
                 continue
-            if r.mode == FERRY_MODE or prev_ride[0].get("mode") == FERRY_MODE:
+            if r.mode == shuttle_buses.SHUTTLE_MODE:
+                how = SHUTTLE_STOP  # out of the station to the shuttle bus stop
+            elif prev_ride[0].get("mode") == shuttle_buses.SHUTTLE_MODE:
+                how = FROM_SHUTTLE  # off the shuttle bus and into the station
+            elif r.mode == FERRY_MODE or prev_ride[0].get("mode") == FERRY_MODE:
                 how = "ferry_landing"
             elif r.mode == "bus" or prev_ride[0].get("mode") == "bus":
                 how = "bus_stop"

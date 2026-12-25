@@ -11,6 +11,7 @@ import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
 import "./i18n-nav.js"; // bus, ferry, fare and LIRR wording
 import { distanceText as unitDistance, exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
+import { describeAccessibility, describeFreshness, describeOptionFare, normalizeMode, partitionTripAlerts } from "./route-cards.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
@@ -85,12 +86,16 @@ export function planBetween(start, end, { prefer, stepFree, modes, exclude, when
   return getJSON(`/api/trip/?${params}`, { timeout: TRIP_TIMEOUT_MS });
 }
 
-export const getArrivals = (stationId) => getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}`);
+/** Live trains at a station. With `toId` (where you get off), trains that won't stop there say `stops_at: false` (CL-44). */
+export const getArrivals = (stationId, toId) =>
+  getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}${toId ? `&to=${encodeURIComponent(toId)}` : ""}`);
 
 /** Minutes until each train that can make this ride (its line or an "or" line, right direction). */
 export function departuresFor(leg, arrivals) {
+  if (leg?.mode === "shuttle") return []; // a shuttle bus (CL-38) has no live times; the line's trains aren't running there
   const routes = [leg.route, ...(leg.also || [])];
-  return (arrivals?.arrivals?.[leg.direction] || []).filter((a) => routes.includes(a.route)).map((a) => a.minutes);
+  // A train that skips your stop, turns short or takes another branch can't make this ride (CL-44).
+  return (arrivals?.arrivals?.[leg.direction] || []).filter((a) => routes.includes(a.route) && a.stops_at !== false).map((a) => a.minutes);
 }
 
 /** Lines in this option that have a problem right now, and the active alerts about them. */
@@ -282,7 +287,7 @@ export function leaveText(option, now = Date.now()) {
 }
 
 /** True when a trip rides a bus or the ferry, so "no live prediction for these trains" would be wrong. */
-export const notOnlyTrains = (option) => option.legs.some((l) => l.kind === "ride" && (l.mode === "bus" || l.mode === "ferry" || l.mode === "nycferry"));
+export const notOnlyTrains = (option) => option.legs.some((l) => l.kind === "ride" && (l.mode === "bus" || l.mode === "ferry" || l.mode === "nycferry" || l.mode === "shuttle"));
 
 /** A small "Live" or "Scheduled" tag: where the first train's time comes from. */
 export function sourceTag(option) {
@@ -291,7 +296,7 @@ export function sourceTag(option) {
   const tag = el("p", `source-tag ${live ? "live" : "scheduled"}`);
   tag.append(el("span", "source-dot"), document.createTextNode(live
     ? t("trip.liveTrain", { time: clockText(fromEpoch(ride.depart)) })
-    : ride?.mode === "bus" || ride?.mode === "ferry" || ride?.mode === "nycferry" ? t(`${ride.mode}.at`, { time: clockText(fromEpoch(ride.depart)) })
+    : ride?.mode === "bus" || ride?.mode === "ferry" || ride?.mode === "nycferry" || ride?.mode === "shuttle" ? t(`${ride.mode}.at`, { time: clockText(fromEpoch(ride.depart)) })
       : t("trip.scheduledTrain", { time: clockText(fromEpoch(ride?.depart ?? option.leave_at)) })));
   tag.title = t(live ? "trip.liveHelp" : "trip.scheduledHelp");
   return tag;
@@ -301,6 +306,7 @@ export function sourceTag(option) {
 export function routeWords(option) {
   return option.legs.filter((l) => l.kind === "ride").map((l) => {
     const name = l.mode === "bus" ? t("mode.bus", { route: l.route })
+      : l.mode === "shuttle" ? t("shuttle.name", { route: l.route })
       : l.mode === "ferry" ? t("ferry.name")
         : l.mode === "nycferry" ? t("nycferry.name", { route: l.route_name || l.route })
         : isLirr(l.route) ? t("mode.lirr")
@@ -312,9 +318,24 @@ export function routeWords(option) {
 
 /** One way to get there, as a compact card: how long, what it costs, the sequence of rides, and
  *  when to leave. The whole card opens the trip; "Details" reveals the rest without leaving the list. */
-export function optionCard(option, { statuses, alerts, departures, fare, onOpen, best, when = { mode: "now" } }) {
+const MODE_PILL_KEY = {
+  subway: "mode.subway",
+  bus: "pill.bus", // not "mode.bus": that one is "{route} bus" in the ride summary (BUG-64)
+  shuttle: "mode.shuttle",
+  ferry: "mode.ferry",
+  nyc_ferry: "mode.nycFerry",
+  citibike: "mode.citibike",
+};
+const MODE_PROPER_NOUN = {
+  lirr: "LIRR",
+  mnr: "MNR",
+  airtrain: "AirTrain",
+  path: "PATH",
+};
+
+export function optionCard(option, { statuses, alerts, departures, fare, onOpen, best, when = { mode: "now" }, result = null }) {
   const labels = option.labels || [];
-  const card = el("article", `trip-option${labels.includes("fastest") || best ? " best" : ""}`);
+  const card = el("article", `trip-option route-card${labels.includes("fastest") || best ? " best" : ""}`);
   const open = el("button", "trip-option-open");
   open.type = "button";
   const timed = isTimed(option);
@@ -326,13 +347,16 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   labels.forEach((label) => head.append(el("span", `trip-tag ${label}`, t(`trip.label.${label}`))));
   if (!labels.length && best) head.append(el("span", "trip-tag fastest", t("trip.fastest")));
   if (option.over_max_walk) head.append(el("span", "trip-tag over_walk", t("trip.label.over_walk")));
-  const total = option.fare?.total ?? fare; // OMNY fare with the free-transfer rules, plus city LIRR tickets (fares.py)
-  const unpriced = option.fare ? option.fare.lirr_unpriced : option.lirr;
-  const mnrTicket = option.fare ? option.fare.mnr_unpriced : option.mnr; // Metro-North beyond the city: price not shown
-  const ferryTicket = option.fare?.nycferry_unpriced; // NYC Ferry with no published fare: price not shown
-  top.append(head, el("span", "trip-fare", unpriced ? t("trip.plusLirr", { fare: fareText(total) })
-    : mnrTicket ? t("trip.plusMnr", { fare: fareText(total) })
-      : ferryTicket ? t("trip.plusFerry", { fare: fareText(total) }) : fareText(total)));
+  const fareDesc = describeOptionFare(option, fare);
+  const fareLabel = fareDesc.kind === "free" ? t("fare.free")
+    : fareDesc.kind === "plus_lirr" ? t("trip.plusLirr", { fare: fareText(fareDesc.amount) })
+    : fareDesc.kind === "plus_mnr" ? t("trip.plusMnr", { fare: fareText(fareDesc.amount) })
+    : fareDesc.kind === "separate_ticket"
+      ? (fareDesc.amount == null ? t("trip.ticketSeparate") : t("trip.plusTicket", { fare: fareText(fareDesc.amount) }))
+    : fareDesc.kind === "known" ? fareText(fareDesc.amount)
+    : "";
+  if (fareLabel) top.append(head, el("span", "trip-fare", fareLabel));
+  else top.append(head);
   open.append(top, legChips(option, statuses));
 
   const times = tripTimes(option, departures, when);
@@ -350,14 +374,48 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   if (when_.childNodes.length) when_.append(el("span", "trip-sep", "·"));
   when_.append(eta);
   open.append(when_);
+
+  const rideModes = [...new Set((option.legs || []).filter((l) => l.kind === "ride" || (l.mode && l.mode !== "walk")).map(normalizeMode))];
+  const showModePills = rideModes.some((m) => m !== "subway") || rideModes.length > 1;
+  const freshness = !option.walk_only && when.mode === "now" ? describeFreshness(option) : null;
+  const a11yGrade = describeAccessibility(option, result);
+  if (showModePills || freshness || a11yGrade === "not_step_free" || a11yGrade === "unverified") {
+    const badges = el("div", "route-card-badges");
+    if (showModePills) {
+      rideModes.forEach((mode) => {
+        const label = MODE_PROPER_NOUN[mode] || (MODE_PILL_KEY[mode] ? t(MODE_PILL_KEY[mode]) : mode);
+        const pill = el("span", "mode-pill", label);
+        pill.dataset.mode = mode;
+        badges.append(pill);
+      });
+    }
+    if (freshness) {
+      const freshLabel = freshness === "live" ? t("preview.live")
+        : freshness === "outdated" ? t("bus.outdated")
+        : freshness === "stale" ? t("freshness.stale")
+        : freshness === "mixed" ? t("freshness.mixed")
+        : t("preview.scheduled");
+      const fb = el("span", "freshness-badge", freshLabel);
+      fb.dataset.freshness = freshness;
+      badges.append(fb);
+    }
+    if (a11yGrade === "not_step_free") {
+      badges.append(el("span", "trip-flag bad", t("trip.notStepFree")));
+    } else if (a11yGrade === "unverified") {
+      const outagesUnknown = (option.accessibility?.elevators || []).some((e) => e.outages_unknown);
+      badges.append(el("span", "trip-flag planned", t(outagesUnknown ? "a11y.badgeOutagesUnknown" : "a11y.badgeUnverified")));
+    }
+    open.append(badges);
+  }
   card.append(open);
 
-  // Alerts stay visible (they can change the decision); everything else goes behind "Details".
+  // Safety-critical & active-leg alerts stay pinned; lower-priority/informational alerts collapse behind "Details".
   const notes = advisories(optionRoutes(option), alerts);
+  const { pinned, collapsible } = partitionTripAlerts(notes, optionRoutes(option));
   const flags = el("div", "trip-flags");
-  if (notes.length) {
+  if (pinned.length) {
     const line = el("span", "trip-flag is-alert");
-    line.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", notes.length)));
+    line.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", pinned.length)));
     flags.append(line);
   }
   if (option.disrupted_stops) {
@@ -387,7 +445,7 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
   if (option.walk_m) facts.push(t("trip.walkDistance", { distance: distanceText(option.walk_m) }));
   if (facts.length) more.append(el("p", "trip-more", facts.join(" · ")));
   if (busScheduleOutdated(option)) more.append(el("p", "trip-more-alert", t("bus.outdatedNote")));
-  notes.forEach((a) => {
+  collapsible.forEach((a) => {
     const n = el("p", "trip-more-alert");
     n.append(routeText(a.header));
     more.append(n);
@@ -404,7 +462,17 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     more.hidden = !opened;
   });
   flags.append(toggle);
-  card.append(flags, more);
+  if (pinned.length) {
+    const pinnedBox = el("div", "route-alerts-pinned");
+    pinned.forEach((a) => {
+      const n = el("p", "trip-more-alert");
+      n.append(icon("triangle-alert"), routeText(a.header));
+      pinnedBox.append(n);
+    });
+    card.append(flags, pinnedBox, more);
+  } else {
+    card.append(flags, more);
+  }
   open.addEventListener("click", onOpen);
   return card;
 }
@@ -430,16 +498,33 @@ export function plannedWorkBox(option) {
 function advisoryBox(routes, alerts) {
   const notes = advisories(routes, alerts);
   if (!notes.length) return null;
+  const { pinned, collapsible } = partitionTripAlerts(notes, routes);
+  if (!collapsible.length) {
+    const box = el("div", "trip-advisories route-alerts-pinned");
+    pinned.forEach((a) => {
+      const p = el("p");
+      p.append(icon("triangle-alert"), routeText(a.header));
+      box.append(p);
+    });
+    return box;
+  }
+  const wrap = el("div", "route-alerts-pinned");
+  pinned.forEach((a) => {
+    const p = el("p", "trip-advisories");
+    p.append(icon("triangle-alert"), routeText(a.header));
+    wrap.append(p);
+  });
   const box = el("details", "trip-advisories");
   const summary = el("summary");
-  summary.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", notes.length)));
+  summary.append(icon("triangle-alert"), document.createTextNode(tn("trip.advisories", collapsible.length)));
   box.append(summary);
-  notes.forEach((a) => {
+  collapsible.forEach((a) => {
     const p = el("p");
     p.append(routeText(a.header));
     box.append(p);
   });
-  return box;
+  wrap.append(box);
+  return wrap;
 }
 
 function stopsTimeline(leg, nextRide, statuses) {
@@ -482,6 +567,7 @@ function stopsTimeline(leg, nextRide, statuses) {
 
 const boardTitle = (leg, statuses) => (leg.mode === "ferry" ? el("h3", "trip-step-title", t("ferry.board"))
   : leg.mode === "nycferry" ? el("h3", "trip-step-title", t("nycferry.board", { route: leg.route_name || leg.route }))
+  : leg.mode === "shuttle" ? withLines("shuttle.board", [leg.route], statuses, "h3", "trip-step-title")
   : withLines(leg.mode === "bus" ? "bus.board" : "trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title"));
 
 /** "The 2 runs express here: it skips 12 stations (1 stops at every one)" / "Local: ...", from the
@@ -513,9 +599,11 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       // Changing trains in the same station: same platform, or the other side.
       const next = option.legs.slice(i + 1).find((l) => l.kind === "ride");
       mark.append(icon("arrow-down-up"));
-      if (next) body.append(withLines(next.mode === "bus" ? "bus.changeTo" : "trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
+      if (next) body.append(withLines(next.mode === "bus" ? "bus.changeTo" : next.mode === "shuttle" ? "shuttle.changeTo" : "trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
       const how = leg.how === "bus_stop" ? t("bus.waitHere", { place: leg.at?.name || "" })
         : leg.how === "ferry_landing" ? t("nycferry.waitHere", { place: leg.at?.name || "" })
+        : leg.how === "shuttle_stop" ? t("shuttle.waitHere", { place: leg.at?.name || "" })
+        : leg.how === "from_shuttle" ? t("shuttle.enter", { place: leg.at?.name || "" })
         : leg.how === "same_platform"
           ? t("trip.howSame")
           : t("trip.howOther", { place: next?.toward?.[0] || "" });
@@ -564,8 +652,11 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const paid = leg.fare_paid;
       if (leg.mode === "ferry") body.append(el("p", "meta", t("ferry.typical")));
       if (leg.mode === "nycferry") body.append(el("p", "meta", t("nycferry.scheduled")));
+      if (leg.mode === "shuttle") body.append(el("p", "trip-how shuttle-how", t("shuttle.how", { min: leg.every_min || "" })));
       const fareLine = leg.mode === "ferry" ? t("ferry.free")
         : leg.mode === "nycferry" ? (paid === 0 ? t("nycferry.sameTicket") : Number.isFinite(paid) ? t("nycferry.ticket", { fare: fareText(paid) }) : t("nycferry.unpriced"))
+        : leg.mode === "shuttle" ? t("shuttle.free")
+        : leg.after_shuttle && paid === 0 ? t("shuttle.reentry") // D-014: free re-entry not confirmed by the MTA
         : leg.sir_free ? t("sir.free")
         : isMnr(leg.route) ? (paid === 0 ? t("mnr.sameTicket")
           : Number.isFinite(paid) ? t(leg.mnr_period === "any" ? "mnr.intermediate" : `mnr.cityTicket.${leg.mnr_period === "peak" ? "peak" : "offPeak"}`, { fare: fareText(paid) })
@@ -585,8 +676,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const leaving = when.mode === "now" && !isTimed(option) ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
       if (isTimed(option) && Number.isFinite(leg.depart)) {
         const at = el("p", `trip-live ${leg.live ? "live" : "scheduled"}`);
-        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? "bus.at" : leg.mode === "ferry" ? "ferry.at" : leg.mode === "nycferry" ? "nycferry.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
-        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? (leg.schedule_outdated ? "bus.atEstimated" : "bus.at") : leg.mode === "ferry" ? "ferry.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
+        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? (leg.schedule_outdated ? "bus.atEstimated" : "bus.at") : leg.mode === "ferry" ? "ferry.at" : leg.mode === "nycferry" ? "nycferry.at" : leg.mode === "shuttle" ? "shuttle.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
         body.append(at);
       }
       if (leg.mode === "bus" && Array.isArray(departures[i]) && departures[i].length) {

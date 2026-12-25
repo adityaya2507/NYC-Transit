@@ -332,7 +332,7 @@ async function renderCommute() {
     if (!option) { body.replaceChildren(el("p", "meta", t(plan.no_service ? "trip.noService" : "trip.none"))); return; }
     let departures = [];
     const leg = firstRide(option);
-    if (!plan.timed && leg) { try { departures = departuresFor(leg, await getArrivals(leg.from.id)); } catch (_) {} }
+    if (!plan.timed && leg) { try { departures = departuresFor(leg, await getArrivals(leg.from.id, leg.to?.id)); } catch (_) {} }
     commuteOption = { plan, option, departures, key };
   } catch (err) {
     if (!commuteOption) { cardError("hub-commute-body", t("trip.failed", { error: friendlyError(err).message }), renderCommute); return; }
