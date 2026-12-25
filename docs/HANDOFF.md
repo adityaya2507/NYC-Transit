@@ -310,6 +310,11 @@ after a child timeout, `timetable.phase` in health). Confirm in production after
 **Next owner steps:** merge #80 after its hunk review; #43 → #53 after Account 1; #28 → #45; #108 after Aditya
 approves its runs; #111 after its test; Codex's #38 → #74 → #3. After any deploy: Production version check
 (wait 20), Post-deploy check, health `timetable.phase` / `buses.ready`, a bus-only and a multimodal trip.
+## 2026-12-25 · Muse · MU-02 keyboard autocomplete
+
+**Did:** regression tests for keyboard selection in place search (new `place-search-keyboard.test.mjs`, 9 tests) exposed and fixed four bugs in `attachPlaceSearch`: Escape could be undone by a pending debounce/in-flight answer re-rendering the dropdown; double Enter could double-pick; IME composition Enter picked a suggestion instead of confirming text; arrow-key order didn't match display order (station rows created before place rows but shown after), so auto-highlight lit a row that wasn't first shown. Highlight is now preserved by name across async re-renders of the same query. Full JS suite 162/162.
+**Overlap:** #110 touches `searchPlaces`/`MIN_CHARS` in the same file, different hunks; #106 no longer touches `place-search.js`. Suggested order #107 → #110 → this.
+**Benchmark:** medium-confidence candidates verified offline: 250 solid (224 verified + 26 corrected), taking 519 → 769 once added; 231 remain to 1,000. Next stage adds them after #107 merges.
 
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 

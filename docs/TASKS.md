@@ -84,7 +84,7 @@ Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
 | MU-01 | **Write up the preliminary audit** (security, competitors, licensing, infrastructure) in the repo, with each finding as a BUGS.md entry or a task | open | Muse | | `docs/audit-muse-2026-12.md`, `docs/BUGS.md` |
-| MU-02 | **Search benchmark** on production: run `e2e/search_suite.py` (157 queries) and extend it with chains/branches (Lucky Strike, Chipotle, Apple Store) and businesses missing from OSM (BUG-02). Report first-hit and top-5 accuracy | open | Muse | | `e2e/search_*`, `docs/TEST_RESULTS.md` |
+| MU-02 | **Search benchmark** toward 1,000 queries (#107: 519 + gate) and keyboard-autocomplete selection tests/fixes | in progress | Muse, 2026-12-25 | `muse/mu-02-keyboard-autocomplete` | `myapp/static/myapp/place-search.js`, `place-search-keyboard.test.mjs`, `e2e/search_*` |
 | MU-03 | **Provider-policy compliance:** duplicate Photon requests (BUG-08), Nominatim autocomplete use (BUG-09), OSM tile usage (BUG-10, with CL-03), walking-router terms (BUG-11, with CL-04) | open | Muse | | `myapp/geocode.py`, `place-search.js`, `docs/licensing.md` |
 | MU-04 | **Search fixes** from MU-02: missing businesses (provider evaluation incl. Foursquare / Geoapify free tiers; a key needs AD approval), address dashes (BUG-04), intermittent "No places found" (BUG-03) | open | Muse | | `myapp/geocode.py`, `places_api.py`, `place-search.js` |
 | MU-05 | **CI permissions** (BUG-12): least-privilege `permissions:` on every workflow; pinned actions | open | Muse | | `.github/workflows/*` (tell Claude before touching the deploy job, CL-01) |
