@@ -42,10 +42,10 @@ history or what you searched for. [Confirm once the feedback/metrics feature is 
 | Neon (database, USA) | account data above | stores accounts |
 | Google Firebase | your Google sign-in | sign-in |
 | MTA open data | nothing about you | timetables, live trains, alerts |
-| NYC GeoSearch, Photon (Komoot), Nominatim (OpenStreetMap) | the text you search for (Photon directly from your browser) | finding places |
+| NYC GeoSearch, Photon (Komoot), Nominatim (OpenStreetMap) | the text you search for (Photon from our server; directly from your browser only if our server's Photon lookup is degraded) | finding places |
 | OpenStreetMap tile server | your IP address and the map area you view (from your browser) | the street map |
 | FOSSGIS OSRM | the start and end of a walk (from our server, rounded to ~10 m) | walking routes |
-| Overpass API | a point rounded to ~100 m | nearby places |
+| Overpass API (`overpass-api.de`; if slow, also its `overpass.private.coffee` and `maps.mail.ru` mirrors) | a point rounded to ~100 m, directly from your browser | nearby places |
 | Web push services (Apple, Google, Mozilla) | an encrypted alert | alerts you turned on |
 
 We don't sell data, show ads or use advertising trackers.

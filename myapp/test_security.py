@@ -81,6 +81,7 @@ class RateLimitTests(TestCase):
         for _ in range(5):
             self.assertNotEqual(self.client.get("/api/health/").status_code, 429)
 
+    @override_settings(TRUST_PROXY_HEADERS=True)  # as render.yaml sets it in production
     @patch.object(middleware, "time")
     def test_forwarded_header_cannot_dodge_the_limit(self, clock):
         clock.time.return_value = middleware.RATE_WINDOW_SECONDS // 2

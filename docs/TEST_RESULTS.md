@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
+
+- New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
+  negative-group floor, cold-only latency floors, baseline regression, stratified sample covering every
+  group, group filter, cases file well-formed/unique, and the CLI path with a mocked browser — unknown/
+  coordinates-only/non-positive-sample selections rejected as invalid (exit 2) before the browser opens,
+  empty/coordinate-only browser results reported invalid instead of crashing): 17 OK in Bubblewrap
+  isolation (no network, mocked Playwright, dummy secret).
+- No live search-suite run: 519 queries at 2.1 s spacing is ~18 min against production and free providers;
+  deferred to an off-peak run against a deployed build. Gate thresholds are therefore uncalibrated against
+  a fresh baseline until that run.
 ## 2026-12-25 · CL-42 wrong-exit arrival test (ChatGPT's sprint ask on #3) · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
 
 - New `nav-core.test.mjs` test: a rider stops at the station's other exit, 70 m from the planned entrance, with 8, 25, 50 and 75 m GPS. It is never counted as arrived; neither cue repeats; with 8 or 25 m GPS they're seen as off the route (so a reroute starts); on weak GPS the only arrival cue is `nav.arriveUnsure`.
@@ -17,6 +28,20 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   - a live time that has since passed doesn't keep the bus "coming";
   - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
 - Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
+
+## 2026-12-25 · CL-45 live list counts only trains that can make the ride · `claude/cl-45-live-trains-crowd-out` · Claude (Account 1)
+
+- Reproduced first: on `main` (`c140ff4`), with seven 2 trains that skip Wall St ahead of a 3 at Clark St, `station_arrivals(..., to=Wall St)` returns six skipping 2s and no 3; at W 4 St, eight A/C/B/D/F/M trains in the next 8 minutes leave the E at minute 11 off the northbound list.
+- New in `myapp/test_arrivals_reach.py` (`CrowdedBoardTests`, 4 tests): skipping trains don't push yours off; other lines don't (with `lines=E`); without `to`/`lines` the board is the next 6 as before; the API takes `lines=` and ignores unknown ids. New in `trip.test.mjs`: `rideArrivals` sends `to=` and `lines=`, the station board sends neither.
+- Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
+- `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
+- Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-25 · Codex · CX-25
+
+[Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
+fixture and HTTP checks. 510 baseline and 340 comparison requests, offline with SQLite. No production
+traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScript tests passed. Timing is opt-in, no CI speed threshold. Rerun a changed endpoint in a fresh test process.
 
 ## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
@@ -123,6 +148,30 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 - New: `test_outage_equipment.py` (4 tests, real MTA data for Gun Hill Rd 421/444). Without the `accessibility.py` change: 1 failure (the Dyre Av elevator blocked White Plains Rd too).
 - Every listed elevator compared both ways: equipment matching blocks a subset of what name matching blocked. The only differences are Gun Hill Rd and Pelham Pkwy, so no station of a complex is lost.
 - `python manage.py test myapp`: 765 OK (3 skipped). `npm test`: 157 pass, 0 fail. On `main` 5bd254a.
+## 2026-12-25 · MU-10 proxy-trust deploy-safety fix (#113 review) · Muse
+
+- Trust now defaults on when `RENDER` is set, with `TRUST_PROXY_HEADERS=0/1` overriding
+  either way; three new `TrustDefaultTests` cover Render-without-the-variable, explicit
+  override both ways, and default-off elsewhere.
+- The settings helper's env matrix was verified locally (6/6 cases, sandboxed, no network);
+  the Django suite itself runs in CI on this head (no local Django in the sandbox image).
+
+## 2026-12-25 · MU-10 proxy-header trust gating · `muse/mu-10-proxy-trust` · Muse
+
+- New `myapp.test_proxy_trust` (10 tests: trust off ignores `X-Forwarded-For` and spoofed headers
+  share one bucket; trust on keeps the last, proxy-appended entry; garbage falls back to
+  `REMOTE_ADDR`; addresses normalised incl. IPv4-mapped IPv6; IPv6 rate-limit buckets are /64
+  while the exact address stays available; admin allowlist under both trust modes). The existing
+  forwarded-header tests in `test_security.py` and `test_transit.py` now run with
+  `TRUST_PROXY_HEADERS` on, as `render.yaml` sets it in production, and still pass.
+- Targeted: `test_proxy_trust + test_security + test_transit + test_walking + test_feedback`:
+  85 tests OK. Full suite: `python manage.py test myapp`: 752 tests OK (3 skipped).
+  `python manage.py check`: no issues.
+- Environment matrix (settings probe): unset / `0` / unrecognised value → trust off,
+  `SECURE_PROXY_SSL_HEADER=None`, forwarded headers ignored; `1` → trust on, header honoured,
+  last forwarded entry is the visitor address (production behaviour unchanged).
+- Run in the isolated sandbox (disposable copy, dummy credentials, temporary SQLite, timetable
+  download off, no network). JS tests not run: no JavaScript changed.
 ## 2026-12-25 · MU-02 keyboard autocomplete · `muse/mu-02-keyboard-autocomplete` · Muse
 
 - New `place-search-keyboard.test.mjs`: 9 tests (arrow wrap + aria, Enter picks highlighted, stale-response guard, Escape, double Enter, IME composition, display-order arrows, highlight preserved across re-render). 3 failed before the fix, exposing real bugs; full JS suite 162/162 pass after.
@@ -134,6 +183,16 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
   `nav-live.js` change: 2 failures.
 - `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
 - `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
+## 2026-12-25 · MU-03 stage 1 Photon fallback · `muse/mu-03-photon-fallback` · Muse
+
+- `node --test myapp/static/myapp/place-search.test.mjs`: 9 pass, 0 fail (fetch stubbed, no live
+  provider calls). Request counts through `searchPlaces`: healthy/429/offline/under-3-chars
+  (typed or full) ask browser Photon never; server-down and degraded ask once; degraded with
+  split data asks once (the targeted near-the-place lookup) and keeps its result.
+- `npm test` in the same worktree: 140 pass, 4 fail — all 4 are `ERR_MODULE_NOT_FOUND: linkedom`
+  (devDependency not installed in this worktree), in components/i18n-render/journey/
+  nav-profile-fixtures tests, unrelated to this change.
+
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides
