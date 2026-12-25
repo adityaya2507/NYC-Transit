@@ -1112,6 +1112,14 @@ in `fares.py` and `docs/metro-north-fares.md`); `mnr.intermediate` no longer say
 Manhattan); misnamed Fordham test renamed; holiday tests added. Merged the updated `claude/cl-09b-mnr-planner` (PR #17).
 **Open:** the MTA pages give no observed-weekday rule (e.g. Independence Day 2027 is a Sunday), so only the holiday's
 own date is off-peak. Re-check if the MTA announces an observed day.
+## 2026-12-23 · Claude (Account 2) · IN-13 geocoder prototype written up
+
+**Did:** the earlier run pushed the workflow and script without a claim, tests or results. Claimed it now,
+made the script testable (`run`/`render`, nearest-rank p95), added `myapp/test_geocode_bench.py` (offline) and
+`docs/geocoder-prototype-results.md` from CI run 51274927616: Nominatim 5.6 GB / 1.1 GiB, Photon 567 MB /
+314 MB; neither fits Render free. Self-hosted Nominatim 75% vs public 83% on the suite.
+**For Muse (MU-02/MU-03):** the per-kind table is yours to judge; public Photon's score is depressed by 63
+failed requests from CI. **For Aditya:** no switch proposed; a server is D-010's question.
 
 ## 2026-12-23 · Claude (reviewing session) · CL-09 PR #17 licensing and live-train fix
 

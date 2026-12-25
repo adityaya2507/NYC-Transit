@@ -94,6 +94,7 @@ deploys, move those lines under the deployed commit and date.
 - Metro-North on the map: the Hudson, Harlem and New Haven lines and branches with their stations, behind a
   "Show Metro-North" switch. Tap a station for its lines, nearby subway, step-free status and the next trains (live).
 
+- Benchmarks: a self-hosted Nominatim + Photon prototype on a NYC extract, measured in CI only (import time, disk, memory, 157-case search suite against the public servers). No change for riders; results in `docs/geocoder-prototype-results.md` (IN-13).
 - The footer credits the MTA for subway, LIRR and Metro-North data and says the site isn't affiliated
   with the MTA. The live-train map no longer downloads the Metro-North feed it doesn't show (PR #17).
 - Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the city stations to the north

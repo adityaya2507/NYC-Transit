@@ -1,0 +1,56 @@
+name: Geocoder prototype (self-hosted Nominatim + Photon on a NYC extract)
+# IN-13 / D-010 stage 2: import New York City into Nominatim, build Photon from it, record import time,
+# disk and memory, then compare search quality and speed with the public servers on e2e/search_cases.json.
+# Manual, or on a push to bench-geocode-* branches. $0; contents: read.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["bench-geocode-*"]
+permissions:
+  contents: read
+jobs:
+  geocode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: OpenStreetMap extract for New York City (BBBike, ODbL)
+        run: |
+          mkdir -p data
+          curl -sfL -A "nyc-transit-class-project" -o data/nyc.osm.pbf https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf
+          ls -la data
+      - name: Import into Nominatim (official mediagis image)
+        run: |
+          start=$(date +%s)
+          docker run -d --name nominatim -p 8080:8080 -p 5432:5432 --shm-size=1g \
+            -e PBF_PATH=/data/nyc.osm.pbf -e THREADS=4 -e NOMINATIM_PASSWORD=ci-only-not-secret \
+            -v "$PWD/data:/data" mediagis/nominatim:4.5
+          for i in $(seq 1 600); do curl -sf "http://127.0.0.1:8080/status" | grep -q OK && break; sleep 15; done
+          curl -sf "http://127.0.0.1:8080/status" || { docker logs --tail 100 nominatim; exit 1; }
+          end=$(date +%s)
+          {
+            echo "Nominatim import + start: $(( end - start )) s"
+            echo "Nominatim database size: $(docker exec nominatim sh -c "du -sh /var/lib/postgresql 2>/dev/null | cut -f1")"
+            echo "Nominatim memory while serving: $(docker stats --no-stream --format '{{.MemUsage}}' nominatim)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Build Photon from the Nominatim database
+        continue-on-error: true
+        run: |
+          start=$(date +%s)
+          curl -sfL -o photon.jar https://github.com/komoot/photon/releases/download/0.6.2/photon-0.6.2.jar
+          java -jar photon.jar -nominatim-import -host 127.0.0.1 -port 5432 -database nominatim -user nominatim \
+            -password ci-only-not-secret -languages en > photon-import.log 2>&1 || { tail -40 photon-import.log; exit 1; }
+          nohup java -jar photon.jar -listen-ip 127.0.0.1 > photon.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf "http://127.0.0.1:2322/api/?q=times+square" >/dev/null && break; sleep 5; done
+          end=$(date +%s)
+          {
+            echo "Photon import + start: $(( end - start )) s"
+            echo "Photon index size: $(du -sh photon_data | cut -f1)"
+            echo "Photon memory: $(ps -o rss= -C java | awk '{s+=$1} END {printf "%.0f MB", s/1024}')"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Benchmark (self-hosted and public)
+        run: python scripts/geocode_bench.py
