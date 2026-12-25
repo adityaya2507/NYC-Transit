@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-40 express or local in navigation · `claude/cl-40-express-local-nav` · Claude (Account 1)
+
+- `npm test`: 161 pass, 0 fail (3 new in `nav-live.test.mjs`, 1 new in `journey.test.mjs`). Without the `nav-live.js` / `journey.js` change, all 4 fail.
+- `python manage.py test myapp`: 791 OK (3 skipped); no Python changed.
+- Not tested on a phone or with a real screen reader; the spoken text is the trip card's existing sentence, in all 6 languages already.
+
 ## 2026-12-25 · CL-39 `/stops/` changes its address only when it changes (BUG-40) · `claude/cl-39-stops-load-replacestate` · Claude (Account 1)
 
 - `npm test`: 162 pass, 0 fail (5 new in `url-state.test.mjs`). Without the `stops.js` change, 1 of them fails: `stops.js` still calls `history.replaceState` itself.
