@@ -8,7 +8,7 @@ IDs: `CL-` Claude · `MU-` Muse · `AD-` Aditya (needs a person: accounts, keys,
 physical tests) · `GP-` ChatGPT (review/strategy). Older checklist IDs (A1, S1, B1…) are in
 `docs/progress-2.0.md` and are referenced where a task continues one.
 
-Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #131, #129, #130, #132 merged (CL-38 / CL-38b shuttle buses, CL-39 BUG-40); #133 waits for a resolution check; production still `d575a29` (AD-06); queue in `docs/reviews/2026-12-23-coordination.md`; report in `docs/reports/morning-2026-12-24.md`.
+Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #38, #74, #3, #140 (Codex backend queue), #139 (walk minimap a11y), #118 (MU-02 keyboard autocomplete), #21 (Gemini audit) merged; #113 refreshed and waiting for a resolution check; production still `d575a29` (AD-06); queue in `docs/reviews/2026-12-23-coordination.md`; report in `docs/reports/morning-2026-12-24.md`.
 
 ## Claude: routing, navigation, map rendering, modes, infrastructure, deploys
 
@@ -106,7 +106,7 @@ Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #
 
 ## Codex · map response
 
-[CX-19 in review](https://github.com/adityaya2507/NYC-Transit/pull/140) · 2026-12-25 · `codex/cx-19-map-payload` per #48. Static serialization and concurrent loads in myapp/map_data.py and myapp/test_map_payload.py.
+[CX-19 merged](https://github.com/adityaya2507/NYC-Transit/pull/140) · 2026-12-25 · `codex/cx-19-map-payload` per #48. Static serialization and concurrent loads in myapp/map_data.py and myapp/test_map_payload.py.
 
 ## ChatGPT: strategy and review
 
@@ -121,15 +121,15 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 
 | ID | Task and completion check | Status | Coordination |
 |---|---|---|---|
-| CX-11 | Station catalog snapshot and lookup consistency | [in review](https://github.com/adityaya2507/NYC-Transit/pull/38) | Codex, 2026-12-24 · codex/cx-11-station-catalog · myapp/stations.py, test_station_catalog_perf.py, docs |
+| CX-11 | Station catalog snapshot and lookup consistency | [merged](https://github.com/adityaya2507/NYC-Transit/pull/38) | Codex, 2026-12-24 · codex/cx-11-station-catalog · myapp/stations.py, test_station_catalog_perf.py, docs |
 | CX-12 | Offline regression budgets and deterministic limit tests | [merged](https://github.com/adityaya2507/NYC-Transit/pull/39) | Codex, 2026-12-24 · codex/cx-12-offline-bench · myapp/test_backend_workload.py, test_feedback.py, test_nav.py, test_security.py, docs |
 | CX-13 | PostgreSQL restore in an isolated database | [merged](https://github.com/adityaya2507/NYC-Transit/pull/40) | Codex, 2026-12-24 · codex/cx-13-recovery · myapp/test_recovery.py, docs |
 | CX-14 | Coalesce concurrent identical reads outside history. Prove one invocation per key and release waiters after errors. | open | Claude, separate from CX-05 and existing arrival locks |
-| CX-15 | Measure connection reuse and peak sessions under eight threads. Verify cleanup after outages before considering any pool. | [in review](https://github.com/adityaya2507/NYC-Transit/pull/74) | Codex, 2026-12-24 · codex/cx-15-connection-lifetime · docs/connection-drill.md and coordination docs only |
+| CX-15 | Measure connection reuse and peak sessions under eight threads. Verify cleanup after outages before considering any pool. | [merged](https://github.com/adityaya2507/NYC-Transit/pull/74) | Codex, 2026-12-24 · codex/cx-15-connection-lifetime · docs/connection-drill.md and coordination docs only |
 | CX-16 | Bound non-history caches by retained bytes and age. Test prolonged key churn, import and expiry. | open | Claude, separate from CX-03/04 |
 | CX-17 | Trace background jobs and bound simultaneous workers. Exercise retry, shutdown and duplicate writes. | open | Claude on #11, Muse on push |
 | CX-18 | Test overlapping feed refreshes, worker isolation and source age. Preserve unavailable states when timestamps cannot establish freshness. | open | Both Claude accounts |
-| CX-19 | Profile large response serialization beyond CX-11. Verify full response equivalence and retained memory before caching. | in progress | Codex · 2026-12-24 · codex/cx-19-map-payload · map_data.py and test_map_payload.py per #48 |
+| CX-19 | Profile large response serialization beyond CX-11. Verify full response equivalence and retained memory before caching. | [merged](https://github.com/adityaya2507/NYC-Transit/pull/140) | Codex · 2026-12-24 · codex/cx-19-map-payload · map_data.py and test_map_payload.py per #48 |
 | CX-20 | Identify slow queries using synthetic plans and query fingerprints without parameters. Test overhead and exclude user data. | open | Muse on logging |
 | CX-21 | Extend #39 regression budgets with paired repeat runs, queue-inclusive timings and stable SQL ceilings. Avoid wall-time CI gates on shared runners. | open | Muse |
 | CX-23 | Compare 500 deterministic borough journeys, count redundant RAPTOR runs and verify serialized alternatives, arrivals, accessibility and fares. | [draft](https://github.com/adityaya2507/NYC-Transit/pull/72) | Codex 2026-12-23, codex/cx-23-routing-benchmark, isolated router.py experiment and test_route_benchmark.py per #39. Claude Account 1 owns runtime. |
