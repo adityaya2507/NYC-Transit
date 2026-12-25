@@ -96,3 +96,41 @@ test('a cleanup failure still reports the account deleted, with no details', asy
   assert.equal(result.outcome, 'deleted');
   assert.equal(result.cleanup, null); // caller shows the honest "sign-in remains" wording
 });
+
+test('clearLocalData leaves other caches on this origin alone', async () => {
+  const deleted = [];
+  const cacheStorage = {
+    keys: async () => ['nyc-transit-v24', 'unrelated-cache', 'nyc-transit-v23', 'workbox-precache'],
+    delete: async (name) => { deleted.push(name); return true; },
+  };
+  const result = await clearLocalData({ local: null, session: null, cacheStorage });
+  assert.deepEqual(deleted, ['nyc-transit-v24', 'nyc-transit-v23']);
+  assert.equal(result.cachesCleared, 2);
+});
+
+test('a sign-in change before deletion deletes nothing', async () => {
+  let server = 0; let cleaned = 0;
+  const result = await runAccountDeletion({
+    confirmedIdentity: 'user-a',
+    currentIdentity: () => 'user-b', // a different account signed in after confirming
+    deleteServerAccount: async () => { server += 1; },
+    cleanup: async () => { cleaned += 1; },
+  });
+  assert.equal(result.outcome, 'identity-changed');
+  assert.equal(server, 0);
+  assert.equal(cleaned, 0);
+});
+
+test('a sign-in change during deletion skips cleanup for the new account', async () => {
+  let identity = 'user-a'; let cleaned = 0;
+  const result = await runAccountDeletion({
+    confirmedIdentity: 'user-a',
+    currentIdentity: () => identity,
+    deleteServerAccount: async () => { identity = 'user-b'; }, // session swapped mid-flow
+    cleanup: async () => { cleaned += 1; },
+  });
+  assert.equal(result.outcome, 'deleted');
+  assert.equal(result.identityChanged, true);
+  assert.equal(result.cleanup, null);
+  assert.equal(cleaned, 0); // user-b's subscription, data and sign-in stay untouched
+});

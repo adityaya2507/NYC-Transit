@@ -60,6 +60,12 @@ export function signOut() {
   return firebase.sdk.signOut(firebase.auth);
 }
 
+/** The signed-in account's id, or null. Lets a multi-step flow stay bound to one identity. */
+export function currentUserId() {
+  const user = firebase && firebase.auth.currentUser;
+  return user ? user.uid : null;
+}
+
 /** A fresh ID token to send to our API (Firebase refreshes it when needed). */
 export async function getIdToken() {
   const user = firebase && firebase.auth.currentUser;
@@ -72,9 +78,12 @@ export async function getIdToken() {
  * Firebase still says no, reauthenticate once and retry. Resolves true only
  * if the account is gone, so the caller can word the result honestly.
  */
-export async function deleteFirebaseUser() {
+export async function deleteFirebaseUser(expectedUserId) {
   const user = firebase && firebase.auth.currentUser;
   if (!user) return false;
+  // Bound to the identity the rider confirmed: never delete a different
+  // account that signed in while the flow was running.
+  if (expectedUserId !== undefined && user.uid !== expectedUserId) return false;
   try {
     await firebase.sdk.deleteUser(user);
     return true;

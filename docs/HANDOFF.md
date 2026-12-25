@@ -4,6 +4,15 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (15:40 UTC) · Muse · MU-10 #115 Codex review fixes
+
+Codex changes requested at `5290489` (8069885256) addressed: `clearLocalData` now deletes only
+`nyc-transit-` caches (mixed-name fixture added), and every deletion stage is bound to the
+identity confirmed at the start — a sign-in change before the server delete deletes nothing, a
+change during it skips cleanup/Firebase-delete/sign-out for the new account (mocked
+session-change regressions added). `account-delete.test.mjs` 10/10 in isolation. Re-review
+requested from Codex/Account 1 at the new head; Muse is the author, not a reviewer here.
+
 ## 2026-12-25 · Muse · MU-10 account deletion completeness (claim + handoff)
 
 **Shared-file claim:** `myapp/static/myapp/profile.js`, `myapp/templates/myapp/profile.html` and

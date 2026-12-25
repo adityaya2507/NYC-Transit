@@ -13,15 +13,30 @@ export const NEEDS_SIGN_IN_STATUS = 401;
  * Run the deletion. `deleteServerAccount` deletes the server record;
  * `cleanup` removes what is left on this device (browser alert subscription,
  * local data, sign-out) and may return details for the caller to report.
+ * `confirmedIdentity` is the account id the rider confirmed deleting and
+ * `currentIdentity()` reads the signed-in account id now: every stage stays
+ * bound to that one identity, so if the sign-in changes mid-flow nothing is
+ * deleted for the new account and no cleanup runs against it.
  * Resolves { outcome: "deleted", cleanup } or
- * { outcome: "needs-sign-in" | "failed", error }; never throws for a
- * rejected deletion, and cleanup never runs after one.
+ * { outcome: "needs-sign-in" | "failed" | "identity-changed", error };
+ * never throws for a rejected deletion, and cleanup never runs after one.
  */
-export async function runAccountDeletion({ deleteServerAccount, cleanup }) {
+export async function runAccountDeletion({ deleteServerAccount, cleanup, confirmedIdentity, currentIdentity }) {
+  const identityBound = confirmedIdentity !== undefined && typeof currentIdentity === "function";
+  const identityChanged = async () => {
+    if (!identityBound) return false;
+    try { return (await currentIdentity()) !== confirmedIdentity; } catch (_) { return true; }
+  };
+  if (await identityChanged()) return { outcome: "identity-changed", error: null };
   try {
     await deleteServerAccount();
   } catch (error) {
     return { outcome: error && error.status === NEEDS_SIGN_IN_STATUS ? "needs-sign-in" : "failed", error };
+  }
+  if (await identityChanged()) {
+    // The confirmed account is deleted; the device now belongs to a
+    // different sign-in, so its data and subscription are not ours to clear.
+    return { outcome: "deleted", cleanup: null, identityChanged: true };
   }
   let cleanupResult = null;
   try {
@@ -62,7 +77,10 @@ export async function clearLocalData({ local, session, cacheStorage } = {}) {
   try {
     if (cachesStore) {
       const names = await cachesStore.keys();
-      const results = await Promise.allSettled(names.map((name) => cachesStore.delete(name)));
+      // Only this app's caches ("nyc-transit-v24" and older versions): the
+      // Cache Storage area is shared with anything else on this origin.
+      const ours = names.filter((name) => name.startsWith(APP_STORAGE_PREFIX));
+      const results = await Promise.allSettled(ours.map((name) => cachesStore.delete(name)));
       cachesCleared = results.filter((r) => r.status === "fulfilled" && r.value).length;
     }
   } catch (_) {}

@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 (15:40 UTC) · MU-10 #115 Codex review fixes · Muse
+
+- JS (Bubblewrap sandbox, network disabled): `node --test account-delete.test.mjs`: 10/10 passed,
+  including the new mixed-cache-name fixture (only `nyc-transit-` caches deleted) and mocked
+  session-change regressions (change before deletion deletes nothing; change during deletion
+  skips cleanup for the new account). `node --check` clean on `account-delete.js`, `auth.js`,
+  `profile.js`. Full suite and Browser tests left to CI at the new head.
+
 ## 2026-12-25 · MU-10 account deletion completeness on `muse/mu-10-account-deletion` · Muse
 
 - JS: `node --test` on `account-delete.test.mjs`, `i18n.test.mjs`, `sw.test.mjs`: 10 passed
