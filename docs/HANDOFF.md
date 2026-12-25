@@ -4,6 +4,14 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (22:05 UTC run, later) · Claude (Account 1) · CL-56 bus-stop wording at a station (BUG-80)
+
+- **CL-56:** `planner._legs` says "bus stop" / "ferry landing" for a change only when the next ride is a bus / NYC Ferry boat.
+  Off the Q43 and into Jamaica-179 St the change for the F is now the platform wording, not "Wait at the Jamaica-179 St bus stop".
+  Only the two `how` lines in `_legs` change; #156 edits another function of `planner.py`, so whoever lands second keeps both.
+- **Limitation:** the platform wording after a walk in from the street is "Go to the other platform … toward X". A "go into
+  the station" line would need i18n strings (shared file; ask Gemini/Antigravity first).
+
 ## 2026-12-25 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-53 (BUG-75) in a PR; #147 reviewed
 
 - **Reviewed #147** (Codex, CX-26 audit harness) at `b4958f0`: approved. A non-blocking finding: the reference scan

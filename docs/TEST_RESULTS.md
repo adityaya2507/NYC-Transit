@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-56 bus-stop wording at a subway station (BUG-80) · `claude/cl-56-bus-to-subway-change` · Claude (Account 1)
+
+- Reproduced on `main` (`cad5508`), 2017 fixture: Bellerose → Clark St at 08:00, 13:00 and 21:00 on 12 Jul 2017 had 5 changes with `how: "bus_stop"` at a subway station (Sutphin Blvd-Archer Av, Jamaica-179 St).
+- New `myapp/test_bus_to_subway_change.py` (2 tests): 1 fails on `main`, and both pass with the fix. The other checks that a change onto the Q43 still waits at the bus stop.
+- `python manage.py test myapp`: 932 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+
 ## 2026-12-25 · CL-53 walking metres without the change-time floor (BUG-75) · `claude/cl-53-walk-metres` · Claude (Account 1)
 
 - Reproduced on `main` (`0c095fe`): typical planner, 57 St → 77 St, M → Lexington Av/63 St → walk → 59 St → 6. The 5-minute street change (CL-48) showed as 320 m of walking; the walk alone is 4.4 min, 282 m.
