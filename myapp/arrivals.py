@@ -14,6 +14,7 @@ from google.protobuf.message import DecodeError
 from google.transit import gtfs_realtime_pb2
 
 from .mta import ROUTE_ALIASES
+from .httpfetch import MAX_FEED_BYTES, read_capped
 from .stations import catalog
 from .transit import direction_between, lirr_stations, mnr_stations
 from .transit import station as find_station
@@ -62,7 +63,7 @@ def fetch_feed(feed):
     """Download one feed's raw protobuf bytes (network call)."""
     request = urllib.request.Request(FEED_BASE + feed, headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=FEED_TIMEOUT_SECONDS) as response:
-        return response.read()
+        return read_capped(response, MAX_FEED_BYTES)
 
 
 def parse_feed(raw, route_prefix="", station_prefix=LIRR_STATION):
@@ -227,16 +228,19 @@ def _names(station_id=""):
 
 def station_arrivals(station, now=None):
     """{"N": [...], "S": [...]}: the next trains at a station, each {route, toward, minutes}."""
-    now = now or time.time()
+    from .planner import feed_is_live
+
     feeds = sorted({FEED_FOR_ROUTE[r] for r in station["lines"] if r in FEED_FOR_ROUTE})
-    errors = 0
-    indexes = []
     with ThreadPoolExecutor(max_workers=max(1, len(feeds))) as pool:
-        for result in pool.map(_safe_index, feeds):
-            if result is None:
-                errors += 1
-            else:
-                indexes.append(result)
+        results = list(pool.map(_safe_feed, feeds))
+    # Check the source timestamp on the same snapshot as its index, after all
+    # downloads finish. A recent download can still contain old predictions.
+    now = time.time() if now is None else now
+    indexes = []
+    for data in results:
+        if feed_is_live(data, now):
+            indexes.append(data["index"])
+    errors = len(feeds) - len(indexes)
     names = _names(station["id"])
     found = {NORTH: [], SOUTH: []}
     for index in indexes:
@@ -256,9 +260,9 @@ def station_arrivals(station, now=None):
     return {"arrivals": found, "updated": int(now), "complete": errors == 0, "available": bool(indexes) or not feeds}
 
 
-def _safe_index(feed):
+def _safe_feed(feed):
     try:
-        return feed_index(feed)
+        return feed_data(feed)
     except (OSError, DecodeError, ValueError):
         return None
 

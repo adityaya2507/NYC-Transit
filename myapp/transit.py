@@ -612,16 +612,24 @@ class Weights:
 END = ("end",)
 
 
-def _search(starts, goals, weights, step_free=False, blocked=frozenset()):
+def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed_stops=None, shuttle_net=None):
     """Dijkstra over (station, line, direction) states.
 
     Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train, and END.
     `fresh` means no train yet: the first boarding is free, later ones cost a transfer.
     `starts` is [(station, walk minutes from the start)]; `goals` is {station: walk minutes to the end}.
     Edge weights are minutes adjusted by `weights`; the real minutes are tracked alongside.
+    `closed_stops` {route: station ids} (planned suspensions, CL-28/CL-33): no boarding, getting off or riding
+    through those stations on that line. `shuttle_net` (shuttles.typical_network, CL-38b): replacement shuttle
+    buses as extra hops and boardings, in their own direction ("N-shuttle"); closed stations don't apply to them.
     Returns [(node, real minutes for the step into it), ...] or None.
     """
+    from .shuttles import TYPICAL_WAIT_MIN, is_shuttle_direction
+
     hops, served, walks = _graph()
+    shuttle_hops, shuttle_served = shuttle_net or ({}, {})
+    closed_stops = closed_stops or {}
+    shut = lambda route, sid, direction="": sid in closed_stops.get(route, ()) and not is_shuttle_direction(direction)
     queue, best, parent = [], {}, {}
     start_ids = {station for station, _ in starts}
     # Step-free: you can only board, change or walk to platforms with elevators (or your own start/end).
@@ -645,10 +653,11 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset()):
             _, station, fresh = node
             if not fresh and station in goals:
                 steps.append((END, goals[station], goals[station] * weights.walk_factor))
-            for route, direction in served.get(station, []) if reachable(station) else []:
-                if not weights.allowed(route):
+            boardings = (served.get(station, []) + shuttle_served.get(station, [])) if reachable(station) else []
+            for route, direction in boardings:
+                if not weights.allowed(route) or shut(route, station, direction):
                     continue
-                wait = 0.0 if fresh else TRANSFER_MIN
+                wait = (0.0 if fresh else TRANSFER_MIN) + (TYPICAL_WAIT_MIN if is_shuttle_direction(direction) else 0.0)
                 penalty = 0.0 if fresh else weights.change_penalty
                 steps.append((("ride", station, route, direction), wait, wait + penalty + weights.board_extra(route)))
             for other, minutes, inside in walks.get(station, []):
@@ -662,8 +671,9 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset()):
             # Step-free trips only get off (or change) where there are elevators, or at the end.
             if not step_free or station in goals or usable(station):
                 steps.append((("at", station, False), 0.0, 0.0))
-            for other, minutes in hops.get((route, direction, station), []):
-                steps.append((("ride", other, route, direction), minutes, minutes))
+            for other, minutes in hops.get((route, direction, station)) or shuttle_hops.get((route, direction, station), []):
+                if not shut(route, other, direction):
+                    steps.append((("ride", other, route, direction), minutes, minutes))
         for nxt, minutes, weight in steps:
             new_cost = cost + weight
             if new_cost < best.get(nxt, INF):
@@ -753,6 +763,11 @@ def service_type(route, direction, stops):
 
 
 def _legs(path, start_label, end_label=None, step_free=False):
+    from . import shuttles
+
+    def ride_leg(route, direction, visited):
+        return (shuttles.typical_leg if shuttles.is_shuttle_direction(direction) else _ride_leg)(route, direction, visited)
+
     legs = []
     ride = None  # (route, direction, [(station, minutes)])
     previous_station = None
@@ -772,12 +787,14 @@ def _legs(path, start_label, end_label=None, step_free=False):
                     legs[-1]["minutes"] = round(legs[-1]["minutes"] + minutes, 1)
                 elif legs and minutes:
                     previous = legs[-1]
-                    how = SAME_PLATFORM if previous.get("direction") == direction else OTHER_PLATFORM
+                    how = (shuttles.SHUTTLE_STOP if shuttles.is_shuttle_direction(direction)
+                           else shuttles.FROM_SHUTTLE if previous.get("mode") == shuttles.SHUTTLE_MODE
+                           else SAME_PLATFORM if previous.get("direction") == direction else OTHER_PLATFORM)
                     legs.append({"kind": "transfer", "at": {"id": station, "name": station_name(station)}, "minutes": round(minutes, 1), "how": how})
             continue
         _, station, _fresh = node
         if ride:
-            legs.append(_ride_leg(*ride))
+            legs.append(ride_leg(*ride))
             ride = None
         elif previous_station is None and minutes:
             legs.append({"kind": "walk", "from": start_label, "to": _place(station), "minutes": round(minutes, 1),
@@ -954,7 +971,7 @@ def _metrics(legs, problems):
 
 def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES,
               goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None, max_walk_m=None,
-              blocked=frozenset(), elevators_known=True):
+              blocked=frozenset(), elevators_known=True, suspensions=None):
     """Up to MAX_OPTIONS meaningfully different ways from A to B.
 
     A is station `start` or point `location`; B is station `goal` or point `goal_point` (lat, lon).
@@ -963,7 +980,9 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
     avoiding disrupted lines) plus a couple that avoid lines already used, then each option
     is labelled with what it's best at. `blocked`: stations whose accessible elevator is out
     (step-free trips keep off them, see accessibility.status); `elevators_known`: whether that list
-    could be trusted (if not, no option is graded verified step-free).
+    could be trusted (if not, no option is graded verified step-free). `suspensions` (planned.suspensions_at):
+    lines and stations with no trains at the trip's time, kept off unless nothing else gets there, as in
+    planner.plan_timed (CL-33).
     """
     from . import accessibility
 
@@ -994,6 +1013,12 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
     modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
     excluded = {r.upper() for r in exclude}
     closed = {r for r, status in problems.items() if status in CLOSED_STATUSES}
+    suspensions = suspensions or {}
+    closed |= set(suspensions.get("lines") or ())
+    segments = {r: frozenset(s) for r, s in (suspensions.get("segments") or {}).items() if s}
+    from .shuttles import typical_network
+
+    shuttle_net = typical_network(suspensions.get("shuttles")) if segments else None  # CL-38b
 
     def allowed_with(skip):
         def allowed(route):
@@ -1027,8 +1052,8 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
 
     options, by_key = [], {}
     for name, weights in strategies:
-        path = _search(starts, goals, weights, step_free, blocked)
-        if path is None and closed and name == FASTEST:  # only a suspended line gets you there
+        path = _search(starts, goals, weights, step_free, blocked, segments, shuttle_net)
+        if path is None and (closed or segments) and name == FASTEST:  # only a suspended line gets you there
             path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked)
         if step_free and path is not None and not accessibility.drop_unsafe([path], blocked, ends, accessibility.path_problems):
             path = None  # last line of defence (see accessibility.drop_unsafe)
@@ -1131,6 +1156,7 @@ def trip_api(request):
     depart, arrive_by = _when(get.get("depart")), _when(get.get("arrive_by"))
     from . import planned as planned_work  # a later trip plans with the alerts scheduled for then
     problems = planned_work.problems_for_trip(depart, arrive_by, problems)
+    suspensions = planned_work.suspensions_for_trip(depart, arrive_by)  # both planners keep off them
     common = dict(
         goal=goal, start=start, location=location, prefer=get.get("prefer") or None,
         step_free=get.get("step_free") in ("1", "true"), goal_point=goal_point,
@@ -1144,7 +1170,7 @@ def trip_api(request):
         try:
             result = planner.plan_timed(**common, depart=depart, arrive_by=arrive_by, modes=modes,
                                         avoid=avoid, max_walk_m=max_walk_m,
-                                        suspensions=planned_work.suspensions_for_trip(depart, arrive_by))
+                                        suspensions=suspensions)
         except Exception:  # never let the new engine take trip planning down
             import logging
             logging.getLogger(__name__).exception("timed planner failed; using typical times")
@@ -1162,6 +1188,7 @@ def trip_api(request):
         if common["step_free"]:  # say so plainly when there's no step-free option at all
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
+        _airtrain_note(result, location, goal_point)
         return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
@@ -1170,11 +1197,12 @@ def trip_api(request):
         step_free=get.get("step_free") in ("1", "true"), modes=modes, goal_point=goal_point,
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
         exclude=exclude, problems=problems, max_walk_m=max_walk_m, blocked=a11y.blocked,
-        elevators_known=a11y.known,
+        elevators_known=a11y.known, suspensions=suspensions,
     )
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     result["avoid"] = sorted(avoid)
+    _airtrain_note(result, location, goal_point)  # before the walk limit: the AirTrain isn't a walk
     mark_walk_limit(result, max_walk_m)
     if common["step_free"]:
         result["elevator_outages_considered"] = a11y.known
@@ -1186,6 +1214,15 @@ def trip_api(request):
     result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
     result["timed"] = False
     return JsonResponse(planned_work.annotate_trip(result))
+
+
+def _airtrain_note(result, location, goal_point):
+    """To or from the JFK terminals: the options that use the AirTrain say so, with its verified fare
+    (airtrain.py). Options that reach the terminals another way (a bus) get no note."""
+    from . import airtrain
+
+    if airtrain.info(location, goal_point):
+        airtrain.annotate(result, WALK_KM_PER_MIN * METERS_PER_KM / WALK_DETOUR)
 
 
 @require_GET

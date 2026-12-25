@@ -16,6 +16,7 @@ To be a good citizen of free services we:
 - limit each visitor to a few searches a minute, and
 - never send anything about the user, only the text they typed.
 """
+from .httpfetch import read_capped
 import json
 import re
 import socket
@@ -57,7 +58,7 @@ _nominatim_last = [0.0]
 def _get(url, timeout=TIMEOUT_SECONDS):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read())
+        return json.loads(read_capped(response))
 
 
 def fetch(query, near=None, timeout=TIMEOUT_SECONDS):

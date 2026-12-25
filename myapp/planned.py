@@ -163,16 +163,22 @@ PART_WORDS = ("part",)  # "Part Suspended", "Planned - Part Suspended": only som
 def suspensions_at(moment):
     """What a trip at `moment` (a datetime) has to go around (CL-28).
 
-    {"segments": {route: frozenset(station ids)}, "lines": {route}, "alerts": [{"id", "type", "routes", "stations"}]}.
+    {"segments": {route: frozenset(station ids)}, "lines": {route}, "shuttles": {route: frozenset(station ids)},
+     "alerts": [{"id", "type", "routes", "stations", "shuttle"}]}.
+    `shuttles` (CL-38): the closed stations of each suspension whose alert says free shuttle buses run there
+    (shuttles.offers_shuttle); the planner can ride a shuttle bus across them.
     A suspension that names stations closes those stations on its lines: no boarding, getting off or riding
     through them. One that names none closes the whole line, unless its type says it's only part of it (then
     we can't tell where, and the trip just shows the alert, as before). Beyond UNPLANNED_HORIZON only planned
     work counts, as in statuses_at. Stations the MTA names at both ends of a suspension may still have trains
     turning there; they are closed too, which costs a longer trip at worst, never a wait for a train that
-    doesn't come. Directions aren't told apart (the stored alert keeps no N/S suffix)."""
+    doesn't come. Stops we can't place are ignored; if none can be placed, nothing is closed and
+    the alert only shows on the card. Directions aren't told apart (the stored alert keeps no N/S suffix)."""
     moment = moment.astimezone(NEW_YORK)
     far = moment - timezone.now() > UNPLANNED_HORIZON
-    segments, lines, alerts = {}, set(), []
+    from .shuttles import offers_shuttle
+
+    segments, lines, shuttles, alerts = {}, set(), {}, []
     for alert in all_alerts():
         if kind_of(alert.alert_type) != SUSPENDED:
             continue
@@ -182,15 +188,21 @@ def suspensions_at(moment):
             continue
         routes = [r for r in alert.route_list if r in SUBWAY_ROUTES]
         stations = [st["id"] for st in _stations_of(alert)]
+        shuttle = bool(stations) and offers_shuttle(alert)
         if stations:
             for route in routes:
                 segments[route] = segments.get(route, frozenset()) | frozenset(stations)
+                if shuttle:
+                    shuttles[route] = shuttles.get(route, frozenset()) | frozenset(stations)
+        elif alert.stops:
+            continue  # it names stops we can't place (CL-28b): never close a whole line on a data mismatch
         elif not any(w in (alert.alert_type or "").lower() for w in PART_WORDS):
             lines.update(routes)
         else:
             continue
-        alerts.append({"id": alert.alert_id, "type": alert.alert_type, "routes": routes, "stations": stations})
-    return {"segments": segments, "lines": lines, "alerts": alerts}
+        alerts.append({"id": alert.alert_id, "type": alert.alert_type, "routes": routes, "stations": stations,
+                       "shuttle": shuttle})
+    return {"segments": segments, "lines": lines, "shuttles": shuttles, "alerts": alerts}
 
 
 def suspensions_for_trip(depart, arrive_by):
@@ -198,7 +210,7 @@ def suspensions_for_trip(depart, arrive_by):
     try:
         return suspensions_at(depart or arrive_by or timezone.now())
     except Exception:
-        return {"segments": {}, "lines": set(), "alerts": []}
+        return {"segments": {}, "lines": set(), "shuttles": {}, "alerts": []}
 
 
 def affecting(routes, start, end):

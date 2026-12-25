@@ -1305,6 +1305,12 @@ function renderTripOptions() {
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
+  if (chosen.airtrain) { // this option takes the AirTrain: its own fare, not in the total (airtrain.py)
+    const a = chosen.airtrain;
+    warnings.push(el("p", "trip-advisory airtrain-note", t(`airtrain.${a.direction === "to_airport" ? "to" : "from"}`, {
+      fare: `$${a.fare.toFixed(2)}`, min: a.every_min[0], max: a.every_min[1],
+    })));
+  }
   stepFreeNotes(tripResult, chosen).forEach((note) => warnings.push(el("p", "trip-advisory step-free-note", note.text)));
   if (tripResult.elevator_outages_considered === false) warnings.push(el("p", "trip-advisory", t("a11y.outagesUnknown")));
   if ("elevator_outages_considered" in tripResult) warnings.push(el("p", "meta a11y-limits", t("a11y.stepFreeLimits")));
@@ -1323,7 +1329,7 @@ function renderTripOptions() {
     for (const option of others) {
       const card = option.walk_only
         ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
-        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, onOpen: () => chooseOption(option) });
+        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen: () => chooseOption(option) });
       card.classList.add("alt-option");
       const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
       if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
@@ -1345,7 +1351,10 @@ function renderTripOptions() {
   const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
   if (fittedFor !== where) { // a new trip only, not refreshes
     fittedFor = where;
-    if (isPhone()) showSheetForPreview();
+    if (isPhone()) {
+      showSheetForPreview();
+      summary.scrollIntoView({ block: "nearest" });
+    }
     fitTrip(chosen);
   }
   redraw();

@@ -1,4 +1,4 @@
-"""CL-17: a sample of the 560-journey check, and the planner bugs it found (BUG-42 to BUG-44 and BUG-47)."""
+"""CL-17 / CL-34: a sample of the 1,070-journey check, and the planner bugs it found (BUG-42 to BUG-44 and BUG-47)."""
 from datetime import datetime
 from unittest.mock import patch
 
@@ -7,7 +7,7 @@ from django.test import SimpleTestCase
 from . import journey_checks, planner, router, timetable
 from . import transit as tr
 
-SAMPLE_EVERY = 11  # about 50 of the 560; CI runs them all (journeys.yml)
+SAMPLE_EVERY = 21  # about 50 of the 1,070; CI runs them all (journeys.yml)
 HERALD_NQRW, HERALD_BDFM, UNION_SQ_NQRW = "12", "227", "15"
 F_23, ONE_23 = "228", "320"
 PORT_AUTHORITY, TIMES_SQ_7 = "163", "467"
@@ -24,10 +24,10 @@ class MatrixTests(SimpleTestCase):
         self.assertGreater(checked, 45)
         self.assertEqual([f"{case}: {found}" for case, found in wrong], [])
 
-    def test_there_are_at_least_500_different_journeys_of_every_kind(self):
+    def test_there_are_at_least_1000_different_journeys_of_every_kind(self):
         table = journey_checks.load_timetable()
         all_cases = journey_checks.cases(table)
-        self.assertGreaterEqual(len({str(c) for c in all_cases}), 500)
+        self.assertGreaterEqual(len({str(c) for c in all_cases}), 1000)
         self.assertEqual({c.kind for c in all_cases}, set(journey_checks.COUNTS))
         self.assertEqual([str(c) for c in all_cases], [str(c) for c in journey_checks.cases(table)])  # repeatable
 
@@ -42,6 +42,23 @@ class MatrixTests(SimpleTestCase):
         found = journey_checks.problems_with(case, answer)
         self.assertIn("arrives after the deadline", found)
         self.assertIn("wrong number of changes", found)
+
+    def test_the_rules_notice_a_line_the_rider_excluded(self):
+        table = journey_checks.load_timetable()
+        case = next(c for c in journey_checks.cases(table) if c.kind == "excluded_line")
+        with patch("myapp.timetable.current", return_value=table):
+            answer = planner.plan_timed(live=False, **case.ask)
+        self.assertNotIn("uses a line the rider excluded", journey_checks.problems_with(case, answer))
+        ride = next(leg for leg in answer["options"][0]["legs"] if leg["kind"] == "ride")
+        ride["route"] = case.ask["exclude"][0]
+        self.assertIn("uses a line the rider excluded", journey_checks.problems_with(case, answer))
+
+    def test_the_cl17_journeys_keep_their_draws(self):
+        """CL-34 adds kinds after the first 600, so those stay the journeys earlier runs were checked on."""
+        table = journey_checks.load_timetable()
+        first = journey_checks.cases(table)[:600]
+        self.assertEqual([c.kind for c in first][:120], ["depart"] * 120)
+        self.assertEqual(first[-1].kind, "planned_work")
 
 
 class PlanTests(SimpleTestCase):
@@ -152,3 +169,93 @@ class BacktrackingTests(SimpleTestCase):
 
     def test_not_at_a_station_the_rider_cannot_use(self):
         self.assertEqual(self.changes_at(self.journey(900, boardable=lambda sid: sid != "B")), "C")
+
+
+class LeaveLateTests(SimpleTestCase):
+    """CL-34: take the latest first train that still makes the connection, not the first one and a long wait."""
+
+    def journey(self, walks=None):
+        first = router.Route("6", "S", ["A", "B"], [0, 600], [0, 1800, 3600, 5400])  # every 30 min
+        second = router.Route("A", "S", ["B", "C"], [0, 900], [14400])  # one train, at 4 h
+        serving = router.index_routes([first, second])
+        options = router.Options(change=lambda sid, same: 300)
+        return router.raptor([first, second], serving, walks or {}, [("A", 0)], {"C": 0}, 0, options)[-1]
+
+    def test_the_latest_first_train_that_makes_the_change(self):
+        journey = self.journey()
+        first, second = [p for p in journey["parts"] if p[0] == "ride"]
+        self.assertEqual(first[1].starts[first[2]], 5400)  # 1:30, at B by 1:40, 5 min to change: makes the 4:00
+        self.assertEqual(second[1].starts[second[2]], 14400)
+        self.assertEqual(journey["arrive"], 14400 + 900)  # the arrival doesn't move
+
+    def test_the_change_time_is_kept(self):
+        first = router.Route("6", "S", ["A", "B"], [0, 600], [0, 13500])  # the 3:45 gets to B at 3:55
+        second = router.Route("A", "S", ["B", "C"], [0, 900], [14400])
+        serving = router.index_routes([first, second])
+        options = router.Options(change=lambda sid, same: 600)  # 10 min to change: 3:55 + 10 > 4:00
+        journey = router.raptor([first, second], serving, {}, [("A", 0)], {"C": 0}, 0, options)[-1]
+        ride = next(p for p in journey["parts"] if p[0] == "ride")
+        self.assertEqual(ride[1].starts[ride[2]], 0)
+
+    def test_a_walk_between_moves_with_the_train(self):
+        first = router.Route("6", "S", ["A", "B"], [0, 600], [0, 1800, 3600, 5400])
+        second = router.Route("A", "S", ["D", "C"], [0, 900], [14400])
+        serving = router.index_routes([first, second])
+        options = router.Options()
+        walks = {"B": [("D", 5, True)]}  # 5 min inside the station
+        journey = router.raptor([first, second], serving, walks, [("A", 0)], {"C": 0}, 0, options)[-1]
+        ride = next(p for p in journey["parts"] if p[0] == "ride")
+        walk = next(p for p in journey["parts"] if p[0] == "walk")
+        self.assertEqual(ride[1].starts[ride[2]], 5400)
+        self.assertEqual((walk[3], walk[4]), (6000, 6300))  # leaves B when the 1:30 gets there
+
+
+class LeaveLateAcrossPatternsTests(SimpleTestCase):
+    """CL-34: the later trains of a line are often another pattern; any of them between the same stations will do."""
+
+    def plan(self, closed_stops=None):
+        early = router.Route("6", "S", ["A", "B"], [0, 600], [0, 1800])  # this pattern stops running at 0:30
+        late = router.Route("6", "S", ["Z", "A", "X", "B"], [0, 120, 400, 720], [12000])  # a later 6 via X
+        other = router.Route("4", "S", ["A", "B"], [0, 500], [13000])  # another line: never swapped in
+        second = router.Route("A", "S", ["B", "C"], [0, 900], [14400])
+        routes = [early, late, other, second]
+        options = router.Options(change=lambda sid, same: 300, allowed=lambda route: route != "4",
+                                  closed_stops=closed_stops or {})
+        return router.raptor(routes, router.index_routes(routes), {}, [("A", 0)], {"C": 0}, 0, options)[-1]
+
+    def test_a_later_pattern_of_the_same_line(self):
+        ride = next(p for p in self.plan()["parts"] if p[0] == "ride")
+        self.assertEqual(ride[1].starts[ride[2]] + ride[1].offsets[ride[3]], 12120)  # the 3:22 from A
+
+    def test_not_one_through_planned_work(self):
+        ride = next(p for p in self.plan(closed_stops={"6": frozenset({"X"})})["parts"] if p[0] == "ride")
+        self.assertEqual(ride[1].starts[ride[2]], 1800)  # the early pattern's last train instead
+
+
+class BacktrackingAcrossAWalkTests(SimpleTestCase):
+    """CL-34: the F past Jay St to York St, a walk to High St, then the A back through Jay St: change at Jay St."""
+
+    def journey(self, second_start, boardable=lambda sid: True, change_seconds=None):
+        first = router.Route("F", "N", ["K", "J", "Y"], [0, 300, 420], [0])  # Kings Hwy, Jay St, York St
+        second = router.Route("A", "S", ["H", "J", "G"], [0, 120, 900], [second_start])  # High St, Jay St, goal
+        serving = router.index_routes([first, second])
+        walks = {"Y": [("H", 6, False)]}  # York St to High St, on the street
+        change = (lambda sid, same: change_seconds) if change_seconds else None
+        options = router.Options(boardable=boardable, change=change)
+        return router.raptor([first, second], serving, walks, [("K", 0)], {"G": 0}, 0, options)[-1]
+
+    def test_the_walk_goes_and_the_change_is_where_the_trains_meet(self):
+        journey = self.journey(1200)
+        kinds = [p[0] for p in journey["parts"] if p[0] != "start"]
+        self.assertEqual(kinds, ["ride", "ride"])
+        first, second = [p for p in journey["parts"] if p[0] == "ride"]
+        self.assertEqual((first[1].stops[first[4]], second[1].stops[second[3]]), ("J", "J"))
+        self.assertEqual(journey["arrive"], 2100)  # the same A train
+
+    def test_no_change_there_when_the_rider_cannot_use_it(self):
+        journey = self.journey(1200, boardable=lambda sid: sid != "J")
+        self.assertIn("walk", [p[0] for p in journey["parts"]])
+
+    def test_no_change_there_when_it_takes_longer_than_the_trains_allow(self):
+        journey = self.journey(1200, change_seconds=1100)  # F at Jay St 300 s, A at Jay St 1320 s: 1020 s apart
+        self.assertIn("walk", [p[0] for p in journey["parts"]])

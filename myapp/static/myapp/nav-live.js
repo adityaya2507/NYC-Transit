@@ -9,13 +9,13 @@ import { BUS_COLOR, LINE_COLORS, bullet, el, icon } from "./components.js";
 import { getLang, t, tn } from "./i18n.js";
 import { track } from "./feedback.js";
 import { getJSON } from "./shell.js";
-import { clockText, departuresFor, getArrivals } from "./trip.js";
+import { clockText, departuresFor, getArrivals, serviceText } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  announcement, bearing, blendHeading, boarding, cameraZoom, cumulative, distanceM, filterFix, guidance, matchRoute, navStages,
+  airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
-  tripAhead, turnList, upcomingStops,
+  tripAhead, turnCue, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
 import { createVoice } from "./voice.js";
@@ -54,8 +54,17 @@ export function savedNav() {
 function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now() })); } catch (_) {} }
 export function clearNav() { try { localStorage.removeItem(STORE_KEY); } catch (_) {} }
 
+/** The spoken cue for boarding a train: the line and direction, then whether it runs express or local
+ *  on this ride when the published patterns say so (CL-40), so a rider listening alone knows which of
+ *  the trains on a shared platform to take. */
+export function trainBoardSpeech(leg) {
+  const board = t("nav.sayBoard", { line: leg.route, toward: leg.toward?.[0] || "", stops: leg.stops?.length ? leg.stops.length - 1 : "" });
+  const service = serviceText(leg);
+  return service ? `${board} ${service}` : board;
+}
+
 /** "bus" / "boat" / "train": what the rider is waiting for. */
-const vehicle = (leg) => (leg?.mode === "bus" ? "bus" : leg?.mode === "ferry" ? "boat" : "train");
+const vehicle = (leg) => (busLike(leg) ? "bus" : leg?.mode === "ferry" ? "boat" : "train");
 
 const muted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch (_) { return false; } };
 
@@ -400,6 +409,7 @@ export function startNavigation(opts) {
       return;
     }
     if (s.kind !== "board" || !s.leg.from?.id) return;
+    if (isShuttle(s.leg)) return; // shuttle buses have no live times, and the station's trains aren't running
     try {
       departures = departuresFor(s.leg, await getArrivals(s.leg.from.id));
       departuresAt = Date.now() / 1000;
@@ -410,13 +420,15 @@ export function startNavigation(opts) {
   function stageSpeech() {
     const s = stage();
     switch (s.kind) {
-      case "board": if (s.leg.mode === "bus") {
-        return t("bus.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "" })
-          + (s.leg.heading ? ` ${t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })}` : "");
-      }
-        return t("nav.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "", stops: s.leg.stops?.length ? s.leg.stops.length - 1 : "" });
+      case "board":
+        if (isShuttle(s.leg)) return t("shuttle.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "" });
+        if (s.leg.mode === "bus") {
+          return t("bus.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "" })
+            + (s.leg.heading ? ` ${t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })}` : "");
+        }
+        return trainBoardSpeech(s.leg);
       case "ride": return t("nav.sayRide", { place: s.leg.to?.name || "" });
-      case "change": return s.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: s.leg.to?.name || "" });
+      case "change": return stageSpeechFor(s);
       default: return "";
     }
   }
@@ -528,12 +540,17 @@ export function startNavigation(opts) {
       });
       return;
     }
-    const cue = g.step ? announcement(spoken, g.next, g.toNext) : null;
-    if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what: stepText(g.step, placeName(stage().leg.to)) }));
+    // Judged by what the phone reported (the blended estimate claims more than it knows between buildings).
+    const cue = g.step ? turnCue(spoken, g.next, g.toNext, (walkFix || fix).accuracy) : null;
+    const what = cue ? stepText(g.step, placeName(stage().leg.to)) : "";
+    if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what }));
     if (cue === "now") {
-      say(stepText(g.step, placeName(stage().leg.to)), "urgent"); // the turn is here: interrupts anything less urgent
+      say(what, "urgent"); // the turn is here: interrupts anything less urgent
       try { navigator.vibrate?.(180); } catch (_) {} // a tap on the wrist/pocket at the turn (Android; iPhone browsers ignore it)
     }
+    // Weak GPS (CL-41): we can't tell which corner this is, so name the street, give no distance, and no tap.
+    if (cue === "soonUnsure") say(t("nav.soonUnsure", { what }));
+    if (cue === "nowUnsure") say(t("nav.nowUnsure", { what }), "urgent");
     render(g, off.off);
   }
 
@@ -618,7 +635,7 @@ export function startNavigation(opts) {
       const { at, overdue } = ahead.wait;
       const mins = at === null ? null : Math.max(0, Math.round((at - Date.now() / 1000) / 60));
       head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t(`nav.${vehicle(s.leg)}Now`) : t(`nav.${vehicle(s.leg)}In`, { min: mins })), line);
-      const isBus = s.leg.mode === "bus";
+      const isBus = busLike(s.leg);
       if (mins !== null && mins <= 2) alertOnce(`near:${index}`, t(isBus ? "alert.busNear" : "alert.trainNear", { line: s.leg.route, min: mins }));
       // The planned departure went by a while ago and nothing live says it's still coming: offer a new plan.
       if (overdue) {
@@ -626,11 +643,16 @@ export function startNavigation(opts) {
         alertOnce(`missed:${index}`, t("alert.maybeMissed", { line: s.leg.route }));
       }
       sub.append(el("span", null, `${s.leg.from?.name || ""} · ${tn("trip.stops", Math.max(1, (s.leg.stops?.length || 2) - 1))}`));
-      if (s.leg.mode === "bus") {
+      if (isShuttle(s.leg)) sub.append(el("span", "meta", t("shuttle.navNote", { min: s.leg.every_min || "" })));
+      else if (s.leg.mode === "bus") {
         if (s.leg.heading) sub.append(el("span", null, t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })));
         sub.append(el("span", s.leg.schedule_outdated ? "nav-warn" : "meta", t(s.leg.schedule_outdated ? "bus.outdatedNote" : "bus.scheduleNote")));
-      } else sub.append(el("span", "meta", t("nav.undergroundNote")));
-      actions.append(button(t(s.leg.mode === "bus" ? "bus.onBus" : s.leg.mode === "ferry" ? "ferry.onBoat" : "journey.onTrain"), () => {
+      } else {
+        const service = serviceText(s.leg); // express or local (CL-40)
+        if (service) sub.append(el("span", `trip-service ${s.leg.service.type}`, service));
+        sub.append(el("span", "meta", t("nav.undergroundNote")));
+      }
+      actions.append(button(t(busLike(s.leg) ? "bus.onBus" : s.leg.mode === "ferry" ? "ferry.onBoat" : "journey.onTrain"), () => {
         shift = Number.isFinite(s.leg.depart) ? Math.max(0, Date.now() / 1000 - s.leg.depart) : 0;
         go(index + 1);
       }, "primary"), button(t("journey.missed"), replanHere));
@@ -669,7 +691,9 @@ export function startNavigation(opts) {
       actions.append(button(t("nav.gotOff"), () => go(index + 1), "primary"));
     } else if (s.kind === "change") {
       head.append(el("p", "nav-dist", ""), el("p", "nav-text", stageSpeech()));
-      if (s.leg.how) sub.append(el("span", null, s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: "" })));
+      const airtrain = airtrainStep(s.leg);
+      if (airtrain) sub.append(el("span", null, t(...airtrain.how)));
+      else if (s.leg.how) sub.append(el("span", null, t(...changeHow(s.leg))));
       actions.append(button(t("journey.next"), () => go(index + 1), "primary"));
     } else {
       const pin = el("span", "nav-arrow");
@@ -693,7 +717,7 @@ export function startNavigation(opts) {
       else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
     }
     const stageKey = s.kind === "board"
-      ? (s.leg?.mode === "bus" ? "bus" : s.leg?.mode === "ferry" ? "ferry" : "board")
+      ? (busLike(s.leg) ? "bus" : s.leg?.mode === "ferry" ? "ferry" : "board")
       : s.kind;
     const pillText = off ? t(rerouting ? "nav.stage.rerouting" : "nav.stage.offRoute") : t(`nav.stage.${stageKey || "navigate"}`);
     const stageEyebrow = el("div", "nav-stage-row");
@@ -803,7 +827,12 @@ export function startNavigation(opts) {
     });
     return list;
   }
-  const stageSpeechFor = (x) => (x.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: x.leg.to?.name || "" }));
+  function stageSpeechFor(x) {
+    const airtrain = airtrainStep(x.leg);
+    if (airtrain) return t(...airtrain.title);
+    if (x.leg.how === "shuttle_stop" || x.leg.how === "from_shuttle") return t(...changeHow(x.leg));
+    return x.leg.kind === "transfer" ? t("nav.sayChange") : t("trip.walkTo", { place: x.leg.to?.name || "" });
+  }
 
   function button(label, run, kind = "") {
     const b = el("button", `btn small ${kind}`.trim(), label);
