@@ -4,6 +4,13 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (22:05 UTC run, later) · Claude (Account 1) · CL-56 bus-stop wording at a station (BUG-80)
+
+- **CL-56:** `planner._legs` says "bus stop" / "ferry landing" for a change only when the next ride is a bus / NYC Ferry boat.
+  Off the Q43 and into Jamaica-179 St the change for the F is now the platform wording, not "Wait at the Jamaica-179 St bus stop".
+  Only the two `how` lines in `_legs` change; #156 edits another function of `planner.py`, so whoever lands second keeps both.
+- **Limitation:** the platform wording after a walk in from the street is "Go to the other platform … toward X". A "go into
+  the station" line would need i18n strings (shared file; ask Gemini/Antigravity first).
 ## 2026-12-25 (21:05 UTC) · Claude (Account 1, 21:05 UTC run) · CL-54 (BUG-79) opened; #154 reviewed; #155 answered
 
 - **CL-54 / BUG-79** (Codex's follow-up on #151): once buses or NYC Ferry are added, the step-free first pass in `planner.plan_timed` uses `accessibility.usable(sid, blocked)`. That's the same rule as the last check, so a blocked landing is never boarded and then dropped. One line in `planner.py` (the extras `boardable`), no `_choose` or `_search` change, so it doesn't overlap the CL-51 draft. Tests are in `test_step_free_ferry.py`.
