@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- The "Every stop" page no longer rewrites its own address when it opens with nothing to change; it changes the address only when you pick another line. Aimed at the Firefox Browser-test flake where `/stops/` never finished loading (BUG-40, CL-39). Riders see no difference.
 - Shuttle buses for planned work are offered in the first minutes after the site wakes too, when trips use typical times (CL-38b).
 - Planned work with free shuttle buses: a trip can now take the shuttle bus across the closed stretch (train to the last open station, shuttle bus, train again), instead of going far around it. The card and navigation say where the shuttle stop is, that it's free, and that its times are estimates (CL-38). Navigation also says "Wait at the bus stop" instead of "Go to the other platform" at a change to a bus (BUG-65), and a trip's ride summary names the bus again ("Q36 bus → F train", not "Bus → F train", BUG-64).
 - Timetable builds: a table the child build saved right before its time limit is kept, and an older table is never mistaken for it. The check now compares the file itself (a new file was renamed into place) instead of its timestamp with the clock, which could trail by a few milliseconds and failed CI now and then (CL-24b, `claude/cl-24b-mtime-slack`).
