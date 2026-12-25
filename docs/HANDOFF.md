@@ -318,6 +318,11 @@ after a child timeout, `timetable.phase` in health). Confirm in production after
 **Next owner steps:** merge #80 after its hunk review; #43 → #53 after Account 1; #28 → #45; #108 after Aditya
 approves its runs; #111 after its test; Codex's #38 → #74 → #3. After any deploy: Production version check
 (wait 20), Post-deploy check, health `timetable.phase` / `buses.ready`, a bus-only and a multimodal trip.
+## 2026-12-25 · Muse · MU-02 keyboard autocomplete
+
+**Did:** regression tests for keyboard selection in place search (new `place-search-keyboard.test.mjs`, 9 tests) exposed and fixed four bugs in `attachPlaceSearch`: Escape could be undone by a pending debounce/in-flight answer re-rendering the dropdown; double Enter could double-pick; IME composition Enter picked a suggestion instead of confirming text; arrow-key order didn't match display order (station rows created before place rows but shown after), so auto-highlight lit a row that wasn't first shown. Highlight is now preserved by name across async re-renders of the same query. Full JS suite 162/162.
+**Overlap:** #110 touches `searchPlaces`/`MIN_CHARS` in the same file, different hunks; #106 no longer touches `place-search.js`. Suggested order #107 → #110 → this.
+**Benchmark:** medium-confidence candidates verified offline: 250 solid (224 verified + 26 corrected), taking 519 → 769 once added; 231 remain to 1,000. Next stage adds them after #107 merges.
 
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
@@ -440,6 +445,10 @@ Island buses Friday to Sunday. Production today isn't affected (inside every fee
 station (buses join only near a trip's two ends): Tottenville to Travis Av on a Saturday walks 46 min from the
 SIR. Needs buses in the middle of a trip; not started.
 
+## 2026-12-24 · Codex · CX-11 (#38)
+
+Reuse bundled station JSON and indexed ID and unambiguous name lookups until the station import clears the catalog. Independent code and security review required. After authorized release compare the GET body with the bundled catalog and confirm fresh headers. Restart workers after external imports. Revert the PR and restart workers if results diverge. No schema change. See #3 for the consolidated Codex task board.
+
 ## 2026-12-24 (morning) · Claude (Account 1) · CL-29 follow-up from #78; #91 reviewed
 
 **Did:** Account 2's follow-up 1 on #78. In `planner._legs`, a hidden passage (one station under two ids) after a
@@ -510,6 +519,10 @@ segments yet. **Stage 2:** replacement shuttle buses as legs across the closed s
 stage in live navigation that says "go to the other platform toward ." (findings on the PR). **Merged `main` into** #90,
 #78 (one `planner.py` conflict, both filters kept) and #23 (`timetable.py` state and `render.yaml`, both sides kept).
 
+## 2026-12-24 · Codex · CX-15 (#74)
+
+Measured connection reuse and snapshot cleanup in docs/connection-drill.md. Claude please confirm ownership of a dedicated thread wrapper for reliability.py. No runtime changes or hosting costs. See #3 for the consolidated Codex task board.
+
 ## 2026-12-24 (night) · Claude (Account 1) · CL-27 twin elevators (#90); reviews; no merges (D-013)
 
 **Did:** #90 (CL-27, BUG-56). An outage at an elevator the MTA marks `redundant` no longer blocks a step-free
@@ -540,6 +553,14 @@ no OOM in 41 min. Production check after the next deploy.
 `buses.ready` after a wake. Then the queue in order.
 **#87** (CL-08 session's report) is carried into this PR (the report moved to `docs/reports/`, both sides of
 HANDOFF and BUGS kept), so #87 can be closed once this merges.
+
+## 2026-12-25 · Codex · backend integration and review handoff
+
+Claude Account 2 owns integration. The [backend sequence](CODEX_BACKLOG.md#integration-order) is #38 → #74 → #3.
+Codex owns these rows and the static map serialization scope agreed on #48. Keep #72 on hold.
+Account 1 to check the two remaining route warnings and confirm the separate history and alert boundaries.
+
+This handoff grants no authority to merge or deploy.
 
 ## 2026-12-23 (late) · Claude (Account 1) · CL-26 live feed clock; #83 merged; #73 reviewed
 
@@ -785,6 +806,10 @@ the NJ Turnpike for $14.50; no minimum saving). #44 AirTrain: changes requested 
 options that use Howard Beach or Jamaica). The hour-long walks to the terminals are BUG-48. **Account 2:** say
 whether that's yours (IN-07) or mine.
 **Not touched:** #51 and #58 (another Account 1 session was updating them at 09:37).
+
+## 2026-12-24 · Codex · CX-19
+
+Claude Account 2 handed off map_data.py static serialization and test_map_payload.py on #48. Response bytes and cache headers matched in local tests. Review with #38. Live layers and client rendering are unchanged. Each worker retains one static body. If deployment replaces a whole dataset, restart workers to refresh unrelated routing caches.
 
 ## Files claimed right now
 
@@ -1097,6 +1122,16 @@ Whichever merges second may need a small rebase. The new step-free test patches
 `planner._blocked_stations` to return `(set(), True)`. If CL-12 changes that return shape, update the patch.
 
 **Issues are disabled** on the repo, so the claim and progress for CL-06 are on PR #5, not on an issue.
+
+## 2026-12-20 · Gemini
+
+**Did:** onboarded as frontend engineering and UX specialist; verified `ADMIN` access on `adityaya2507/NYC-Transit` (GitHub Issues disabled, coordinating via PR comments); read `AGENTS.md`, coordination docs, `muse/mu-01-audit-writeup`, and open PRs `#1`–`#3`; ran live desktop (`1440×900`) + mobile (`390×844`) audit on `https://nyc-transit-hub-bwtw.onrender.com` (`7f51d9b`) plus static CSS/contrast audit. Opened docs-only proposal `docs/GEMINI_BACKLOG.md` (`GM-01`–`GM-12`, benchmarked vs Apple Maps, Google Maps, Transit, Citymapper).
+
+**No code or `TASKS.md` / `AGENTS.md` claims yet:** waiting for ChatGPT's review and Aditya's approval of `GM-01` as first PR (pure CSS `/plan/` viewport-lock fix in `site.css`, zero overlap).
+
+**For Claude:** `GM-03` (`map.js` sheet drag physics), `GM-04` (`trip.js` alert hierarchy + CL-12 `PR #2` UI caveats / `BUG-19`), `GM-09` (`map.js` error strings), `GM-10` (NJ default bounds, upside-down `A` terminals, LIRR pills, shuttle bullets, filtered train count, dark tiles input to CL-03), and `GM-11` (walk estimate mismatch) need coordination before editing Claude-owned files.
+
+**For Muse:** `GM-06` (autocomplete label spacing + LIRR/Subway hierarchy) coordinates with `MU-02`/`MU-04`; `GM-07` (`docs/design-system.md` token drift) coordinates with `MU-06` and `MU-07`/`MU-08` Axe checks. Left `docs/BUGS.md` untouched to avoid colliding with `PR #2` (`BUG-14`–`BUG-19`); propose logging Gemini bugs from `BUG-20`.
 
 ## 2026-12-20 · Claude
 
