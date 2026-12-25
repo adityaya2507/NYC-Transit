@@ -3,6 +3,19 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-10 account deletion completeness on `muse/mu-10-account-deletion` · Muse
+
+- JS: `node --test` on `account-delete.test.mjs`, `i18n.test.mjs`, `sw.test.mjs`: 10 passed
+  (rejected deletion touches nothing on the device; cleanup only after server success and makes
+  no server call; local clearing removes every app key/cache and nothing else; six-language
+  string parity; precache covers the new module). Full `npm test`: 97 tests, 95 passed, 2 failed
+  to load (`linkedom` not installed in this worktree; same 2 failures before this change,
+  94 tests / 92 passed).
+- Django (Bubblewrap sandbox: disposable copy, private home, dummy credentials, temporary
+  SQLite, `TIMETABLE_DOWNLOAD=0`, network disabled and verified blocked):
+  `python manage.py test myapp.test_favorites myapp.test_security`: 22 tests OK.
+- Not run: full Django suite and Browser tests (CI), real Firebase delete popup flow (needs
+  browser QA with a test account before deploy).
 ## 2026-12-25 · CL-43 early, late and repeated-alert bus tests (ChatGPT's sprint ask on #3) · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - New `nav-core.test.mjs` test:

@@ -43,6 +43,18 @@ class MyDataTests(TestCase):
         self.assertEqual(data["alert_devices"][0]["lines_watched"], ["A"])
         self.assertLess(len(data["alert_devices"][0]["endpoint"]), 80)  # never the full device address
         self.assertNotIn("p256dh", str(data))
+        self.assertIn("feedback", str(data["not_linked_to_your_account"]))
+
+    def test_delete_needs_a_fresh_sign_in(self):
+        def stale_verify(token):
+            claims = fake_verify(token)
+            claims["auth_time"] = time.time() - 3600  # signed in an hour ago
+            return claims
+        with patch.object(firebase_auth, "verify_id_token", side_effect=stale_verify):
+            res = self.client.delete(URL, **auth("alice"))
+        self.assertEqual(res.status_code, 401)
+        self.assertIn("sign in again", res.json()["error"])
+        self.assertTrue(get_user_model().objects.filter(username="alice").exists())
 
     def test_delete_needs_a_fresh_sign_in(self):
         def stale_verify(token):

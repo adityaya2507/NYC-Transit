@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Deleting your account now deletes all of it: the server record, your sign-in account, and the saved places, trip history and preferences on this device. If your sign-in is too old, nothing is deleted and your alerts stay on until you sign in again and confirm (MU-10).
+
 - Waiting for a bus with no live time: navigation and journey mode now wait 6 minutes past the timetable time, not 3, before saying "Looks like the Q36 has left", since buses often run a few minutes behind their published times. Trains unchanged; a live bus time always wins (CL-43).
 - Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).
 - Walking navigation on weak GPS (worse than ±30 m, as between tall buildings): turns are now said by their street ("Coming up: turn right onto West 44th Street", then "... around here. The GPS is weak, so check the street sign.") with no distance and no vibration, instead of "Turn right" at a moment the phone can't place. In simulated walks with ±40 to ±80 m fixes, 9 to 29% of those cues had come more than 40 m before the real corner. Good GPS is unchanged (CL-41).

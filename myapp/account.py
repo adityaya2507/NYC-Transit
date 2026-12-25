@@ -4,7 +4,9 @@ GET    /api/me/   -> everything stored about the signed-in user (a JSON download
 DELETE /api/me/   -> deletes the account record, saved lines and stations, and alert devices
 
 Saved places, trip history and preferences live only in the browser (localStorage) and
-never reach the server; the profile page clears those itself. Every request needs
+never reach the server; after a successful DELETE the profile page deletes the Firebase
+sign-in account and clears that on-device data and the offline caches itself. Feedback
+reports are stored without any account link, so they are not (and cannot be) deleted here. Every request needs
 Authorization: Bearer <Firebase ID token>, and only ever touches that user's own rows.
 """
 import time
@@ -34,6 +36,7 @@ def export(user):
             for s in user.push_subscriptions.order_by("created_at")
         ],
         "not_stored_on_server": ["saved places", "trip history", "preferences", "your location"],
+        "not_linked_to_your_account": ["feedback reports (stored without an account, so they cannot be deleted with it)"],
     }
 
 

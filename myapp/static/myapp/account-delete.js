@@ -31,3 +31,40 @@ export async function runAccountDeletion({ deleteServerAccount, cleanup }) {
   }
   return { outcome: "deleted", cleanup: cleanupResult };
 }
+
+export const APP_STORAGE_PREFIX = "nyc-transit-"; // every key this app keeps on the device
+
+function clearStorage(storage) {
+  if (!storage) return 0;
+  const keys = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key && key.startsWith(APP_STORAGE_PREFIX)) keys.push(key);
+  }
+  keys.forEach((key) => { try { storage.removeItem(key); } catch (_) {} });
+  return keys.length;
+}
+
+/**
+ * Clear what this app keeps on the device: saved places, commute, trip and
+ * search history, preferences (every "nyc-transit-" storage key, local and
+ * session) and the service worker's offline caches. Other sites' data and
+ * other keys are left alone. Best effort: one failure doesn't stop the rest.
+ */
+export async function clearLocalData({ local, session, cacheStorage } = {}) {
+  const localStore = local === undefined ? globalThis.localStorage : local;
+  const sessionStore = session === undefined ? globalThis.sessionStorage : session;
+  const cachesStore = cacheStorage === undefined ? globalThis.caches : cacheStorage;
+  let removedKeys = 0;
+  try { removedKeys += clearStorage(localStore); } catch (_) {}
+  try { removedKeys += clearStorage(sessionStore); } catch (_) {}
+  let cachesCleared = 0;
+  try {
+    if (cachesStore) {
+      const names = await cachesStore.keys();
+      const results = await Promise.allSettled(names.map((name) => cachesStore.delete(name)));
+      cachesCleared = results.filter((r) => r.status === "fulfilled" && r.value).length;
+    }
+  } catch (_) {}
+  return { removedKeys, cachesCleared };
+}

@@ -9,9 +9,9 @@ import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
 import { clearCommute, loadCommute } from "./trip.js";
 import { favoriteRoutes, isPending, loadFavorites, onFavoritesChange, savedStations, stationPending, toggleFavorite, toggleStation } from "./favorites.js";
-import { getIdToken, signIn, signOut } from "./auth.js";
+import { deleteFirebaseUser, getIdToken, signIn, signOut } from "./auth.js";
 import { disablePush, enablePush, pushSupport, unsubscribeLocalPush } from "./push.js";
-import { runAccountDeletion } from "./account-delete.js";
+import { clearLocalData, runAccountDeletion } from "./account-delete.js";
 import "./i18n-nav.js"; // College and other newer wording
 import { openFeedback } from "./feedback.js";
 import {
@@ -374,13 +374,19 @@ $("data-delete").addEventListener("click", async () => {
   const result = await runAccountDeletion({
     deleteServerAccount: () => accountRequest("DELETE"),
     cleanup: async () => {
+      // No authenticated call to our server from here on: it would recreate
+      // the record just deleted. Firebase, the browser subscription and
+      // everything this app keeps on the device go instead.
+      const firebaseDeleted = await deleteFirebaseUser().catch(() => false);
       await unsubscribeLocalPush().catch(() => {});
-      setNotify(false);
+      await clearLocalData();
+      return { firebaseDeleted };
     },
   });
   if (result.outcome === "deleted") {
-    toast(t("profile.deleted"));
-    signOut();
+    toast(t(result.cleanup && result.cleanup.firebaseDeleted ? "profile.deleted" : "profile.deletedSignInRemains"));
+    try { await signOut(); } catch (_) {} // already signed out if the Firebase account was deleted
+    renderAll();
   } else if (result.outcome === "needs-sign-in") {
     renderPush();
     if (window.confirm(t("profile.deleteNeedsSignIn"))) {
