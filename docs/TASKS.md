@@ -112,6 +112,10 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 | MU-09 | Licensing review (continues D1/Y1): MTA developer terms, Firebase limits, OSM attribution, items marked "check" in `docs/licensing.md` | open | Muse | | `docs/licensing.md` |
 | MU-10 | **Proxy-header trust gating:** honour `X-Forwarded-For` / `X-Forwarded-Proto` only behind the known proxy (defaults on under `RENDER`, `TRUST_PROXY_HEADERS=0/1` overrides); parse and normalise addresses, fall back to `REMOTE_ADDR`, bucket IPv6 rate-limit keys by /64 | in progress | Muse, 2026-12-25 | `muse/mu-10-proxy-trust` | `myapp/geocode.py`, `myapp/middleware.py`, `myapp/places_api.py`, `myapp/walking.py`, `myapp/test_proxy_trust.py` (new), `myapp/test_security.py`, `myapp/test_transit.py`, `nyctransit/settings.py`, `render.yaml`, `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md` |
 
+## CX-29 · Offline routing CPU profile
+
+In progress · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
+
 ## CX-26 · Scheduled journey audit
 
 [In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-26-journey-audit) · Codex · 2026-12-25 · `codex/cx-26-journey-audit`. Own scripts/journey_audit.py, myapp/test_journey_audit.py, docs/journey-audit/ and coordination entries. Replayed 100 seeded station pairs and 25 held out against independent schedule scans before and after #148. Requires a pinned MTA GTFS zip and Muse reference review.
