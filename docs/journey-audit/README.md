@@ -67,7 +67,7 @@ proof that a competitive F trip exists at that hour.
 ### Largest signed gaps among 68 schedule-only pairs
 
 Positive values mean the reference arrives first. Times start at the requested departure, including
-initial wait. No confirmed defect or severity is inferred from a timing difference.
+initial wait. A gap alone does not establish a defect. The transfer below was checked separately.
 
 | Case | Station IDs | Gap min | Review |
 |---|---|---:|---|
@@ -82,8 +82,16 @@ initial wait. No confirmed defect or severity is inferred from a timing differen
 | 18 | 198 → 107 | 0.3 | verify access walk, verify walking |
 | 1 | 417 → 423 | 0.0 | schedule checks passed |
 
+**BUG-70 · transfer safety, high priority.** Reproduced case 31 on 90b05b0. The top option
+alights the M at Lexington Av/63 St at 18:02:30 and boards the 5 at 59 St at 18:07:00.
+The planner uses a 4.4-minute outside walk. The directed GTFS transfer and the app’s
+`passage_minutes("223", "400", 0)` require five minutes. The M arrives and leaves
+at the same instant in stop_times, so dwell time cannot explain the 30-second deficit.
+Account 1 to enforce transfer minima on applicable walks and add a general regression.
+Muse to verify the separate second-fare question. No runtime change in this audit.
+
 Muse to verify #69 (a final walk versus reversing at 197), #68 (street transfer versus an
-extra train) and #31 (time allowance at a transfer) first. Claude Account 1 to review ranking
+extra train) and the transfer fix first. Claude Account 1 to review ranking
 only after those checks. Case 2's reference boards at the exact request time and takes an extra
 transfer. A later arrival on a simpler trip can be intentional. Keep the separate rider-reported
 Bellerose → Clark St example outside these scores. The precise rider time zone and street versus station choice remain unverified. No personal address is in this dataset.
