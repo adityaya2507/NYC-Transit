@@ -29,6 +29,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
 - Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
 
+## 2026-12-25 · Codex · CX-25
+
+[Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
+fixture and HTTP checks. 510 baseline and 340 comparison requests, offline with SQLite. No production
+traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScript tests passed. Timing is opt-in, no CI speed threshold. Rerun a changed endpoint in a fresh test process.
+
 ## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - Reproduced first: on `main` (`8b40d3e`), `boarding()` for a bus leg with no live times returns `overdue: true` 4 minutes after the planned departure (the train limit, `MISSED_AFTER_S` = 180 s), which shows and speaks "Looks like the … has left".
