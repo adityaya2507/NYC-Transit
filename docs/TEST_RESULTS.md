@@ -19,6 +19,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: bus and shuttle at +4/+5/+7 min, trains unchanged at +4, live bus time wins). With the old limit restored the new test fails (1 fail).
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real buses or phones. The 6-minute value is a judgement from the common "up to 5 minutes late is on time" bus window, not measured on MTA data.
+## 2026-12-25 · CL-42 weak-GPS arrival wording · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
+
+- Reproduced first: on `main` (`8b40d3e`), `walkUpdate` says `nav.nowUnsure` for every step, so with a ±60 m fix the arrive step said "Arrive at … around here. The GPS is weak, so check the street sign." (noted in Account 2's #135 review).
+- `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: `unsureCueKey` for turn and arrive steps, and `nav.arriveUnsure` present, with `{what}`, in all 6 languages). Without the code change the new test fails (1 fail).
+- `python manage.py test myapp`: 812 OK (3 skipped). Live MTA feeds were unreachable from this session (proxy), as in earlier runs; the suite doesn't need them.
+- Not tested: real phones; the words on a real speech engine; the 5 non-English strings were written by me, not checked by a native speaker.
 
 ## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
 

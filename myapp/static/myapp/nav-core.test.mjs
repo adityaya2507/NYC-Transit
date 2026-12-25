@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  airtrainStep, announcement, BUS_MISSED_AFTER_S, MISSED_AFTER_S, arrived, CUE_UNSURE_ACCURACY_M, filterFix, turnCue, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
+  airtrainStep, announcement, BUS_MISSED_AFTER_S, MISSED_AFTER_S, arrived, CUE_UNSURE_ACCURACY_M, filterFix, turnCue, unsureCueKey, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
   straightRoute, tripAhead, turnList, upcomingStops,
 } from './nav-core.js';
 
@@ -434,6 +434,25 @@ test('turn cues: weak GPS names the street without "now" (CL-41)', () => {
   const mixed = new Set();
   assert.equal(turnCue(mixed, 3, 50, 70), 'soonUnsure');
   assert.equal(turnCue(mixed, 3, 12, 9), 'now'); // GPS recovered before the corner: a real "now"
+});
+
+test('weak-GPS words: a turn says check the street sign, the arrival says look for the entrance (CL-42)', async () => {
+  const turn = { type: 'turn', modifier: 'right', name: 'W 14th St' };
+  const arrive = { type: 'arrive' };
+  assert.equal(unsureCueKey('nowUnsure', turn), 'nav.nowUnsure');
+  assert.equal(unsureCueKey('nowUnsure', arrive), 'nav.arriveUnsure');
+  assert.equal(unsureCueKey('soonUnsure', arrive), 'nav.soonUnsure'); // "Coming up: Arrive at ..." is right as it is
+  assert.equal(unsureCueKey('soonUnsure', turn), 'nav.soonUnsure');
+  assert.equal(unsureCueKey('now', arrive), null); // a sure cue keeps its own words
+  assert.equal(unsureCueKey(null, turn), null);
+  assert.equal(unsureCueKey('nowUnsure', undefined), 'nav.nowUnsure');
+  const { NAV_STRINGS } = await import('./i18n-nav.js');
+  assert.ok(Object.keys(NAV_STRINGS).length >= 6);
+  for (const [lang, table] of Object.entries(NAV_STRINGS)) {
+    const words = table['nav.arriveUnsure'];
+    assert.ok(words && words.includes('{what}'), `${lang} has nav.arriveUnsure with {what}`);
+    assert.notEqual(words, table['nav.nowUnsure'], `${lang}: arrival words differ from the turn's`);
+  }
 });
 
 // A walker up 7th Ave at 1.4 m/s, one fix a second with Gaussian error (each axis 0.6 x accuracy,
