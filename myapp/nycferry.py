@@ -40,6 +40,11 @@ USER_AGENT = "nyc-transit-class-project"
 FERRY_ROUTE_TYPE = "4"
 
 
+def is_route(route):
+    """An NYC Ferry route id ("NYCF-ER")."""
+    return str(route).startswith(ROUTE_PREFIX)
+
+
 def _rows(gtfs_dir, name):
     path = Path(gtfs_dir) / name
     if not path.exists():

@@ -124,7 +124,7 @@ export function describeOptionFare(option, fallbackFare = null) {
   const lirrUnpriced = hasFareObj ? Boolean(option.fare.lirr_unpriced) : Boolean(option.lirr);
   const mnrUnpriced = hasFareObj ? Boolean(option.fare.mnr_unpriced) : Boolean(option.mnr);
   const separateUnpriced = hasFareObj
-    ? Boolean(option.fare.separate_ticket || option.fare.airtrain_unpriced || option.fare.ferry_unpriced)
+    ? Boolean(option.fare.separate_ticket || option.fare.airtrain_unpriced || option.fare.ferry_unpriced || option.fare.nycferry_unpriced)
     : Boolean(option.airtrain || option.nyc_ferry);
 
   if (lirrUnpriced) return { kind: "plus_lirr", amount: total };
