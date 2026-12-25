@@ -15,7 +15,7 @@ import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js
 import {
   airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
-  tripAhead, turnCue, turnList, upcomingStops,
+  tripAhead, turnCue, turnList, unsureCueKey, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
 import { createVoice } from "./voice.js";
@@ -549,8 +549,9 @@ export function startNavigation(opts) {
       try { navigator.vibrate?.(180); } catch (_) {} // a tap on the wrist/pocket at the turn (Android; iPhone browsers ignore it)
     }
     // Weak GPS (CL-41): we can't tell which corner this is, so name the street, give no distance, and no tap.
-    if (cue === "soonUnsure") say(t("nav.soonUnsure", { what }));
-    if (cue === "nowUnsure") say(t("nav.nowUnsure", { what }), "urgent");
+    // At the end of the walk there's no street sign to check: look for the entrance or address (CL-42).
+    const unsure = unsureCueKey(cue, g.step);
+    if (unsure) say(t(unsure, { what }), cue === "nowUnsure" ? "urgent" : undefined);
     render(g, off.off);
   }
 

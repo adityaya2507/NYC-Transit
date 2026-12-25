@@ -246,6 +246,18 @@ export function turnCue(spoken, stepIndex, toNextM, accuracyM) {
   return Number.isFinite(accuracyM) && accuracyM > CUE_UNSURE_ACCURACY_M ? `${cue}Unsure` : cue;
 }
 
+/**
+ * The words for a weak-GPS cue (CL-42): the i18n key for "soonUnsure" | "nowUnsure", else null.
+ * At a turn the advice is to check the street sign; at the end of the walk there is no sign to
+ * check, so "nowUnsure" on the arrive step says the place is close and to look for its entrance
+ * or address instead.
+ */
+export function unsureCueKey(cue, step) {
+  if (cue === "soonUnsure") return "nav.soonUnsure";
+  if (cue !== "nowUnsure") return null;
+  return step?.type === "arrive" ? "nav.arriveUnsure" : "nav.nowUnsure";
+}
+
 /** Which side something is on when walking with this heading: "left" | "right" | "ahead". */
 export function sideOf(heading, from, target) {
   const diff = ((bearing(from, target) - heading + 540) % 360) - 180;
