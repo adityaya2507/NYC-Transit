@@ -10,7 +10,7 @@ import { bullet, el, icon, routeText, statusWord } from "./components.js";
 import { GOOD_SERVICE, nearest, severity, walkMinutes } from "./geo.js";
 import { getLang, t, tStatus } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
-import { commuteDirection, departuresFor, firstRide, getArrivals, lineBadge, loadCommute, optionCard, planTrip } from "./trip.js";
+import { commuteDirection, departuresFor, firstRide, lineBadge, loadCommute, optionCard, planTrip, rideArrivals } from "./trip.js";
 import { loadFavorites, onFavoritesChange, savedStations } from "./favorites.js";
 import { getPlaces, getPrefs, planUrl, recentTrips } from "./places.js";
 import { friendlyError } from "./errors.js";
@@ -332,7 +332,7 @@ async function renderCommute() {
     if (!option) { body.replaceChildren(el("p", "meta", t(plan.no_service ? "trip.noService" : "trip.none"))); return; }
     let departures = [];
     const leg = firstRide(option);
-    if (!plan.timed && leg) { try { departures = departuresFor(leg, await getArrivals(leg.from.id, leg.to?.id)); } catch (_) {} }
+    if (!plan.timed && leg) { try { departures = departuresFor(leg, await rideArrivals(leg)); } catch (_) {} }
     commuteOption = { plan, option, departures, key };
   } catch (err) {
     if (!commuteOption) { cardError("hub-commute-body", t("trip.failed", { error: friendlyError(err).message }), renderCommute); return; }

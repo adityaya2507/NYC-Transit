@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, routeWords, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
 import { setLang } from './i18n.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
@@ -20,6 +20,22 @@ test('departuresFor leaves out trains that do not stop where you get off (CL-44)
     { route: '2', minutes: 9 }, // no stop list (railroads, an older server): kept, as before
   ] } };
   assert.deepEqual(departuresFor(ride, arrivals), [6, 9]);
+});
+
+test('a ride asks for its own lines and stop, so other trains cannot crowd its own off the list (CL-45)', async () => {
+  const urls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { urls.push(String(url)); return { ok: true, json: async () => ({ arrivals: {} }), headers: { get: () => null } }; };
+  try {
+    await rideArrivals({ route: '2', also: ['3'], from: { id: '334' }, to: { id: '333' } });
+    await rideArrivals({ route: 'E', from: { id: '167' } });
+    await getArrivals('167'); // the station board: every line, as before
+  } finally { globalThis.fetch = realFetch; }
+  assert.deepEqual(urls, [
+    '/api/arrivals/?station=334&to=333&lines=2,3',
+    '/api/arrivals/?station=167&lines=E',
+    '/api/arrivals/?station=167',
+  ]);
 });
 
 test('the wait counts the walk to the platform', () => {

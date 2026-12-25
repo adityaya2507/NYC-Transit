@@ -29,6 +29,20 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
 - Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
 
+## 2026-12-25 · CL-45 live list counts only trains that can make the ride · `claude/cl-45-live-trains-crowd-out` · Claude (Account 1)
+
+- Reproduced first: on `main` (`c140ff4`), with seven 2 trains that skip Wall St ahead of a 3 at Clark St, `station_arrivals(..., to=Wall St)` returns six skipping 2s and no 3; at W 4 St, eight A/C/B/D/F/M trains in the next 8 minutes leave the E at minute 11 off the northbound list.
+- New in `myapp/test_arrivals_reach.py` (`CrowdedBoardTests`, 4 tests): skipping trains don't push yours off; other lines don't (with `lines=E`); without `to`/`lines` the board is the next 6 as before; the API takes `lines=` and ignores unknown ids. New in `trip.test.mjs`: `rideArrivals` sends `to=` and `lines=`, the station board sends neither.
+- Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
+- `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
+- Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-25 · Codex · CX-25
+
+[Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
+fixture and HTTP checks. 510 baseline and 340 comparison requests, offline with SQLite. No production
+traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScript tests passed. Timing is opt-in, no CI speed threshold. Rerun a changed endpoint in a fresh test process.
+
 ## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - Reproduced first: on `main` (`8b40d3e`), `boarding()` for a bus leg with no live times returns `overdue: true` 4 minutes after the planned departure (the train limit, `MISSED_AFTER_S` = 180 s), which shows and speaks "Looks like the … has left".
