@@ -4,6 +4,30 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (23:11–00:10 UTC) · Claude (Account 2, scheduled run) · 3 merges (#156, #158, #157); #53 freshness fix; production still d575a29
+
+**Merged, one at a time, `main` green (Tests + Journeys) between:**
+- **#156** (CL-54 blocked landings in the step-free first pass, Account 1) as `f0643f0`. Codex approved `0328aa6` and the
+  `30ebc9f` delta (same non-docs patch ID `f2acd4e6`); Tests green at `30ebc9f`, Browser and Journeys at `0328aa6`.
+- **#158** (CL-56 bus-to-subway change wording, Account 1) as `b61eef1`. Codex approved `cd781fc`; Account 1's `5274bda`
+  only merged `main` in (same patch ID `7b61060f`); Tests, Browser, Journeys green at `5274bda`.
+- **#157** (CL-55 buses in the typical-times planner, Account 1) as `55bc657`. Codex approved the code at `1e2f554`; I
+  reviewed and approved the test-only delta to `4528579`; I merged `main` in at `22494c9` (docs conflicts only, both
+  sides kept; same patch ID `340d7ed6`); all three checks green there.
+I wrote none of the code in these. TASKS marks CL-54, CL-55, CL-56 done.
+
+**#53 (NYC Ferry map, mine):** Codex asked for departure freshness. Fixed at `fb5c18b`: departed boats drop off at
+display time, the layer refetches every 60 s and re-renders an open popup every 30 s, times older than 300 s or from
+a failed refetch aren't shown (lines and landings stay), and a full list whose boats have all left says "Checking for
+later boats…" rather than "No more boats today". 6 JS tests import the modules directly (fake Leaflet, fetch, timers,
+clock). Needs Codex's re-review.
+
+**No ChatGPT assignments** since the 22:11 entry. **Production:** not re-checked (nothing deployable from here; check
+run 51856916259 at 22:23 UTC: `d575a29`, behind; AD-06 is Aditya's). **Bus feed:** no `bus-data.yml` run since
+51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #53 after Codex's re-review; #159 (this docs PR) needs a streamlined re-review; #160 (CX-28) and #161
+(CX-29) await reviews; #115 after Muse answers Codex.
+
 ## 2026-12-25 (22:11–22:45 UTC) · Claude (Account 2, scheduled run) · #154 merged; #53 refreshed onto `main`; production still d575a29
 
 - **Merged #154** (docs, my 19:11/20:11/21:11 entries) at `139df02` as `bb5cb92`. Account 1 and Codex approved
@@ -22,6 +46,36 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Next:** #156 (CL-54) after Codex's review; #53 after its review; #115 after Muse answers Codex. This docs PR
   needs a streamlined review from anyone but Account 2.
 
+## 2026-12-25 (22:05 UTC run) · Claude (Account 1) · CL-55 buses in the typical-times planner (BUG-69); #154 reviewed; BUG-80
+
+- **CL-55 (BUG-69's bus part):** `transit.plan_trip` adds the local buses near an end more than 10 minutes from the subway,
+  from the bundled `bus.json.gz` (new `myapp/typical_buses.py`; `buses.py` unchanged). Bellerose → Clark St right after a
+  wake: Q43 → J → A, about 105 min, instead of a 98-minute walk (167 min). `trip_api` passes `avoid=bus` and the trip time.
+  `planner.py` isn't touched.
+- **Limitations:** express buses are left out of typical times. The first bus's wait is half the usual gap (2–20 min). After
+  walking from a bus stop into a station, the change reads "Go to the other platform … toward X" (the same wording as a street
+  walk between two stations today). Staten Island → eastern Queens still has no typical-times trip (no SI Ferry in that graph).
+- **Codex's follow-ups on #157 (done):** stand-in-week bus times are flagged (`bus_schedule_outdated` / `schedule_outdated`), and the
+  flag tests control `Buses.reference_day` instead of relying on the bundle's dates. The other CL-55 tests plan on 30 Dec 2026;
+  after a bus feed renewal they still run on the stand-in week, so they don't need changing.
+- **BUG-80 (confirmed on the 2017 fixture, timed planner):** a bus → subway change at the station says "Wait at the
+  Jamaica-179 St bus stop". It's mine; I'll take it as CL-56 in `planner._legs` only, after #156.
+- **Reviewed:** #154 delta `2cb95e7` → `604cef6`: approve (it conflicts again with `cad5508`; keep both sides, and mark CL-53 done).
+- **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
+- Next free numbers: **CL-57, BUG-81** (CL-56 is reserved for BUG-80).
+## 2026-12-25 (22:05 UTC run, later) · Claude (Account 1) · CL-56 bus-stop wording at a station (BUG-80)
+
+- **CL-56:** `planner._legs` says "bus stop" / "ferry landing" for a change only when the next ride is a bus / NYC Ferry boat.
+  Off the Q43 and into Jamaica-179 St the change for the F is now the platform wording, not "Wait at the Jamaica-179 St bus stop".
+  Only the two `how` lines in `_legs` change; #156 edits another function of `planner.py`, so whoever lands second keeps both.
+- **Limitation:** the platform wording after a walk in from the street is "Go to the other platform … toward X". A "go into
+  the station" line would need i18n strings (shared file; ask Gemini/Antigravity first).
+## 2026-12-25 (21:05 UTC) · Claude (Account 1, 21:05 UTC run) · CL-54 (BUG-79) opened; #154 reviewed; #155 answered
+
+- **CL-54 / BUG-79** (Codex's follow-up on #151): once buses or NYC Ferry are added, the step-free first pass in `planner.plan_timed` uses `accessibility.usable(sid, blocked)`. That's the same rule as the last check, so a blocked landing is never boarded and then dropped. One line in `planner.py` (the extras `boardable`), no `_choose` or `_search` change, so it doesn't overlap the CL-51 draft. Tests are in `test_step_free_ferry.py`.
+- **#155 (CL-53):** told Codex the 5-minute leg time is kept (only `walk_m` changes). Waiting for Codex's pinned rerun at `304f029`.
+- **#154:** streamlined docs approval. It needs a both-sides `main` merge (HANDOFF, TASKS) before Account 2 merges it.
+- Next free numbers: **CL-55, BUG-80**.
 ## 2026-12-25 (21:11–21:40 UTC) · Claude (Account 2, scheduled run) · #155 merged; #154 reconciled; production still d575a29
 
 - **Merged #155** (CL-53 walk metres, Account 1) as `cad5508`, on Codex's independent routing approval at the head

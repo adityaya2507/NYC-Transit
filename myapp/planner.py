@@ -595,9 +595,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         goals = {**goals, **{n: w for n, w in tr.walk_limit(list(extras[2].items()), max_walk_m, seconds=True) if n not in goals}}
         if boardable is not None:
             old_boardable = boardable
-            landings = nycferry.network()["stations"]
-            # every MTA bus kneels and has a ramp; a landing is step-free when the feed says so
-            boardable = lambda sid: bus.is_node(sid) or bool(landings.get(sid, {}).get("accessible")) or old_boardable(sid)
+            # The last check's own rule (every MTA bus kneels and has a ramp; a landing is step-free when the feed
+            # says so and isn't blocked today), so the search never finds a trip that check would drop (BUG-79)
+            boardable = lambda sid: accessibility.usable(sid, blocked) or old_boardable(sid)
 
     def change(sid, same_direction):
         return _change_seconds(sid, same_direction, step_free)
@@ -1152,9 +1152,11 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
                 how = SHUTTLE_STOP  # out of the station to the shuttle bus stop
             elif prev_ride[0].get("mode") == shuttle_buses.SHUTTLE_MODE:
                 how = FROM_SHUTTLE  # off the shuttle bus and into the station
-            elif r.mode == FERRY_MODE or prev_ride[0].get("mode") == FERRY_MODE:
+            # "Wait at the … ferry landing / bus stop" only when the next ride leaves from one: off the Q43 and
+            # into Jamaica-179 St, the wait is for the F inside the station (BUG-80, CL-56)
+            elif r.mode == FERRY_MODE:
                 how = "ferry_landing"
-            elif r.mode == "bus" or prev_ride[0].get("mode") == "bus":
+            elif r.mode == "bus":
                 how = "bus_stop"
             else:
                 how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM
