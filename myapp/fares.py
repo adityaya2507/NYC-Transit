@@ -304,6 +304,26 @@ def _kind(leg):
 SHUTTLE_REENTRY_NOTE = "shuttle_reentry_unverified"  # CL-38 / D-014: free re-entry after a shuttle isn't confirmed
 
 
+def _complex_names(place):
+    """The station's name and those of every station joined to it inside the gates (59 St on the 4/5/6 is
+    one station with Lexington Av/59 St on the N/R/W)."""
+    from . import transit
+
+    sid = place.get("id")
+    complexes = transit.load_exits()["complexes"] if sid else {}
+    if sid not in complexes:
+        return {place.get("name")}
+    return {place.get("name")} | {transit.station_name(other) for other, c in complexes.items() if c == complexes[sid]}
+
+
+def free_out_of_system(a, b):
+    """True when walking along the street from station a to station b ({"id", "name"}) is one of the MTA's free
+    out-of-system transfers (OUT_OF_SYSTEM_FREE), from any part of either station complex."""
+    names_a, names_b = _complex_names(a), _complex_names(b)
+    return any((x in names_a and y in names_b) or (y in names_a and x in names_b)
+               for x, y in (tuple(pair) for pair in OUT_OF_SYSTEM_FREE))
+
+
 def trip_fare(legs):
     """{"total", "rides_paid", "transfers_used", "express", "lirr", "notes"} for one trip's legs."""
     total, paid_at, transfer_left = 0.0, None, False
@@ -324,8 +344,7 @@ def trip_fare(legs):
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
             # Out of the station: a free out-of-system transfer, or else re-entering costs again.
-            names = {leg.get("from", {}).get("name"), leg.get("to", {}).get("name")}
-            left_subway = left_subway or not any(names <= pair for pair in OUT_OF_SYSTEM_FREE)
+            left_subway = left_subway or not free_out_of_system(leg.get("from") or {}, leg.get("to") or {})
             continue
         if leg["kind"] != "ride":
             continue

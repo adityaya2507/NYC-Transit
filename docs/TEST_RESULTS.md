@@ -3,6 +3,46 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-53 walking metres without the change-time floor (BUG-75) · `claude/cl-53-walk-metres` · Claude (Account 1)
+
+- Reproduced on `main` (`0c095fe`): typical planner, 57 St → 77 St, M → Lexington Av/63 St → walk → 59 St → 6. The 5-minute street change (CL-48) showed as 320 m of walking; the walk alone is 4.4 min, 282 m.
+- New `myapp/test_walk_metres.py` (8 tests): 4 fail on `main`, and all 8 pass with the fix.
+- `python manage.py test myapp`: 898 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (more than 10 minutes in this session; left to CI's Journeys job).
+## 2026-12-25 · CL-49 one-fare choice (BUG-71, BUG-72) · `claude/cl-49-one-fare-choice` · Claude (Account 1)
+- **Integrated head (Codex's review at `3c140b9`):** #145 (with #43 and `main`) and #148 merged in. The one-fare variety kind and the "who leads" rule now leave out own-ticket trips (`OWN_TICKET_MODES`: railroads and NYC Ferry), and the one-fare kind also leaves out express buses. New `FerryAndOneFareTests` on the ferry fixture: Greenpoint → Pier 11 at 08:30 Wed keeps G → walk → 3 ($6, quickest) first instead of promoting the ferry ($4.50, own ticket) as the one-fare trip. That test fails with `RAIL_MODES` in the lead rule. Pier 11 → Greenpoint at 07:40/07:50 still offers a one-fare subway trip beside the ferry. `python manage.py test myapp`: 900 OK (4 skipped). `npm test`: 194 pass, 0 fail.
+
+- Reproduced first. CX-26 case 68 (67 Av → 145 St, 17:30) on the 2017 fixture: `d575a29` gives R → E → B ($3), and every `main` commit since CL-18 (`1bae4ac`) gives R → walk → D ($6), with M → B ($3) 6.5 min later. Bisected over 70 first-parent commits; the cause is the MTA change times, which are correct. On #145's code, 150 of the 2,150 journeys showed only two-fare trips (e.g. Elmhurst Av → Bedford Park Blvd, Sun 00:25: E → walk → D and E → walk → 4, both $6, while E → D → 4 is $3 and 4.5 min later).
+- New `test_one_fare_choice.py` (13 tests): a one-fare trip is offered when every other pays twice; a $6 trip saving 4 min doesn't lead, one saving 6.5 min still does; card fares agree with street changes; what counts as a re-entry; the Lex/63 → 59 St fare. On #145's code 6 of the 13 fail. New shuttle test: 1 → A → 168 St → shuttle ($3) leads N → walk → A ($6, 2 min sooner). It fails on #145's code. `test_to_a_closed_station_by_train_then_shuttle_bus` now picks the 1 → shuttle trip by its rides, because the one-fare 1 → A → shuttle trip is now listed before it.
+- All 2,150 journeys before/after (optional-search budget off, `PYTHONHASHSEED=0`): 13 problem cases on both sides, the same ones. 293 changed, 150 gain a one-fare choice, 226 lead with a cheaper trip, 0 dearer, 0 lose their cheapest.
+- `_choose` time on 50 journeys: 0.047 s against 0.037 s (re-entries are counted once per trip).
+- `python manage.py test myapp`: 857 OK (3 skipped: network-only); before the shuttle-test update, 1 failure (above). `npm test`: 193 pass, 0 fail.
+## 2026-12-25 · CL-52 typical-times start stations (BUG-78) · `claude/cl-52-typical-start-stations` · Claude (Account 1)
+
+- New `myapp.test_typical_start_stations` (5 tests): 2 fail on `main` `f6fadf5` (Bellerose → Clark St and back get no
+  options), all pass with the change. `test_transit.test_too_far_from_the_subway` asserted that the JFK terminals got
+  no typical-times trip, which was only because LIRR stations crowded out the subway; it now uses a point at sea, and a
+  new test checks that the JFK trip ends at an AirTrain station (through `/api/trip/` it shows A → AirTrain, 65 min).
+- `python manage.py test myapp`: 885 tests, OK (4 skipped). `npm test`: 194 pass, 0 fail.
+- Before/after on 400 random points (seed 7) to a random subway station, subway only and with the LIRR (800 trips,
+  typical planner): 78 change. 37 empty answers get trips (36 subway-only). 33 keep the same first option and gain
+  choices. 8 change the first option: 6 are 1–26 min quicker, 2 are 1 and 3 min slower (LIRR on; a trip with one ride
+  fewer). An earlier draft that also added railroad stations beyond 2 km made a Wards Island trip lose its 6 → Metro-North
+  option, so far stations of either kind are used only when nothing is within 2 km, as before.
+- Not run: Browser and Journeys (CI runs them). 2017 test timetable not involved (typical planner only).
+
+
+## 2026-12-25 · CL-48 street-transfer minimum (BUG-70) · `claude/cl-48-street-transfer-minimum` · Claude (Account 1)
+
+- Reproduced first on `main` (`90b05b0`): `_graph()` gives Lexington Av/63 St to 59 St 4.4 minutes and to Lexington Av/59 St 3.7, Livonia Av to Junius St 2.5, against the MTA's 300 s in `transfers.json`. Only these three listed pairs aren't joined inside the gates.
+- New test in `test_transfer_times.py`: all four directions/pairs take 5 minutes and stay street walks. It fails on `main` (1 of 10) and passes with the fix (10 of 10).
+- `python manage.py test myapp`: 827 OK (3 skipped: the usual network-only ones). `npm test`: 191 pass, 0 fail.
+## 2026-12-25 · CL-50 step-free NYC Ferry trips (BUG-74) · `claude/cl-50-step-free-ferry` at `d49022c` (stacked on #43) · Claude (Account 1)
+
+- New `myapp/test_step_free_ferry.py` (6 tests; the sixth, from the 17:05 run's note on #151, keeps a landing in `blocked` unusable and fails without honouring `blocked`). Before the fix, 2 failed: a step-free landing wasn't usable, and Pier 11 → Greenpoint with step-free on offered only A → L while logging "step-free check dropped a trip using [('NF87', 'start'), …]". After: all 5 pass, with no step-free-check errors logged; a landing the feed doesn't mark step-free, and an unknown landing id, stay unusable, and no trip ends there.
+- `python manage.py test myapp`: 837 tests, OK (3 skipped, as on #43). `npm test`: 180 pass, 0 fail.
+- Not run: the 2,150-journey matrix (ferry is offered only when asked or clearly quicker, and the change touches only landing ids, which no subway journey uses). Not checked on today's NYC Ferry feed: the bundled file marks 24 of 25 landings step-free (not Governors Island).
+
 ## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
 
 - New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
@@ -29,6 +69,21 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
 - Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
 
+## 2026-12-25 · CL-45 live list counts only trains that can make the ride · `claude/cl-45-live-trains-crowd-out` · Claude (Account 1)
+
+- Reproduced first: on `main` (`c140ff4`), with seven 2 trains that skip Wall St ahead of a 3 at Clark St, `station_arrivals(..., to=Wall St)` returns six skipping 2s and no 3; at W 4 St, eight A/C/B/D/F/M trains in the next 8 minutes leave the E at minute 11 off the northbound list.
+- New in `myapp/test_arrivals_reach.py` (`CrowdedBoardTests`, 4 tests): skipping trains don't push yours off; other lines don't (with `lines=E`); without `to`/`lines` the board is the next 6 as before; the API takes `lines=` and ignores unknown ids. New in `trip.test.mjs`: `rideArrivals` sends `to=` and `lines=`, the station board sends neither.
+- Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
+- `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
+- Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-25 · Codex · CX-27
+
+At 565c710, six station tests passed. The concurrent test failed on f6fadf5 with eight reads
+instead of one. Django suite on SQLite ran 882 tests in 281 s, 878 passed and four skipped
+(two opt-in benchmarks, PostgreSQL counter test and recovery drill). JS unchanged from f6fadf5,
+194 passed locally. [Paired isolated measurements and limits](station-cold-load.md).
+
 ## 2026-12-25 · Codex · CX-25
 
 [Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
@@ -41,6 +96,16 @@ traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScrip
 - `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: bus and shuttle at +4/+5/+7 min, trains unchanged at +4, live bus time wins). With the old limit restored the new test fails (1 fail).
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real buses or phones. The 6-minute value is a judgement from the common "up to 5 minutes late is on time" bus window, not measured on MTA data.
+
+## 2026-12-25 · CL-46 another train after the bus · `claude/cl-46-other-train-after-the-bus` · Claude (Account 1)
+
+- Reproduced first on `main` (`c140ff4`), 2017 test timetable plus the bundled bus schedule. From 84-42 250th St to Clark St, Wed 08:00 shows LIRR and Q43 → J/Z → A/C (09:33) only. The planner's candidates include Q43 → F → 14 St → 2 (09:35) and Q43 → F → Jay St, a street walk and the 3 (09:34, $6), but `beats()` drops them and the "different line" slot compares the first ride (the Q43 in each). Sun 21:29 is the same with Q43 → E → A/C.
+- New `myapp/test_bus_feeder_choice.py` (4 tests): two different trains after the Q43 on Wed 08:00 and Sun 21:29; the extra choice needs no second fare and no street walk; no more than `MAX_SLACK_SECONDS` slower; the quickest bus trip still comes first. Without the change, the first test fails. Without the fare-gate preference, the fare test fails.
+- Before/after on all 2,150 `journey_checks` cases (scratch script): the same 13 problem cases before and after (the known refusals). The added choice appears in 4 journeys, and 3 of those are stable when re-run alone (LGA: Q47 → F → C, Q70-SBS → M → G, M60-SBS → 4 next to the D). Two other cases differ between any two runs with or without the change (the planner's time budget), and they don't involve buses.
+- `python manage.py test myapp`: 821 OK (3 skipped; an earlier note here said 823, a miscount). `npm test`: 180 pass, 0 fail.
+- Codex (review at `18ff4ee`, current October 2026 GTFS): on Dec 25 and Dec 27 at 21:29 every Q43 candidate took the E, and no Q43 → F candidate reached `_choose`. So this ranking change has nothing to promote there. That evening gap is generation, tracked separately as CL-51 / BUG-76.
+- Typical-times planner: from Bellerose it returns no options at all (no buses there), recorded as BUG-69. Not fixed here.
+- Not tested: today's real timetable (the MTA download is blocked from this session); the times above are July 2017 service.
 
 ## 2026-12-25 · CL-44 live trains that won't stop where you get off · `claude/cl-44-trains-that-skip-your-stop` · Claude (Account 1)
 
@@ -77,6 +142,18 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 - `npm test`: 168 pass, 0 fail (2 new in `nav-core.test.mjs`: `turnCue` cases, and a seeded 200-walk simulation at ±10/40/60/80 m). With the threshold disabled both fail (plain "now" at ±40 m).
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real phones (simulated only); the spoken words on a real speech engine.
+
+## 2026-12-25 · Codex · CX-26 scheduled comparison
+
+At 8d08198, seven audit tests passed. Django ran 833 tests, 830 passed and three skipped
+(opt-in workload, PostgreSQL counters and recovery drill). JS passed 191/191. The separate
+[CL-49 replay](journey-audit/README.md) compared f2e9942 with 38e68ac. All 125 references
+matched. No minimum fare increased or earliest arrival moved later. On 38e68ac, 67 focused
+tests passed across fare choice, ferry, transfers, feeder and shuttle coverage.
+
+[Method, limitations and outliers](journey-audit/README.md). 100 local runs on c140ff4, 100 answers.
+28 strict top checks, 40 pending walk or transfer review, 32 ferry scenarios. No live or deployment
+claims. On #148 at e23f3b5, strict competitive first options rose to 29/68. All 25 holdouts matched, including 11/17 strict competitive scheduled cases. Five offline harness tests passed. Replayed all 100 on d575a29 and 90b05b0 with identical references.
 
 ## 2026-12-25 · CL-40 express or local in navigation · `claude/cl-40-express-local-nav` · Claude (Account 1)
 

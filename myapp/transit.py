@@ -251,7 +251,7 @@ def change_seconds(station_id, same_direction=False):
 
 
 def passage_minutes(a, b, walked):
-    """Minutes to change between two joined stations: the MTA's time or the walk, whichever is longer."""
+    """Minutes to change between two stations: the MTA's time (transfers.txt) or the walk, whichever is longer."""
     listed = _transfers()["between"].get("|".join(sorted((a, b))))
     return walked if listed is None else max(walked, listed / 60)
 
@@ -588,8 +588,9 @@ def _graph():
                 minutes = walk_minutes(km)
                 # "inside": a passage within one complex (free). Otherwise it's a walk on the street.
                 inside = joined
-                if inside:
-                    minutes = passage_minutes(a["id"], b["id"], minutes)
+                # The MTA's minimum time counts on the street too: its free out-of-system transfers
+                # (Lexington Av/63 St to 59 St) are listed with 5 minutes, more than the walk alone (BUG-70).
+                minutes = passage_minutes(a["id"], b["id"], minutes)
                 walks.setdefault(a["id"], []).append((b["id"], minutes, inside))
                 walks.setdefault(b["id"], []).append((a["id"], minutes, inside))
     return hops, {k: sorted(v) for k, v in served.items()}, walks
@@ -952,10 +953,29 @@ def _point_label(point, name):
     return {"id": None, "name": name, "lat": point[0], "lon": point[1]}
 
 
+def _walked_minutes(leg):
+    """Minutes spent actually walking on a walk leg, for its metres (BUG-75). A walk between two stations
+    can take longer than the walking: on the street the MTA's minimum change time (CL-48's 5 minutes from
+    Lexington Av/63 St to 59 St) and the time for elevators on a step-free trip are waiting, so a street
+    walk counts only the walk between the two stations. Inside one complex the stations' points are often
+    a few metres apart while the corridors aren't, so there the MTA's time (CL-18) stays the best measure
+    of the walk; only the elevator time comes off."""
+    minutes = leg["minutes"]
+    stations = _stations()
+    a, b = (leg.get("from") or {}).get("id"), (leg.get("to") or {}).get("id")
+    here, there = stations.get(a), stations.get(b)
+    if here and there and "lat" in here and "lat" in there:
+        walked = walk_minutes(distance_km((here["lat"], here["lon"]), (there["lat"], there["lon"])))
+        if same_complex(a, b):
+            walked = passage_minutes(a, b, walked)
+        minutes = min(minutes, walked)
+    return minutes
+
+
 def _metrics(legs, problems):
     """Numbers the cards show: minutes, transfers, walking metres, stops, lines with problems."""
     rides = [leg for leg in legs if leg["kind"] == "ride"]
-    walk_minutes_total = sum(leg["minutes"] for leg in legs if leg["kind"] == "walk")
+    walk_minutes_total = sum(_walked_minutes(leg) for leg in legs if leg["kind"] == "walk")
     routes = [leg["route"] for leg in rides]
     return {
         "minutes": round(sum(leg["minutes"] for leg in legs)),
@@ -997,12 +1017,33 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         return {"options": []}
     if same_spot(location if start is None else None, goal_point if goal is None else None):
         return {"options": [], "same_place": True}
-    starts = _start_points(start, location, step_free, blocked=blocked)
+    lirr_ends = any(sid in rail_stations() for sid in (start, goal) if sid)
+    modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
+    rail = rail_stations()
+    subway_only = set(stations) - set(rail)
+
+    def near(station_id, point):
+        """Start or end points: the nearest subway stations, plus the nearest railroad stations when
+        the railroads may be ridden, picked separately (as planner.plan_timed does). Mixed, a place by
+        an LIRR station (Bellerose) got only LIRR stations and no subway trip at all (CL-52, BUG-78).
+        As before, a station beyond START_RADIUS_KM is used only when no station of either kind is
+        within it: a far railroad station never joins a trip that has the subway close by."""
+        if station_id is not None:
+            return _start_points(station_id, None, step_free, blocked=blocked)
+        kinds = [_start_points(None, point, step_free, skip=rail, blocked=blocked)]
+        if LIRR in modes:
+            kinds.append(_start_points(None, point, step_free, skip=subway_only, blocked=blocked))
+        easy = walk_minutes(START_RADIUS_KM)
+        found = [p for points in kinds for p in points]
+        close = [p for p in found if p[1] <= easy]
+        return close or found
+
+    starts = near(start, location)
     if goal is not None:
         goals = {sid: 0.0 for sid in (step_free_ends(_siblings(goal), blocked) if step_free else _siblings(goal))}
         end_label = None
     else:
-        goals = dict(walk_limit(_start_points(None, goal_point, step_free, blocked=blocked), max_walk_m, group=_is_rail_station))
+        goals = dict(walk_limit(near(None, goal_point), max_walk_m, group=_is_rail_station))
         end_label = _point_label(goal_point, goal_name)
     starts = walk_limit(starts, max_walk_m, group=_is_rail_station)
     start_label = {"id": start, "name": stations[start]["name"]} if start else _point_label(location, start_name)
@@ -1010,8 +1051,6 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         return {"options": []}
     ends = {sid for sid, _ in starts} | set(goals)  # your own start and end are always allowed (with a warning)
 
-    lirr_ends = any(sid in rail_stations() for sid in (start, goal) if sid)
-    modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
     excluded = {r.upper() for r in exclude}
     closed = {r for r, status in problems.items() if status in CLOSED_STATUSES}
     suspensions = suspensions or {}

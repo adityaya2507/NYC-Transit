@@ -63,3 +63,51 @@ class ReachesYourStopTests(SimpleTestCase):
         north = self.board(to=station(WALL_ST))
         self.assertEqual([(a["route"], a["minutes"], a.get("stops_at")) for a in north],
                          [("2", 2, None), ("2", 2, None), ("3", 10, True)])
+
+
+W4_ST = "167"  # W 4 St-Wash Sq: A, C, E upstairs (A32) and B, D, F, M downstairs (D20)
+
+
+class CrowdedBoardTests(SimpleTestCase):
+    """CL-45: the board keeps the next PER_DIRECTION trains each way, counting every line and every train that
+    skips your stop. A ride's own train could be cut off the list while it was live, and the rider got the
+    timetable time instead (Muse's follow-up on #142)."""
+
+    def setUp(self):
+        arrivals._cache.clear()
+        self.now = time.time()
+
+    def board(self, feed, sid, to=None, lines=None):
+        # One fake feed stands in for every line, so only the first line's feed returns it (W 4 St reads two).
+        first = arrivals.FEED_FOR_ROUTE[station(sid)["lines"][0]]
+        empty = fake_feed([], self.now)
+        with patch.object(arrivals, "fetch_feed", side_effect=lambda f: feed if f == first else empty):
+            return arrivals.station_arrivals(station(sid), now=self.now, to=to, lines=lines)["arrivals"]["N"]
+
+    def test_trains_that_skip_your_stop_dont_push_yours_off_the_list(self):
+        skipping = [("2", [("231N", 60 * m), ("229N", 60 * m + 180)]) for m in range(1, arrivals.PER_DIRECTION + 2)]
+        stopping = [("3", [("231N", 60 * 12), ("230N", 60 * 14)])]
+        north = self.board(fake_feed(skipping + stopping, self.now), CLARK_ST, to=station(WALL_ST))
+        self.assertIn(("3", 12, True), [(a["route"], a["minutes"], a.get("stops_at")) for a in north])
+
+    def test_other_lines_dont_push_yours_off_the_list(self):
+        others = [(r, [("A32N" if r in "AC" else "D20N", 60 * m), ("A31N" if r in "AC" else "D19N", 60 * m + 120)])
+                  for m, r in enumerate("ACBDFMAC", start=1)]
+        mine = [("E", [("A32N", 60 * 11), ("A31N", 60 * 13)])]
+        feed = fake_feed(others + mine, self.now)
+        self.assertNotIn("E", [a["route"] for a in self.board(feed, W4_ST)])  # the station board: next 6, as before
+        arrivals._cache.clear()
+        north = self.board(feed, W4_ST, lines=["E"])
+        self.assertEqual([(a["route"], a["minutes"]) for a in north], [("E", 11)])
+
+    def test_without_to_or_lines_the_board_is_unchanged(self):
+        trains = [("2", [("231N", 60 * m), ("230N", 60 * m + 120)]) for m in range(1, arrivals.PER_DIRECTION + 3)]
+        north = self.board(fake_feed(trains, self.now), CLARK_ST)
+        self.assertEqual(len(north), arrivals.PER_DIRECTION)
+        self.assertEqual([a["minutes"] for a in north], list(range(1, arrivals.PER_DIRECTION + 1)))
+
+    def test_the_api_takes_the_lines(self):
+        feed = fake_feed([("2", [("231N", 60), ("230N", 180)]), ("3", [("231N", 300), ("230N", 420)])], self.now)
+        with patch.object(arrivals, "fetch_feed", return_value=feed):
+            data = self.client.get(f"/api/arrivals/?station={CLARK_ST}&lines=3,X", HTTP_HOST="localhost").json()
+        self.assertEqual([a["route"] for a in data["arrivals"]["N"]], ["3"])

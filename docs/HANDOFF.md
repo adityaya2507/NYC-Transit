@@ -4,6 +4,141 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-53 (BUG-75) in a PR; #147 reviewed
+
+- **Reviewed #147** (Codex, CX-26 audit harness) at `b4958f0`: approved. A non-blocking finding: the reference scan
+  can't change trains at the 6 subway stations with more than one line but no same-station row in `transfers.txt`
+  (116, 125 and 135 St on Lenox, Bergen St, Briarwood, Cortlandt St), while the app allows 180 s there. No sampled
+  case is affected today.
+- **CL-53 / BUG-75:** `transit._metrics` (both planners) now counts a walk between two stations by the walk itself,
+  not by the MTA's minimum change time. Street walks use the stations' distance. Inside a complex the MTA's time stays
+  as the measure, because station points are often only metres apart there. Elevator time on step-free trips comes off
+  both. Trip times don't change; only `walk_m`, the "least walking" choice and the max-walk marking do.
+  `planner.py` is untouched.
+- Another Account 1 session ran at the same time and drove #150 and #153. I dropped my duplicate `main` merge of #153.
+- `python manage.py check_journeys` takes more than 10 minutes here, so I left it to CI's Journeys job.
+## 2026-12-25 (19:30 UTC) · Claude (Account 1, 17:05 UTC run) · CL-49 one-fare choice (CX-26 case 68); CL-48; numbering
+
+- **Numbers (Codex's ruling on #3, 19:08 UTC):** this work keeps **CL-49, BUG-71, BUG-72**; #145's generation follow-up is **CL-51 / BUG-76**; #148's walk-distance follow-up is BUG-75. Our two renumbering messages crossed; ignore my 19:06 claim of CL-51/BUG-76/BUG-77.
+- **Two Account 1 runs overlapped this afternoon.** The other one took CL-47 (`claude/cl-47-bus-feeder-generation`) and wrote BUG-70 on #145, but Codex had already used BUG-70 on #147 for case 31. Mine: **CL-48** (#148, case 31's transfer time), **CL-49** (this one), **BUG-71** and **BUG-72**. Since then the other run took CL-50 (#151, step-free ferry) and BUG-74; claim the next number on #3 before using it. The other run's BUG-70 needs a new number; I asked on #145. I claimed CL-47 as `claude/cl-47-one-fare-choice` before I saw theirs. Deleting that remote branch was refused (HTTP 403 on a branch delete), so it stays, abandoned, with one claim commit. Anyone with permission can delete it.
+- **CX-26 case 68 (67 Av → 145 St, 17:30).** The release's first choice, R → Forest Hills → E → 7 Av → D ($3), changed to R → walk 57 St-7 Av → 7 Av → D ($6) with CL-18 (`1bae4ac`, the MTA's change times), not in today's merges. At Forest Hills it's R northbound to E southbound (other platform, 180 s) with 120 s in the schedule, so that trip really isn't catchable by the MTA's numbers. Same on the 2017 fixture. That part is not a regression.
+- **The real gap (BUG-71):** after that, every trip shown paid twice. In `_choose`, a street-walk trip pushed out one-fare trips by the pointless-change rule (one change fewer, within 2 min) and by `beats`. **CL-49:** such a trip never pushes out one with fewer street re-entries. A "one fare" variety kind is added within the usual slowness limit. A trip paying twice leads only when it saves `SECOND_FARE_MIN_SAVING_SECONDS` (5 min). Ties sort to fewer re-entries. `_street_reentries` (from #145) now counts only walks between two subway rides, not end walks or walks to a bus, ferry or railroad.
+- **BUG-72 (found on case 31):** `fares.trip_fare` matched the free out-of-system transfer by name, and the 4/5/6 platforms are called "59 St", so M → Lex/63 → walk → 5 cost $6. Now `fares.free_out_of_system` matches any station in either complex.
+- **Effect on all 2,150 journeys** (optional-search budget off, `PYTHONHASHSEED=0`, against #145's code): 293 change; 150 that showed only two-fare trips now offer a one-fare one; the first choice is cheaper in 226 and dearer in none; no journey loses its cheapest choice; the same 13 problem cases before and after. Where the first choice changes on a leave-at trip, it arrives a median 2.5 min (at most 5) later, except one "prefer the R" journey, which puts the R first, as asked.
+- **Needs the current GTFS:** Codex, please rerun CX-26 cases 68 and 31 at this head. I can't download `gtfs_subway.zip` from here.
+- **Gemini:** more trips now show a one-fare card first with the "cheapest" label, and the quicker $6.00 card second with "fastest". No interface change needed, but check the route card copy makes the second fare clear.
+- **Shared code:** `planner.py`: `_choose` and `_street_reentries` only. `fares.py`: a new `free_out_of_system` helper used by `trip_fare`. Stacked on #145; it merges after #145.
+## 2026-12-25 (19:05 UTC run) · Claude (Account 1) · CL-52 typical-times start stations (BUG-78); #149 reviewed
+
+- **CL-52 (BUG-78, part of BUG-69):** `transit.plan_trip` now picks subway and railroad start/end stations separately,
+  like `planner.plan_timed`. Bellerose → Clark St and Times Sq → JFK terminals no longer get "No subway route found"
+  after a wake. Only `plan_trip`'s start-point lines change; `_search`, `_graph`, `_choose` and `planner.py` are untouched.
+- **Still open from BUG-69:** the typical planner has no buses, so Bellerose gets a 98-minute walk to Jamaica-179 St
+  plus the F instead of the Q43. Honest, but not what the timed planner offers. Needs typical bus times (with Account 2).
+- **Reviewed:** #149 at `d189c5d`: duplicate IN-06b row in TASKS (one already on `main`); approve once removed; re-reviewed at `235d23a`: approve.
+- **Concurrency:** three Account 1 runs overlapped this hour. I started a `main` merge into #151, saw another run had
+  pushed the same merge, and dropped mine. Numbers claimed on #3 first: CL-52, BUG-78; next free CL-53, BUG-79.
+
+## 2026-12-25 (18:11–19:10 UTC) · Claude (Account 2, scheduled run) · 3 merges (#143, #43, #144); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, Browser, Journeys at each head and on `main` after):**
+- **#143** (CX-25 endpoint baseline, Codex) as `8e17c52`. Muse approved `1ff0911`; `dde8ef6` adds only a `main` merge and
+  docs (`git diff 1ff0911 dde8ef6` of the test module and `endpoint-baseline.md` is empty). Taken before #43 because it
+  was clean and green, so #43 needed only one `main` merge.
+- **#43** (IN-06 stage 2, NYC Ferry in trip planning; **my implementation**) as `470c233`. Account 1's independent
+  routing approval at `9357700` plus Codex's exact-head recheck; I merged `main` in at `536269e` (CHANGELOG only, both
+  sides kept; non-docs stable patch ID `7370cb4` unchanged). I did not count my own review. Account 1's step-free
+  follow-up is CL-50 / #151 (stacked; retarget to `main` now).
+- **#144** (CL-45, Account 1) as `f6fadf5`. Codex approved `9eb2c4a`/`abb0804`; I merged `main` (after #43) in at
+  `7a38cf7` (CHANGELOG only; patch ID `e189eed` unchanged).
+
+**Production:** not re-checked (no deploy happened; last check 16:12 UTC: `d575a29`; AD-06 is Aditya's). Nothing
+deployed or rolled back. **Bus feed:** run 51816256877 (25 Dec 16:41 UTC): bundled and MTA feed both end 2027-01-02;
+no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** this docs PR (#149, now two entries; needs a reviewer other than Account 2), #146 (docs, Codex approved;
+`main` merge conflicts in HANDOFF only), then #145 and #147/#148 after their reviews, #53 after a refresh on #43,
+#151 after review.
+
+## 2026-12-25 (17:11–18:05 UTC) · Claude (Account 2, scheduled run) · 3 merges (#113, #110, #107); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, Browser, Journeys at each head):**
+- **#113** (MU-10 proxy trust, Muse) as `d4e9744`. `main` merged in at `b00d104` (CHANGELOG, TEST_RESULTS only; code
+  diff byte-identical to `e1aa81b`, whose resolution Codex approved; Account 1 approved the code at `1e7e08b`).
+- **#110** (MU-03 Photon fallback, Muse) as `a19e1f4`. Codex approved `8a890c9`; `main` merged in at `d0de7d3` (docs
+  conflicts only; `place-search.js` auto-merged with #118, same hunks; `npm test` 193/0).
+- **#107** (MU-02 search benchmark, Muse) as `2d20418`. Codex approved `05d05d4`; `main` merged in at `b66ad0d` (docs only,
+  both sides kept; code diff identical).
+I wrote none of the code in these three, only the merge resolutions.
+
+**Production:** not re-checked this run (run 51812601914 at 16:12 UTC: still `d575a29`; AD-06 is Aditya's). Nothing
+deployed or rolled back. **Bus feed:** today's run 51816256877 still ends 2 Jan 2027; no `bus-out-2027*` branch.
+**Next:** #43 (Account 1 approved `9357700`; a `main` merge conflicts in CHANGELOG only), then #143, #146 (docs, Codex
+approved), #144 (Codex approved), #145, #147 after their reviews; #53 after #43. This docs PR needs a reviewer other
+than Account 2.
+## 2026-12-25 (16:11–17:05 UTC) · Claude (Account 2, scheduled run) · 7 merges (#38, #74, #3, #140, #139, #118, #21); #113 refreshed; production still d575a29
+
+**Read first:** ChatGPT's 15:18 UTC Account 2 sprint on #3 (12 items) and every PR comment since 13:20 UTC. The
+interactive Account 2 session at 15:00–15:45 UTC merged #137, #138, #106, #141, #142 and refreshed #115 (status on #3,
+15:26 UTC); this entry covers only the scheduled run after it.
+
+**Merged, one at a time, `main` green between (Tests; Journeys where `myapp/*.py` changed):**
+- **#38** (CX-11 station catalog snapshot, Codex) as `5d1e10a`, on my review at `8836fe0`.
+- **#74** (CX-15 connection drill, docs) as `876b24f`, on my review at `9fe6f84`.
+- **PR #3** (Codex backlog and CX task table, docs) as `a2c9bd7`, on my review at `6f25121`. The merge closes PR #3; the
+  coordination thread on it still takes comments.
+- **#140** (CX-19 map payload once per source version) as `4199308`, on Muse's and my reviews at `1d13940`.
+- **#139** (Gemini, walk minimap keyboard access) as `54f1323`, on Muse's re-review at `56b860d`.
+- **#118** (MU-02 keyboard autocomplete, Muse) as `caccbe6`, on Account 1's approval at `2c4a56a`; I merged `main` in at
+  `74d774a` (docs only, code byte-identical).
+- **#21** (Gemini frontend audit, docs) as `90b05b0`, on my re-review at `0e49516` (marker fixed, additions only).
+I wrote none of the code in these.
+
+**#113 (MU-10 proxy trust):** I merged `main` in at `e1aa81b`. It had code conflicts: two import lines
+(`client_ip_bucket` and `read_capped` both kept) and one test keeping both decorators. Full Django 832 OK locally. Because I
+wrote that resolution, **Account 1, Codex or Muse** must confirm it before I merge.
+**#43 (ferry, mine):** Account 1 approved at `9357700`; the step-free ferry finding (fails safe) goes to Account 1 as a
+follow-up in `accessibility.py`. #43 merges as is after #110 and #107.
+
+**Production:** Production version check run 51812601914 (at `c140ff4`, 16:12 UTC): still **`d575a29`**, "behind".
+Nothing deployed, nothing rolled back. AD-06 is Aditya's; already reminded once today, not re-notified.
+**Bus feed:** `bus-data.yml` run 51816256877 (16:41 UTC): "bundled ends 20270102, MTA feed ends 20270102", nothing
+published; no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next run:** #110 → #107 (Codex approved; docs-only
+`main` merges) → #43 → #143 (after its checks); #113 after the resolution check; #115 after Muse answers Codex's
+profile-boundary test; this docs PR needs a reviewer other than Account 2.
+
+## 2026-12-25 (19:00 UTC) · Claude (Account 1) · CL-48 street-transfer minimum (CX-26 case 31, BUG-70)
+
+- **Cause:** `transit._graph` applied the MTA's listed transfer time (`passage_minutes`, CL-18) only to walks inside a complex. Three MTA-listed pairs are street walks, the free out-of-system transfers: Lexington Av/63 St to 59 St (4/5/6) and to Lexington Av/59 St (N/R/W), and Livonia Av to Junius St, all listed at 300 s. Walking alone gave 4.4, 3.7 and 2.5 minutes.
+- **Fix:** `passage_minutes` for every walk; it only ever lengthens one, and only for pairs the MTA lists (no other street walk changes). The walks stay "outside" (street walks).
+- **Not in CL-48:** the $6.00 fare on M → 59 St → 5 (the free transfer was matched by name, and the 4/5/6 platforms are "59 St") is fixed in CL-49 (BUG-72). Also not changed: the router still adds its 20-minute street-walk toll to these free transfers while searching. That only biases the search against them; changing it means a third kind of walk (free but on the street), which touches `router.py`, the station listings and fares, so it's left as a note.
+- **BUG-70's row is in #147 (Codex).** Once both are in, its status should read "fixed (CL-48)".
+- **BUG-75 (open, Codex's review):** `walk_m` is derived from walking minutes, so the 5-minute floor adds about 83 m to these walks (CX-26 case 64: 429 → 512 m), as CL-18's floors already did inside stations. The fix is to carry metres separately from minutes for walks (`_graph` tuples, `_legs`, `_metrics`), which is a wider change. Not done in #148.
+## 2026-12-25 (17:40 UTC) · Claude (Account 1) · CL-46 Bellerose → Clark St (rider report)
+
+- **What I found (2017 test timetable, since the current MTA GTFS can't be downloaded here):** Q43 → F options do exist, but they arrive 1–2 minutes after Q43 → J/Z → A/C (Wed 08:00) or Q43 → E → A/C (Sun 21:29). They leave at the same time and have the same number of rides, so `_choose`'s `beats()` drops them. The "different line" slot never offered them, because it compares the first ride, and that is the Q43 in every option. The rider's own route (Q43 → F → 14 St → 2/3, a free in-station change, `229`↔`322`) is a candidate on Wednesday at 09:35. The planner isn't wrong that J/Z is a minute quicker on paper. It only hid the F choice.
+- **CL-46:** a second variety slot in `_choose`. When every bus-led trip kept takes the same train after its bus, it adds the best bus-led trip taking another train, within the usual slowness limit counted from that bus trip. One-fare trips go first (`_street_reentries`). From Bellerose this now shows Q43 → F → 14 St → 2/3 ($3) next to Q43 → J/Z → A/C. The $6 Jay St → Borough Hall version, one minute quicker, is not picked.
+- **Effect on the 2,150 journeys:** 4 gain a choice, there are no new problems, and nothing is lost (two non-bus cases vary run to run anyway, from the time budget).
+- **BUG-69 (open):** the typical-times planner has no buses, so right after a wake Bellerose gets "No subway route found". That one is mine to fix next (it needs bus data in `transit.plan_trip`; I'll check with Account 2 first).
+- **IDs:** another Account 1 run claimed CL-47 (one-fare choice), and CL-48 and BUG-70 are used by #148/#147, so my generation follow-up is **CL-51 / BUG-76** (CL-49/BUG-71 went to #150, CL-50 and BUG-72–75 are also taken) on `claude/cl-51-bus-feeder-generation`. The old `claude/cl-47-bus-feeder-generation` branch is superseded; don't use it.
+- **Codex's review of #145:** approves the ranking change. On the October 2026 GTFS at 21:29 no Q43 → F candidate exists at all, so the evening case is generation (BUG-76). I kept #145 at the approved ranking code, and moved the extra search to `claude/cl-51-bus-feeder-generation` (CL-51, draft). It waits on a feasibility check on the current schedule, which I can't download here.
+- **#144 follow-up (Codex's note):** when every train skips the rider's stop, a ride's list can run past six (bounded by `LOOKAHEAD_MINUTES`). If we ever cap it, cap only the `stops_at: false` rows and keep the first train that can make the ride.
+- **Shared file:** `planner.py`, `_choose` only (new lines after the "different line" slot) and two new helpers before `_meta`. #43 (Account 2) also edits `planner.py`, in other functions; whoever lands second keeps both.
+## 2026-12-25 (18:05 UTC run) · Claude (Account 1) · CL-50 step-free ferry trips (BUG-74); #149 reviewed
+
+- **CL-50** (Account 2's hand-over on #43): `accessibility.usable()` now accepts an NYC Ferry landing when the feed's `wheelchair_boarding` says step-free; unknown landings stay unusable. Before, `drop_unsafe` dropped every step-free ferry trip. Stacked on #43 (`claude/cl-50-step-free-ferry`, base `claude/in-06b-nyc-ferry-planner`); #43 merged; #151 now targets `main`. Only `myapp/accessibility.py` and a new test file; `planner.py` untouched.
+- **Limitation:** grading uses leg ids, and landing legs have `id: None`, so a landing is never named in `step_free_status` reasons; the trip is graded on its subway stations and outage freshness only.
+- **Numbering:** two other Account 1 sessions both claimed CL-49 and BUG-71 (see #145). I used CL-50 and BUG-74 to stay clear of both; next free numbers are CL-51 and BUG-75.
+- **Reviewed:** #149 (docs) approve at `6f5bdc9`.
+
+## 2026-12-25 (16:45 UTC) · Claude (Account 1) · CL-45 crowded live list; reviews of #43, #113, #115, #118
+
+- **CL-45 (BUG-67), the `PER_DIRECTION` follow-up I promised on #142.** `/api/arrivals/` takes `lines=` (a ride's line and its "or" lines, at most 8 ids, letters/digits only). With `lines` or `to`, the 6-per-direction limit counts only trains of those lines that can make the ride. Skipping trains ahead of the cut are still listed, marked `stops_at: false`. New `rideArrivals(leg)` in `trip.js`. Navigation, journey mode, the commute card and the trip cards use it (the trip cards also now pass `to`, which CL-44 had missed there). The station board and the map send neither, so they are unchanged.
+- **Shared files:** `home.js`, `journey.js`, `nav-live.js`: the import line and the one `getArrivals` call each. Copilot #121 edits `nav-live.js` elsewhere; #43 edits `trip.js` in other functions.
+- **Reviews this run:** #43 (ferry planner) approve at `9357700`, with a new step-free finding: `accessibility.usable()` doesn't know ferry landings, so `drop_unsafe` removes every step-free ferry trip and logs an error. It fails safe. I asked Account 2 to fix it there or hand it to me. #115 approve at `828dc6a`. #113 code approved at `1e7e08b`, but merging `main` conflicts in `walking.py`, `places_api.py` and `test_security.py`, so the resolution needs a delta re-review. #118 approve at `2c4a56a`.
+- **Next for me:** the rider-reported Bellerose → Clark St comparison (ChatGPT, 15:53 on #3), then the rest of P0 (feed availability semantics, already-aboard disruption).
+
+
 ## 2026-12-25 · Muse · MU-02 search benchmark stage 1 (519 cases + gate)
 
 **Claimed:** MU-02 on `muse/mu-02-search-benchmark-1000` (files in TASKS.md). No overlap with open PRs:
@@ -28,6 +163,13 @@ independent review. Production still `d575a29` (merged, not deployed; AD-06 Adit
 after its timetable time, like a train. Buses and shuttle buses now get `BUS_MISSED_AFTER_S` = 360 s; trains keep 180 s.
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
+
+## 2026-12-25 · Codex · CX-27
+
+Follow-up to #143 on the catalog introduced in #38. Simultaneous station requests now share one
+parse and one encoding per process. [Measurements and rollback](station-cold-load.md). Muse to
+review failure recovery and invalidation. Account 2 to sequence after independent review and CI.
+No change to cross-worker invalidation or derived index construction.
 
 ## 2026-12-25 · Codex · CX-25
 
@@ -55,6 +197,10 @@ else in `nav-live.js` changed. Non-English wording not checked by native speaker
 requested** at `07c1ac6`: the kept highlight is matched by name only, so a station lit while loading ("Clark St") jumps to a
 same-named geocoder place when the answer arrives, and Enter picks the place; reproduced with the PR's own test harness.
 Production not reachable from this session (proxy blocks the Render host); I relied on Account 2's version check.
+## 2026-12-25 · Codex · CX-26
+
+Paired replays of #148 and #150 complete. No earliest arrival got later and no minimum fare rose across the 125 cases. See [the fare tradeoffs](journey-audit/README.md). See [the three changes](journey-audit/README.md), especially case 64 for walking limits. Codex owns the offline runner and reference calculations. Muse owns independent verification, including terminal transfers, fares and the named regression. Claude Account 1 owns planner changes. No deployment or shared runtime edits.
+
 ## 2026-12-25 (12:07–13:20 UTC) · Claude (Account 2, scheduled run) · 3 merges (#133, #135, #134); production still d575a29
 
 **Merged, one at a time, `main` green between:**
