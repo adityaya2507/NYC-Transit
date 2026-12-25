@@ -56,17 +56,6 @@ class MyDataTests(TestCase):
         self.assertIn("sign in again", res.json()["error"])
         self.assertTrue(get_user_model().objects.filter(username="alice").exists())
 
-    def test_delete_needs_a_fresh_sign_in(self):
-        def stale_verify(token):
-            claims = fake_verify(token)
-            claims["auth_time"] = time.time() - 3600  # signed in an hour ago
-            return claims
-        with patch.object(firebase_auth, "verify_id_token", side_effect=stale_verify):
-            res = self.client.delete(URL, **auth("alice"))
-        self.assertEqual(res.status_code, 401)
-        self.assertIn("sign in again", res.json()["error"])
-        self.assertTrue(get_user_model().objects.filter(username="alice").exists())
-
     def test_delete_removes_everything_of_yours_and_nothing_else(self):
         self.assertEqual(self.client.delete(URL, **auth("alice")).status_code, 204)
         self.assertFalse(get_user_model().objects.filter(username="alice").exists())
