@@ -63,6 +63,12 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 
 ## 2026-12-25 · Codex · CX-26 scheduled comparison
 
+At 8d08198, seven audit tests passed. Django ran 833 tests, 830 passed and three skipped
+(opt-in workload, PostgreSQL counters and recovery drill). JS passed 191/191. The separate
+[CL-49 replay](journey-audit/README.md) compared f2e9942 with 38e68ac. All 125 references
+matched. No minimum fare increased or earliest arrival moved later. On 38e68ac, 67 focused
+tests passed across fare choice, ferry, transfers, feeder and shuttle coverage.
+
 [Method, limitations and outliers](journey-audit/README.md). 100 local runs on c140ff4, 100 answers.
 28 strict top checks, 40 pending walk or transfer review, 32 ferry scenarios. No live or deployment
 claims. On #148 at e23f3b5, strict competitive first options rose to 29/68. All 25 holdouts matched, including 11/17 strict competitive scheduled cases. Five offline harness tests passed. Replayed all 100 on d575a29 and 90b05b0 with identical references.
