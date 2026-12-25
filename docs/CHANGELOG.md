@@ -8,6 +8,7 @@ deploys, move those lines under the deployed commit and date.
 - Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
 - Waiting for a bus with no live time: navigation and journey mode now wait 6 minutes past the timetable time, not 3, before saying "Looks like the Q36 has left", since buses often run a few minutes behind their published times. Trains unchanged; a live bus time always wins (CL-43).
 - Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).
+- CX-19 · Repeated map requests reuse the static station and line data until its source files change.
 - Walking navigation on weak GPS (worse than ±30 m, as between tall buildings): turns are now said by their street ("Coming up: turn right onto West 44th Street", then "... around here. The GPS is weak, so check the street sign.") with no distance and no vibration, instead of "Turn right" at a moment the phone can't place. In simulated walks with ±40 to ±80 m fixes, 9 to 29% of those cues had come more than 40 m before the real corner. Good GPS is unchanged (CL-41).
 - Navigation now says whether your train runs express or local, as the trip card already did: on the boarding step ("The A runs express here: it skips 6 stations (B, C stops at every one)"), in the spoken "Take the A train" cue, and on journey mode's boarding card. Only where the MTA's published stopping patterns show a difference (CL-40).
 - The "Every stop" page no longer rewrites its own address when it opens with nothing to change; it changes the address only when you pick another line. Aimed at the Firefox Browser-test flake where `/stops/` never finished loading (BUG-40, CL-39). Riders see no difference.
@@ -21,6 +22,8 @@ deploys, move those lines under the deployed commit and date.
 - Behind-the-scenes hardening: the site now only trusts proxy forwarding headers in the deployment
   that actually sits behind that proxy (MU-10). Rate limits and the admin sign-in guard behave
   exactly as before in production.
+- Place search keyboard fixes (MU-02): Escape now really closes the suggestions, pressing Enter twice can't pick twice, confirming composed text (IME) no longer picks a suggestion, and arrow keys move through suggestions in the order shown.
+
 - On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
   to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
   to the other platform" (CL-32, on top of #44).
@@ -93,6 +96,7 @@ deploys, move those lines under the deployed commit and date.
 - Offline copy: installing the app keeps every page it can reach even if one fails; a deploy or cold-start error shows the last saved page (marked as not live) instead of an error; planned trips no longer pile up copies of the planner page; redirected pages are no longer kept, which Safari refuses to show (IN-60).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 
+- CX-15 — Measured connection reuse and snapshot cleanup in docs/connection-drill.md.
 - Ops: `/ops/metrics/` shows how often walking directions fall back to estimates; navigation arrivals and reroutes are now counted (CL-04b, PR #11).
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
@@ -116,6 +120,7 @@ deploys, move those lines under the deployed commit and date.
 - Step-free trips are only labelled "Step-free" when verified (PR #2 review): otherwise "Step-free
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
+- Docs: [Codex backend backlog](CODEX_BACKLOG.md) with local measurements. No application changes.
 - Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
 - Changing trains now takes as long as the MTA says at each station (1 minute across the platform, 3 at most stations, up to 7 where it's a long walk), and longer on step-free trips. Some trips show a later, more honest arrival (BUG-45, CL-18).
 - "Arrive by" trips always get there on time, suggest the latest departure, never tell you to leave in the past, and say so when it's too late (BUG-43, CL-17).
@@ -123,6 +128,8 @@ deploys, move those lines under the deployed commit and date.
 - Free passages inside a station (Port Authority - Times Sq, 51 St - Lexington Av/53 St) are used as free changes; Herald Sq no longer lists Union Sq's exits (BUG-47).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
+- Docs: Gemini frontend, mobile UX, and map audit + 4-app benchmark + proposed `GM-01`–`GM-12`
+  backlog (`docs/GEMINI_BACKLOG.md`); awaiting review, no app code changed.
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 

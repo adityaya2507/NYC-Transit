@@ -39,6 +39,21 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 812 OK (3 skipped). Live MTA feeds were unreachable from this session (proxy), as in earlier runs; the suite doesn't need them.
 - Not tested: real phones; the words on a real speech engine; the 5 non-English strings were written by me, not checked by a native speaker.
 
+## 2026-12-25 · Codex · CX-19 static map payload
+
+On 47cf0c1 and the map change, eight barrier-synchronized RequestFactory GETs in a fresh Django shell
+produced 8 vs 1 JSON encodes (1,253 vs 284 ms process CPU). All responses had the same headers and
+409,722 bytes, SHA-256 `11183cd795a8a31effb8ae4fdf94760dd9d0f8fdb93725841dfdaf6d9503ede6`.
+Median thread CPU for 100 warm calls fell from 12.136 to 0.012 ms. Tracemalloc peak across ten warm
+calls fell from 1,040,043 to 5,277 bytes, excluding the retained body. With eight threads and 1,000 queued
+calls, p95 from submission to completion fell from 12,084 to 43 ms. Shared machine, handler only.
+No middleware, compression, network or hosted capacity measurement.
+
+17 targeted Django tests passed (test_map_payload, test_upgrade.MapDataTests, test_mnr_map).
+CI guards one encode per cold burst, no warm re-encode, and a 1 MiB payload ceiling. Also covered
+atomic replacement, Metro-North removal/restoration, changing files during a build, failure retry and
+header isolation. Browser and full-suite results belong to the exact-head CI run.
+
 ## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
 
 - Reproduced first (scratch simulation, 300 walks per accuracy, 200 m up 7th Ave then right onto W 44th St, 1 fix/s, Gaussian error 0.6 x accuracy per axis, through the real `filterFix`, `smooth`, `matchRoute`, `guidance`, `announcement`): plain "turn now" more than 40 m before the corner in 0/288 walks at ±10 m, 4/258 at ±25 m, 20/217 at ±40 m, 36/144 at ±60 m, 44/153 at ±80 m.
@@ -132,6 +147,9 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   last forwarded entry is the visitor address (production behaviour unchanged).
 - Run in the isolated sandbox (disposable copy, dummy credentials, temporary SQLite, timetable
   download off, no network). JS tests not run: no JavaScript changed.
+## 2026-12-25 · MU-02 keyboard autocomplete · `muse/mu-02-keyboard-autocomplete` · Muse
+
+- New `place-search-keyboard.test.mjs`: 9 tests (arrow wrap + aria, Enter picks highlighted, stale-response guard, Escape, double Enter, IME composition, display-order arrows, highlight preserved across re-render). 3 failed before the fix, exposing real bugs; full JS suite 162/162 pass after.
 
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
@@ -289,11 +307,32 @@ PostgreSQL 16.2 tools on PATH, isolated Linux test environment. `NYC_RECOVERY_DR
 - Not run: the real workflow against production (the workspace can't reach the live site). It runs on its
   schedule after merge, or by hand from Actions → Push alerts → Run workflow.
 
+## 2026-12-24 · Codex · CX-15 (#74)
+
+Documentation only. Reused the recorded PostgreSQL runs because the procedure and settings are unchanged. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-15
+
+Three local PostgreSQL runs and one assertion replay. Eight workers used 8 versus 200 backend PIDs for 200 reads. All reconnected after a client disconnect. Explicit cleanup reduced attached snapshot handles from 8 to 0. No production checks.
+
 ## 2026-12-23 (late) · CL-24 build-phase diagnostics · `claude/cl-24-timetable-timeout` · Claude (Account 1)
 
 - `myapp.test_timetable_timeout`: 8 tests, OK. Without the `timetable.py` change, the 3 new `BuildPhaseTests` error.
 - `python manage.py test myapp`: 651 OK. `npm test`: 145 pass, 0 fail.
 - Not run on Render (no access from this workspace).
+
+## 2026-12-25 · Codex · backend queue
+
+Three station tests and 172 JS tests passed on #38 at 8836fe0. Three local PostgreSQL drills on #74 at
+9fe6f84 reproduced the connection counts. [2,000 offline journeys](CODEX_BACKLOG.md#expanded-offline-baseline)
+had five warnings and ten refusals. Narrow replay on 47cf0c1 retained two warnings and all refusals.
+
+## 2026-12-24 · Codex · integration checks
+
+On 95095a4 and 139e7d8, a local three-way merge rehearsal combined #73, #33, #34, #38, #40, #39 and #74 in that order without
+conflicts. Only documentation changed from 051a6bb to 95095a4. Targeted suites passed on the reconciled trees
+(82 feed and transit, 22 combined PostgreSQL counter and metrics, 3 station catalog, 2 opt-in PostgreSQL recovery,
+9 workload and rate limit tests). Some suites overlap. No production or load tests. See [routing results](CODEX_BACKLOG.md#routing-verification).
 
 ## 2026-12-23 (evening) · CL-24 timetable child timeout · `claude/cl-24-timetable-timeout` · Claude
 
@@ -615,6 +654,13 @@ Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged 
 - Not run: Browser tests (Playwright + Lighthouse) and the search suite. No UI or search change.
   The workspace can't reach the MTA feeds or production.
 
+## 2026-12-20 · live frontend & mobile UX audit · 7f51d9b / e745910 · Gemini
+
+- Desktop (`1440×900`, warm Render instance): HTTP `200`, `DOMContentLoaded` 1,022 ms, `load` 1,258 ms, `networkIdle` 1,803 ms. Zero JS console errors across `/`, `/plan/`, `/map/`, `/lines/`, `/stations/`, `/station/389/`, and `/profile/`.
+- Mobile (`390×844`): verified bottom tab bar, Home, Plan (including autocomplete, route preview, and navigation mode), Explore, and Status.
+- Static WCAG contrast check (`site.css` tokens): light `--faint` `#8A9099` is `3.22:1` on `#FFFFFF` / `2.87:1` on `#F1F2F4`; dark `--faint` `#767C85` is `4.19:1` on `#17191C`.
+- Skipped: Django and JS unit suites (docs-only PR, no application code changed); raw XHR status/timing capture unavailable in headless browser surface. See `docs/GEMINI_BACKLOG.md`.
+
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
 - `/api/health/` on production: ok, `version` 7f51d9b (= `main`), timetable ready (5,598 patterns),
@@ -637,3 +683,8 @@ queries) not re-run on production. Last run (Session A): 87% first hit, 93% top 
 ## Codex integration · 2026-12-23
 
 Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 and #40 ran 592 Django tests with the recovery drill enabled, 590 passed and 2 skipped. JavaScript 95 passed. Exact-branch CI and independent review remain required. No production tests.
+
+## 2026-12-20 · Codex · backend audit on e745910
+
+- Python 3.12, SQLite, `python manage.py test myapp` passed 362, failed 0. Node 24, `npm test` passed 76, failed 0, skipped 0.
+- [Local query counts and synthetic timings](CODEX_BACKLOG.md#local-evidence). No live load, PostgreSQL, browser or search checks for this documentation proposal.

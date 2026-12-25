@@ -266,6 +266,8 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   let seq = 0;
   let lastCorrected = "";
   let lastProblem = ""; // "", "offline", "down", "partial", "slow"
+  let lastQuery = ""; // query the current items were rendered for
+  let picking = false; // a pickTop() is already in flight
 
   const setOpen = (open) => input.setAttribute("aria-expanded", String(open));
 
@@ -322,6 +324,8 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   }
 
   function close() {
+    clearTimeout(timer); // Escape/blur must not be undone by a pending debounce
+    seq += 1; // and an in-flight answer must not reopen the list
     results.replaceChildren();
     items = [];
     active = -1;
@@ -359,6 +363,14 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   }
 
   function renderResults(query, places, loading) {
+    // Keep the rider's highlight across the async re-render of the same query:
+    // resetting it would make Enter pick a different place than the one lit up.
+    // Match by kind plus stable identity (id when present, else name within the
+    // same kind), never by name alone: a same-named geocoder place displayed
+    // before a lit station (e.g. "Clark St") must not steal its highlight.
+    const lit = query === lastQuery && active >= 0 ? items[active] : null;
+    const keep = lit ? { kind: lit.kind, id: lit.place?.id ?? null, name: lit.place?.name ?? null } : null;
+    lastQuery = query;
     items = [];
     const nodes = [];
     const point = parseCoordinates(query);
@@ -379,8 +391,17 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
       note.setAttribute("role", "status");
       nodes.push(note);
     } else if (!loading && !nodes.length) nodes.push(el("p", "meta", t("trip.noPlaces")));
+    // Arrow-key order must follow what is on screen. Options are created
+    // station-first but may be displayed after the places (or before them).
+    const order = new Map(nodes.map((n, i) => [n, i]));
+    items.sort((a, b) => order.get(a.button) - order.get(b.button));
+    items.forEach((item, i) => { item.button.id = `${listId}-${i}`; });
     show(nodes);
-    if (nodes.length && !loading) highlight(items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
+    if (nodes.length && !loading) {
+      const kept = keep ? items.findIndex((i) => i.kind === keep.kind
+        && (keep.id != null ? i.place?.id === keep.id : keep.name != null && i.place?.name === keep.name)) : -1;
+      highlight(kept >= 0 ? kept : items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
+    }
   }
 
   /** The area to rank a chain's branches by, rounded to about 100 m: never the rider’s exact spot. */
@@ -418,6 +439,12 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
 
   /** Enter: the highlighted suggestion, else the best match (waiting for it), else a fuller search. */
   async function pickTop() {
+    if (picking) return false; // double Enter must not pick (or search) twice
+    picking = true;
+    try { return await pickTopOnce(); } finally { picking = false; }
+  }
+
+  async function pickTopOnce() {
     if (active >= 0 && items[active] && items[active].kind !== "clear") return choose(active);
     const query = input.value.trim();
     if (!query) return false;
@@ -440,10 +467,12 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     return true;
   }
 
-  input.addEventListener("input", () => { onClear?.(); render(); });
+  input.addEventListener("input", (e) => { if (e.isComposing) return; onClear?.(); render(); });
+  input.addEventListener("compositionend", () => { onClear?.(); render(); });
   input.addEventListener("focus", () => { if (!input.value.trim()) renderStart(); else render(); });
   input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) { close(); input.scrollLeft = 0; } }, 150));
   input.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // Enter/arrows confirm composed text, not a suggestion (229: WebKit IME, isComposing unset)
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!items.length) render();
       e.preventDefault();
