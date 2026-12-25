@@ -595,9 +595,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         goals = {**goals, **{n: w for n, w in tr.walk_limit(list(extras[2].items()), max_walk_m, seconds=True) if n not in goals}}
         if boardable is not None:
             old_boardable = boardable
-            landings = nycferry.network()["stations"]
-            # every MTA bus kneels and has a ramp; a landing is step-free when the feed says so
-            boardable = lambda sid: bus.is_node(sid) or bool(landings.get(sid, {}).get("accessible")) or old_boardable(sid)
+            # The last check's own rule (every MTA bus kneels and has a ramp; a landing is step-free when the feed
+            # says so and isn't blocked today), so the search never finds a trip that check would drop (BUG-79)
+            boardable = lambda sid: accessibility.usable(sid, blocked) or old_boardable(sid)
 
     def change(sid, same_direction):
         return _change_seconds(sid, same_direction, step_free)
