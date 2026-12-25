@@ -1,4 +1,4 @@
-"""Rules every planned trip must obey, and a repeatable set of 2,090 New York journeys to check them on (CL-17, CL-34).
+"""Rules every planned trip must obey, and a repeatable set of 2,150 New York journeys to check them on (CL-17, CL-34, CL-38).
 
     python manage.py check_journeys            # all of them (about 5 minutes)
     python manage.py check_journeys --every 8  # a quick sample (the normal test suite runs this one)
@@ -38,7 +38,9 @@ COUNTS = {"depart": 120, "overnight": 80, "arrive_by": 120, "step_free": 80, "di
           # CL-34, second batch (Aditya: 2,000 journeys, every borough, airports), again appended.
           "borough_pair": 200, "airport_jfk_to": 40, "airport_jfk_from": 40, "airport_lga": 40,
           "depart_more": 200, "arrive_by_more": 120, "step_free_more": 80, "overnight_more": 80,
-          "disrupted_more": 60, "planned_work_more": 60, "address_more": 60, "delayed_only": 40}
+          "disrupted_more": 60, "planned_work_more": 60, "address_more": 60, "delayed_only": 40,
+          # CL-38: planned work with replacement shuttle buses, appended last.
+          "planned_work_shuttle": 60}
 BOROUGH_PAIR_EACH = 8  # journeys for every ordered pair of the five boroughs (5 x 5 x 8 = 200)
 JFK_TERMINALS = (40.6413, -73.7781)  # between Terminals 4 and 5
 LGA_TERMINALS = (40.7744, -73.8726)  # Terminal B
@@ -130,6 +132,26 @@ def cases(table):
                                          "suspensions": {"segments": {line: closed}}}))
     out += _more_cases(rnd, pair, at, point, accessible, patterns)
     out += _second_batch(rnd, pair, at, point, accessible, patterns, boroughs, names)
+    out += _shuttle_batch(rnd, pair, at, patterns)
+    return out
+
+
+def _shuttle_batch(rnd, pair, at, patterns):
+    """CL-38: a closed stretch whose alert offers shuttle buses, and a trip across it or into it."""
+    out = []
+    for _ in range(COUNTS["planned_work_shuttle"]):
+        line = rnd.choice(sorted(patterns))
+        stops = rnd.choice(patterns[line])
+        size = rnd.randint(*PLANNED_WORK_STATIONS)
+        first = rnd.randrange(1, len(stops) - size)
+        closed = frozenset(stops[first:first + size])
+        # Across the stretch, or to a station inside it (only the shuttle stops there).
+        goal = rnd.choice(stops[first + size:] if rnd.random() < 0.5 else stops[first:first + size])
+        ends = {"start": rnd.choice(stops[:first]), "goal": goal}
+        if ends["start"] in closed or tr.same_complex(ends["start"], ends["goal"]):
+            ends = pair()
+        out.append(Case("planned_work_shuttle", {**ends, "depart": at(rnd.choice([SATURDAY, SUNDAY]), [9, 14, 20, 23]),
+                                                 "suspensions": {"segments": {line: closed}, "shuttles": {line: closed}}}))
     return out
 
 
@@ -214,11 +236,13 @@ def problems_with(case, answer):
     suspended = {r for r, s in ask.get("problems", {}).items() if s in tr.CLOSED_STATUSES}
     uses_suspended = lambda o: any(leg.get("route") in suspended for leg in o["legs"])
     segments = (ask.get("suspensions") or {}).get("segments") or {}
+    shuttles = (ask.get("suspensions") or {}).get("shuttles") or {}
     excluded = set(ask.get("exclude") or ())
 
     def through_closed(o):  # rides a line where it isn't running (CL-28)
         for leg in o["legs"]:
-            shut = segments.get(leg.get("route")) if leg["kind"] == "ride" else None
+            # a replacement shuttle bus (CL-38) runs where the line doesn't
+            shut = segments.get(leg.get("route")) if leg["kind"] == "ride" and leg.get("mode") != "shuttle" else None
             if shut and ({leg["from"].get("id"), leg["to"].get("id")} | {s.get("id") for s in leg.get("stops", [])}) & shut:
                 return True
         return False
@@ -257,6 +281,12 @@ def problems_with(case, answer):
                 found.add("waits over 45 minutes for a change")
         if uses_suspended(o) and not (o["disrupted"] and all(uses_suspended(x) for x in answer["options"])):
             found.add("uses a suspended line though another way exists")
+        for leg in rides:
+            if leg.get("mode") == "shuttle":  # CL-38: only where the alert says the buses run, across the work
+                if leg["route"] not in shuttles:
+                    found.add("a shuttle bus where none runs")
+                elif not ({s.get("id") for s in leg.get("stops", [])} & shuttles[leg["route"]]):
+                    found.add("a shuttle bus away from the closed stretch")
         if through_closed(o) and not all(through_closed(x) for x in answer["options"]):
             found.add("rides through planned work though another way exists")
         for end, leg, side in (("start", o["legs"][0], "from"), ("goal", o["legs"][-1], "to")):
@@ -330,7 +360,7 @@ def _planned_work_avoidable(case, answer):
     if not segments or not answer["options"]:
         return []
     shut = lambda leg: segments.get(leg.get("route")) or frozenset()
-    touches = lambda leg: leg["kind"] == "ride" and bool(
+    touches = lambda leg: leg["kind"] == "ride" and leg.get("mode") != "shuttle" and bool(
         ({leg["from"].get("id"), leg["to"].get("id")} | {s.get("id") for s in leg.get("stops", [])}) & shut(leg))
     if not all(any(touches(leg) for leg in o["legs"]) for o in answer["options"]):
         return []  # problems_with judges the mixed case
