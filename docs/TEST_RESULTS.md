@@ -9,6 +9,27 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 791 OK (3 skipped).
 - Chromium (Playwright, local `runserver`): `/stops/` loads with no same-document navigation and stays `/stops/`; picking A gives `?line=A`; `/stops/?line=7` opens on the 7. No page errors.
 - **Not reproduced:** Firefox isn't installable in this sandbox (the Playwright CDN is blocked by its proxy), and the flake was 2 in about 100 Browser runs, so one green run proves nothing. Watch BUG-40 on the next Browser runs.
+## 2026-12-25 · CL-38b shuttle buses in the typical-times planner · `claude/cl-38b-typical-shuttles` · Claude (Account 1)
+
+- New `TypicalTimesTests` in `myapp/test_shuttles.py`, 3 tests: shuttle hops both ways; Cathedral Pkwy to 215 St
+  by 1 → shuttle → 1 for $3 with the change kinds and half a headway to board, no train on the closed stretch;
+  none without a shuttle alert. Without the `transit.py` change: 1 fails.
+- `python manage.py test myapp`: 807 OK, 3 skipped. `npm test`: 160 pass, 0 fail.
+
+## 2026-12-25 · CL-38 replacement shuttle buses · `claude/cl-38-shuttle-buses` · Claude (Account 1)
+
+- New `myapp/test_shuttles.py`, 16 tests: alert text (shuttle bus yes, shuttle train no); `suspensions_at` lists
+  shuttles only for suspensions that name stations and offer buses; shuttle routes (both directions, last open
+  station to first open one, 2x train time + 30 s a stop, every 10 min past midnight, end-of-line closure, unknown
+  line or station); RAPTOR rides a shuttle through closed stations; planner: 191 St by train then shuttle, Cathedral
+  Pkwy to 215 St train → shuttle → train for one $3 fare, no train on the closed stretch, `_rides_through` ignores
+  shuttles; journey rules; subway → shuttle → subway fare.
+- JS: `nav-core.test.mjs` (`changeHow`, `busLike`, `isShuttle`) and `trip.test.mjs` (no live times for a shuttle,
+  `routeWords`). Without the `trip.js`/`nav-core.js` changes: 3 fail.
+- BUG-64: `trip.test.mjs` checks the ride summary says "Q36 bus" (it said "Bus" before the key rename).
+- Account 2's review (`a18144b`): the train after a shuttle carries `after_shuttle` and says free re-entry is unconfirmed (6 languages); two separate closed stretches make two shuttles. New tests: `test_two_separate_closed_stretches_are_two_shuttles`, the re-entry flag in `test_subway_shuttle_subway_is_one_fare`, the string in every language (`trip.test.mjs`).
+- `python manage.py test myapp`: 808 OK, 3 skipped. `npm test`: 161 pass, 0 fail.
+- Journey suite: 60 new `planned_work_shuttle` journeys (2,150 in all); the 60 alone: 0 wrong, 21 use a shuttle.
 
 ## 2026-12-25 · CL-24b timetable timeout keeps the child's table by file identity · `claude/cl-24b-mtime-slack` · Claude (Account 1)
 

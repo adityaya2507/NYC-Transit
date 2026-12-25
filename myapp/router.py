@@ -139,7 +139,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 continue
             trip, board = None, None
             starts_, offsets = r.starts, r.offsets
-            shut = None if r.live else closed_stops.get(r.route)
+            # Live trains really run where the feed says; shuttle buses (CL-38) run where the trains don't.
+            shut = None if r.live or r.mode == "shuttle" else closed_stops.get(r.route)
             for i in range(first, len(r.stops)):
                 sid = r.stops[i]
                 if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
@@ -239,9 +240,9 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
         candidates = [(r, i)] + [(routes[ri], x) for ri, x in (serving or {}).get(board_sid, ()) if routes[ri] is not r]
         for cand, x in candidates:
             y = cand.index.get(off_sid)
-            if cand.route != r.route or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
+            if cand.route != r.route or cand.mode != r.mode or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
                 continue
-            shut = None if cand.live else closed_stops.get(cand.route)
+            shut = None if cand.live or cand.mode == "shuttle" else closed_stops.get(cand.route)
             if shut and any(sid in shut for sid in cand.stops[x:y + 1]):
                 continue
             need = (walked if between else change(off_sid, cand.direction == r2.direction)) + LEAVE_LATE_SPARE_SECONDS
