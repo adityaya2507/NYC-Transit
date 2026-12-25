@@ -5,9 +5,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
 
-- New `myapp.test_search_gate` (10 tests: gate pass/fail/invalid, coordinates excluded from headline,
-  negative-group floor, cold-only latency floors, baseline regression, stratified sample, group filter,
-  cases file well-formed/unique): 10 OK in Bubblewrap isolation (no network, dummy secret, temp SQLite).
+- New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
+  negative-group floor, cold-only latency floors, baseline regression, stratified sample covering every
+  group, group filter, cases file well-formed/unique, and the CLI path with a mocked browser — unknown/
+  coordinates-only/non-positive-sample selections rejected as invalid (exit 2) before the browser opens,
+  empty/coordinate-only browser results reported invalid instead of crashing): 17 OK in Bubblewrap
+  isolation (no network, mocked Playwright, dummy secret).
 - No live search-suite run: 519 queries at 2.1 s spacing is ~18 min against production and free providers;
   deferred to an off-peak run against a deployed build. Gate thresholds are therefore uncalibrated against
   a fresh baseline until that run.

@@ -13,6 +13,10 @@ ambiguous pairs, station forms, 20 negative out-of-area/nonsense cases); suite g
 coordinates excluded from headline accuracy, `--group`/`--sample` smoke subset, and a `--gate` mode
 (accuracy floors, per-group floors, cold-cache latency floors, baseline regression limits, provider-outage
 runs exit 2 as invalid rather than failed). Gate logic is unit-tested in `myapp/test_search_gate.py`.
+Codex review fix: unknown/empty/coordinates-only selections and non-positive `--sample` are rejected as
+invalid (exit 2) before the browser opens, empty/coordinate-only browser results report invalid instead
+of crashing on `None` percentages, and `--sample` reserves one case per group before allocating the
+remainder proportionally (so `--sample 50` covers all 26 groups).
 **Not done:** 258 medium-confidence candidates need offline verification before committing (then 777/1,000;
 223 more allocated by group); no live suite run yet — a full run is ~18 min against production/free providers,
 so it waits for an off-peak window and a deployed build worth measuring. Keyboard-autocomplete tests are next.

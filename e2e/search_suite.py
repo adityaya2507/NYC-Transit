@@ -20,7 +20,10 @@ and excluded from the headline accuracy and the gate.
 
 With --gate the exit code is 1 when accuracy/latency floors or the baseline regression limits
 fail, and 2 when provider problems exceed the invalid-run rate (rerun; do not block a release
-on provider downtime). Without --gate it always exits 0, as before.
+on provider downtime). Without --gate a completed run exits 0, as before. An invalid selection
+(unknown/empty group, coordinates-only, or a non-positive --sample) is rejected before the
+browser opens and exits 2. A --sample at least as large as the number of groups represented
+includes at least one case from every group.
 """
 import argparse
 import json
@@ -180,20 +183,40 @@ def evaluate_gate(rows, baseline=None, cache="warm"):
 
 
 def select_cases(cases, group=None, sample=None):
+    if sample is not None and sample < 1:
+        raise ValueError("--sample must be a positive number of cases")
     if group:
         cases = [c for c in cases if c[4] == group]
-    if sample and sample < len(cases):
-        # Stratified smoke subset: fixed seed, proportional per group, at least one each.
-        rng = random.Random(SAMPLE_SEED)
-        by_group = {}
-        for c in cases:
-            by_group.setdefault(c[4], []).append(c)
-        picked = []
+    if sample is None or sample >= len(cases):
+        return cases
+    # Stratified smoke subset: fixed seed, proportional per group. Reserve one case
+    # per group first, then allocate the remainder proportionally, so a sample at
+    # least as large as the group count covers every group exactly once or more.
+    rng = random.Random(SAMPLE_SEED)
+    by_group = {}
+    for c in cases:
+        by_group.setdefault(c[4], []).append(c)
+    pools = {g: rng.sample(by_group[g], len(by_group[g])) for g in sorted(by_group)}
+    if sample < len(by_group):
+        # Too few slots for one per group: cover as many groups as possible,
+        # largest first (name breaks ties, so the choice stays deterministic).
+        chosen = sorted(by_group, key=lambda g: (-len(by_group[g]), g))[:sample]
+        return [pools[g][0] for g in sorted(chosen)]
+    quotas = {g: 1 for g in by_group}
+    while sum(quotas.values()) < sample:
+        # Give the next slot to the group furthest below its proportional share.
+        best, best_deficit = None, None
         for g in sorted(by_group):
-            quota = max(1, round(sample * len(by_group[g]) / len(cases)))
-            picked += rng.sample(by_group[g], min(quota, len(by_group[g])))
-        cases = picked[:sample] if len(picked) > sample else picked
-    return cases
+            if quotas[g] >= len(by_group[g]):
+                continue
+            deficit = sample * len(by_group[g]) / len(cases) - quotas[g]
+            if best_deficit is None or deficit > best_deficit:
+                best, best_deficit = g, deficit
+        quotas[best] += 1
+    picked = []
+    for g in sorted(by_group):
+        picked += pools[g][:quotas[g]]
+    return picked
 
 
 def main(argv=None):
@@ -210,7 +233,25 @@ def main(argv=None):
     args = parser.parse_args(argv)
     base = args.base.rstrip("/")
     suite = json.loads((Path(__file__).with_name("search_cases.json")).read_text())
+
+    def invalid(reason):
+        print(f"Gate: invalid\n- {reason}", file=sys.stderr)
+        return 2
+
+    # Reject an unusable selection before opening the browser (or spending any
+    # provider calls): it can only produce an empty headline, which is invalid.
+    if args.sample is not None and args.sample < 1:
+        return invalid("--sample must be a positive number of cases")
+    known_groups = {c[4] for c in suite["cases"]}
+    if args.group and args.group not in known_groups:
+        return invalid(f"unknown group {args.group!r} "
+                       f"(known groups: {', '.join(sorted(known_groups))})")
     cases = select_cases(suite["cases"], group=args.group, sample=args.sample)
+    if not cases:
+        return invalid("selection is empty: no cases to judge")
+    if not any(c[4] != "coordinates" for c in cases):
+        return invalid("selection has no headline cases "
+                       "(coordinates bypass search): no cases to judge")
     from playwright.sync_api import sync_playwright  # deferred: gate/tests need no browser
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -222,11 +263,19 @@ def main(argv=None):
         browser.close()
     head = headline(rows)
     s = summarise(rows)
+
+    def pct_text(value):  # None when the browser returned no headline rows
+        return "n/a" if value is None else f"{value:.0%}"
+
+    def ms_text(value):
+        return "n/a" if value is None else f"{value} ms"
+
     lines = [f"Search suite against {base}: {len(rows)} queries "
              f"({len(head)} headline, cache {args.cache})",
-             f"First result right: {s['first']:.0%}; in top five: {s['top5']:.0%}",
-             f"Latency: median {s['median_ms']} ms, 95th percentile {s['p95_ms']} ms, "
-             f"slowest {s['max_ms']} ms",
+             f"First result right: {pct_text(s['first'])}; "
+             f"in top five: {pct_text(s['top5'])}",
+             f"Latency: median {ms_text(s['median_ms'])}, "
+             f"95th percentile {ms_text(s['p95_ms'])}, slowest {ms_text(s['max_ms'])}",
              f"Provider problems reported: {provider_problems(head)}", "",
              "| group | queries | first | top five |", "| --- | --- | --- | --- |"]
     for group in sorted({r["group"] for r in rows}):

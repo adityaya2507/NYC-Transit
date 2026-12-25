@@ -3,9 +3,14 @@
 The suite itself needs a browser and live providers; the gate is pure Python and is
 loaded by path so CI covers the floors without either.
 """
+import contextlib
 import importlib.util
+import io
 import json
+import sys
+import types
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -23,6 +28,37 @@ def rows(n=100, first=90, top5=97, group="station", ms=300, problems=0):
                     "status": "error" if i < problems else "ok", "degraded": "",
                     "first": i < first, "top5": i < top5, "top": ""})
     return out
+
+
+def fake_playwright(browser_rows=None, forbidden=False):
+    """A stand-in playwright.sync_api module: no browser, no network."""
+    sync_api = types.ModuleType("playwright.sync_api")
+    if forbidden:
+        sync_api.sync_playwright = mock.Mock(
+            side_effect=AssertionError("browser opened for an invalid selection"))
+    else:
+        page = mock.Mock()
+        page.evaluate.return_value = browser_rows
+        browser = mock.Mock()
+        browser.new_page.return_value = page
+        playwright = mock.Mock()
+        playwright.chromium.launch.return_value = browser
+        manager = mock.MagicMock()
+        manager.__enter__.return_value = playwright
+        manager.__exit__.return_value = False
+        sync_api.sync_playwright = mock.Mock(return_value=manager)
+    package = types.ModuleType("playwright")
+    package.sync_api = sync_api
+    return {"playwright": package, "playwright.sync_api": sync_api}
+
+
+def run_main(argv, browser_rows=None, forbidden=False):
+    stdout, stderr = io.StringIO(), io.StringIO()
+    modules = fake_playwright(browser_rows, forbidden=forbidden)
+    with mock.patch.dict(sys.modules, modules), \
+            contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = search_suite.main(argv)
+    return code, stdout.getvalue(), stderr.getvalue()
 
 
 class GateTests(SimpleTestCase):
@@ -78,6 +114,65 @@ class GateTests(SimpleTestCase):
         picked = search_suite.select_cases(cases, group="negative")
         self.assertTrue(picked)
         self.assertTrue(all(c[4] == "negative" for c in picked))
+
+    def test_sample_must_be_positive(self):
+        cases = json.loads(CASES_PATH.read_text())["cases"]
+        for sample in (0, -1):
+            with self.subTest(sample=sample):
+                with self.assertRaises(ValueError):
+                    search_suite.select_cases(cases, sample=sample)
+                code, _, stderr = run_main(
+                    ["https://example.invalid", "--sample", str(sample), "--gate"],
+                    forbidden=True)
+                self.assertEqual(code, 2)
+                self.assertIn("Gate: invalid", stderr)
+                self.assertIn("--sample must be a positive", stderr)
+
+    def test_sample_covers_every_group(self):
+        cases = json.loads(CASES_PATH.read_text())["cases"]
+        all_groups = {c[4] for c in cases}
+        for sample in (len(all_groups), 50, 60, 100):
+            with self.subTest(sample=sample):
+                picked = search_suite.select_cases(cases, sample=sample)
+                self.assertEqual(len(picked), sample)
+                self.assertEqual({c[4] for c in picked}, all_groups)
+
+    def test_sample_below_group_count_covers_distinct_groups(self):
+        cases = json.loads(CASES_PATH.read_text())["cases"]
+        picked = search_suite.select_cases(cases, sample=10)
+        self.assertEqual(len(picked), 10)
+        self.assertEqual(len({c[4] for c in picked}), 10)
+
+    def test_unknown_group_rejected_before_browser(self):
+        code, _, stderr = run_main(
+            ["https://example.invalid", "--group", "absent", "--gate"],
+            forbidden=True)
+        self.assertEqual(code, 2)
+        self.assertIn("Gate: invalid", stderr)
+        self.assertIn("unknown group 'absent'", stderr)
+
+    def test_coordinates_only_rejected_before_browser(self):
+        code, _, stderr = run_main(
+            ["https://example.invalid", "--group", "coordinates", "--gate"],
+            forbidden=True)
+        self.assertEqual(code, 2)
+        self.assertIn("Gate: invalid", stderr)
+        self.assertIn("no headline cases", stderr)
+
+    def test_empty_browser_result_is_invalid_not_a_crash(self):
+        code, stdout, _ = run_main(
+            ["https://example.invalid", "--gate"], browser_rows=[])
+        self.assertEqual(code, 2)
+        self.assertIn("First result right: n/a", stdout)
+        self.assertIn("Gate: invalid", stdout)
+
+    def test_coordinate_only_browser_result_is_invalid_not_a_crash(self):
+        code, stdout, _ = run_main(
+            ["https://example.invalid", "--gate"],
+            browser_rows=rows(n=2, first=2, top5=2, group="coordinates"))
+        self.assertEqual(code, 2)
+        self.assertIn("First result right: n/a", stdout)
+        self.assertIn("Gate: invalid", stdout)
 
 
 class CasesFileTests(SimpleTestCase):
