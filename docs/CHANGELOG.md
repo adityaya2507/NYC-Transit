@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Right after the site wakes up (before real times load), a trip from or to a place near an LIRR station but far from the subway (Bellerose, the JFK terminals) no longer says "No subway route found": it plans with the nearest subway stations, and the JFK trip shows the A and the AirTrain. With the LIRR turned on, nearby LIRR stations are still offered (CL-52, BUG-78)
 - At stations with several lines (W 4 St, 125 St, Herald Sq) or behind trains that skip your stop, navigation, journey mode and the trip cards now still find your own live train, instead of falling back to the timetable time because other trains filled the list (BUG-67, CL-45).
 - NYC Ferry in trip planning: when the ferry is clearly quicker (or you ask for it), trips can ride NYC Ferry's
   boats on their published timetable, with the ferry ticket ($5.00, free changes between ferry routes within
