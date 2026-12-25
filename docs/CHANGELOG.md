@@ -6,6 +6,8 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Trips that start on a bus (eastern Queens, say) now also show the best one taking a different train after the bus, for when the first one is delayed: from Bellerose to Clark St, Q43 → F → 14 St → 2/3 next to Q43 → J/Z → A/C. It never needs a second fare when a one-fare choice exists (BUG-68, CL-46).
+- Place search no longer asks the OpenStreetMap Photon service twice for every query — the browser
+  only asks directly when our server's lookup is degraded, halving load on a donated service (MU-03).
 - Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
 - Waiting for a bus with no live time: navigation and journey mode now wait 6 minutes past the timetable time, not 3, before saying "Looks like the Q36 has left", since buses often run a few minutes behind their published times. Trains unchanged; a live bus time always wins (CL-43).
 - Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).
@@ -20,6 +22,9 @@ deploys, move those lines under the deployed commit and date.
 - A trip that rides the subway, then the LIRR or Metro-North, then the subway again now shows the second subway fare ($3 more): leaving the subway for a railroad ride doesn't give a free transfer back in (BUG-63, CL-36). Subway-to-bus and bus-to-bus transfers across the railroad stay free.
 - Step-free trips: one broken elevator at Gun Hill Rd or Pelham Pkwy no longer also blocks the other station of the same name. Outages are matched by the elevator's equipment number first, then by name (BUG-62, `claude/bug-62-outage-equipment`).
 - Trips no longer tell you to set off early and then wait a long time for a connection: the earlier trains are the latest that still make it (BUG-61). Trips no longer ride past a station both trains stop at, walk, and come back through it (BUG-60). Journey checks grow from 600 to 2,090 (CL-34).
+- Behind-the-scenes hardening: the site now only trusts proxy forwarding headers in the deployment
+  that actually sits behind that proxy (MU-10). Rate limits and the admin sign-in guard behave
+  exactly as before in production.
 - Place search keyboard fixes (MU-02): Escape now really closes the suggestions, pressing Enter twice can't pick twice, confirming composed text (IME) no longer picks a suggestion, and arrow keys move through suggestions in the order shown.
 
 - On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain

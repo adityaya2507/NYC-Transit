@@ -30,7 +30,8 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Reproduced first on `main` (`c140ff4`), 2017 test timetable plus the bundled bus schedule. From 84-42 250th St to Clark St, Wed 08:00 shows LIRR and Q43 → J/Z → A/C (09:33) only. The planner's candidates include Q43 → F → 14 St → 2 (09:35) and Q43 → F → Jay St, a street walk and the 3 (09:34, $6), but `beats()` drops them and the "different line" slot compares the first ride (the Q43 in each). Sun 21:29 is the same with Q43 → E → A/C.
 - New `myapp/test_bus_feeder_choice.py` (4 tests): two different trains after the Q43 on Wed 08:00 and Sun 21:29; the extra choice needs no second fare and no street walk; no more than `MAX_SLACK_SECONDS` slower; the quickest bus trip still comes first. Without the change, the first test fails. Without the fare-gate preference, the fare test fails.
 - Before/after on all 2,150 `journey_checks` cases (scratch script): the same 13 problem cases before and after (the known refusals). The added choice appears in 4 journeys, and 3 of those are stable when re-run alone (LGA: Q47 → F → C, Q70-SBS → M → G, M60-SBS → 4 next to the D). Two other cases differ between any two runs with or without the change (the planner's time budget), and they don't involve buses.
-- `python manage.py test myapp`: 823 OK (3 skipped). `npm test`: 180 pass, 0 fail.
+- `python manage.py test myapp`: 821 OK (3 skipped; an earlier note here said 823, a miscount). `npm test`: 180 pass, 0 fail.
+- Codex (review at `18ff4ee`, current October 2026 GTFS): on Dec 25 and Dec 27 at 21:29 every Q43 candidate took the E, and no Q43 → F candidate reached `_choose`. So this ranking change has nothing to promote there. That evening gap is generation, tracked separately as CL-47 / BUG-70.
 - Typical-times planner: from Bellerose it returns no options at all (no buses there), recorded as BUG-69. Not fixed here.
 - Not tested: today's real timetable (the MTA download is blocked from this session); the times above are July 2017 service.
 
@@ -132,6 +133,30 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 - New: `test_outage_equipment.py` (4 tests, real MTA data for Gun Hill Rd 421/444). Without the `accessibility.py` change: 1 failure (the Dyre Av elevator blocked White Plains Rd too).
 - Every listed elevator compared both ways: equipment matching blocks a subset of what name matching blocked. The only differences are Gun Hill Rd and Pelham Pkwy, so no station of a complex is lost.
 - `python manage.py test myapp`: 765 OK (3 skipped). `npm test`: 157 pass, 0 fail. On `main` 5bd254a.
+## 2026-12-25 · MU-10 proxy-trust deploy-safety fix (#113 review) · Muse
+
+- Trust now defaults on when `RENDER` is set, with `TRUST_PROXY_HEADERS=0/1` overriding
+  either way; three new `TrustDefaultTests` cover Render-without-the-variable, explicit
+  override both ways, and default-off elsewhere.
+- The settings helper's env matrix was verified locally (6/6 cases, sandboxed, no network);
+  the Django suite itself runs in CI on this head (no local Django in the sandbox image).
+
+## 2026-12-25 · MU-10 proxy-header trust gating · `muse/mu-10-proxy-trust` · Muse
+
+- New `myapp.test_proxy_trust` (10 tests: trust off ignores `X-Forwarded-For` and spoofed headers
+  share one bucket; trust on keeps the last, proxy-appended entry; garbage falls back to
+  `REMOTE_ADDR`; addresses normalised incl. IPv4-mapped IPv6; IPv6 rate-limit buckets are /64
+  while the exact address stays available; admin allowlist under both trust modes). The existing
+  forwarded-header tests in `test_security.py` and `test_transit.py` now run with
+  `TRUST_PROXY_HEADERS` on, as `render.yaml` sets it in production, and still pass.
+- Targeted: `test_proxy_trust + test_security + test_transit + test_walking + test_feedback`:
+  85 tests OK. Full suite: `python manage.py test myapp`: 752 tests OK (3 skipped).
+  `python manage.py check`: no issues.
+- Environment matrix (settings probe): unset / `0` / unrecognised value → trust off,
+  `SECURE_PROXY_SSL_HEADER=None`, forwarded headers ignored; `1` → trust on, header honoured,
+  last forwarded entry is the visitor address (production behaviour unchanged).
+- Run in the isolated sandbox (disposable copy, dummy credentials, temporary SQLite, timetable
+  download off, no network). JS tests not run: no JavaScript changed.
 ## 2026-12-25 · MU-02 keyboard autocomplete · `muse/mu-02-keyboard-autocomplete` · Muse
 
 - New `place-search-keyboard.test.mjs`: 9 tests (arrow wrap + aria, Enter picks highlighted, stale-response guard, Escape, double Enter, IME composition, display-order arrows, highlight preserved across re-render). 3 failed before the fix, exposing real bugs; full JS suite 162/162 pass after.
@@ -143,6 +168,16 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
   `nav-live.js` change: 2 failures.
 - `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
 - `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
+## 2026-12-25 · MU-03 stage 1 Photon fallback · `muse/mu-03-photon-fallback` · Muse
+
+- `node --test myapp/static/myapp/place-search.test.mjs`: 9 pass, 0 fail (fetch stubbed, no live
+  provider calls). Request counts through `searchPlaces`: healthy/429/offline/under-3-chars
+  (typed or full) ask browser Photon never; server-down and degraded ask once; degraded with
+  split data asks once (the targeted near-the-place lookup) and keeps its result.
+- `npm test` in the same worktree: 140 pass, 4 fail — all 4 are `ERR_MODULE_NOT_FOUND: linkedom`
+  (devDependency not installed in this worktree), in components/i18n-render/journey/
+  nav-profile-fixtures tests, unrelated to this change.
+
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides

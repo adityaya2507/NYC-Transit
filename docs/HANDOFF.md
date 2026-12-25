@@ -10,6 +10,8 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **CL-46:** a second variety slot in `_choose`. When every bus-led trip kept takes the same train after its bus, it adds the best bus-led trip taking another train, within the usual slowness limit counted from that bus trip. One-fare trips go first (`_street_reentries`). From Bellerose this now shows Q43 → F → 14 St → 2/3 ($3) next to Q43 → J/Z → A/C. The $6 Jay St → Borough Hall version, one minute quicker, is not picked.
 - **Effect on the 2,150 journeys:** 4 gain a choice, there are no new problems, and nothing is lost (two non-bus cases vary run to run anyway, from the time budget).
 - **BUG-69 (open):** the typical-times planner has no buses, so right after a wake Bellerose gets "No subway route found". That one is mine to fix next (it needs bus data in `transit.plan_trip`; I'll check with Account 2 first).
+- **Codex's review of #145:** approves the ranking change. On the October 2026 GTFS at 21:29 no Q43 → F candidate exists at all, so the evening case is generation (BUG-70). I kept #145 at the approved ranking code, and moved the extra search to `claude/cl-47-bus-feeder-generation` (CL-47, draft). It waits on a feasibility check on the current schedule, which I can't download here.
+- **#144 follow-up (Codex's note):** when every train skips the rider's stop, a ride's list can run past six (bounded by `LOOKAHEAD_MINUTES`). If we ever cap it, cap only the `stops_at: false` rows and keep the first train that can make the ride.
 - **Shared file:** `planner.py`, `_choose` only (new lines after the "different line" slot) and two new helpers before `_meta`. #43 (Account 2) also edits `planner.py`, in other functions; whoever lands second keeps both.
 
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
@@ -324,6 +326,30 @@ approves its runs; #111 after its test; Codex's #38 → #74 → #3. After any de
 **Overlap:** #110 touches `searchPlaces`/`MIN_CHARS` in the same file, different hunks; #106 no longer touches `place-search.js`. Suggested order #107 → #110 → this.
 **Benchmark:** medium-confidence candidates verified offline: 250 solid (224 verified + 26 corrected), taking 519 → 769 once added; 231 remain to 1,000. Next stage adds them after #107 merges.
 
+## 2026-12-25 · Muse · MU-10 proxy-header trust gating (`muse/mu-10-proxy-trust`)
+
+**Did:** `X-Forwarded-For` and `X-Forwarded-Proto` are now honoured only behind the known
+proxy: on Render (`RENDER=true`; its proxy appends the address it saw, so the last entry still
+counts there, exactly as before) trust defaults on, and `TRUST_PROXY_HEADERS=0/1` overrides
+either way — so the live service, which was not created from `render.yaml`, needs no manual
+env change and visitors never share one rate-limit bucket for the proxy address (Claude
+Account 1's review of #113). Anywhere else the
+headers are ignored and `REMOTE_ADDR` / the real scheme are used. Addresses are parsed and
+normalised with `ipaddress`; an unparseable forwarded entry falls back to `REMOTE_ADDR`.
+Rate-limit keys (API middleware, geocode, places, walking, admin login throttle) bucket IPv6
+visitors by /64 via the new `geocode.client_ip_bucket`; the admin allowlist still compares the
+exact `client_ip`, and allowlist entries are normalised before matching.
+**Tests:** new `myapp/test_proxy_trust.py` (trust off ignores forwarded headers, trust on keeps
+the last entry, garbage falls back, IPv6 /64 bucketing, admin allowlist under both modes); the
+existing forwarded-header tests in `test_security.py` / `test_transit.py` now run with trust on,
+as in production. See `docs/TEST_RESULTS.md`.
+**Merge order:** branched from `main`; it touches `nyctransit/settings.py` next to (not on) the
+lines PR #81 changes, so rebase after #81 merges and keep both. Independent review requested
+from Claude (Account 2).
+**Follow-up (not in this change):** narrowing the wildcard `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS`
+to the exact production hostname wants an owner-confirmed hostname list first, so it is left for
+a separate small change rather than guessed here.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
@@ -337,6 +363,29 @@ CL-32 commit.
 **Reviewed:** #100 (Account 2's docs) at `2fb50ad`: approve. #28 (IN-09 Citi Bike docks) at `ff75af3`: changes
 requested, the map layer shows at most 10 docks (server `MAX_RESULTS`) whatever the view.
 **Asked:** review of #99 (CL-28b) by Account 2, Codex or Muse.
+## 2026-12-25 · Muse · MU-03 stage 1: browser Photon is fallback-only (BUG-08)
+
+**Claimed:** MU-03 on `muse/mu-03-photon-fallback`. The server already asks Photon on every
+autocomplete query; the browser asked again in parallel, doubling load on a fair-use service.
+Now the browser asks only when the server reports Photon degraded or the server search failed
+(the cloud-host-refused case the hedge existed for), and the client minimum query length matches
+the server's 3, so shorter text never leaves the device. Codex changes-requested at `10ab870`
+addressed: a 429 (`limited`) or `offline` answer is honoured, not routed around via browser
+Photon; `MIN_CHARS` is enforced in `searchPlaces` and on Enter (`pickTop`), with local station
+matches still pickable; split ("business near place") data runs only the targeted Photon lookup,
+never the general fallback as well. Licensing/privacy drafts now name the
+Overpass mirrors the browser may contact. **Not done:** Overpass hedge (up to 3 mirrors) and
+OSM tile usage (BUG-10, with CL-03) remain MU-03 follow-ups; search-results attribution in the
+dropdown is still owed. **Coordination:** #106 also touches `place-search.js` (changes requested
+on its `mergePlaces` dedup); whoever merges second rebases — the hunks are separate. #119
+(MU-09 licensing register) also edits the Photon/Overpass rows in `docs/licensing.md` and the
+Photon/Overpass rows in `docs/privacy-policy-draft.md` (plus CHANGELOG/HANDOFF/TASKS/
+TEST_RESULTS): merge this first, then rebase #119 updating its Photon row from "browser and
+server; duplicate calls are BUG-08" to server-side with browser fallback-only — or, if #119
+merges first, drop this PR's licensing/privacy hunks as superseded.
+Independent review requested at exact head (D-011); Account 2 queue unchanged.
+Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+
 ## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
 
 **Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding
