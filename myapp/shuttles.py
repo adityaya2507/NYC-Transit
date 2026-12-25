@@ -60,6 +60,20 @@ def _pattern_for(table, route, direction, closed):
     return best
 
 
+def closed_runs(stops, closed):
+    """[(first, last)] positions of each unbroken run of closed stations along `stops`: two separate
+    suspensions on one line are two shuttles, never one bus across the open stations between them."""
+    runs = []
+    for i, sid in enumerate(stops):
+        if sid not in closed:
+            continue
+        if runs and runs[-1][1] == i - 1:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    return [tuple(run) for run in runs]
+
+
 def shuttle_routes(table, shuttles):
     """router.Route objects for each line's shuttle buses, both directions.
 
@@ -73,18 +87,18 @@ def shuttle_routes(table, shuttles):
             p = _pattern_for(table, route, direction, closed)
             if p is None:
                 continue
-            at = [i for i, sid in enumerate(p["stops"]) if sid in closed]
-            lo, hi = max(at[0] - 1, 0), min(at[-1] + 1, len(p["stops"]) - 1)
-            if hi <= lo:
-                continue
-            stops = p["stops"][lo:hi + 1]
-            offsets = [0]
-            for x in range(lo + 1, hi + 1):
-                train = max(0, p["offsets"][x] - p["offsets"][x - 1])
-                offsets.append(offsets[-1] + round(train * SHUTTLE_RIDE_FACTOR) + SHUTTLE_STOP_SECONDS)
-            out.append(router.Route(route, direction + SHUTTLE_DIRECTION_SUFFIX, stops, offsets,
-                                    list(range(0, SHUTTLE_SERVICE_SECONDS, SHUTTLE_HEADWAY_SECONDS)),
-                                    tr.station_name(stops[-1]), mode=SHUTTLE_MODE))
+            for first, last in closed_runs(p["stops"], closed):
+                lo, hi = max(first - 1, 0), min(last + 1, len(p["stops"]) - 1)
+                if hi <= lo:
+                    continue
+                stops = p["stops"][lo:hi + 1]
+                offsets = [0]
+                for x in range(lo + 1, hi + 1):
+                    train = max(0, p["offsets"][x] - p["offsets"][x - 1])
+                    offsets.append(offsets[-1] + round(train * SHUTTLE_RIDE_FACTOR) + SHUTTLE_STOP_SECONDS)
+                out.append(router.Route(route, direction + SHUTTLE_DIRECTION_SUFFIX, stops, offsets,
+                                        list(range(0, SHUTTLE_SERVICE_SECONDS, SHUTTLE_HEADWAY_SECONDS)),
+                                        tr.station_name(stops[-1]), mode=SHUTTLE_MODE))
     return out
 
 
@@ -102,9 +116,10 @@ def typical_network(shuttles):
         if not closed or not patterns:
             continue
         p = max(patterns, key=lambda q: (sum(1 for sid in q["stops"] if sid in closed), len(q["stops"])))
-        at = [i for i, sid in enumerate(p["stops"]) if sid in closed]
-        lo, hi = max(at[0] - 1, 0), min(at[-1] + 1, len(p["stops"]) - 1)
-        for i in range(lo, hi):
+        pairs = set()
+        for first, last in closed_runs(p["stops"], closed):  # each closed stretch its own shuttle
+            pairs.update(range(max(first - 1, 0), min(last + 1, len(p["stops"]) - 1)))
+        for i in sorted(pairs):
             a, b = p["stops"][i], p["stops"][i + 1]
             train = max(tr.MIN_HOP_MIN, p["mins"][i + 1] - p["mins"][i])
             minutes = round(train * SHUTTLE_RIDE_FACTOR + SHUTTLE_STOP_SECONDS / 60, 1)

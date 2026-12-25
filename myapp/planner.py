@@ -46,9 +46,9 @@ BUS_WINDOW_AFTER_SECONDS = 3 * 3600
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
 NEARBY_START_WALK_SECONDS = 8 * 60  # from a station: other lines this close on foot count as alternatives (Clark St -> High St)
 NO_SIBLING_MODES = ("bus", "ferry", "lirr", "shuttle")  # modes whose "same ride" lines aren't looked up (see _same_ride_lines)
-RAIL_MODES = ("lirr", "mnr")
+RAIL_MODES = ("lirr", "mnr")  # railroads: own ticket and timetable, offered unasked only when clearly quicker
 SHUTTLE_STOP = shuttle_buses.SHUTTLE_STOP  # a change from a train to a replacement shuttle bus (CL-38)
-FROM_SHUTTLE = shuttle_buses.FROM_SHUTTLE  # and from the shuttle bus back to a train  # railroads: own ticket and timetable, offered unasked only when clearly quicker
+FROM_SHUTTLE = shuttle_buses.FROM_SHUTTLE  # and from the shuttle bus back to a train
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 # An express bus costs $7.25 against $3.00 (review of #50): it leads the list only when it beats the best
 # regular-fare trip by this much, and each extra express boarding (another $7.25) must save this much too.

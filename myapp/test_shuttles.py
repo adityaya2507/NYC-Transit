@@ -108,6 +108,15 @@ class ShuttleRouteTests(SimpleTestCase):
         self.assertEqual(north.stops[-1], gtfs("101"))
         self.assertEqual(north.stops[0], gtfs("104"))  # 231 St, the last open station
 
+    def test_two_separate_closed_stretches_are_two_shuttles(self):
+        # 125 St-137 St and 168 St-191 St closed, 145 St and 157 St open between them (Account 2's review).
+        apart = station_ids(["116", "115", "112", "111", "110"])
+        north = [r for r in shuttles.shuttle_routes(self.table, {"1": apart}) if r.direction == "N-shuttle"]
+        self.assertEqual(len(north), 2)
+        self.assertEqual((north[0].stops[0], north[0].stops[-1]), (gtfs("117"), gtfs("114")))  # 116 St to 145 St
+        self.assertEqual((north[1].stops[0], north[1].stops[-1]), (gtfs("113"), gtfs("109")))  # 157 St to Dyckman St
+        self.assertEqual(shuttles.closed_runs(["a", "b", "c", "d", "e"], {"b", "d", "e"}), [(1, 1), (3, 4)])
+
     def test_no_shuttle_for_a_line_or_station_the_timetable_doesnt_have(self):
         self.assertEqual(shuttles.shuttle_routes(self.table, {"Q9": self.closed}), [])
         self.assertEqual(shuttles.shuttle_routes(self.table, {"1": frozenset({"nowhere"})}), [])
@@ -217,6 +226,11 @@ class FareTests(SimpleTestCase):
         self.assertEqual(fare["total"], fares.trip_fare(legs[:1])["total"])
         self.assertEqual(legs[2]["fare_paid"], 0.0)
         self.assertEqual(legs[4]["fare_paid"], 0.0)
+        # Free re-entry isn't confirmed by the MTA (D-014): the train after the shuttle says so.
+        self.assertTrue(legs[4]["after_shuttle"])
+        self.assertNotIn("after_shuttle", legs[0])
+        self.assertIn(fares.SHUTTLE_REENTRY_NOTE, fare["notes"])
+        self.assertNotIn(fares.SHUTTLE_REENTRY_NOTE, fares.trip_fare([dict(legs[0])])["notes"])
 
 
 class TypicalTimesTests(SimpleTestCase):
@@ -238,6 +252,12 @@ class TypicalTimesTests(SimpleTestCase):
         self.assertEqual(list(north), [gtfs("116")])
         self.assertEqual(shuttles.typical_network({}), ({}, {}))
         self.assertEqual(shuttles.typical_network({"Q9": self.closed}), ({}, {}))
+
+    def test_two_separate_closed_stretches_are_two_shuttles(self):
+        hops, _ = shuttles.typical_network({"1": station_ids(["116", "115", "112", "111", "110"])})
+        self.assertIn(("1", "N-shuttle", gtfs("117")), hops)  # 116 St, before the first stretch
+        self.assertNotIn(("1", "N-shuttle", gtfs("114")), hops)  # 145 St -> 157 St runs by train
+        self.assertIn(("1", "N-shuttle", gtfs("113")), hops)  # 157 St, before the second
 
     def test_across_the_work_by_train_shuttle_and_train(self):
         suspensions = {"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}
