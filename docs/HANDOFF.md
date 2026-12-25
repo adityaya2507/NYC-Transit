@@ -10,6 +10,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Fix:** `passage_minutes` for every walk; it only ever lengthens one, and only for pairs the MTA lists (no other street walk changes). The walks stay "outside" (street walks).
 - **Not in CL-48:** the $6.00 fare on M → 59 St → 5 (the free transfer was matched by name, and the 4/5/6 platforms are "59 St") is fixed in CL-49 (BUG-72). Also not changed: the router still adds its 20-minute street-walk toll to these free transfers while searching. That only biases the search against them; changing it means a third kind of walk (free but on the street), which touches `router.py`, the station listings and fares, so it's left as a note.
 - **BUG-70's row is in #147 (Codex).** Once both are in, its status should read "fixed (CL-48)".
+- **BUG-75 (open, Codex's review):** `walk_m` is derived from walking minutes, so the 5-minute floor adds about 83 m to these walks (CX-26 case 64: 429 → 512 m), as CL-18's floors already did inside stations. The fix is to carry metres separately from minutes for walks (`_graph` tuples, `_legs`, `_metrics`), which is a wider change. Not done in #148.
 
 ## 2026-12-25 · Muse · MU-02 search benchmark stage 1 (519 cases + gate)
 
