@@ -119,3 +119,7 @@ Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #
 | CX-10 | Grouped staff feedback totals | [in review](https://github.com/adityaya2507/NYC-Transit/pull/34) | Codex 2026-12-24 | codex/cx-10-metrics | myapp/ (feedback.py, feedback_metrics.py, test_feedback_metrics.py), coordination docs |
 | CX-09 | Bound push subscription memory after #26 | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-09-push-pages) | Codex 2026-12-23 | codex/cx-09-push-pages | myapp/push.py, myapp/test_push_queries.py, coordination docs |
 | CX-22 | Station arrival freshness | [in review](https://github.com/adityaya2507/NYC-Transit/pull/73) | Codex 2026-12-24 | codex/cx-22-arrival-freshness | myapp/ (arrivals.py, test_arrival_freshness.py, test_transit.py), coordination docs |
+
+## CX-25 · Offline endpoint baseline
+
+In progress · Codex · 2026-12-25 · `codex/cx-25-endpoint-baseline`. #3 sprint item 2. Only myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and coordination entries. No production code edits.
