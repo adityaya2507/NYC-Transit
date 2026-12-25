@@ -51,3 +51,68 @@ class StationCatalogTests(SimpleTestCase):
             self.assertEqual(stations.resolve_name(row["name"]), row if len(matches) == 1 else None)
         self.assertIsNone(stations.station_by_id(167))
         self.assertEqual(self.client.get("/api/stations/").content, JsonResponse(data).content)
+
+    def test_simultaneous_first_requests_share_snapshot_and_encoding(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier, Event
+
+        from django.test import RequestFactory
+
+        workers = 8
+        start = Barrier(workers, timeout=10)
+        reading, release = Event(), Event()
+        request = RequestFactory().get("/api/stations/")
+        raw = stations.CATALOG_PATH.read_text()
+
+        def read():
+            reading.set()
+            self.assertTrue(release.wait(10))
+            return raw
+
+        def fetch():
+            start.wait()
+            return stations.stations_api(request)
+
+        with patch("pathlib.Path.read_text", side_effect=read) as load, \
+                patch.object(stations, "JsonResponse", wraps=JsonResponse) as encode, \
+                ThreadPoolExecutor(workers) as pool:
+            jobs = [pool.submit(fetch) for _ in range(workers)]
+            try:
+                self.assertTrue(reading.wait(10))
+            finally:
+                release.set()
+            responses = [job.result() for job in jobs]
+            load.assert_called_once()
+            self.assertEqual(encode.call_count, 1)
+        self.assertEqual(len({id(r) for r in responses}), workers)
+        self.assertEqual({r.content for r in responses}, {JsonResponse(stations.catalog()).content})
+
+    def test_failed_first_load_is_retried(self):
+        with patch("pathlib.Path.read_text", side_effect=[OSError, '{"stations":[]}']) as load:
+            with self.assertRaises(OSError):
+                stations.catalog()
+            self.assertEqual(stations.catalog(), {"stations": []})
+            self.assertEqual(load.call_count, 2)
+
+    def test_clear_during_load_does_not_republish_old_data(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+
+        reading, clearing = Event(), Event()
+
+        def read_old():
+            reading.set()
+            self.assertTrue(clearing.wait(10))
+            return '{"stations":[{"id":"old"}]}'
+
+        def invalidate():
+            clearing.set()
+            stations.catalog.cache_clear()
+
+        with patch("pathlib.Path.read_text", side_effect=read_old), ThreadPoolExecutor(2) as pool:
+            old = pool.submit(stations.catalog)
+            self.assertTrue(reading.wait(10))
+            pool.submit(invalidate).result()
+            self.assertEqual(old.result()["stations"][0]["id"], "old")
+        with patch("pathlib.Path.read_text", return_value='{"stations":[{"id":"new"}]}'):
+            self.assertEqual(stations.catalog()["stations"][0]["id"], "new")
