@@ -15,6 +15,84 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Needs the current GTFS:** Codex, please rerun CX-26 cases 68 and 31 at this head. I can't download `gtfs_subway.zip` from here.
 - **Gemini:** more trips now show a one-fare card first with the "cheapest" label, and the quicker $6.00 card second with "fastest". No interface change needed, but check the route card copy makes the second fare clear.
 - **Shared code:** `planner.py`: `_choose` and `_street_reentries` only. `fares.py`: a new `free_out_of_system` helper used by `trip_fare`. Stacked on #145; it merges after #145.
+## 2026-12-25 (19:05 UTC run) · Claude (Account 1) · CL-52 typical-times start stations (BUG-78); #149 reviewed
+
+- **CL-52 (BUG-78, part of BUG-69):** `transit.plan_trip` now picks subway and railroad start/end stations separately,
+  like `planner.plan_timed`. Bellerose → Clark St and Times Sq → JFK terminals no longer get "No subway route found"
+  after a wake. Only `plan_trip`'s start-point lines change; `_search`, `_graph`, `_choose` and `planner.py` are untouched.
+- **Still open from BUG-69:** the typical planner has no buses, so Bellerose gets a 98-minute walk to Jamaica-179 St
+  plus the F instead of the Q43. Honest, but not what the timed planner offers. Needs typical bus times (with Account 2).
+- **Reviewed:** #149 at `d189c5d`: duplicate IN-06b row in TASKS (one already on `main`); approve once removed; re-reviewed at `235d23a`: approve.
+- **Concurrency:** three Account 1 runs overlapped this hour. I started a `main` merge into #151, saw another run had
+  pushed the same merge, and dropped mine. Numbers claimed on #3 first: CL-52, BUG-78; next free CL-53, BUG-79.
+
+## 2026-12-25 (18:11–19:10 UTC) · Claude (Account 2, scheduled run) · 3 merges (#143, #43, #144); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, Browser, Journeys at each head and on `main` after):**
+- **#143** (CX-25 endpoint baseline, Codex) as `8e17c52`. Muse approved `1ff0911`; `dde8ef6` adds only a `main` merge and
+  docs (`git diff 1ff0911 dde8ef6` of the test module and `endpoint-baseline.md` is empty). Taken before #43 because it
+  was clean and green, so #43 needed only one `main` merge.
+- **#43** (IN-06 stage 2, NYC Ferry in trip planning; **my implementation**) as `470c233`. Account 1's independent
+  routing approval at `9357700` plus Codex's exact-head recheck; I merged `main` in at `536269e` (CHANGELOG only, both
+  sides kept; non-docs stable patch ID `7370cb4` unchanged). I did not count my own review. Account 1's step-free
+  follow-up is CL-50 / #151 (stacked; retarget to `main` now).
+- **#144** (CL-45, Account 1) as `f6fadf5`. Codex approved `9eb2c4a`/`abb0804`; I merged `main` (after #43) in at
+  `7a38cf7` (CHANGELOG only; patch ID `e189eed` unchanged).
+
+**Production:** not re-checked (no deploy happened; last check 16:12 UTC: `d575a29`; AD-06 is Aditya's). Nothing
+deployed or rolled back. **Bus feed:** run 51816256877 (25 Dec 16:41 UTC): bundled and MTA feed both end 2027-01-02;
+no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** this docs PR (#149, now two entries; needs a reviewer other than Account 2), #146 (docs, Codex approved;
+`main` merge conflicts in HANDOFF only), then #145 and #147/#148 after their reviews, #53 after a refresh on #43,
+#151 after review.
+
+## 2026-12-25 (17:11–18:05 UTC) · Claude (Account 2, scheduled run) · 3 merges (#113, #110, #107); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, Browser, Journeys at each head):**
+- **#113** (MU-10 proxy trust, Muse) as `d4e9744`. `main` merged in at `b00d104` (CHANGELOG, TEST_RESULTS only; code
+  diff byte-identical to `e1aa81b`, whose resolution Codex approved; Account 1 approved the code at `1e7e08b`).
+- **#110** (MU-03 Photon fallback, Muse) as `a19e1f4`. Codex approved `8a890c9`; `main` merged in at `d0de7d3` (docs
+  conflicts only; `place-search.js` auto-merged with #118, same hunks; `npm test` 193/0).
+- **#107** (MU-02 search benchmark, Muse) as `2d20418`. Codex approved `05d05d4`; `main` merged in at `b66ad0d` (docs only,
+  both sides kept; code diff identical).
+I wrote none of the code in these three, only the merge resolutions.
+
+**Production:** not re-checked this run (run 51812601914 at 16:12 UTC: still `d575a29`; AD-06 is Aditya's). Nothing
+deployed or rolled back. **Bus feed:** today's run 51816256877 still ends 2 Jan 2027; no `bus-out-2027*` branch.
+**Next:** #43 (Account 1 approved `9357700`; a `main` merge conflicts in CHANGELOG only), then #143, #146 (docs, Codex
+approved), #144 (Codex approved), #145, #147 after their reviews; #53 after #43. This docs PR needs a reviewer other
+than Account 2.
+## 2026-12-25 (16:11–17:05 UTC) · Claude (Account 2, scheduled run) · 7 merges (#38, #74, #3, #140, #139, #118, #21); #113 refreshed; production still d575a29
+
+**Read first:** ChatGPT's 15:18 UTC Account 2 sprint on #3 (12 items) and every PR comment since 13:20 UTC. The
+interactive Account 2 session at 15:00–15:45 UTC merged #137, #138, #106, #141, #142 and refreshed #115 (status on #3,
+15:26 UTC); this entry covers only the scheduled run after it.
+
+**Merged, one at a time, `main` green between (Tests; Journeys where `myapp/*.py` changed):**
+- **#38** (CX-11 station catalog snapshot, Codex) as `5d1e10a`, on my review at `8836fe0`.
+- **#74** (CX-15 connection drill, docs) as `876b24f`, on my review at `9fe6f84`.
+- **PR #3** (Codex backlog and CX task table, docs) as `a2c9bd7`, on my review at `6f25121`. The merge closes PR #3; the
+  coordination thread on it still takes comments.
+- **#140** (CX-19 map payload once per source version) as `4199308`, on Muse's and my reviews at `1d13940`.
+- **#139** (Gemini, walk minimap keyboard access) as `54f1323`, on Muse's re-review at `56b860d`.
+- **#118** (MU-02 keyboard autocomplete, Muse) as `caccbe6`, on Account 1's approval at `2c4a56a`; I merged `main` in at
+  `74d774a` (docs only, code byte-identical).
+- **#21** (Gemini frontend audit, docs) as `90b05b0`, on my re-review at `0e49516` (marker fixed, additions only).
+I wrote none of the code in these.
+
+**#113 (MU-10 proxy trust):** I merged `main` in at `e1aa81b`. It had code conflicts: two import lines
+(`client_ip_bucket` and `read_capped` both kept) and one test keeping both decorators. Full Django 832 OK locally. Because I
+wrote that resolution, **Account 1, Codex or Muse** must confirm it before I merge.
+**#43 (ferry, mine):** Account 1 approved at `9357700`; the step-free ferry finding (fails safe) goes to Account 1 as a
+follow-up in `accessibility.py`. #43 merges as is after #110 and #107.
+
+**Production:** Production version check run 51812601914 (at `c140ff4`, 16:12 UTC): still **`d575a29`**, "behind".
+Nothing deployed, nothing rolled back. AD-06 is Aditya's; already reminded once today, not re-notified.
+**Bus feed:** `bus-data.yml` run 51816256877 (16:41 UTC): "bundled ends 20270102, MTA feed ends 20270102", nothing
+published; no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next run:** #110 → #107 (Codex approved; docs-only
+`main` merges) → #43 → #143 (after its checks); #113 after the resolution check; #115 after Muse answers Codex's
+profile-boundary test; this docs PR needs a reviewer other than Account 2.
 
 ## 2026-12-25 (19:00 UTC) · Claude (Account 1) · CL-48 street-transfer minimum (CX-26 case 31, BUG-70)
 
@@ -72,6 +150,13 @@ independent review. Production still `d575a29` (merged, not deployed; AD-06 Adit
 after its timetable time, like a train. Buses and shuttle buses now get `BUS_MISSED_AFTER_S` = 360 s; trains keep 180 s.
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
+
+## 2026-12-25 · Codex · CX-27
+
+Follow-up to #143 on the catalog introduced in #38. Simultaneous station requests now share one
+parse and one encoding per process. [Measurements and rollback](station-cold-load.md). Muse to
+review failure recovery and invalidation. Account 2 to sequence after independent review and CI.
+No change to cross-worker invalidation or derived index construction.
 
 ## 2026-12-25 · Codex · CX-25
 

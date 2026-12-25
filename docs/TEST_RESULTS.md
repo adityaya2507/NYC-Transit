@@ -11,6 +11,21 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - All 2,150 journeys before/after (optional-search budget off, `PYTHONHASHSEED=0`): 13 problem cases on both sides, the same ones. 293 changed, 150 gain a one-fare choice, 226 lead with a cheaper trip, 0 dearer, 0 lose their cheapest.
 - `_choose` time on 50 journeys: 0.047 s against 0.037 s (re-entries are counted once per trip).
 - `python manage.py test myapp`: 857 OK (3 skipped: network-only); before the shuttle-test update, 1 failure (above). `npm test`: 193 pass, 0 fail.
+## 2026-12-25 · CL-52 typical-times start stations (BUG-78) · `claude/cl-52-typical-start-stations` · Claude (Account 1)
+
+- New `myapp.test_typical_start_stations` (5 tests): 2 fail on `main` `f6fadf5` (Bellerose → Clark St and back get no
+  options), all pass with the change. `test_transit.test_too_far_from_the_subway` asserted that the JFK terminals got
+  no typical-times trip, which was only because LIRR stations crowded out the subway; it now uses a point at sea, and a
+  new test checks that the JFK trip ends at an AirTrain station (through `/api/trip/` it shows A → AirTrain, 65 min).
+- `python manage.py test myapp`: 885 tests, OK (4 skipped). `npm test`: 194 pass, 0 fail.
+- Before/after on 400 random points (seed 7) to a random subway station, subway only and with the LIRR (800 trips,
+  typical planner): 78 change. 37 empty answers get trips (36 subway-only). 33 keep the same first option and gain
+  choices. 8 change the first option: 6 are 1–26 min quicker, 2 are 1 and 3 min slower (LIRR on; a trip with one ride
+  fewer). An earlier draft that also added railroad stations beyond 2 km made a Wards Island trip lose its 6 → Metro-North
+  option, so far stations of either kind are used only when nothing is within 2 km, as before.
+- Not run: Browser and Journeys (CI runs them). 2017 test timetable not involved (typical planner only).
+
+
 ## 2026-12-25 · CL-48 street-transfer minimum (BUG-70) · `claude/cl-48-street-transfer-minimum` · Claude (Account 1)
 
 - Reproduced first on `main` (`90b05b0`): `_graph()` gives Lexington Av/63 St to 59 St 4.4 minutes and to Lexington Av/59 St 3.7, Livonia Av to Junius St 2.5, against the MTA's 300 s in `transfers.json`. Only these three listed pairs aren't joined inside the gates.
@@ -55,6 +70,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
 - `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
 - Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-25 · Codex · CX-27
+
+At 565c710, six station tests passed. The concurrent test failed on f6fadf5 with eight reads
+instead of one. Django suite on SQLite ran 882 tests in 281 s, 878 passed and four skipped
+(two opt-in benchmarks, PostgreSQL counter test and recovery drill). JS unchanged from f6fadf5,
+194 passed locally. [Paired isolated measurements and limits](station-cold-load.md).
 
 ## 2026-12-25 · Codex · CX-25
 
