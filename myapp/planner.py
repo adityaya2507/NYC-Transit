@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 
 from . import accessibility
 from . import buses as bus
+from . import fares
 from . import lirr as lirr_timetable
 from . import mnr as mnr_timetable
 from . import ferry
@@ -62,6 +63,9 @@ FERRY_TO_SUBWAY_METRES = 800  # a landing this close to a subway station is a tr
 # An express bus costs $7.25 against $3.00 (review of #50): it leads the list only when it beats the best
 # regular-fare trip by this much, and each extra express boarding (another $7.25) must save this much too.
 EXPRESS_MIN_SAVING_SECONDS = 10 * 60
+# A street walk between two stations means paying $3.00 again (CL-49): such a trip never pushes out one that
+# stays inside the gates, and it's shown first only when it saves at least this much over the best of those.
+SECOND_FARE_MIN_SAVING_SECONDS = 5 * 60
 
 
 def feed_is_live(data, now):
@@ -788,9 +792,19 @@ def _train_after_bus(journey):
 
 
 def _street_reentries(journey):
-    """Walks along the street from one station to another: each means paying to go through the gates again."""
-    return sum(1 for p in journey["parts"] if p[0] == "walk" and p[5] is not True
-               and not bus.is_node(p[1]) and not bus.is_node(p[2]))
+    """Walks along the street from one subway train to another: each means paying to go through the gates
+    again. Not a walk at either end of the trip, nor one to or from a bus (a free transfer), the ferry or a
+    railroad, nor the MTA's free out-of-system transfers (Lexington Av/63 St to 59 St or Lexington Av/59 St)."""
+    parts, count = journey["parts"], 0
+    for n, p in enumerate(parts):
+        if p[0] != "walk" or p[5] is True:
+            continue
+        before = next((q for q in reversed(parts[:n]) if q[0] == "ride"), None)
+        after = next((q for q in parts[n + 1:] if q[0] == "ride"), None)
+        if before and after and before[1].mode == after[1].mode == "subway" and not fares.free_out_of_system(
+                {"id": p[1], "name": tr.station_name(p[1])}, {"id": p[2], "name": tr.station_name(p[2])}):
+            count += 1
+    return count
 
 
 def _meta(ctx, table, step_free, elevators_known):
@@ -838,7 +852,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if key not in unique or (j["arrive"], -_leave(j)) < (unique[key]["arrive"], -_leave(unique[key])):
             unique[key] = j
     cost = _lateness(arrive_by is not None)
-    found = sorted(unique.values(), key=lambda j: (cost(j), j["rides"]))
+    counted = {}  # id(journey) -> street re-entries, counted once (it's asked for every pair below)
+    reentries = lambda j: counted[id(j)] if id(j) in counted else counted.setdefault(id(j), _street_reentries(j))
+    found = sorted(unique.values(), key=lambda j: (cost(j), j["rides"], reentries(j)))  # one fare first on a tie
     # Trips that begin with a walk to a nearby station compete only for the "other line" slot below,
     # so they never push out (or relabel) the trips from the rider's own station.
     walked_there = [j for j in found if j.get("nearby_start")]
@@ -852,7 +868,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     rail = lambda j: any(p[0] == "ride" and p[1].mode in OWN_TICKET_MODES for p in j["parts"])  # railroads and NYC Ferry: own ticket
     express = lambda j: any(p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route) for p in j["parts"])
     premium = lambda j: rail(j) or express(j)  # its own ticket, or the $7.25 express fare
-    comparable = lambda o, j: premium(j) or not premium(o)
+    # Nor does one that pays a second subway fare by walking along the street (CL-49, 67 Av -> 145 St:
+    # R, walk 57 St -> 7 Av, D for $6 had pushed out every $3 trip staying inside the gates).
+    comparable = lambda o, j: (premium(j) or not premium(o)) and reentries(o) <= reentries(j)
     express_boardings = lambda j: sum(1 for p in j["parts"] if p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route))
     # A change has to save SIMILAR_SLACK_SECONDS; one that also costs a second (or third) express fare,
     # EXPRESS_MIN_SAVING_SECONDS more each. The first express fare is judged by the lead rule in the labels below.
@@ -886,15 +904,15 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Show a real choice, not just near-copies of the fastest: the best trip without the LIRR (its own,
     # dearer ticket), the best by subway alone, and the best using a bus, if they're not far off.
     modes = lambda j: {p[1].mode for p in j["parts"] if p[0] == "ride"}
-    kinds = [lambda j: not modes(j) & set(OWN_TICKET_MODES), lambda j: modes(j) <= {"subway"}, lambda j: "bus" in modes(j),
-             lambda j: not express(j)]  # an express bus costs $7.25: keep a regular-fare choice when there is one
     reach = best + VARIETY_SLACK_SECONDS
-    for kind in kinds:
+    # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower; one that
+    # stays inside the gates (one fare) beside trips that all pay twice, within the usual slowness limit.
+    kinds = [(lambda j: not modes(j) & set(OWN_TICKET_MODES), reach), (lambda j: modes(j) <= {"subway"}, reach),
+             (lambda j: "bus" in modes(j), reach), (lambda j: not reentries(j) and not premium(j), limit),
+             (lambda j: not express(j), best + EXPRESS_VARIETY_SLACK_SECONDS)]
+    for kind, kind_limit in kinds:
         if any(kind(j) for j in kept):
             continue
-        # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower.
-        # Its own name: `limit` (the slowness limit above) is still used by the "different line" slot below.
-        kind_limit = best + EXPRESS_VARIETY_SLACK_SECONDS if kind is kinds[-1] else reach
         pool = [j for j in sensible if kind(j) and cost(j) <= kind_limit]
         if pool:
             kept.append(min(pool, key=lambda j: (cost(j), j["rides"])))
@@ -923,8 +941,8 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             pool = [j for j in no_pointless_changes if not rail(j) and not express(j) and cost(j) <= cost(lead) + (limit - best)
                     and _train_after_bus(j) is not None and _train_after_bus(j)[1].route not in same_train]
             if pool:  # one that keeps you inside the fare gates first: a minute isn't worth a second fare
-                kept.append(min(pool, key=lambda j: (_street_reentries(j), cost(j), j["rides"], walking(j))))
-    options, by_routes = [], set()
+                kept.append(min(pool, key=lambda j: (reentries(j), cost(j), j["rides"], walking(j))))
+    options, by_routes, journey_of = [], set(), {}
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)
         rides = [leg for leg in legs if leg["kind"] == "ride"]
@@ -933,6 +951,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             continue
         by_routes.add(key)
         option = {"legs": legs, "labels": [], **tr._metrics(legs, problems)}
+        journey_of[id(option)] = j
         option["leave_at"] = ctx.epoch(_leave(j))
         option["arrive_at"] = ctx.epoch(j["arrive"])
         option["minutes"] = round((j["arrive"] - _leave(j)) / 60)
@@ -992,6 +1011,15 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             best_regular = min(regular, key=lambda o: (when(o), o["transfers"]))
             if when(best_regular) - when(fastest) < EXPRESS_MIN_SAVING_SECONDS:
                 lead = best_regular
+    # Likewise a trip that pays a second fare along the street leads only when it clearly beats one that doesn't.
+    pays_twice = lambda o: reentries(journey_of[id(o)]) > 0
+    if pays_twice(lead):
+        one_fare = [o for o in options if not pays_twice(o) and not _uses_express(o) and not unpriced(o)
+                    and not ride_modes(o) & set(OWN_TICKET_MODES)]  # one OMNY fare: no railroad or NYC Ferry ticket
+        if one_fare:
+            best_one_fare = min(one_fare, key=lambda o: (when(o), o["transfers"]))
+            if when(best_one_fare) - when(lead) < SECOND_FARE_MIN_SAVING_SECONDS:
+                lead = best_one_fare
     if arrive_by is not None:  # leave as late as possible
         options.sort(key=lambda o: (o is not lead, o is not fastest, -o["leave_at"]))
     else:
