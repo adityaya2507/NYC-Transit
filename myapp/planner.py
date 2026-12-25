@@ -739,7 +739,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if key not in unique or (j["arrive"], -_leave(j)) < (unique[key]["arrive"], -_leave(unique[key])):
             unique[key] = j
     cost = _lateness(arrive_by is not None)
-    found = sorted(unique.values(), key=lambda j: (cost(j), j["rides"], _street_reentries(j)))  # one fare first on a tie
+    counted = {}  # id(journey) -> street re-entries, counted once (it's asked for every pair below)
+    reentries = lambda j: counted[id(j)] if id(j) in counted else counted.setdefault(id(j), _street_reentries(j))
+    found = sorted(unique.values(), key=lambda j: (cost(j), j["rides"], reentries(j)))  # one fare first on a tie
     # Trips that begin with a walk to a nearby station compete only for the "other line" slot below,
     # so they never push out (or relabel) the trips from the rider's own station.
     walked_there = [j for j in found if j.get("nearby_start")]
@@ -755,7 +757,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     premium = lambda j: rail(j) or express(j)  # its own ticket, or the $7.25 express fare
     # Nor does one that pays a second subway fare by walking along the street (CL-49, 67 Av -> 145 St:
     # R, walk 57 St -> 7 Av, D for $6 had pushed out every $3 trip staying inside the gates).
-    comparable = lambda o, j: (premium(j) or not premium(o)) and _street_reentries(o) <= _street_reentries(j)
+    comparable = lambda o, j: (premium(j) or not premium(o)) and reentries(o) <= reentries(j)
     express_boardings = lambda j: sum(1 for p in j["parts"] if p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route))
     # A change has to save SIMILAR_SLACK_SECONDS; one that also costs a second (or third) express fare,
     # EXPRESS_MIN_SAVING_SECONDS more each. The first express fare is judged by the lead rule in the labels below.
@@ -793,7 +795,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower; one that
     # stays inside the gates (one fare) beside trips that all pay twice, within the usual slowness limit.
     kinds = [(lambda j: not modes(j) & set(RAIL_MODES), reach), (lambda j: modes(j) <= {"subway"}, reach),
-             (lambda j: "bus" in modes(j), reach), (lambda j: not _street_reentries(j), limit),
+             (lambda j: "bus" in modes(j), reach), (lambda j: not reentries(j), limit),
              (lambda j: not express(j), best + EXPRESS_VARIETY_SLACK_SECONDS)]
     for kind, kind_limit in kinds:
         if any(kind(j) for j in kept):
@@ -826,7 +828,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             pool = [j for j in no_pointless_changes if not rail(j) and not express(j) and cost(j) <= cost(lead) + (limit - best)
                     and _train_after_bus(j) is not None and _train_after_bus(j)[1].route not in same_train]
             if pool:  # one that keeps you inside the fare gates first: a minute isn't worth a second fare
-                kept.append(min(pool, key=lambda j: (_street_reentries(j), cost(j), j["rides"], walking(j))))
+                kept.append(min(pool, key=lambda j: (reentries(j), cost(j), j["rides"], walking(j))))
     options, by_routes, journey_of = [], set(), {}
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)
@@ -897,7 +899,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             if when(best_regular) - when(fastest) < EXPRESS_MIN_SAVING_SECONDS:
                 lead = best_regular
     # Likewise a trip that pays a second fare along the street leads only when it clearly beats one that doesn't.
-    pays_twice = lambda o: _street_reentries(journey_of[id(o)]) > 0
+    pays_twice = lambda o: reentries(journey_of[id(o)]) > 0
     if pays_twice(lead):
         one_fare = [o for o in options if not pays_twice(o) and not _uses_express(o) and not unpriced(o)
                     and not ride_modes(o) & set(RAIL_MODES)]
