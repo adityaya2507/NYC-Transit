@@ -90,6 +90,10 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 [In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-25-endpoint-baseline) · Codex · 2026-12-25 · `codex/cx-25-endpoint-baseline`. #3 sprint item 2. Only myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and coordination entries. No production code edits.
 
+## CX-27 · Concurrent station catalog loads
+
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-27-station-cold-load) · Codex · 2026-12-25 · `codex/cx-27-station-cold-load`. Verify and coalesce duplicate cold station reads from CX-25. Own myapp/stations.py, myapp/test_station_catalog_perf.py, docs/station-cold-load.md and coordination entries.
+
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
