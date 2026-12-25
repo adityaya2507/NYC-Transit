@@ -91,6 +91,34 @@ class FerryPlannerTests(_Planner):
         self.assertFalse(any(ferry_legs(o) for o in result["options"]))
 
 
+class FerryOnlyArriveByTests(_Planner):
+    """Review of #43 (Account 1): with arrive-by, a trip only the ferry makes was "no service" unless the rider
+    had asked for the ferry. Every subway line excluded stands in for a ferry-only destination."""
+
+    def plan_without_subway(self, **kw):
+        lines = sorted({pattern["route"] for pattern in self.table.patterns})
+        return self.plan(exclude=lines, **kw)
+
+    def test_depart_at_finds_the_boat(self):
+        _install_fixture()
+        options = self.plan_without_subway()["options"]
+        self.assertTrue(any(ferry_legs(o) for o in options), [o["routes"] for o in options])
+
+    def test_arrive_by_finds_the_boat_too(self):
+        _install_fixture()
+        result = self.plan_without_subway(when=None, arrive_by=datetime(2017, 7, 12, 8, 40, tzinfo=NY))
+        self.assertFalse(result.get("no_service"), result)
+        ferry = [o for o in result["options"] if ferry_legs(o)]
+        self.assertTrue(ferry, [o["routes"] for o in result["options"]])
+        self.assertLessEqual(ferry[0]["arrive_at"], datetime(2017, 7, 12, 8, 40, tzinfo=NY).timestamp())
+        self.assertEqual(ferry_legs(ferry[0])[0]["route"], "NYCF-ER")
+
+    def test_without_ferry_data_arrive_by_still_says_no_service(self):
+        nycferry.reset()
+        result = self.plan_without_subway(when=None, arrive_by=datetime(2017, 7, 12, 8, 40, tzinfo=NY))
+        self.assertFalse(result and [o for o in result.get("options", []) if ferry_legs(o)])
+
+
 class FerryFareTests(SimpleTestCase):
     def ride(self, depart, route="NYCF-ER"):
         return {"kind": "ride", "mode": "nycferry", "route": route, "depart": depart, "arrive": depart + 900,

@@ -23,6 +23,19 @@ import { createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer,
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
+import {
+  SHEET_PEEK_PX,
+  SHEET_STOPS,
+  chooseSnapStop,
+  clampSheetHeight,
+  shouldExpandSheetForSearch,
+  computeSheetPeekPx,
+  computeSheetStops,
+  countVisibleTrains,
+  createSheetDragState,
+  isCoreCityStation,
+  nextKeyboardStop,
+} from "./sheet-logic.js";
 import { distanceM, navStages } from "./nav-core.js";
 import { kindIcon, nearbyPicker, reverseGeocode, walkText } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
@@ -314,9 +327,26 @@ function setMapMode() {
   if (changed && mode === "explore") highlightLayer.clearLayers();
 }
 
+let lastTrainUpdate = { count: 0, ok: false };
+
+function trainRouteVisible(route) {
+  return shownTrip()
+    ? !navigation && (showContext || shownTrip().legs.some((l) => l.kind === "ride" && l.route === route))
+    : lineVisible(route);
+}
+
+function updateTrainStatus() {
+  if (!trainLayer || !trainLayer.isOn()) return;
+  const shown = countVisibleTrains(trainLayer.trains(), trainRouteVisible, lastTrainUpdate.ok, lastTrainUpdate.count);
+  $("trains-status").textContent = !lastTrainUpdate.ok
+    ? t("trains.unavailable")
+    : map.getZoom() < 11 ? `${trainCountText(shown)} · ${t("trains.zoomToSee")}` : trainCountText(shown);
+}
+
 function redraw() {
   setMapMode();
   trainLayer?.refresh();
+  updateTrainStatus();
   drawLines();
   drawStations();
   if (openStationId && !isRailStation(byId.get(openStationId))) markers.get(openStationId)?.setPopupContent(popupFor(byId.get(openStationId)));
@@ -557,12 +587,22 @@ function stationButton(station, extra) {
   return button;
 }
 
+let searchCollapsedQuery = null;
+
 function renderResults() {
   const query = $("map-query").value.trim();
+  if (!query || (searchCollapsedQuery && searchCollapsedQuery !== query)) searchCollapsedQuery = null;
   const results = query ? searchStations(stations, query).slice(0, MAX_RESULTS) : [];
   $("map-results").replaceChildren(
     ...(query && !results.length ? [el("p", "meta", t("station.none"))] : results.map((s) => stationButton(s))),
   );
+  if (isPhone()) {
+    const stops = sheetStops();
+    const target = Math.min(Math.max(sheetPeekPx() + 240, stops[1] || 480), stops[stops.length - 1] || 480);
+    if (shouldExpandSheetForSearch({ query, resultCount: results.length, sheetHeight, targetHeight: target, collapsedQuery: searchCollapsedQuery })) {
+      setSheet(target);
+    }
+  }
 }
 
 function renderChips() {
@@ -1277,6 +1317,12 @@ function renderTripOptions() {
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
+  if (chosen.airtrain) { // this option takes the AirTrain: its own fare, not in the total (airtrain.py)
+    const a = chosen.airtrain;
+    warnings.push(el("p", "trip-advisory airtrain-note", t(`airtrain.${a.direction === "to_airport" ? "to" : "from"}`, {
+      fare: `$${a.fare.toFixed(2)}`, min: a.every_min[0], max: a.every_min[1],
+    })));
+  }
   stepFreeNotes(tripResult, chosen).forEach((note) => warnings.push(el("p", "trip-advisory step-free-note", note.text)));
   if (tripResult.elevator_outages_considered === false) warnings.push(el("p", "trip-advisory", t("a11y.outagesUnknown")));
   if ("elevator_outages_considered" in tripResult) warnings.push(el("p", "meta a11y-limits", t("a11y.stepFreeLimits")));
@@ -1295,7 +1341,7 @@ function renderTripOptions() {
     for (const option of others) {
       const card = option.walk_only
         ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
-        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, onOpen: () => chooseOption(option) });
+        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen: () => chooseOption(option) });
       card.classList.add("alt-option");
       const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
       if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
@@ -1317,7 +1363,10 @@ function renderTripOptions() {
   const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
   if (fittedFor !== where) { // a new trip only, not refreshes
     fittedFor = where;
-    if (isPhone()) showSheetForPreview();
+    if (isPhone()) {
+      showSheetForPreview();
+      summary.scrollIntoView({ block: "nearest" });
+    }
     fitTrip(chosen);
   }
   redraw();
@@ -1601,23 +1650,40 @@ function panelPadding() {
     : { paddingTopLeft: [panel.right + 20, 20], paddingBottomRight: [20, 20] };
 }
 
-function fitAll() {
-  // The city's subway, not all of Long Island.
-  map.fitBounds(stations.filter((s) => !isRailStation(s)).map((s) => [s.lat, s.lon]), { ...panelPadding(), animate: false });
+function fitAll(includeAll = false) {
+  // Fit the four-borough subway core by default (excluding LIRR, MNR/optional rail, and SI-only tip).
+  const core = includeAll ? stations : stations.filter((s) => !isRailStation(s) && isCoreCityStation(s));
+  const pts = (core.length ? core : stations).map((s) => [s.lat, s.lon]);
+  if (pts.length) map.fitBounds(pts, { ...panelPadding(), animate: includeAll && !reducedMotion() });
 }
 
 // ---------- bottom sheet (phones) ----------
 
-const SHEET_PEEK_PX = 150; // just the title and search box
-const SHEET_STOPS = [0.48, 0.9]; // half and nearly full, as a share of the map's height
 const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
 let sheetHeight = null;
 
+function sheetPeekPx() {
+  const handle = $("sheet-handle")?.getBoundingClientRect().height || 0;
+  const head = document.querySelector(".map-panel-head");
+  const headH = head && getComputedStyle(head).display !== "none" ? head.getBoundingClientRect().height : 0;
+  return computeSheetPeekPx(handle, headH, SHEET_PEEK_PX);
+}
+
+function sheetStops() {
+  const max = $("map-panel").parentElement.clientHeight;
+  return computeSheetStops(max, sheetPeekPx(), SHEET_STOPS);
+}
+
 function setSheet(px) {
   const max = $("map-panel").parentElement.clientHeight;
-  sheetHeight = Math.max(SHEET_PEEK_PX, Math.min(px, max * SHEET_STOPS[SHEET_STOPS.length - 1]));
+  const peek = Math.min(sheetPeekPx(), max * SHEET_STOPS[0]);
+  sheetHeight = clampSheetHeight(px, max, peek, SHEET_STOPS);
   $("map-panel").style.setProperty("--sheet-h", `${sheetHeight}px`);
-  const open = sheetHeight > SHEET_PEEK_PX + 20;
+  const open = sheetHeight > peek + 20;
+  if (!open) {
+    const q = $("map-query")?.value?.trim();
+    if (q) searchCollapsedQuery = q;
+  }
   $("map-panel").classList.toggle("collapsed", !open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");
@@ -1630,51 +1696,64 @@ function showSheetForPreview() {
   setSheet(Math.min(SHEET_PREVIEW_PX, max * SHEET_STOPS[0]));
 }
 
-function snapSheet(px) {
-  const max = $("map-panel").parentElement.clientHeight;
-  const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
-  setSheet(stops.reduce((best, s) => (Math.abs(s - px) < Math.abs(best - px) ? s : best), stops[0]));
+function snapSheet(px, velocityY = 0) {
+  setSheet(chooseSnapStop(px, sheetStops(), velocityY));
 }
 
 function initSheet() {
+  const panel = $("map-panel");
   const handle = $("sheet-handle");
-  let startY = 0;
-  let startH = 0;
-  let moved = false;
-  handle.addEventListener("pointerdown", (event) => {
-    if (!isPhone()) return;
-    startY = event.clientY;
-    startH = $("map-panel").getBoundingClientRect().height;
-    moved = false;
-    $("map-panel").classList.add("dragging");
-    handle.setPointerCapture(event.pointerId);
-  });
-  handle.addEventListener("pointermove", (event) => {
-    if (!handle.hasPointerCapture(event.pointerId)) return;
-    if (Math.abs(event.clientY - startY) > 4) moved = true;
-    setSheet(startH + (startY - event.clientY));
-  });
-  handle.addEventListener("pointerup", (event) => {
-    $("map-panel").classList.remove("dragging");
-    if (!handle.hasPointerCapture(event.pointerId)) return;
-    handle.releasePointerCapture(event.pointerId);
-    if (moved) { snapSheet(sheetHeight); return; }
-    // A tap steps through peek -> half -> full -> peek.
-    const max = $("map-panel").parentElement.clientHeight;
-    const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
-    const now = $("map-panel").getBoundingClientRect().height;
-    const next = stops.find((s) => s > now + 10) ?? stops[0];
-    setSheet(next);
-  });
+  const head = document.querySelector(".map-panel-head");
+  const INTERACTIVE_SEL = "input, button, a, select, textarea, summary, label, .map-results";
+  const drag = createSheetDragState();
+
+  const finishDrag = (target, event, cancelled) => {
+    const result = cancelled
+      ? drag.cancel({ target, pointerId: event.pointerId, stops: sheetStops() })
+      : drag.up({ target, pointerId: event.pointerId, stops: sheetStops(), isHandle: target === handle });
+    if (!result) return;
+    panel.classList.remove("dragging");
+    if (target.hasPointerCapture?.(event.pointerId)) target.releasePointerCapture(event.pointerId);
+    if (result.kind !== "ignore") setSheet(result.targetPx);
+  };
+
+  const bindDrag = (target, skipInteractive) => {
+    if (!target) return;
+    target.addEventListener("pointerdown", (event) => {
+      if (!isPhone()) return;
+      if (skipInteractive && event.target.closest?.(INTERACTIVE_SEL)) return;
+      const started = drag.down({
+        target,
+        pointerId: event.pointerId,
+        clientY: event.clientY,
+        timeStamp: event.timeStamp || performance.now(),
+        startHeight: panel.getBoundingClientRect().height,
+      });
+      if (!started) return;
+      panel.classList.add("dragging");
+      target.setPointerCapture?.(event.pointerId);
+    });
+    target.addEventListener("pointermove", (event) => {
+      const nextH = drag.move({
+        target,
+        pointerId: event.pointerId,
+        clientY: event.clientY,
+        timeStamp: event.timeStamp || performance.now(),
+      });
+      if (nextH !== null) setSheet(nextH);
+    });
+    target.addEventListener("pointerup", (event) => finishDrag(target, event, false));
+    target.addEventListener("pointercancel", (event) => finishDrag(target, event, true));
+  };
+
+  bindDrag(handle, false);
+  bindDrag(head, true);
+
   handle.addEventListener("keydown", (event) => {
-    const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
-    if (!step) return;
+    const target = nextKeyboardStop(panel.getBoundingClientRect().height, sheetStops(), event.key);
+    if (target === null) return;
     event.preventDefault();
-    const max = $("map-panel").parentElement.clientHeight;
-    const stops = [SHEET_PEEK_PX, ...SHEET_STOPS.map((f) => f * max)];
-    const now = $("map-panel").getBoundingClientRect().height;
-    const index = stops.reduce((bi, s, i) => (Math.abs(s - now) < Math.abs(stops[bi] - now) ? i : bi), 0);
-    setSheet(stops[Math.max(0, Math.min(stops.length - 1, index + step))]);
+    setSheet(target);
   });
 }
 
@@ -1707,9 +1786,15 @@ function initPanelResize() {
     handle.classList.add("dragging");
     const left = panel.getBoundingClientRect().left;
     const move = (ev) => apply(ev.clientX - left);
-    const up = () => { handle.classList.remove("dragging"); handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", up); };
+    const up = () => {
+      handle.classList.remove("dragging");
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+    };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
   });
   handle.addEventListener("keydown", (e) => {
     const now = Number(handle.getAttribute("aria-valuenow")) || 380;
@@ -1722,7 +1807,7 @@ function initPanelResize() {
 function setPanel(open, full = false) {
   if (isPhone()) {
     const max = $("map-panel").parentElement.clientHeight;
-    setSheet(open ? max * SHEET_STOPS[full ? 1 : 0] : SHEET_PEEK_PX);
+    setSheet(open ? max * SHEET_STOPS[full ? 1 : 0] : sheetPeekPx());
     return;
   }
   $("map-panel").classList.toggle("collapsed", !open);
@@ -1844,7 +1929,14 @@ function addMapControls() {
       context.setAttribute("aria-pressed", "false");
       context.append(icon("eye"));
       context.addEventListener("click", () => { showContext = !showContext; redraw(); });
-      box.append(styles, whole, context, full);
+      const fitNet = el("button", "map-whole-btn");
+      fitNet.id = "map-fit-network-btn";
+      fitNet.type = "button";
+      fitNet.setAttribute("aria-label", t("map.fitNetwork"));
+      fitNet.title = t("map.fitNetwork");
+      fitNet.append(icon("map"));
+      fitNet.addEventListener("click", () => fitAll(true));
+      box.append(styles, whole, context, fitNet, full);
       return box;
     },
   });
@@ -1870,17 +1962,18 @@ async function start() {
   tripLayer.addTo(map);
   highlightLayer.addTo(map);
   trainLayer = createTrainLayer(map, {
-    visibleRoutes: (route) => (shownTrip() ? !navigation && (showContext || shownTrip().legs.some((l) => l.kind === "ride" && l.route === route)) : lineVisible(route)),
+    visibleRoutes: trainRouteVisible,
     onStation: (id) => { const s = byId.get(id); if (s) { map.closePopup(); openStation(s); } },
   });
   trainLayer.onUpdate(({ count, ok }) => {
-    $("trains-status").textContent = !ok ? t("trains.unavailable") : map.getZoom() < 11 ? `${trainCountText(count)} · ${t("trains.zoomToSee")}` : trainCountText(count);
+    lastTrainUpdate = { count, ok };
+    updateTrainStatus();
   });
   initLayers();
   stationsLayer.addTo(map);
   labelsLayer.addTo(map);
   if (window.matchMedia(MOBILE).matches) setPanel(false); // phones: map first, panel one tap away
-  map.on("zoomend", () => { drawLines(); drawStations(); }); // lanes are measured in pixels
+  map.on("zoomend", () => { drawLines(); drawStations(); updateTrainStatus(); }); // lanes are measured in pixels
   map.on("contextmenu", (e) => placeMenu(e.latlng)); // right-click, or a long press on a phone
   let popupClosedAt = 0; // a click that just closed a popup shouldn't open the menu
   map.on("popupclose", () => { popupClosedAt = Date.now(); });

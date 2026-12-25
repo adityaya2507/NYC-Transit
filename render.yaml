@@ -7,6 +7,7 @@ services:
     name: nyc-transit-hub
     runtime: python
     plan: free
+    autoDeployTrigger: checksPass  # deploy main only after its CI checks pass (docs/runbooks/deploy.md)
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput
     startCommand: gunicorn nyctransit.wsgi:application --workers 1 --threads 8 --timeout 60
     healthCheckPath: /api/push/key/
@@ -15,6 +16,8 @@ services:
         value: "3.12.8"
       - key: DJANGO_DEBUG
         value: "0"
+      - key: TRUST_PROXY_HEADERS  # Render's proxy appends X-Forwarded-For / sets X-Forwarded-Proto; trust them only here
+        value: "1"
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: PUSH_VAPID_SECRET  # the push alert key pair is derived from this

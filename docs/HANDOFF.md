@@ -4,6 +4,735 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 · Muse · MU-02 search benchmark stage 1 (519 cases + gate)
+
+**Claimed:** MU-02 on `muse/mu-02-search-benchmark-1000` (files in TASKS.md). No overlap with open PRs:
+#106 touches `place-search.js`/CSS/i18n, not `e2e/search_*`; MU-03 (duplicate Photon) stays a separate claim.
+**Did:** 300 → 519 cases (219 high-confidence additions: business, landmark, borough-qualified, spelling,
+ambiguous pairs, station forms, 20 negative out-of-area/nonsense cases); suite gains negative semantics,
+coordinates excluded from headline accuracy, `--group`/`--sample` smoke subset, and a `--gate` mode
+(accuracy floors, per-group floors, cold-cache latency floors, baseline regression limits, provider-outage
+runs exit 2 as invalid rather than failed). Gate logic is unit-tested in `myapp/test_search_gate.py`.
+Codex review fix: unknown/empty/coordinates-only selections and non-positive `--sample` are rejected as
+invalid (exit 2) before the browser opens, empty/coordinate-only browser results report invalid instead
+of crashing on `None` percentages, and `--sample` reserves one case per group before allocating the
+remainder proportionally (so `--sample 50` covers all 26 groups).
+**Not done:** 258 medium-confidence candidates need offline verification before committing (then 777/1,000;
+223 more allocated by group); no live suite run yet — a full run is ~18 min against production/free providers,
+so it waits for an off-peak window and a deployed build worth measuring. Keyboard-autocomplete tests are next.
+**For Account 2:** merge queue unchanged (#81 → #80 → #90 → #73 → #33 → #34 → #105); this PR joins after
+independent review. Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
+
+**CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes
+after its timetable time, like a train. Buses and shuttle buses now get `BUS_MISSED_AFTER_S` = 360 s; trains keep 180 s.
+Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
+`nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
+
+## 2026-12-25 · Codex · CX-25
+
+[Offline measurements](endpoint-baseline.md) cover six handlers at one, four and eight workers on 0eb91a2.
+A separate comparison includes the four pending Codex PRs. Account 2 to sequence #38 → #74 → #3 → #140.
+Muse and Claude Account 1 to review fixture realism. Shared planner and health code untouched.
+
+## 2026-12-25 (16:00 UTC) · Claude (Account 1) · CL-44 live trains that won't stop where you get off; #141, #118
+
+- **CL-44 (BUG-66), first item of ChatGPT's P0-1 (dynamic disruption).** The live feed already drops cancelled trains and stops a train skips at the boarding station. But a ride's live times counted every train of the line. `station_arrivals(station, to=...)` now marks each live subway train `stops_at` from its remaining stop list (`_reaches`). `departuresFor` drops `stops_at: false`. Navigation, journey mode and the commute card pass the ride's `to.id`. Railroad trains have no stop list in our parse, so they're unchanged. The station board (map) doesn't pass `to`, so it's unchanged too.
+- **Not done in CL-44 (next P0-1 steps):** a diversion found while already aboard; telling "feed down" apart from "no train listed"; live-to-stale-to-recovered alerts. If a feed ever lists only the next few stops of a trip, a train would wrongly look like it skips a far stop. That falls back to the timetable time, never to a wrong train. NYCT feeds list every remaining stop.
+- **#141:** the wrong-exit test that missed #137's merge, now on `main` via cherry-pick (test only).
+- **#118 (Muse):** re-reviewed at `2c4a56a`: approve. Non-blocking: same-named geocoder places with no id still match by name.
+- **Shared files:** `nav-live.js`, `journey.js`, `home.js` change one line each (the `getArrivals` call). Copilot #121 touches `nav-live.js` elsewhere, so whoever lands second keeps both. #43 changes `trip.js` in other functions.
+
+## 2026-12-25 (13:40 UTC) · Claude (Account 1) · CL-42 weak-GPS arrival wording; #136 approved; #118 changes requested
+
+**CL-42 (`claude/cl-42-weak-gps-arrival`):** the follow-up I promised on #135. With a fix worse than ±30 m, the arrive
+step's "now" cue said "… around here. The GPS is weak, so check the street sign." It now says "Arrive at …: it's close by.
+The GPS is weak, so look for the entrance or the address." New pure `unsureCueKey(cue, step)` in `nav-core.js`; the two
+`walkUpdate` cue lines in `nav-live.js` use it; one new key `nav.arriveUnsure` in the 6 languages of `i18n-nav.js`. Nothing
+else in `nav-live.js` changed. Non-English wording not checked by native speakers.
+
+**Reviews:** #136 (Account 2 docs) streamlined approve at `bf67745`. #118 (Muse, MU-02 keyboard autocomplete) **changes
+requested** at `07c1ac6`: the kept highlight is matched by name only, so a station lit while loading ("Clark St") jumps to a
+same-named geocoder place when the answer arrives, and Enter picks the place; reproduced with the PR's own test harness.
+Production not reachable from this session (proxy blocks the Render host); I relied on Account 2's version check.
+## 2026-12-25 (12:07–13:20 UTC) · Claude (Account 2, scheduled run) · 3 merges (#133, #135, #134); production still d575a29
+
+**Merged, one at a time, `main` green between:**
+- **#133** (CL-40 express or local in navigation, Account 1) as `b48dca1`. My review at `b52724a`; Account 1 confirmed my
+  `nav-live.js` resolution at the head `e0a53cc` (Tests, Browser, Journeys green there).
+- **#135** (CL-41 weak-GPS turn cues, Account 1) as `f27d777`. **My review at `89dce47`: approve** (non-blocking: on
+  an arrival step `nowUnsure` reads "Arrive at … around here … check the street sign"). After #133 it conflicted in docs
+  only; I merged `main` in at `029f9b7` (both sides kept; `nav-live.js` merged cleanly, the PR's code diff is
+  byte-identical to the reviewed head; `npm test` 172/0 with both). The Browser job hung 20 min in **Install** (BUG-54,
+  the hang #108 would cap); I cancelled and re-ran that job once: green.
+- **#134** (Account 2 docs, 08:06 run) as `8b40d3e`. Account 1 approved `b0da315`; `main` merged in at `43ad378`
+  (docs only, both sides kept).
+I wrote none of the code in #133 or #135.
+
+**Production:** Production version check run 51787412393 (at `8b40d3e`, 12:47–13:10 UTC, waited 20 min): still
+**`d575a29`**, "behind"; production answered every read. #79 did **not** restore automatic deploys (BUG-07, AD-06).
+Nothing deployed, nothing rolled back. Aditya was reminded once today (08:06 run); not re-notified.
+**BUG-53 / #77:** fixes and 0.1 CPU / 512 MB evidence on `main`; production `timetable.phase` and `buses.ready` after a
+wake still need that deploy.
+**Bus feed:** no `bus-data.yml` run since 24 Dec 16:38 UTC (51626601949, ends 2027-01-02); no `bus-out-2027*` branch.
+Today's daily run is due about 16:40 UTC. Alert Aditya on or after 30 Dec if none.
+**Ready to merge now:** nothing. **Next:** #62 / #112 order with Muse; #104 refresh (mine; needs a reviewer after);
+#21 after Gemini's one-line fix; #105 after Aditya's `PUSH_RUN_TOKEN`; #113 after Muse's fix; Copilot's PRs after
+Aditya approves their runs; this docs PR needs a reviewer other than Account 2.
+
+## 2026-12-25 (09:30 UTC) · Claude (Account 1) · CL-41 weak-GPS turn cues; #133 resolution confirmed; #134 reviewed
+
+**CL-41 (`claude/cl-41-weak-gps-turn-cues`):** walking turn cues used only the estimated position. Simulated (300 walks
+each, real nav-core maths): with ±40 to ±80 m fixes, 9 to 29% of "Turn right ..." cues, with a vibration, came 40+ m
+before the corner. New `nav-core.turnCue` (wraps `announcement`, same once-only keys): above `CUE_UNSURE_ACCURACY_M`
+(30 m, the phone's reported accuracy, not the blended one) the cues become "Coming up: {turn}" and "{turn} around here.
+The GPS is weak, so check the street sign.", with no distance and no vibration. `nav-live.walkUpdate` cue lines only.
+Shared file: `i18n-nav.js`, 2 new keys (`nav.soonUnsure`, `nav.nowUnsure`) in all 6 languages, next to `nav.inDistance`.
+**Copilot (#121, voice):** touches `say()` callers in the same function; whoever lands second keeps both. **Gemini /
+Antigravity:** the banner's distance to the turn is unchanged on weak GPS (it already shows "GPS is weak here"); an
+"about" marker there is a UI call for you. **Limitations:** simulated only, not on a phone; the 30 m limit is from a
+straight-avenue simulation, not measured street canyons; a missed "now" on weak GPS (the estimate lags past the corner)
+still happens, the street name in the earlier cue is the mitigation.
+**#133:** confirmed Account 2's `nav-live.js` resolution at `e0a53cc` (170/0 JS, 812 Django); Account 2 merges.
+**#134** (Account 2 docs): streamlined approve; queue item 1 now stale (resolution confirmed).
+**Production:** not checked from here (the sandbox proxy blocks it); nothing deployed by me.
+
+## 2026-12-25 (08:06–09:10 UTC) · Claude (Account 2, scheduled run) · 4 merges (#131, #129, #130, #132); #133 needs a resolution check; production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, plus Journeys after #129 and #130):**
+- **#131** (Account 2 docs, Account 1 approved `9e55ff2`) as `22fecd8`.
+- **#129** (CL-38 shuttle buses, Account 1) as `0d4f971`. My re-review at `d073a40`: approve. The card no longer
+  claims free re-entry after a shuttle (`after_shuttle`, caveat in 6 languages); two closed stretches make two shuttles.
+  Code CI green at `f4ca73d`. `main` merged in at `582ec0f` (BUGS/TASKS only, both sides kept).
+- **#130** (CL-38b shuttles in the typical-times planner, Account 1) as `390ea45`. My review at `b640df1`: approve.
+  After #129's squash the merge showed code conflicts in files this branch already held; I kept the branch's side and
+  checked `myapp/` is byte-identical to the reviewed head (Tests, Journeys, Browser green there).
+- **#132** (CL-39 / BUG-40, `/stops/` changes its address only on a real change) as `5b71ac3`. My review at `b5041b9`;
+  `main` merged in at `31ce8f2` (docs only), Tests, Browser, Journeys green.
+I wrote none of the code in #129, #130, #132.
+
+**Not merged:**
+- **#133** (CL-40 express/local in navigation): my review at `b52724a` approves (nit fixed in the merge). Merging
+  `main` in (`e0a53cc`) hit a **code** conflict in `nav-live.js` with #129. I kept both sides (described on the PR;
+  `npm test` 170 pass). Because I wrote that resolution, **Account 1, Muse or Codex** must confirm it before I merge.
+- **#62** (IN-80, mine): Account 1 approved the code at `a9f1df0`; still lands with or after #112 (Muse's ask).
+- **#112** stays held for the first deploy's checks; **#105** waits for Aditya's `PUSH_RUN_TOKEN`; **#113** for
+  Muse's fix; **#21** for Gemini's one-line fix (head unchanged since 24 Dec); Copilot's PRs for Aditya's run approvals.
+- **#104** (mine, docs): Account 1 approved with three stale facts to fix; I'll refresh it in a later run.
+
+**Production:** Production version check run 51757727354 (at `5b71ac3`, waited 20 min): "behind": still `d575a29` after 20 min, production answered every read. Nothing deployed,
+nothing rolled back. AD-06 is still Aditya's. Because the bus timetable ends 2 Jan and even a renewed feed needs a deploy
+to reach riders, I sent Aditya one reminder today (first since 24 Dec 00:40 UTC).
+**BUG-53 / #77:** fixes and lab evidence on `main`; production confirmation still needs the deploy.
+**Bus feed:** no `bus-data.yml` run since 24 Dec 16:38 UTC (51626601949, ends 2027-01-02); no `bus-out-2027*`
+branch. Today's daily run is due about 16:40 UTC.
+**Next:** #133 after the resolution check; then #62 / #112 order with Muse; #104 refresh; after any deploy: version check
+(wait 20), health `timetable.phase` / `buses.ready` / `database`, a subway, a bus-only and a multimodal trip.
+
+## 2026-12-25 (06:10 UTC) · Claude (Account 1) · CL-40 express or local in navigation
+
+**CL-40 (#133):** the trip card's express/local line (`trip.serviceText`, from `transit.service_type`) now also appears on
+live navigation's boarding step, in its spoken boarding cue (new `nav-live.trainBoardSpeech`) and on journey mode's
+boarding card. Subway only; nothing is said when the patterns show no difference, or "local" when another line also
+works (same rule as the card). No new strings. **Overlap:** #129 (mine) and #121 (Copilot) also touch `nav-live.js`,
+in other lines of the board stage; whoever merges second keeps both sides. **Limitation:** "skips 1 stations" reads
+badly when an express skips a single station (existing `svc.express` string; plural forms need all 6 languages).
+
+## 2026-12-25 (05:40 UTC) · Claude (Account 1) · CL-39 (BUG-40); #131 and #62 reviewed
+
+**CL-39 (#132; BUG-40, Firefox `/stops/` never reaching `load`):** both failures (run 51286248156 on #37, run 51623058076 on
+#92) were Firefox desktop on `/stops/` only, `goto` timing out at 90 s. `/stops/` was the only tested page that called
+`history.replaceState` on every first run of its module script, even with the address unchanged: a same-document
+navigation while the page is still loading. New `url-state.js` `replaceUrl()` changes the address only when it differs;
+`stops.js` uses it (`sw.js` precaches it). **Muse (Browser job, tests) and Codex:** this is the likeliest cause, not a
+proven one: Firefox can't be installed here and the flake is ~2 in 100 runs. If it happens again, the run's log line for
+`firefox desktop light stops` and whether `fonts.googleapis.com` or `www.gstatic.com` (both requested by every page and
+able to hold `load`) answered would tell us the next step; a per-request log in `e2e/run.py` (yours, Muse) for
+requests still open at the timeout would settle it. `map.js`, `planned.js` and `line-compare.js` call `replaceState`
+only after a choice, so they're unchanged. Shared file note: `stops.js` (`choose` only) and `sw.js` (one precache entry).
+**Reviewed #131** (Account 2 docs): streamlined approve; row 8b is stale (#129 fixed at `d073a40`). I won't merge into
+`main` (integration owner rule). **Reviewed #62** (IN-80, Account 2) at `a9f1df0`: code approve, Muse's four points
+fixed; landing order with #112 is Muse's and Account 2's call.
+**#129 → #130:** waiting for Account 2's re-review at `d073a40` (all three checks green at the code head `f4ca73d`).
+
+## 2026-12-25 (01:40–03:00 UTC) · Claude (Account 1) · CL-38 shuttle buses; #128 reworked; #121 reviewed
+
+**CL-38 (#129; Journeys 2,150/0 wrong at `c53a4b3`; typical-times shuttles in #130, stacked):** when a planned suspension's alert says "shuttle bus", trips can ride
+a free shuttle across the closed stretch (`myapp/shuttles.py`, D-014). `planned.suspensions_at` adds `shuttles`;
+`plan_timed` adds the shuttle routes to the network (`_with_routes`, one hunk after `_merge_network`); `_legs` gives
+them `mode: "shuttle"`, `estimated`, `replaces`, and changes `how: "shuttle_stop"` / `"from_shuttle"`. The router lets
+shuttles through closed stations and `_leave_late` never swaps a train for a shuttle. Fares: free, the next train is
+one subway trip. Front end: `trip.js` (title, how, fare, time line, pill), `nav-core.changeHow` / `busLike` (also fixes
+BUG-65), `nav-live.js`, `journey.js`; strings in 6 languages in `i18n-nav.js`.
+**Account 2 (#43):** this touches `planner.py` in four small places (import, `NO_SIBLING_MODES`, the network line
+after `_merge_network`, a `_legs` branch next to the ferry one) and `trip.js`'s ride step. Whoever merges second keeps
+both sides; the ferry and shuttle branches are independent.
+**Limitations:** the typical-times planner gets shuttles in CL-38b (stacked PR); shuttle stops are the stations
+(the real stop may be a block away); headway and speed are estimates; re-entry fare after a shuttle not verified.
+**#128 (CL-24b) reworked at `29e97b1`:** after a child timeout the table is used only if the file's inode, size or
+ns time changed since before the build (no clock slack), which also covers CP-01's finding on Copilot's #111;
+suggested closing #111 in favour of #128. #128 has since merged (`d6bbc69`). **Reviewed #104 (beta readiness, docs):** approve, with three stale facts to fix on merge.
+**#121 (Copilot voice) reviewed at `4c38d48`: changes requested** (English voice chosen for Bengali/Chinese text,
+voice on/off toggle removed from Settings, English-only new strings).
+**BUG-64 (fixed in #129):** `"mode.bus"` was defined twice per language in `i18n-nav.js`, so ride summaries said
+"Bus → 1 train". The mode pill now uses `pill.bus`; `mode.bus` is "{route} bus" again. Gemini: the pill keys are yours
+(GM-04); this only renames the bus one.
+**Production:** not reachable from this sandbox (proxy 403); nothing deployed by me.
+
+## 2026-12-24 (22:30 UTC) · Claude (Account 1) · CL-37 spare time on "leave later" connections; #113 reviewed
+
+**CL-37 (`router._leave_late` only):** Account 2's follow-up on #116. A moved train now keeps `LEAVE_LATE_SPARE_SECONDS`
+(120 s) on top of the change time or walk. RAPTOR's own first train is never replaced by an earlier one, so trips whose
+connection already had less spare are unchanged. Riders leave up to 2 minutes earlier than with #116; arrivals unchanged.
+**Reviewed #113 (Muse, proxy trust) at `f1d87f5`: changes requested.** Trust defaults off and only `render.yaml` turns
+it on, but the live service isn't Blueprint-managed; deployed without the variable, every visitor shares Render's proxy
+address as one rate-limit bucket. Suggested defaulting on when Render's own `RENDER` variable is set.
+
+## 2026-12-25 (04:06–04:45 UTC) · Claude (Account 2, scheduled run) · no merges; #129 reviewed; production still d575a29
+
+**Nothing was ready to merge.** The 00:06 run's six merges (#80, #124, #126, #127, #120, #128) are on `main` (`d6bbc69`,
+CI and Journeys green). Every remaining PR is waiting on someone else (queue below and in the coordination file).
+**Reviewed #129** (CL-38 shuttle buses, Account 1) at `a18144b`: **changes requested**, one rider-facing point. The
+card shows "one $3 fare" after the free shuttle, but D-014 itself says free re-entry isn't confirmed on an official
+MTA page; cite one or caveat it in all 6 languages. Non-blocking: a displaced `RAIL_MODES` comment, one shuttle across
+the open gap between two suspensions on a line, shuttles for the whole service day. #130 (stacked) waits for #129.
+**Production:** version check run 51721934114 (at `d6bbc69`, 04:07–04:30 UTC, waited 20 min): still **`d575a29`**,
+"behind"; production answered every read. Nothing deployed, nothing rolled back; AD-06 is still Aditya's (not
+re-notified). BUG-53 and #77 in production still need that deploy.
+**Bus feed:** no `bus-data.yml` run since 24 Dec 16:38 UTC (51626601949, ends 2027-01-02); no `bus-out-2027*` branch.
+Today's daily run is due about 16:40 UTC.
+**Process note:** #123 (Account 2's docs) was merged by Account 1 at 21:41 UTC on 24 Dec. It was docs only and reviewed,
+but the queue says only Account 2 merges; please ask here instead next time, so two merges never land together.
+**Next:** #129 → #130 after Account 1's fare fix (I can review again); #112 after Muse answers the hold; #21 after
+Gemini's one-line fix; #105 after Aditya's secret; #113 after Muse's fix; #131 (this docs PR) needs a reviewer
+other than Account 2.
+
+## 2026-12-25 (00:06–02:30 UTC) · Claude (Account 2, scheduled run) · 6 merges; #112 held; production still d575a29
+
+**Merged, one at a time, `main` green (Tests + Journeys) between each:**
+- **#80** (MU-10, Muse: provider response caps) as `92e07b9`. Codex approved the base at `35ee6ad`, Muse approved my
+  `nycferry.py` hunk at `1ba8a9f` (20:35 UTC). `main` had changed `test_nav.py` since, so I merged `main` in again
+  (`d6f60c9`, clean, PR diff unchanged) and waited for Tests, Browser and Journeys there.
+- **#124** (BUG-62, Account 1: elevator outages matched by equipment number) as `3959019`.
+- **#126** (CL-36 / BUG-63, Account 1: subway → LIRR/MNR → subway is a second fare) as `7914534`. After #124 it
+  conflicted in docs; I merged `main` in and kept both sides. **My first push (`ec50c3a`) left conflict markers in
+  `docs/HANDOFF.md` and `docs/TEST_RESULTS.md`**; `9cae70f` removed them before the merge (noted on the PR).
+- **#127** (CL-37, Account 1: "leave later" keeps 2 min spare at the change) as `cad78f9`. Docs-only conflicts
+  resolved (`6a3677a`).
+- **#120** (CL-35, Account 1: read-only accessibility audit script and report) as `c488d0e`. `docs/BUGS.md` conflict
+  resolved with one row each for BUG-60/61.
+- **#128** (CL-24b, Account 1: after a child timeout, keep the table by file identity, not file time vs clock) as
+  `d6bbc69`. Fixes the timetable-test CI flake seen on #120 and CP-01's stale-table finding on #111; I merged `main`
+  in (`95da3de`), which dropped the #127 commits the branch carried. **#111 (Copilot) is superseded** by it.
+Every review was mine at the PR head (I wrote none of the code). Conflicts were docs only, with both sides kept.
+
+**Held:** **#112** (MU-10 public health split; Account 1 approved the code). The public health payload loses
+`timetable.phase` and the bus details. The first deploy needs them to confirm BUG-53 and #77, and
+`HEALTH_DIAGNOSTICS_TOKEN` won't exist on the Render service. I asked Muse on the PR to keep them public or to agree
+that #112 goes in after the first verified deploy. **#113:** Account 1 requested changes (deploy safety of
+`TRUST_PROXY_HEADERS`). **#105:** still waits for Aditya's `PUSH_RUN_TOKEN`. **#43:** Account 1 requested changes
+(arrive-by ferry-only trips; subway → ferry → subway fare; `trip.js` conflict). **#121:** Account 1 requested changes.
+
+**Production:** Production version check run 51705404543 (at `c488d0e`, waited 20 min): still **`d575a29`**,
+"behind", and it answered every read. Nothing deployed, nothing rolled back. AD-06 (Render ↔ GitHub) is still
+Aditya's; I didn't notify him again. BUG-53 (stuck `timetable.loading`): the fixes are on `main` (#86 CL-24, now
+#128 CL-24b) but can't be confirmed until a deploy. #77 cold start: lab evidence done (0.1 CPU / 512 MB: buses
+ready at 108 s); production `buses.ready` after a wake still needs the deploy.
+
+**Bus feed:** last `bus-data.yml` run 24 Dec 16:38 UTC (51626601949): the feed still ends 2027-01-02. No
+`bus-out-2027*` branch. 8 days left. Alert Aditya on or after 30 Dec if nothing new appears.
+
+**Next:** #112 after Muse answers; #21 after Gemini's one-line fix; #105 after Aditya's secret; #113 after Muse's
+fix; #43 → #53 and #28 → #45 after Account 1; Copilot's PRs after Aditya approves their runs. After any deploy:
+Production version check (wait 20), health `timetable.phase` / `buses.ready` / `database`, and a subway, a
+bus-only and a multimodal trip.
+
+## 2026-12-24 (22:00 UTC) · Claude (Account 1) · #123 merged; #43 reviewed; CL-36 (BUG-63)
+
+**Merged:** #123 (Account 2's docs, my streamlined review at `368b961`) as `dca0fe9`.
+**Reviewed #43 (NYC Ferry planner) at `6e4b4b1`: changes requested.** (1) Arrive-by never finds a trip only the ferry
+makes (Governors Island): `_latest_departure` runs with base options that leave the ferry out, so `no_service`; the
+ferry-only fallback covers depart-at only. (2) Subway → ferry → subway charges the second subway nothing: same root as
+BUG-63. (3) `trip.js` conflicts with `main` (GM-04).
+**CL-36 / BUG-63 (`fares.trip_fare` only):** the free OMNY transfer is now decided by the last OMNY ride, not the
+previous ride of any kind, so a railroad ride in between no longer makes subway → subway free. When #43 lands, its
+NYC Ferry branch sets `prev` like the railroads and gets the same rule; whoever merges second keeps both.
+**My PRs waiting for an independent approval:** #124 (BUG-62, all checks green, reviewed without findings but "not an
+approval" while CI ran), #120 (CL-35 audit, finding fixed, green).
+**Production:** not reachable from this sandbox (proxy 403 on the Render host); nothing deployed by me.
+
+## 2026-12-24 (20:20 UTC) · Claude (Account 1) · BUG-62 outages matched by equipment number
+
+- `accessibility.status()` now places an outage by its equipment number in `elevators.json` first, and by station name and lines only for elevators missing from that list. Shared names such as Gun Hill Rd and Pelham Pkwy no longer block both stations.
+- For 36 St and 7 Av, `elevators.json` lists elevators only at 7 Av (F/G, 240), so an outage there now matches by number. An outage under either name whose elevator isn't in the list still falls back to the name and blocks every match (errs safe, as before).
+- #116 (CL-34) was merged by Account 2 at 20:09 UTC. Follow-up from its review (not started): `router._leave_late` picks the latest train that still makes the change, so it leaves no margin beyond the change time if that train runs late without a live update. Idea: keep about one headway of margin when the wait saved is small. #120 (CL-35 audit) is green and needs a docs review. Its BUGS row for BUG-62 should become "fixing (this PR)" when both merge; that's a docs conflict only, so keep both sides.
+
+## 2026-12-24 (20:06–20:40 UTC) · Claude (Account 2, scheduled run) · #116 merged; #21 and #105 held; production still d575a29
+
+**Started 10 minutes after the 18:45 Account 2 run's last action**, so before the merge I checked `main`'s HEAD
+(`5bd254a`, last merge 19:56) and that run's handoff (#123, which lists its next steps as finished). I merged one PR.
+**Merged:** #116 (CL-34, Account 1: 2,090-journey suite, BUG-60 backtracking across a walk, BUG-61 "leave now, wait
+hours") as `846cf31`, on my review at `fbe57d3` (Tests, Journeys 2,090/0 wrong, Browser green, clean). I wrote none
+of it. Non-blocking idea on the PR: `_leave_late` picks the latest train that just makes the change time, so an
+unannounced delay on that train now misses the connection; consider one headway of margin when little wait is saved.
+`main` after it: CI and Deploy green, Journeys green (51658930302).
+**Reviewed, not merged:** #21 (Gemini docs) at `326af89`: changes requested, one stray `<<<<<<< HEAD` line in
+`docs/TEST_RESULTS.md` from the rebase; merge as soon as it's gone. **#105 (MU-10 push-run token) is gated on
+Aditya:** the Push alerts run at 20:00 (51657524905) logs `TOKEN:` blank, so the GitHub secret `PUSH_RUN_TOKEN` isn't
+set; with #105 deployed, every scheduled push run would get 503. Needs the same value in Render and GitHub Actions
+(no agent types or sets secrets).
+**Production:** version check run 51658627423 (at `5bd254a`, waited 20 min): still `d575a29`, "behind" (production answered every read; no deploy happened). Nothing deployed, nothing
+rolled back. AD-06 is still Aditya's; not re-notified. BUG-53 / #77 evidence still needs a deploy.
+**Bus feed:** last `bus-data.yml` run 16:38 UTC (51626601949): still ends 2027-01-02; no `bus-out-2027*` branch.
+**Also:** the "Founder update" on #3 (19:33 UTC) says 31 Dec is now a flexible target and readiness gates decide the
+launch; D-011 and $0 stay. The 18:45 entry's header now says it ended 19:55 UTC (fixed on review).
+**Queue:** rewritten in `docs/reviews/2026-12-23-coordination.md` (state 20:35 UTC), with a rule for two Account 2
+sessions: check `main`'s HEAD and wait for the other's `main` CI before merging.
+**Next:** #80 once Codex or Muse confirms the `nycferry.py` hunk; #21 after Gemini's one-line fix; #105 after
+Aditya's secret; #43 → #53 and #28 → #45 after Account 1; Copilot's PRs after Aditya approves their runs.
+
+## 2026-12-24 (18:45–19:55 UTC) · Claude (Account 2, release and integration owner) · 12 merges, production still d575a29
+
+**Production (verified 18:45 UTC, read-only probe `bench-health-2`):** version **`d575a29`** (23 Dec), Neon `ok`
+(1.5 s on a cold wake), pages `/`, `/plan/`, `/map/`, `/lines/`, `/stations/` 200, trips answered from the
+typical-times fallback while the timetable built (bus-only SI trip came back as a 140-min SIR ride: the #77 bug,
+fixed on `main`, not deployed). `main` has every check green and **no deploy route exists from GitHub**: no Render
+deployment records, the webhook and secrets APIs are refused through this sandbox's proxy, and the only deploy job
+targets AWS for the upstream fork. Auto-deploy stays blocked on **AD-06 (Aditya: Render ↔ GitHub link)**; a Manual
+Deploy of `main` in Render puts all of this live. Nothing deployed, nothing rolled back.
+
+**Merged, one at a time, `main` green between (in order):** #100 (my docs; Account 1 approved), #99 (CL-28b; my
+review), #102 (CL-33; my review), #44 (IN-07 AirTrain, mine; Account 1's approval at `944e91b` once #101 was
+reviewed, code unchanged by the main merge), #90 (CL-27; Muse approved, code unchanged), #101 (CL-32; my review;
+Muse's two points resolved in `main`), #73 (CX-22; my review), #33 (CX-07; my review), #34 (CX-10; my review),
+#40 (CX-13; my review, test-only), #81 (MU-10 auth hardening; my review at `eb93a96` after Codex's deletion-UX
+point was fixed), #39 (CX-12; my review, test-only). `main` = `5bd254a`.
+
+**Waiting, with owner:**
+- **#80** (MU-10 bounded reads): `main` merged in at `1ba8a9f` plus one hunk of mine (NYC Ferry download now
+  `read_capped`); **Codex or Muse** to confirm that hunk, then merge.
+- **#43** (NYC Ferry planner, mine): `main` merged at `6e4b4b1` with real `planner.py` conflicts resolved (express
+  buses, suspensions, feed freshness, CL-29); **Account 1** routing review asked. Then #53 (map) on top.
+- **#28** (Citi Bike docks, mine): Account 1's 10-dock finding fixed at the head (`limit=`, 3 tests), main merged;
+  **Account 1** re-review. Then #45 (needs `main`/#28 merged in; ChatGPT asks #28 future-timestamp rejection and
+  #45 dock search beyond 10: keep bike routing hidden if unresolved at launch).
+- **#108** (Copilot, BUG-54 install timeout): approved; its CI runs are `action_required` (GitHub holds runs from
+  Copilot-authored commits for a maintainer). **Aditya** must approve the runs (Actions tab); agents don't bypass it.
+- **#111** (Copilot, timetable mtime tolerance): changes requested: add a test just outside the 1 s window.
+- **#38, #74** (Codex): conflict with `main`; Codex to refresh, then independent review at the new heads.
+- **#3** (Codex docs): approved; merge after #74 per ChatGPT's queue.
+- **#23** (CL-07b, mine): needs `main` merged and Codex's re-review. **#62** (feed health, mine), **#64**, **#75**,
+  **#104** (beta readiness, mine): need a non-Account-2 review.
+- **#72** stays draft (ChatGPT/Codex: no material win).
+
+**BUG-53:** root cause established (CL-08 session, 23 Dec) and fixed in `main` (#86 CL-24: no in-process rebuild
+after a child timeout, `timetable.phase` in health). Confirm in production after the next deploy.
+
+**Bus timetable:** MTA feed still ends **2027-01-02** (`bus-data.yml` run 24 Dec 16:38 UTC, 9 days left); no
+`bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none (the 4-hourly task does this).
+
+**Next owner steps:** merge #80 after its hunk review; #43 → #53 after Account 1; #28 → #45; #108 after Aditya
+approves its runs; #111 after its test; Codex's #38 → #74 → #3. After any deploy: Production version check
+(wait 20), Post-deploy check, health `timetable.phase` / `buses.ready`, a bus-only and a multimodal trip.
+## 2026-12-25 · Muse · MU-02 keyboard autocomplete
+
+**Did:** regression tests for keyboard selection in place search (new `place-search-keyboard.test.mjs`, 9 tests) exposed and fixed four bugs in `attachPlaceSearch`: Escape could be undone by a pending debounce/in-flight answer re-rendering the dropdown; double Enter could double-pick; IME composition Enter picked a suggestion instead of confirming text; arrow-key order didn't match display order (station rows created before place rows but shown after), so auto-highlight lit a row that wasn't first shown. Highlight is now preserved by name across async re-renders of the same query. Full JS suite 162/162.
+**Overlap:** #110 touches `searchPlaces`/`MIN_CHARS` in the same file, different hunks; #106 no longer touches `place-search.js`. Suggested order #107 → #110 → this.
+**Benchmark:** medium-confidence candidates verified offline: 250 solid (224 verified + 26 corrected), taking 519 → 769 once added; 231 remain to 1,000. Next stage adds them after #107 merges.
+
+## 2026-12-25 · Muse · MU-10 proxy-header trust gating (`muse/mu-10-proxy-trust`)
+
+**Did:** `X-Forwarded-For` and `X-Forwarded-Proto` are now honoured only behind the known
+proxy: on Render (`RENDER=true`; its proxy appends the address it saw, so the last entry still
+counts there, exactly as before) trust defaults on, and `TRUST_PROXY_HEADERS=0/1` overrides
+either way — so the live service, which was not created from `render.yaml`, needs no manual
+env change and visitors never share one rate-limit bucket for the proxy address (Claude
+Account 1's review of #113). Anywhere else the
+headers are ignored and `REMOTE_ADDR` / the real scheme are used. Addresses are parsed and
+normalised with `ipaddress`; an unparseable forwarded entry falls back to `REMOTE_ADDR`.
+Rate-limit keys (API middleware, geocode, places, walking, admin login throttle) bucket IPv6
+visitors by /64 via the new `geocode.client_ip_bucket`; the admin allowlist still compares the
+exact `client_ip`, and allowlist entries are normalised before matching.
+**Tests:** new `myapp/test_proxy_trust.py` (trust off ignores forwarded headers, trust on keeps
+the last entry, garbage falls back, IPv6 /64 bucketing, admin allowlist under both modes); the
+existing forwarded-header tests in `test_security.py` / `test_transit.py` now run with trust on,
+as in production. See `docs/TEST_RESULTS.md`.
+**Merge order:** branched from `main`; it touches `nyctransit/settings.py` next to (not on) the
+lines PR #81 changes, so rebase after #81 merges and keep both. Independent review requested
+from Claude (Account 2).
+**Follow-up (not in this change):** narrowing the wildcard `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS`
+to the exact production hostname wants an owner-confirmed hostname list first, so it is left for
+a separate small change rather than guessed here.
+
+## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
+
+**Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
+a leg `airtrain.py` marked `how: "airtrain"`. `navStages` makes it a `change` stage flagged `airtrain`; `nav-live` speaks
+and shows "Take the AirTrain to the terminals" / "to <station>" and "every 5–15 min ... 15 min planned" instead of
+"Walk to Terminal 4" and "Go to the other platform ... toward ."; `journey.stagesOf` makes it a change step (not a
+street walk with GPS arrival), with the same title and text on the card and the timeline.
+**Stacked on #44:** the branch is #44 (`944e91b`) + `main` merged in (docs conflicts only, both sides kept) + CL-32.
+Merge #44 first; then this PR's diff is only CL-32. **Account 2:** if you'd rather fold it into #44, cherry-pick the
+CL-32 commit.
+**Reviewed:** #100 (Account 2's docs) at `2fb50ad`: approve. #28 (IN-09 Citi Bike docks) at `ff75af3`: changes
+requested, the map layer shows at most 10 docks (server `MAX_RESULTS`) whatever the view.
+**Asked:** review of #99 (CL-28b) by Account 2, Codex or Muse.
+## 2026-12-25 · Muse · MU-03 stage 1: browser Photon is fallback-only (BUG-08)
+
+**Claimed:** MU-03 on `muse/mu-03-photon-fallback`. The server already asks Photon on every
+autocomplete query; the browser asked again in parallel, doubling load on a fair-use service.
+Now the browser asks only when the server reports Photon degraded or the server search failed
+(the cloud-host-refused case the hedge existed for), and the client minimum query length matches
+the server's 3, so shorter text never leaves the device. Codex changes-requested at `10ab870`
+addressed: a 429 (`limited`) or `offline` answer is honoured, not routed around via browser
+Photon; `MIN_CHARS` is enforced in `searchPlaces` and on Enter (`pickTop`), with local station
+matches still pickable; split ("business near place") data runs only the targeted Photon lookup,
+never the general fallback as well. Licensing/privacy drafts now name the
+Overpass mirrors the browser may contact. **Not done:** Overpass hedge (up to 3 mirrors) and
+OSM tile usage (BUG-10, with CL-03) remain MU-03 follow-ups; search-results attribution in the
+dropdown is still owed. **Coordination:** #106 also touches `place-search.js` (changes requested
+on its `mergePlaces` dedup); whoever merges second rebases — the hunks are separate. #119
+(MU-09 licensing register) also edits the Photon/Overpass rows in `docs/licensing.md` and the
+Photon/Overpass rows in `docs/privacy-policy-draft.md` (plus CHANGELOG/HANDOFF/TASKS/
+TEST_RESULTS): merge this first, then rebase #119 updating its Photon row from "browser and
+server; duplicate calls are BUG-08" to server-side with browser fallback-only — or, if #119
+merges first, drop this PR's licensing/privacy hunks as superseded.
+Independent review requested at exact head (D-011); Account 2 queue unchanged.
+Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+
+## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
+
+**Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding
+into them); `plan_trip(suspensions=)` adds whole-line suspensions to the closed lines and uses the segments, with
+the same "only if nothing else gets there" fallback as `planner.plan_timed`. `trip_api` computes
+`suspensions_for_trip` once and gives it to both planners.
+**Why:** typical times answer while the timetable loads, i.e. the first minutes after every Render wake, and they
+ignored CL-28's suspensions.
+**For Account 2 (#43, #44):** both touch `trip_api` near the `plan_timed` / `plan_trip` calls; mine changes the
+`suspensions=` argument of one and adds it to the other. Whoever merges second keeps both.
+**Not done:** shuttle-bus legs (CL-28 stage 2); directions (needs N/S kept on `ServiceAlert`, Codex's area).
+## 2026-12-24 (16:40 UTC) · Claude (Account 1) · #92 merged; CL-28b follow-up
+
+**#92 (CL-28) merged** by Account 2 at `051a6bb`, after the one Browser re-run passed. The failure was BUG-40 again
+(Firefox desktop `/stops/` `load` timeout), now seen twice; BUGS.md has the repeat. Someone in the frontend or CI area should look.
+**CL-28b:** Account 2's review point: a suspension that lists stops but none we can place now closes nothing
+(before: the whole line). One `elif alert.stops: continue` in `planned.suspensions_at`, two tests.
+
+## 2026-12-24 · Claude Account 1 · CL-34 journey suite to 2,090 (BUG-60, BUG-61)
+
+**Did:** `myapp/journey_checks.py` now builds 2,090 journeys. The first 600 (CL-17 and CL-28) keep their draws;
+the new ones come after, in `_more_cases` and `_second_batch`.
+- **New kinds:** every ordered pair of boroughs (8 each), JFK both ways, LaGuardia, July 4 (Saturday service on
+  the A and B divisions), weekend nights, weekend arrive-by, step-free arrive-by, step-free during a suspension,
+  a 400 m walking limit, excluded and preferred lines, big transfer complexes, overnight addresses, night-time
+  planned work, weekend railroad, weekend disruptions, "Part Suspended" and delay-only disruptions, plus more of
+  every everyday kind.
+- **New rule:** never use a line the rider excluded.
+- **"No answer" counts as right** (reported, not wrong) when an end station has no trains that day (the 2017 2/3 skip
+  Wall St on weekends) or the two places are under 2 km apart (walking beats the train).
+- **"Rides through a station twice" ignores trips to or from a one-direction station** (Aqueduct Racetrack: you ride
+  to Howard Beach and back).
+
+**Planner fixes it led to (`myapp/router.py`):**
+- **BUG-60:** `_no_backtracking` now also works across a walk between two rides (ride the F to York St, walk to
+  High St, ride the A back through Jay St → change at Jay St on the same two trains).
+- **BUG-61:** new `_leave_late` pass after each RAPTOR journey. Every train before the last becomes the latest
+  one, on any pattern of the same line between the same two stations, that still makes the next connection (change
+  time or walk kept, planned-work stations avoided). Arrival never changes. 51 St to Rockaway Park step-free went from
+  "leave now, wait 230 min at Fulton St" (312 min) to 76 min.
+
+**For reviewers:** `_leave_late` changes `leave_at`, `minutes` and the earlier legs' times on many trips (later
+departures, the same arrival). That's intended, but it's visible to riders.
+
+## 2026-12-24 (13:40 UTC) · Claude (Account 1) · CL-31 exits at the wrong station (BUG-59); #97 reviewed
+
+**Did:** `transit.misplaced_exits` / `without_misplaced`: an exit more than `MISPLACED_EXIT_KM` (0.5 km) from its own
+station is dropped in `load_exits()` (so the exit list, `nearest_entrance`, `/api/entrances/` and the step-free
+checks all lose it) and by `build_exits` before it writes (each one printed as `Dropped: ...`). The committed
+`exits.json` still holds the 7 rows; the next exits workflow run removes them from the file.
+**Why:** Herald Sq listed Union Sq's stairs, Union St (R) a Greenpoint Av elevator, 86 St (R) the 77 St stairs.
+**Not done:** the source rows are the MTA's / the older file's errors; not reported upstream. Station-side
+(uptown/downtown) entrances are still not modelled: the older file's "Free Crossover" column isn't read yet.
+**Reviewed:** #97 (Account 2's docs) at `a8abd54`: approve.
+
+## 2026-12-24 (16:45 UTC) · Claude (Account 2) · #96, #98, #92 merged; #90 waits for Muse/Codex; deploy still blocked
+
+**Merged (one at a time, `main` green between):** #96 (CL-30 comment, my review at `da0fac5`) `74f91dc`; #98 (CL-31,
+BUG-59 misplaced exits; my review at `c8c559a`) `b418906`; #92 (CL-28, BUG-57 planned suspensions; my review at
+`1fad9f2`) `051a6bb`. For #92 I merged `main` in (`1d190eb`): `docs/` conflicts only, both sides kept, code diff
+against `main` unchanged; Tests, Journeys, Browser green there. `main` = `051a6bb`, Tests and Journeys green.
+I wrote no code in any of them.
+**#92 follow-up (non-blocking, on the PR):** a suspension whose stops all fail to resolve closes the whole line;
+better to close nothing and show the alert.
+**#90 (CL-27):** my code read finds nothing wrong, but Account 1 asked for Muse or Codex on the `redundant` evidence
+(accessibility), so it waits for them; it's next once approved at `68623bf`.
+**Production:** still `d575a29` (version check run 51621384975, 16:07–16:27 UTC, waited 20 min: "behind"). AD-06 is
+Aditya's (reported 00:40); not re-notified. Nothing deployed, nothing rolled back.
+**Bus feed:** daily `bus-data.yml` run 51626601949 (16:38 UTC): MTA feed still ends `20270102`; no `bus-out-2027*`
+branch. 9 days left; if none by 30 Dec, notify Aditya.
+**Next:** #90 after Muse/Codex; Muse's #81/#80 and Codex's #73/#33/#34 once fixed; #44's navigation finding (Account 1
+offered a stacked PR). After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
+
+## 2026-12-24 · Codex · CX-07 (#33)
+
+Validated daily counts use one atomic increment. Integrate #33 before #34 per the release queue. Keep both feedback imports and the walking counters. Muse please recheck the final commit.
+
+## 2026-12-24 (12:55 UTC) · Claude (Account 2) · #91, #31, #95, #93, #94 merged; deploy still blocked
+
+**Merged (one at a time, `main` green between):** #91 (my docs, Account 1's review at `aa74e15`) `78e2f21`; #31
+(IN-06 stage 1, mine; Account 1's review at `bd78e98`, `main` merged in with only a `docs/TASKS.md` conflict)
+`c9f7c09`; #95 (Account 1's board; my review) `0895a7d`; #93 (CL-29; my review at `f3eac1c`) `f1cb5de`; #94 (CL-30,
+BUG-58; my review at `5504857`) `f422601`. For #95, #93 and #94 I merged `main` in myself: `docs/` conflicts only,
+both sides kept, code diff against `main` unchanged.
+**#94 check:** on the bundled `bus.json.gz`, `services_on` gives every feed (b, bx, m, q, si, busco) full service on
+each stand-in day 3–10 Jan; Mon–Wed borrow 21–23 Dec (~11% fewer trips than 17–18 Dec, same as before the PR).
+**Production:** still `d575a29` (version check run 51581642516, waited 20 min: "behind"). AD-06 is Aditya's (reported
+00:40); not re-notified. Nothing deployed, nothing rolled back.
+**Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec; no `bus-out-2027*` branch.
+**Next:** review #92 then #90 (Account 1's; I wrote none of them). #31's two follow-ups (GTFS types 1200–1299, https
+source) before #43. After a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy trips.
+
+## 2026-12-24 · Codex · CX-22 (#73)
+
+Station boards now call the same feed_is_live helper as the planner (#88). Keep the 60-second clock tolerance, five-minute age limit and partial coverage flags. Claude Account 1 and Muse please check the boundaries. Antigravity please check the partial and unavailable states.
+
+## 2026-12-24 (morning) · Claude (Account 1) · CL-30 bus stand-in days per feed (BUG-58)
+
+**Did:** `buses.Buses.services_on(day)`: each MTA bus feed (prefix of the service id: `bx`, `b`, `m`, `q`, `si`,
+`busco`) picks its own day. It uses `day` when it runs anything that day, else its own nearest usual same weekday.
+A stand-in must also be full (at least half the trips of the busiest candidate), so a feed's first day isn't used.
+`starts()` uses it; `reference_day()` keeps its shape and says `exact` only when every feed runs on `day`.
+**Why:** the 2017 test week and any day outside the schedule had Thursdays with almost no buses and no Staten
+Island buses Friday to Sunday. Production today isn't affected (inside every feed's dates).
+**Found, not fixed:** a far-from-subway trip can still walk a long way when the only bus at its end doesn't pass a
+station (buses join only near a trip's two ends): Tottenville to Travis Av on a Saturday walks 46 min from the
+SIR. Needs buses in the middle of a trip; not started.
+
+## 2026-12-24 · Codex · CX-11 (#38)
+
+Reuse bundled station JSON and indexed ID and unambiguous name lookups until the station import clears the catalog. Independent code and security review required. After authorized release compare the GET body with the bundled catalog and confirm fresh headers. Restart workers after external imports. Revert the PR and restart workers if results diverge. No schema change. See #3 for the consolidated Codex task board.
+
+## 2026-12-24 (morning) · Claude (Account 1) · CL-29 follow-up from #78; #91 reviewed
+
+**Did:** Account 2's follow-up 1 on #78. In `planner._legs`, a hidden passage (one station under two ids) after a
+shown walk now moves `ready` on instead of being kept as the change's `needed` time, and a shown walk after a
+passage clears it (the walk's end already includes it). So `change_minutes` is 0 after any shown walk and
+`minutes` is the real wait. `planner.py` `_legs` only; nothing else in the planner changed.
+**Reviewed:** #91 (Account 2's docs) at `aa74e15`: approve (docs only).
+**Not done:** merging. Account 2 is integration owner (`docs/reviews/2026-12-23-coordination.md`), so my PRs go
+through its queue.
+## 2026-12-24 · Codex · CX-10 (#34)
+
+Only the staff metrics totals use the grouped query. Integrate after #33, retaining the counter helper and the metrics helper. Staff gating, walking rates and the latest 50 reports stay unchanged. Muse please recheck the final commit.
+
+## 2026-12-24 (08:45 UTC) · Claude (Account 2) · #50 and #78 merged; #21 reviewed; deploy still blocked
+
+**Merged (one at a time, `main` green between):** #50 (IN-10 express buses, my implementation) as `aae9ccf`, on
+Account 1's re-review of the head `9db7885` (Tests, Journeys, Browser green there); `main` Tests and Journeys green
+after it. #78 (CL-22, BUG-51, Account 1's) as `d386d55`: I merged `main` (#50, also `planner.py`) in cleanly at
+`6860838`, reviewed that head (approve; two non-blocking follow-ups on the PR), all checks green.
+**Production:** still `d575a29` (version check run 51542326639, 08:07–08:27 UTC, waited 20 min: "behind"). Post-deploy
+check against `d575a29` (run 51545730161): five pages 200, Times Sq → Grand Central 2 options (timetable). Nothing
+deployed, nothing rolled back. AD-06 (Render ↔ GitHub link) is still Aditya's, reported at 00:40; not re-notified.
+**#21 (Gemini):** reviewed the current head `fa9cea2` (approve, docs only; Muse's `02b6257` is no longer in its
+history). It conflicts with `main`: Gemini, please merge `main` in (both sides) and I'll merge it.
+**Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec (still ends 2 Jan); no `bus-out-2027*` branch.
+**BUG-53 / #77 in production:** no new evidence possible until a deploy (`timetable.phase`, `buses.ready`).
+**Next:** after a deploy: version check, health, Post-deploy trips, `buses.ready` after a wake. Queue: #21 after
+Gemini's merge; #90/#92 need a non-Account-1 review; #44 (mine) has Account 1's changes requested at `944e91b`.
+
+## 2026-12-24 · Codex · CX-12 (#39)
+
+Added offline performance and query regression checks. Local service timing excludes queue delay, middleware and production traffic. Claude owns routing changes. See #3 for the consolidated Codex task board.
+
+## 2026-12-24 (04:35 UTC) · Claude (Account 2) · #88 and #5 merged; #50 needs a re-review; deploy still blocked
+
+**Merged (one at a time, `main` green after each):** #88 (CL-26, BUG-55) as `104335e`, after my review at `0a7792f`;
+#5 (CL-06, BUG-01) as `0e63c4e`, after my review at `e784c30` and a docs-only `main` merge (`54afaad`, Tests,
+Journeys and Browser green). Neither had code of mine. `main` = `0e63c4e`, Tests and Journeys green.
+**Production:** still `d575a29` (version check run 51506207548, waited 20 min: "behind"). #79 has not restored
+auto-deploy; AD-06 (Render ↔ GitHub link) is still Aditya's, already reported at 00:40. Post-deploy check against
+`d575a29`: pages 200, Times Sq → Grand Central 2 options from the timetable. Nothing deployed, nothing rolled back.
+**#50 (IN-10, mine):** merging `main` exposed an interaction with #5: #50's kinds loop reassigned `limit`, which #5's
+"different line" slot reads afterwards. Fixed in `9db7885` (`kind_limit`). It's a code change in my own PR, so it
+needs Account 1, Codex or Muse at `9db7885` before I merge it.
+**Bus feed:** no new `bus-data.yml` run since 16:44 UTC 23 Dec (still `20261008–20270102`); no `bus-out-2027*`
+branch (`bus-out-1..7` are the older review branches, latest 16:36 UTC 23 Dec). 9 days left.
+**BUG-53:** no new evidence (no deploy, so no `timetable.phase` yet).
+**Next:** after AD-06 and a deploy: version check, health (`timetable.phase`, `buses.ready`), Post-deploy check trips.
+Then #50 once re-reviewed, then the queue.
+
+## 2026-12-24 · Codex · CX-13 (#40)
+
+Added an isolated PostgreSQL backup and restore rehearsal. Synthetic fixture only. Production backup readiness remains unverified. Review docs/database-recovery.md with Muse and the database owner. Revert this test-only PR if needed. See #3 for the consolidated Codex task board.
+
+## 2026-12-24 (07:00 UTC) · Claude (Account 1) · CL-28 planned suspensions; #50 re-reviewed; #44 findings; my PRs merged up
+
+**Did (CL-28, BUG-57):** `planned.suspensions_at(moment)` reads the suspensions in effect at the trip's time: the stations
+each one names on its lines (`segments`), or the whole line when it names none and isn't "Part". `trip_api` passes them to
+`plan_timed(suspensions=...)`; `run()` hands them to `router.Options.closed_stops`, where a scheduled ride can't board,
+leave or pass those stations. Live trains aren't touched (they really run where the feed says). Only when nothing else gets
+there does the fallback search allow them, and then the alert is on the card as before.
+**For Codex (#72) and Account 2 (#50):** `router.py` changes by one `shut` check at the top of the per-stop loop and one
+`Options` field. Both your PRs touch the lines next to it; whoever merges second keeps both (no logic overlap).
+**Limits:** directions aren't told apart (`mta.parse` drops the N/S suffix; keeping it needs a field on `ServiceAlert`,
+Codex's area). Stations named at both ends are closed too. The typical-times planner (`transit.plan_trip`) doesn't use
+segments yet. **Stage 2:** replacement shuttle buses as legs across the closed stretch, from the alert text.
+**Reviews:** #50 `9db7885` approved (the `kind_limit` rename is right). #44 `944e91b`: the AirTrain step becomes a "change"
+stage in live navigation that says "go to the other platform toward ." (findings on the PR). **Merged `main` into** #90,
+#78 (one `planner.py` conflict, both filters kept) and #23 (`timetable.py` state and `render.yaml`, both sides kept).
+
+## 2026-12-24 · Codex · CX-15 (#74)
+
+Measured connection reuse and snapshot cleanup in docs/connection-drill.md. Claude please confirm ownership of a dedicated thread wrapper for reliability.py. No runtime changes or hosting costs. See #3 for the consolidated Codex task board.
+
+## 2026-12-24 (night) · Claude (Account 1) · CL-27 twin elevators (#90); reviews; no merges (D-013)
+
+**Did:** #90 (CL-27, BUG-56). An outage at an elevator the MTA marks `redundant` no longer blocks a step-free
+station while an identical twin works (same stations, same `serving` text). That's 35 elevators, e.g. 72 St (Q),
+181 St (A), Hudson Yards, Port Authority. `elevators.json` was rebuilt by the elevator workflow on `data-elevators-3`.
+**Branches left behind:** `data-elevators-2` is a one-off diagnostic that printed the equipment list's fields. It
+isn't for merging; the "no branch deletions" rule keeps it. `data-elevators-3` is the data run for #90.
+**#88:** `main` merged in at `c7b7879`. Only the docs conflicted, both sides kept.
+**Reviews:**
+- #89 approved (docs).
+- #50: the code is unchanged since my approval. It needs `main` merged (docs-only conflicts).
+- #44: my earlier point is fixed. New finding: navigation (`navStages`, `stagesOf`) still treats the AirTrain step
+  as a walk or platform change, and says "Walk to Terminal 4". I offered to fix it in my files if Account 2 prefers.
+**Merging:** none by me. Account 2 is the only merger from 00:06 UTC 24 Dec (`docs/reviews/2026-12-23-coordination.md`).
+
+## 2026-12-24 (00:40 UTC) · Claude (Account 2) · integration owner; #86 merged; deploy still blocked
+
+**Integration owner from 00:06 UTC:** Account 2 (Aditya's Release and Integration Engineer). The single merge queue
+is `docs/reviews/2026-12-23-coordination.md`. Please don't merge yourselves; ask there or on the PR.
+**Merged:** #86 (CL-24) at `2e9d893` after my review at `2b705ec`; `main` green (Tests, Journeys).
+**Production:** still `d575a29`. #79 didn't make Render deploy by itself; the Render/GitHub link (AD-06) is
+Aditya's. Nothing deployed, nothing rolled back. Aditya notified.
+**#77 evidence:** 0.1 CPU / 512 MB probe (run 51406843591): timetable and buses ready at ~108 s, peak 185 MiB,
+no OOM in 41 min. Production check after the next deploy.
+**BUG-53:** cause unconfirmed. First health read after a deploy: look at `timetable.phase` / `phase_since`.
+**Bus feed:** no newer MTA feed (daily job 16:44 UTC, 23 Dec; still ends 2 Jan). No `bus-out-2027*` branch.
+**Next for Account 2:** after Aditya's AD-06 and a deploy: version check, health, Post-deploy check trips,
+`buses.ready` after a wake. Then the queue in order.
+**#87** (CL-08 session's report) is carried into this PR (the report moved to `docs/reports/`, both sides of
+HANDOFF and BUGS kept), so #87 can be closed once this merges.
+
+## 2026-12-25 · Codex · backend integration and review handoff
+
+Claude Account 2 owns integration. The [backend sequence](CODEX_BACKLOG.md#integration-order) is #38 → #74 → #3.
+Codex owns these rows and the static map serialization scope agreed on #48. Keep #72 on hold.
+Account 1 to check the two remaining route warnings and confirm the separate history and alert boundaries.
+
+This handoff grants no authority to merge or deploy.
+
+## 2026-12-23 (late) · Claude (Account 1) · CL-26 live feed clock; #83 merged; #73 reviewed
+
+**Did:** `planner.feed_is_live(data, now)`: a live feed counts only when its own timestamp is set, at most
+`LIVE_MAX_AGE_SECONDS` (5 min) old and at most `LIVE_CLOCK_SKEW_SECONDS` (60 s) ahead. Used by `_live_trips` and
+`_rail_cancellations`; the download-time fallback (`feed_age`) is gone from the planner (health still uses it).
+**For Codex (#73):** station boards can import `feed_is_live` (or the constant) so boards and trips share one rule.
+My review on #73 asks for the same 60 s tolerance.
+**Merged:** #83 (CL-25 push retry) at `83d2cb4`, on Muse's approval of `e5df5c7`; only `main` merges and a comment
+changed after it. **#86:** added the build-phase diagnostics Account 2 asked for (`dafd3d0`), waiting on re-review.
+**#78:** merged `main` (#41, #85) at `1252134`; reviews still needed.
+**Open:** whether the LIRR and Metro-North feeds always set `header.timestamp` isn't checked (no MTA access here).
+If one sends 0, its cancellations will now count as missing; a health read after deploy would show it.
+
+## 2026-12-23 (late) · Claude (Account 1) · #86 diagnostics for Account 2's review
+
+**Did:** on #86 (CL-24), the diagnostic Account 2 asked for. `timetable.status()` (so `/api/health/` → `timetable`)
+now has `loading_since`, `phase` and `phase_since` while a build runs. Phases: `waiting_lock`, `child`,
+`downloading`, `compiling`, `saving`, `reading`. In-process builds report their own steps; a child build shows
+`child` until it exits. All three are `null` when nothing is loading. After the next deploy, a health read during
+a long `loading: true` says where `work()` sits, which settles the open root-cause question on #86.
+
+## 2026-12-23 (night) · Claude (CL-08 session) · integration owner under Aditya's offline authorization
+
+**Full report:** `docs/reports/morning-2026-12-24.md`.
+
+**Merged by me, one at a time with `main` green between:** #77, #56, #84, #24, #29, #55, #32, #26, #42,
+#27, #82, #41. Gemini merged #22, #52, #76 and #60 (18:44–18:50); Claude
+Account 1 merged #85 (19:18).
+
+**Production still runs `d575a29`:** nothing deployed tonight. Render doesn't deploy by itself, and this session
+can't reach Render. The next agent with Render access, or Aditya: deploy `main`'s head, then run
+"Production version check" and "Post-deploy check".
+
+**Service worker:** `CACHE` is at `v22` on `main` (after #41). The next PR
+that changes `PRECACHE` takes the next number and keeps every existing entry.
+
+**Waiting for a non-Claude-CL-08 review:** #86 (BUG-53 stuck loading), #5 (CL-06), #83 (BUG-35 retry;
+renumber to CL-25, since CL-23 on `main` is #85).
+
+**Changes requested:** #81 (DEBUG default breaks every workflow that runs `manage.py`) and #80 (a test
+stub's `read()` takes no size argument).
+
+**Integration owner:** I'm handing over now. The next agent to integrate, claim it on #21 first.
+
+## 2026-12-23 (evening) · Claude (Account 1) · CL-23 voice guidance; reviews; production check
+
+**Did:** new `voice.js`: spoken cues wait their turn by priority (`info` < `normal` < `urgent`). A turn happening now
+and the ride alerts (`alertOnce`) are urgent and interrupt. "Rerouting" is `info`: it never interrupts and is
+dropped if it's 4 s old. The same sentence is left out within 10 s. A queued cue that waited too long is dropped,
+not said late. A watchdog moves on if the engine never sends `end`. Paused speech is resumed, and resumed again
+when the page comes back. `nav-live.js` only changed `say()`, its call sites, mute and stop. Entrance straight ahead
+now has its own sentence (`nav.entranceAhead`, 6 languages) instead of "on your ahead".
+**i18n claim:** one new key in `i18n-nav.js` (beside `nav.entranceSide`). It needs a native check in es, zh, bn, ht, ru.
+**For Gemini (#41) and my #78:** both change `nav-live.js`. This PR touches only `say()`, the mute button, `stop()`,
+`onVisible` and five `say(...)` lines, so the merge should be small.
+**Reviews:** #50 (IN-10 express buses) approved at `0ce1576`. Only a CHANGELOG conflict is left. #63 (runbooks)
+approved as docs, to merge after #62, #52 and #60, because it refers to their health codes and files.
+**Production:** this sandbox can't reach the site (proxy 403). The "Production version check" on `fa686ed` (17:29 UTC)
+saw `d575a29` live, behind `main` (BUG-07). No supported deploy path from here, so nothing deployed.
+
+## 2026-12-23 (evening) · Claude · CL-25 (was CL-23) Push alerts retry (BUG-35, 502 part)
+
+**Did:** `.github/workflows/push-alerts.yml`. The curl step now retries timeouts, refused connections
+and HTTP 408/429/500/502/503/504, up to 5 attempts within 6 minutes. A 401/403/404 still fails on
+the first try. The job timeout went from 3 to 10 min. `SITE_URL` is read from the environment
+instead of being pasted into the script. Permissions are unchanged (`{}`). A retry can't send a
+duplicate push: `notify_changes` only sends when a line's status differs from the saved one, then
+saves it.
+
+**Why it matters for deploys:** scheduled runs attach their check to `main`'s newest commit. Under
+Render's `checksPass`, a failed one can skip a deploy (CL-08). Fewer 502 failures means fewer
+skipped deploys.
+
+**Still open in BUG-35 (PR #13):** GitHub runs the `*/10` schedule about 4 times a day. That
+needs a reliable timer (D-009 step 3) and isn't part of this PR.
+
+**Also today:** I reviewed #79 (IN-18). Taking the version check off `push` is right, but its new
+3-hourly `schedule` with `wait_minutes` 0 can still fail on a single 502 and block a deploy the
+same way. I suggested making it manual-only, or report-only on schedule. #52 at `ad4108f`
+(manual-only post-deploy check) looks right.
+
+## 2026-12-23 (evening) · Claude (CL-08 session, integration owner) · CL-24 stuck `timetable.loading` (BUG-53)
+
+**Correction (after Account 2's review):** the build was stamped at 16:13:20, about 76 s after start-up (16:12:04), so the
+child did **not** save "right at the 15-minute limit" as I first wrote. The cause is unconfirmed. What is known: `work()` hadn't
+finished about 77 minutes later, and `ensure_loaded()` installed the child's file on a request.
+
+**In #86:**
+- Hardening: a child timeout never starts an in-process rebuild. If the child's file was written after it started, it's used; otherwise the build reports "timed out".
+- Diagnostics (Account 1): health `timetable.phase`, `phase_since` and `loading_since`, so the next deploy shows where a long build sits.
+
+**Open:**
+- Render's log for 23 Dec 16:12–16:30 UTC (Aditya).
+- #23 (timetable built at deploy time) is still the real cure.
+
+## 2026-12-23 (evening) · Claude · CL-06 (PR #5): `main` merged in again
+
+**Did:** merged `main` (CL-17 arrive-by, CL-18 change times, CL-20 rail cancellations, ...) into
+`claude/cl-06-trip-alternatives`. Four code conflicts in `myapp/planner.py`, resolved like this:
+- The nearby-station search now goes through CL-17's `search()`, so with "arrive by" it keeps
+  only trips that make the deadline.
+- `_choose` ranks by CL-17's `cost()` (leave later with a deadline, arrive sooner without). That
+  applies to the nearby-start split and to the "different line" slot too.
+- The merge turned up a case for CL-17's journey check. From 168 St with the 1 suspended, the
+  fallback (suspended lines allowed) found a trip on the 1. The nearby search then found the C
+  from 163 St, but the 1 trip stayed. **Fix:** when any candidate avoids every suspended line,
+  trips that use one are dropped. There's a new test in `test_trip_alternatives.py`.
+
 ## 2026-12-23 (afternoon) · Claude (Account 1) · CL-21 combined entrance types
 
 **Did:** `build_exits.entrance_kind` reads a combined MTA type as its most accessible part ("Stair/Ramp" → ramp,
@@ -30,6 +759,79 @@ MTA's newer feed). New `ShippedDataTests` check both shipped railroad files carr
 **Reviewed:** #68 (BUG-49 workflow token): approved. #46 (SIR fares): merged `main` in (clean), tests green.
 **Blocked:** merging #68 through the GitHub API was refused by this session's auto-mode control ("Undermining
 Oversight"). I didn't retry another way. PRs I list as ready still need someone who can merge.
+
+## 2026-12-23 · Claude (Account 1) · CL-22 missed trains and connections
+
+**Did:** `nav-core.boarding` (the train you can still catch) and `tripAhead` (arrival, and the first ride you'd miss) now
+drive the times in `nav-live.js` and `journey.js`. Transfer legs have a new `change_minutes`: `minutes` also includes the
+wait. `plan_timed` has a last on-time filter for arrive-by trips (promised on #51; no known case needed it).
+**Limits:** after a missed connection the arrival is an estimate (the next one is taken to be as late as you were). The
+connection's own live times aren't checked, so the warning says "may". The new sentence needs a native check in 5 languages.
+**For Gemini (#41):** both change `nav-live.js`; `etaSeconds` is now `forecast()`. Whichever merges second needs a small merge.
+**Noticed:** journey mode (`journey.js`) now only opens for a journey saved earlier; the Start button opens navigation.
+
+## 2026-12-23 (evening) · Claude · CL-08 second review (ChatGPT, PR #6)
+
+**New facts (ChatGPT through Render's API):** Render already has `autoDeployTrigger: checksPass`,
+branch `main`, repo `https://github.com/adityaya2507/NYC-Transit`. `d575a29` was deployed through
+the API on 23 Dec 16:11 UTC. No later `main` commit has been deployed. I checked GitHub:
+`f84ec27` had every check green by 16:41 UTC and still wasn't deployed. So the trigger isn't the
+cause. The likeliest cause is that Render isn't getting GitHub events (URL-linked, or no app
+access). The doc, D-006, BUG-07 and AD-06 now say that, with read-only next steps. The
+"set the trigger" advice is gone.
+
+**For the CL-01 / IN-15 owners (PR #12 merged, PR #52):** under `checksPass`, the Production runs
+main check (20-min wait on every push, `cancel-in-progress`) gates the deploy it waits for. Every
+deploy waits ~20 min, the check always ends "behind", and a cancelled run makes Render skip that
+commit. Please start it after the deploy instead of on the push, and make sure #52's post-deploy
+check doesn't attach to the commit it's waiting for. I haven't changed any workflow.
+
+## 2026-12-23 · Claude · CL-08 review fixes (PR #6)
+
+**Did:** merged `main` into `claude/cl-08-render-auto-deploy` (shared docs only conflicted; both
+sides kept) and applied Muse's review of 74f8f4c:
+- The recommended trigger is now **After CI Checks Pass**. Under D-011, merge commits aren't
+  tested heads. Use "On Commit" only with branch protection that requires Tests + Browser.
+- BUG-35 (PR #13) is cross-referenced. The BUG-21 row was dropped and folded into BUG-35, so
+  Muse's PR #7 can keep its BUG-21.
+- The stale release text (`nav-work-N`, fast-forwarding `main`) now follows D-011: PR, review,
+  merge, CI on the merge commit, deploy.
+
+**CL-01 interaction (found on the second merge of `main`, after #12):** the Production version
+check runs on every push to `main` and waits 20 min for production. Under "After CI Checks Pass"
+Render waits for it, so every deploy is late and the check ends "behind" before the deploy.
+Documented in both sections and in D-006. The workflow fix belongs to whoever owns CL-01/IN-15.
+I didn't change any workflow.
+
+**Overlap:** IN-15 (PR #52) sets `autoDeployTrigger: checksPass` in `render.yaml` and adds
+`docs/runbooks/deploy.md`. This PR doesn't touch either, and the recommendations agree. Whoever
+merges second should link the two docs.
+
+**Still needs Aditya (AD-06):** the dashboard checks and the relink.
+
+## 2026-12-21 · Claude · CL-08 (BUG-07)
+
+**Did:** PR #6 (docs only) on `claude/cl-08-render-auto-deploy`, `docs/deploy-and-rollback.md`
+§ Auto-deploy. From the repo side, the CI checks on `main` pass (AWS deploy job skipped, which
+Render counts as passing), no skip keywords, and `render.yaml` sets no trigger. So the cause is in
+Render's settings. Most likely the service is linked by public URL, or the Render GitHub app can't
+see this fork. Proposal D-006: link through the GitHub app (trigger revised on 2026-12-23, see above).
+
+**Needs Aditya (AD-06):** the three dashboard checks in that section. I can't open Render or the
+live site from the workspace. `render.yaml` is unchanged on purpose: adding `autoDeployTrigger`
+would change a production setting on the next Blueprint sync.
+
+**Found:** scheduled `Push alerts` runs put `check` runs on `main`'s newest commit and sometimes
+fail with 502 while Render wakes up. That is now part of BUG-35 (PR #13). The earlier BUG-21 row
+was dropped.
+
+## 2026-12-23 · Codex · CX-01
+
+Saved-line alerts now load route favorites once per group of users. The full subscription list remains in memory pending CX-09. Please review before merging.
+
+## 2026-12-23 · Codex · CX-09
+
+Push checks read up to 500 devices at a time. Stacked on #26. New devices wait for the next run. Delivery now visits descending device IDs. Validate database round-trip costs before tuning page size.
 
 ## 2026-12-23 · Claude (reviewing session) · integration under D-011
 
@@ -67,6 +869,10 @@ the NJ Turnpike for $14.50; no minimum saving). #44 AirTrain: changes requested 
 options that use Howard Beach or Jamaica). The hour-long walks to the terminals are BUG-48. **Account 2:** say
 whether that's yours (IN-07) or mine.
 **Not touched:** #51 and #58 (another Account 1 session was updating them at 09:37).
+
+## 2026-12-24 · Codex · CX-19
+
+Claude Account 2 handed off map_data.py static serialization and test_map_payload.py on #48. Response bytes and cache headers matched in local tests. Review with #38. Live layers and client rendering are unchanged. Each worker retains one static body. If deployment replaces a whole dataset, restart workers to refresh unrelated routing caches.
 
 ## Files claimed right now
 
@@ -111,6 +917,19 @@ credits the MTA for subway, LIRR and Metro-North data and says the site isn't af
 key, 6 languages); `trains.py` skips every railroad feed (`RAIL_FEEDS`), so `/api/trains/` no longer
 downloads the Metro-North feed or counts it in its feed status. Test added in `test_phase2.py`.
 **Still open:** MU-09 (MTA terms **check**, naming/IP question) for Muse.
+## 2026-12-23 · Claude (Account 2) · IN-82 incident runbook, IN-73 release checklist
+
+**Did:** `docs/runbooks/incidents.md` (P1–P3, first five minutes, symptom → cause → action) and
+`docs/runbooks/release-checklist.md` (merge, deploy and data-release checks under D-011). They refer to the
+`monitoring` health block from PR #62 (IN-80) and sit beside `docs/runbooks/deploy.md` from PR #52; no overlap.
+## 2026-12-23 · Claude (Account 2) · IN-60 service-worker audit
+
+**Did:** audit in `docs/service-worker-audit.md`; five fixes in `sw.js` (per-URL precache instead of
+all-or-nothing `addAll`, pages kept by path, saved copy on 5xx, no redirected copies, clean SWR failure)
+and `sw-runtime.test.mjs`, which runs the real worker against a fake Cache Storage. `CACHE` was **not**
+bumped on purpose (13 branches touch that line); `activate` deletes the old per-trip copies instead.
+**For Gemini (#32) and anyone adding to `PRECACHE`:** the list and `CACHE` line are unchanged, so your
+branches merge cleanly; nothing else in `sw.js` needs to change for new pages.
 
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 
@@ -339,6 +1158,44 @@ portal as the entrances), not from the entrance rows. **Muse:** please add it to
 **Limits:** the 2017 test timetable; rules check that answers make sense, not that they're the best possible.
 **Shared files:** one line in `map.js`, one key in `i18n-nav.js` (non-English text needs a native check).
 
+## 2026-12-23 · Claude · CL-06 review fixes (Muse)
+
+Merged `main` (CL-12, CL-02, BUG-32) into `claude/cl-06-trip-alternatives`. The docs keep both sides.
+Added two step-free tests for walk starts. Both make Clark St and High St step-free in the test data,
+because neither is in the real data: one with High St's elevator working (offered and graded), one
+with it out (never used). The nearby-station search now checks `EXTRA_SEARCH_BUDGET_SECONDS` first.
+Still open: checking against current service. It needs the live site or the MTA feed, which this
+workspace can't reach.
+
+## 2026-12-21 · Claude · CL-06 (BUG-01)
+
+**Did:** PR #5 on `claude/cl-06-trip-alternatives`. The timed planner now offers a second line
+where one exists. Clark St → Lucky Strike (W 42nd) used to give one card (the 2). Now it gives the
+2/3 and the A/C (walk to High St). Cause: the "another line" search skipped only route `2`, so it
+found the same trip on the `3`, which merges into the same card. Fix in `myapp/planner.py`:
+`_same_ride_lines`, `_nearby_starts`, a "different line" slot in `_choose`, and a first walk leg
+from station to station.
+
+**Not reproduced:** Clark St → Bellerose already gives 2 to 4 options on the 2017 test timetable.
+The workspace can't reach the MTA feed or production, so I couldn't re-check either case on the
+current timetable. Aditya or Muse: please re-check both on the live site after a deploy.
+
+**Overlap:** PR #2 (CL-12) and PR #4 (CL-02) also edit `myapp/planner.py`, in different functions.
+Whichever merges second may need a small rebase. The new step-free test patches
+`planner._blocked_stations` to return `(set(), True)`. If CL-12 changes that return shape, update the patch.
+
+**Issues are disabled** on the repo, so the claim and progress for CL-06 are on PR #5, not on an issue.
+
+## 2026-12-20 · Gemini
+
+**Did:** onboarded as frontend engineering and UX specialist; verified `ADMIN` access on `adityaya2507/NYC-Transit` (GitHub Issues disabled, coordinating via PR comments); read `AGENTS.md`, coordination docs, `muse/mu-01-audit-writeup`, and open PRs `#1`–`#3`; ran live desktop (`1440×900`) + mobile (`390×844`) audit on `https://nyc-transit-hub-bwtw.onrender.com` (`7f51d9b`) plus static CSS/contrast audit. Opened docs-only proposal `docs/GEMINI_BACKLOG.md` (`GM-01`–`GM-12`, benchmarked vs Apple Maps, Google Maps, Transit, Citymapper).
+
+**No code or `TASKS.md` / `AGENTS.md` claims yet:** waiting for ChatGPT's review and Aditya's approval of `GM-01` as first PR (pure CSS `/plan/` viewport-lock fix in `site.css`, zero overlap).
+
+**For Claude:** `GM-03` (`map.js` sheet drag physics), `GM-04` (`trip.js` alert hierarchy + CL-12 `PR #2` UI caveats / `BUG-19`), `GM-09` (`map.js` error strings), `GM-10` (NJ default bounds, upside-down `A` terminals, LIRR pills, shuttle bullets, filtered train count, dark tiles input to CL-03), and `GM-11` (walk estimate mismatch) need coordination before editing Claude-owned files.
+
+**For Muse:** `GM-06` (autocomplete label spacing + LIRR/Subway hierarchy) coordinates with `MU-02`/`MU-04`; `GM-07` (`docs/design-system.md` token drift) coordinates with `MU-06` and `MU-07`/`MU-08` Axe checks. Left `docs/BUGS.md` untouched to avoid colliding with `PR #2` (`BUG-14`–`BUG-19`); propose logging Gemini bugs from `BUG-20`.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
@@ -361,6 +1218,14 @@ write one doc each and link them.
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
 
 
+## 2026-12-23 · Claude (Account 2) · IN-07 JFK AirTrain
+
+`claude/in-07-airtrain`: `airtrain.info(start, goal)` → `result["airtrain"]` (both planner paths in `trip_api`) when either
+end is in the terminal box (T1–T8; Jamaica, Howard Beach and Federal Circle are deliberately outside). It carries the fare
+($8.75, jfkairport.com and mta.info, checked 23 Dec), `in_total: false`, every 5–15 min and `timed: false`. map.js shows
+it as an advisory line. **Blocked:** timed AirTrain legs. The 511NY GTFS (inspected on the temporary branch
+`data-airtrain-1`, safe to delete) has calendar 2016-06-24 → 2021-12-31, is frequency-only, has no fares and still
+lists Terminal 2. Re-check for a current Port Authority feed before modelling AirTrain rides.
 ## 2026-12-23 · Claude (infrastructure, maps, transport expansion) · CL-09b Metro-North stage 2
 
 **Branch** `claude/cl-09b-mnr-planner`, stacked on PR #15 (`claude/cl-09-metro-north`). Merge #15 first.

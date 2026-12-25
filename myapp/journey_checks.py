@@ -1,4 +1,4 @@
-"""Rules every planned trip must obey, and a repeatable set of 560 New York journeys to check them on (CL-17).
+"""Rules every planned trip must obey, and a repeatable set of 2,150 New York journeys to check them on (CL-17, CL-34, CL-38).
 
     python manage.py check_journeys            # all of them (about 5 minutes)
     python manage.py check_journeys --every 8  # a quick sample (the normal test suite runs this one)
@@ -16,17 +16,38 @@ from unittest import mock
 
 from . import planner, timetable
 from . import transit as tr
+from .map_data import distance_km
 
 TIMETABLE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
 SEED = 20261223
 WEDNESDAY, SATURDAY, SUNDAY = 12, 15, 16  # July 2017
+INDEPENDENCE_DAY = 4  # Tue 4 July 2017: the A and B divisions run their Saturday service
 MIN_CHANGE_SECONDS = 60
 MAX_WAIT_SECONDS = 45 * 60  # between two trains, except overnight
 MAX_EARLY_SECONDS = 60 * 60  # an arrive-by trip shouldn't get there more than an hour early, except overnight
 ROUNDING_MINUTES = 1.5
+WALKABLE_M = 2000  # two addresses this close may get "no train trip" (walking is quicker): not wrong
 SUSPENDABLE = ["1", "2", "4", "6", "7", "A", "C", "E", "F", "N", "Q", "R", "L", "D"]
 COUNTS = {"depart": 120, "overnight": 80, "arrive_by": 120, "step_free": 80, "disrupted": 60, "weekend": 40,
-          "address": 40, "railroad": 20}
+          "address": 40, "railroad": 20, "planned_work": 40,
+          # CL-34: appended so the 600 journeys above keep their random draws.
+          "holiday": 40, "weekend_overnight": 40, "arrive_by_weekend": 40, "step_free_arrive_by": 30,
+          "step_free_disrupted": 30, "short_walk": 40, "excluded_line": 40, "preferred_line": 30,
+          "big_complex": 60, "address_overnight": 30, "planned_work_night": 40, "railroad_weekend": 20,
+          "disrupted_weekend": 30,
+          # CL-34, second batch (Aditya: 2,000 journeys, every borough, airports), again appended.
+          "borough_pair": 200, "airport_jfk_to": 40, "airport_jfk_from": 40, "airport_lga": 40,
+          "depart_more": 200, "arrive_by_more": 120, "step_free_more": 80, "overnight_more": 80,
+          "disrupted_more": 60, "planned_work_more": 60, "address_more": 60, "delayed_only": 40,
+          # CL-38: planned work with replacement shuttle buses, appended last.
+          "planned_work_shuttle": 60}
+BOROUGH_PAIR_EACH = 8  # journeys for every ordered pair of the five boroughs (5 x 5 x 8 = 200)
+JFK_TERMINALS = (40.6413, -73.7781)  # between Terminals 4 and 5
+LGA_TERMINALS = (40.7744, -73.8726)  # Terminal B
+AIRPORT_SPREAD = (.003, .004)  # lat, lon: anywhere around the terminal area
+SHORT_WALK_M = 400  # "short_walk" journeys: the rider walks at most this far to the first stop and from the last
+BIG_COMPLEX_STATIONS = 3  # "big_complex" journeys start or end in a complex joining at least this many stations
+PLANNED_WORK_STATIONS = (3, 7)  # a weekend suspension closes this many stations in a row (from, to)
 
 
 @dataclass
@@ -91,6 +112,116 @@ def cases(table):
                                     "depart": at(WEDNESDAY, [8, 12, 18])}))
     for _ in range(COUNTS["railroad"]):
         out.append(Case("railroad", {**pair(), "modes": ["subway", tr.LIRR], "depart": at(WEDNESDAY, [8, 12, 18])}))
+    # CL-28: weekend work closes a stretch of one line (no trains between two stations). Last, so the
+    # random draws above (and the journeys they pick) stay the same.
+    patterns = defaultdict(list)
+    for p in table.patterns:
+        if p["route"] in SUSPENDABLE and len(p["stops"]) > PLANNED_WORK_STATIONS[1]:
+            patterns[p["route"]].append(p["stops"])
+    for _ in range(COUNTS["planned_work"]):
+        line = rnd.choice(sorted(patterns))
+        stops = rnd.choice(patterns[line])
+        size = rnd.randint(*PLANNED_WORK_STATIONS)
+        first = rnd.randrange(1, len(stops) - size)  # at least one open station on each side
+        closed = frozenset(stops[first:first + size])
+        # From one side of the closed stretch to the other, on that line: the trip the work gets in the way of.
+        ends = {"start": rnd.choice(stops[:first]), "goal": rnd.choice(stops[first + size:])}
+        if ends["start"] in closed or ends["goal"] in closed or tr.same_complex(ends["start"], ends["goal"]):
+            ends = pair()  # a pattern that passes a station twice: any trip instead
+        out.append(Case("planned_work", {**ends, "depart": at(rnd.choice([SATURDAY, SUNDAY]), [9, 14, 20]),
+                                         "suspensions": {"segments": {line: closed}}}))
+    out += _more_cases(rnd, pair, at, point, accessible, patterns)
+    out += _second_batch(rnd, pair, at, point, accessible, patterns, boroughs, names)
+    out += _shuttle_batch(rnd, pair, at, patterns)
+    return out
+
+
+def _shuttle_batch(rnd, pair, at, patterns):
+    """CL-38: a closed stretch whose alert offers shuttle buses, and a trip across it or into it."""
+    out = []
+    for _ in range(COUNTS["planned_work_shuttle"]):
+        line = rnd.choice(sorted(patterns))
+        stops = rnd.choice(patterns[line])
+        size = rnd.randint(*PLANNED_WORK_STATIONS)
+        first = rnd.randrange(1, len(stops) - size)
+        closed = frozenset(stops[first:first + size])
+        # Across the stretch, or to a station inside it (only the shuttle stops there).
+        goal = rnd.choice(stops[first + size:] if rnd.random() < 0.5 else stops[first:first + size])
+        ends = {"start": rnd.choice(stops[:first]), "goal": goal}
+        if ends["start"] in closed or tr.same_complex(ends["start"], ends["goal"]):
+            ends = pair()
+        out.append(Case("planned_work_shuttle", {**ends, "depart": at(rnd.choice([SATURDAY, SUNDAY]), [9, 14, 20, 23]),
+                                                 "suspensions": {"segments": {line: closed}, "shuttles": {line: closed}}}))
+    return out
+
+
+def _more_cases(rnd, pair, at, point, accessible, patterns):
+    """CL-34: holidays, weekend nights, step-free with problems, rider preferences and big complexes.
+    Drawn after the CL-17 and CL-28 journeys, from the same random stream, so those don't change."""
+    out = []
+    for _ in range(COUNTS["holiday"]):
+        out.append(Case("holiday", {**pair(), "depart": at(INDEPENDENCE_DAY, [8, 12, 17, 22])}))
+    for _ in range(COUNTS["weekend_overnight"]):
+        late = at(rnd.choice([SATURDAY, SUNDAY]), [1, 2, 3, 4])
+        out.append(Case("weekend_overnight", {**pair(), "depart": late}))
+    for _ in range(COUNTS["arrive_by_weekend"]):
+        out.append(Case("arrive_by_weekend", {**pair(), "arrive_by": at(rnd.choice([SATURDAY, SUNDAY]), [10, 15, 19])}))
+    for _ in range(COUNTS["step_free_arrive_by"]):
+        ask = pair(accessible=True)
+        out_of_order = frozenset(rnd.sample(accessible, 10)) - set(ask.values())
+        out.append(Case("step_free_arrive_by", {**ask, "step_free": True, "arrive_by": at(WEDNESDAY, [9, 18])}, out_of_order))
+    for _ in range(COUNTS["step_free_disrupted"]):
+        ask = pair(accessible=True)
+        out_of_order = frozenset(rnd.sample(accessible, 10)) - set(ask.values())
+        a, late = rnd.sample(SUSPENDABLE, 2)
+        out.append(Case("step_free_disrupted", {**ask, "step_free": True, "depart": at(WEDNESDAY, [9, 17]),
+                                                "problems": {a: "Suspended", late: "Delays"}}, out_of_order))
+    for _ in range(COUNTS["short_walk"]):
+        ends = pair()
+        out.append(Case("short_walk", {"location": point(ends["start"]), "goal_point": point(ends["goal"]),
+                                       "max_walk_m": SHORT_WALK_M, "depart": at(WEDNESDAY, [8, 13, 18])}))
+    for _ in range(COUNTS["excluded_line"]):
+        ends = pair()
+        at_ends = {line for s in _complex_of(ends["start"]) | _complex_of(ends["goal"]) for line in tr.station(s)["lines"]}
+        out.append(Case("excluded_line", {**ends, "exclude": rnd.sample([r for r in SUSPENDABLE if r not in at_ends], 2),
+                                          "depart": at(WEDNESDAY, [8, 13, 18])}))
+    for _ in range(COUNTS["preferred_line"]):
+        out.append(Case("preferred_line", {**pair(), "prefer": rnd.choice(SUSPENDABLE), "depart": at(WEDNESDAY, [8, 13, 18])}))
+    complexes = defaultdict(set)
+    for sid, cid in tr.load_exits()["complexes"].items():
+        complexes[cid].add(sid)
+    served = {s for v in patterns.values() for stops in v for s in stops}
+    hubs = sorted(s for group in complexes.values() if len(group) >= BIG_COMPLEX_STATIONS for s in group if s in served)
+    for _ in range(COUNTS["big_complex"] if hubs else 0):
+        ends, hub = pair(), rnd.choice(hubs)
+        side = rnd.choice(["start", "goal"])
+        other = ends["goal" if side == "start" else "start"]
+        if tr.same_complex(hub, other):
+            continue
+        out.append(Case("big_complex", {**{side: hub, ("goal" if side == "start" else "start"): other},
+                                        "depart": at(rnd.choice([WEDNESDAY, SATURDAY]), [8, 12, 18, 22])}))
+    for _ in range(COUNTS["address_overnight"]):
+        ends = pair()
+        out.append(Case("address_overnight", {"location": point(ends["start"]), "goal_point": point(ends["goal"]),
+                                              "depart": at(WEDNESDAY, [0, 1, 2, 3])}))
+    for _ in range(COUNTS["planned_work_night"]):
+        line = rnd.choice(sorted(patterns))
+        stops = rnd.choice(patterns[line])
+        size = rnd.randint(*PLANNED_WORK_STATIONS)
+        first = rnd.randrange(1, len(stops) - size)
+        closed = frozenset(stops[first:first + size])
+        ends = {"start": rnd.choice(stops[:first]), "goal": rnd.choice(stops[first + size:])}
+        if ends["start"] in closed or ends["goal"] in closed or tr.same_complex(ends["start"], ends["goal"]):
+            ends = pair()
+        out.append(Case("planned_work_night", {**ends, "depart": at(rnd.choice([WEDNESDAY, SATURDAY]), [0, 1, 23]),
+                                               "suspensions": {"segments": {line: closed}}}))
+    for _ in range(COUNTS["railroad_weekend"]):
+        out.append(Case("railroad_weekend", {**pair(), "modes": ["subway", tr.LIRR],
+                                             "depart": at(rnd.choice([SATURDAY, SUNDAY]), [9, 14, 19])}))
+    for _ in range(COUNTS["disrupted_weekend"]):
+        a, b, late = rnd.sample(SUSPENDABLE, 3)
+        out.append(Case("disrupted_weekend", {**pair(), "depart": at(rnd.choice([SATURDAY, SUNDAY]), [10, 16, 21]),
+                                              "problems": {a: "Suspended", b: "Suspended", late: "Delays"}}))
     return out
 
 
@@ -104,6 +235,17 @@ def problems_with(case, answer):
     overnight = (ask.get("depart") or ask["arrive_by"]).hour < 6 or (ask.get("depart") or ask["arrive_by"]).hour == 23
     suspended = {r for r, s in ask.get("problems", {}).items() if s in tr.CLOSED_STATUSES}
     uses_suspended = lambda o: any(leg.get("route") in suspended for leg in o["legs"])
+    segments = (ask.get("suspensions") or {}).get("segments") or {}
+    shuttles = (ask.get("suspensions") or {}).get("shuttles") or {}
+    excluded = set(ask.get("exclude") or ())
+
+    def through_closed(o):  # rides a line where it isn't running (CL-28)
+        for leg in o["legs"]:
+            # a replacement shuttle bus (CL-38) runs where the line doesn't
+            shut = segments.get(leg.get("route")) if leg["kind"] == "ride" and leg.get("mode") != "shuttle" else None
+            if shut and ({leg["from"].get("id"), leg["to"].get("id")} | {s.get("id") for s in leg.get("stops", [])}) & shut:
+                return True
+        return False
     for o in answer["options"]:
         rides = [leg for leg in o["legs"] if leg["kind"] == "ride"]
         if not rides:
@@ -123,7 +265,7 @@ def problems_with(case, answer):
             if times != sorted(times):
                 found.add("stops out of order")
             visited += [s["id"] for s in leg["stops"][:-1] if s.get("id")]
-        if len(visited) != len(set(visited)):
+        if len(visited) != len(set(visited)) and not ({rides[0]["from"].get("id"), rides[-1]["to"].get("id")} & _one_way_stations()):
             found.add("rides through a station twice")
         for before, after in zip(rides, rides[1:]):
             gap = after["depart"] - before["arrive"]
@@ -139,10 +281,20 @@ def problems_with(case, answer):
                 found.add("waits over 45 minutes for a change")
         if uses_suspended(o) and not (o["disrupted"] and all(uses_suspended(x) for x in answer["options"])):
             found.add("uses a suspended line though another way exists")
+        for leg in rides:
+            if leg.get("mode") == "shuttle":  # CL-38: only where the alert says the buses run, across the work
+                if leg["route"] not in shuttles:
+                    found.add("a shuttle bus where none runs")
+                elif not ({s.get("id") for s in leg.get("stops", [])} & shuttles[leg["route"]]):
+                    found.add("a shuttle bus away from the closed stretch")
+        if through_closed(o) and not all(through_closed(x) for x in answer["options"]):
+            found.add("rides through planned work though another way exists")
         for end, leg, side in (("start", o["legs"][0], "from"), ("goal", o["legs"][-1], "to")):
             sid = (leg.get(side) or {}).get("id")
             if end in ask and not (sid and tr.same_complex(sid, ask[end])):
                 found.add(f"doesn't {'start' if end == 'start' else 'end'} where the rider asked")
+        if excluded & {leg.get("route") for leg in rides}:
+            found.add("uses a line the rider excluded")
         if o["transfers"] != len(rides) - 1:
             found.add("wrong number of changes")
         if abs((o["arrive_at"] - o["leave_at"]) / 60 - o["minutes"]) > ROUNDING_MINUTES:
@@ -158,11 +310,70 @@ def problems_with(case, answer):
     return sorted(found)
 
 
+def _no_trip_expected(case, table):
+    """No timed trip is the right answer when a station at either end has no trains that day (Wall St's 2/3
+    on 2017 weekends) or the two places are within a walk (CL-34). The app then answers with typical times."""
+    ask = case.ask
+    when = ask.get("depart") or ask.get("arrive_by")
+    day = timetable.service_day(when)[0]
+    for sid in (ask.get("start"), ask.get("goal")):
+        if sid and not any(sid in p["stops"] and any(table.runs(svc, day) for svc in p["trips"]) for p in table.patterns):
+            return True
+    a = ask.get("location") or (ask.get("start") and _where(ask["start"]))
+    b = ask.get("goal_point") or (ask.get("goal") and _where(ask["goal"]))
+    return bool(a and b and distance_km(a, b) * 1000 <= WALKABLE_M)
+
+
+def _complex_of(sid):
+    """The station and every station joined to it inside the gates (Myrtle-Wyckoff: the M and the L)."""
+    complexes = tr.load_exits()["complexes"]
+    return {sid} | ({other for other, c in complexes.items() if c == complexes[sid]} if sid in complexes else set())
+
+
+def _where(sid):
+    s = tr.station(sid)
+    return (s["lat"], s["lon"])
+
+
+def _one_way_stations():
+    """Stations trains stop at in one direction only (Aqueduct Racetrack: Manhattan-bound only). Getting
+    there, or away, can mean riding one stop past and coming back, which isn't backtracking (CL-34)."""
+    table = timetable.current()
+    if table is None:
+        return frozenset()
+    key = id(table)
+    if _ONE_WAY.get("key") != key:
+        directions = defaultdict(set)
+        for p in table.patterns:
+            for sid in p["stops"]:
+                directions[sid].add(p["dir"])
+        _ONE_WAY.update(key=key, stations=frozenset(sid for sid, d in directions.items() if len(d) == 1))
+    return _ONE_WAY["stations"]
+
+
+_ONE_WAY = {}
+
+
+def _planned_work_avoidable(case, answer):
+    """Every option rides through the closed stretch: right only if there's no way at all without that line."""
+    segments = (case.ask.get("suspensions") or {}).get("segments") or {}
+    if not segments or not answer["options"]:
+        return []
+    shut = lambda leg: segments.get(leg.get("route")) or frozenset()
+    touches = lambda leg: leg["kind"] == "ride" and leg.get("mode") != "shuttle" and bool(
+        ({leg["from"].get("id"), leg["to"].get("id")} | {s.get("id") for s in leg.get("stops", [])}) & shut(leg))
+    if not all(any(touches(leg) for leg in o["legs"]) for o in answer["options"]):
+        return []  # problems_with judges the mixed case
+    without = planner.plan_timed(live=False, **{**case.ask, "exclude": [*case.ask.get("exclude", ()), *segments]})
+    return ["rides through planned work though another way exists"] if without and without["options"] else []
+
+
 def run(every=1, table=None, progress=None):
     """Plan every `every`th journey. Returns (number checked, [(case, problems)], [refused cases]).
 
     Refused = no answer to a step-free trip. That's right when the elevator that's out is on the only
-    way there (St George, say), so it's reported but isn't wrong. Any other trip must get an answer."""
+    way there (St George, say), so it's reported but isn't wrong. So is no answer when an end has no trains
+    that day or the two places are a walk apart (_no_trip_expected). Any other trip must get an answer."""
     table = table or load_timetable()
     chosen = cases(table)[::every]
     wrong, refused = [], []
@@ -170,12 +381,76 @@ def run(every=1, table=None, progress=None):
         for n, case in enumerate(chosen, 1):
             with mock.patch("myapp.planner._blocked_stations", return_value=(set(case.blocked), True)):
                 answer = planner.plan_timed(live=False, **case.ask)
-            if answer is None and case.kind == "step_free":
+            if answer is None and (case.kind.startswith("step_free") or _no_trip_expected(case, table)):
                 refused.append(case)
             elif answer is None:
                 wrong.append((case, ["no answer"]))
-            elif found := problems_with(case, answer):
+            elif found := problems_with(case, answer) or _planned_work_avoidable(case, answer):
                 wrong.append((case, found))
             if progress:
                 progress(n, len(chosen))
     return len(chosen), wrong, refused
+
+
+def _second_batch(rnd, pair, at, point, accessible, patterns, boroughs, names):
+    """CL-34, second batch: every pair of boroughs, the airports, and more of every everyday kind."""
+    out = []
+    for a in names:
+        for b in names:
+            for _ in range(BOROUGH_PAIR_EACH):
+                start, goal = rnd.choice(boroughs[a]), rnd.choice(boroughs[b])
+                if tr.same_complex(start, goal):
+                    continue
+                day = rnd.choice([WEDNESDAY, WEDNESDAY, SATURDAY, SUNDAY])
+                out.append(Case("borough_pair", {"start": start, "goal": goal, "depart": at(day, [7, 10, 13, 16, 19, 22])}))
+
+    def near(spot):
+        return (round(spot[0] + rnd.uniform(-AIRPORT_SPREAD[0], AIRPORT_SPREAD[0]), 5),
+                round(spot[1] + rnd.uniform(-AIRPORT_SPREAD[1], AIRPORT_SPREAD[1]), 5))
+    for _ in range(COUNTS["airport_jfk_to"]):
+        out.append(Case("airport_jfk_to", {"start": pair()["start"], "goal_point": near(JFK_TERMINALS),
+                                           "depart": at(rnd.choice([WEDNESDAY, SATURDAY]), [5, 9, 14, 19, 23])}))
+    for _ in range(COUNTS["airport_jfk_from"]):
+        out.append(Case("airport_jfk_from", {"location": near(JFK_TERMINALS), "goal": pair()["goal"],
+                                             "depart": at(rnd.choice([WEDNESDAY, SUNDAY]), [6, 11, 16, 21])}))
+    for _ in range(COUNTS["airport_lga"]):
+        ends = pair()
+        ask = {"start": ends["start"], "goal_point": near(LGA_TERMINALS)} if rnd.random() < .5 else \
+            {"location": near(LGA_TERMINALS), "goal": ends["goal"]}
+        out.append(Case("airport_lga", {**ask, "depart": at(WEDNESDAY, [7, 12, 17, 21])}))
+    for _ in range(COUNTS["depart_more"]):
+        out.append(Case("depart_more", {**pair(), "depart": at(rnd.choice([WEDNESDAY, SATURDAY, SUNDAY]), list(range(5, 23)))}))
+    for _ in range(COUNTS["arrive_by_more"]):
+        out.append(Case("arrive_by_more", {**pair(), "arrive_by": at(rnd.choice([WEDNESDAY, SATURDAY]), list(range(6, 24)))}))
+    for _ in range(COUNTS["step_free_more"]):
+        ask = pair(accessible=True)
+        out_of_order = frozenset(rnd.sample(accessible, 10)) - set(ask.values())
+        out.append(Case("step_free_more", {**ask, "step_free": True,
+                                           "depart": at(rnd.choice([WEDNESDAY, SUNDAY]), [7, 12, 15, 20])}, out_of_order))
+    for _ in range(COUNTS["overnight_more"]):
+        late = at(rnd.choice([WEDNESDAY, SATURDAY, SUNDAY]), [0, 1, 2, 3, 4, 5])
+        out.append(Case("overnight_more", {**pair(), "depart": late}))
+    for _ in range(COUNTS["disrupted_more"]):
+        a, late = rnd.sample(SUSPENDABLE, 2)
+        out.append(Case("disrupted_more", {**pair(), "depart": at(WEDNESDAY, [7, 12, 18, 22]),
+                                           "problems": {a: rnd.choice(["Suspended", "Part Suspended"]), late: "Delays"}}))
+    for _ in range(COUNTS["planned_work_more"]):
+        line = rnd.choice(sorted(patterns))
+        stops = rnd.choice(patterns[line])
+        size = rnd.randint(*PLANNED_WORK_STATIONS)
+        first = rnd.randrange(1, len(stops) - size)
+        closed = frozenset(stops[first:first + size])
+        ends = pair() if rnd.random() < .5 else {"start": rnd.choice(stops[:first]), "goal": rnd.choice(stops[first + size:])}
+        if ends["start"] in closed or ends["goal"] in closed or tr.same_complex(ends["start"], ends["goal"]):
+            ends = pair()
+        out.append(Case("planned_work_more", {**ends, "depart": at(rnd.choice([SATURDAY, SUNDAY]), [7, 11, 15, 19, 23]),
+                                              "suspensions": {"segments": {line: closed}}}))
+    for _ in range(COUNTS["address_more"]):
+        ends = pair()
+        out.append(Case("address_more", {"location": point(ends["start"]), "goal_point": point(ends["goal"]),
+                                         "depart": at(rnd.choice([WEDNESDAY, SATURDAY]), [7, 11, 15, 19, 22])}))
+    for _ in range(COUNTS["delayed_only"]):
+        delayed = rnd.sample(SUSPENDABLE, 2)
+        out.append(Case("delayed_only", {**pair(), "depart": at(WEDNESDAY, [8, 17]),
+                                         "problems": {r: "Delays" for r in delayed}}))
+    return out
