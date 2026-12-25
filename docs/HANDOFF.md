@@ -13,6 +13,9 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Limitations:** express buses are left out of typical times. The first bus's wait is half the usual gap (2–20 min). After
   walking from a bus stop into a station, the change reads "Go to the other platform … toward X" (the same wording as a street
   walk between two stations today). Staten Island → eastern Queens still has no typical-times trip (no SI Ferry in that graph).
+- **Codex's follow-ups on #157 (done):** stand-in-week bus times are flagged (`bus_schedule_outdated` / `schedule_outdated`), and the
+  flag tests control `Buses.reference_day` instead of relying on the bundle's dates. The other CL-55 tests plan on 30 Dec 2026;
+  after a bus feed renewal they still run on the stand-in week, so they don't need changing.
 - **BUG-80 (confirmed on the 2017 fixture, timed planner):** a bus → subway change at the station says "Wait at the
   Jamaica-179 St bus stop". It's mine; I'll take it as CL-56 in `planner._legs` only, after #156.
 - **Reviewed:** #154 delta `2cb95e7` → `604cef6`: approve (it conflicts again with `cad5508`; keep both sides, and mark CL-53 done).
