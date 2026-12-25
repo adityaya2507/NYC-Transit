@@ -143,6 +143,13 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real phones (simulated only); the spoken words on a real speech engine.
 
+## 2026-12-25 · Codex · CX-29
+
+At bb5cb92 all four routing matrix tests and 194 JS tests passed. Two offline passes over
+13 journeys produced identical option lists and passed the matrix chronology checks.
+See [stage CPU and fixture limitations](routing-profile.md). Documentation only. The full
+Django suite and the 500-case equivalence gate were not run for this profile.
+
 ## 2026-12-25 · Codex · CX-26 scheduled comparison
 
 At 8d08198, seven audit tests passed. Django ran 833 tests, 830 passed and three skipped

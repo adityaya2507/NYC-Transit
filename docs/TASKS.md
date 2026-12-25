@@ -114,7 +114,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-29 · Offline routing CPU profile
 
-In progress · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-29-routing-profile) · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
 
 ## CX-26 · Scheduled journey audit
 
