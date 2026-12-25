@@ -287,7 +287,7 @@ export function leaveText(option, now = Date.now()) {
 }
 
 /** True when a trip rides a bus or the ferry, so "no live prediction for these trains" would be wrong. */
-export const notOnlyTrains = (option) => option.legs.some((l) => l.kind === "ride" && (l.mode === "bus" || l.mode === "ferry" || l.mode === "shuttle"));
+export const notOnlyTrains = (option) => option.legs.some((l) => l.kind === "ride" && (l.mode === "bus" || l.mode === "ferry" || l.mode === "nycferry" || l.mode === "shuttle"));
 
 /** A small "Live" or "Scheduled" tag: where the first train's time comes from. */
 export function sourceTag(option) {
@@ -296,7 +296,7 @@ export function sourceTag(option) {
   const tag = el("p", `source-tag ${live ? "live" : "scheduled"}`);
   tag.append(el("span", "source-dot"), document.createTextNode(live
     ? t("trip.liveTrain", { time: clockText(fromEpoch(ride.depart)) })
-    : ride?.mode === "bus" || ride?.mode === "ferry" || ride?.mode === "shuttle" ? t(`${ride.mode}.at`, { time: clockText(fromEpoch(ride.depart)) })
+    : ride?.mode === "bus" || ride?.mode === "ferry" || ride?.mode === "nycferry" || ride?.mode === "shuttle" ? t(`${ride.mode}.at`, { time: clockText(fromEpoch(ride.depart)) })
       : t("trip.scheduledTrain", { time: clockText(fromEpoch(ride?.depart ?? option.leave_at)) })));
   tag.title = t(live ? "trip.liveHelp" : "trip.scheduledHelp");
   return tag;
@@ -308,6 +308,7 @@ export function routeWords(option) {
     const name = l.mode === "bus" ? t("mode.bus", { route: l.route })
       : l.mode === "shuttle" ? t("shuttle.name", { route: l.route })
       : l.mode === "ferry" ? t("ferry.name")
+        : l.mode === "nycferry" ? t("nycferry.name", { route: l.route_name || l.route })
         : isLirr(l.route) ? t("mode.lirr")
         : isMnr(l.route) ? t("mode.mnr")
           : t("mode.train", { route: l.route });
@@ -565,6 +566,7 @@ function stopsTimeline(leg, nextRide, statuses) {
 }
 
 const boardTitle = (leg, statuses) => (leg.mode === "ferry" ? el("h3", "trip-step-title", t("ferry.board"))
+  : leg.mode === "nycferry" ? el("h3", "trip-step-title", t("nycferry.board", { route: leg.route_name || leg.route }))
   : leg.mode === "shuttle" ? withLines("shuttle.board", [leg.route], statuses, "h3", "trip-step-title")
   : withLines(leg.mode === "bus" ? "bus.board" : "trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title"));
 
@@ -599,6 +601,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       mark.append(icon("arrow-down-up"));
       if (next) body.append(withLines(next.mode === "bus" ? "bus.changeTo" : next.mode === "shuttle" ? "shuttle.changeTo" : "trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
       const how = leg.how === "bus_stop" ? t("bus.waitHere", { place: leg.at?.name || "" })
+        : leg.how === "ferry_landing" ? t("nycferry.waitHere", { place: leg.at?.name || "" })
         : leg.how === "shuttle_stop" ? t("shuttle.waitHere", { place: leg.at?.name || "" })
         : leg.how === "from_shuttle" ? t("shuttle.enter", { place: leg.at?.name || "" })
         : leg.how === "same_platform"
@@ -648,8 +651,10 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       // What you pay boarding this ride: the fare, nothing (free transfer), or an express step-up.
       const paid = leg.fare_paid;
       if (leg.mode === "ferry") body.append(el("p", "meta", t("ferry.typical")));
+      if (leg.mode === "nycferry") body.append(el("p", "meta", t("nycferry.scheduled")));
       if (leg.mode === "shuttle") body.append(el("p", "trip-how shuttle-how", t("shuttle.how", { min: leg.every_min || "" })));
       const fareLine = leg.mode === "ferry" ? t("ferry.free")
+        : leg.mode === "nycferry" ? (paid === 0 ? t("nycferry.sameTicket") : Number.isFinite(paid) ? t("nycferry.ticket", { fare: fareText(paid) }) : t("nycferry.unpriced"))
         : leg.mode === "shuttle" ? t("shuttle.free")
         : leg.after_shuttle && paid === 0 ? t("shuttle.reentry") // D-014: free re-entry not confirmed by the MTA
         : leg.sir_free ? t("sir.free")
@@ -671,7 +676,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const leaving = when.mode === "now" && !isTimed(option) ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
       if (isTimed(option) && Number.isFinite(leg.depart)) {
         const at = el("p", `trip-live ${leg.live ? "live" : "scheduled"}`);
-        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? (leg.schedule_outdated ? "bus.atEstimated" : "bus.at") : leg.mode === "ferry" ? "ferry.at" : leg.mode === "shuttle" ? "shuttle.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
+        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? (leg.schedule_outdated ? "bus.atEstimated" : "bus.at") : leg.mode === "ferry" ? "ferry.at" : leg.mode === "nycferry" ? "nycferry.at" : leg.mode === "shuttle" ? "shuttle.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
         body.append(at);
       }
       if (leg.mode === "bus" && Array.isArray(departures[i]) && departures[i].length) {

@@ -40,6 +40,12 @@ after its timetable time, like a train. Buses and shuttle buses now get `BUS_MIS
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
 
+## 2026-12-25 · Codex · CX-25
+
+[Offline measurements](endpoint-baseline.md) cover six handlers at one, four and eight workers on 0eb91a2.
+A separate comparison includes the four pending Codex PRs. Account 2 to sequence #38 → #74 → #3 → #140.
+Muse and Claude Account 1 to review fixture realism. Shared planner and health code untouched.
+
 ## 2026-12-25 (16:00 UTC) · Claude (Account 1) · CL-44 live trains that won't stop where you get off; #141, #118
 
 - **CL-44 (BUG-66), first item of ChatGPT's P0-1 (dynamic disruption).** The live feed already drops cancelled trains and stops a train skips at the boarding station. But a ride's live times counted every train of the line. `station_arrivals(station, to=...)` now marks each live subway train `stops_at` from its remaining stop list (`_reaches`). `departuresFor` drops `stops_at: false`. Navigation, journey mode and the commute card pass the ride's `to.id`. Railroad trains have no stop list in our parse, so they're unchanged. The station board (map) doesn't pass `to`, so it's unchanged too.
@@ -1297,3 +1303,21 @@ MobilityData) has calendar.txt ending 13–14 Nov 2026, so there's no current sc
 wheelchair_boarding, and platforms as separate stops with no parent_station (`place_*` rows exist but aren't linked).
 Inspected by the read-only `path-inspect.yml` on branch `data-path-1` (safe to delete). Re-check before building; never
 plan PATH trips from an expired schedule.
+
+
+## 2026-12-23 · Claude (Account 2) · IN-06b NYC Ferry in trip planning
+
+`claude/in-06b-nyc-ferry-planner` (stacked on #31). **Account 1, please review: routing.**
+- `planner._ferry_extras` adds ferry routes, landing start and goal nodes (within 1 km) and landing↔subway walks (800 m)
+  per request, through `_combine` + `_merge_network`. The shared network is untouched, and so is the typical-times
+  planner.
+- Landings are off-network nodes like bus stops (`_is_landing`, `_off_network`, `_place` → `{"id": None, "landing"}`).
+- Gating: allowed when `nycferry` is in modes. Otherwise there is one extra run, kept only if it saves 10 min or more
+  (`FERRY_MIN_SAVING_SECONDS`), plus a fallback when nothing else reaches the goal. `avoid=ferry` covers both ferries.
+- **No stale schedules:** `_ferry_network(day)` returns None unless the ferry timetable covers that very day. This
+  deliberately differs from the railroads' nearest-weekday fallback.
+- Fares: `fares.nycferry_price()` uses the single published fare, or None. One ticket covers ferry changes within
+  120 min. The price is included in `total` and kept out of `omny_total`. The new flags are `nycferry` and
+  `nycferry_unpriced`.
+- **Antigravity:** new `nycferry.*` strings, `trip.plusFerry`, NYC Ferry bullets (`NYCF_LINES`), and the "ferry_landing"
+  transfer. There's no mode toggle in the UI yet (stage 3: map layer, landings in search, a mode button).
