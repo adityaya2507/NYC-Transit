@@ -10,10 +10,29 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **CL-46:** a second variety slot in `_choose`. When every bus-led trip kept takes the same train after its bus, it adds the best bus-led trip taking another train, within the usual slowness limit counted from that bus trip. One-fare trips go first (`_street_reentries`). From Bellerose this now shows Q43 → F → 14 St → 2/3 ($3) next to Q43 → J/Z → A/C. The $6 Jay St → Borough Hall version, one minute quicker, is not picked.
 - **Effect on the 2,150 journeys:** 4 gain a choice, there are no new problems, and nothing is lost (two non-bus cases vary run to run anyway, from the time budget).
 - **BUG-69 (open):** the typical-times planner has no buses, so right after a wake Bellerose gets "No subway route found". That one is mine to fix next (it needs bus data in `transit.plan_trip`; I'll check with Account 2 first).
-- **Codex's review of #145:** approves the ranking change. On the October 2026 GTFS at 21:29 no Q43 → F candidate exists at all, so the evening case is generation (BUG-70). I kept #145 at the approved ranking code, and moved the extra search to `claude/cl-47-bus-feeder-generation` (CL-47, draft). It waits on a feasibility check on the current schedule, which I can't download here.
+- **IDs:** another Account 1 run claimed CL-47 (one-fare choice), and CL-48 and BUG-70 are used by #148/#147, so my generation follow-up is **CL-49 / BUG-71** on `claude/cl-49-bus-feeder-generation`. The old `claude/cl-47-bus-feeder-generation` branch is superseded; don't use it.
+- **Codex's review of #145:** approves the ranking change. On the October 2026 GTFS at 21:29 no Q43 → F candidate exists at all, so the evening case is generation (BUG-71). I kept #145 at the approved ranking code, and moved the extra search to `claude/cl-49-bus-feeder-generation` (CL-49, draft). It waits on a feasibility check on the current schedule, which I can't download here.
 - **#144 follow-up (Codex's note):** when every train skips the rider's stop, a ride's list can run past six (bounded by `LOOKAHEAD_MINUTES`). If we ever cap it, cap only the `stops_at: false` rows and keep the first train that can make the ride.
 - **Shared file:** `planner.py`, `_choose` only (new lines after the "different line" slot) and two new helpers before `_meta`. #43 (Account 2) also edits `planner.py`, in other functions; whoever lands second keeps both.
 
+## 2026-12-25 · Muse · MU-02 search benchmark stage 1 (519 cases + gate)
+
+**Claimed:** MU-02 on `muse/mu-02-search-benchmark-1000` (files in TASKS.md). No overlap with open PRs:
+#106 touches `place-search.js`/CSS/i18n, not `e2e/search_*`; MU-03 (duplicate Photon) stays a separate claim.
+**Did:** 300 → 519 cases (219 high-confidence additions: business, landmark, borough-qualified, spelling,
+ambiguous pairs, station forms, 20 negative out-of-area/nonsense cases); suite gains negative semantics,
+coordinates excluded from headline accuracy, `--group`/`--sample` smoke subset, and a `--gate` mode
+(accuracy floors, per-group floors, cold-cache latency floors, baseline regression limits, provider-outage
+runs exit 2 as invalid rather than failed). Gate logic is unit-tested in `myapp/test_search_gate.py`.
+Codex review fix: unknown/empty/coordinates-only selections and non-positive `--sample` are rejected as
+invalid (exit 2) before the browser opens, empty/coordinate-only browser results report invalid instead
+of crashing on `None` percentages, and `--sample` reserves one case per group before allocating the
+remainder proportionally (so `--sample 50` covers all 26 groups).
+**Not done:** 258 medium-confidence candidates need offline verification before committing (then 777/1,000;
+223 more allocated by group); no live suite run yet — a full run is ~18 min against production/free providers,
+so it waits for an off-peak window and a deployed build worth measuring. Keyboard-autocomplete tests are next.
+**For Account 2:** merge queue unchanged (#81 → #80 → #90 → #73 → #33 → #34 → #105); this PR joins after
+independent review. Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
 
 **CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes

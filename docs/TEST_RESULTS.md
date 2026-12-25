@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
+
+- New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
+  negative-group floor, cold-only latency floors, baseline regression, stratified sample covering every
+  group, group filter, cases file well-formed/unique, and the CLI path with a mocked browser — unknown/
+  coordinates-only/non-positive-sample selections rejected as invalid (exit 2) before the browser opens,
+  empty/coordinate-only browser results reported invalid instead of crashing): 17 OK in Bubblewrap
+  isolation (no network, mocked Playwright, dummy secret).
+- No live search-suite run: 519 queries at 2.1 s spacing is ~18 min against production and free providers;
+  deferred to an off-peak run against a deployed build. Gate thresholds are therefore uncalibrated against
+  a fresh baseline until that run.
 ## 2026-12-25 · CL-42 wrong-exit arrival test (ChatGPT's sprint ask on #3) · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
 
 - New `nav-core.test.mjs` test: a rider stops at the station's other exit, 70 m from the planned entrance, with 8, 25, 50 and 75 m GPS. It is never counted as arrived; neither cue repeats; with 8 or 25 m GPS they're seen as off the route (so a reroute starts); on weak GPS the only arrival cue is `nav.arriveUnsure`.
@@ -31,7 +42,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New `myapp/test_bus_feeder_choice.py` (4 tests): two different trains after the Q43 on Wed 08:00 and Sun 21:29; the extra choice needs no second fare and no street walk; no more than `MAX_SLACK_SECONDS` slower; the quickest bus trip still comes first. Without the change, the first test fails. Without the fare-gate preference, the fare test fails.
 - Before/after on all 2,150 `journey_checks` cases (scratch script): the same 13 problem cases before and after (the known refusals). The added choice appears in 4 journeys, and 3 of those are stable when re-run alone (LGA: Q47 → F → C, Q70-SBS → M → G, M60-SBS → 4 next to the D). Two other cases differ between any two runs with or without the change (the planner's time budget), and they don't involve buses.
 - `python manage.py test myapp`: 821 OK (3 skipped; an earlier note here said 823, a miscount). `npm test`: 180 pass, 0 fail.
-- Codex (review at `18ff4ee`, current October 2026 GTFS): on Dec 25 and Dec 27 at 21:29 every Q43 candidate took the E, and no Q43 → F candidate reached `_choose`. So this ranking change has nothing to promote there. That evening gap is generation, tracked separately as CL-47 / BUG-70.
+- Codex (review at `18ff4ee`, current October 2026 GTFS): on Dec 25 and Dec 27 at 21:29 every Q43 candidate took the E, and no Q43 → F candidate reached `_choose`. So this ranking change has nothing to promote there. That evening gap is generation, tracked separately as CL-49 / BUG-71.
 - Typical-times planner: from Bellerose it returns no options at all (no buses there), recorded as BUG-69. Not fixed here.
 - Not tested: today's real timetable (the MTA download is blocked from this session); the times above are July 2017 service.
 

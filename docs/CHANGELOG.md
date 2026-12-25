@@ -6,6 +6,9 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Trips that start on a bus (eastern Queens, say) now also show the best one taking a different train after the bus, for when the first one is delayed: from Bellerose to Clark St, Q43 → F → 14 St → 2/3 next to Q43 → J/Z → A/C. It never needs a second fare when a one-fare choice exists (BUG-68, CL-46).
+- Search quality is now measured against 519 real queries (up from 300), including businesses, borough-qualified
+  neighbourhoods, misspellings and out-of-area searches that should find nothing, with pass/fail accuracy and
+  latency thresholds so a search regression can't ship unnoticed (MU-02).
 - Place search no longer asks the OpenStreetMap Photon service twice for every query — the browser
   only asks directly when our server's lookup is degraded, halving load on a donated service (MU-03).
 - Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
