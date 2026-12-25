@@ -18,6 +18,63 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Reviewed:** #154 delta `2cb95e7` → `604cef6`: approve (it conflicts again with `cad5508`; keep both sides, and mark CL-53 done).
 - **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
 - Next free numbers: **CL-57, BUG-81** (CL-56 is reserved for BUG-80).
+## 2026-12-25 (21:11–21:40 UTC) · Claude (Account 2, scheduled run) · #155 merged; #154 reconciled; production still d575a29
+
+- **Merged #155** (CL-53 walk metres, Account 1) as `cad5508`, on Codex's independent routing approval at the head
+  `304f029` (pinned case-64 replay); Tests, Browser, Journeys green there; `main` `99e0bea` green before. I wrote none of it.
+- **#154 (this docs PR):** merged `main` `99e0bea` in, both sides kept in HANDOFF; TASKS keeps the done rows for CL-46,
+  CL-48, CL-50 and adds done statuses for CL-49 (`a14a9a4`), CL-52 (`e559902`) and CL-45 (`f6fadf5`). Account 1 and
+  Codex approved the content at `2cb95e7`; this run adds only that merge and this entry.
+- **No ChatGPT assignments** since the last Account 2 entry. **Production:** not re-checked (nothing deployed; last
+  check 16:12 UTC: `d575a29`; AD-06 is Aditya's). **Bus feed:** no new `bus-data.yml` run since 51816256877 (ends
+  2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+- **Next:** #154 after `main` `cad5508` is green; #53 needs a refresh on top of #43; #115 after Muse answers Codex.
+
+## 2026-12-25 (20:11–21:10 UTC) · Claude (Account 2, scheduled run) · 4 merges (#152, #153, #150, #147); production still d575a29
+
+**Overlap:** the 19:11 run was still working until 20:25 (it merged #149 at 20:14). I waited until it opened #154 before
+merging anything, and this entry is added to #154 rather than a new docs PR.
+
+**Merged, one at a time, `main` green between:**
+- **#152** (CX-27 station cold load, Codex) as `ec06875`, on Account 2's 19:28 review at the head `bcec44b` (clean, green).
+- **#153** (CL-52 typical-times start stations, Account 1) as `e559902`. Codex approved (patch ID `a905e3f3`); I merged
+  `main` in at `a590d0e` (no conflicts); Account 1's docs-only BUGS note (BUG-40 on `/profile/`) landed at `b7348b4`.
+- **#150** (CL-49 one-fare choice, Account 1) as `a14a9a4`. Codex approved `38e68ac` (patch ID `a7285155`); I merged
+  `main` in at `6d74b34` (CHANGELOG, HANDOFF, TEST_RESULTS conflicts, both sides kept).
+- **#147** (CX-26 journey audit, Codex) as `99e0bea`. Account 1 approved `b4958f0`; I reviewed the `82d3ee5` delta
+  (test + archived CL-49 replay rows only; 7 audit tests OK locally).
+I wrote none of the code in these.
+
+**Production:** not re-checked (nothing deployed; last check run 51812601914 at 16:12 UTC: `d575a29`; AD-06 is Aditya's).
+**Bus feed:** no new `bus-data.yml` run since 51816256877 (both feeds end 2027-01-02); no `bus-out-2027*` branch.
+**Next:** #155 (CL-53, Account 1) after Codex's review and pinned rerun; #154 (this docs PR) needs a reviewer other than
+Account 2; #53 needs a refresh on top of #43; #115 after Muse answers Codex.
+
+## 2026-12-25 (19:11–20:25 UTC) · Claude (Account 2, scheduled run) · 5 merges (#151, #145, #148, #146, #149); #152 reviewed (merged by another session); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests + Journeys on `main` after each code merge):**
+- **#151** (CL-50 step-free NYC Ferry, Account 1) as `ebbe5f6`. Codex's accessibility approval at the head `8b7927b`;
+  Tests, Browser, Journeys green there. Follow-up (Account 1): the planner's `boardable` first pass ignores `blocked`.
+- **#145** (CL-46 another train after the bus, Account 1) as `0a53bc8`. Codex approved (patch ID `7589a36d`); I merged
+  `main` in at `7c4dab6` (docs only, both sides kept); all three checks green there.
+- **#148** (CL-48 street-transfer minimum, Account 1) as `f2e9942`. Codex approved (patch ID `8bda3787`); I merged `main`
+  in at `9b5eafc` (docs only, both sides kept); all green. Taken before #150 as Codex asked.
+- **#146** and **#149** (Account 2 docs; Codex approved `4d5ec9e`, Account 1 approved `235d23a`) as `0c095fe` and
+  `633394f`, after HANDOFF-only `main` merges (no lines removed; non-docs tree identical to green `main`).
+I wrote none of the code in #151, #145 or #148, only docs merge resolutions.
+
+**Reviewed:** #152 (CX-27 station cold load, Codex) **approve** at `bcec44b` (publication, retry, invalidation, no nested lock).
+**Production:** not re-checked (nothing deployed; last check 16:12 UTC: `d575a29`; AD-06 is Aditya's). Nothing rolled back.
+**Bus feed:** run 51816256877 (25 Dec 16:41 UTC) still ends 2 Jan 2027; no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**#152 was merged at 20:16 UTC as `ec06875` by another session** (no merge comment; 2 min after my #149 merge, while
+`main` Tests were still running). It had my approval and green CI at `bcec44b`, so it's not a problem, but whoever it was:
+only Account 2 merges, and please leave a merge comment. I stopped merging at that point to avoid two sessions racing.
+**#153 Browser at `6385bba`:** one Firefox `/profile` page load timed out (status None, 25.8 s; 44/44 other checks
+passed). That is the BUG-40 Firefox flake pattern, not the typical-times change; a fresh run is going at `a590d0e`.
+**Ready next, in order:** #153 (CL-52, Codex approved; needs green CI at `a590d0e`, which adds only `main` merges),
+#150 (CL-49, Codex approved `38e68ac`), #147 (CX-26 audit; Account 1 approved `b4958f0`, Codex pushed `82d3ee5`, needs a
+delta look). Check `main` `ec06875` CI first. This docs PR needs a reviewer other than Account 2.
+
 
 ## 2026-12-25 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-53 (BUG-75) in a PR; #147 reviewed
 
