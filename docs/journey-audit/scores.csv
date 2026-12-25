@@ -1,0 +1,101 @@
+id,pair,time,mode,period,coverage,actionable,gap,percent,alternative,reason,duration_band,transfer_delta,walking_m,fare,within5,within10,within10pct,within20pct,competitive
+1,Bronx → Bronx,08:15,rail transit,rush,scheduled,True,0.0,0.0,False,,<30,0,0,3.0,True,True,True,True,True
+2,Bronx → Brooklyn,13:15,rail transit,off-peak,scheduled,True,5.0,8.77,False,,30–60,-1,0,3.0,True,True,True,True,True
+3,Bronx → Manhattan,13:15,rail transit,off-peak,scheduled,False,-1.8,-3.24,False,"verify access walk, verify walking",30–60,-1,397,3.0,False,False,False,False,False
+4,Bronx → Queens,08:15,rail transit,rush,scheduled,False,0.0,0.0,True,verify walking,30–60,0,192,3.0,False,False,False,False,False
+5,Bronx → Staten Island,13:15,ferry scenario,off-peak,scenario,False,0.0,0.0,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,301,6.0,,,,,
+6,Brooklyn → Bronx,17:30,rail transit,rush,scheduled,False,-1.5,-3.09,True,verify access walk,30–60,-2,0,3.0,False,False,False,False,False
+7,Brooklyn → Brooklyn,08:15,rail transit,rush,scheduled,False,-3.5,-11.86,True,"verify transfer walk, verify walking",<30,0,243,6.0,False,False,False,False,False
+8,Brooklyn → Manhattan,23:10,rail transit,off-peak,scheduled,False,-13.0,-49.06,False,verify access walk,<30,-2,0,3.0,False,False,False,False,False
+9,Brooklyn → Queens,23:10,rail transit,off-peak,scheduled,False,-11.0,-18.18,False,verify access walk,>60,0,0,3.0,False,False,False,False,False
+10,Brooklyn → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-60.0,-41.1,False,"ferry unverified, verify access walk, verify transfer walk, verify walking",>60,-2,128,3.0,,,,,
+11,Manhattan → Bronx,13:15,rail transit,off-peak,scheduled,False,-6.5,-9.42,False,"verify access walk, verify walking",>60,-2,288,3.0,False,False,False,False,False
+12,Manhattan → Brooklyn,13:15,rail transit,off-peak,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
+13,Manhattan → Manhattan,13:15,rail transit,off-peak,scheduled,False,0.0,0.0,False,"verify access walk, verify walking",30–60,-1,474,3.0,False,False,False,False,False
+14,Manhattan → Queens,23:10,rail transit,off-peak,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
+15,Manhattan → Staten Island,13:15,ferry scenario,off-peak,scenario,False,0.0,0.0,False,"ferry unverified, verify access walk, verify transfer walk, verify walking",>60,-1,301,6.0,,,,,
+16,Queens → Bronx,23:10,rail transit,off-peak,scheduled,False,0.0,0.0,False,verify walking,>60,0,243,3.0,False,False,False,False,False
+17,Queens → Brooklyn,23:10,rail transit,off-peak,scheduled,False,-7.0,-9.79,True,"verify transfer walk, verify walking",>60,0,493,6.0,False,False,False,False,False
+18,Queens → Manhattan,13:15,rail transit,off-peak,scheduled,False,0.3,0.55,False,"verify access walk, verify walking",30–60,-1,499,3.0,False,False,False,False,False
+19,Queens → Queens,23:10,rail transit,off-peak,scheduled,False,-3.9,-6.72,True,"verify access walk, verify transfer walk, verify walking",30–60,-1,685,6.0,False,False,False,False,False
+20,Queens → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-30.0,-17.44,False,"ferry unverified, verify transfer walk, verify walking",>60,-1,128,3.0,,,,,
+21,Staten Island → Bronx,13:15,ferry scenario,off-peak,scenario,False,-14.0,-13.59,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,301,3.0,,,,,
+22,Staten Island → Brooklyn,13:15,ferry scenario,off-peak,scenario,False,-24.0,-22.64,False,"ferry unverified, verify transfer walk, verify walking",>60,-1,128,3.0,,,,,
+23,Staten Island → Manhattan,13:15,ferry scenario,off-peak,scenario,False,-10.5,-14.38,False,"ferry unverified, verify access walk, verify transfer walk, verify walking",>60,-2,301,3.0,,,,,
+24,Staten Island → Queens,13:15,ferry scenario,off-peak,scenario,False,-4.5,-5.03,False,"ferry unverified, verify transfer walk",>60,-1,0,3.0,,,,,
+25,Staten Island → Staten Island,13:15,rail transit,off-peak,scheduled,True,0.0,0.0,False,,<30,0,0,0.0,True,True,True,True,True
+26,Bronx → Bronx,23:10,rail transit,off-peak,scheduled,False,-6.4,-10.41,True,"verify access walk, verify transfer walk, verify walking",>60,0,838,6.0,False,False,False,False,False
+27,Bronx → Brooklyn,08:15,rail transit,rush,scheduled,True,0.0,0.0,False,,>60,0,0,3.0,True,True,True,True,True
+28,Bronx → Manhattan,17:30,rail transit,rush,scheduled,False,-2.0,-4.65,True,verify access walk,30–60,0,0,3.0,False,False,False,False,False
+29,Bronx → Queens,08:15,rail transit,rush,scheduled,False,0.0,0.0,False,"verify transfer walk, verify walking",>60,-3,474,6.0,False,False,False,False,False
+30,Bronx → Staten Island,13:15,ferry scenario,off-peak,scenario,False,0.0,0.0,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,301,6.0,,,,,
+31,Brooklyn → Bronx,17:30,rail transit,rush,scheduled,False,2.0,2.52,False,"check transfer time, verify walking",>60,-2,282,6.0,False,False,False,False,False
+32,Brooklyn → Brooklyn,17:30,rail transit,rush,scheduled,False,-1.5,-2.86,True,"verify access walk, verify transfer walk, verify walking",30–60,-2,755,6.0,False,False,False,False,False
+33,Brooklyn → Manhattan,17:30,rail transit,rush,scheduled,False,-6.5,-12.5,False,"verify access walk, verify walking",30–60,-1,192,3.0,False,False,False,False,False
+34,Brooklyn → Queens,17:30,rail transit,rush,scheduled,True,0.0,0.0,False,,<30,0,0,3.0,True,True,True,True,True
+35,Brooklyn → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-30.0,-19.61,False,"ferry unverified, verify transfer walk, verify walking",>60,-1,128,3.0,,,,,
+36,Manhattan → Bronx,08:15,rail transit,rush,scheduled,False,-4.0,-12.31,True,"verify access walk, verify transfer walk, verify walking",30–60,0,563,6.0,False,False,False,False,False
+37,Manhattan → Brooklyn,17:30,rail transit,rush,scheduled,False,0.0,0.0,False,"verify access walk, verify walking",30–60,0,326,3.0,False,False,False,False,False
+38,Manhattan → Manhattan,08:15,rail transit,rush,scheduled,False,-3.0,-27.27,False,"verify access walk, verify walking",<30,-1,250,3.0,False,False,False,False,False
+39,Manhattan → Queens,23:10,rail transit,off-peak,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
+40,Manhattan → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-30.0,-25.0,False,"ferry unverified, verify access walk, verify transfer walk, verify walking",>60,-1,301,6.0,,,,,
+41,Queens → Bronx,17:30,rail transit,rush,scheduled,False,0.0,0.0,False,"verify access walk, verify walking",30–60,0,429,3.0,False,False,False,False,False
+42,Queens → Brooklyn,23:10,rail transit,off-peak,scheduled,True,0.0,0.0,False,,>60,-1,0,3.0,True,True,True,True,True
+43,Queens → Manhattan,13:15,rail transit,off-peak,scheduled,False,0.0,0.0,True,"verify transfer walk, verify walking",30–60,-1,595,6.0,False,False,False,False,False
+44,Queens → Queens,13:15,rail transit,off-peak,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
+45,Queens → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-30.0,-23.44,False,"ferry unverified, verify transfer walk, verify walking",>60,1,128,3.0,,,,,
+46,Staten Island → Bronx,13:15,ferry scenario,off-peak,scenario,False,-10.0,-6.13,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,301,6.0,,,,,
+47,Staten Island → Brooklyn,13:15,ferry scenario,off-peak,scenario,False,-19.0,-11.88,False,"ferry unverified, verify access walk, verify transfer walk, verify walking",>60,-1,877,6.0,,,,,
+48,Staten Island → Manhattan,13:15,ferry scenario,off-peak,scenario,False,-6.0,-5.06,False,"ferry unverified, verify transfer walk",>60,0,0,3.0,,,,,
+49,Staten Island → Queens,13:15,ferry scenario,off-peak,scenario,False,-4.0,-2.59,False,"ferry unverified, verify transfer walk, verify walking",>60,0,410,6.0,,,,,
+50,Staten Island → Staten Island,23:10,rail transit,off-peak,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
+51,Bronx → Bronx,08:15,rail transit,rush,scheduled,False,-5.5,-14.1,False,"verify transfer walk, verify walking",30–60,-1,416,6.0,False,False,False,False,False
+52,Bronx → Brooklyn,13:15,rail transit,off-peak,scheduled,True,0.0,0.0,True,,>60,0,0,3.0,True,True,True,True,True
+53,Bronx → Manhattan,23:10,rail transit,off-peak,scheduled,False,-6.0,-10.26,False,verify access walk,30–60,-1,0,3.0,False,False,False,False,False
+54,Bronx → Queens,17:30,rail transit,rush,scheduled,True,0.0,0.0,False,,>60,-1,0,3.0,True,True,True,True,True
+55,Bronx → Staten Island,13:15,ferry scenario,off-peak,scenario,False,0.0,0.0,False,"ferry unverified, verify transfer walk, verify walking",>60,-1,301,6.0,,,,,
+56,Brooklyn → Bronx,08:15,rail transit,rush,scheduled,True,0.0,0.0,False,,>60,0,0,3.0,True,True,True,True,True
+57,Brooklyn → Brooklyn,13:15,rail transit,off-peak,scheduled,True,0.0,0.0,False,,<30,0,0,3.0,True,True,True,True,True
+58,Brooklyn → Manhattan,08:15,rail transit,rush,scheduled,True,0.5,1.25,False,,30–60,0,0,3.0,True,True,True,True,True
+59,Brooklyn → Queens,08:15,rail transit,rush,scheduled,False,-3.0,-4.14,False,"verify access walk, verify walking",>60,0,192,3.0,False,False,False,False,False
+60,Brooklyn → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-30.0,-23.08,False,"ferry unverified, verify transfer walk, verify walking",>60,-1,128,3.0,,,,,
+61,Manhattan → Bronx,17:30,rail transit,rush,scheduled,False,-1.9,-5.21,False,"verify access walk, verify walking",30–60,-1,326,3.0,False,False,False,False,False
+62,Manhattan → Brooklyn,08:15,rail transit,rush,scheduled,False,1.0,2.35,False,"verify access walk, verify transfer walk, verify walking",30–60,-1,813,6.0,False,False,False,False,False
+63,Manhattan → Manhattan,13:15,rail transit,off-peak,scheduled,True,0.0,0.0,False,,<30,0,0,3.0,True,True,True,True,True
+64,Manhattan → Queens,23:10,rail transit,off-peak,scheduled,False,0.0,0.0,True,"verify access walk, verify walking",30–60,-1,429,3.0,False,False,False,False,False
+65,Manhattan → Staten Island,13:15,ferry scenario,off-peak,scenario,False,0.0,0.0,False,"ferry unverified, verify access walk, verify transfer walk, verify walking",>60,-1,301,6.0,,,,,
+66,Queens → Bronx,08:15,rail transit,rush,scheduled,True,0.0,0.0,False,,>60,0,0,3.0,True,True,True,True,True
+67,Queens → Brooklyn,17:30,rail transit,rush,scheduled,False,0.0,0.0,False,verify walking,30–60,0,192,3.0,False,False,False,False,False
+68,Queens → Manhattan,17:30,rail transit,rush,scheduled,False,8.0,19.05,False,"verify transfer walk, verify walking",30–60,-1,211,6.0,False,False,False,False,False
+69,Queens → Queens,17:30,rail transit,rush,scheduled,False,8.2,21.03,False,"verify access walk, verify walking",30–60,-1,461,3.0,False,False,False,False,False
+70,Queens → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-30.0,-24.0,False,"ferry unverified, verify transfer walk, verify walking",>60,-1,128,3.0,,,,,
+71,Staten Island → Bronx,13:15,ferry scenario,off-peak,scenario,False,-14.0,-11.29,False,"ferry unverified, verify transfer walk, verify walking",>60,-1,301,6.0,,,,,
+72,Staten Island → Brooklyn,13:15,ferry scenario,off-peak,scenario,False,-17.0,-10.97,False,"ferry unverified, verify transfer walk, verify walking",>60,0,320,3.0,,,,,
+73,Staten Island → Manhattan,13:15,ferry scenario,off-peak,scenario,False,-14.6,-13.71,False,"ferry unverified, verify access walk, verify transfer walk, verify walking",>60,-2,282,3.0,,,,,
+74,Staten Island → Queens,13:15,ferry scenario,off-peak,scenario,False,-5.0,-2.92,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,538,6.0,,,,,
+75,Staten Island → Staten Island,08:15,rail transit,rush,scheduled,True,0.0,0.0,False,,<30,0,0,0.0,True,True,True,True,True
+76,Bronx → Bronx,23:10,rail transit,off-peak,scheduled,True,0.0,0.0,False,,<30,-1,0,3.0,True,True,True,True,True
+77,Bronx → Brooklyn,17:30,rail transit,rush,scheduled,False,-0.5,-0.7,True,"verify access walk, verify walking",>60,0,160,3.0,False,False,False,False,False
+78,Bronx → Manhattan,17:30,rail transit,rush,scheduled,False,3.8,9.05,False,"verify access walk, verify walking",30–60,-1,403,3.0,False,False,False,False,False
+79,Bronx → Queens,13:15,rail transit,off-peak,scheduled,False,0.0,0.0,False,verify walking,30–60,0,192,3.0,False,False,False,False,False
+80,Bronx → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-30.0,-24.0,False,"ferry unverified, verify transfer walk, verify walking",>60,-3,301,6.0,,,,,
+81,Brooklyn → Bronx,23:10,rail transit,off-peak,scheduled,False,0.0,0.0,False,"verify transfer walk, verify walking",>60,0,141,6.0,False,False,False,False,False
+82,Brooklyn → Brooklyn,23:10,rail transit,off-peak,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
+83,Brooklyn → Manhattan,17:30,rail transit,rush,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
+84,Brooklyn → Queens,08:15,rail transit,rush,scheduled,False,0.0,0.0,True,"verify transfer walk, verify walking",>60,-1,314,6.0,False,False,False,False,False
+85,Brooklyn → Staten Island,13:15,ferry scenario,off-peak,scenario,False,-30.0,-21.74,False,"ferry unverified, verify transfer walk, verify walking",>60,-1,128,3.0,,,,,
+86,Manhattan → Bronx,13:15,rail transit,off-peak,scheduled,True,0.5,2.44,False,,<30,0,0,3.0,True,True,True,True,True
+87,Manhattan → Brooklyn,17:30,rail transit,rush,scheduled,True,0.0,0.0,False,,<30,0,0,3.0,True,True,True,True,True
+88,Manhattan → Manhattan,08:15,rail transit,rush,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
+89,Manhattan → Queens,08:15,rail transit,rush,scheduled,False,0.0,0.0,False,verify walking,30–60,0,192,3.0,False,False,False,False,False
+90,Manhattan → Staten Island,13:15,ferry scenario,off-peak,scenario,False,0.0,0.0,False,"ferry unverified, verify transfer walk",>60,0,0,3.0,,,,,
+91,Queens → Bronx,23:10,rail transit,off-peak,scheduled,False,0.0,0.0,False,"verify transfer walk, verify walking",>60,-1,288,6.0,False,False,False,False,False
+92,Queens → Brooklyn,23:10,rail transit,off-peak,scheduled,True,0.0,0.0,False,,>60,0,0,3.0,True,True,True,True,True
+93,Queens → Manhattan,13:15,rail transit,off-peak,scheduled,False,-9.0,-21.95,False,"verify transfer walk, verify walking",30–60,0,211,6.0,False,False,False,False,False
+94,Queens → Queens,13:15,rail transit,off-peak,scheduled,True,0.0,0.0,False,,>60,0,0,3.0,True,True,True,True,True
+95,Queens → Staten Island,13:15,ferry scenario,off-peak,scenario,False,0.0,0.0,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,538,6.0,,,,,
+96,Staten Island → Bronx,13:15,ferry scenario,off-peak,scenario,False,-18.0,-12.63,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,301,6.0,,,,,
+97,Staten Island → Brooklyn,13:15,ferry scenario,off-peak,scenario,False,-23.5,-13.62,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,128,3.0,,,,,
+98,Staten Island → Manhattan,13:15,ferry scenario,off-peak,scenario,False,-6.0,-4.9,False,"ferry unverified, verify transfer walk",>60,0,0,3.0,,,,,
+99,Staten Island → Queens,13:15,ferry scenario,off-peak,scenario,False,-12.0,-7.67,False,"ferry unverified, verify transfer walk, verify walking",>60,-2,128,3.0,,,,,
+100,Staten Island → Staten Island,23:10,rail transit,off-peak,scheduled,True,0.0,0.0,False,,30–60,0,0,3.0,True,True,True,True,True
