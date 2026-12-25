@@ -833,6 +833,7 @@ def _place(station_id):
 
 
 SUBWAY, LIRR = "subway", "lirr"
+NYCFERRY = "nycferry"  # NYC Ferry: asked for, or offered when clearly quicker (planner.py)
 DEFAULT_MODES = frozenset({SUBWAY})
 
 # Strategies: each finds the best trip by a different measure, so the options really differ.
@@ -1131,7 +1132,7 @@ def trip_api(request):
     """GET /api/trip/ -> up to four labelled ways to get there.
 
     From: from=<station id>, or lat=&lon= (&from_name=)   To: to=<station id>, or to_lat=&to_lon= (&to_name=)
-    Options: prefer=<line>, exclude=A,C, step_free=1, modes=subway,lirr, avoid=bus,rail,ferry,
+    Options: prefer=<line>, exclude=A,C, step_free=1, modes=subway,lirr,nycferry, avoid=bus,rail,ferry,
     max_walk=<metres> (to the first stop and from the last; options over it are marked, never hidden)
     """
     get = request.GET
@@ -1143,7 +1144,11 @@ def trip_api(request):
     goal_point = (to_lat, to_lon) if goal is None and to_lat is not None and to_lon is not None else None
     if (goal is None and goal_point is None) or (start is None and location is None):
         return JsonResponse({"error": "Give a start (from, or lat and lon) and an end (to, or to_lat and to_lon)."}, status=400)
-    modes = {m for m in get.get("modes", SUBWAY).split(",") if m in (SUBWAY, LIRR)} or set(DEFAULT_MODES)
+    modes = {m for m in get.get("modes", SUBWAY).split(",") if m in (SUBWAY, LIRR, NYCFERRY)} or set(DEFAULT_MODES)
+    if "ferry" in avoid_param(get.get("avoid")):
+        modes.discard(NYCFERRY)
+    if not modes - {NYCFERRY}:
+        modes.add(SUBWAY)  # the ferry adds to a trip; it never replaces the subway
     exclude = [r for r in get.get("exclude", "").split(",") if r]
     avoid = avoid_param(get.get("avoid"))
     max_walk_m = max_walk_param(get.get("max_walk"))
