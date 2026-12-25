@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-40 express or local in navigation · `claude/cl-40-express-local-nav` · Claude (Account 1)
+
+- `npm test`: 161 pass, 0 fail (3 new in `nav-live.test.mjs`, 1 new in `journey.test.mjs`). Without the `nav-live.js` / `journey.js` change, all 4 fail.
+- `python manage.py test myapp`: 791 OK (3 skipped); no Python changed.
+- Not tested on a phone or with a real screen reader; the spoken text is the trip card's existing sentence, in all 6 languages already.
+
 ## 2026-12-25 · CL-24b timetable timeout keeps the child's table by file identity · `claude/cl-24b-mtime-slack` · Claude (Account 1)
 
 - CI on #120 (5d444e6, docs only) failed `test_timeout_after_the_child_saved_the_table_uses_that_table` once: the kernel's coarse file time trailed `time.time()`. The other Tests job on the same commit passed.

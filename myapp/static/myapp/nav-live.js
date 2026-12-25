@@ -9,7 +9,7 @@ import { BUS_COLOR, LINE_COLORS, bullet, el, icon } from "./components.js";
 import { getLang, t, tn } from "./i18n.js";
 import { track } from "./feedback.js";
 import { getJSON } from "./shell.js";
-import { clockText, departuresFor, getArrivals } from "./trip.js";
+import { clockText, departuresFor, getArrivals, serviceText } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
@@ -55,6 +55,15 @@ function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ..
 export function clearNav() { try { localStorage.removeItem(STORE_KEY); } catch (_) {} }
 
 /** "bus" / "boat" / "train": what the rider is waiting for. */
+/** The spoken cue for boarding a train: the line and direction, then whether it runs express or local
+ *  on this ride when the published patterns say so (CL-40), so a rider listening alone knows which of
+ *  the trains on a shared platform to take. */
+export function trainBoardSpeech(leg) {
+  const board = t("nav.sayBoard", { line: leg.route, toward: leg.toward?.[0] || "", stops: leg.stops?.length ? leg.stops.length - 1 : "" });
+  const service = serviceText(leg);
+  return service ? `${board} ${service}` : board;
+}
+
 const vehicle = (leg) => (leg?.mode === "bus" ? "bus" : leg?.mode === "ferry" ? "boat" : "train");
 
 const muted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch (_) { return false; } };
@@ -414,7 +423,7 @@ export function startNavigation(opts) {
         return t("bus.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "" })
           + (s.leg.heading ? ` ${t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })}` : "");
       }
-        return t("nav.sayBoard", { line: s.leg.route, toward: s.leg.toward?.[0] || "", stops: s.leg.stops?.length ? s.leg.stops.length - 1 : "" });
+        return trainBoardSpeech(s.leg);
       case "ride": return t("nav.sayRide", { place: s.leg.to?.name || "" });
       case "change": return stageSpeechFor(s);
       default: return "";
@@ -629,7 +638,11 @@ export function startNavigation(opts) {
       if (s.leg.mode === "bus") {
         if (s.leg.heading) sub.append(el("span", null, t("bus.stopSide", { place: s.leg.from?.name || "", side: t(`bus.side.${s.leg.heading}`) })));
         sub.append(el("span", s.leg.schedule_outdated ? "nav-warn" : "meta", t(s.leg.schedule_outdated ? "bus.outdatedNote" : "bus.scheduleNote")));
-      } else sub.append(el("span", "meta", t("nav.undergroundNote")));
+      } else {
+        const service = serviceText(s.leg); // express or local (CL-40)
+        if (service) sub.append(el("span", `trip-service ${s.leg.service.type}`, service));
+        sub.append(el("span", "meta", t("nav.undergroundNote")));
+      }
       actions.append(button(t(s.leg.mode === "bus" ? "bus.onBus" : s.leg.mode === "ferry" ? "ferry.onBoat" : "journey.onTrain"), () => {
         shift = Number.isFinite(s.leg.depart) ? Math.max(0, Date.now() / 1000 - s.leg.depart) : 0;
         go(index + 1);

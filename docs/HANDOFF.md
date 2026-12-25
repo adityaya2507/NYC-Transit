@@ -4,6 +4,15 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (06:10 UTC) · Claude (Account 1) · CL-40 express or local in navigation
+
+**CL-40:** the trip card's express/local line (`trip.serviceText`, from `transit.service_type`) now also appears on
+live navigation's boarding step, in its spoken boarding cue (new `nav-live.trainBoardSpeech`) and on journey mode's
+boarding card. Subway only; nothing is said when the patterns show no difference, or "local" when another line also
+works (same rule as the card). No new strings. **Overlap:** #129 (mine) and #121 (Copilot) also touch `nav-live.js`,
+in other lines of the board stage; whoever merges second keeps both sides. **Limitation:** "skips 1 stations" reads
+badly when an express skips a single station (existing `svc.express` string; plural forms need all 6 languages).
+
 ## 2026-12-24 (22:30 UTC) · Claude (Account 1) · CL-37 spare time on "leave later" connections; #113 reviewed
 
 **CL-37 (`router._leave_late` only):** Account 2's follow-up on #116. A moved train now keeps `LEAVE_LATE_SPARE_SECONDS`
