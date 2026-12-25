@@ -114,6 +114,7 @@ deploys, move those lines under the deployed commit and date.
 - Step-free trips are only labelled "Step-free" when verified (PR #2 review): otherwise "Step-free
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
+- Docs: [Codex backend backlog](CODEX_BACKLOG.md) with local measurements. No application changes.
 - Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
 - Changing trains now takes as long as the MTA says at each station (1 minute across the platform, 3 at most stations, up to 7 where it's a long walk), and longer on step-free trips. Some trips show a later, more honest arrival (BUG-45, CL-18).
 - "Arrive by" trips always get there on time, suggest the latest departure, never tell you to leave in the past, and say so when it's too late (BUG-43, CL-17).

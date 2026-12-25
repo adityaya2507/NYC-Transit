@@ -279,6 +279,19 @@ Three local PostgreSQL runs and one assertion replay. Eight workers used 8 versu
 - `python manage.py test myapp`: 651 OK. `npm test`: 145 pass, 0 fail.
 - Not run on Render (no access from this workspace).
 
+## 2026-12-25 · Codex · backend queue
+
+Three station tests and 172 JS tests passed on #38 at 8836fe0. Three local PostgreSQL drills on #74 at
+9fe6f84 reproduced the connection counts. [2,000 offline journeys](CODEX_BACKLOG.md#expanded-offline-baseline)
+had five warnings and ten refusals. Narrow replay on 47cf0c1 retained two warnings and all refusals.
+
+## 2026-12-24 · Codex · integration checks
+
+On 95095a4 and 139e7d8, a local three-way merge rehearsal combined #73, #33, #34, #38, #40, #39 and #74 in that order without
+conflicts. Only documentation changed from 051a6bb to 95095a4. Targeted suites passed on the reconciled trees
+(82 feed and transit, 22 combined PostgreSQL counter and metrics, 3 station catalog, 2 opt-in PostgreSQL recovery,
+9 workload and rate limit tests). Some suites overlap. No production or load tests. See [routing results](CODEX_BACKLOG.md#routing-verification).
+
 ## 2026-12-23 (evening) · CL-24 timetable child timeout · `claude/cl-24-timetable-timeout` · Claude
 
 - `myapp/test_timetable_timeout.py`: 5 tests. Before the fix, 4 fail (3 failures, 1 error); the 5th (child can't start → in-process) passes both before and after.
@@ -621,3 +634,8 @@ queries) not re-run on production. Last run (Session A): 87% first hit, 93% top 
 ## Codex integration · 2026-12-23
 
 Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 and #40 ran 592 Django tests with the recovery drill enabled, 590 passed and 2 skipped. JavaScript 95 passed. Exact-branch CI and independent review remain required. No production tests.
+
+## 2026-12-20 · Codex · backend audit on e745910
+
+- Python 3.12, SQLite, `python manage.py test myapp` passed 362, failed 0. Node 24, `npm test` passed 76, failed 0, skipped 0.
+- [Local query counts and synthetic timings](CODEX_BACKLOG.md#local-evidence). No live load, PostgreSQL, browser or search checks for this documentation proposal.

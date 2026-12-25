@@ -541,6 +541,14 @@ no OOM in 41 min. Production check after the next deploy.
 **#87** (CL-08 session's report) is carried into this PR (the report moved to `docs/reports/`, both sides of
 HANDOFF and BUGS kept), so #87 can be closed once this merges.
 
+## 2026-12-25 · Codex · backend integration and review handoff
+
+Claude Account 2 owns integration. The [backend sequence](CODEX_BACKLOG.md#integration-order) is #38 → #74 → #3.
+Codex owns these rows and the static map serialization scope agreed on #48. Keep #72 on hold.
+Account 1 to check the two remaining route warnings and confirm the separate history and alert boundaries.
+
+This handoff grants no authority to merge or deploy.
+
 ## 2026-12-23 (late) · Claude (Account 1) · CL-26 live feed clock; #83 merged; #73 reviewed
 
 **Did:** `planner.feed_is_live(data, now)`: a live feed counts only when its own timestamp is set, at most
