@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, routeWords, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
 import { setLang } from './i18n.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
@@ -152,4 +152,26 @@ test('step-free notes: a street walk to or from a station is flagged, because it
   const outside = { kind: 'walk', transfer: true, how: 'outside', from: station, to: { ...station, id: 'R29' }, minutes: 3 };
   assert.deepEqual(stepFreeNotes({ step_free_status: 'verified' }, { ...verified, legs: [ride, outside, ride] }).map((n) => n.key), ['a11y.streetWalkSteps']);
   assert.deepEqual(stepFreeNotes({ options: [] }, withWalk), []); // not a step-free plan: nothing
+});
+
+test('a replacement shuttle bus has no live times and is named as a free shuttle (CL-38)', () => {
+  setLang('en');
+  const arrivals = { arrivals: { N: [{ route: '1', minutes: 3 }] } };
+  const shuttle = { kind: 'ride', mode: 'shuttle', route: '1', also: [], direction: 'N', minutes: 26, fare_paid: 0 };
+  assert.deepEqual(departuresFor(shuttle, arrivals), []); // the 1's trains aren't running on the closed stretch
+  assert.deepEqual(departuresFor({ ...shuttle, mode: undefined }, arrivals), [3]);
+  const words = routeWords({ legs: [{ ...ride, also: [], route: '1', fare_paid: 3 }, shuttle] });
+  assert.equal(words, '1 train ($3.00) → 1 shuttle bus (free)');
+});
+
+test('the ride summary names the bus route, not just "Bus" (BUG-64)', () => {
+  setLang('en');
+  const words = routeWords({ legs: [{ kind: 'ride', mode: 'bus', route: 'Q36', fare_paid: 3 }, { ...ride, also: [], route: 'F', fare_paid: 0 }] });
+  assert.equal(words, 'Q36 bus ($3.00) → F train (free)');
+});
+
+test('the train after a shuttle bus says free re-entry is unconfirmed (D-014)', async () => {
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('./i18n-nav.js', import.meta.url), 'utf8'));
+  assert.equal((src.match(/"shuttle\.reentry":/g) || []).length, 6); // every language
+  assert.match(src, /"shuttle\.reentry": "Included: re-entry after the shuttle bus is usually free/);
 });

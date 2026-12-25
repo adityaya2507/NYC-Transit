@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import timetable
 from .timetable import NEW_YORK, OFFSET_ROUND_SECONDS, _csv, _has, _seconds
+from .httpfetch import MAX_ZIP_BYTES, read_capped
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ def compile_feed(source, label="", route_prefix=ROUTE_PREFIX, station_prefix=STA
 def download_and_compile(path=RUNTIME_PATH):
     request = urllib.request.Request(SOURCE, headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=timetable.DOWNLOAD_TIMEOUT_SECONDS) as response:
-        raw = response.read()
+        raw = read_capped(response, MAX_ZIP_BYTES)
     with zipfile.ZipFile(io.BytesIO(raw)) as zf:
         table = compile_feed(zf, label=SOURCE)
     if table["patterns"]:

@@ -227,6 +227,25 @@ export function announcement(spoken, stepIndex, toNextM) {
   return null;
 }
 
+/**
+ * Fixes worse than this (metres) can't tell which corner the rider is at: simulated walks with
+ * ±40 m fixes said "turn now" more than 40 m before the corner in 9% of walks (±80 m: 29%), ±25 m
+ * in under 2% (CL-41). Above it, a turn is named by its street, with no distance and no "now".
+ */
+export const CUE_UNSURE_ACCURACY_M = 30;
+
+/**
+ * announcement() with the GPS taken into account: "soon" | "now" | "soonUnsure" | "nowUnsure" | null.
+ * The *Unsure cues are for a fix that can't place the rider within a corner: same moments, same
+ * once-only keys (so a cue is never said twice when the GPS improves), different words.
+ * Unknown accuracy keeps the plain cues (a phone always reports one; tests and old saves may not).
+ */
+export function turnCue(spoken, stepIndex, toNextM, accuracyM) {
+  const cue = announcement(spoken, stepIndex, toNextM);
+  if (!cue) return null;
+  return Number.isFinite(accuracyM) && accuracyM > CUE_UNSURE_ACCURACY_M ? `${cue}Unsure` : cue;
+}
+
 /** Which side something is on when walking with this heading: "left" | "right" | "ahead". */
 export function sideOf(heading, from, target) {
   const diff = ((bearing(from, target) - heading + 540) % 360) - 180;
@@ -246,12 +265,49 @@ export function straightRoute(from, to) {
 }
 
 /** The stages of a trip option for live navigation. */
+/**
+ * The AirTrain step of a JFK trip (airtrain.py marks the walk to or from the terminals `how: "airtrain"`):
+ * its title and how it works, as [i18n key, values] pairs, or null for any other leg. Navigation shows this
+ * instead of "walk to Terminal 4" or "go to the other platform", since the rider leaves fare control and
+ * takes the AirTrain there.
+ */
+export function airtrainStep(leg) {
+  if (leg?.how !== "airtrain") return null;
+  const every = leg.airtrain?.every_min || [];
+  return {
+    title: leg.to?.id ? ["airtrain.stepFrom", { place: leg.to.name || "" }] : ["airtrain.stepTo", {}],
+    how: ["airtrain.stepHow", { min: every[0] ?? "", max: every[1] ?? "", allow: Math.max(1, Math.round(leg.minutes || 0)) }],
+  };
+}
+
+/** Replacement shuttle buses for planned work (CL-38): ridden like a bus, from a stop outside the station. */
+export const SHUTTLE = "shuttle";
+export const isShuttle = (leg) => leg?.mode === SHUTTLE;
+/** On the street at a stop, waiting for a bus: a bus, or a shuttle bus. */
+export const busLike = (leg) => leg?.mode === "bus" || isShuttle(leg);
+
+/**
+ * How to make a change, as an [i18n key, values] pair: the same platform, the other one, out to the bus or
+ * shuttle bus stop, or off the shuttle bus and into the station. `toward`: where the next ride goes.
+ */
+export function changeHow(leg, toward = "") {
+  const place = leg?.at?.name || "";
+  switch (leg?.how) {
+    case "shuttle_stop": return ["shuttle.waitHere", { place }];
+    case "from_shuttle": return ["shuttle.enter", { place }];
+    case "bus_stop": return ["bus.waitHere", { place }];
+    case "same_platform": return ["trip.howSame", {}];
+    default: return ["trip.howOther", { place: toward }];
+  }
+}
+
 export function navStages(option) {
   const stages = [];
   const legs = option.legs || [];
   legs.forEach((leg, i) => {
     const street = leg.kind === "walk" && !leg.transfer && (!leg.from?.id || !leg.to?.id) && Number.isFinite(leg.from?.lat) && Number.isFinite(leg.to?.lat);
-    if (street) stages.push({ kind: "walk", leg, index: i });
+    if (leg.how === "airtrain") stages.push({ kind: "change", leg, index: i, airtrain: true }); // never a street walk
+    else if (street) stages.push({ kind: "walk", leg, index: i });
     else if (leg.kind === "walk" || leg.kind === "transfer") stages.push({ kind: "change", leg, index: i });
     else {
       stages.push({ kind: "board", leg, index: i });
