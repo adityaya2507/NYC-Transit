@@ -10,6 +10,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - All 2,150 journeys before/after (optional-search budget off, `PYTHONHASHSEED=0`): 13 problem cases on both sides, the same ones. 293 changed, 150 gain a one-fare choice, 226 lead with a cheaper trip, 0 dearer, 0 lose their cheapest.
 - `_choose` time on 50 journeys: 0.047 s against 0.037 s (re-entries are counted once per trip).
 - `python manage.py test myapp`: 857 OK (3 skipped: network-only); before the shuttle-test update, 1 failure (above). `npm test`: 193 pass, 0 fail.
+## 2026-12-25 · CL-48 street-transfer minimum (BUG-70) · `claude/cl-48-street-transfer-minimum` · Claude (Account 1)
+
+- Reproduced first on `main` (`90b05b0`): `_graph()` gives Lexington Av/63 St to 59 St 4.4 minutes and to Lexington Av/59 St 3.7, Livonia Av to Junius St 2.5, against the MTA's 300 s in `transfers.json`. Only these three listed pairs aren't joined inside the gates.
+- New test in `test_transfer_times.py`: all four directions/pairs take 5 minutes and stay street walks. It fails on `main` (1 of 10) and passes with the fix (10 of 10).
+- `python manage.py test myapp`: 827 OK (3 skipped: the usual network-only ones). `npm test`: 191 pass, 0 fail.
 ## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
 
 - New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
