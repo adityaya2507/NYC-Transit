@@ -666,6 +666,20 @@ def _same_ride_lines(part):
     return {r.route, *also}
 
 
+def _train_after_bus(journey):
+    """For a trip whose first ride is a local bus, its first ride on anything else (the F after the Q43). Else None."""
+    rides = [p for p in journey["parts"] if p[0] == "ride"]
+    if not rides or rides[0][1].mode != "bus" or bus.is_express(rides[0][1].route):
+        return None
+    return next((p for p in rides[1:] if p[1].mode != "bus"), None)
+
+
+def _street_reentries(journey):
+    """Walks along the street from one station to another: each means paying to go through the gates again."""
+    return sum(1 for p in journey["parts"] if p[0] == "walk" and p[5] is not True
+               and not bus.is_node(p[1]) and not bus.is_node(p[2]))
+
+
 def _meta(ctx, table, step_free, elevators_known):
     return {
         "live_feeds": len(ctx.live_used), "live_missing": len(ctx.live_missing),
@@ -783,6 +797,20 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
                     and first_ride(j) is not None and first_ride(j)[1].route not in same_start]
             if pool:
                 kept.append(min(pool, key=lambda j: (cost(j), j["rides"], walking(j))))
+    # Another train after the bus (CL-46): a trip that starts on a local bus (the Q43 from Bellerose) has that
+    # bus as its first ride in every option, so the rule above never offers another subway line after it.
+    # When every bus-led trip kept takes the same train after its bus (the J or Z at Sutphin Blvd), add the
+    # best one taking another (the F at 179 St), for when that line is delayed. Within the usual slowness
+    # limit, counted from that bus trip (it may itself be the slower choice beside a quicker LIRR trip).
+    bus_led = [j for j in kept if _train_after_bus(j) is not None and not rail(j)]
+    if bus_led:
+        lead = min(bus_led, key=lambda j: (cost(j), j["rides"]))
+        same_train = _same_ride_lines(_train_after_bus(lead))
+        if all(_train_after_bus(j)[1].route in same_train for j in bus_led):
+            pool = [j for j in no_pointless_changes if not rail(j) and not express(j) and cost(j) <= cost(lead) + (limit - best)
+                    and _train_after_bus(j) is not None and _train_after_bus(j)[1].route not in same_train]
+            if pool:  # one that keeps you inside the fare gates first: a minute isn't worth a second fare
+                kept.append(min(pool, key=lambda j: (_street_reentries(j), cost(j), j["rides"], walking(j))))
     options, by_routes = [], set()
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)
