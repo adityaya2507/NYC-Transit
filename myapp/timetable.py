@@ -262,6 +262,15 @@ _CHILD_CODE = (
 )
 
 
+def _file_identity(path):
+    """The file's inode, size and time in ns, or None when there's no file. A rename over it changes the inode."""
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+
+
 def build_lowered():
     """Download and compile the timetable in a child process at lower CPU priority, then read its file.
 
@@ -277,7 +286,7 @@ def build_lowered():
     import sys
 
     root = Path(__file__).resolve().parent.parent
-    started = time.time()
+    before = _file_identity(RUNTIME_PATH)
     _set_phase(PHASE_CHILD)
     try:
         done = subprocess.run([sys.executable, "-c", _CHILD_CODE.format(nice=CHILD_NICE)], cwd=root,
@@ -285,8 +294,12 @@ def build_lowered():
     except subprocess.TimeoutExpired:
         # CL-24: never start the whole build again in the web process after a timeout. On Render's tenth of a CPU
         # the child can save the table right at the limit; production then rebuilt in-process for over an hour
-        # with health saying `loading: true`. `save()` writes atomically, so a file newer than this build is whole.
-        if RUNTIME_PATH.exists() and RUNTIME_PATH.stat().st_mtime >= started:
+        # with health saying `loading: true`. `save()` writes a new file and renames it over the old one, so a file
+        # that isn't the one there before the child started is whole and is this build's. CL-24b: compare the
+        # file itself, not its time with the clock: the kernel's coarse file time can trail time.time() (seen in CI),
+        # and any slack for that would accept an older table saved just before the build.
+        after = _file_identity(RUNTIME_PATH)
+        if after is not None and after != before:
             log.warning("timetable: child build passed %s s after saving the table; using that table", CHILD_TIMEOUT_SECONDS)
             _set_phase(PHASE_READING)
             return _read(RUNTIME_PATH)

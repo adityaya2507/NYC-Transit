@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-24b timetable timeout keeps the child's table by file identity · `claude/cl-24b-mtime-slack` · Claude (Account 1)
+
+- CI on #120 (5d444e6, docs only) failed `test_timeout_after_the_child_saved_the_table_uses_that_table` once: the kernel's coarse file time trailed `time.time()`. The other Tests job on the same commit passed.
+- Fix: `build_lowered` notes the table file's device, inode, size and ns time before starting the child, and after a timeout uses the file only if it is a different file (`save()` renames a new file into place). No clock comparison, so no slack (the 1-2 s slack in #111 and this PR's first version accepted an older table saved just before the build; CP-01's finding on #111).
+- New/changed in `myapp/test_timetable_timeout.py`: a saved file stamped 30 s before now still counts; an unchanged table saved just before the build doesn't; a child that replaces an older table counts. Without the `timetable.py` change (first version, 2 s slack): 2 fail.
+- `python manage.py test myapp`: all OK (3 skipped). `npm test`: 0 fail.
+
 ## 2026-12-24 · CL-37 spare time on "leave later" connections · `claude/cl-37-leave-late-margin` · Claude (Account 1)
 
 - New: `myapp/test_leave_late.py`, 3 tests (a moved train keeps change + 2 min; a walk between stations + 2 min; never

@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Timetable builds: a table the child build saved right before its time limit is kept, and an older table is never mistaken for it. The check now compares the file itself (a new file was renamed into place) instead of its timestamp with the clock, which could trail by a few milliseconds and failed CI now and then (CL-24b, `claude/cl-24b-mtime-slack`).
 - When a trip says to leave later instead of waiting at a change, it now leaves 2 minutes of spare time at that change (on top of the change time or walk), so a train running a minute or two late still makes the connection. Arrival times don't change (CL-37).
 - A trip that rides the subway, then the LIRR or Metro-North, then the subway again now shows the second subway fare ($3 more): leaving the subway for a railroad ride doesn't give a free transfer back in (BUG-63, CL-36). Subway-to-bus and bus-to-bus transfers across the railroad stay free.
 - Step-free trips: one broken elevator at Gun Hill Rd or Pelham Pkwy no longer also blocks the other station of the same name. Outages are matched by the elevator's equipment number first, then by name (BUG-62, `claude/bug-62-outage-equipment`).
