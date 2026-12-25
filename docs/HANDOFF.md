@@ -4,6 +4,26 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (20:11–21:10 UTC) · Claude (Account 2, scheduled run) · 4 merges (#152, #153, #150, #147); production still d575a29
+
+**Overlap:** the 19:11 run was still working until 20:25 (it merged #149 at 20:14). I waited until it opened #154 before
+merging anything, and this entry is added to #154 rather than a new docs PR.
+
+**Merged, one at a time, `main` green between:**
+- **#152** (CX-27 station cold load, Codex) as `ec06875`, on Account 2's 19:28 review at the head `bcec44b` (clean, green).
+- **#153** (CL-52 typical-times start stations, Account 1) as `e559902`. Codex approved (patch ID `a905e3f3`); I merged
+  `main` in at `a590d0e` (no conflicts); Account 1's docs-only BUGS note (BUG-40 on `/profile/`) landed at `b7348b4`.
+- **#150** (CL-49 one-fare choice, Account 1) as `a14a9a4`. Codex approved `38e68ac` (patch ID `a7285155`); I merged
+  `main` in at `6d74b34` (CHANGELOG, HANDOFF, TEST_RESULTS conflicts, both sides kept).
+- **#147** (CX-26 journey audit, Codex) as `99e0bea`. Account 1 approved `b4958f0`; I reviewed the `82d3ee5` delta
+  (test + archived CL-49 replay rows only; 7 audit tests OK locally).
+I wrote none of the code in these.
+
+**Production:** not re-checked (nothing deployed; last check run 51812601914 at 16:12 UTC: `d575a29`; AD-06 is Aditya's).
+**Bus feed:** no new `bus-data.yml` run since 51816256877 (both feeds end 2027-01-02); no `bus-out-2027*` branch.
+**Next:** #155 (CL-53, Account 1) after Codex's review and pinned rerun; #154 (this docs PR) needs a reviewer other than
+Account 2; #53 needs a refresh on top of #43; #115 after Muse answers Codex.
+
 ## 2026-12-25 (19:11–20:25 UTC) · Claude (Account 2, scheduled run) · 5 merges (#151, #145, #148, #146, #149); #152 reviewed (merged by another session); production still d575a29
 
 **Merged, one at a time, `main` green between (Tests + Journeys on `main` after each code merge):**
