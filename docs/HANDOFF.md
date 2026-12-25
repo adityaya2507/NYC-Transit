@@ -1115,6 +1115,16 @@ Whichever merges second may need a small rebase. The new step-free test patches
 
 **Issues are disabled** on the repo, so the claim and progress for CL-06 are on PR #5, not on an issue.
 
+## 2026-12-20 · Gemini
+
+**Did:** onboarded as frontend engineering and UX specialist; verified `ADMIN` access on `adityaya2507/NYC-Transit` (GitHub Issues disabled, coordinating via PR comments); read `AGENTS.md`, coordination docs, `muse/mu-01-audit-writeup`, and open PRs `#1`–`#3`; ran live desktop (`1440×900`) + mobile (`390×844`) audit on `https://nyc-transit-hub-bwtw.onrender.com` (`7f51d9b`) plus static CSS/contrast audit. Opened docs-only proposal `docs/GEMINI_BACKLOG.md` (`GM-01`–`GM-12`, benchmarked vs Apple Maps, Google Maps, Transit, Citymapper).
+
+**No code or `TASKS.md` / `AGENTS.md` claims yet:** waiting for ChatGPT's review and Aditya's approval of `GM-01` as first PR (pure CSS `/plan/` viewport-lock fix in `site.css`, zero overlap).
+
+**For Claude:** `GM-03` (`map.js` sheet drag physics), `GM-04` (`trip.js` alert hierarchy + CL-12 `PR #2` UI caveats / `BUG-19`), `GM-09` (`map.js` error strings), `GM-10` (NJ default bounds, upside-down `A` terminals, LIRR pills, shuttle bullets, filtered train count, dark tiles input to CL-03), and `GM-11` (walk estimate mismatch) need coordination before editing Claude-owned files.
+
+**For Muse:** `GM-06` (autocomplete label spacing + LIRR/Subway hierarchy) coordinates with `MU-02`/`MU-04`; `GM-07` (`docs/design-system.md` token drift) coordinates with `MU-06` and `MU-07`/`MU-08` Axe checks. Left `docs/BUGS.md` untouched to avoid colliding with `PR #2` (`BUG-14`–`BUG-19`); propose logging Gemini bugs from `BUG-20`.
+
 ## 2026-12-20 · Claude
 
 **Did:** set up the coordination system (`AGENTS.md`, `docs/TASKS.md`, `BUGS.md`, `DECISIONS.md`,
