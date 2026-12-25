@@ -953,10 +953,29 @@ def _point_label(point, name):
     return {"id": None, "name": name, "lat": point[0], "lon": point[1]}
 
 
+def _walked_minutes(leg):
+    """Minutes spent actually walking on a walk leg, for its metres (BUG-75). A walk between two stations
+    can take longer than the walking: on the street the MTA's minimum change time (CL-48's 5 minutes from
+    Lexington Av/63 St to 59 St) and the time for elevators on a step-free trip are waiting, so a street
+    walk counts only the walk between the two stations. Inside one complex the stations' points are often
+    a few metres apart while the corridors aren't, so there the MTA's time (CL-18) stays the best measure
+    of the walk; only the elevator time comes off."""
+    minutes = leg["minutes"]
+    stations = _stations()
+    a, b = (leg.get("from") or {}).get("id"), (leg.get("to") or {}).get("id")
+    here, there = stations.get(a), stations.get(b)
+    if here and there and "lat" in here and "lat" in there:
+        walked = walk_minutes(distance_km((here["lat"], here["lon"]), (there["lat"], there["lon"])))
+        if same_complex(a, b):
+            walked = passage_minutes(a, b, walked)
+        minutes = min(minutes, walked)
+    return minutes
+
+
 def _metrics(legs, problems):
     """Numbers the cards show: minutes, transfers, walking metres, stops, lines with problems."""
     rides = [leg for leg in legs if leg["kind"] == "ride"]
-    walk_minutes_total = sum(leg["minutes"] for leg in legs if leg["kind"] == "walk")
+    walk_minutes_total = sum(_walked_minutes(leg) for leg in legs if leg["kind"] == "walk")
     routes = [leg["route"] for leg in rides]
     return {
         "minutes": round(sum(leg["minutes"] for leg in legs)),
