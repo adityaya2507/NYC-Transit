@@ -3648,11 +3648,20 @@ export const STATUS_WORDS = {
   },
 };
 
-let current = DEFAULT_LANG;
-try {
-  const saved = globalThis.localStorage?.getItem(LANG_KEY);
-  if (saved && Object.hasOwn(LANGUAGES, saved)) current = saved;
-} catch (_) { /* storage blocked: stay in English */ }
+export function resolveInitialLang(search = globalThis.location?.search, store = globalThis.localStorage) {
+  try {
+    const qLang = search ? new URLSearchParams(search).get("lang")?.trim().toLowerCase() : null;
+    if (qLang && Object.hasOwn(LANGUAGES, qLang)) {
+      try { store?.setItem(LANG_KEY, qLang); } catch (_) {}
+      return qLang;
+    }
+    const saved = store?.getItem(LANG_KEY);
+    if (saved && Object.hasOwn(LANGUAGES, saved)) return saved;
+  } catch (_) { /* storage blocked: stay in English */ }
+  return DEFAULT_LANG;
+}
+
+let current = resolveInitialLang();
 
 export const getLang = () => current;
 export const locale = () => LOCALES[current];
