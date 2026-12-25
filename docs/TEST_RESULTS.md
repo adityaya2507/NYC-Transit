@@ -24,6 +24,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: bus and shuttle at +4/+5/+7 min, trains unchanged at +4, live bus time wins). With the old limit restored the new test fails (1 fail).
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real buses or phones. The 6-minute value is a judgement from the common "up to 5 minutes late is on time" bus window, not measured on MTA data.
+
+## 2026-12-25 · CL-44 live trains that won't stop where you get off · `claude/cl-44-trains-that-skip-your-stop` · Claude (Account 1)
+
+- New: `myapp/test_arrivals_reach.py` (3 tests: Clark St to Wall St on the 2/3 with one train skipping Wall St; the board without `to` is unchanged; the API takes `to` and ignores an unknown id). New `trip.test.mjs` test: `departuresFor` drops `stops_at: false` and keeps trains with no stop list.
+- Without the `arrivals.py` change: 2 errors and 1 failure. Without the `trip.js` filter: 1 failure.
+- `python manage.py test myapp`: 815 OK (3 skipped). `npm test`: 174 pass, 0 fail. On `main` 8a0f6fc.
+- Review on #142: two trains of one line at the same stop and second share a key, and the board has no trip id. When they disagree, neither is labelled now. New test `test_two_trains_at_the_same_second_that_disagree_are_left_unlabelled` fails without that; 816 OK.
+
 ## 2026-12-25 · CL-42 weak-GPS arrival wording · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
 
 - Reproduced first: on `main` (`8b40d3e`), `walkUpdate` says `nav.nowUnsure` for every step, so with a ±60 m fix the arrive step said "Arrive at … around here. The GPS is weak, so check the street sign." (noted in Account 2's #135 review).
