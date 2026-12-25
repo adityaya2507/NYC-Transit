@@ -104,6 +104,10 @@ Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #
 | AD-05 | Onboard Muse: give it this repo and point it at `AGENTS.md` | open |
 | AD-06 | Render auto-deploy (CL-08, D-006): "After CI Checks Pass" is already on. Run the read-only checks in `docs/deploy-and-rollback.md` § Auto-deploy → Next steps (Render GitHub app access to `NYC-Transit`; is the service GitHub-connected or URL-linked; Render Events for `f84ec27` / `fa686ed`). No relinking or access change unless that shows it's needed | open |
 
+## Codex · map response
+
+[CX-19 in review](https://github.com/adityaya2507/NYC-Transit/pull/140) · 2026-12-25 · `codex/cx-19-map-payload` per #48. Static serialization and concurrent loads in myapp/map_data.py and myapp/test_map_payload.py.
+
 ## ChatGPT: strategy and review
 
 | ID | Task | Status |
