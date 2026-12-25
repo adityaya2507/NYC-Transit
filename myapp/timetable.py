@@ -256,6 +256,10 @@ def ensure_loaded(background=True):
 
 CHILD_NICE = 10  # the build runs at lower CPU priority than the web server
 CHILD_TIMEOUT_SECONDS = 15 * 60
+# File times come from the kernel's coarse clock, which can trail time.time() by a few ms (and some filesystems
+# keep 1-2 s). A file the child saved just after `started` may look older than it; this slack still rejects
+# any file from an earlier build, which ran for minutes.
+MTIME_SLACK_SECONDS = 2
 _CHILD_CODE = (
     "import os, django; os.nice({nice}); os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'nyctransit.settings'); "
     "django.setup(); from myapp import timetable; timetable.download_and_compile()"
@@ -286,7 +290,7 @@ def build_lowered():
         # CL-24: never start the whole build again in the web process after a timeout. On Render's tenth of a CPU
         # the child can save the table right at the limit; production then rebuilt in-process for over an hour
         # with health saying `loading: true`. `save()` writes atomically, so a file newer than this build is whole.
-        if RUNTIME_PATH.exists() and RUNTIME_PATH.stat().st_mtime >= started:
+        if RUNTIME_PATH.exists() and RUNTIME_PATH.stat().st_mtime >= started - MTIME_SLACK_SECONDS:
             log.warning("timetable: child build passed %s s after saving the table; using that table", CHILD_TIMEOUT_SECONDS)
             _set_phase(PHASE_READING)
             return _read(RUNTIME_PATH)

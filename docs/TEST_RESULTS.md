@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-24b timetable file-time slack · `claude/cl-24b-mtime-slack` · Claude (Account 1)
+
+- CI on #120 (5d444e6, docs only) failed `test_timeout_after_the_child_saved_the_table_uses_that_table` once: the kernel's coarse file time trailed `time.time()`. The other Tests job on the same commit passed.
+- New: `test_a_file_saved_during_the_build_counts_even_if_its_time_trails_the_clock` (file stamped 50 ms before now). It fails every time without the `timetable.py` change.
+- `python manage.py test myapp`: all OK on `main` 7914534.
+
 ## 2026-12-24 · CL-36 no free subway transfer across a railroad ride (BUG-63) · `claude/cl-36-own-ticket-transfer` · Claude (Account 1)
 
 - New: `myapp/test_own_ticket_transfer.py`, 8 tests. Without the `fares.py` change, 2 fail (subway → LIRR → subway and
