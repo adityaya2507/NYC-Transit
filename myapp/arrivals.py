@@ -14,6 +14,7 @@ from google.protobuf.message import DecodeError
 from google.transit import gtfs_realtime_pb2
 
 from .mta import ROUTE_ALIASES
+from .httpfetch import MAX_FEED_BYTES, read_capped
 from .stations import catalog
 from .transit import direction_between, lirr_stations, mnr_stations
 from .transit import station as find_station
@@ -62,7 +63,7 @@ def fetch_feed(feed):
     """Download one feed's raw protobuf bytes (network call)."""
     request = urllib.request.Request(FEED_BASE + feed, headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=FEED_TIMEOUT_SECONDS) as response:
-        return response.read()
+        return read_capped(response, MAX_FEED_BYTES)
 
 
 def parse_feed(raw, route_prefix="", station_prefix=LIRR_STATION):
@@ -225,8 +226,32 @@ def _names(station_id=""):
     return {g: s["name"] for s in stations for g in s["gtfs_stop_ids"]}
 
 
-def station_arrivals(station, now=None):
-    """{"N": [...], "S": [...]}: the next trains at a station, each {route, toward, minutes}."""
+def _reaches(datas, station, to):
+    """{(route, stop id with direction, epoch): does that train stop at `to` later?} for the live
+    subway trips at `station` (CL-44). A train that skips `to`, ends before it or runs to another
+    branch is False; trains we have no stop list for (railroads) aren't in it, and trains that share
+    a key but disagree are None (unknown, so not labelled)."""
+    here = {stop + direction for stop in station["gtfs_stop_ids"] for direction in (NORTH, SOUTH)}
+    there = set(to["gtfs_stop_ids"])
+    found = {}
+    for data in datas:
+        for trip in data.get("trips") or ():
+            stops = trip["stops"]
+            for i, (stop_id, _, arrive) in enumerate(stops):
+                if stop_id in here:
+                    key = (trip["route"], stop_id, arrive)
+                    reach = any(later[:-1] in there for later, _, _ in stops[i + 1:])
+                    # The board's index has no trip id: two trains of a line at the same stop and second
+                    # can't be told apart there. If they disagree, say nothing about either (None).
+                    found[key] = reach if found.get(key, reach) == reach else None
+    return found
+
+
+def station_arrivals(station, now=None, to=None):
+    """{"N": [...], "S": [...]}: the next trains at a station, each {route, toward, minutes}.
+
+    With `to` (the station the rider gets off at), each train we know the stops of also says
+    `stops_at`: false when it won't stop there (skips it, turns short, or takes another branch)."""
     from .planner import feed_is_live
 
     feeds = sorted({FEED_FOR_ROUTE[r] for r in station["lines"] if r in FEED_FOR_ROUTE})
@@ -235,10 +260,9 @@ def station_arrivals(station, now=None):
     # Check the source timestamp on the same snapshot as its index, after all
     # downloads finish. A recent download can still contain old predictions.
     now = time.time() if now is None else now
-    indexes = []
-    for data in results:
-        if feed_is_live(data, now):
-            indexes.append(data["index"])
+    live = [data for data in results if feed_is_live(data, now)]
+    indexes = [data["index"] for data in live]
+    reaches = _reaches(live, station, to) if to else {}
     errors = len(feeds) - len(indexes)
     names = _names(station["id"])
     found = {NORTH: [], SOUTH: []}
@@ -248,12 +272,16 @@ def station_arrivals(station, now=None):
                 for when, route, last_stop in index.get(stop + direction, []):
                     minutes = (when - now) / 60
                     if -PAST_GRACE_SECONDS / 60 <= minutes <= LOOKAHEAD_MINUTES and last_stop != stop:
-                        found[direction].append({
+                        entry = {
                             "route": route,
                             "toward": names.get(last_stop, last_stop),
                             "minutes": max(0, round(minutes)),
                             "at": int(when),
-                        })
+                        }
+                        reach = reaches.get((route, stop + direction, when))
+                        if reach is not None:
+                            entry["stops_at"] = reach
+                        found[direction].append(entry)
     for direction in found:
         found[direction] = sorted(found[direction], key=lambda a: a["at"])[:PER_DIRECTION]
     return {"arrivals": found, "updated": int(now), "complete": errors == 0, "available": bool(indexes) or not feeds}
@@ -268,11 +296,13 @@ def _safe_feed(feed):
 
 @require_GET
 def arrivals_api(request):
-    """GET /api/arrivals/?station=ID -> next trains each way, from the live feeds."""
+    """GET /api/arrivals/?station=ID[&to=ID] -> next trains each way, from the live feeds."""
     station = find_station(request.GET.get("station", ""))
     if station is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
-    data = station_arrivals(station)
+    # The rider's stop (CL-44): trains that won't stop there say so. An unknown id is ignored.
+    to = find_station(request.GET.get("to", "")) if request.GET.get("to") else None
+    data = station_arrivals(station, to=to)
     data["station"] = {"id": station["id"], "name": station["name"]}
     response = JsonResponse(data)
     response["Cache-Control"] = "no-store"
