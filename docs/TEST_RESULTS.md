@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-39 `/stops/` changes its address only when it changes (BUG-40) · `claude/cl-39-stops-load-replacestate` · Claude (Account 1)
+
+- `npm test`: 162 pass, 0 fail (5 new in `url-state.test.mjs`). Without the `stops.js` change, 1 of them fails: `stops.js` still calls `history.replaceState` itself.
+- `python manage.py test myapp`: 791 OK (3 skipped).
+- Chromium (Playwright, local `runserver`): `/stops/` loads with no same-document navigation and stays `/stops/`; picking A gives `?line=A`; `/stops/?line=7` opens on the 7. No page errors.
+- **Not reproduced:** Firefox isn't installable in this sandbox (the Playwright CDN is blocked by its proxy), and the flake was 2 in about 100 Browser runs, so one green run proves nothing. Watch BUG-40 on the next Browser runs.
+
 ## 2026-12-25 · CL-24b timetable timeout keeps the child's table by file identity · `claude/cl-24b-mtime-slack` · Claude (Account 1)
 
 - CI on #120 (5d444e6, docs only) failed `test_timeout_after_the_child_saved_the_table_uses_that_table` once: the kernel's coarse file time trailed `time.time()`. The other Tests job on the same commit passed.

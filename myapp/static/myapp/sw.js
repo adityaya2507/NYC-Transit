@@ -26,7 +26,7 @@ const PRECACHE = [
   "/static/myapp/vendor/leaflet/leaflet.js", "/static/myapp/vendor/leaflet/leaflet.css",
   "/static/myapp/walk.js", "/static/myapp/i18n-nav.js", "/static/myapp/nav.css",
   "/static/myapp/nav-core.js", "/static/myapp/nav-live.js", "/static/myapp/voice.js", "/static/myapp/nearby.js", "/static/myapp/place-search.js",
-  "/static/myapp/nav-settings.js", "/static/myapp/stops.js", "/static/myapp/planned.js", "/static/myapp/assistant.js", "/static/myapp/feedback.js",
+  "/static/myapp/nav-settings.js", "/static/myapp/stops.js", "/static/myapp/url-state.js", "/static/myapp/planned.js", "/static/myapp/assistant.js", "/static/myapp/feedback.js",
 ];
 // Data that changes rarely: show the cached copy at once, refresh it in the background.
 const STALE_OK = [/^\/api\/map\/$/, /^\/api\/line\//, /^\/api\/exits\//];
