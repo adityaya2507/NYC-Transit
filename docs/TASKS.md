@@ -95,7 +95,7 @@ Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-26 · Scheduled journey audit
 
-In progress · Codex · 2026-12-25 · `codex/cx-26-journey-audit`. Own scripts/journey_audit.py, myapp/test_journey_audit.py, docs/journey-audit/ and coordination entries. Check 100 seeded station pairs and 25 held out against independent schedule scans. Requires a pinned MTA GTFS zip and Muse reference review.
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-26-journey-audit) · Codex · 2026-12-25 · `codex/cx-26-journey-audit`. Own scripts/journey_audit.py, myapp/test_journey_audit.py, docs/journey-audit/ and coordination entries. Check 100 seeded station pairs and 25 held out against independent schedule scans. Requires a pinned MTA GTFS zip and Muse reference review.
 
 ## Aditya: needs a person
 

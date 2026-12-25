@@ -1,0 +1,25 @@
+{"id": 101, "cohort": "holdout", "seed": 20261226, "start": "366", "goal": "211", "pair": "Bronx → Bronx", "hub": false, "depart": "2026-12-29T08:15:00-05:00"}
+{"id": 102, "cohort": "holdout", "seed": 20261226, "start": "388", "goal": "49", "pair": "Bronx → Brooklyn", "hub": false, "depart": "2026-12-29T17:30:00-05:00"}
+{"id": 103, "cohort": "holdout", "seed": 20261226, "start": "427", "goal": "303", "pair": "Bronx → Manhattan", "hub": false, "depart": "2026-12-29T23:10:00-05:00"}
+{"id": 104, "cohort": "holdout", "seed": 20261226, "start": "217", "goal": "453", "pair": "Bronx → Queens", "hub": false, "depart": "2026-12-29T13:15:00-05:00"}
+{"id": 105, "cohort": "holdout", "seed": 20261226, "start": "219", "goal": "512", "pair": "Bronx → Staten Island", "hub": false, "depart": "2027-01-09T13:15:00-05:00"}
+{"id": 106, "cohort": "holdout", "seed": 20261226, "start": "338", "goal": "373", "pair": "Brooklyn → Bronx", "hub": true, "depart": "2026-12-29T08:15:00-05:00"}
+{"id": 107, "cohort": "holdout", "seed": 20261226, "start": "42", "goal": "128", "pair": "Brooklyn → Brooklyn", "hub": false, "depart": "2026-12-29T23:10:00-05:00"}
+{"id": 108, "cohort": "holdout", "seed": 20261226, "start": "40", "goal": "402", "pair": "Brooklyn → Manhattan", "hub": true, "depart": "2026-12-29T23:10:00-05:00"}
+{"id": 109, "cohort": "holdout", "seed": 20261226, "start": "40", "goal": "459", "pair": "Brooklyn → Queens", "hub": true, "depart": "2026-12-29T23:10:00-05:00"}
+{"id": 110, "cohort": "holdout", "seed": 20261226, "start": "27", "goal": "501", "pair": "Brooklyn → Staten Island", "hub": true, "depart": "2027-01-09T13:15:00-05:00"}
+{"id": 111, "cohort": "holdout", "seed": 20261226, "start": "402", "goal": "215", "pair": "Manhattan → Bronx", "hub": true, "depart": "2026-12-29T08:15:00-05:00"}
+{"id": 112, "cohort": "holdout", "seed": 20261226, "start": "465", "goal": "55", "pair": "Manhattan → Brooklyn", "hub": true, "depart": "2026-12-29T08:15:00-05:00"}
+{"id": 113, "cohort": "holdout", "seed": 20261226, "start": "403", "goal": "394", "pair": "Manhattan → Manhattan", "hub": false, "depart": "2026-12-29T13:15:00-05:00"}
+{"id": 114, "cohort": "holdout", "seed": 20261226, "start": "164", "goal": "270", "pair": "Manhattan → Queens", "hub": true, "depart": "2026-12-29T23:10:00-05:00"}
+{"id": 115, "cohort": "holdout", "seed": 20261226, "start": "402", "goal": "508", "pair": "Manhattan → Staten Island", "hub": true, "depart": "2027-01-09T13:15:00-05:00"}
+{"id": 116, "cohort": "holdout", "seed": 20261226, "start": "198", "goal": "417", "pair": "Queens → Bronx", "hub": true, "depart": "2026-12-29T13:15:00-05:00"}
+{"id": 117, "cohort": "holdout", "seed": 20261226, "start": "279", "goal": "59", "pair": "Queens → Brooklyn", "hub": true, "depart": "2026-12-29T08:15:00-05:00"}
+{"id": 118, "cohort": "holdout", "seed": 20261226, "start": "198", "goal": "396", "pair": "Queens → Manhattan", "hub": true, "depart": "2026-12-29T13:15:00-05:00"}
+{"id": 119, "cohort": "holdout", "seed": 20261226, "start": "191", "goal": "271", "pair": "Queens → Queens", "hub": false, "depart": "2026-12-29T17:30:00-05:00"}
+{"id": 120, "cohort": "holdout", "seed": 20261226, "start": "198", "goal": "515", "pair": "Queens → Staten Island", "hub": true, "depart": "2027-01-09T13:15:00-05:00"}
+{"id": 121, "cohort": "holdout", "seed": 20261226, "start": "501", "goal": "211", "pair": "Staten Island → Bronx", "hub": true, "depart": "2027-01-09T13:15:00-05:00"}
+{"id": 122, "cohort": "holdout", "seed": 20261226, "start": "501", "goal": "113", "pair": "Staten Island → Brooklyn", "hub": true, "depart": "2027-01-09T13:15:00-05:00"}
+{"id": 123, "cohort": "holdout", "seed": 20261226, "start": "501", "goal": "10", "pair": "Staten Island → Manhattan", "hub": true, "depart": "2027-01-09T13:15:00-05:00"}
+{"id": 124, "cohort": "holdout", "seed": 20261226, "start": "501", "goal": "460", "pair": "Staten Island → Queens", "hub": true, "depart": "2027-01-09T13:15:00-05:00"}
+{"id": 125, "cohort": "holdout", "seed": 20261226, "start": "522", "goal": "512", "pair": "Staten Island → Staten Island", "hub": false, "depart": "2026-12-29T13:15:00-05:00"}

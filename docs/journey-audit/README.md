@@ -1,0 +1,131 @@
+# CX-26 · Scheduled journey comparison v1
+
+Local app at c140ff4, replayed on 90b05b0 with identical records. This is an offline schedule study for Muse to verify.
+No production or external planner calls. No live disruptions, wheelchair constraints, traffic,
+or platform access times were modelled. The comparison uses Account 2’s reported release SHA from #146. No live deployment was queried.
+
+## Evidence
+
+The app returned options for 100/100 requests. This is coverage only. Strict top-option checks
+passed on 28/100. Another 40 need a walk, access or transfer check. The other 32 cross Staten Island
+by ferry and remain unverified. No claim that the remaining options are wrong.
+
+| Measure | Current baseline | After fixes |
+|---|---:|---:|
+| Strict top checks among schedule-only cases | 28/68 | pending |
+| Strict and within 5 / 10 min | 28/68 / 28/68 | pending |
+| Strict and within 10% / 20% | 28/68 / 28/68 | pending |
+| Strict and within 10 min or 20% | 28/68 | pending |
+| Competitive checked alternative below first | 14/68 | pending |
+| Median / p90 top arrival gap, all 68 including unchecked walks | 0 / +0.5 min | pending |
+
+These are conservative counts, not measured product accuracy. Do not use them to declare the
+95% feasibility or 90% competitiveness target met. Walking can beat the restricted reference.
+A faster result is counted within a margin only when it passes the checks. A strict pass requires
+ordered times, every ride's adjacent stop pairs, direction and departure times matching one
+raw GTFS trip, exact endpoints, no street walking, sufficient change time, matching transfer
+count and a simple full-fare check ($3 subway, $0 for an internal SIR ride outside fare stations).
+No fare cap or concession modelling. This does not independently prove accessible pathways.
+The app uses departure times at alighting stops, while the reference uses raw arrivals.
+
+### Same inputs across application versions
+
+Ran the identical harness against local checkouts. The static timetable and all 100 reference
+paths matched exactly. `release-delta.jsonl` contains the old options for the 49 cases whose
+serialized results changed. Substitute those options by ID in baseline.jsonl to recover the old run.
+
+| Metric | d575a29 (release checkout) | 90b05b0 (main checkout) |
+|---|---:|---:|
+| Returned a route | 100/100 | 100/100 |
+| Strict top checks and competitive | 23/68 | 28/68 |
+| Competitive alternative below first | 10/68 | 14/68 |
+| Median / p90 signed gap in minutes | 0 / +0.5 | 0 / +0.5 |
+
+Of 100 top arrivals, 85 were unchanged, 13 later and 2 earlier. These differences include
+ferry scenarios. Changes in gates, transfer assumptions and walking affect comparability.
+Case 68 needs particular attention. The first choice changed from R/E/D ($3, two transfers)
+to R/D ($6, one transfer, 211 m walking) arriving 7.5 minutes later. Verify whether the earlier
+transfer was feasible before treating this as a regression. Case 2 saves a transfer but arrives
+10 minutes later than the release option and 5 minutes later than the reference.
+
+### Separate Bellerose regression
+
+Used the test origin and Clark St station ID from #145, the pinned subway schedule, bundled
+buses, default modes, no live data and no optional search deadline. Local checkouts of
+90b05b0 and 18ff4ee returned the same following bus-led choices on these three dates.
+The 2017 fixture reproduces a different service pattern. This is not a recreation of live conditions.
+
+| New York departure | Bus-led option | Arrival | Walk | Model fare |
+|---|---|---|---:|---:|
+| 2026-12-25 21:29 | Q43/E/3 | 23:04 | 685 m | $6 |
+| 2026-12-27 21:29 | Q43/E/3 | 23:04 | 685 m | $6 |
+| 2026-12-30 08:00 | Q43/F/A | 09:31 | 672 m | $3 |
+
+Account 1 to trace candidate generation and ranking on #145. A missing F alternative is not
+proof that a competitive F trip exists at that hour.
+
+### Largest signed gaps among 68 schedule-only pairs
+
+Positive values mean the reference arrives first. Times start at the requested departure, including
+initial wait. No confirmed defect or severity is inferred from a timing difference.
+
+| Case | Station IDs | Gap min | Review |
+|---|---|---:|---|
+| 69 | 84 → 196 | 8.2 | verify access walk, verify walking |
+| 68 | 262 → 151 | 8.0 | verify transfer walk, verify walking |
+| 2 | 372 → 130 | 5.0 | schedule checks passed |
+| 78 | 427 → 321 | 3.8 | verify access walk, verify walking |
+| 31 | 97 → 418 | 2.0 | check transfer time, verify walking |
+| 62 | 321 → 91 | 1.0 | verify access walk, verify transfer walk, verify walking |
+| 58 | 179 → 392 | 0.5 | schedule checks passed |
+| 86 | 311 → 435 | 0.5 | schedule checks passed |
+| 18 | 198 → 107 | 0.3 | verify access walk, verify walking |
+| 1 | 417 → 423 | 0.0 | schedule checks passed |
+
+Muse to verify #69 (a final walk versus reversing at 197), #68 (street transfer versus an
+extra train) and #31 (time allowance at a transfer) first. Claude Account 1 to review ranking
+only after those checks. Case 2's reference boards at the exact request time and takes an extra
+transfer. A later arrival on a simpler trip can be intentional. Keep the separate rider-reported
+Bellerose → Clark St example outside these scores. The precise rider time zone and street versus station choice remain unverified. No personal address is in this dataset.
+
+## Reproduction
+
+Source: MTA [static subway GTFS](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip), fetched
+2026-12-25 16:08 UTC, last modified 2026-10-28 16:39:52 UTC. SHA-256
+`acb122715bd90aeacf61f4559722ccf0b7de9c63317200a6dd7480246488f1e6`.
+This URL rotates. Preserve the matching local archive separately. The runner rejects a changed
+archive. No provider requests occur during the run. Use the project test environment, Python 3.12,
+a trusted archive and a fresh output filename.
+
+```sh
+TIMETABLE_DOWNLOAD=0 python manage.py test myapp.test_journey_audit
+PYTHONHASHSEED=0 python scripts/journey_audit.py /path/to/gtfs_subway.zip run.jsonl
+```
+
+The second command emits rows and run.jsonl.report.json with per-case metrics, top ten and group
+counts by ordered borough pair, scheduled duration, time, period, mode and source coverage.
+Compare rows by ID. A schedule change requires a new study. The runner checks the stored inputs
+and rejects changed references before producing scores. After a fix repeat against the same source
+and run again with a different output name and --holdout. Do not tune against the holdouts.
+For another SHA, run this same harness and frozen inputs in a clean isolated checkout and
+record the application SHA separately. Avoid mixing deployed and development results.
+
+- Input IDs are public station IDs in myapp/data/stations.json. Seed 20261225 picks four distinct
+  ordered pairs for each of the 25 borough combinations. 20 same-borough and 80 cross-borough,
+  22 hub-adjacent and 18 late-night. Hub bias is intentional. Seed 20261226 reserves one extra
+  pair per combination excluding all earlier pairs. No outcome-based resampling.
+- New York local departures on 29 Dec 2026 at 08:15, 13:15, 17:30 or 23:10. Cross-island
+  cases use Saturday 9 Jan 2027 at 13:15. Full timestamps are stored per row. Subway, SIR
+  and Staten Island Ferry only, no bus or commuter rail, default walking, no step-free filter.
+  The local timed planner runs without live data, alerts or the optional search time limit.
+- The independent scan uses raw calendar exceptions, previous/current/next service days,
+  stop sequence, trip continuity and directed GTFS transfers with a 60-second minimum.
+  Board within six hours. No street shortcuts or implicit transfers. The app and scan share
+  the source archive and station IDs, not the timetable compiler or routing algorithm.
+  The ferry scenario assumes half-hourly sailings, 25 minutes crossing and 10 minutes
+  at terminals. These are modelling assumptions, excluded from all verified counts.
+- In baseline.jsonl times are seconds from local midnight, possibly beyond 86400. The
+  reference leg fields are route, origin, destination, departure, arrival, direction.
+  App rides put direction before departure and arrival. Fares are USD, walking is metres.
+  scores.csv is a flat view of the report. A flag requests investigation, not a confirmed bug.
+  External planner verification, exact walking paths and fare review remain with Muse.

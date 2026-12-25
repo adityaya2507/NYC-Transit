@@ -46,6 +46,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real phones (simulated only); the spoken words on a real speech engine.
 
+## 2026-12-25 · Codex · CX-26 scheduled comparison
+
+[Method, limitations and outliers](journey-audit/README.md). 100 local runs on c140ff4, 100 answers.
+28 strict top checks, 40 pending walk or transfer review, 32 ferry scenarios. No live or deployment
+claims. The 25 holdouts are reserved for a post-fix run. Five offline harness tests passed. Replayed all 100 on d575a29 and 90b05b0 with identical references.
+
 ## 2026-12-25 · CL-40 express or local in navigation · `claude/cl-40-express-local-nav` · Claude (Account 1)
 
 - `npm test`: 161 pass, 0 fail (3 new in `nav-live.test.mjs`, 1 new in `journey.test.mjs`). Without the `nav-live.js` / `journey.js` change, all 4 fail.
