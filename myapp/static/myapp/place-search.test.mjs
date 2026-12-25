@@ -98,6 +98,9 @@ test('browser Photon is a fallback only, never a duplicate of the server search 
   assert.equal(needsBrowserPhoton({ results: [], degraded: ['photon'] }), true);
   assert.equal(needsBrowserPhoton({ results: [], degraded: ['geosearch'] }), false);
   assert.equal(needsBrowserPhoton({ results: [], problem: 'down' }), true);
+  assert.equal(needsBrowserPhoton({ results: [], problem: 'limited', status: 'limited' }), false);
+  assert.equal(needsBrowserPhoton({ results: [], problem: 'offline', status: 'offline' }), false);
+  assert.equal(needsBrowserPhoton({ results: [], degraded: ['photon'], problem: 'limited' }), false);
   assert.equal(needsBrowserPhoton(null), true);
   assert.equal(needsBrowserPhoton({ problem: 'down' }, true), false); // full search: Nominatim only
 
@@ -116,4 +119,69 @@ test('browser Photon is a fallback only, never a duplicate of the server search 
     assert.equal(calls.filter((u) => u.includes('photon.komoot.io')).length, 0,
       'healthy server answer must not trigger a duplicate browser Photon request');
   } finally { globalThis.fetch = realFetch; }
+});
+
+test('searchPlaces request counts: limited/offline/short ask Photon never, split asks once (MU-03)', async () => {
+  const { searchPlaces } = await import('./place-search.js');
+  const park = { name: 'Madison Square Park', label: 'Manhattan', lat: 40.742, lon: -73.988, matched: 'place' };
+  const photonFeature = (name, lat, lon) => ({ ok: true, status: 200, json: async () => ({ features: [
+    { geometry: { coordinates: [lon, lat] }, properties: { name, state: 'New York', city: 'New York' } },
+  ] }) });
+  const realFetch = globalThis.fetch;
+  // Runs searchPlaces with fetch stubbed per scenario; returns {places, data, calls}.
+  async function run(query, server, opts) {
+    const calls = [];
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      if (String(url).startsWith('/api/geocode/')) return server();
+      return photonFeature('Shake Shack', 40.7425, -73.9885);
+    };
+    try {
+      const out = await searchPlaces(query, opts);
+      return { ...out, calls, photon: calls.filter((u) => u.includes('photon.komoot.io')) };
+    } finally { globalThis.fetch = realFetch; }
+  }
+  const json = (status, body) => () => ({ ok: status < 400, status, json: async () => body });
+
+  // Our own 429 is honoured, not routed around via the browser.
+  let r = await run('central park', json(429, { results: [], error: 'Too many searches' }));
+  assert.equal(r.data.problem, 'limited');
+  assert.deepEqual(r.places, []);
+  assert.equal(r.photon.length, 0, '429 must not trigger browser Photon');
+
+  // Offline: Photon is unreachable too, so it is not asked.
+  r = await run('central park', () => { throw new TypeError('Failed to fetch'); });
+  assert.equal(r.data.problem, 'offline');
+  assert.equal(r.photon.length, 0, 'offline must not trigger browser Photon');
+
+  // Server down (503) keeps the fallback: the browser may still reach Photon.
+  r = await run('shake shack', json(503, { results: [], status: 'outage' }));
+  assert.equal(r.photon.length, 1);
+  assert.deepEqual(r.places.map((p) => p.name), ['Shake Shack']);
+
+  // Degraded without split: exactly one general fallback call.
+  r = await run('shake shack', json(200, { results: [], status: 'no_match_partial', degraded: ['photon'] }));
+  assert.equal(r.photon.length, 1);
+  assert.deepEqual(r.places.map((p) => p.name), ['Shake Shack']);
+
+  // Degraded with split: only the targeted near-the-place call, and its result is kept
+  // (not overwritten by the general fallback).
+  r = await run('shake shack madison square park', json(200, {
+    results: [park], status: 'ok', degraded: ['photon'],
+    split: { name: 'Shake Shack', place: 'Madison Square Park', lat: park.lat, lon: park.lon },
+  }));
+  assert.equal(r.photon.length, 1, 'split must not also run the general fallback');
+  assert.match(r.photon[0], /q=Shake\+Shack/);
+  assert.deepEqual(r.places.map((p) => p.name), ['Shake Shack', 'Madison Square Park']);
+  assert.equal(r.places[0].near, 'Madison Square Park');
+
+  // Under MIN_CHARS nothing leaves the device, typed or submitted (full=1 included);
+  // local station matching is unaffected (matchStations is pure and local).
+  for (const [query, opts] of [['ab', undefined], [' a ', undefined], ['ab', { full: true }]]) {
+    r = await run(query, json(200, { results: [park], status: 'ok' }), opts);
+    assert.deepEqual(r.calls, [], `short query ${JSON.stringify(query)} must make no requests`);
+    assert.deepEqual(r.places, []);
+    assert.equal(r.data.status, 'too_short');
+  }
+  assert.deepEqual(matchStations(stations, 'cl').map((s) => s.id), ['1']);
 });

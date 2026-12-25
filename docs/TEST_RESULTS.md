@@ -12,8 +12,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
 ## 2026-12-25 · MU-03 stage 1 Photon fallback · `muse/mu-03-photon-fallback` · Muse
 
-- `node --test myapp/static/myapp/place-search.test.mjs`: 8 pass, 0 fail (1 new: browser Photon is
-  fallback-only — healthy server answer triggers no duplicate Photon request, fetch stubbed).
+- `node --test myapp/static/myapp/place-search.test.mjs`: 9 pass, 0 fail (fetch stubbed, no live
+  provider calls). Request counts through `searchPlaces`: healthy/429/offline/under-3-chars
+  (typed or full) ask browser Photon never; server-down and degraded ask once; degraded with
+  split data asks once (the targeted near-the-place lookup) and keeps its result.
+- `npm test` in the same worktree: 140 pass, 4 fail — all 4 are `ERR_MODULE_NOT_FOUND: linkedom`
+  (devDependency not installed in this worktree), in components/i18n-render/journey/
+  nav-profile-fixtures tests, unrelated to this change.
 
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 

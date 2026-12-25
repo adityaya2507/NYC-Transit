@@ -52,10 +52,15 @@ export async function searchServer(url, timeout = SEARCH_TIMEOUT_MS) {
  * Should the browser ask Photon itself? Only as a fallback: the server search failed, or it
  * reported Photon degraded (paused/timeout/error). A healthy server answer already includes
  * Photon's results, so a parallel browser request would be a duplicate (MU-03/BUG-08).
+ * "limited" (our own 429) and "offline" are honoured, not routed around: a rate limit is a
+ * signal to stop asking, and a device with no connection cannot reach Photon either.
  */
 export function needsBrowserPhoton(data, full = false) {
   if (full) return false; // Enter/full search is Nominatim's, server-side only
-  if (!data || data.problem) return true;
+  if (!data) return true;
+  if (data.problem === "limited" || data.problem === "offline"
+    || data.status === "limited" || data.status === "offline") return false;
+  if (data.problem) return true; // down/slow: the server search failed, the browser may still reach Photon
   return Array.isArray(data.degraded) && data.degraded.includes("photon");
 }
 
@@ -67,28 +72,33 @@ export function needsBrowserPhoton(data, full = false) {
  * The search regression suite (e2e/search_suite.py) calls this too, so it measures the real thing.
  */
 export async function searchPlaces(query, { area = null, full = false } = {}) {
-  const url = `/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}${area ? `&near=${area.lat},${area.lon}` : ""}`;
+  const text = String(query || "").trim().replace(/\s+/g, " ");
+  // Shorter than the server's minimum: no request leaves the device at all, on Enter as
+  // well as while typing. Local station matches are the caller's and still apply.
+  if (text.length < MIN_CHARS) return { places: [], data: { results: [], status: "too_short" } };
+  const url = `/api/geocode/?q=${encodeURIComponent(text)}${full ? "&full=1" : ""}${area ? `&near=${area.lat},${area.lon}` : ""}`;
   let data = await searchServer(url);
   // The server already asks Photon (MU-03/BUG-08): asking again from the browser on every
   // keystroke doubled the load on a fair-use service. The browser asks only when the server
   // says its Photon was degraded, or the server search itself failed — the cases where the
   // browser's own request can still find the place (cloud hosts are sometimes refused).
-  let places = needsBrowserPhoton(data, full)
-    ? await photonSearch(query, area).catch(() => [])
-    : [];
+  let places = [];
   if (data.split) {
-    // "Shake Shack Madison Square Park": the server found the place; look for the business near it.
+    // "Shake Shack Madison Square Park": the server found the place; look for the business
+    // near it. That targeted lookup is the one browser Photon call — the general fallback
+    // above would only duplicate it and its results would be discarded anyway.
     const spot = { lat: data.split.lat, lon: data.split.lon };
     const near = (await photonSearch(data.split.name, spot).catch(() => []))
       .filter((p) => metres(spot, p) <= NEAR_PLACE_M && squash(p.name).includes(squash(data.split.name).slice(0, 6)))
       .sort((a, b) => metres(spot, a) - metres(spot, b))
       .map((p) => ({ ...p, near: data.split.place }));
     data = { ...data, results: [...near, ...(data.results || [])] };
-    places = [];
+  } else if (needsBrowserPhoton(data, full)) {
+    places = await photonSearch(text, area).catch(() => []);
   }
   const serverKnows = !!data.corrected || (data.results || []).some((p) => p.near || p.matched);
-  const merged = mergePlaces(data.results, places || [], query, serverKnows);
-  if (area && !serverKnows) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
+  const merged = mergePlaces(data.results, places || [], text, serverKnows);
+  if (area && !serverKnows) merged.sort((a, b) => rankFor(a, text) - rankFor(b, text) || metres(area, a) - metres(area, b));
   return { places: merged, data };
 }
 
@@ -441,11 +451,14 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     const point = parseCoordinates(query);
     if (point) { input.value = point.name; onPick(point); return true; }
     clearTimeout(timer);
-    let places = pending?.query === query ? await pending.promise : await geocode(query);
+    // Under MIN_CHARS nothing is sent anywhere (typing guard or not); a local station
+    // match can still be picked below.
+    let places = query.length < MIN_CHARS ? []
+      : pending?.query === query ? await pending.promise : await geocode(query);
     const stationFirst = STATION_WORDS.test(query);
     const stationsFound = matchStations(stations(), query);
     if (stationFirst && stationsFound.length) places = [];
-    if (!places.length && !stationsFound.length) places = await geocode(query, true);
+    if (!places.length && !stationsFound.length && query.length >= MIN_CHARS) places = await geocode(query, true);
     const pick = places[0] ? { name: places[0].name, label: places[0].label, lat: places[0].lat, lon: places[0].lon }
       : stationsFound[0] ? { id: stationsFound[0].id, name: stationsFound[0].name } : null;
     if (input.value.trim() !== query) return false;
