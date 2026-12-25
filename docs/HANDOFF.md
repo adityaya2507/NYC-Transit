@@ -4,6 +4,13 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (19:00 UTC) · Claude (Account 1) · CL-48 street-transfer minimum (CX-26 case 31, BUG-70)
+
+- **Cause:** `transit._graph` applied the MTA's listed transfer time (`passage_minutes`, CL-18) only to walks inside a complex. Three MTA-listed pairs are street walks, the free out-of-system transfers: Lexington Av/63 St to 59 St (4/5/6) and to Lexington Av/59 St (N/R/W), and Livonia Av to Junius St, all listed at 300 s. Walking alone gave 4.4, 3.7 and 2.5 minutes.
+- **Fix:** `passage_minutes` for every walk; it only ever lengthens one, and only for pairs the MTA lists (no other street walk changes). The walks stay "outside" (street walks).
+- **Not in CL-48:** the $6.00 fare on M → 59 St → 5 (the free transfer was matched by name, and the 4/5/6 platforms are "59 St") is fixed in CL-47 (BUG-72). Also not changed: the router still adds its 20-minute street-walk toll to these free transfers while searching. That only biases the search against them; changing it means a third kind of walk (free but on the street), which touches `router.py`, the station listings and fares, so it's left as a note.
+- **BUG-70's row is in #147 (Codex).** Once both are in, its status should read "fixed (CL-48)".
+
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
 
 **CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes
