@@ -1,4 +1,4 @@
-"""CL-51 (CX-26 case 68 on #3, BUG-76): a trip that walks along the street from one subway station to another pays
+"""CL-49 (CX-26 case 68 on #3, BUG-71): a trip that walks along the street from one subway station to another pays
 a second $3.00, but `_choose` let it push out trips that stay inside the fare gates: one with a change fewer
 and within 2 minutes, or one arriving no later with less walking. So every trip shown could cost $6.00, and
 a $6.00 trip could lead the list for a minute's saving. Planned on the bundled 2017 subway timetable, like
@@ -116,7 +116,7 @@ class StreetReentryTests(SimpleTestCase):
 
 
 class OutOfSystemFareTests(SimpleTestCase):
-    """BUG-77: M to Lexington Av/63 St, walk to 59 St, then the 5 was priced $6.00: the free transfer was
+    """BUG-72: M to Lexington Av/63 St, walk to 59 St, then the 5 was priced $6.00: the free transfer was
     matched by station name, and the 4/5/6 platforms are called "59 St", not "Lexington Av/59 St"."""
 
     def legs(self, a, b):

@@ -3,7 +3,7 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-## 2026-12-25 · CL-51 one-fare choice (BUG-76, BUG-77; first filed as CL-49, BUG-71, BUG-72) · `claude/cl-49-one-fare-choice` · Claude (Account 1)
+## 2026-12-25 · CL-49 one-fare choice (BUG-71, BUG-72) · `claude/cl-49-one-fare-choice` · Claude (Account 1)
 - **Integrated head (Codex's review at `3c140b9`):** #145 (with #43 and `main`) and #148 merged in. The one-fare variety kind and the "who leads" rule now leave out own-ticket trips (`OWN_TICKET_MODES`: railroads and NYC Ferry), and the one-fare kind also leaves out express buses. New `FerryAndOneFareTests` on the ferry fixture: Greenpoint → Pier 11 at 08:30 Wed keeps G → walk → 3 ($6, quickest) first instead of promoting the ferry ($4.50, own ticket) as the one-fare trip. That test fails with `RAIL_MODES` in the lead rule. Pier 11 → Greenpoint at 07:40/07:50 still offers a one-fare subway trip beside the ferry. `python manage.py test myapp`: 900 OK (4 skipped). `npm test`: 194 pass, 0 fail.
 
 - Reproduced first. CX-26 case 68 (67 Av → 145 St, 17:30) on the 2017 fixture: `d575a29` gives R → E → B ($3), and every `main` commit since CL-18 (`1bae4ac`) gives R → walk → D ($6), with M → B ($3) 6.5 min later. Bisected over 70 first-parent commits; the cause is the MTA change times, which are correct. On #145's code, 150 of the 2,150 journeys showed only two-fare trips (e.g. Elmhurst Av → Bedford Park Blvd, Sun 00:25: E → walk → D and E → walk → 4, both $6, while E → D → 4 is $3 and 4.5 min later).

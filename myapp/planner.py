@@ -63,7 +63,7 @@ FERRY_TO_SUBWAY_METRES = 800  # a landing this close to a subway station is a tr
 # An express bus costs $7.25 against $3.00 (review of #50): it leads the list only when it beats the best
 # regular-fare trip by this much, and each extra express boarding (another $7.25) must save this much too.
 EXPRESS_MIN_SAVING_SECONDS = 10 * 60
-# A street walk between two stations means paying $3.00 again (CL-51): such a trip never pushes out one that
+# A street walk between two stations means paying $3.00 again (CL-49): such a trip never pushes out one that
 # stays inside the gates, and it's shown first only when it saves at least this much over the best of those.
 SECOND_FARE_MIN_SAVING_SECONDS = 5 * 60
 
@@ -868,7 +868,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     rail = lambda j: any(p[0] == "ride" and p[1].mode in OWN_TICKET_MODES for p in j["parts"])  # railroads and NYC Ferry: own ticket
     express = lambda j: any(p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route) for p in j["parts"])
     premium = lambda j: rail(j) or express(j)  # its own ticket, or the $7.25 express fare
-    # Nor does one that pays a second subway fare by walking along the street (CL-51, 67 Av -> 145 St:
+    # Nor does one that pays a second subway fare by walking along the street (CL-49, 67 Av -> 145 St:
     # R, walk 57 St -> 7 Av, D for $6 had pushed out every $3 trip staying inside the gates).
     comparable = lambda o, j: (premium(j) or not premium(o)) and reentries(o) <= reentries(j)
     express_boardings = lambda j: sum(1 for p in j["parts"] if p[0] == "ride" and p[1].mode == "bus" and bus.is_express(p[1].route))
