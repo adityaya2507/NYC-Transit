@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-53 walking metres without the change-time floor (BUG-75) · `claude/cl-53-walk-metres` · Claude (Account 1)
+
+- Reproduced on `main` (`0c095fe`): typical planner, 57 St → 77 St, M → Lexington Av/63 St → walk → 59 St → 6. The 5-minute street change (CL-48) showed as 320 m of walking; the walk alone is 4.4 min, 282 m.
+- New `myapp/test_walk_metres.py` (8 tests): 4 fail on `main`, and all 8 pass with the fix.
+- `python manage.py test myapp`: 898 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (more than 10 minutes in this session; left to CI's Journeys job).
+
 ## 2026-12-25 · CL-48 street-transfer minimum (BUG-70) · `claude/cl-48-street-transfer-minimum` · Claude (Account 1)
 
 - Reproduced first on `main` (`90b05b0`): `_graph()` gives Lexington Av/63 St to 59 St 4.4 minutes and to Lexington Av/59 St 3.7, Livonia Av to Junius St 2.5, against the MTA's 300 s in `transfers.json`. Only these three listed pairs aren't joined inside the gates.

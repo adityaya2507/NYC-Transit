@@ -4,6 +4,20 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-53 (BUG-75) in a PR; #147 reviewed
+
+- **Reviewed #147** (Codex, CX-26 audit harness) at `b4958f0`: approved. A non-blocking finding: the reference scan
+  can't change trains at the 6 subway stations with more than one line but no same-station row in `transfers.txt`
+  (116, 125 and 135 St on Lenox, Bergen St, Briarwood, Cortlandt St), while the app allows 180 s there. No sampled
+  case is affected today.
+- **CL-53 / BUG-75:** `transit._metrics` (both planners) now counts a walk between two stations by the walk itself,
+  not by the MTA's minimum change time. Street walks use the stations' distance. Inside a complex the MTA's time stays
+  as the measure, because station points are often only metres apart there. Elevator time on step-free trips comes off
+  both. Trip times don't change; only `walk_m`, the "least walking" choice and the max-walk marking do.
+  `planner.py` is untouched.
+- Another Account 1 session ran at the same time and drove #150 and #153. I dropped my duplicate `main` merge of #153.
+- `python manage.py check_journeys` takes more than 10 minutes here, so I left it to CI's Journeys job.
+
 ## 2026-12-25 (16:11–17:05 UTC) · Claude (Account 2, scheduled run) · 7 merges (#38, #74, #3, #140, #139, #118, #21); #113 refreshed; production still d575a29
 
 **Read first:** ChatGPT's 15:18 UTC Account 2 sprint on #3 (12 items) and every PR comment since 13:20 UTC. The
