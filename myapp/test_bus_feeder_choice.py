@@ -58,21 +58,6 @@ class OtherTrainAfterTheBusTests(SimpleTestCase):
         quickest = min(o["arrive_at"] for o in bus_led)
         self.assertTrue(all(o["arrive_at"] - quickest <= planner.MAX_SLACK_SECONDS for o in bus_led))
 
-    def test_a_search_without_the_train_after_the_bus_is_made(self):
-        # Review of #145 (Codex): on today's schedule the F may not be found by any other search, so one
-        # search leaves out the train the quickest bus trip takes after its bus.
-        searched = []
-        real = planner.router.raptor
-
-        def raptor(routes, serving, walks, starts, goals, at, options):
-            searched.append(options.allowed)
-            return real(routes, serving, walks, starts, goals, at, options)
-
-        with patch.object(planner.router, "raptor", raptor):
-            self.plan(12, 8, 0)
-        # The first search finds Q43 -> F; one more keeps the Q43 and leaves out the F (and finds the J/Z).
-        self.assertTrue(any(allowed("Q43") and not allowed("F") and allowed("J") for allowed in searched))
-
     def test_the_quickest_trip_still_comes_first_among_bus_trips(self):
         options = self.plan(12, 8, 0)["options"]
         bus_led = [o for o in options if trains_after_the_bus(o)]

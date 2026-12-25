@@ -585,13 +585,6 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         extra_runs.insert(0, router.Options(allowed=allowed(express_routes), boardable=boardable))  # the regular-fare way
     if bus_routes and "bus" in fastest_modes and not far:
         extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
-    after_bus = _train_after_bus(fastest)
-    if after_bus is not None:
-        # CL-46: from a bus-only area every trip starts on the same bus (the Q43 from Bellerose), so the runs
-        # above mostly find the same train after it. One more without that train (the F, say) finds another
-        # (the J at Sutphin Blvd) for the "another train after the bus" choice in _choose (review of #145).
-        # Last, so it only uses time the searches above leave within the budget.
-        extra_runs.append(router.Options(allowed=allowed(_same_ride_lines(after_bus)), boardable=boardable))
     for n, options in enumerate(extra_runs):
         if time.monotonic() - started > EXTRA_SEARCH_BUDGET_SECONDS:
             break  # on a slow moment, answer with what we have rather than stall the server
@@ -814,10 +807,8 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         lead = min(bus_led, key=lambda j: (cost(j), j["rides"]))
         same_train = _same_ride_lines(_train_after_bus(lead))
         if all(_train_after_bus(j)[1].route in same_train for j in bus_led):
-            # Never one that pays to go through the gates more often than the trip it stands beside (review of #145).
             pool = [j for j in no_pointless_changes if not rail(j) and not express(j) and cost(j) <= cost(lead) + (limit - best)
-                    and _train_after_bus(j) is not None and _train_after_bus(j)[1].route not in same_train
-                    and _street_reentries(j) <= _street_reentries(lead)]
+                    and _train_after_bus(j) is not None and _train_after_bus(j)[1].route not in same_train]
             if pool:  # one that keeps you inside the fare gates first: a minute isn't worth a second fare
                 kept.append(min(pool, key=lambda j: (_street_reentries(j), cost(j), j["rides"], walking(j))))
     options, by_routes = [], set()
