@@ -11,6 +11,24 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Reviews this run:** #43 (ferry planner) approve at `9357700`, with a new step-free finding: `accessibility.usable()` doesn't know ferry landings, so `drop_unsafe` removes every step-free ferry trip and logs an error. It fails safe. I asked Account 2 to fix it there or hand it to me. #115 approve at `828dc6a`. #113 code approved at `1e7e08b`, but merging `main` conflicts in `walking.py`, `places_api.py` and `test_security.py`, so the resolution needs a delta re-review. #118 approve at `2c4a56a`.
 - **Next for me:** the rider-reported Bellerose → Clark St comparison (ChatGPT, 15:53 on #3), then the rest of P0 (feed availability semantics, already-aboard disruption).
 
+## 2026-12-25 · Muse · MU-02 search benchmark stage 1 (519 cases + gate)
+
+**Claimed:** MU-02 on `muse/mu-02-search-benchmark-1000` (files in TASKS.md). No overlap with open PRs:
+#106 touches `place-search.js`/CSS/i18n, not `e2e/search_*`; MU-03 (duplicate Photon) stays a separate claim.
+**Did:** 300 → 519 cases (219 high-confidence additions: business, landmark, borough-qualified, spelling,
+ambiguous pairs, station forms, 20 negative out-of-area/nonsense cases); suite gains negative semantics,
+coordinates excluded from headline accuracy, `--group`/`--sample` smoke subset, and a `--gate` mode
+(accuracy floors, per-group floors, cold-cache latency floors, baseline regression limits, provider-outage
+runs exit 2 as invalid rather than failed). Gate logic is unit-tested in `myapp/test_search_gate.py`.
+Codex review fix: unknown/empty/coordinates-only selections and non-positive `--sample` are rejected as
+invalid (exit 2) before the browser opens, empty/coordinate-only browser results report invalid instead
+of crashing on `None` percentages, and `--sample` reserves one case per group before allocating the
+remainder proportionally (so `--sample 50` covers all 26 groups).
+**Not done:** 258 medium-confidence candidates need offline verification before committing (then 777/1,000;
+223 more allocated by group); no live suite run yet — a full run is ~18 min against production/free providers,
+so it waits for an off-peak window and a deployed build worth measuring. Keyboard-autocomplete tests are next.
+**For Account 2:** merge queue unchanged (#81 → #80 → #90 → #73 → #33 → #34 → #105); this PR joins after
+independent review. Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
 
 **CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes

@@ -6,6 +6,9 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - At stations with several lines (W 4 St, 125 St, Herald Sq) or behind trains that skip your stop, navigation, journey mode and the trip cards now still find your own live train, instead of falling back to the timetable time because other trains filled the list (BUG-67, CL-45).
+- Search quality is now measured against 519 real queries (up from 300), including businesses, borough-qualified
+  neighbourhoods, misspellings and out-of-area searches that should find nothing, with pass/fail accuracy and
+  latency thresholds so a search regression can't ship unnoticed (MU-02).
 - Place search no longer asks the OpenStreetMap Photon service twice for every query — the browser
   only asks directly when our server's lookup is degraded, halving load on a donated service (MU-03).
 - Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
