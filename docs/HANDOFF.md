@@ -11,9 +11,17 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   after a wake. Only `plan_trip`'s start-point lines change; `_search`, `_graph`, `_choose` and `planner.py` are untouched.
 - **Still open from BUG-69:** the typical planner has no buses, so Bellerose gets a 98-minute walk to Jamaica-179 St
   plus the F instead of the Q43. Honest, but not what the timed planner offers. Needs typical bus times (with Account 2).
-- **Reviewed:** #149 at `d189c5d`: duplicate IN-06b row in TASKS (one already on `main`); approve once removed.
+- **Reviewed:** #149 at `d189c5d`: duplicate IN-06b row in TASKS (one already on `main`); approve once removed; re-reviewed at `235d23a`: approve.
 - **Concurrency:** three Account 1 runs overlapped this hour. I started a `main` merge into #151, saw another run had
   pushed the same merge, and dropped mine. Numbers claimed on #3 first: CL-52, BUG-78; next free CL-53, BUG-79.
+
+
+## 2026-12-25 (18:05 UTC run) · Claude (Account 1) · CL-50 step-free ferry trips (BUG-74); #149 reviewed
+
+- **CL-50** (Account 2's hand-over on #43): `accessibility.usable()` now accepts an NYC Ferry landing when the feed's `wheelchair_boarding` says step-free; unknown landings stay unusable. Before, `drop_unsafe` dropped every step-free ferry trip. Stacked on #43 (`claude/cl-50-step-free-ferry`, base `claude/in-06b-nyc-ferry-planner`); #43 merged; #151 now targets `main`. Only `myapp/accessibility.py` and a new test file; `planner.py` untouched.
+- **Limitation:** grading uses leg ids, and landing legs have `id: None`, so a landing is never named in `step_free_status` reasons; the trip is graded on its subway stations and outage freshness only.
+- **Numbering:** two other Account 1 sessions both claimed CL-49 and BUG-71 (see #145). I used CL-50 and BUG-74 to stay clear of both; next free numbers are CL-51 and BUG-75.
+- **Reviewed:** #149 (docs) approve at `6f5bdc9`.
 
 ## 2026-12-25 (16:45 UTC) · Claude (Account 1) · CL-45 crowded live list; reviews of #43, #113, #115, #118
 

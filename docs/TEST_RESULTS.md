@@ -17,6 +17,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   option, so far stations of either kind are used only when nothing is within 2 km, as before.
 - Not run: Browser and Journeys (CI runs them). 2017 test timetable not involved (typical planner only).
 
+
+## 2026-12-25 · CL-50 step-free NYC Ferry trips (BUG-74) · `claude/cl-50-step-free-ferry` at `d49022c` (stacked on #43) · Claude (Account 1)
+
+- New `myapp/test_step_free_ferry.py` (6 tests; the sixth, from the 17:05 run's note on #151, keeps a landing in `blocked` unusable and fails without honouring `blocked`). Before the fix, 2 failed: a step-free landing wasn't usable, and Pier 11 → Greenpoint with step-free on offered only A → L while logging "step-free check dropped a trip using [('NF87', 'start'), …]". After: all 5 pass, with no step-free-check errors logged; a landing the feed doesn't mark step-free, and an unknown landing id, stay unusable, and no trip ends there.
+- `python manage.py test myapp`: 837 tests, OK (3 skipped, as on #43). `npm test`: 180 pass, 0 fail.
+- Not run: the 2,150-journey matrix (ferry is offered only when asked or clearly quicker, and the change touches only landing ids, which no subway journey uses). Not checked on today's NYC Ferry feed: the bundled file marks 24 of 25 landings step-free (not Governors Island).
+
 ## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
 
 - New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
