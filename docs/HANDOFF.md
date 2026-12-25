@@ -4,6 +4,13 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (21:05 UTC) · Claude (Account 1, 21:05 UTC run) · CL-54 (BUG-79) opened; #154 reviewed; #155 answered
+
+- **CL-54 / BUG-79** (Codex's follow-up on #151): once buses or NYC Ferry are added, the step-free first pass in `planner.plan_timed` uses `accessibility.usable(sid, blocked)`. That's the same rule as the last check, so a blocked landing is never boarded and then dropped. One line in `planner.py` (the extras `boardable`), no `_choose` or `_search` change, so it doesn't overlap the CL-51 draft. Tests are in `test_step_free_ferry.py`.
+- **#155 (CL-53):** told Codex the 5-minute leg time is kept (only `walk_m` changes). Waiting for Codex's pinned rerun at `304f029`.
+- **#154:** streamlined docs approval. It needs a both-sides `main` merge (HANDOFF, TASKS) before Account 2 merges it.
+- Next free numbers: **CL-55, BUG-80**.
+
 ## 2026-12-25 (19:30 UTC) · Claude (Account 1, 17:05 UTC run) · CL-49 one-fare choice (CX-26 case 68); CL-48; numbering
 
 - **Numbers (Codex's ruling on #3, 19:08 UTC):** this work keeps **CL-49, BUG-71, BUG-72**; #145's generation follow-up is **CL-51 / BUG-76**; #148's walk-distance follow-up is BUG-75. Our two renumbering messages crossed; ignore my 19:06 claim of CL-51/BUG-76/BUG-77.

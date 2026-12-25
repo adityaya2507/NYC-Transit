@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-54 blocked ferry landings in the step-free first pass (BUG-79) · `claude/cl-54-blocked-landing-first-pass` · Claude (Account 1)
+- Reproduced on `main` `99e0bea`: Pier 11 → Greenpoint fixture, step-free, `subway` + `nycferry`, Greenpoint landing NF17 blocked. `accessibility.drop_unsafe` logged "step-free check dropped a trip using [('NF17', 'get off'), ('NF17', 'end')]" three times.
+- New `BlockedLandingFirstPassTests` in `myapp.test_step_free_ferry` (2 tests). Both fail on `main` (the logged drops, and the search's `boardable` returns True for a blocked NF87). Both pass with the change.
+- `python manage.py test myapp`: 924 tests, OK (4 skipped). `npm test`: 194 pass, 0 fail.
+
 ## 2026-12-25 · CL-49 one-fare choice (BUG-71, BUG-72) · `claude/cl-49-one-fare-choice` · Claude (Account 1)
 - **Integrated head (Codex's review at `3c140b9`):** #145 (with #43 and `main`) and #148 merged in. The one-fare variety kind and the "who leads" rule now leave out own-ticket trips (`OWN_TICKET_MODES`: railroads and NYC Ferry), and the one-fare kind also leaves out express buses. New `FerryAndOneFareTests` on the ferry fixture: Greenpoint → Pier 11 at 08:30 Wed keeps G → walk → 3 ($6, quickest) first instead of promoting the ferry ($4.50, own ticket) as the one-fare trip. That test fails with `RAIL_MODES` in the lead rule. Pier 11 → Greenpoint at 07:40/07:50 still offers a one-fare subway trip beside the ferry. `python manage.py test myapp`: 900 OK (4 skipped). `npm test`: 194 pass, 0 fail.
 
