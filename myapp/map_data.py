@@ -11,10 +11,11 @@ enough for a status map, not a track diagram.
 import json
 import math
 import re
+import threading
 from functools import lru_cache
 from pathlib import Path
 
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 
 from .stations import catalog
@@ -107,9 +108,7 @@ def route_paths():
     return json.loads(ROUTE_PATHS_PATH.read_text())["paths"]
 
 
-@require_GET
-def map_api(request):
-    """GET /api/map/ -> stations with coordinates plus the line shapes, for the map page."""
+def _serialize_map():
     stations = [
         {key: s[key] for key in ("id", "name", "borough", "lines", "accessibility", "lat", "lon")}
         for s in catalog()["stations"]
@@ -122,6 +121,78 @@ def map_api(request):
     keys = ("id", "name", "borough", "lines", "accessibility", "lat", "lon", "subway", "kind")
     lirr = [{key: s[key] for key in keys} for s in lirr_with_transfers()]
     mnr = [{key: s[key] for key in keys} for s in mnr_with_transfers()]
-    response = JsonResponse({"stations": stations + lirr + mnr, "paths": route_paths(), "shapes": shapes, "lirr": lirr_names(), "mnr": mnr_names()})
+    return JsonResponse({"stations": stations + lirr + mnr, "paths": route_paths(), "shapes": shapes, "lirr": lirr_names(), "mnr": mnr_names()}).content
+
+
+# One immutable body per worker. Only static files contribute to this endpoint.
+_payload_lock = threading.Lock()
+_payload = None
+
+
+def _version(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def _versions():
+    from . import lirr, mnr, stations, transit
+
+    return tuple(_version(p) for p in (stations.CATALOG_PATH, ROUTE_PATHS_PATH, transit.TRANSIT_PATH,
+                                       lirr.BUNDLED_PATH, mnr.BUNDLED_PATH))
+
+
+def _refresh_sources(previous, current):
+    """A file can be replaced by a management command in a different process."""
+    from . import mnr, transit
+
+    stations, paths, lines, lirr, metro = (a != b for a, b in zip(previous, current))
+    if stations:
+        catalog.cache_clear()
+    if paths:
+        route_paths.cache_clear()
+    if lines or lirr:
+        transit.load_transit.cache_clear()  # LIRR map geometry is compiled into transit.json
+    if metro:
+        mnr.reset()
+    if lines or lirr or metro:
+        transit.lines.cache_clear()
+    if stations or lines or lirr:
+        transit.lirr_with_transfers.cache_clear()
+    if stations or metro:
+        transit.mnr_with_transfers.cache_clear()
+
+
+def _map_bytes():
+    global _payload
+    # Hold through the first build. functools.lru_cache alone can run a cold
+    # builder once per concurrent request. Exceptions leave the lock reusable.
+    with _payload_lock:
+        versions = _versions()
+        for _ in range(2):
+            if _payload is not None:
+                previous, body = _payload
+                if previous != versions:
+                    _refresh_sources(previous, versions)
+                elif body is not None:
+                    return body
+            # Remember which source caches may be populated even if a build fails.
+            _payload = versions, None
+            body = _serialize_map()
+            current = _versions()
+            if current == versions:
+                _payload = versions, body
+                break
+            # Retry once if a file changed mid-build. Never cache a torn read.
+            versions = current
+        return body
+
+
+@require_GET
+def map_api(request):
+    """Serve a fresh response so no request-specific headers are shared."""
+    response = HttpResponse(_map_bytes(), content_type="application/json")
     response["Cache-Control"] = "public, max-age=3600"  # only changes when the catalog does
     return response
