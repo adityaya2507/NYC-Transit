@@ -334,6 +334,33 @@ test('waiting for a bus with no live time: more patience than a train before "it
   assert.ok(BUS_MISSED_AFTER_S > MISSED_AFTER_S);
 });
 
+test('waiting for a bus: early, late, live then gone, and one "it has left" per wait (CL-43)', () => {
+  const bus = { ...rideLeg('Q36', 5, 25), mode: 'bus' };
+  const planned = bus.depart;
+  // Early: the planned bus went by early; live shows only the next one, 12 minutes away. Follow it, not the timetable.
+  const early = boarding(bus, [12], planned - 120, planned - 60);
+  assert.deepEqual(early, { at: planned + 600, late: 600, overdue: false });
+  // Late, nothing live: exactly at the limit it's still coming, one second after it has probably left.
+  assert.equal(boarding(bus, [], 0, planned + BUS_MISSED_AFTER_S).overdue, false);
+  assert.equal(boarding(bus, null, 0, planned + BUS_MISSED_AFTER_S + 1).overdue, true);
+  // A live time read a while ago that has now passed doesn't keep the bus "coming" forever.
+  assert.equal(boarding(bus, [1], planned, planned + BUS_MISSED_AFTER_S + 60).overdue, true);
+  // Minute by minute from 3 minutes before to 15 after, with live times for a while and then none:
+  // "it has left" switches on once and stays on, so the warning (alertOnce 'missed:<stage>') fires once.
+  const feed = (m) => (m >= 2 && m <= 4 ? [1] : []); // tracked 1 minute away for three polls, then lost
+  let flips = 0;
+  let was = false;
+  for (let m = -3; m <= 15; m += 1) {
+    const now = planned + m * 60;
+    const { overdue } = boarding(bus, feed(m), now, now);
+    if (overdue !== was) flips += 1;
+    if (m >= 2 && m <= 4) assert.equal(overdue, false, `minute ${m}: tracked, so not gone`);
+    was = overdue;
+  }
+  assert.equal(flips, 1, 'the overdue state should switch on once and stay on');
+  assert.equal(was, true);
+});
+
 test('a later train uses up the slack before it delays you', () => {
   const change = { kind: 'transfer', minutes: 8, change_minutes: 3 };
   const next = rideLeg('LIRR', 28, 60);

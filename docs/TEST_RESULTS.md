@@ -3,6 +3,16 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-43 early, late and repeated-alert bus tests (ChatGPT's sprint ask on #3) · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
+
+- New `nav-core.test.mjs` test:
+  - an early bus: the planned one went early and live shows only the next, so we follow the live time;
+  - the exact limit: not gone at 6 minutes, gone at 6 minutes and 1 second;
+  - a live time that has since passed doesn't keep the bus "coming";
+  - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
+- Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
+- `npm test`: all pass, 0 fail.
+
 ## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - Reproduced first: on `main` (`8b40d3e`), `boarding()` for a bus leg with no live times returns `overdue: true` 4 minutes after the planned departure (the train limit, `MISSED_AFTER_S` = 180 s), which shows and speaks "Looks like the … has left".
