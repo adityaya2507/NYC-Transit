@@ -28,6 +28,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .mta import SUBWAY_ROUTES
+from .httpfetch import MAX_ZIP_BYTES, read_capped
 from .stations import catalog
 
 log = logging.getLogger(__name__)
@@ -166,7 +167,7 @@ def download_and_compile(path=RUNTIME_PATH):
             _set_phase(PHASE_DOWNLOADING)
             request = urllib.request.Request(url, headers={"User-Agent": "nyc-transit-class-project"})
             with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
-                raw = response.read()
+                raw = read_capped(response, MAX_ZIP_BYTES)
             _set_phase(PHASE_COMPILING)
             with zipfile.ZipFile(io.BytesIO(raw)) as zf:
                 table = compile_gtfs(zf, label=url)
