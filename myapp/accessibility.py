@@ -118,12 +118,15 @@ def status(depart=None):
     counted = [o for o in outages if _counts_at(o, depart)]
     out = {o.get("equipment") for o in counted}
     listed_all = tr.load_elevators()
+    stations = tr.catalog()["stations"]
     for o in counted:
-        here = names.get(o["station"], [])
-        hit = [s for s in here if not o["lines"] or set(o["lines"]) & set(s["lines"])]
-        if not hit:  # a station name we don't know: the elevator's own number says where it is
-            listed = listed_all.get(o.get("equipment"), {})
-            hit = [s for s in tr.catalog()["stations"] if s["id"] in listed.get("stations", ())]
+        # The elevator's own number says exactly where it is (BUG-62): names like "7 Av" or "Gun Hill Rd"
+        # belong to two or three stations with shared lines, so a name would block all of them.
+        listed = listed_all.get(o.get("equipment"), {})
+        hit = [s for s in stations if s["id"] in listed.get("stations", ())]
+        if not hit:  # an elevator missing from the MTA list: fall back to the station name and lines
+            here = names.get(o["station"], [])
+            hit = [s for s in here if not o["lines"] or set(o["lines"]) & set(s["lines"])]
         if not hit:
             # We can't tell which station this is, so we can't keep trips away from it.
             result.unmatched.append(o["station"])

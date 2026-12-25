@@ -28,6 +28,7 @@ import {
   SHEET_STOPS,
   chooseSnapStop,
   clampSheetHeight,
+  shouldExpandSheetForSearch,
   computeSheetPeekPx,
   computeSheetStops,
   countVisibleTrains,
@@ -585,12 +586,22 @@ function stationButton(station, extra) {
   return button;
 }
 
+let searchCollapsedQuery = null;
+
 function renderResults() {
   const query = $("map-query").value.trim();
+  if (!query || (searchCollapsedQuery && searchCollapsedQuery !== query)) searchCollapsedQuery = null;
   const results = query ? searchStations(stations, query).slice(0, MAX_RESULTS) : [];
   $("map-results").replaceChildren(
     ...(query && !results.length ? [el("p", "meta", t("station.none"))] : results.map((s) => stationButton(s))),
   );
+  if (isPhone()) {
+    const stops = sheetStops();
+    const target = Math.min(Math.max(sheetPeekPx() + 240, stops[1] || 480), stops[stops.length - 1] || 480);
+    if (shouldExpandSheetForSearch({ query, resultCount: results.length, sheetHeight, targetHeight: target, collapsedQuery: searchCollapsedQuery })) {
+      setSheet(target);
+    }
+  }
 }
 
 function renderChips() {
@@ -1329,7 +1340,7 @@ function renderTripOptions() {
     for (const option of others) {
       const card = option.walk_only
         ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
-        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, onOpen: () => chooseOption(option) });
+        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen: () => chooseOption(option) });
       card.classList.add("alt-option");
       const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
       if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
@@ -1351,7 +1362,10 @@ function renderTripOptions() {
   const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
   if (fittedFor !== where) { // a new trip only, not refreshes
     fittedFor = where;
-    if (isPhone()) showSheetForPreview();
+    if (isPhone()) {
+      showSheetForPreview();
+      summary.scrollIntoView({ block: "nearest" });
+    }
     fitTrip(chosen);
   }
   redraw();
@@ -1664,6 +1678,10 @@ function setSheet(px) {
   sheetHeight = clampSheetHeight(px, max, peek, SHEET_STOPS);
   $("map-panel").style.setProperty("--sheet-h", `${sheetHeight}px`);
   const open = sheetHeight > peek + 20;
+  if (!open) {
+    const q = $("map-query")?.value?.trim();
+    if (q) searchCollapsedQuery = q;
+  }
   $("map-panel").classList.toggle("collapsed", !open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");

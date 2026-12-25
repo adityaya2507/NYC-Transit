@@ -30,6 +30,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
 from .geocode import NYC_BBOX, client_ip_bucket
+from .httpfetch import read_capped
 
 OSRM_FOOT_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/driving/"  # OSRM ignores the profile name; the server is the foot one
 USER_AGENT = "NYC-Transit-Hub (student project; https://github.com/adityaya2507/NYC-Transit)"
@@ -146,7 +147,7 @@ def fetch(a, b):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-                data = json.loads(response.read())
+                data = json.loads(read_capped(response))
             _health["failures"] = 0
             return data
         except Exception:

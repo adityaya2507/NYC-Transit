@@ -277,9 +277,14 @@ def _kind(leg):
         return "mnr"
     if leg.get("mode") == "ferry":
         return "ferry"
+    if leg.get("mode") == "shuttle":
+        return "shuttle"
     if leg.get("mode") == "bus":
         return "express" if buses.is_express(leg.get("route")) else "bus"
     return "subway"
+
+
+SHUTTLE_REENTRY_NOTE = "shuttle_reentry_unverified"  # CL-38 / D-014: free re-entry after a shuttle isn't confirmed
 
 
 def trip_fare(legs):
@@ -288,6 +293,7 @@ def trip_fare(legs):
     rides_paid = 0
     notes = []
     prev = None  # previous ride: (kind, arrive)
+    last_omny = None  # kind of the last ride paid with OMNY (a railroad ride in between doesn't change it)
     left_subway = False  # walked out of the subway since the last subway ride
     express = lirr = False
     lirr_unpriced = False
@@ -295,6 +301,7 @@ def trip_fare(legs):
     rail_tickets = 0.0  # railroad ticket prices included in total (never OMNY)
     mnr_done = set()  # later rides of a Metro-North stretch, already priced with its first ride
     prev_period = None
+    after_shuttle = False  # the previous ride was a replacement shuttle bus (CL-38)
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
             # Out of the station: a free out-of-system transfer, or else re-entering costs again.
@@ -304,10 +311,21 @@ def trip_fare(legs):
         if leg["kind"] != "ride":
             continue
         kind = _kind(leg)
+        if after_shuttle and kind == "subway":
+            leg["after_shuttle"] = True
+            notes.append(SHUTTLE_REENTRY_NOTE)
+        after_shuttle = after_shuttle and kind == "shuttle"
         depart = leg.get("depart")
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            continue
+        if kind == "shuttle":
+            # A replacement shuttle bus for planned work (CL-38) is free and stands in for the train: the ride
+            # goes on as one subway trip, so the next train is the same fare, as if the line were running.
+            # Not confirmed on an official MTA page (D-014), so the next subway ride says so (`after_shuttle`).
+            leg["fare_paid"] = 0.0
+            after_shuttle = True
             continue
         if sir_free(leg):
             leg["fare_paid"] = 0.0  # SIR between stations without fare control: free, no transfer used
@@ -371,10 +389,10 @@ def trip_fare(legs):
             express = express or kind == "express"
         elif kind == "subway" and prev[0] == "subway" and not left_subway:
             pass  # changing trains inside the subway
-        elif transfer_left and in_window and not (kind == "subway" and prev[0] == "subway"):
+        elif transfer_left and in_window and not (kind == "subway" and last_omny == "subway"):
             # (OMNY's free transfer is subway<->bus and bus<->bus; walking out of the subway and
-            # back in is a new fare)
-            if kind == "express" and prev[0] != "express":
+            # back in is a new fare, and so is riding the LIRR or Metro-North in between: BUG-63)
+            if kind == "express" and last_omny != "express":
                 total += EXPRESS - BASE  # step-up to an express bus
                 notes.append("express_step_up")
                 express = True
@@ -388,6 +406,7 @@ def trip_fare(legs):
         leg["fare_paid"] = round(total - before, 2)  # what you pay boarding this ride (0 = free transfer)
         left_subway = False
         prev = (kind, leg.get("arrive"))
+        last_omny = kind
     return {"total": round(total, 2), "rides_paid": rides_paid, "express": express, "lirr": lirr,
             "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes,
             "lirr_unpriced": lirr_unpriced, "mnr": mnr, "mnr_unpriced": mnr_unpriced,

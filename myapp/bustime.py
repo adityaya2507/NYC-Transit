@@ -6,6 +6,7 @@ Needs a free MTA Bus Time developer key in the MTA_BUS_TIME_KEY environment vari
 one the endpoint answers {"live": false} and the app keeps showing scheduled bus times. The key
 stays on the server; visitors never see it. Answers are cached for 30 s per stop.
 """
+from .httpfetch import MAX_FEED_BYTES, read_capped
 import json
 import os
 import threading
@@ -36,7 +37,7 @@ def fetch_stop(stop_id):
     request = urllib.request.Request(f"{SIRI_STOP_URL}?{urllib.parse.urlencode(params)}",
                                      headers={"User-Agent": "NYC-Transit-Hub (student project)"})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        return json.loads(response.read())
+        return json.loads(read_capped(response))
 
 
 def _text(value):
@@ -134,7 +135,7 @@ def fetch_vehicle_positions():
                                      headers={"User-Agent": "NYC-Transit-Hub (student project)"})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
         message = gtfs_realtime_pb2.FeedMessage()
-        message.ParseFromString(response.read())
+        message.ParseFromString(read_capped(response, MAX_FEED_BYTES))
     out = []
     for entity in message.entity:
         if not entity.HasField("vehicle"):
@@ -215,7 +216,7 @@ def vehicle_details(vehicle_id):
     request = urllib.request.Request(f"{SIRI_VEHICLE_URL}?{urllib.parse.urlencode(params)}",
                                      headers={"User-Agent": "NYC-Transit-Hub (student project)"})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        payload = json.loads(response.read())
+        payload = json.loads(read_capped(response))
     deliveries = payload.get("Siri", {}).get("ServiceDelivery", {}).get("VehicleMonitoringDelivery", [])
     for delivery in deliveries:
         for activity in delivery.get("VehicleActivity", []):

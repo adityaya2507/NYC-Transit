@@ -5,6 +5,19 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
+- Waiting for a bus with no live time: navigation and journey mode now wait 6 minutes past the timetable time, not 3, before saying "Looks like the Q36 has left", since buses often run a few minutes behind their published times. Trains unchanged; a live bus time always wins (CL-43).
+- Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).
+- Walking navigation on weak GPS (worse than ±30 m, as between tall buildings): turns are now said by their street ("Coming up: turn right onto West 44th Street", then "... around here. The GPS is weak, so check the street sign.") with no distance and no vibration, instead of "Turn right" at a moment the phone can't place. In simulated walks with ±40 to ±80 m fixes, 9 to 29% of those cues had come more than 40 m before the real corner. Good GPS is unchanged (CL-41).
+- Navigation now says whether your train runs express or local, as the trip card already did: on the boarding step ("The A runs express here: it skips 6 stations (B, C stops at every one)"), in the spoken "Take the A train" cue, and on journey mode's boarding card. Only where the MTA's published stopping patterns show a difference (CL-40).
+- The "Every stop" page no longer rewrites its own address when it opens with nothing to change; it changes the address only when you pick another line. Aimed at the Firefox Browser-test flake where `/stops/` never finished loading (BUG-40, CL-39). Riders see no difference.
+- Shuttle buses for planned work are offered in the first minutes after the site wakes too, when trips use typical times (CL-38b).
+- Planned work with free shuttle buses: a trip can now take the shuttle bus across the closed stretch (train to the last open station, shuttle bus, train again), instead of going far around it. The card and navigation say where the shuttle stop is, that it's free, and that its times are estimates (CL-38). Navigation also says "Wait at the bus stop" instead of "Go to the other platform" at a change to a bus (BUG-65), and a trip's ride summary names the bus again ("Q36 bus → F train", not "Bus → F train", BUG-64).
+- Timetable builds: a table the child build saved right before its time limit is kept, and an older table is never mistaken for it. The check now compares the file itself (a new file was renamed into place) instead of its timestamp with the clock, which could trail by a few milliseconds and failed CI now and then (CL-24b, `claude/cl-24b-mtime-slack`).
+- When a trip says to leave later instead of waiting at a change, it now leaves 2 minutes of spare time at that change (on top of the change time or walk), so a train running a minute or two late still makes the connection. Arrival times don't change (CL-37).
+- A trip that rides the subway, then the LIRR or Metro-North, then the subway again now shows the second subway fare ($3 more): leaving the subway for a railroad ride doesn't give a free transfer back in (BUG-63, CL-36). Subway-to-bus and bus-to-bus transfers across the railroad stay free.
+- Step-free trips: one broken elevator at Gun Hill Rd or Pelham Pkwy no longer also blocks the other station of the same name. Outages are matched by the elevator's equipment number first, then by name (BUG-62, `claude/bug-62-outage-equipment`).
+- Trips no longer tell you to set off early and then wait a long time for a connection: the earlier trains are the latest that still make it (BUG-61). Trips no longer ride past a station both trains stop at, walk, and come back through it (BUG-60). Journey checks grow from 600 to 2,090 (CL-34).
 - Behind-the-scenes hardening: the site now only trusts proxy forwarding headers in the deployment
   that actually sits behind that proxy (MU-10). Rate limits and the admin sign-in guard behave
   exactly as before in production.
@@ -46,6 +59,7 @@ deploys, move those lines under the deployed commit and date.
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
   on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
   (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
+- CX-11 — Reuse bundled station JSON and indexed ID and unambiguous name lookups until the station import clears the catalog.
 - Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
 - Navigation handles a missed train: the arrival time follows the next one you can catch, it warns when that may be too late for your connection and offers another way, and "Missed it?" underground plans from the station you're in (BUG-51, CL-22).
@@ -72,8 +86,10 @@ deploys, move those lines under the deployed commit and date.
 - NYC Ferry data build (IN-06 stage 1): compiles NYC Ferry's official GTFS (routes, landings, timetable and the fares
   the feed publishes). No change riders can see yet.
 
+- CX-13 — Added an isolated PostgreSQL backup and restore rehearsal.
 - Docs: incident levels and a troubleshooting runbook (`docs/runbooks/incidents.md`, IN-82) and a shared release checklist (`docs/runbooks/release-checklist.md`, IN-73).
 - Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
+- CX-12 — Added offline performance and query regression checks.
 - Offline copy: installing the app keeps every page it can reach even if one fails; a deploy or cold-start error shows the last saved page (marked as not live) instead of an error; planned trips no longer pile up copies of the planner page; redirected pages are no longer kept, which Safari refuses to show (IN-60).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 
@@ -84,6 +100,7 @@ deploys, move those lines under the deployed commit and date.
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
 - CX-07 — Validated counters now use one atomic insert or increment after #11. Validation remains outside persistence and errors propagate to the walking retry handler.
 - CX-09 — Push checks read up to 500 devices at a time.
+- CX-10 — The staff metrics view now groups feedback totals after #11. Staff checks, walk rates and latest 50 reports remain unchanged.
 - CX-01 — Saved-line alerts now load route favorites once per group of users.
 - CI: a read-only "Production version check" after every push to `main` says whether production
   runs that commit, an older one (deploy pending) or one outside `main` (CL-01, PR #12).

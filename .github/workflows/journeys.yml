@@ -1,6 +1,6 @@
 name: Journeys
 
-# Plans 560 New York journeys on the test timetable and checks every answer makes sense
+# Plans 2,090 New York journeys on the test timetable and checks every answer makes sense
 # (myapp/journey_checks.py). Runs when routing code or station data changes. No network data, read-only.
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
   journeys:
     name: Journeys
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40  # 2,090 journeys take about 18 min on a runner (CL-34)
     steps:
       - uses: actions/checkout@v4
         with:
