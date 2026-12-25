@@ -261,6 +261,27 @@ export function airtrainStep(leg) {
   };
 }
 
+/** Replacement shuttle buses for planned work (CL-38): ridden like a bus, from a stop outside the station. */
+export const SHUTTLE = "shuttle";
+export const isShuttle = (leg) => leg?.mode === SHUTTLE;
+/** On the street at a stop, waiting for a bus: a bus, or a shuttle bus. */
+export const busLike = (leg) => leg?.mode === "bus" || isShuttle(leg);
+
+/**
+ * How to make a change, as an [i18n key, values] pair: the same platform, the other one, out to the bus or
+ * shuttle bus stop, or off the shuttle bus and into the station. `toward`: where the next ride goes.
+ */
+export function changeHow(leg, toward = "") {
+  const place = leg?.at?.name || "";
+  switch (leg?.how) {
+    case "shuttle_stop": return ["shuttle.waitHere", { place }];
+    case "from_shuttle": return ["shuttle.enter", { place }];
+    case "bus_stop": return ["bus.waitHere", { place }];
+    case "same_platform": return ["trip.howSame", {}];
+    default: return ["trip.howOther", { place: toward }];
+  }
+}
+
 export function navStages(option) {
   const stages = [];
   const legs = option.legs || [];
