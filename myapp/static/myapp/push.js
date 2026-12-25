@@ -83,6 +83,17 @@ export async function disablePush() {
   await subscription.unsubscribe();
 }
 
+/**
+ * Remove this browser's alert subscription without telling the server.
+ * For account deletion: the server rows are already gone, and an
+ * authenticated call now would recreate the deleted account record.
+ */
+export async function unsubscribeLocalPush(registration) {
+  const reg = registration || (hasWorkers() ? await navigator.serviceWorker.getRegistration(WORKER_URL) : null);
+  const subscription = reg && (await reg.pushManager.getSubscription());
+  if (subscription) await subscription.unsubscribe();
+}
+
 /** Re-send this device's subscription, e.g. after the language changes. Quiet on failure. */
 export async function updatePushLanguage(lang) {
   try {
