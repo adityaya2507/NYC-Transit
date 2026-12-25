@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  airtrainStep, announcement, arrived, CUE_UNSURE_ACCURACY_M, filterFix, turnCue, unsureCueKey, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
+  airtrainStep, announcement, BUS_MISSED_AFTER_S, MISSED_AFTER_S, arrived, CUE_UNSURE_ACCURACY_M, filterFix, turnCue, unsureCueKey, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
   straightRoute, tripAhead, turnList, upcomingStops,
 } from './nav-core.js';
 
@@ -315,6 +315,50 @@ test('waiting: nothing live and long past the planned time says so instead of "n
   // live minutes read long ago (the connection dropped) don't count down for ever
   assert.equal(boarding(leg, [2], T, T + 9 * 60).overdue, true);
   assert.deepEqual(boarding({ kind: 'ride' }, null, 0, T), { at: null, late: 0, overdue: false }); // no times at all
+});
+
+test('waiting for a bus with no live time: more patience than a train before "it has left" (CL-43)', () => {
+  const bus = { ...rideLeg('Q36', 5, 25), mode: 'bus' };
+  const train = rideLeg('F', 5, 25);
+  const at = (min) => T + (5 + min) * 60; // minutes after the planned departure
+  assert.equal(boarding(train, [], 0, at(4)).overdue, true); // trains: as before
+  assert.equal(boarding(bus, [], 0, at(4)).overdue, false); // a bus 4 minutes behind is still coming
+  assert.deepEqual(boarding(bus, [], 0, at(4)), { at: at(4), late: 0, overdue: false });
+  assert.equal(boarding(bus, [], 0, at(5)).overdue, false);
+  const gone = boarding(bus, [], 0, at(7));
+  assert.deepEqual([gone.at, gone.overdue, gone.late], [null, true, 7 * 60]);
+  const shuttle = { ...rideLeg('S', 5, 25), mode: 'shuttle' };
+  assert.equal(boarding(shuttle, [], 0, at(4)).overdue, false); // shuttle buses have estimated times only
+  // live bus times still win: a bus tracked 2 minutes away is not "left", however late
+  assert.deepEqual(boarding(bus, [2], at(8), at(8)), { at: at(10), late: 600, overdue: false });
+  assert.ok(BUS_MISSED_AFTER_S > MISSED_AFTER_S);
+});
+
+test('waiting for a bus: early, late, live then gone, and one "it has left" per wait (CL-43)', () => {
+  const bus = { ...rideLeg('Q36', 5, 25), mode: 'bus' };
+  const planned = bus.depart;
+  // Early: the planned bus went by early; live shows only the next one, 12 minutes away. Follow it, not the timetable.
+  const early = boarding(bus, [12], planned - 120, planned - 60);
+  assert.deepEqual(early, { at: planned + 600, late: 600, overdue: false });
+  // Late, nothing live: exactly at the limit it's still coming, one second after it has probably left.
+  assert.equal(boarding(bus, [], 0, planned + BUS_MISSED_AFTER_S).overdue, false);
+  assert.equal(boarding(bus, null, 0, planned + BUS_MISSED_AFTER_S + 1).overdue, true);
+  // A live time read a while ago that has now passed doesn't keep the bus "coming" forever.
+  assert.equal(boarding(bus, [1], planned, planned + BUS_MISSED_AFTER_S + 60).overdue, true);
+  // Minute by minute from 3 minutes before to 15 after, with live times for a while and then none:
+  // "it has left" switches on once and stays on, so the warning (alertOnce 'missed:<stage>') fires once.
+  const feed = (m) => (m >= 2 && m <= 4 ? [1] : []); // tracked 1 minute away for three polls, then lost
+  let flips = 0;
+  let was = false;
+  for (let m = -3; m <= 15; m += 1) {
+    const now = planned + m * 60;
+    const { overdue } = boarding(bus, feed(m), now, now);
+    if (overdue !== was) flips += 1;
+    if (m >= 2 && m <= 4) assert.equal(overdue, false, `minute ${m}: tracked, so not gone`);
+    was = overdue;
+  }
+  assert.equal(flips, 1, 'the overdue state should switch on once and stay on');
+  assert.equal(was, true);
 });
 
 test('a later train uses up the slack before it delays you', () => {

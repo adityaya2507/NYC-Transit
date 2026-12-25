@@ -278,7 +278,7 @@
 }
 .hub-shortcut {
   min-height: 38px;
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--rule);
@@ -306,6 +306,13 @@
   border-radius: 20px;
   padding: 18px;
   box-shadow: var(--shadow);
+  min-width: 0;
+}
+.hub-hero > .hub-nearby .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
 }
 @media (min-width: 960px) {
   .hub-hero {
@@ -322,6 +329,12 @@
     grid-column: span 5;
     margin-top: 0;
   }
+  .hub-shortcuts { gap: 6px; }
+  .hub-shortcut { padding: 6px 10px; font-size: var(--fs-footnote); }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .hub-hero { padding: 14px 16px; margin-top: 8px; }
+  .hub-title { font-size: clamp(1.35rem, 4vw, 1.8rem); }
 }
 
 /* ---------- Bento dashboard grid ---------- */
