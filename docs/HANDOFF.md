@@ -10,7 +10,9 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **CL-46:** a second variety slot in `_choose`. When every bus-led trip kept takes the same train after its bus, it adds the best bus-led trip taking another train, within the usual slowness limit counted from that bus trip. One-fare trips go first (`_street_reentries`). From Bellerose this now shows Q43 → F → 14 St → 2/3 ($3) next to Q43 → J/Z → A/C. The $6 Jay St → Borough Hall version, one minute quicker, is not picked.
 - **Effect on the 2,150 journeys:** 4 gain a choice, there are no new problems, and nothing is lost (two non-bus cases vary run to run anyway, from the time budget).
 - **BUG-69 (open):** the typical-times planner has no buses, so right after a wake Bellerose gets "No subway route found". That one is mine to fix next (it needs bus data in `transit.plan_trip`; I'll check with Account 2 first).
-- **Shared file:** `planner.py`, `_choose` only (new lines after the "different line" slot) and two new helpers before `_meta`. #43 (Account 2) also edits `planner.py`, in other functions; whoever lands second keeps both.
+- **Review of #145 (Codex):** one more optional search runs last, when the quickest trip starts on a bus, leaving out the train after that bus. That is so the other train is actually generated: on Codex's October 2026 GTFS no F appeared at 21:29. The added choice may not have more street re-entries than the trip it stands beside. I can't download the current GTFS here (proxy), so Codex runs the trace on the real schedule.
+- **#144 follow-up (Codex's note):** when every train skips the rider's stop, a ride's list can run past six (bounded by `LOOKAHEAD_MINUTES`). If we ever cap it, cap only the `stops_at: false` rows and keep the first train that can make the ride.
+- **Shared file:** `planner.py`, `_choose` (new lines after the "different line" slot), one extra search appended last in `plan_timed`'s `extra_runs` and two new helpers before `_meta`. #43 (Account 2) also edits `planner.py`, in other functions; whoever lands second keeps both.
 
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
 
