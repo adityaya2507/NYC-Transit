@@ -47,6 +47,35 @@ competitive first choices among 17 schedule-only cases, two checked competitive 
 and eight ferry scenarios. No improvement was observed on this set. Use a new seed for
 future blind validation. The published set remains a regression check.
 
+### Fare ranking replay · [#150](https://github.com/adityaya2507/NYC-Transit/pull/150)
+
+On 25 December, ran the b4958f0 harness on main f2e9942 and CL-49 at 38e68ac.
+Both runs used the same pinned schedule and matched all 125 frozen references.
+Main reproduced the preceding CL-48 results exactly, including all alternatives.
+To reconstruct main, apply `cl48-delta.jsonl` to the original 100 and append
+`holdout.jsonl`. For CL-49, replace the options for the 16 IDs in `cl49-delta.jsonl`.
+The published holdout is now a regression sample, no longer a blind test.
+
+| Measure | Original 100, main → CL-49 | Held-out 25, main → CL-49 |
+|---|---:|---:|
+| Trips returning options | 100 → 100 | 25 → 25 |
+| Total options | 145 → 152 | 40 → 41 |
+| Strict competitive first choices, scheduled only | 29 → 37 of 68 | 11 → 12 of 17 |
+| Competitive checked alternative below first | 14 → 11 of 68 | 2 → 2 of 17 |
+| Median / p90 signed gap in minutes, scheduled only | 0 / +0.5 → 0 / +0.5 | 0 / 0 → 0 / +1.5 |
+| Lower minimum fare across all options | 4 cases | 1 case |
+
+Among the 100, 12 first choices went from $6 to $3. Six arrived at the same time,
+case 62 arrived one minute earlier, and cases 7, 19, 32, 36 and 43 arrived 90–270
+seconds later. Case 68 now leads with R/F/D at $3, arriving at 18:20, with the $6
+R/D still available. Case 31 remains on M/6/5 and avoids the short change.
+Among the held-out cases, 107 alone changed its first choice, saving $6 at the
+cost of 4.5 minutes. Across all 125 cases, no earliest available arrival became
+later and no minimum available fare rose. This compares times and model fares,
+not the identity of every route or its accessibility. Some previously lower-ranked
+choices now appear first. An increase in checked first choices cannot establish
+real-world accuracy. The separate ferry scenarios remain unverified.
+
 ### Same inputs across application versions
 
 Ran the identical harness against local checkouts. The static timetable and all 100 reference
@@ -101,17 +130,16 @@ initial wait. A gap alone does not establish a defect. The transfer below was ch
 | 18 | 198 → 107 | 0.3 | verify access walk, verify walking |
 | 1 | 417 → 423 | 0.0 | schedule checks passed |
 
-**BUG-70 · transfer safety, high priority.** Reproduced case 31 on 90b05b0. The top option
+**BUG-70 · transfer timing fixed in #148 at f2e9942.** Reproduced case 31 on 90b05b0. The top option
 alights the M at Lexington Av/63 St at 18:02:30 and boards the 5 at 59 St at 18:07:00.
 The planner uses a 4.4-minute outside walk. The directed GTFS transfer and the app’s
 `passage_minutes("223", "400", 0)` require five minutes. The M arrives and leaves
 at the same instant in stop_times, so dwell time cannot explain the 30-second deficit.
 Account 1 added a minimum-time regression in #148. See the paired replay above.
-Muse to verify the separate second-fare question. No runtime change in this audit.
+The original M/5 fare is a separate question under BUG-72 in #150. No runtime change in this audit.
 
 Muse to verify #69 (a final walk versus reversing at 197), #68 (street transfer versus an
-extra train) and the transfer fix first. Claude Account 1 to review ranking
-only after those checks. Case 2's reference boards at the exact request time and takes an extra
+extra train) and the out-of-system fare rule independently. Case 2's reference boards at the exact request time and takes an extra
 transfer. A later arrival on a simpler trip can be intentional. Keep the separate rider-reported
 Bellerose → Clark St example outside these scores. The precise rider time zone and street versus station choice remain unverified. No personal address is in this dataset.
 

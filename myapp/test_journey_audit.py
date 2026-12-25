@@ -93,3 +93,32 @@ class AuditTests(SimpleTestCase):
                 self.assertIn("verify walking", after["flags"])
             row["options"] = change["options"]
         self.assertEqual(report(rows)["summary"]["counts"]["competitive"], 29)
+
+    def test_cl49_fare_replay_preserves_fastest_and_cheapest_choices(self):
+        folder = ROOT / "docs/journey-audit"
+        audit = self.baseline()
+        held = [json.loads(line) for line in (folder / "holdout.jsonl").read_text().splitlines()]
+        rows = {r["id"]: r for r in audit + held}
+        for line in (folder / "cl48-delta.jsonl").read_text().splitlines():
+            change = json.loads(line)
+            rows[change["id"]]["options"] = change["options"]
+
+        changes = [json.loads(line) for line in (folder / "cl49-delta.jsonl").read_text().splitlines()]
+        self.assertEqual(len(changes), 16)
+        self.assertEqual(len({r["id"] for r in changes}), len(changes))
+        cheaper = Counter()
+        for change in changes:
+            self.assertEqual(set(change), {"id", "options"})
+            row = rows[change["id"]]
+            before, after = row["options"], change["options"]
+            self.assertNotEqual(before, after)
+            for metric in ("arrival", "fare"):
+                self.assertLessEqual(min(o[metric] for o in after), min(o[metric] for o in before), row["id"])
+            if before[0] != after[0]:
+                self.assertLess(after[0]["fare"], before[0]["fare"])
+                self.assertLess(after[0]["arrival"] - before[0]["arrival"], 300)
+                cheaper[row["cohort"]] += 1
+            row["options"] = after
+        self.assertEqual(cheaper, {"audit": 12, "holdout": 1})
+        self.assertEqual(report(audit)["summary"]["counts"]["competitive"], 37)
+        self.assertEqual(report(held)["summary"]["counts"]["competitive"], 12)

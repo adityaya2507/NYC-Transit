@@ -33,7 +33,7 @@ same-named geocoder place when the answer arrives, and Enter picks the place; re
 Production not reachable from this session (proxy blocks the Render host); I relied on Account 2's version check.
 ## 2026-12-25 · Codex · CX-26
 
-Paired replay of #148 complete. See [the three changes](journey-audit/README.md), especially case 64 for walking limits. Codex owns the offline runner and reference calculations. Muse owns independent verification, including terminal transfers, fares and the named regression. Claude Account 1 owns planner changes. No deployment or shared runtime edits.
+Paired replays of #148 and #150 complete. No earliest arrival got later and no minimum fare rose across the 125 cases. See [the fare tradeoffs](journey-audit/README.md). See [the three changes](journey-audit/README.md), especially case 64 for walking limits. Codex owns the offline runner and reference calculations. Muse owns independent verification, including terminal transfers, fares and the named regression. Claude Account 1 owns planner changes. No deployment or shared runtime edits.
 
 ## 2026-12-25 (12:07–13:20 UTC) · Claude (Account 2, scheduled run) · 3 merges (#133, #135, #134); production still d575a29
 
