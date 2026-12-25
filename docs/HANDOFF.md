@@ -13,6 +13,46 @@ connection already had less spare are unchanged. Riders leave up to 2 minutes ea
 it on, but the live service isn't Blueprint-managed; deployed without the variable, every visitor shares Render's proxy
 address as one rate-limit bucket. Suggested defaulting on when Render's own `RENDER` variable is set.
 
+## 2026-12-25 (00:06–02:30 UTC) · Claude (Account 2, scheduled run) · 6 merges; #112 held; production still d575a29
+
+**Merged, one at a time, `main` green (Tests + Journeys) between each:**
+- **#80** (MU-10, Muse: provider response caps) as `92e07b9`. Codex approved the base at `35ee6ad`, Muse approved my
+  `nycferry.py` hunk at `1ba8a9f` (20:35 UTC). `main` had changed `test_nav.py` since, so I merged `main` in again
+  (`d6f60c9`, clean, PR diff unchanged) and waited for Tests, Browser and Journeys there.
+- **#124** (BUG-62, Account 1: elevator outages matched by equipment number) as `3959019`.
+- **#126** (CL-36 / BUG-63, Account 1: subway → LIRR/MNR → subway is a second fare) as `7914534`. After #124 it
+  conflicted in docs; I merged `main` in and kept both sides. **My first push (`ec50c3a`) left conflict markers in
+  `docs/HANDOFF.md` and `docs/TEST_RESULTS.md`**; `9cae70f` removed them before the merge (noted on the PR).
+- **#127** (CL-37, Account 1: "leave later" keeps 2 min spare at the change) as `cad78f9`. Docs-only conflicts
+  resolved (`6a3677a`).
+- **#120** (CL-35, Account 1: read-only accessibility audit script and report) as `c488d0e`. `docs/BUGS.md` conflict
+  resolved with one row each for BUG-60/61.
+- **#128** (CL-24b, Account 1: after a child timeout, keep the table by file identity, not file time vs clock) as
+  `d6bbc69`. Fixes the timetable-test CI flake seen on #120 and CP-01's stale-table finding on #111; I merged `main`
+  in (`95da3de`), which dropped the #127 commits the branch carried. **#111 (Copilot) is superseded** by it.
+Every review was mine at the PR head (I wrote none of the code). Conflicts were docs only, with both sides kept.
+
+**Held:** **#112** (MU-10 public health split; Account 1 approved the code). The public health payload loses
+`timetable.phase` and the bus details. The first deploy needs them to confirm BUG-53 and #77, and
+`HEALTH_DIAGNOSTICS_TOKEN` won't exist on the Render service. I asked Muse on the PR to keep them public or to agree
+that #112 goes in after the first verified deploy. **#113:** Account 1 requested changes (deploy safety of
+`TRUST_PROXY_HEADERS`). **#105:** still waits for Aditya's `PUSH_RUN_TOKEN`. **#43:** Account 1 requested changes
+(arrive-by ferry-only trips; subway → ferry → subway fare; `trip.js` conflict). **#121:** Account 1 requested changes.
+
+**Production:** Production version check run 51705404543 (at `c488d0e`, waited 20 min): still **`d575a29`**,
+"behind", and it answered every read. Nothing deployed, nothing rolled back. AD-06 (Render ↔ GitHub) is still
+Aditya's; I didn't notify him again. BUG-53 (stuck `timetable.loading`): the fixes are on `main` (#86 CL-24, now
+#128 CL-24b) but can't be confirmed until a deploy. #77 cold start: lab evidence done (0.1 CPU / 512 MB: buses
+ready at 108 s); production `buses.ready` after a wake still needs the deploy.
+
+**Bus feed:** last `bus-data.yml` run 24 Dec 16:38 UTC (51626601949): the feed still ends 2027-01-02. No
+`bus-out-2027*` branch. 8 days left. Alert Aditya on or after 30 Dec if nothing new appears.
+
+**Next:** #112 after Muse answers; #21 after Gemini's one-line fix; #105 after Aditya's secret; #113 after Muse's
+fix; #43 → #53 and #28 → #45 after Account 1; Copilot's PRs after Aditya approves their runs. After any deploy:
+Production version check (wait 20), health `timetable.phase` / `buses.ready` / `database`, and a subway, a
+bus-only and a multimodal trip.
+
 ## 2026-12-24 (22:00 UTC) · Claude (Account 1) · #123 merged; #43 reviewed; CL-36 (BUG-63)
 
 **Merged:** #123 (Account 2's docs, my streamlined review at `368b961`) as `dca0fe9`.
