@@ -9,7 +9,7 @@ import { BUS_COLOR, LINE_COLORS, bullet, el, icon } from "./components.js";
 import { getLang, t, tn } from "./i18n.js";
 import { track } from "./feedback.js";
 import { getJSON } from "./shell.js";
-import { clockText, departuresFor, getArrivals, serviceText } from "./trip.js";
+import { clockText, departuresFor, rideArrivals, serviceText } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
@@ -411,7 +411,7 @@ export function startNavigation(opts) {
     if (s.kind !== "board" || !s.leg.from?.id) return;
     if (isShuttle(s.leg)) return; // shuttle buses have no live times, and the station's trains aren't running
     try {
-      departures = departuresFor(s.leg, await getArrivals(s.leg.from.id, s.leg.to?.id));
+      departures = departuresFor(s.leg, await rideArrivals(s.leg));
       departuresAt = Date.now() / 1000;
       render();
     } catch (_) { /* no live times */ }
