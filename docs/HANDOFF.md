@@ -4,6 +4,13 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
+
+**CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes
+after its timetable time, like a train. Buses and shuttle buses now get `BUS_MISSED_AFTER_S` = 360 s; trains keep 180 s.
+Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
+`nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
+
 ## 2026-12-25 (16:00 UTC) · Claude (Account 1) · CL-44 live trains that won't stop where you get off; #141, #118
 
 - **CL-44 (BUG-66), first item of ChatGPT's P0-1 (dynamic disruption).** The live feed already drops cancelled trains and stops a train skips at the boarding station. But a ride's live times counted every train of the line. `station_arrivals(station, to=...)` now marks each live subway train `stops_at` from its remaining stop list (`_reaches`). `departuresFor` drops `stops_at: false`. Navigation, journey mode and the commute card pass the ride's `to.id`. Railroad trains have no stop list in our parse, so they're unchanged. The station board (map) doesn't pass `to`, so it's unchanged too.

@@ -3,6 +3,28 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-42 wrong-exit arrival test (ChatGPT's sprint ask on #3) · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
+
+- New `nav-core.test.mjs` test: a rider stops at the station's other exit, 70 m from the planned entrance, with 8, 25, 50 and 75 m GPS. It is never counted as arrived; neither cue repeats; with 8 or 25 m GPS they're seen as off the route (so a reroute starts); on weak GPS the only arrival cue is `nav.arriveUnsure`.
+- Mutation checks: raising `ARRIVED_MAX_M` to 80 m fails it (75 m GPS would accept the wrong exit). Dropping the arrive-step wording in `unsureCueKey` fails it too.
+- `npm test`: all pass, 0 fail.
+
+## 2026-12-25 · CL-43 early, late and repeated-alert bus tests (ChatGPT's sprint ask on #3) · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
+
+- New `nav-core.test.mjs` test:
+  - an early bus: the planned one went early and live shows only the next, so we follow the live time;
+  - the exact limit: not gone at 6 minutes, gone at 6 minutes and 1 second;
+  - a live time that has since passed doesn't keep the bus "coming";
+  - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
+- Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
+
+## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
+
+- Reproduced first: on `main` (`8b40d3e`), `boarding()` for a bus leg with no live times returns `overdue: true` 4 minutes after the planned departure (the train limit, `MISSED_AFTER_S` = 180 s), which shows and speaks "Looks like the … has left".
+- `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: bus and shuttle at +4/+5/+7 min, trains unchanged at +4, live bus time wins). With the old limit restored the new test fails (1 fail).
+- `python manage.py test myapp`: 812 OK (3 skipped).
+- Not tested: real buses or phones. The 6-minute value is a judgement from the common "up to 5 minutes late is on time" bus window, not measured on MTA data.
+
 ## 2026-12-25 · CL-44 live trains that won't stop where you get off · `claude/cl-44-trains-that-skip-your-stop` · Claude (Account 1)
 
 - New: `myapp/test_arrivals_reach.py` (3 tests: Clark St to Wall St on the 2/3 with one train skipping Wall St; the board without `to` is unchanged; the API takes `to` and ignores an unknown id). New `trip.test.mjs` test: `departuresFor` drops `stops_at: false` and keeps trains with no stop list.
