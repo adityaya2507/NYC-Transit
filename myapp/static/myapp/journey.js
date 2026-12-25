@@ -8,9 +8,9 @@ import { LINE_COLORS, bullet, el, icon, routeText } from "./components.js";
 import { distanceKm, severity } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
-import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil } from "./trip.js";
+import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil, serviceText } from "./trip.js";
 import { doorText } from "./walk.js";
-import { airtrainStep, boarding, tripAhead } from "./nav-core.js";
+import { airtrainStep, boarding, changeHow as changeHowKey, tripAhead } from "./nav-core.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-journey";
@@ -130,7 +130,7 @@ export function runJourney(container, opts) {
   function changeHow(leg, at) {
     const airtrain = airtrainStep(leg);
     if (airtrain) return t(...airtrain.how);
-    return leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(at)?.leg.toward?.[0] || "" });
+    return t(...changeHowKey(leg, nextRideFrom(at)?.leg.toward?.[0] || ""));
   }
 
   function stageTitle(stage) {
@@ -180,6 +180,9 @@ export function runJourney(container, opts) {
         card.append(line);
       }
       card.append(el("p", "meta", `${t("trip.toward", { place: ride.toward.join(" / ") })}`));
+      // Express or local (CL-40): which of the trains on this platform to take, before boarding.
+      const service = stage.kind === "wait" ? serviceText(ride) : "";
+      if (service) card.append(el("p", `trip-how trip-service ${ride.service.type}`, service));
       if (stage.kind === "walk" && timed && Number.isFinite(option.leave_at) && option.leave_at > now) {
         card.append(el("p", "meta", t("journey.leaveIn", { min: minutesUntil(option.leave_at) })));
       }
@@ -351,7 +354,7 @@ export function runJourney(container, opts) {
     const ride = stages[index].kind === "ride" ? null : nextRideFrom(index)?.leg;
     if (!ride) return;
     try {
-      departures = departuresFor(ride, await getArrivals(ride.from.id));
+      departures = departuresFor(ride, await getArrivals(ride.from.id, ride.to?.id));
       departuresAt = Date.now() / 1000;
       render();
     } catch (_) { /* no live data */ }

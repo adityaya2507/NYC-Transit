@@ -136,3 +136,11 @@ export function countVisibleTrains(trains, isVisible, ok = true, fallbackCount =
   }
   return fallbackCount;
 }
+
+/** Expand mobile bottom sheet for map search only when results exist and the rider hasn't collapsed it for this query. */
+export function shouldExpandSheetForSearch({ query, resultCount, sheetHeight, targetHeight, collapsedQuery = null }) {
+  const q = String(query || "").trim();
+  if (!q || resultCount <= 0) return false;
+  if (collapsedQuery && collapsedQuery === q) return false;
+  return sheetHeight < targetHeight;
+}
