@@ -5,6 +5,12 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- NYC Ferry in trip planning: when the ferry is clearly quicker (or you ask for it), trips can ride NYC Ferry's
+  boats on their published timetable, with the ferry ticket ($5.00, free changes between ferry routes within
+  2 hours) shown on its own, apart from the subway fare.
+- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the Bronx show the CityTicket
+  price ($7.25 peak, $5.25 off-peak), and Bronx-to-Bronx trips the $3.50 fare. Trips beyond the city still say
+  "Metro-North ticket" with no price.
 - Search quality is now measured against 519 real queries (up from 300), including businesses, borough-qualified
   neighbourhoods, misspellings and out-of-area searches that should find nothing, with pass/fail accuracy and
   latency thresholds so a search regression can't ship unnoticed (MU-02).
