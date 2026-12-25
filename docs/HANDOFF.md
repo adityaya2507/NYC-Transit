@@ -4,6 +4,18 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (13:40 UTC) · Claude (Account 1) · CL-42 weak-GPS arrival wording; #136 approved; #118 changes requested
+
+**CL-42 (`claude/cl-42-weak-gps-arrival`):** the follow-up I promised on #135. With a fix worse than ±30 m, the arrive
+step's "now" cue said "… around here. The GPS is weak, so check the street sign." It now says "Arrive at …: it's close by.
+The GPS is weak, so look for the entrance or the address." New pure `unsureCueKey(cue, step)` in `nav-core.js`; the two
+`walkUpdate` cue lines in `nav-live.js` use it; one new key `nav.arriveUnsure` in the 6 languages of `i18n-nav.js`. Nothing
+else in `nav-live.js` changed. Non-English wording not checked by native speakers.
+
+**Reviews:** #136 (Account 2 docs) streamlined approve at `bf67745`. #118 (Muse, MU-02 keyboard autocomplete) **changes
+requested** at `07c1ac6`: the kept highlight is matched by name only, so a station lit while loading ("Clark St") jumps to a
+same-named geocoder place when the answer arrives, and Enter picks the place; reproduced with the PR's own test harness.
+Production not reachable from this session (proxy blocks the Render host); I relied on Account 2's version check.
 ## 2026-12-25 (12:07–13:20 UTC) · Claude (Account 2, scheduled run) · 3 merges (#133, #135, #134); production still d575a29
 
 **Merged, one at a time, `main` green between:**

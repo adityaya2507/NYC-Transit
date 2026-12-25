@@ -5,8 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).
 - CX-19 · Repeated map requests reuse the static station and line data until its source files change.
-
 - Walking navigation on weak GPS (worse than ±30 m, as between tall buildings): turns are now said by their street ("Coming up: turn right onto West 44th Street", then "... around here. The GPS is weak, so check the street sign.") with no distance and no vibration, instead of "Turn right" at a moment the phone can't place. In simulated walks with ±40 to ±80 m fixes, 9 to 29% of those cues had come more than 40 m before the real corner. Good GPS is unchanged (CL-41).
 - Navigation now says whether your train runs express or local, as the trip card already did: on the boarding step ("The A runs express here: it skips 6 stations (B, C stops at every one)"), in the spoken "Take the A train" cue, and on journey mode's boarding card. Only where the MTA's published stopping patterns show a difference (CL-40).
 - The "Every stop" page no longer rewrites its own address when it opens with nothing to change; it changes the address only when you pick another line. Aimed at the Firefox Browser-test flake where `/stops/` never finished loading (BUG-40, CL-39). Riders see no difference.
