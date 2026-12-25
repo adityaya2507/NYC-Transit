@@ -228,6 +228,7 @@ def fake_feed(trips, now):
     """A GTFS-realtime feed: trips = [(route, [(stop_id, seconds from now), ...])]."""
     message = gtfs_realtime_pb2.FeedMessage()
     message.header.gtfs_realtime_version = "2.0"
+    message.header.timestamp = int(now)
     for n, (route, stops) in enumerate(trips):
         entity = message.entity.add()
         entity.id = str(n)

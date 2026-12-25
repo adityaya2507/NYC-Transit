@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 
 from .mta import SUBWAY_ROUTES
+from .httpfetch import read_capped
 
 # Change it in settings.py (MTA_ELEVATORS_URL) if the MTA moves the feed.
 DEFAULT_ELEVATORS_URL = (
@@ -40,7 +41,7 @@ def fetch_payload():
     url = getattr(settings, "MTA_ELEVATORS_URL", DEFAULT_ELEVATORS_URL)
     request = urllib.request.Request(url, headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
-        return json.load(response)
+        return json.loads(read_capped(response))
 
 
 def parse_mta_date(text):

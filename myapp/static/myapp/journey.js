@@ -8,14 +8,16 @@ import { LINE_COLORS, bullet, el, icon, routeText } from "./components.js";
 import { distanceKm, severity } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
-import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil } from "./trip.js";
+import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil, serviceText } from "./trip.js";
 import { doorText } from "./walk.js";
+import { airtrainStep, boarding, changeHow as changeHowKey, tripAhead } from "./nav-core.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-journey";
 const STATUS_POLL_MS = 60 * 1000;
 const ARRIVALS_POLL_MS = 30 * 1000;
 const TICK_MS = 15 * 1000;
+const FRESH_FIX_MS = 30 * 1000; // underground there are no new fixes: an older one isn't where you are
 const ARRIVED_KM = 0.06; // this close to the place you're walking to counts as there
 const MAX_AGE_MS = 4 * 60 * 60 * 1000; // a stored journey older than this is forgotten
 
@@ -24,7 +26,9 @@ export function stagesOf(option) {
   const stages = [];
   option.legs.forEach((leg, i) => {
     const nextRide = option.legs.slice(i + 1).find((l) => l.kind === "ride");
-    if (leg.kind === "walk") stages.push({ kind: "walk", leg, target: leg.to, ends: nextRide?.depart ?? (leg.final ? option.arrive_at : null) });
+    // The AirTrain at JFK (airtrain.py) is a step of its own, not a street walk to the terminal.
+    if (leg.how === "airtrain") stages.push({ kind: "change", leg, target: leg.to, ends: nextRide?.depart ?? null, airtrain: true });
+    else if (leg.kind === "walk") stages.push({ kind: "walk", leg, target: leg.to, ends: nextRide?.depart ?? (leg.final ? option.arrive_at : null) });
     else if (leg.kind === "transfer") stages.push({ kind: "change", leg, target: leg.at, ends: nextRide?.depart ?? null });
     else {
       // Before a ride there's a wait on the platform, unless a walk or change already covers it.
@@ -83,7 +87,8 @@ export function runJourney(container, opts) {
   let manual = Number.isInteger(opts.index);
   let index = manual ? Math.min(opts.index, stages.length - 1) : timed ? stageAt(stages, Date.now() / 1000) : 0;
   let statuses = opts.statuses || {};
-  let departures = null; // minutes until trains for the next ride
+  let departures = null; // minutes until trains for the next ride, as of departuresAt
+  let departuresAt = 0;
   let watchId = null;
   let here = null;
   const timers = [];
@@ -101,10 +106,40 @@ export function runJourney(container, opts) {
     return null;
   }
 
+  function waitFor(ride, now) {
+    const due = Number.isFinite(ride.depart) && ride.depart > now;
+    return boarding(ride, due ? null : departures, departuresAt, now);
+  }
+
+  /** {arrive, missed}: the planned arrival, moved by how late you're running. arrive is null when there's no saying. */
+  function forecast(now) {
+    const stage = stages[index];
+    const ride = stage.kind === "ride" ? stage.leg : nextRideFrom(index)?.leg;
+    if (!ride || !Number.isFinite(ride.arrive)) return { arrive: option.arrive_at, missed: null };
+    let late = shift;
+    if (stage.kind !== "ride") {
+      const wait = waitFor(ride, now);
+      if (wait.overdue) return { arrive: null, missed: null };
+      late = wait.late;
+    }
+    if (!late) return { arrive: option.arrive_at, missed: null };
+    return tripAhead(option.legs.slice(option.legs.indexOf(ride) + 1), ride.arrive + late, { late });
+  }
+
+  /** How to make a change: same platform, the other one, or the AirTrain. */
+  function changeHow(leg, at) {
+    const airtrain = airtrainStep(leg);
+    if (airtrain) return t(...airtrain.how);
+    return t(...changeHowKey(leg, nextRideFrom(at)?.leg.toward?.[0] || ""));
+  }
+
   function stageTitle(stage) {
     switch (stage.kind) {
       case "walk": return t("journey.walkTo", { place: stage.target?.name || "" });
-      case "change": return t("journey.change", { place: stage.target?.name || "" });
+      case "change": {
+        const airtrain = airtrainStep(stage.leg);
+        return airtrain ? t(...airtrain.title) : t("journey.change", { place: stage.target?.name || "" });
+      }
       case "wait": return t("journey.boardAt", { place: stage.leg.from?.name || "" });
       case "ride": return t("journey.getOff", { place: stage.target?.name || "" });
       default: return t("journey.arrived");
@@ -117,7 +152,8 @@ export function runJourney(container, opts) {
     const card = el("div", `journey-card ${stage.kind}`);
     const top = el("div", "journey-top");
     top.append(el("span", "meta", t("journey.step", { n: index + 1, total: stages.length })));
-    if (timed) top.append(el("span", "journey-eta", t("journey.eta", { time: clockText(new Date(option.arrive_at * 1000)) })));
+    const ahead = timed ? forecast(now) : null;
+    if (ahead?.arrive) top.append(el("span", "journey-eta", t("journey.eta", { time: clockText(new Date(ahead.arrive * 1000)) })));
     card.append(top);
     const title = el("h3", "journey-title");
     if (stage.kind === "wait" || stage.kind === "ride") title.append(bullet(stage.leg.route), document.createTextNode(" "));
@@ -134,26 +170,34 @@ export function runJourney(container, opts) {
       if (next) card.append(el("p", "journey-big", t("journey.nextStop", { place: next.name })));
       card.append(el("p", "meta", tn("journey.stopsLeft", Math.max(1, left))));
     } else if (ride) {
-      const live = (departures || []).find((m) => m >= 0);
-      const scheduled = Number.isFinite(ride.depart) ? minutesUntil(ride.depart) : null;
-      const minutes = timed ? scheduled : live;
-      if (minutes !== null && minutes !== undefined) {
+      // The planned train until it's due to leave, then the next live one (or none: it has probably gone).
+      const wait = waitFor(ride, now);
+      const minutes = wait.at === null ? null : minutesUntil(wait.at);
+      if (wait.overdue) card.append(el("p", "nav-warn", t("alert.maybeMissed", { line: ride.route })));
+      if (minutes !== null) {
         const line = el("p", `journey-big ${ride.live ? "live" : ""}`);
         line.append(icon("clock"), document.createTextNode(` ${minutes === 0 ? t("journey.trainNow") : t("journey.trainIn", { min: minutes })}`));
         card.append(line);
       }
       card.append(el("p", "meta", `${t("trip.toward", { place: ride.toward.join(" / ") })}`));
+      // Express or local (CL-40): which of the trains on this platform to take, before boarding.
+      const service = stage.kind === "wait" ? serviceText(ride) : "";
+      if (service) card.append(el("p", `trip-how trip-service ${ride.service.type}`, service));
       if (stage.kind === "walk" && timed && Number.isFinite(option.leave_at) && option.leave_at > now) {
         card.append(el("p", "meta", t("journey.leaveIn", { min: minutesUntil(option.leave_at) })));
       }
     } else if (stage.kind === "arrived" && option.exits?.length) {
       card.append(el("p", "meta", t("exit.title", { place: stage.leg.to?.name || "", n: option.exits.length })));
     }
+    if (ahead?.missed) {
+      const { route, from, depart } = ahead.missed;
+      card.append(el("p", "nav-warn", t("alert.connectionRisk", { line: route, place: from?.name || "", time: clockText(new Date(depart * 1000)) })));
+    }
     if (stage.kind === "walk" && (stage.leg.entrance || stage.leg.exit)) {
       card.append(el("p", "meta", stage.leg.exit ? doorText(stage.leg.exit, false) : doorText(stage.leg.entrance, true)));
     }
     if (stages[index + 1]?.kind === "ride") card.append(boardBox(stages[index + 1]));
-    if (stage.kind === "change") card.append(el("p", "meta", stage.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(index)?.leg.toward?.[0] || "" })));
+    if (stage.kind === "change") card.append(el("p", "meta", changeHow(stage.leg, index)));
 
     const trouble = problem();
     const parts = [card];
@@ -269,7 +313,7 @@ export function runJourney(container, opts) {
           detail.append(more);
         }
       } else if (s.kind === "change") {
-        detail.append(el("p", "meta", s.leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(i)?.leg.toward?.[0] || "" })));
+        detail.append(el("p", "meta", changeHow(s.leg, i)));
       } else if (s.kind === "arrived") {
         if (timed) detail.append(el("p", "meta", t("journey.eta", { time: clockText(new Date(option.arrive_at * 1000)) })));
         if (option.exits?.length) detail.append(exitList(option.exits, s.leg.to?.name || s.leg.from?.name || "", false));
@@ -288,7 +332,7 @@ export function runJourney(container, opts) {
   /** Where to plan from if the rest of the trip has to change: the next station you'll be at. */
   function rerouteFrom() {
     const stage = stages[index];
-    if (here) return { lat: here.lat, lon: here.lon, name: t("trip.myLocation"), here: true };
+    if (here && Date.now() - here.at < FRESH_FIX_MS) return { lat: here.lat, lon: here.lon, name: t("trip.myLocation"), here: true };
     if (stage.kind === "ride") {
       const { next } = rideProgress(stage.leg, Date.now() / 1000 - shift);
       if (next) return { id: next.id, name: next.name };
@@ -311,6 +355,7 @@ export function runJourney(container, opts) {
     if (!ride) return;
     try {
       departures = departuresFor(ride, await getArrivals(ride.from.id));
+      departuresAt = Date.now() / 1000;
       render();
     } catch (_) { /* no live data */ }
   }
@@ -333,7 +378,7 @@ export function runJourney(container, opts) {
   function follow() {
     if (!("geolocation" in navigator)) return;
     watchId = navigator.geolocation.watchPosition((pos) => {
-      here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      here = { lat: pos.coords.latitude, lon: pos.coords.longitude, at: Date.now() };
       opts.onLocation?.(here);
       const stage = stages[index];
       if (stage.kind === "walk" && Number.isFinite(stage.target?.lat) && distanceKm(here, { lat: stage.target.lat, lon: stage.target.lon }) < ARRIVED_KM) go(index + 1);
