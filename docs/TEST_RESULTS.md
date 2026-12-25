@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-50 step-free NYC Ferry trips (BUG-74) · `claude/cl-50-step-free-ferry` at `d49022c` (stacked on #43) · Claude (Account 1)
+
+- New `myapp/test_step_free_ferry.py` (5 tests). Before the fix, 2 failed: a step-free landing wasn't usable, and Pier 11 → Greenpoint with step-free on offered only A → L while logging "step-free check dropped a trip using [('NF87', 'start'), …]". After: all 5 pass, with no step-free-check errors logged; a landing the feed doesn't mark step-free, and an unknown landing id, stay unusable, and no trip ends there.
+- `python manage.py test myapp`: 837 tests, OK (3 skipped, as on #43). `npm test`: 180 pass, 0 fail.
+- Not run: the 2,150-journey matrix (ferry is offered only when asked or clearly quicker, and the change touches only landing ids, which no subway journey uses). Not checked on today's NYC Ferry feed: the bundled file marks 24 of 25 landings step-free (not Governors Island).
+
 ## 2026-12-25 · CL-42 wrong-exit arrival test (ChatGPT's sprint ask on #3) · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
 
 - New `nav-core.test.mjs` test: a rider stops at the station's other exit, 70 m from the planned entrance, with 8, 25, 50 and 75 m GPS. It is never counted as arrived; neither cue repeats; with 8 or 25 m GPS they're seen as off the route (so a reroute starts); on weak GPS the only arrival cue is `nav.arriveUnsure`.
