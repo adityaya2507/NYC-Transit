@@ -229,7 +229,8 @@ def _names(station_id=""):
 def _reaches(datas, station, to):
     """{(route, stop id with direction, epoch): does that train stop at `to` later?} for the live
     subway trips at `station` (CL-44). A train that skips `to`, ends before it or runs to another
-    branch is False; trains we have no stop list for (railroads) aren't in it."""
+    branch is False; trains we have no stop list for (railroads) aren't in it, and trains that share
+    a key but disagree are None (unknown, so not labelled)."""
     here = {stop + direction for stop in station["gtfs_stop_ids"] for direction in (NORTH, SOUTH)}
     there = set(to["gtfs_stop_ids"])
     found = {}
@@ -238,7 +239,11 @@ def _reaches(datas, station, to):
             stops = trip["stops"]
             for i, (stop_id, _, arrive) in enumerate(stops):
                 if stop_id in here:
-                    found[(trip["route"], stop_id, arrive)] = any(later[:-1] in there for later, _, _ in stops[i + 1:])
+                    key = (trip["route"], stop_id, arrive)
+                    reach = any(later[:-1] in there for later, _, _ in stops[i + 1:])
+                    # The board's index has no trip id: two trains of a line at the same stop and second
+                    # can't be told apart there. If they disagree, say nothing about either (None).
+                    found[key] = reach if found.get(key, reach) == reach else None
     return found
 
 

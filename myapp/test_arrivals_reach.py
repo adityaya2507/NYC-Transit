@@ -52,3 +52,14 @@ class ReachesYourStopTests(SimpleTestCase):
         self.assertEqual([a.get("stops_at") for a in known["arrivals"]["N"]], [False, True, True])
         self.assertEqual(unknown.status_code, 200)
         self.assertTrue(all("stops_at" not in a for a in unknown.json()["arrivals"]["N"]))
+
+    def test_two_trains_at_the_same_second_that_disagree_are_left_unlabelled(self):
+        # Review on #142: the board can't tell them apart, so neither may be dropped or vouched for.
+        self.feed = fake_feed([
+            ("2", [("231N", 120), ("229N", 300)]),  # skips Wall St
+            ("2", [("231N", 120), ("230N", 240)]),  # same line, same stop, same second: stops at Wall St
+            ("3", [("231N", 600), ("230N", 720)]),
+        ], self.now)
+        north = self.board(to=station(WALL_ST))
+        self.assertEqual([(a["route"], a["minutes"], a.get("stops_at")) for a in north],
+                         [("2", 2, None), ("2", 2, None), ("3", 10, True)])
