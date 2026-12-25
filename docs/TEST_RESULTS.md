@@ -265,6 +265,14 @@ PostgreSQL 16.2 tools on PATH, isolated Linux test environment. `NYC_RECOVERY_DR
 - Not run: the real workflow against production (the workspace can't reach the live site). It runs on its
   schedule after merge, or by hand from Actions → Push alerts → Run workflow.
 
+## 2026-12-24 · Codex · CX-15 (#74)
+
+Documentation only. Reused the recorded PostgreSQL runs because the procedure and settings are unchanged. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-15
+
+Three local PostgreSQL runs and one assertion replay. Eight workers used 8 versus 200 backend PIDs for 200 reads. All reconnected after a client disconnect. Explicit cleanup reduced attached snapshot handles from 8 to 0. No production checks.
+
 ## 2026-12-23 (late) · CL-24 build-phase diagnostics · `claude/cl-24-timetable-timeout` · Claude (Account 1)
 
 - `myapp.test_timetable_timeout`: 8 tests, OK. Without the `timetable.py` change, the 3 new `BuildPhaseTests` error.

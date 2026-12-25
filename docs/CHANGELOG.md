@@ -90,6 +90,7 @@ deploys, move those lines under the deployed commit and date.
 - Offline copy: installing the app keeps every page it can reach even if one fails; a deploy or cold-start error shows the last saved page (marked as not live) instead of an error; planned trips no longer pile up copies of the planner page; redirected pages are no longer kept, which Safari refuses to show (IN-60).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 
+- CX-15 — Measured connection reuse and snapshot cleanup in docs/connection-drill.md.
 - Ops: `/ops/metrics/` shows how often walking directions fall back to estimates; navigation arrivals and reroutes are now counted (CL-04b, PR #11).
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
