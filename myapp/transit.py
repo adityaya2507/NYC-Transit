@@ -1161,6 +1161,12 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         if key in by_key:
             continue
         option = {"legs": legs, "labels": [], **_metrics(legs, problems)}
+        if bus_net and bus_net.get("outdated") and any(leg.get("mode") == "bus" for leg in rides):
+            # bus times from a stand-in week: the same flags as planner.plan_timed (CL-02), shown by trip.js
+            option["bus_schedule_outdated"] = True
+            for leg in rides:
+                if leg.get("mode") == "bus":
+                    leg["schedule_outdated"] = True
         last_station = next((leg["to"]["id"] for leg in reversed(legs) if (leg.get("to") or {}).get("id")), None)
         ends_on_bus = bool(rides) and rides[-1].get("mode") == "bus"  # off a bus at the end: no station exits (CL-55)
         option["exits"] = [] if ends_on_bus else exits_for(last_station or "", step_free)

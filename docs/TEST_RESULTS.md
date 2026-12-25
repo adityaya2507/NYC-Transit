@@ -10,6 +10,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New `myapp/test_typical_buses.py` (15 tests): 10 fail on `main`'s `transit.py`, all pass with the change.
 - `python manage.py test myapp`: 944 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
 - Not run locally: `python manage.py check_journeys` (the journey matrix plans with the timed planner, which this doesn't change; left to CI).
+- Codex's review at `4733d22`: after the bus schedule ends (3 Feb 2027) the stand-in week wasn't flagged. Now `option.bus_schedule_outdated` and `leg.schedule_outdated` are set as in `plan_timed`, for bus options only. 3 new tests (2 fail without the change); 18 in the file. `python manage.py test myapp`: 948 OK (4 skipped); `npm test`: 194 pass.
 
 ## 2026-12-25 · CL-53 walking metres without the change-time floor (BUG-75) · `claude/cl-53-walk-metres` · Claude (Account 1)
 

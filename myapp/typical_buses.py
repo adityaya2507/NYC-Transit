@@ -152,8 +152,11 @@ def network(far_points, day, at_seconds, schedule=None, stations_near=None):
             if o != n and o in used:
                 walks.setdefault(n, []).append((o, _walk(metres), "bus"))
     ends = [[(bus.node(sid), _walk(metres)) for metres, sid in near] for near in near_by_end]
+    # outside the bundled schedule's dates, bus times come from a stand-in week (Buses.reference_day):
+    # the planner then marks the bus legs, as planner.plan_timed does (CL-02)
+    outdated = not schedule.reference_day(day)[1]
     return {"hops": hops, "served": {k: sorted(v) for k, v in served.items()}, "walks": walks,
-            "waits": waits, "ends": ends, "no_dropoff": _no_dropoff(schedule, by_route)}
+            "waits": waits, "ends": ends, "no_dropoff": _no_dropoff(schedule, by_route), "outdated": outdated}
 
 
 def _no_dropoff(schedule, by_route):

@@ -166,3 +166,39 @@ class ExpressBusTests(SimpleTestCase):
         net = typical_buses.network([staten_island], day, seconds)
         self.assertTrue(net)
         self.assertFalse(any(buses.is_express(route) for route, _, _ in net["hops"]))
+
+
+class OutdatedBusScheduleTests(SimpleTestCase):
+    """Codex on #157: after the bundled bus schedule ends (2 Jan 2027) bus times come from a stand-in week.
+    The typical planner must mark that like plan_timed does (option.bus_schedule_outdated, leg.schedule_outdated)."""
+    AFTER_THE_SCHEDULE = datetime(2027, 2, 3, 8, 0, tzinfo=NY)
+
+    def plan(self, when):
+        return transit.plan_trip(_clark_st(), location=BELLEROSE, buses=True, when=when)
+
+    def test_a_stand_in_week_is_marked(self):
+        schedule = buses.current(wait_seconds=typical_buses.BUS_LOAD_WAIT_SECONDS)
+        self.assertFalse(schedule.reference_day(self.AFTER_THE_SCHEDULE.date())[1])  # the case itself
+        result = self.plan(self.AFTER_THE_SCHEDULE)
+        bus_options = [o for o in result["options"] if any(leg.get("mode") == "bus" for leg in _rides(o))]
+        self.assertTrue(bus_options)
+        for option in result["options"]:
+            has_bus = option in bus_options
+            self.assertEqual(option.get("bus_schedule_outdated", False), has_bus)
+            for leg in _rides(option):
+                self.assertEqual(leg.get("schedule_outdated", False), leg.get("mode") == "bus")
+
+    def test_inside_the_schedule_nothing_is_marked(self):
+        result = self.plan(WEDNESDAY_8AM)
+        self.assertTrue(result["options"])
+        for option in result["options"]:
+            self.assertNotIn("bus_schedule_outdated", option)
+            self.assertFalse(any(leg.get("schedule_outdated") for leg in option["legs"]))
+
+    def test_api_carries_the_flag(self):
+        params = {"lat": BELLEROSE[0], "lon": BELLEROSE[1], "to": _clark_st(),
+                  "depart": int(self.AFTER_THE_SCHEDULE.timestamp())}
+        with patch.object(planner, "plan_timed", return_value=None):
+            data = self.client.get("/api/trip/", params).json()
+        self.assertEqual(data["basis"], "typical")
+        self.assertTrue(data["options"][0]["bus_schedule_outdated"])
