@@ -316,7 +316,7 @@ export function routeWords(option) {
  *  when to leave. The whole card opens the trip; "Details" reveals the rest without leaving the list. */
 const MODE_PILL_KEY = {
   subway: "mode.subway",
-  bus: "mode.bus",
+  bus: "pill.bus", // not "mode.bus": that one is "{route} bus" in the ride summary (BUG-64)
   shuttle: "mode.shuttle",
   ferry: "mode.ferry",
   nyc_ferry: "mode.nycFerry",

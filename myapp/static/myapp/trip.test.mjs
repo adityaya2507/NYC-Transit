@@ -163,3 +163,9 @@ test('a replacement shuttle bus has no live times and is named as a free shuttle
   const words = routeWords({ legs: [{ ...ride, also: [], route: '1', fare_paid: 3 }, shuttle] });
   assert.equal(words, '1 train ($3.00) → 1 shuttle bus (free)');
 });
+
+test('the ride summary names the bus route, not just "Bus" (BUG-64)', () => {
+  setLang('en');
+  const words = routeWords({ legs: [{ kind: 'ride', mode: 'bus', route: 'Q36', fare_paid: 3 }, { ...ride, also: [], route: 'F', fare_paid: 0 }] });
+  assert.equal(words, 'Q36 bus ($3.00) → F train (free)');
+});

@@ -13,7 +13,8 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   shuttles; journey rules; subway → shuttle → subway fare.
 - JS: `nav-core.test.mjs` (`changeHow`, `busLike`, `isShuttle`) and `trip.test.mjs` (no live times for a shuttle,
   `routeWords`). Without the `trip.js`/`nav-core.js` changes: 3 fail.
-- `python manage.py test myapp`: 804 OK, 3 skipped. `npm test`: 159 pass, 0 fail.
+- BUG-64: `trip.test.mjs` checks the ride summary says "Q36 bus" (it said "Bus" before the key rename).
+- `python manage.py test myapp`: 804 OK, 3 skipped. `npm test`: 160 pass, 0 fail.
 - Journey suite: 60 new `planned_work_shuttle` journeys (2,150 in all); the 60 alone: 0 wrong, 21 use a shuttle.
 
 ## 2026-12-24 · CL-37 spare time on "leave later" connections · `claude/cl-37-leave-late-margin` · Claude (Account 1)

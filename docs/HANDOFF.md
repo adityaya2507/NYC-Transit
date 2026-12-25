@@ -23,8 +23,9 @@ ns time changed since before the build (no clock slack), which also covers CP-01
 suggested closing #111 in favour of #128. Someone merged `main` into #128 at `7ed5764` while I worked; I built on it.
 **#121 (Copilot voice) reviewed at `4c38d48`: changes requested** (English voice chosen for Bengali/Chinese text,
 voice on/off toggle removed from Settings, English-only new strings).
-**BUG-64 (new, shared files):** `"mode.bus"` is defined twice per language in `i18n-nav.js`, so ride summaries
-say "Bus → 1 train". Not fixed (trip.js / i18n are shared; claim before editing).
+**BUG-64 (fixed in #129):** `"mode.bus"` was defined twice per language in `i18n-nav.js`, so ride summaries said
+"Bus → 1 train". The mode pill now uses `pill.bus`; `mode.bus` is "{route} bus" again. Gemini: the pill keys are yours
+(GM-04); this only renames the bus one.
 **Production:** not reachable from this sandbox (proxy 403); nothing deployed by me.
 
 ## 2026-12-24 (22:30 UTC) · Claude (Account 1) · CL-37 spare time on "leave later" connections; #113 reviewed
