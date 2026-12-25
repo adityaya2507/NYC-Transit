@@ -123,6 +123,30 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 - New: `test_outage_equipment.py` (4 tests, real MTA data for Gun Hill Rd 421/444). Without the `accessibility.py` change: 1 failure (the Dyre Av elevator blocked White Plains Rd too).
 - Every listed elevator compared both ways: equipment matching blocks a subset of what name matching blocked. The only differences are Gun Hill Rd and Pelham Pkwy, so no station of a complex is lost.
 - `python manage.py test myapp`: 765 OK (3 skipped). `npm test`: 157 pass, 0 fail. On `main` 5bd254a.
+## 2026-12-25 · MU-10 proxy-trust deploy-safety fix (#113 review) · Muse
+
+- Trust now defaults on when `RENDER` is set, with `TRUST_PROXY_HEADERS=0/1` overriding
+  either way; three new `TrustDefaultTests` cover Render-without-the-variable, explicit
+  override both ways, and default-off elsewhere.
+- The settings helper's env matrix was verified locally (6/6 cases, sandboxed, no network);
+  the Django suite itself runs in CI on this head (no local Django in the sandbox image).
+
+## 2026-12-25 · MU-10 proxy-header trust gating · `muse/mu-10-proxy-trust` · Muse
+
+- New `myapp.test_proxy_trust` (10 tests: trust off ignores `X-Forwarded-For` and spoofed headers
+  share one bucket; trust on keeps the last, proxy-appended entry; garbage falls back to
+  `REMOTE_ADDR`; addresses normalised incl. IPv4-mapped IPv6; IPv6 rate-limit buckets are /64
+  while the exact address stays available; admin allowlist under both trust modes). The existing
+  forwarded-header tests in `test_security.py` and `test_transit.py` now run with
+  `TRUST_PROXY_HEADERS` on, as `render.yaml` sets it in production, and still pass.
+- Targeted: `test_proxy_trust + test_security + test_transit + test_walking + test_feedback`:
+  85 tests OK. Full suite: `python manage.py test myapp`: 752 tests OK (3 skipped).
+  `python manage.py check`: no issues.
+- Environment matrix (settings probe): unset / `0` / unrecognised value → trust off,
+  `SECURE_PROXY_SSL_HEADER=None`, forwarded headers ignored; `1` → trust on, header honoured,
+  last forwarded entry is the visitor address (production behaviour unchanged).
+- Run in the isolated sandbox (disposable copy, dummy credentials, temporary SQLite, timetable
+  download off, no network). JS tests not run: no JavaScript changed.
 ## 2026-12-25 · MU-02 keyboard autocomplete · `muse/mu-02-keyboard-autocomplete` · Muse
 
 - New `place-search-keyboard.test.mjs`: 9 tests (arrow wrap + aria, Enter picks highlighted, stale-response guard, Escape, double Enter, IME composition, display-order arrows, highlight preserved across re-render). 3 failed before the fix, exposing real bugs; full JS suite 162/162 pass after.

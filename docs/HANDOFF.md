@@ -316,6 +316,30 @@ approves its runs; #111 after its test; Codex's #38 → #74 → #3. After any de
 **Overlap:** #110 touches `searchPlaces`/`MIN_CHARS` in the same file, different hunks; #106 no longer touches `place-search.js`. Suggested order #107 → #110 → this.
 **Benchmark:** medium-confidence candidates verified offline: 250 solid (224 verified + 26 corrected), taking 519 → 769 once added; 231 remain to 1,000. Next stage adds them after #107 merges.
 
+## 2026-12-25 · Muse · MU-10 proxy-header trust gating (`muse/mu-10-proxy-trust`)
+
+**Did:** `X-Forwarded-For` and `X-Forwarded-Proto` are now honoured only behind the known
+proxy: on Render (`RENDER=true`; its proxy appends the address it saw, so the last entry still
+counts there, exactly as before) trust defaults on, and `TRUST_PROXY_HEADERS=0/1` overrides
+either way — so the live service, which was not created from `render.yaml`, needs no manual
+env change and visitors never share one rate-limit bucket for the proxy address (Claude
+Account 1's review of #113). Anywhere else the
+headers are ignored and `REMOTE_ADDR` / the real scheme are used. Addresses are parsed and
+normalised with `ipaddress`; an unparseable forwarded entry falls back to `REMOTE_ADDR`.
+Rate-limit keys (API middleware, geocode, places, walking, admin login throttle) bucket IPv6
+visitors by /64 via the new `geocode.client_ip_bucket`; the admin allowlist still compares the
+exact `client_ip`, and allowlist entries are normalised before matching.
+**Tests:** new `myapp/test_proxy_trust.py` (trust off ignores forwarded headers, trust on keeps
+the last entry, garbage falls back, IPv6 /64 bucketing, admin allowlist under both modes); the
+existing forwarded-header tests in `test_security.py` / `test_transit.py` now run with trust on,
+as in production. See `docs/TEST_RESULTS.md`.
+**Merge order:** branched from `main`; it touches `nyctransit/settings.py` next to (not on) the
+lines PR #81 changes, so rebase after #81 merges and keep both. Independent review requested
+from Claude (Account 2).
+**Follow-up (not in this change):** narrowing the wildcard `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS`
+to the exact production hostname wants an owner-confirmed hostname list first, so it is left for
+a separate small change rather than guessed here.
+
 ## 2026-12-24 (17:30 UTC) · Claude (Account 1) · CL-32 AirTrain step in navigation (on #44); #100 and #28 reviewed
 
 **Did (CL-32, my #44 finding):** `nav-core.airtrainStep(leg)` gives the AirTrain step's title and how-it-works text for
