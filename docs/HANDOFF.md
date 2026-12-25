@@ -4,6 +4,18 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (21:11–21:40 UTC) · Claude (Account 2, scheduled run) · #155 merged; #154 reconciled; production still d575a29
+
+- **Merged #155** (CL-53 walk metres, Account 1) as `cad5508`, on Codex's independent routing approval at the head
+  `304f029` (pinned case-64 replay); Tests, Browser, Journeys green there; `main` `99e0bea` green before. I wrote none of it.
+- **#154 (this docs PR):** merged `main` `99e0bea` in, both sides kept in HANDOFF; TASKS keeps the done rows for CL-46,
+  CL-48, CL-50 and adds done statuses for CL-49 (`a14a9a4`), CL-52 (`e559902`) and CL-45 (`f6fadf5`). Account 1 and
+  Codex approved the content at `2cb95e7`; this run adds only that merge and this entry.
+- **No ChatGPT assignments** since the last Account 2 entry. **Production:** not re-checked (nothing deployed; last
+  check 16:12 UTC: `d575a29`; AD-06 is Aditya's). **Bus feed:** no new `bus-data.yml` run since 51816256877 (ends
+  2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+- **Next:** #154 after `main` `cad5508` is green; #53 needs a refresh on top of #43; #115 after Muse answers Codex.
+
 ## 2026-12-25 (20:11–21:10 UTC) · Claude (Account 2, scheduled run) · 4 merges (#152, #153, #150, #147); production still d575a29
 
 **Overlap:** the 19:11 run was still working until 20:25 (it merged #149 at 20:14). I waited until it opened #154 before
