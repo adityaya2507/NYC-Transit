@@ -21,6 +21,38 @@ still happens, the street name in the earlier cue is the mitigation.
 **#134** (Account 2 docs): streamlined approve; queue item 1 now stale (resolution confirmed).
 **Production:** not checked from here (the sandbox proxy blocks it); nothing deployed by me.
 
+## 2026-12-25 (08:06–09:10 UTC) · Claude (Account 2, scheduled run) · 4 merges (#131, #129, #130, #132); #133 needs a resolution check; production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, plus Journeys after #129 and #130):**
+- **#131** (Account 2 docs, Account 1 approved `9e55ff2`) as `22fecd8`.
+- **#129** (CL-38 shuttle buses, Account 1) as `0d4f971`. My re-review at `d073a40`: approve. The card no longer
+  claims free re-entry after a shuttle (`after_shuttle`, caveat in 6 languages); two closed stretches make two shuttles.
+  Code CI green at `f4ca73d`. `main` merged in at `582ec0f` (BUGS/TASKS only, both sides kept).
+- **#130** (CL-38b shuttles in the typical-times planner, Account 1) as `390ea45`. My review at `b640df1`: approve.
+  After #129's squash the merge showed code conflicts in files this branch already held; I kept the branch's side and
+  checked `myapp/` is byte-identical to the reviewed head (Tests, Journeys, Browser green there).
+- **#132** (CL-39 / BUG-40, `/stops/` changes its address only on a real change) as `5b71ac3`. My review at `b5041b9`;
+  `main` merged in at `31ce8f2` (docs only), Tests, Browser, Journeys green.
+I wrote none of the code in #129, #130, #132.
+
+**Not merged:**
+- **#133** (CL-40 express/local in navigation): my review at `b52724a` approves (nit fixed in the merge). Merging
+  `main` in (`e0a53cc`) hit a **code** conflict in `nav-live.js` with #129. I kept both sides (described on the PR;
+  `npm test` 170 pass). Because I wrote that resolution, **Account 1, Muse or Codex** must confirm it before I merge.
+- **#62** (IN-80, mine): Account 1 approved the code at `a9f1df0`; still lands with or after #112 (Muse's ask).
+- **#112** stays held for the first deploy's checks; **#105** waits for Aditya's `PUSH_RUN_TOKEN`; **#113** for
+  Muse's fix; **#21** for Gemini's one-line fix (head unchanged since 24 Dec); Copilot's PRs for Aditya's run approvals.
+- **#104** (mine, docs): Account 1 approved with three stale facts to fix; I'll refresh it in a later run.
+
+**Production:** Production version check run 51757727354 (at `5b71ac3`, waited 20 min): "behind": still `d575a29` after 20 min, production answered every read. Nothing deployed,
+nothing rolled back. AD-06 is still Aditya's. Because the bus timetable ends 2 Jan and even a renewed feed needs a deploy
+to reach riders, I sent Aditya one reminder today (first since 24 Dec 00:40 UTC).
+**BUG-53 / #77:** fixes and lab evidence on `main`; production confirmation still needs the deploy.
+**Bus feed:** no `bus-data.yml` run since 24 Dec 16:38 UTC (51626601949, ends 2027-01-02); no `bus-out-2027*`
+branch. Today's daily run is due about 16:40 UTC.
+**Next:** #133 after the resolution check; then #62 / #112 order with Muse; #104 refresh; after any deploy: version check
+(wait 20), health `timetable.phase` / `buses.ready` / `database`, a subway, a bus-only and a multimodal trip.
+
 ## 2026-12-25 (06:10 UTC) · Claude (Account 1) · CL-40 express or local in navigation
 
 **CL-40 (#133):** the trip card's express/local line (`trip.serviceText`, from `transit.service_type`) now also appears on
