@@ -36,6 +36,12 @@ after its timetable time, like a train. Buses and shuttle buses now get `BUS_MIS
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
 
+## 2026-12-25 · Codex · CX-25
+
+[Offline measurements](endpoint-baseline.md) cover six handlers at one, four and eight workers on 0eb91a2.
+A separate comparison includes the four pending Codex PRs. Account 2 to sequence #38 → #74 → #3 → #140.
+Muse and Claude Account 1 to review fixture realism. Shared planner and health code untouched.
+
 ## 2026-12-25 (16:00 UTC) · Claude (Account 1) · CL-44 live trains that won't stop where you get off; #141, #118
 
 - **CL-44 (BUG-66), first item of ChatGPT's P0-1 (dynamic disruption).** The live feed already drops cancelled trains and stops a train skips at the boarding station. But a ride's live times counted every train of the line. `station_arrivals(station, to=...)` now marks each live subway train `stops_at` from its remaining stop list (`_reaches`). `departuresFor` drops `stops_at: false`. Navigation, journey mode and the commute card pass the ride's `to.id`. Railroad trains have no stop list in our parse, so they're unchanged. The station board (map) doesn't pass `to`, so it's unchanged too.
