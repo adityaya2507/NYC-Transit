@@ -13,9 +13,9 @@ import { clockText, departuresFor, getArrivals } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  airtrainStep, announcement, bearing, blendHeading, boarding, busLike, cameraZoom, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
+  airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
-  tripAhead, turnList, upcomingStops,
+  tripAhead, turnCue, turnList, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
 import { createVoice } from "./voice.js";
@@ -531,12 +531,17 @@ export function startNavigation(opts) {
       });
       return;
     }
-    const cue = g.step ? announcement(spoken, g.next, g.toNext) : null;
-    if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what: stepText(g.step, placeName(stage().leg.to)) }));
+    // Judged by what the phone reported (the blended estimate claims more than it knows between buildings).
+    const cue = g.step ? turnCue(spoken, g.next, g.toNext, (walkFix || fix).accuracy) : null;
+    const what = cue ? stepText(g.step, placeName(stage().leg.to)) : "";
+    if (cue === "soon") say(t("nav.inDistance", { dist: distanceText(g.toNext), what }));
     if (cue === "now") {
-      say(stepText(g.step, placeName(stage().leg.to)), "urgent"); // the turn is here: interrupts anything less urgent
+      say(what, "urgent"); // the turn is here: interrupts anything less urgent
       try { navigator.vibrate?.(180); } catch (_) {} // a tap on the wrist/pocket at the turn (Android; iPhone browsers ignore it)
     }
+    // Weak GPS (CL-41): we can't tell which corner this is, so name the street, give no distance, and no tap.
+    if (cue === "soonUnsure") say(t("nav.soonUnsure", { what }));
+    if (cue === "nowUnsure") say(t("nav.nowUnsure", { what }), "urgent");
     render(g, off.off);
   }
 
