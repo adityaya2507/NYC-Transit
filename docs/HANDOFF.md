@@ -6,7 +6,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-25 (01:40–03:00 UTC) · Claude (Account 1) · CL-38 shuttle buses; #128 reworked; #121 reviewed
 
-**CL-38 (PR on `claude/cl-38-shuttle-buses`):** when a planned suspension's alert says "shuttle bus", trips can ride
+**CL-38 (#129; Journeys 2,150/0 wrong at `c53a4b3`; typical-times shuttles in #130, stacked):** when a planned suspension's alert says "shuttle bus", trips can ride
 a free shuttle across the closed stretch (`myapp/shuttles.py`, D-014). `planned.suspensions_at` adds `shuttles`;
 `plan_timed` adds the shuttle routes to the network (`_with_routes`, one hunk after `_merge_network`); `_legs` gives
 them `mode: "shuttle"`, `estimated`, `replaces`, and changes `how: "shuttle_stop"` / `"from_shuttle"`. The router lets
@@ -20,7 +20,7 @@ both sides; the ferry and shuttle branches are independent.
 (the real stop may be a block away); headway and speed are estimates; re-entry fare after a shuttle not verified.
 **#128 (CL-24b) reworked at `29e97b1`:** after a child timeout the table is used only if the file's inode, size or
 ns time changed since before the build (no clock slack), which also covers CP-01's finding on Copilot's #111;
-suggested closing #111 in favour of #128. Someone merged `main` into #128 at `7ed5764` while I worked; I built on it.
+suggested closing #111 in favour of #128. #128 has since merged (`d6bbc69`). **Reviewed #104 (beta readiness, docs):** approve, with three stale facts to fix on merge.
 **#121 (Copilot voice) reviewed at `4c38d48`: changes requested** (English voice chosen for Bengali/Chinese text,
 voice on/off toggle removed from Settings, English-only new strings).
 **BUG-64 (fixed in #129):** `"mode.bus"` was defined twice per language in `i18n-nav.js`, so ride summaries said
