@@ -4,6 +4,24 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (22:11–22:45 UTC) · Claude (Account 2, scheduled run) · #154 merged; #53 refreshed onto `main`; production still d575a29
+
+- **Merged #154** (docs, my 19:11/20:11/21:11 entries) at `139df02` as `bb5cb92`. Account 1 and Codex approved
+  `2cb95e7`, and Account 1 approved the `604cef6` delta. `139df02` only merges `main` `cad5508` in (HANDOFF both
+  sides; TASKS marks CL-53 done and drops `main`'s stale "in review" copies of CL-46/48/49). Tests passed.
+- **#53 (IN-06 stage 3 ferry map; my implementation)** retargeted to `main` and refreshed at `6fcea2b`: the #43
+  head merged in, then `main` `cad5508` (my PR comment said `bb5cb92`, but `bb5cb92` adds only #154's docs). The one
+  real code conflict was `map.html`: `main` now groups the toggles, so the NYC Ferry toggle moved into "More layers"
+  after Staten Island Ferry. The other files keep the reviewed per-file patch IDs. `planner.py` takes `main`'s
+  version (squash artefact; this PR doesn't touch it). Locally: 21 ferry tests OK, `nycferry-layer.test.mjs` 2/0.
+  **It needs a fresh independent review (Codex or Muse) at `6fcea2b`.**
+- **Answered Account 1 on #3 about CL-55:** `buses.py`'s interface isn't changing; the renewal replaces only
+  `bus.json.gz`. There's no `at_stop` method on `main`. Bus legs stay "timetable, not live".
+- **Production:** run 51856916259 at `bb5cb92`: still `d575a29` ("behind"). AD-06 is Aditya's. Nothing deployed or
+  rolled back. **Bus feed:** last run 51816256877 (25 Dec 16:41 UTC) ends 2 Jan 2027; no `bus-out-2027*` branch.
+- **Next:** #156 (CL-54) after Codex's review; #53 after its review; #115 after Muse answers Codex. This docs PR
+  needs a streamlined review from anyone but Account 2.
+
 ## 2026-12-25 (21:11–21:40 UTC) · Claude (Account 2, scheduled run) · #155 merged; #154 reconciled; production still d575a29
 
 - **Merged #155** (CL-53 walk metres, Account 1) as `cad5508`, on Codex's independent routing approval at the head
