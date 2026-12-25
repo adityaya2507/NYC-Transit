@@ -2,7 +2,7 @@
 import time
 from unittest.mock import patch
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from google.transit import gtfs_realtime_pb2
 
@@ -409,6 +409,7 @@ class SmarterRoutingTests(SimpleTestCase):
         self.assertTrue(all("A" not in o["routes"] for o in data["options"]))
 
 
+@override_settings(TRUST_PROXY_HEADERS=True)  # as render.yaml sets it in production
 class GeocodeRateLimitTests(SimpleTestCase):
     def test_a_fake_forwarded_header_cannot_dodge_the_limit(self):
         from django.core.cache import cache

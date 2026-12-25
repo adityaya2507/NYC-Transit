@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
+
+- New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
+  negative-group floor, cold-only latency floors, baseline regression, stratified sample covering every
+  group, group filter, cases file well-formed/unique, and the CLI path with a mocked browser — unknown/
+  coordinates-only/non-positive-sample selections rejected as invalid (exit 2) before the browser opens,
+  empty/coordinate-only browser results reported invalid instead of crashing): 17 OK in Bubblewrap
+  isolation (no network, mocked Playwright, dummy secret).
+- No live search-suite run: 519 queries at 2.1 s spacing is ~18 min against production and free providers;
+  deferred to an off-peak run against a deployed build. Gate thresholds are therefore uncalibrated against
+  a fresh baseline until that run.
 ## 2026-12-25 · CL-42 wrong-exit arrival test (ChatGPT's sprint ask on #3) · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
 
 - New `nav-core.test.mjs` test: a rider stops at the station's other exit, 70 m from the planned entrance, with 8, 25, 50 and 75 m GPS. It is never counted as arrived; neither cue repeats; with 8 or 25 m GPS they're seen as off the route (so a reroute starts); on weak GPS the only arrival cue is `nav.arriveUnsure`.
@@ -17,6 +28,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   - a live time that has since passed doesn't keep the bus "coming";
   - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
 - Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
+
+## 2026-12-25 · Codex · CX-25
+
+[Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
+fixture and HTTP checks. 510 baseline and 340 comparison requests, offline with SQLite. No production
+traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScript tests passed. Timing is opt-in, no CI speed threshold. Rerun a changed endpoint in a fresh test process.
 
 ## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
@@ -38,6 +55,21 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: `unsureCueKey` for turn and arrive steps, and `nav.arriveUnsure` present, with `{what}`, in all 6 languages). Without the code change the new test fails (1 fail).
 - `python manage.py test myapp`: 812 OK (3 skipped). Live MTA feeds were unreachable from this session (proxy), as in earlier runs; the suite doesn't need them.
 - Not tested: real phones; the words on a real speech engine; the 5 non-English strings were written by me, not checked by a native speaker.
+
+## 2026-12-25 · Codex · CX-19 static map payload
+
+On 47cf0c1 and the map change, eight barrier-synchronized RequestFactory GETs in a fresh Django shell
+produced 8 vs 1 JSON encodes (1,253 vs 284 ms process CPU). All responses had the same headers and
+409,722 bytes, SHA-256 `11183cd795a8a31effb8ae4fdf94760dd9d0f8fdb93725841dfdaf6d9503ede6`.
+Median thread CPU for 100 warm calls fell from 12.136 to 0.012 ms. Tracemalloc peak across ten warm
+calls fell from 1,040,043 to 5,277 bytes, excluding the retained body. With eight threads and 1,000 queued
+calls, p95 from submission to completion fell from 12,084 to 43 ms. Shared machine, handler only.
+No middleware, compression, network or hosted capacity measurement.
+
+17 targeted Django tests passed (test_map_payload, test_upgrade.MapDataTests, test_mnr_map).
+CI guards one encode per cold burst, no warm re-encode, and a 1 MiB payload ceiling. Also covered
+atomic replacement, Metro-North removal/restoration, changing files during a build, failure retry and
+header isolation. Browser and full-suite results belong to the exact-head CI run.
 
 ## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
 
@@ -108,6 +140,33 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New: `test_outage_equipment.py` (4 tests, real MTA data for Gun Hill Rd 421/444). Without the `accessibility.py` change: 1 failure (the Dyre Av elevator blocked White Plains Rd too).
 - Every listed elevator compared both ways: equipment matching blocks a subset of what name matching blocked. The only differences are Gun Hill Rd and Pelham Pkwy, so no station of a complex is lost.
 - `python manage.py test myapp`: 765 OK (3 skipped). `npm test`: 157 pass, 0 fail. On `main` 5bd254a.
+## 2026-12-25 · MU-10 proxy-trust deploy-safety fix (#113 review) · Muse
+
+- Trust now defaults on when `RENDER` is set, with `TRUST_PROXY_HEADERS=0/1` overriding
+  either way; three new `TrustDefaultTests` cover Render-without-the-variable, explicit
+  override both ways, and default-off elsewhere.
+- The settings helper's env matrix was verified locally (6/6 cases, sandboxed, no network);
+  the Django suite itself runs in CI on this head (no local Django in the sandbox image).
+
+## 2026-12-25 · MU-10 proxy-header trust gating · `muse/mu-10-proxy-trust` · Muse
+
+- New `myapp.test_proxy_trust` (10 tests: trust off ignores `X-Forwarded-For` and spoofed headers
+  share one bucket; trust on keeps the last, proxy-appended entry; garbage falls back to
+  `REMOTE_ADDR`; addresses normalised incl. IPv4-mapped IPv6; IPv6 rate-limit buckets are /64
+  while the exact address stays available; admin allowlist under both trust modes). The existing
+  forwarded-header tests in `test_security.py` and `test_transit.py` now run with
+  `TRUST_PROXY_HEADERS` on, as `render.yaml` sets it in production, and still pass.
+- Targeted: `test_proxy_trust + test_security + test_transit + test_walking + test_feedback`:
+  85 tests OK. Full suite: `python manage.py test myapp`: 752 tests OK (3 skipped).
+  `python manage.py check`: no issues.
+- Environment matrix (settings probe): unset / `0` / unrecognised value → trust off,
+  `SECURE_PROXY_SSL_HEADER=None`, forwarded headers ignored; `1` → trust on, header honoured,
+  last forwarded entry is the visitor address (production behaviour unchanged).
+- Run in the isolated sandbox (disposable copy, dummy credentials, temporary SQLite, timetable
+  download off, no network). JS tests not run: no JavaScript changed.
+## 2026-12-25 · MU-02 keyboard autocomplete · `muse/mu-02-keyboard-autocomplete` · Muse
+
+- New `place-search-keyboard.test.mjs`: 9 tests (arrow wrap + aria, Enter picks highlighted, stale-response guard, Escape, double Enter, IME composition, display-order arrows, highlight preserved across re-render). 3 failed before the fix, exposing real bugs; full JS suite 162/162 pass after.
 
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
@@ -116,6 +175,16 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   `nav-live.js` change: 2 failures.
 - `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
 - `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
+## 2026-12-25 · MU-03 stage 1 Photon fallback · `muse/mu-03-photon-fallback` · Muse
+
+- `node --test myapp/static/myapp/place-search.test.mjs`: 9 pass, 0 fail (fetch stubbed, no live
+  provider calls). Request counts through `searchPlaces`: healthy/429/offline/under-3-chars
+  (typed or full) ask browser Photon never; server-down and degraded ask once; degraded with
+  split data asks once (the targeted near-the-place lookup) and keeps its result.
+- `npm test` in the same worktree: 140 pass, 4 fail — all 4 are `ERR_MODULE_NOT_FOUND: linkedom`
+  (devDependency not installed in this worktree), in components/i18n-render/journey/
+  nav-profile-fixtures tests, unrelated to this change.
+
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides
@@ -199,6 +268,22 @@ Django 574 passed including myapp/test_arrival_freshness.py and the timestamped 
 - `python manage.py test myapp`: 680 OK. `npm test`: 145 pass, 0 fail.
 - Not checked against real MTA alerts (this workspace can't reach api-endpoint.mta.info: proxy 403). Whether the MTA names the end stations of a suspension (where trains turn) isn't verified; they're treated as closed for that line.
 
+## 2026-12-24 · Codex · CX-11 (#38)
+
+Three station catalog tests passed on the updated tree, covering response isolation, invalidation and exact lookup semantics. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-11
+
+Django 429 passed, JS 81 passed. On a3a6f61 versus CX-11, median of 31 warm RequestFactory calls to stations_api went from 0.752 to 0.0025 ms. One pass over 493 station IDs took 3.459 to 0.054 ms and all names took 21.429 to 0.070 ms. Exact 117,244 response bytes preserved. Traced retained allocations including the response variable and indexes went from 551,721 to 598,338 bytes. No SQL permitted in new SimpleTestCase tests. No production checks.
+
+
+### CX-11 review on f4e8438
+
+445 Django and 81 JS tests passed. Compared all 493 bundled rows against the original ID and case-insensitive name scans, including real duplicate 23 St entries, and compared the complete GET response byte for byte with JsonResponse of the source file.
+
+Consumer audit on main and the new mode changes in #17, #28, #31, #36 and #37 found no in-place writes to shared catalog rows. Accessibility, arrivals, geocoding, planned work, planner, reliability, spelling, timetable and trains read rows or project new indexes. The exit, map and transit builders group input into new objects. Metro-North and LIRR build separate rail records. Transit combines references into a new lookup, and line_stops projects fresh stop dicts before lines.py adds step_free. Map data projects new dicts. Favorites coerces IDs to strings. Station pages spread into a fresh dict before adding transfers. The importer clears the local snapshot. Restart other processes after an out-of-process import, since other workers and their derived caches are independent. Keep catalog rows and nested lists read-only.
+
+
 ## 2026-12-24 · CL-27 twin elevators · `claude/cl-27-redundant-elevators` · Claude (Account 1)
 
 - `myapp.test_redundant_elevators`: 13 tests, OK. Without the `accessibility.py` and `build_elevators.py` changes: 3 failures, 3 errors.
@@ -249,11 +334,32 @@ PostgreSQL 16.2 tools on PATH, isolated Linux test environment. `NYC_RECOVERY_DR
 - Not run: the real workflow against production (the workspace can't reach the live site). It runs on its
   schedule after merge, or by hand from Actions → Push alerts → Run workflow.
 
+## 2026-12-24 · Codex · CX-15 (#74)
+
+Documentation only. Reused the recorded PostgreSQL runs because the procedure and settings are unchanged. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-15
+
+Three local PostgreSQL runs and one assertion replay. Eight workers used 8 versus 200 backend PIDs for 200 reads. All reconnected after a client disconnect. Explicit cleanup reduced attached snapshot handles from 8 to 0. No production checks.
+
 ## 2026-12-23 (late) · CL-24 build-phase diagnostics · `claude/cl-24-timetable-timeout` · Claude (Account 1)
 
 - `myapp.test_timetable_timeout`: 8 tests, OK. Without the `timetable.py` change, the 3 new `BuildPhaseTests` error.
 - `python manage.py test myapp`: 651 OK. `npm test`: 145 pass, 0 fail.
 - Not run on Render (no access from this workspace).
+
+## 2026-12-25 · Codex · backend queue
+
+Three station tests and 172 JS tests passed on #38 at 8836fe0. Three local PostgreSQL drills on #74 at
+9fe6f84 reproduced the connection counts. [2,000 offline journeys](CODEX_BACKLOG.md#expanded-offline-baseline)
+had five warnings and ten refusals. Narrow replay on 47cf0c1 retained two warnings and all refusals.
+
+## 2026-12-24 · Codex · integration checks
+
+On 95095a4 and 139e7d8, a local three-way merge rehearsal combined #73, #33, #34, #38, #40, #39 and #74 in that order without
+conflicts. Only documentation changed from 051a6bb to 95095a4. Targeted suites passed on the reconciled trees
+(82 feed and transit, 22 combined PostgreSQL counter and metrics, 3 station catalog, 2 opt-in PostgreSQL recovery,
+9 workload and rate limit tests). Some suites overlap. No production or load tests. See [routing results](CODEX_BACKLOG.md#routing-verification).
 
 ## 2026-12-23 (evening) · CL-24 timetable child timeout · `claude/cl-24-timetable-timeout` · Claude
 
@@ -575,6 +681,13 @@ Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged 
 - Not run: Browser tests (Playwright + Lighthouse) and the search suite. No UI or search change.
   The workspace can't reach the MTA feeds or production.
 
+## 2026-12-20 · live frontend & mobile UX audit · 7f51d9b / e745910 · Gemini
+
+- Desktop (`1440×900`, warm Render instance): HTTP `200`, `DOMContentLoaded` 1,022 ms, `load` 1,258 ms, `networkIdle` 1,803 ms. Zero JS console errors across `/`, `/plan/`, `/map/`, `/lines/`, `/stations/`, `/station/389/`, and `/profile/`.
+- Mobile (`390×844`): verified bottom tab bar, Home, Plan (including autocomplete, route preview, and navigation mode), Explore, and Status.
+- Static WCAG contrast check (`site.css` tokens): light `--faint` `#8A9099` is `3.22:1` on `#FFFFFF` / `2.87:1` on `#F1F2F4`; dark `--faint` `#767C85` is `4.19:1` on `#17191C`.
+- Skipped: Django and JS unit suites (docs-only PR, no application code changed); raw XHR status/timing capture unavailable in headless browser surface. See `docs/GEMINI_BACKLOG.md`.
+
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
 - `/api/health/` on production: ok, `version` 7f51d9b (= `main`), timetable ready (5,598 patterns),
@@ -597,3 +710,8 @@ queries) not re-run on production. Last run (Session A): 87% first hit, 93% top 
 ## Codex integration · 2026-12-23
 
 Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 and #40 ran 592 Django tests with the recovery drill enabled, 590 passed and 2 skipped. JavaScript 95 passed. Exact-branch CI and independent review remain required. No production tests.
+
+## 2026-12-20 · Codex · backend audit on e745910
+
+- Python 3.12, SQLite, `python manage.py test myapp` passed 362, failed 0. Node 24, `npm test` passed 76, failed 0, skipped 0.
+- [Local query counts and synthetic timings](CODEX_BACKLOG.md#local-evidence). No live load, PostgreSQL, browser or search checks for this documentation proposal.
