@@ -231,3 +231,54 @@ class FareTests(SimpleTestCase):
         self.assertNotIn("after_shuttle", legs[0])
         self.assertIn(fares.SHUTTLE_REENTRY_NOTE, fare["notes"])
         self.assertNotIn(fares.SHUTTLE_REENTRY_NOTE, fares.trip_fare([dict(legs[0])])["notes"])
+
+
+class TypicalTimesTests(SimpleTestCase):
+    """CL-38b: the typical-times planner (right after a wake, before the timetable loads) rides shuttles too."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.closed = station_ids(ONE_GTFS_125_TO_191)
+
+    def plan(self, suspensions, start, goal):
+        return tr.plan_trip(start=gtfs(start), goal=gtfs(goal), suspensions=suspensions)
+
+    def test_shuttle_hops_both_ways_across_the_closed_stretch(self):
+        hops, served = shuttles.typical_network({"1": self.closed})
+        self.assertIn(("1", "N-shuttle"), served[gtfs("117")])  # 116 St: board northbound
+        self.assertIn(("1", "S-shuttle"), served[gtfs("109")])  # Dyckman St: board southbound
+        north = dict(hops[("1", "N-shuttle", gtfs("117"))])
+        self.assertEqual(list(north), [gtfs("116")])
+        self.assertEqual(shuttles.typical_network({}), ({}, {}))
+        self.assertEqual(shuttles.typical_network({"Q9": self.closed}), ({}, {}))
+
+    def test_two_separate_closed_stretches_are_two_shuttles(self):
+        hops, _ = shuttles.typical_network({"1": station_ids(["116", "115", "112", "111", "110"])})
+        self.assertIn(("1", "N-shuttle", gtfs("117")), hops)  # 116 St, before the first stretch
+        self.assertNotIn(("1", "N-shuttle", gtfs("114")), hops)  # 145 St -> 157 St runs by train
+        self.assertIn(("1", "N-shuttle", gtfs("113")), hops)  # 157 St, before the second
+
+    def test_across_the_work_by_train_shuttle_and_train(self):
+        suspensions = {"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}
+        options = self.plan(suspensions, "118", "107")["options"]
+        with_bus = [o for o in options if any(leg.get("mode") == shuttles.SHUTTLE_MODE for leg in rides(o))]
+        self.assertTrue(with_bus)
+        legs = with_bus[0]["legs"]
+        bus = next(leg for leg in legs if leg.get("mode") == shuttles.SHUTTLE_MODE)
+        self.assertEqual((bus["route"], bus["direction"], bus["to"]["id"]), ("1", "N", gtfs("109")))
+        self.assertTrue(bus["estimated"])
+        before, after = legs[legs.index(bus) - 1], legs[legs.index(bus) + 1]
+        self.assertEqual((before["kind"], before["how"]), ("transfer", shuttles.SHUTTLE_STOP))
+        self.assertGreaterEqual(before["minutes"], shuttles.TYPICAL_WAIT_MIN)
+        self.assertEqual((after["kind"], after["how"]), ("transfer", shuttles.FROM_SHUTTLE))
+        self.assertEqual(with_bus[0]["fare"]["total"], 3.0)
+        for option in options:  # still no train on the closed stretch
+            for leg in rides(option):
+                if leg.get("mode") != shuttles.SHUTTLE_MODE and leg["route"] == "1":
+                    self.assertFalse({s["id"] for s in leg["stops"]} & self.closed)
+
+    def test_without_shuttle_buses_none_is_offered(self):
+        options = self.plan({"segments": {"1": self.closed}}, "118", "107")["options"]
+        self.assertTrue(options)
+        self.assertFalse(any(leg.get("mode") == shuttles.SHUTTLE_MODE for o in options for leg in o["legs"]))

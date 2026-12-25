@@ -16,7 +16,7 @@ BUG-65), `nav-live.js`, `journey.js`; strings in 6 languages in `i18n-nav.js`.
 **Account 2 (#43):** this touches `planner.py` in four small places (import, `NO_SIBLING_MODES`, the network line
 after `_merge_network`, a `_legs` branch next to the ferry one) and `trip.js`'s ride step. Whoever merges second keeps
 both sides; the ferry and shuttle branches are independent.
-**Limitations:** typical-times planner (`transit.plan_trip`) has no shuttles yet; shuttle stops are the stations
+**Limitations:** the typical-times planner gets shuttles in CL-38b (stacked PR); shuttle stops are the stations
 (the real stop may be a block away); headway and speed are estimates; re-entry fare after a shuttle not verified.
 **#128 (CL-24b) reworked at `29e97b1`:** after a child timeout the table is used only if the file's inode, size or
 ns time changed since before the build (no clock slack), which also covers CP-01's finding on Copilot's #111;

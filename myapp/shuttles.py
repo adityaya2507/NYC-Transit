@@ -28,6 +28,10 @@ SHUTTLE_SERVICE_SECONDS = 30 * 3600  # buses all through the service day, like t
 # counted as a cross-platform change of trains: you leave the station for the bus stop.
 SHUTTLE_DIRECTION_SUFFIX = "-shuttle"
 DIRECTIONS = ("N", "S")
+SHUTTLE_STOP = "shuttle_stop"  # a change from a train to the shuttle bus: out to the stop outside the station
+FROM_SHUTTLE = "from_shuttle"  # and off the shuttle bus, back into a station for a train
+# The typical-times planner (no timetable yet, CL-38b) has no departures: boarding a shuttle costs half a headway.
+TYPICAL_WAIT_MIN = SHUTTLE_HEADWAY_SECONDS / 2 / 60
 
 
 def offers_shuttle(alert):
@@ -96,6 +100,44 @@ def shuttle_routes(table, shuttles):
                                         list(range(0, SHUTTLE_SERVICE_SECONDS, SHUTTLE_HEADWAY_SECONDS)),
                                         tr.station_name(stops[-1]), mode=SHUTTLE_MODE))
     return out
+
+
+def is_shuttle_direction(direction):
+    return str(direction).endswith(SHUTTLE_DIRECTION_SUFFIX)
+
+
+def typical_network(shuttles):
+    """For the typical-times planner (transit._search): shuttle hops {(route, dir, a): [(b, minutes)]} and
+    {station: [(route, dir)]} from the line's typical stopping patterns, like shuttle_routes does from the timetable."""
+    hops, served = {}, {}
+    for route, closed in sorted((shuttles or {}).items()):
+        closed = frozenset(closed or ())
+        patterns = [p for p in tr.lines().get(route, []) if any(sid in closed for sid in p["stops"])]
+        if not closed or not patterns:
+            continue
+        p = max(patterns, key=lambda q: (sum(1 for sid in q["stops"] if sid in closed), len(q["stops"])))
+        pairs = set()
+        for first, last in closed_runs(p["stops"], closed):  # each closed stretch its own shuttle
+            pairs.update(range(max(first - 1, 0), min(last + 1, len(p["stops"]) - 1)))
+        for i in sorted(pairs):
+            a, b = p["stops"][i], p["stops"][i + 1]
+            train = max(tr.MIN_HOP_MIN, p["mins"][i + 1] - p["mins"][i])
+            minutes = round(train * SHUTTLE_RIDE_FACTOR + SHUTTLE_STOP_SECONDS / 60, 1)
+            # lines() patterns run northward (transit._graph): stops[i] -> stops[i + 1] is north
+            for direction, x, y in ((tr.NORTH, a, b), (tr.SOUTH, b, a)):
+                key = (route, direction + SHUTTLE_DIRECTION_SUFFIX, x)
+                hops.setdefault(key, []).append((y, minutes))
+                served.setdefault(x, set()).add(key[:2])
+    return hops, {sid: sorted(v) for sid, v in served.items()}
+
+
+def typical_leg(route, direction, visited):
+    """A shuttle ride leg for the typical-times planner (visited: [(station, minutes since boarding)])."""
+    leg = tr._ride_leg(route, real_direction(direction), visited)
+    leg.pop("service", None)
+    leg.update({"mode": SHUTTLE_MODE, "also": [], "estimated": True, "replaces": route,
+                "every_min": SHUTTLE_HEADWAY_SECONDS // 60})
+    return leg
 
 
 def ride_leg(r, i, k):
