@@ -7,6 +7,9 @@ deploys, move those lines under the deployed commit and date.
 
 - When a trip that walks along the street between two stations (and so pays a second $3.00) was quickest, the trip planner could hide every trip staying inside the fare gates, so all the choices cost $6.00. A one-fare trip is now always offered beside it when one gets there within the usual slowness limit, and it comes first unless the two-fare trip saves at least 5 minutes. On the 2,150 test journeys, 150 that showed only two-fare trips now also show a one-fare one. Changing from Lexington Av/63 St to the 4/5/6 at 59 St along the street is now priced as the free transfer it is ($3.00, not $6.00) (BUG-71, BUG-72, CL-49).
 - Trips that start on a bus (eastern Queens, say) now also show the best one taking a different train after the bus, for when the first one is delayed: from Bellerose to Clark St, Q43 → F → 14 St → 2/3 next to Q43 → J/Z → A/C. It never needs a second fare when a one-fare choice exists (BUG-68, CL-46).
+- Search quality is now measured against 519 real queries (up from 300), including businesses, borough-qualified
+  neighbourhoods, misspellings and out-of-area searches that should find nothing, with pass/fail accuracy and
+  latency thresholds so a search regression can't ship unnoticed (MU-02).
 - Place search no longer asks the OpenStreetMap Photon service twice for every query — the browser
   only asks directly when our server's lookup is degraded, halving load on a donated service (MU-03).
 - Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
