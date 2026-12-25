@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  airtrainStep, announcement, arrived, CUE_UNSURE_ACCURACY_M, filterFix, turnCue, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
+  airtrainStep, announcement, BUS_MISSED_AFTER_S, MISSED_AFTER_S, arrived, CUE_UNSURE_ACCURACY_M, filterFix, turnCue, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
   straightRoute, tripAhead, turnList, upcomingStops,
 } from './nav-core.js';
 
@@ -315,6 +315,23 @@ test('waiting: nothing live and long past the planned time says so instead of "n
   // live minutes read long ago (the connection dropped) don't count down for ever
   assert.equal(boarding(leg, [2], T, T + 9 * 60).overdue, true);
   assert.deepEqual(boarding({ kind: 'ride' }, null, 0, T), { at: null, late: 0, overdue: false }); // no times at all
+});
+
+test('waiting for a bus with no live time: more patience than a train before "it has left" (CL-43)', () => {
+  const bus = { ...rideLeg('Q36', 5, 25), mode: 'bus' };
+  const train = rideLeg('F', 5, 25);
+  const at = (min) => T + (5 + min) * 60; // minutes after the planned departure
+  assert.equal(boarding(train, [], 0, at(4)).overdue, true); // trains: as before
+  assert.equal(boarding(bus, [], 0, at(4)).overdue, false); // a bus 4 minutes behind is still coming
+  assert.deepEqual(boarding(bus, [], 0, at(4)), { at: at(4), late: 0, overdue: false });
+  assert.equal(boarding(bus, [], 0, at(5)).overdue, false);
+  const gone = boarding(bus, [], 0, at(7));
+  assert.deepEqual([gone.at, gone.overdue, gone.late], [null, true, 7 * 60]);
+  const shuttle = { ...rideLeg('S', 5, 25), mode: 'shuttle' };
+  assert.equal(boarding(shuttle, [], 0, at(4)).overdue, false); // shuttle buses have estimated times only
+  // live bus times still win: a bus tracked 2 minutes away is not "left", however late
+  assert.deepEqual(boarding(bus, [2], at(8), at(8)), { at: at(10), late: 600, overdue: false });
+  assert.ok(BUS_MISSED_AFTER_S > MISSED_AFTER_S);
 });
 
 test('a later train uses up the slack before it delays you', () => {

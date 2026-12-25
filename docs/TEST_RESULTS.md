@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
+
+- Reproduced first: on `main` (`8b40d3e`), `boarding()` for a bus leg with no live times returns `overdue: true` 4 minutes after the planned departure (the train limit, `MISSED_AFTER_S` = 180 s), which shows and speaks "Looks like the … has left".
+- `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: bus and shuttle at +4/+5/+7 min, trains unchanged at +4, live bus time wins). With the old limit restored the new test fails (1 fail).
+- `python manage.py test myapp`: 812 OK (3 skipped).
+- Not tested: real buses or phones. The 6-minute value is a judgement from the common "up to 5 minutes late is on time" bus window, not measured on MTA data.
+
 ## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
 
 - Reproduced first (scratch simulation, 300 walks per accuracy, 200 m up 7th Ave then right onto W 44th St, 1 fix/s, Gaussian error 0.6 x accuracy per axis, through the real `filterFix`, `smooth`, `matchRoute`, `guidance`, `announcement`): plain "turn now" more than 40 m before the corner in 0/288 walks at ±10 m, 4/258 at ±25 m, 20/217 at ±40 m, 36/144 at ±60 m, 44/153 at ±80 m.

@@ -147,6 +147,12 @@ export function upcomingStops(leg, nowSeconds, count = 3) {
 // ---------- Missed trains and connections ----------
 
 export const MISSED_AFTER_S = 180; // this long past the planned time with nothing live: it has probably left
+/**
+ * The same for a bus or shuttle bus (CL-43). Street traffic often keeps a bus several minutes behind its
+ * published time (a bus up to 5 minutes late is commonly counted as on time), so with no live position
+ * "it has left" after 3 minutes sends riders to replan for a bus that is still coming. Trains keep 3.
+ */
+export const BUS_MISSED_AFTER_S = 360;
 export const LATE_GRACE_S = 90; // live times are whole minutes, so ignore smaller differences than this
 const UNKNOWN_CHANGE_MIN = 2; // changing trains, when the trip doesn't say how long it takes
 
@@ -165,7 +171,7 @@ export function boarding(leg, departures, readAt, now) {
     return { at, late: lateBy(at), overdue: false };
   }
   if (planned === null) return { at: null, late: 0, overdue: false };
-  if (now - planned > MISSED_AFTER_S) return { at: null, late: now - planned, overdue: true };
+  if (now - planned > (busLike(leg) ? BUS_MISSED_AFTER_S : MISSED_AFTER_S)) return { at: null, late: now - planned, overdue: true };
   return { at: Math.max(now, planned), late: 0, overdue: false };
 }
 
