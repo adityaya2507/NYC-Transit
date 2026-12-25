@@ -148,6 +148,27 @@ test("highlight survives the async re-render for the same query", async () => {
   assert.equal(picked[0]?.id, "1");
 });
 
+test("a same-named place arriving async does not steal the lit station's highlight", async () => {
+  // "clark" (no station word): the Clark St station renders synchronously while
+  // places load, then a geocoder place also named "Clark St" arrives and is
+  // displayed before the station. Matching the kept highlight by name alone
+  // would move it to that place, so Enter would pick a point, not the station
+  // the rider lit up. Identity must include the kind (and station id).
+  const { type, key, activeName, picked, options } = setup(async () => [place("Clark St")]);
+  type("clark");
+  key("ArrowDown"); // only the station option exists yet; highlight it while loading
+  assert.match(activeName(), /Clark St/);
+  assert.match(activeName(), /Subway station/);
+  await sleep(350); // same-named place arrives, list re-renders place-first
+  assert.equal(options().length, 2);
+  assert.match(options()[0].textContent, /Queens/, "place should be displayed first");
+  assert.match(activeName(), /Subway station/, "highlight was stolen by the same-named place");
+  key("Enter");
+  await sleep(20);
+  assert.equal(picked[0]?.id, "9", "Enter should pick the station, not the place");
+  assert.equal(picked[0]?.lat, undefined);
+});
+
 test("double Enter while a search is in flight picks only once", async () => {
   const { type, key, picked, box } = setup(async () => { await sleep(150); return [place("Astoria")]; });
   type("Astoria");
@@ -165,6 +186,9 @@ test("Enter during IME composition does not pick a suggestion", async () => {
   type("astoria");
   await sleep(300);
   key("Enter", { isComposing: true }); // confirming a composed character, not choosing
+  await sleep(20);
+  assert.equal(picked.length, 0);
+  key("Enter", { keyCode: 229 }); // WebKit IME: keydown 229 with isComposing unset
   await sleep(20);
   assert.equal(picked.length, 0);
   key("Enter");

@@ -365,7 +365,11 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   function renderResults(query, places, loading) {
     // Keep the rider's highlight across the async re-render of the same query:
     // resetting it would make Enter pick a different place than the one lit up.
-    const keepName = query === lastQuery && active >= 0 ? items[active]?.place?.name : null;
+    // Match by kind plus stable identity (id when present, else name within the
+    // same kind), never by name alone: a same-named geocoder place displayed
+    // before a lit station (e.g. "Clark St") must not steal its highlight.
+    const lit = query === lastQuery && active >= 0 ? items[active] : null;
+    const keep = lit ? { kind: lit.kind, id: lit.place?.id ?? null, name: lit.place?.name ?? null } : null;
     lastQuery = query;
     items = [];
     const nodes = [];
@@ -394,7 +398,8 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     items.forEach((item, i) => { item.button.id = `${listId}-${i}`; });
     show(nodes);
     if (nodes.length && !loading) {
-      const kept = keepName ? items.findIndex((i) => i.place?.name === keepName) : -1;
+      const kept = keep ? items.findIndex((i) => i.kind === keep.kind
+        && (keep.id != null ? i.place?.id === keep.id : keep.name != null && i.place?.name === keep.name)) : -1;
       highlight(kept >= 0 ? kept : items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
     }
   }
@@ -467,7 +472,7 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   input.addEventListener("focus", () => { if (!input.value.trim()) renderStart(); else render(); });
   input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) { close(); input.scrollLeft = 0; } }, 150));
   input.addEventListener("keydown", (e) => {
-    if (e.isComposing) return; // Enter/arrows confirm composed text, not a suggestion
+    if (e.isComposing || e.keyCode === 229) return; // Enter/arrows confirm composed text, not a suggestion (229: WebKit IME, isComposing unset)
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!items.length) render();
       e.preventDefault();
