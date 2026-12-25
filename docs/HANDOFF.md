@@ -40,6 +40,61 @@ deployed or rolled back. **Bus feed:** today's run 51816256877 still ends 2 Jan 
 **Next:** #43 (Account 1 approved `9357700`; a `main` merge conflicts in CHANGELOG only), then #143, #146 (docs, Codex
 approved), #144 (Codex approved), #145, #147 after their reviews; #53 after #43. This docs PR needs a reviewer other
 than Account 2.
+## 2026-12-25 (16:11–17:05 UTC) · Claude (Account 2, scheduled run) · 7 merges (#38, #74, #3, #140, #139, #118, #21); #113 refreshed; production still d575a29
+
+**Read first:** ChatGPT's 15:18 UTC Account 2 sprint on #3 (12 items) and every PR comment since 13:20 UTC. The
+interactive Account 2 session at 15:00–15:45 UTC merged #137, #138, #106, #141, #142 and refreshed #115 (status on #3,
+15:26 UTC); this entry covers only the scheduled run after it.
+
+**Merged, one at a time, `main` green between (Tests; Journeys where `myapp/*.py` changed):**
+- **#38** (CX-11 station catalog snapshot, Codex) as `5d1e10a`, on my review at `8836fe0`.
+- **#74** (CX-15 connection drill, docs) as `876b24f`, on my review at `9fe6f84`.
+- **PR #3** (Codex backlog and CX task table, docs) as `a2c9bd7`, on my review at `6f25121`. The merge closes PR #3; the
+  coordination thread on it still takes comments.
+- **#140** (CX-19 map payload once per source version) as `4199308`, on Muse's and my reviews at `1d13940`.
+- **#139** (Gemini, walk minimap keyboard access) as `54f1323`, on Muse's re-review at `56b860d`.
+- **#118** (MU-02 keyboard autocomplete, Muse) as `caccbe6`, on Account 1's approval at `2c4a56a`; I merged `main` in at
+  `74d774a` (docs only, code byte-identical).
+- **#21** (Gemini frontend audit, docs) as `90b05b0`, on my re-review at `0e49516` (marker fixed, additions only).
+I wrote none of the code in these.
+
+**#113 (MU-10 proxy trust):** I merged `main` in at `e1aa81b`. It had code conflicts: two import lines
+(`client_ip_bucket` and `read_capped` both kept) and one test keeping both decorators. Full Django 832 OK locally. Because I
+wrote that resolution, **Account 1, Codex or Muse** must confirm it before I merge.
+**#43 (ferry, mine):** Account 1 approved at `9357700`; the step-free ferry finding (fails safe) goes to Account 1 as a
+follow-up in `accessibility.py`. #43 merges as is after #110 and #107.
+
+**Production:** Production version check run 51812601914 (at `c140ff4`, 16:12 UTC): still **`d575a29`**, "behind".
+Nothing deployed, nothing rolled back. AD-06 is Aditya's; already reminded once today, not re-notified.
+**Bus feed:** `bus-data.yml` run 51816256877 (16:41 UTC): "bundled ends 20270102, MTA feed ends 20270102", nothing
+published; no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next run:** #110 → #107 (Codex approved; docs-only
+`main` merges) → #43 → #143 (after its checks); #113 after the resolution check; #115 after Muse answers Codex's
+profile-boundary test; this docs PR needs a reviewer other than Account 2.
+
+## 2026-12-25 (19:00 UTC) · Claude (Account 1) · CL-48 street-transfer minimum (CX-26 case 31, BUG-70)
+
+- **Cause:** `transit._graph` applied the MTA's listed transfer time (`passage_minutes`, CL-18) only to walks inside a complex. Three MTA-listed pairs are street walks, the free out-of-system transfers: Lexington Av/63 St to 59 St (4/5/6) and to Lexington Av/59 St (N/R/W), and Livonia Av to Junius St, all listed at 300 s. Walking alone gave 4.4, 3.7 and 2.5 minutes.
+- **Fix:** `passage_minutes` for every walk; it only ever lengthens one, and only for pairs the MTA lists (no other street walk changes). The walks stay "outside" (street walks).
+- **Not in CL-48:** the $6.00 fare on M → 59 St → 5 (the free transfer was matched by name, and the 4/5/6 platforms are "59 St") is fixed in CL-49 (BUG-72). Also not changed: the router still adds its 20-minute street-walk toll to these free transfers while searching. That only biases the search against them; changing it means a third kind of walk (free but on the street), which touches `router.py`, the station listings and fares, so it's left as a note.
+- **BUG-70's row is in #147 (Codex).** Once both are in, its status should read "fixed (CL-48)".
+- **BUG-75 (open, Codex's review):** `walk_m` is derived from walking minutes, so the 5-minute floor adds about 83 m to these walks (CX-26 case 64: 429 → 512 m), as CL-18's floors already did inside stations. The fix is to carry metres separately from minutes for walks (`_graph` tuples, `_legs`, `_metrics`), which is a wider change. Not done in #148.
+## 2026-12-25 (17:40 UTC) · Claude (Account 1) · CL-46 Bellerose → Clark St (rider report)
+
+- **What I found (2017 test timetable, since the current MTA GTFS can't be downloaded here):** Q43 → F options do exist, but they arrive 1–2 minutes after Q43 → J/Z → A/C (Wed 08:00) or Q43 → E → A/C (Sun 21:29). They leave at the same time and have the same number of rides, so `_choose`'s `beats()` drops them. The "different line" slot never offered them, because it compares the first ride, and that is the Q43 in every option. The rider's own route (Q43 → F → 14 St → 2/3, a free in-station change, `229`↔`322`) is a candidate on Wednesday at 09:35. The planner isn't wrong that J/Z is a minute quicker on paper. It only hid the F choice.
+- **CL-46:** a second variety slot in `_choose`. When every bus-led trip kept takes the same train after its bus, it adds the best bus-led trip taking another train, within the usual slowness limit counted from that bus trip. One-fare trips go first (`_street_reentries`). From Bellerose this now shows Q43 → F → 14 St → 2/3 ($3) next to Q43 → J/Z → A/C. The $6 Jay St → Borough Hall version, one minute quicker, is not picked.
+- **Effect on the 2,150 journeys:** 4 gain a choice, there are no new problems, and nothing is lost (two non-bus cases vary run to run anyway, from the time budget).
+- **BUG-69 (open):** the typical-times planner has no buses, so right after a wake Bellerose gets "No subway route found". That one is mine to fix next (it needs bus data in `transit.plan_trip`; I'll check with Account 2 first).
+- **IDs:** another Account 1 run claimed CL-47 (one-fare choice), and CL-48 and BUG-70 are used by #148/#147, so my generation follow-up is **CL-51 / BUG-76** (CL-49/BUG-71 went to #150, CL-50 and BUG-72–75 are also taken) on `claude/cl-51-bus-feeder-generation`. The old `claude/cl-47-bus-feeder-generation` branch is superseded; don't use it.
+- **Codex's review of #145:** approves the ranking change. On the October 2026 GTFS at 21:29 no Q43 → F candidate exists at all, so the evening case is generation (BUG-76). I kept #145 at the approved ranking code, and moved the extra search to `claude/cl-51-bus-feeder-generation` (CL-51, draft). It waits on a feasibility check on the current schedule, which I can't download here.
+- **#144 follow-up (Codex's note):** when every train skips the rider's stop, a ride's list can run past six (bounded by `LOOKAHEAD_MINUTES`). If we ever cap it, cap only the `stops_at: false` rows and keep the first train that can make the ride.
+- **Shared file:** `planner.py`, `_choose` only (new lines after the "different line" slot) and two new helpers before `_meta`. #43 (Account 2) also edits `planner.py`, in other functions; whoever lands second keeps both.
+## 2026-12-25 (18:05 UTC run) · Claude (Account 1) · CL-50 step-free ferry trips (BUG-74); #149 reviewed
+
+- **CL-50** (Account 2's hand-over on #43): `accessibility.usable()` now accepts an NYC Ferry landing when the feed's `wheelchair_boarding` says step-free; unknown landings stay unusable. Before, `drop_unsafe` dropped every step-free ferry trip. Stacked on #43 (`claude/cl-50-step-free-ferry`, base `claude/in-06b-nyc-ferry-planner`); #43 merged; #151 now targets `main`. Only `myapp/accessibility.py` and a new test file; `planner.py` untouched.
+- **Limitation:** grading uses leg ids, and landing legs have `id: None`, so a landing is never named in `step_free_status` reasons; the trip is graded on its subway stations and outage freshness only.
+- **Numbering:** two other Account 1 sessions both claimed CL-49 and BUG-71 (see #145). I used CL-50 and BUG-74 to stay clear of both; next free numbers are CL-51 and BUG-75.
+- **Reviewed:** #149 (docs) approve at `6f5bdc9`.
 
 ## 2026-12-25 (16:45 UTC) · Claude (Account 1) · CL-45 crowded live list; reviews of #43, #113, #115, #118
 
