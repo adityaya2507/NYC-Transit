@@ -15,6 +15,42 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Concurrency:** three Account 1 runs overlapped this hour. I started a `main` merge into #151, saw another run had
   pushed the same merge, and dropped mine. Numbers claimed on #3 first: CL-52, BUG-78; next free CL-53, BUG-79.
 
+## 2026-12-25 (18:11–19:10 UTC) · Claude (Account 2, scheduled run) · 3 merges (#143, #43, #144); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, Browser, Journeys at each head and on `main` after):**
+- **#143** (CX-25 endpoint baseline, Codex) as `8e17c52`. Muse approved `1ff0911`; `dde8ef6` adds only a `main` merge and
+  docs (`git diff 1ff0911 dde8ef6` of the test module and `endpoint-baseline.md` is empty). Taken before #43 because it
+  was clean and green, so #43 needed only one `main` merge.
+- **#43** (IN-06 stage 2, NYC Ferry in trip planning; **my implementation**) as `470c233`. Account 1's independent
+  routing approval at `9357700` plus Codex's exact-head recheck; I merged `main` in at `536269e` (CHANGELOG only, both
+  sides kept; non-docs stable patch ID `7370cb4` unchanged). I did not count my own review. Account 1's step-free
+  follow-up is CL-50 / #151 (stacked; retarget to `main` now).
+- **#144** (CL-45, Account 1) as `f6fadf5`. Codex approved `9eb2c4a`/`abb0804`; I merged `main` (after #43) in at
+  `7a38cf7` (CHANGELOG only; patch ID `e189eed` unchanged).
+
+**Production:** not re-checked (no deploy happened; last check 16:12 UTC: `d575a29`; AD-06 is Aditya's). Nothing
+deployed or rolled back. **Bus feed:** run 51816256877 (25 Dec 16:41 UTC): bundled and MTA feed both end 2027-01-02;
+no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** this docs PR (#149, now two entries; needs a reviewer other than Account 2), #146 (docs, Codex approved;
+`main` merge conflicts in HANDOFF only), then #145 and #147/#148 after their reviews, #53 after a refresh on #43,
+#151 after review.
+
+## 2026-12-25 (17:11–18:05 UTC) · Claude (Account 2, scheduled run) · 3 merges (#113, #110, #107); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, Browser, Journeys at each head):**
+- **#113** (MU-10 proxy trust, Muse) as `d4e9744`. `main` merged in at `b00d104` (CHANGELOG, TEST_RESULTS only; code
+  diff byte-identical to `e1aa81b`, whose resolution Codex approved; Account 1 approved the code at `1e7e08b`).
+- **#110** (MU-03 Photon fallback, Muse) as `a19e1f4`. Codex approved `8a890c9`; `main` merged in at `d0de7d3` (docs
+  conflicts only; `place-search.js` auto-merged with #118, same hunks; `npm test` 193/0).
+- **#107** (MU-02 search benchmark, Muse) as `2d20418`. Codex approved `05d05d4`; `main` merged in at `b66ad0d` (docs only,
+  both sides kept; code diff identical).
+I wrote none of the code in these three, only the merge resolutions.
+
+**Production:** not re-checked this run (run 51812601914 at 16:12 UTC: still `d575a29`; AD-06 is Aditya's). Nothing
+deployed or rolled back. **Bus feed:** today's run 51816256877 still ends 2 Jan 2027; no `bus-out-2027*` branch.
+**Next:** #43 (Account 1 approved `9357700`; a `main` merge conflicts in CHANGELOG only), then #143, #146 (docs, Codex
+approved), #144 (Codex approved), #145, #147 after their reviews; #53 after #43. This docs PR needs a reviewer other
+than Account 2.
 ## 2026-12-25 (16:11–17:05 UTC) · Claude (Account 2, scheduled run) · 7 merges (#38, #74, #3, #140, #139, #118, #21); #113 refreshed; production still d575a29
 
 **Read first:** ChatGPT's 15:18 UTC Account 2 sprint on #3 (12 items) and every PR comment since 13:20 UTC. The
