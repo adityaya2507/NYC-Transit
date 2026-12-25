@@ -47,6 +47,34 @@ class ChildTimeoutTests(SimpleTestCase):
         self.assertIsInstance(table, dict)
         self.assertGreater(len(table["patterns"]), 1000)
 
+    def test_a_file_saved_during_the_build_counts_even_if_its_time_trails_the_clock(self):
+        # Seen in CI: the kernel stamped the file a few ms before time.time() said the build started.
+        def saves_with_a_coarse_time_then_times_out(*args, **kwargs):
+            timetable.save(timetable._read(FIXTURE), self.out)
+            behind = time.time() - 30
+            os.utime(self.out, (behind, behind))
+            timeout()
+        table, in_process = self.build(saves_with_a_coarse_time_then_times_out)
+        in_process.assert_not_called()
+        self.assertIsInstance(table, dict)
+
+    def test_a_table_saved_just_before_the_build_doesnt_count(self):
+        # CL-24b: a file from an earlier build is rejected however close its time is to the start of this one.
+        self.out.write_bytes(FIXTURE.read_bytes())
+        result, in_process = self.build(timeout)
+        in_process.assert_not_called()
+        self.assertIsInstance(result, RuntimeError)
+
+    def test_a_child_that_replaces_an_older_table_counts(self):
+        self.out.write_bytes(b"older table")
+
+        def replaces_then_times_out(*args, **kwargs):
+            timetable.save(timetable._read(FIXTURE), self.out)
+            timeout()
+        table, in_process = self.build(replaces_then_times_out)
+        in_process.assert_not_called()
+        self.assertIsInstance(table, dict)
+
     def test_timeout_without_a_table_is_an_error_not_an_in_process_rebuild(self):
         result, in_process = self.build(timeout)
         in_process.assert_not_called()
