@@ -12,6 +12,16 @@ test('departures count every line that makes the same ride, in the right directi
   assert.deepEqual(departuresFor(ride, null), []);
 });
 
+test('departuresFor leaves out trains that do not stop where you get off (CL-44)', () => {
+  const ride = { route: '2', direction: 'N' };
+  const arrivals = { arrivals: { N: [
+    { route: '2', minutes: 2, stops_at: false }, // skips your stop, turns short or takes another branch
+    { route: '2', minutes: 6, stops_at: true },
+    { route: '2', minutes: 9 }, // no stop list (railroads, an older server): kept, as before
+  ] } };
+  assert.deepEqual(departuresFor(ride, arrivals), [6, 9]);
+});
+
 test('the wait counts the walk to the platform', () => {
   assert.equal(firstWait(option([ride]), [2, 6]), 2);
   const walkFirst = option([{ kind: 'walk', minutes: 4 }, ride]);

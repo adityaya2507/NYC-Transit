@@ -455,6 +455,37 @@ test('weak-GPS words: a turn says check the street sign, the arrival says look f
   }
 });
 
+test('arriving at the wrong exit: never "arrived", the cue is not repeated, and good GPS sees you are off the route (CL-42)', () => {
+  // The planned entrance is the end of a 300 m walk north; the station's other exit is 70 m east of it.
+  const geometry = WALKS.straight;
+  const wrongExit = at(70, 300);
+  const arrive = { type: 'arrive' };
+  for (const accuracy of [8, 25, 50, 75]) {
+    const walk = { geometry };
+    const spoken = new Set();
+    const cues = [];
+    const cue = (place, acc) => { const c = turnCue(spoken, 1, 300 - place.along, acc); if (c) cues.push(unsureCueKey(c, arrive) || c); };
+    // Walk up the street to 30 m short of the entrance, then cross to the other exit.
+    simulate([at(0, 0), at(0, 270)], accuracy, 7919, ({ fix }) => { cue(matchRoute(walk, fix), accuracy); }, { stepM: 10 });
+    const before = cues.length;
+    let arrivedThere = false;
+    let offSeen = false;
+    const off = {};
+    for (let i = 1; i <= 12; i += 1) { // stand at the wrong exit for 12 fixes
+      const fix = { lat: wrongExit[0], lon: wrongExit[1], accuracy, at: 1e9 + i * 3000 };
+      const place = matchRoute(walk, fix);
+      arrivedThere = arrivedThere || reachedEnd(walk, fix, place);
+      offSeen = offSeen || offRouteCheck(off, place.offset, accuracy, fix.at).off;
+      cue(place, accuracy);
+    }
+    assert.equal(arrivedThere, false, `${accuracy} m GPS: 70 m from the entrance counted as arrived`);
+    assert.ok(cues.length <= 2, `${accuracy} m: cues repeated (${cues})`); // "soon" and "now" at most once each
+    if (accuracy <= 25) assert.ok(offSeen, `${accuracy} m: 70 m from the route not seen as off it`);
+    if (accuracy > CUE_UNSURE_ACCURACY_M) assert.ok(cues.every((c) => c !== 'now' && c !== 'soon'), `${accuracy} m: a sure cue on weak GPS (${cues})`);
+    if (accuracy > CUE_UNSURE_ACCURACY_M && cues.length > before) assert.equal(cues.at(-1), 'nav.arriveUnsure');
+  }
+});
+
 // A walker up 7th Ave at 1.4 m/s, one fix a second with Gaussian error (each axis 0.6 x accuracy,
 // as matchRoute assumes), then east on W 44th St. Where does a plain "turn now" fire?
 function walkCues(accuracy, walks = 200) {

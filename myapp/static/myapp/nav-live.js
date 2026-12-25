@@ -411,7 +411,7 @@ export function startNavigation(opts) {
     if (s.kind !== "board" || !s.leg.from?.id) return;
     if (isShuttle(s.leg)) return; // shuttle buses have no live times, and the station's trains aren't running
     try {
-      departures = departuresFor(s.leg, await getArrivals(s.leg.from.id));
+      departures = departuresFor(s.leg, await getArrivals(s.leg.from.id, s.leg.to?.id));
       departuresAt = Date.now() / 1000;
       render();
     } catch (_) { /* no live times */ }
