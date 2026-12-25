@@ -33,7 +33,7 @@ def user_for_claims(claims):
     """Find (or create on first sign-in) the Django user for a Firebase account."""
     User = get_user_model()
     user, created = User.objects.get_or_create(username=claims["sub"][:MAX_USERNAME_LENGTH])
-    email = claims.get("email", "")
+    email = claims.get("email", "") if claims.get("email_verified") else ""
     if created:
         user.set_unusable_password()  # they only ever sign in through Firebase
     if created or user.email != email:
@@ -62,6 +62,7 @@ def firebase_login_required(view):
         except firebase_auth.InvalidToken:
             return _error("Your session expired. Please sign in again.", 401)
         request.firebase_user = user_for_claims(claims)
+        request.firebase_claims = claims
         return view(request, *args, **kwargs)
 
     return wrapper

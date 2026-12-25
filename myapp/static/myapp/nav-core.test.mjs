@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  announcement, arrived, boarding, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
+  airtrainStep, announcement, arrived, CUE_UNSURE_ACCURACY_M, filterFix, turnCue, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
   straightRoute, tripAhead, turnList, upcomingStops,
 } from './nav-core.js';
 
@@ -337,4 +337,97 @@ test('the wait is not counted twice, and your walking pace counts', () => {
   assert.equal(tripAhead([oldAnswer, { kind: 'ride', minutes: 10 }], T).arrive, T + 18 * 60);
   assert.equal(tripAhead([{ kind: 'walk', minutes: 10 }], T, { pace: (s) => s * 1.5 }).arrive, T + 15 * 60);
   assert.equal(tripAhead([{ kind: 'walk', minutes: 10, transfer: true }], T, { pace: (s) => s * 1.5 }).arrive, T + 10 * 60);
+});
+
+// JFK trips (airtrain.py): the walk between Howard Beach or Jamaica and the terminals is the AirTrain.
+const HOWARD_BEACH = { id: 'H03', name: 'Howard Beach-JFK Airport', lat: 40.6604, lon: -73.8302 };
+const TERMINAL_4 = { name: 'Terminal 4', lat: 40.6441, lon: -73.7822 };
+const airtrainLeg = (from, to) => ({ kind: 'walk', transfer: true, how: 'airtrain', from, to, minutes: 15, walked_minutes: 69,
+  airtrain: { fare: 8.75, every_min: [5, 15], timed: false } });
+const aRide = { kind: 'ride', route: 'A', from: { id: 'A27', name: '59 St-Columbus Circle', lat: 40.768, lon: -73.982 }, to: HOWARD_BEACH, toward: ['Far Rockaway'] };
+
+test('navigation: the AirTrain is its own step, not a walk to the terminal or a platform change', () => {
+  const toAirport = navStages({ legs: [aRide, airtrainLeg(HOWARD_BEACH, TERMINAL_4)] });
+  assert.deepEqual(toAirport.map((s) => s.kind), ['board', 'ride', 'change', 'arrived']);
+  assert.equal(toAirport[2].airtrain, true);
+  assert.deepEqual(airtrainStep(toAirport[2].leg), {
+    title: ['airtrain.stepTo', {}],
+    how: ['airtrain.stepHow', { min: 5, max: 15, allow: 15 }],
+  });
+  // Leaving the airport: the first step, titled with the station it takes you to.
+  const back = { ...aRide, from: HOWARD_BEACH, to: aRide.from };
+  const fromAirport = navStages({ legs: [airtrainLeg(TERMINAL_4, HOWARD_BEACH), back] });
+  assert.deepEqual(fromAirport.map((s) => s.kind), ['change', 'board', 'ride', 'arrived']);
+  assert.deepEqual(airtrainStep(fromAirport[0].leg).title, ['airtrain.stepFrom', { place: 'Howard Beach-JFK Airport' }]);
+  // Any other walk or change is unchanged.
+  assert.equal(airtrainStep({ kind: 'walk', from: HOWARD_BEACH, to: TERMINAL_4, minutes: 69 }), null);
+  assert.equal(airtrainStep({ kind: 'transfer', how: 'same_platform' }), null);
+});
+
+test('shuttle buses (CL-38) are waited for like a bus, and each change says where to go', () => {
+  const shuttle = { kind: 'ride', mode: 'shuttle', route: '1' };
+  assert.ok(isShuttle(shuttle) && busLike(shuttle) && busLike({ mode: 'bus' }));
+  assert.ok(!busLike({ kind: 'ride', route: '1' }) && !isShuttle({ mode: 'bus' }));
+  const at = { name: '116 St-Columbia University' };
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'shuttle_stop', at }), ['shuttle.waitHere', { place: at.name }]);
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'from_shuttle', at }), ['shuttle.enter', { place: at.name }]);
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'bus_stop', at }), ['bus.waitHere', { place: at.name }]);
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'same_platform' }), ['trip.howSame', {}]);
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'other_platform' }, 'Uptown'), ['trip.howOther', { place: 'Uptown' }]);
+});
+
+test('turn cues: weak GPS names the street without "now" (CL-41)', () => {
+  const sure = new Set();
+  assert.equal(turnCue(sure, 1, 55, 8), 'soon');
+  assert.equal(turnCue(sure, 1, 10, 8), 'now');
+  const weak = new Set();
+  assert.equal(turnCue(weak, 1, 55, 60), 'soonUnsure');
+  assert.equal(turnCue(weak, 1, 10, 60), 'nowUnsure');
+  assert.equal(turnCue(weak, 1, 5, 8), null); // said once, even when the GPS gets better
+  assert.equal(turnCue(new Set(), 2, 10, CUE_UNSURE_ACCURACY_M), 'now'); // the limit itself is still sure
+  assert.equal(turnCue(new Set(), 2, 10, CUE_UNSURE_ACCURACY_M + 1), 'nowUnsure');
+  assert.equal(turnCue(new Set(), 2, 10, undefined), 'now'); // no accuracy reported: as before
+  const mixed = new Set();
+  assert.equal(turnCue(mixed, 3, 50, 70), 'soonUnsure');
+  assert.equal(turnCue(mixed, 3, 12, 9), 'now'); // GPS recovered before the corner: a real "now"
+});
+
+// A walker up 7th Ave at 1.4 m/s, one fix a second with Gaussian error (each axis 0.6 x accuracy,
+// as matchRoute assumes), then east on W 44th St. Where does a plain "turn now" fire?
+function walkCues(accuracy, walks = 200) {
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const out = { plainEarly: 0, plain: 0, unsure: 0 };
+  for (let w = 0; w < walks; w++) {
+    const r = { ...route, _cum: null, _match: null };
+    const spoken = new Set(); const ff = {}; let sm = null;
+    for (let s = 0; s * 1.4 < 330; s++) {
+      const d = s * 1.4;
+      const lat = A[0] + (B[0] - A[0]) * Math.min(200, d) / 200;
+      const lon = A[1] + (C[1] - B[1]) * Math.max(0, d - 200) / 170;
+      const sig = accuracy * 0.6;
+      const raw = { lat: lat + gauss() * sig / 111000, lon: lon + gauss() * sig / 84000, accuracy, at: s * 1000 };
+      const now = filterFix(ff, raw); if (!now) continue;
+      sm = smooth(sm, now);
+      const g = guidance(r, matchRoute(r, now, sm).along);
+      if (g.step?.type !== 'turn') continue;
+      const cue = turnCue(spoken, g.next, g.toNext, now.accuracy);
+      if (cue === 'now') { out.plain++; if (200 - d > 40) out.plainEarly++; }
+      if (cue === 'nowUnsure') out.unsure++;
+    }
+  }
+  return out;
+}
+
+test('simulated walks: no plain "turn now" half a block early on weak GPS (CL-41)', () => {
+  for (const acc of [40, 60, 80]) {
+    const r = walkCues(acc);
+    assert.equal(r.plain, 0, `±${acc} m`); // before CL-41: 9-29% of these walks heard "now" 40+ m early
+    assert.ok(r.unsure > 0, `±${acc} m still names the turn`);
+  }
+  const good = walkCues(10);
+  assert.equal(good.unsure, 0);
+  assert.ok(good.plain >= 190, `${good.plain}`); // good GPS: the plain cue, as before
+  assert.equal(good.plainEarly, 0);
 });
