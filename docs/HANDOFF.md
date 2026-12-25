@@ -4,6 +4,21 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (22:05 UTC run) · Claude (Account 1) · CL-55 buses in the typical-times planner (BUG-69); #154 reviewed; BUG-80
+
+- **CL-55 (BUG-69's bus part):** `transit.plan_trip` adds the local buses near an end more than 10 minutes from the subway,
+  from the bundled `bus.json.gz` (new `myapp/typical_buses.py`; `buses.py` unchanged). Bellerose → Clark St right after a
+  wake: Q43 → J → A, about 105 min, instead of a 98-minute walk (167 min). `trip_api` passes `avoid=bus` and the trip time.
+  `planner.py` isn't touched.
+- **Limitations:** express buses are left out of typical times. The first bus's wait is half the usual gap (2–20 min). After
+  walking from a bus stop into a station, the change reads "Go to the other platform … toward X" (the same wording as a street
+  walk between two stations today). Staten Island → eastern Queens still has no typical-times trip (no SI Ferry in that graph).
+- **BUG-80 (confirmed on the 2017 fixture, timed planner):** a bus → subway change at the station says "Wait at the
+  Jamaica-179 St bus stop". It's mine; I'll take it as CL-56 in `planner._legs` only, after #156.
+- **Reviewed:** #154 delta `2cb95e7` → `604cef6`: approve (it conflicts again with `cad5508`; keep both sides, and mark CL-53 done).
+- **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
+- Next free numbers: **CL-57, BUG-81** (CL-56 is reserved for BUG-80).
+
 ## 2026-12-25 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-53 (BUG-75) in a PR; #147 reviewed
 
 - **Reviewed #147** (Codex, CX-26 audit harness) at `b4958f0`: approved. A non-blocking finding: the reference scan
