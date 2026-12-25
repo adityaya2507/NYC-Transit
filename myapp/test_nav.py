@@ -438,7 +438,7 @@ class LiveBusPositionTests(SimpleTestCase):
 
         class Raw:
             def __init__(self, body): self.body = body
-            def read(self): return self.body
+            def read(self, size=-1): return self.body  # bounded reads pass a size (MU-10)
             def __enter__(self): return self
             def __exit__(self, *a): return False
 

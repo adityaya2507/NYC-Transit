@@ -3,6 +3,34 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-24b timetable timeout keeps the child's table by file identity · `claude/cl-24b-mtime-slack` · Claude (Account 1)
+
+- CI on #120 (5d444e6, docs only) failed `test_timeout_after_the_child_saved_the_table_uses_that_table` once: the kernel's coarse file time trailed `time.time()`. The other Tests job on the same commit passed.
+- Fix: `build_lowered` notes the table file's device, inode, size and ns time before starting the child, and after a timeout uses the file only if it is a different file (`save()` renames a new file into place). No clock comparison, so no slack (the 1-2 s slack in #111 and this PR's first version accepted an older table saved just before the build; CP-01's finding on #111).
+- New/changed in `myapp/test_timetable_timeout.py`: a saved file stamped 30 s before now still counts; an unchanged table saved just before the build doesn't; a child that replaces an older table counts. Without the `timetable.py` change (first version, 2 s slack): 2 fail.
+- `python manage.py test myapp`: all OK (3 skipped). `npm test`: 0 fail.
+
+## 2026-12-24 · CL-37 spare time on "leave later" connections · `claude/cl-37-leave-late-margin` · Claude (Account 1)
+
+- New: `myapp/test_leave_late.py`, 3 tests (a moved train keeps change + 2 min; a walk between stations + 2 min; never
+  moved earlier than RAPTOR's first train). Without the `router.py` change: 3 fail (2 on the missing constant, 1 moved
+  07:46 → 07:47 with exactly the change time).
+- `python manage.py test myapp`: 774 OK, 3 skipped. `npm test`: 157 pass, 0 fail.
+- `check_journeys` (2,090): over 10 minutes on this machine; the result is in the PR (CI Journeys runs it too).
+
+## 2026-12-24 · CL-36 no free subway transfer across a railroad ride (BUG-63) · `claude/cl-36-own-ticket-transfer` · Claude (Account 1)
+
+- New: `myapp/test_own_ticket_transfer.py`, 8 tests. Without the `fares.py` change, 2 fail (subway → LIRR → subway and
+  subway → Metro-North → subway: second subway `0.0` instead of `3.0`); the 6 that keep subway/bus transfers, the express
+  step-up and the two-hour window pass before and after.
+- `python manage.py test myapp`: 779 OK, 3 skipped (the usual live-feed and PostgreSQL-only skips). `npm test`: 157 pass, 0 fail.
+- Journeys suite not rerun: the change is in fares only; routing is unchanged.
+
+## 2026-12-24 · BUG-62 outages matched by equipment number · `claude/bug-62-outage-equipment` · Claude (Account 1)
+
+- New: `test_outage_equipment.py` (4 tests, real MTA data for Gun Hill Rd 421/444). Without the `accessibility.py` change: 1 failure (the Dyre Av elevator blocked White Plains Rd too).
+- Every listed elevator compared both ways: equipment matching blocks a subset of what name matching blocked. The only differences are Gun Hill Rd and Pelham Pkwy, so no station of a complex is lost.
+- `python manage.py test myapp`: 765 OK (3 skipped). `npm test`: 157 pass, 0 fail. On `main` 5bd254a.
 ## 2026-12-24 · IN-80 (#62) review fixes on current `main` · Claude (Account 2)
 
 - `python manage.py test myapp`: 789 OK, 3 skipped (PostgreSQL-only). `test_monitoring.py` now 18 (new: future-stamped feed,
