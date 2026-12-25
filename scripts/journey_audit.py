@@ -301,7 +301,7 @@ def main():
             zipfile.ZipFile(args.zip) as z, args.output.open("x") as output:
         measure(z, cases, catalog, output)
     records = sorted((json.loads(line) for line in args.output.read_text().splitlines()), key=lambda r: r["id"])
-    if not args.holdout and [r["reference"] for r in records] != [r["reference"] for r in fixed]:
+    if [r["reference"] for r in records] != [r["reference"] for r in fixed]:
         p.error("reference changed, do not score as a paired run")
     with Path(str(args.output)+".report.json").open("x") as output:
         json.dump(report(records), output, ensure_ascii=False, indent=2)

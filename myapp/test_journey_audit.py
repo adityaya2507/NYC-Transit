@@ -43,7 +43,12 @@ class AuditTests(SimpleTestCase):
         cases = sample({s["id"]: s for s in data["stations"]})
         saved = self.baseline()
         holdout = (ROOT / "docs/journey-audit/holdout.jsonl").read_text().splitlines()
-        self.assertEqual(cases[100:], [json.loads(line) for line in holdout])
+        held = [json.loads(line) for line in holdout]
+        for row, case in zip(held, cases[100:], strict=True):
+            self.assertEqual({key: row[key] for key in case}, case)
+        summary = report(held)["summary"]
+        self.assertEqual(summary["scheduled"], 17)
+        self.assertEqual(summary["counts"]["competitive"], 11)
         self.assertEqual(len(set((c["start"], c["goal"]) for c in cases)), 125)
         self.assertEqual(Counter(Counter(c["pair"] for c in saved).values()), {4: 25})
         self.assertGreaterEqual(sum(c["hub"] for c in saved), 10)
@@ -70,3 +75,21 @@ class AuditTests(SimpleTestCase):
         summary = report(rows)["summary"]
         self.assertEqual(summary["scheduled"], 68)
         self.assertEqual(summary["counts"]["competitive"], 23)
+
+    def test_cl48_paired_results(self):
+        rows = self.baseline()
+        by_id = {row["id"]: row for row in rows}
+        path = ROOT / "docs/journey-audit/cl48-delta.jsonl"
+        changes = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual([r["id"] for r in changes], [31, 64, 77])
+        for change in changes:
+            self.assertEqual(set(change), {"id", "options"})
+            row = by_id[change["id"]]
+            before, after = row["options"][0], change["options"][0]
+            self.assertEqual(after["arrival"] - before["arrival"], 30 if row["id"] == 77 else 0)
+            if row["id"] == 31:
+                self.assertIn("check transfer time", before["flags"])
+                self.assertNotIn("check transfer time", after["flags"])
+                self.assertIn("verify walking", after["flags"])
+            row["options"] = change["options"]
+        self.assertEqual(report(rows)["summary"]["counts"]["competitive"], 29)

@@ -10,14 +10,14 @@ The app returned options for 100/100 requests. This is coverage only. Strict top
 passed on 28/100. Another 40 need a walk, access or transfer check. The other 32 cross Staten Island
 by ferry and remain unverified. No claim that the remaining options are wrong.
 
-| Measure | Current baseline | After fixes |
+| Measure | Current baseline | CL-48 at e23f3b5 |
 |---|---:|---:|
-| Strict top checks among schedule-only cases | 28/68 | pending |
-| Strict and within 5 / 10 min | 28/68 / 28/68 | pending |
-| Strict and within 10% / 20% | 28/68 / 28/68 | pending |
-| Strict and within 10 min or 20% | 28/68 | pending |
-| Competitive checked alternative below first | 14/68 | pending |
-| Median / p90 top arrival gap, all 68 including unchecked walks | 0 / +0.5 min | pending |
+| Strict top checks among schedule-only cases | 28/68 | 29/68 |
+| Strict and within 5 / 10 min | 28/68 / 28/68 | 29/68 / 29/68 |
+| Strict and within 10% / 20% | 28/68 / 28/68 | 29/68 / 29/68 |
+| Strict and within 10 min or 20% | 28/68 | 29/68 |
+| Competitive checked alternative below first | 14/68 | 14/68 |
+| Median / p90 top arrival gap, all 68 including unchecked walks | 0 / +0.5 min | 0 / +0.5 min |
 
 These are conservative counts, not measured product accuracy. Do not use them to declare the
 95% feasibility or 90% competitiveness target met. Walking can beat the restricted reference.
@@ -27,6 +27,25 @@ raw GTFS trip, exact endpoints, no street walking, sufficient change time, match
 count and a simple full-fare check ($3 subway, $0 for an internal SIR ride outside fare stations).
 No fare cap or concession modelling. This does not independently prove accessible pathways.
 The app uses departure times at alighting stops, while the reference uses raw arrivals.
+
+### First post-fix replay · [#148](https://github.com/adityaya2507/NYC-Transit/pull/148)
+
+With the 14ac9b5 harness, compared 90b05b0 and e23f3b5 offline. All 125 inputs and raw
+reference paths matched by ID. Both builds returned options for all cases. Only three
+option sets changed. Replace the matching baseline options by ID with those from
+`cl48-delta.jsonl` to reproduce the right column above.
+
+| Case | Effect on the first option |
+|---|---|
+| 31 | M/6/5 replaces M/5. Both arrive at 18:51:30. Two changes instead of one, $3 instead of $6. Short transfer gone, walking still unverified. A different route cannot establish that the old fare was fixed. |
+| 64 | Same F/7 rides and arrival. Leave 78 seconds earlier. Reported walking rises from 429 to 512 m because the planner converts elapsed walk time into metres. Check walking limits separately. |
+| 77 | 4/3 replaces 4/L plus walking. Arrival 30 seconds later. This accounts for the extra strict pass. |
+
+The previously reserved 25 cases now have frozen reference and baseline results in
+`holdout.jsonl`. Every recorded option matched across versions. Both had 11 strict and
+competitive first choices among 17 schedule-only cases, two checked competitive alternatives
+and eight ferry scenarios. No improvement was observed on this set. Use a new seed for
+future blind validation. The published set remains a regression check.
 
 ### Same inputs across application versions
 
@@ -87,7 +106,7 @@ alights the M at Lexington Av/63 St at 18:02:30 and boards the 5 at 59 St at 18:
 The planner uses a 4.4-minute outside walk. The directed GTFS transfer and the app’s
 `passage_minutes("223", "400", 0)` require five minutes. The M arrives and leaves
 at the same instant in stop_times, so dwell time cannot explain the 30-second deficit.
-Account 1 to enforce transfer minima on applicable walks and add a general regression.
+Account 1 added a minimum-time regression in #148. See the paired replay above.
 Muse to verify the separate second-fare question. No runtime change in this audit.
 
 Muse to verify #69 (a final walk versus reversing at 197), #68 (street transfer versus an

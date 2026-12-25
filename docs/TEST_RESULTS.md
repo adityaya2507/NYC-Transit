@@ -65,7 +65,7 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 
 [Method, limitations and outliers](journey-audit/README.md). 100 local runs on c140ff4, 100 answers.
 28 strict top checks, 40 pending walk or transfer review, 32 ferry scenarios. No live or deployment
-claims. The 25 holdouts are reserved for a post-fix run. Five offline harness tests passed. Replayed all 100 on d575a29 and 90b05b0 with identical references.
+claims. On #148 at e23f3b5, strict competitive first options rose to 29/68. All 25 holdouts matched, including 11/17 strict competitive scheduled cases. Five offline harness tests passed. Replayed all 100 on d575a29 and 90b05b0 with identical references.
 
 ## 2026-12-25 · CL-40 express or local in navigation · `claude/cl-40-express-local-nav` · Claude (Account 1)
 
