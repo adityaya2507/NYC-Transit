@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
+
+- Reproduced on `main` (`cad5508`): `transit.plan_trip(Clark St, location=84-42 250th St)` gives 4 options, all starting with a 97.8-minute walk to Jamaica-179 St (167–170 min, 6.4–6.9 km walking).
+- With the change (bundled bus schedule, Wed 30 Dec 08:00): Q43 → J → A, 96–105 min, 698 m walking, $3.00; Q43 → F → 2 among the others. Clark St → Bellerose: A → F → Q43, 100 min. At 03:30 the Q43's wait is longer and fewer routes run. Planning takes 0.02–0.04 s once the bus schedule is loaded.
+- New `myapp/test_typical_buses.py` (15 tests): 10 fail on `main`'s `transit.py`, all pass with the change.
+- `python manage.py test myapp`: 944 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (the journey matrix plans with the timed planner, which this doesn't change; left to CI).
+- Codex's review at `4733d22`: after the bus schedule ends (3 Feb 2027) the stand-in week wasn't flagged. Now `option.bus_schedule_outdated` and `leg.schedule_outdated` are set as in `plan_timed`, for bus options only. 3 new tests (2 fail without the change); 18 in the file. `python manage.py test myapp`: 948 OK (4 skipped); `npm test`: 194 pass.
 ## 2026-12-25 · CL-56 bus-stop wording at a subway station (BUG-80) · `claude/cl-56-bus-to-subway-change` · Claude (Account 1)
 
 - Reproduced on `main` (`cad5508`), 2017 fixture: Bellerose → Clark St at 08:00, 13:00 and 21:00 on 12 Jul 2017 had 5 changes with `how: "bus_stop"` at a subway station (Sutphin Blvd-Archer Av, Jamaica-179 St).
