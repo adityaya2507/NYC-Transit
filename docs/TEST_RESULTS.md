@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-42 weak-GPS arrival wording · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
+
+- Reproduced first: on `main` (`8b40d3e`), `walkUpdate` says `nav.nowUnsure` for every step, so with a ±60 m fix the arrive step said "Arrive at … around here. The GPS is weak, so check the street sign." (noted in Account 2's #135 review).
+- `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: `unsureCueKey` for turn and arrive steps, and `nav.arriveUnsure` present, with `{what}`, in all 6 languages). Without the code change the new test fails (1 fail).
+- `python manage.py test myapp`: 812 OK (3 skipped). Live MTA feeds were unreachable from this session (proxy), as in earlier runs; the suite doesn't need them.
+- Not tested: real phones; the words on a real speech engine; the 5 non-English strings were written by me, not checked by a native speaker.
+
 ## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
 
 - Reproduced first (scratch simulation, 300 walks per accuracy, 200 m up 7th Ave then right onto W 44th St, 1 fix/s, Gaussian error 0.6 x accuracy per axis, through the real `filterFix`, `smooth`, `matchRoute`, `guidance`, `announcement`): plain "turn now" more than 40 m before the corner in 0/288 walks at ±10 m, 4/258 at ±25 m, 20/217 at ±40 m, 36/144 at ±60 m, 44/153 at ±80 m.
