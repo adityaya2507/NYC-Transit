@@ -3,7 +3,7 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-## 2026-12-25 · CL-49 one-fare choice (BUG-71, BUG-72) · `claude/cl-49-one-fare-choice` · Claude (Account 1)
+## 2026-12-25 · CL-51 one-fare choice (BUG-76, BUG-77; first filed as CL-49, BUG-71, BUG-72) · `claude/cl-49-one-fare-choice` · Claude (Account 1)
 
 - Reproduced first. CX-26 case 68 (67 Av → 145 St, 17:30) on the 2017 fixture: `d575a29` gives R → E → B ($3), and every `main` commit since CL-18 (`1bae4ac`) gives R → walk → D ($6), with M → B ($3) 6.5 min later. Bisected over 70 first-parent commits; the cause is the MTA change times, which are correct. On #145's code, 150 of the 2,150 journeys showed only two-fare trips (e.g. Elmhurst Av → Bedford Park Blvd, Sun 00:25: E → walk → D and E → walk → 4, both $6, while E → D → 4 is $3 and 4.5 min later).
 - New `test_one_fare_choice.py` (13 tests): a one-fare trip is offered when every other pays twice; a $6 trip saving 4 min doesn't lead, one saving 6.5 min still does; card fares agree with street changes; what counts as a re-entry; the Lex/63 → 59 St fare. On #145's code 6 of the 13 fail. New shuttle test: 1 → A → 168 St → shuttle ($3) leads N → walk → A ($6, 2 min sooner). It fails on #145's code. `test_to_a_closed_station_by_train_then_shuttle_bus` now picks the 1 → shuttle trip by its rides, because the one-fare 1 → A → shuttle trip is now listed before it.
@@ -36,6 +36,20 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
 - Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
 
+## 2026-12-25 · CL-45 live list counts only trains that can make the ride · `claude/cl-45-live-trains-crowd-out` · Claude (Account 1)
+
+- Reproduced first: on `main` (`c140ff4`), with seven 2 trains that skip Wall St ahead of a 3 at Clark St, `station_arrivals(..., to=Wall St)` returns six skipping 2s and no 3; at W 4 St, eight A/C/B/D/F/M trains in the next 8 minutes leave the E at minute 11 off the northbound list.
+- New in `myapp/test_arrivals_reach.py` (`CrowdedBoardTests`, 4 tests): skipping trains don't push yours off; other lines don't (with `lines=E`); without `to`/`lines` the board is the next 6 as before; the API takes `lines=` and ignores unknown ids. New in `trip.test.mjs`: `rideArrivals` sends `to=` and `lines=`, the station board sends neither.
+- Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
+- `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
+- Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-25 · Codex · CX-25
+
+[Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
+fixture and HTTP checks. 510 baseline and 340 comparison requests, offline with SQLite. No production
+traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScript tests passed. Timing is opt-in, no CI speed threshold. Rerun a changed endpoint in a fresh test process.
+
 ## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - Reproduced first: on `main` (`8b40d3e`), `boarding()` for a bus leg with no live times returns `overdue: true` 4 minutes after the planned departure (the train limit, `MISSED_AFTER_S` = 180 s), which shows and speaks "Looks like the … has left".
@@ -49,7 +63,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New `myapp/test_bus_feeder_choice.py` (4 tests): two different trains after the Q43 on Wed 08:00 and Sun 21:29; the extra choice needs no second fare and no street walk; no more than `MAX_SLACK_SECONDS` slower; the quickest bus trip still comes first. Without the change, the first test fails. Without the fare-gate preference, the fare test fails.
 - Before/after on all 2,150 `journey_checks` cases (scratch script): the same 13 problem cases before and after (the known refusals). The added choice appears in 4 journeys, and 3 of those are stable when re-run alone (LGA: Q47 → F → C, Q70-SBS → M → G, M60-SBS → 4 next to the D). Two other cases differ between any two runs with or without the change (the planner's time budget), and they don't involve buses.
 - `python manage.py test myapp`: 821 OK (3 skipped; an earlier note here said 823, a miscount). `npm test`: 180 pass, 0 fail.
-- Codex (review at `18ff4ee`, current October 2026 GTFS): on Dec 25 and Dec 27 at 21:29 every Q43 candidate took the E, and no Q43 → F candidate reached `_choose`. So this ranking change has nothing to promote there. That evening gap is generation, tracked separately as CL-47 / BUG-70.
+- Codex (review at `18ff4ee`, current October 2026 GTFS): on Dec 25 and Dec 27 at 21:29 every Q43 candidate took the E, and no Q43 → F candidate reached `_choose`. So this ranking change has nothing to promote there. That evening gap is generation, tracked separately as CL-49 / BUG-71.
 - Typical-times planner: from Bellerose it returns no options at all (no buses there), recorded as BUG-69. Not fixed here.
 - Not tested: today's real timetable (the MTA download is blocked from this session); the times above are July 2017 service.
 

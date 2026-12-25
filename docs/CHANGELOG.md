@@ -5,8 +5,16 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
-- When a trip that walks along the street between two stations (and so pays a second $3.00) was quickest, the trip planner could hide every trip staying inside the fare gates, so all the choices cost $6.00. A one-fare trip is now always offered beside it when one gets there within the usual slowness limit, and it comes first unless the two-fare trip saves at least 5 minutes. On the 2,150 test journeys, 150 that showed only two-fare trips now also show a one-fare one. Changing from Lexington Av/63 St to the 4/5/6 at 59 St along the street is now priced as the free transfer it is ($3.00, not $6.00) (BUG-71, BUG-72, CL-49).
+- When a trip that walks along the street between two stations (and so pays a second $3.00) was quickest, the trip planner could hide every trip staying inside the fare gates, so all the choices cost $6.00. A one-fare trip is now always offered beside it when one gets there within the usual slowness limit, and it comes first unless the two-fare trip saves at least 5 minutes. On the 2,150 test journeys, 150 that showed only two-fare trips now also show a one-fare one. Changing from Lexington Av/63 St to the 4/5/6 at 59 St along the street is now priced as the free transfer it is ($3.00, not $6.00) (BUG-76, BUG-77, CL-51).
 - Trips that start on a bus (eastern Queens, say) now also show the best one taking a different train after the bus, for when the first one is delayed: from Bellerose to Clark St, Q43 → F → 14 St → 2/3 next to Q43 → J/Z → A/C. It never needs a second fare when a one-fare choice exists (BUG-68, CL-46).
+- Trips that start on a bus (eastern Queens, say) now also show the best one taking a different train after the bus, for when the first one is delayed: from Bellerose to Clark St, Q43 → F → 14 St → 2/3 next to Q43 → J/Z → A/C. It never needs a second fare when a one-fare choice exists (BUG-68, CL-46).
+- At stations with several lines (W 4 St, 125 St, Herald Sq) or behind trains that skip your stop, navigation, journey mode and the trip cards now still find your own live train, instead of falling back to the timetable time because other trains filled the list (BUG-67, CL-45).
+- NYC Ferry in trip planning: when the ferry is clearly quicker (or you ask for it), trips can ride NYC Ferry's
+  boats on their published timetable, with the ferry ticket ($5.00, free changes between ferry routes within
+  2 hours) shown on its own, apart from the subway fare.
+- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the Bronx show the CityTicket
+  price ($7.25 peak, $5.25 off-peak), and Bronx-to-Bronx trips the $3.50 fare. Trips beyond the city still say
+  "Metro-North ticket" with no price.
 - Search quality is now measured against 519 real queries (up from 300), including businesses, borough-qualified
   neighbourhoods, misspellings and out-of-area searches that should find nothing, with pass/fail accuracy and
   latency thresholds so a search regression can't ship unnoticed (MU-02).

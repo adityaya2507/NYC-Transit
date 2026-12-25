@@ -1,4 +1,4 @@
-"""CL-49 (CX-26 case 68 on #3, BUG-71): a trip that walks along the street from one subway station to another pays
+"""CL-51 (CX-26 case 68 on #3, BUG-76): a trip that walks along the street from one subway station to another pays
 a second $3.00, but `_choose` let it push out trips that stay inside the fare gates: one with a change fewer
 and within 2 minutes, or one arriving no later with less walking. So every trip shown could cost $6.00, and
 a $6.00 trip could lead the list for a minute's saving. Planned on the bundled 2017 subway timetable, like
@@ -116,7 +116,7 @@ class StreetReentryTests(SimpleTestCase):
 
 
 class OutOfSystemFareTests(SimpleTestCase):
-    """BUG-72: M to Lexington Av/63 St, walk to 59 St, then the 5 was priced $6.00: the free transfer was
+    """BUG-77: M to Lexington Av/63 St, walk to 59 St, then the 5 was priced $6.00: the free transfer was
     matched by station name, and the 4/5/6 platforms are called "59 St", not "Lexington Av/59 St"."""
 
     def legs(self, a, b):
@@ -136,3 +136,46 @@ class OutOfSystemFareTests(SimpleTestCase):
     def test_another_street_walk_still_pays_again(self):
         from myapp import fares
         self.assertEqual(fares.trip_fare(self.legs("9", "277"))["total"], 2 * BASE_FARE)  # 57 St-7 Av -> 7 Av
+
+
+class FerryAndOneFareTests(SimpleTestCase):
+    """Codex's review of #150 after #43: an NYC Ferry trip has its own ticket, so it must never stand in for the
+    one-OMNY-fare choice, nor be put first as one. Pier 11 -> Greenpoint, Wednesday 07:40, on the ferry fixture."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+
+    def tearDown(self):
+        from myapp import nycferry
+        nycferry.reset()
+        planner._ferry_days.clear()
+
+    def plan(self, location, goal_point, when):
+        from myapp import buses
+        from myapp.test_nycferry_planner import _install_fixture
+        _install_fixture()
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False), \
+                patch.object(buses, "current", return_value=None):
+            return planner.plan_timed(location=location, goal_point=goal_point, depart=when, live=False, table=self.table,
+                                      modes={"subway", "nycferry"})["options"]
+
+    def test_the_ferry_isnt_put_first_as_the_one_fare_trip(self):
+        # Greenpoint -> Pier 11, Wednesday 08:30: G -> walk -> 3 ($6.00, two OMNY fares) is quickest, and the only
+        # trip without a street walk is the NYC Ferry ($4.50 on its own ticket). The two-fare rule would have put
+        # the ferry first; it isn't one OMNY fare, so the quickest trip stays first and the ferry stays offered.
+        from myapp.test_nycferry_planner import GREENPOINT, PIER_11, ferry_legs
+        options = self.plan(GREENPOINT, PIER_11, datetime(2017, 7, 12, 8, 30, tzinfo=NY))
+        self.assertTrue(any(ferry_legs(o) for o in options), [o["routes"] for o in options])
+        self.assertFalse(ferry_legs(options[0]), [(o["routes"], o["fare"]["total"]) for o in options])
+        self.assertIn(tr.FASTEST, options[0]["labels"])
+
+    def test_the_ferry_doesnt_stand_in_for_a_one_fare_subway_trip(self):
+        from myapp.test_nycferry_planner import GREENPOINT, PIER_11, ferry_legs
+        for when in (datetime(2017, 7, 12, 7, 40, tzinfo=NY), datetime(2017, 7, 12, 7, 50, tzinfo=NY)):
+            options = self.plan(PIER_11, GREENPOINT, when)
+            self.assertTrue(any(ferry_legs(o) for o in options))
+            self.assertTrue(any(not ferry_legs(o) and o["fare"]["total"] == BASE_FARE and not street_changes(o) for o in options),
+                            [(o["routes"], o["fare"]["total"]) for o in options])

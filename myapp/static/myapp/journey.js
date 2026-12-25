@@ -8,7 +8,7 @@ import { LINE_COLORS, bullet, el, icon, routeText } from "./components.js";
 import { distanceKm, severity } from "./geo.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
-import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil, serviceText } from "./trip.js";
+import { clockText, departuresFor, exitList, isTimed, minutesUntil, rideArrivals, serviceText } from "./trip.js";
 import { doorText } from "./walk.js";
 import { airtrainStep, boarding, changeHow as changeHowKey, tripAhead } from "./nav-core.js";
 import "./i18n-nav.js";
@@ -354,7 +354,7 @@ export function runJourney(container, opts) {
     const ride = stages[index].kind === "ride" ? null : nextRideFrom(index)?.leg;
     if (!ride) return;
     try {
-      departures = departuresFor(ride, await getArrivals(ride.from.id, ride.to?.id));
+      departures = departuresFor(ride, await rideArrivals(ride));
       departuresAt = Date.now() / 1000;
       render();
     } catch (_) { /* no live data */ }

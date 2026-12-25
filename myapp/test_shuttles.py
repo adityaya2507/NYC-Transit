@@ -162,7 +162,7 @@ class PlannerTests(SimpleTestCase):
         self.assertEqual(self.shuttle_options(without), [])
         found = self.shuttle_options(self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=goal))
         self.assertTrue(found)
-        # The 1 to 116 St, then the shuttle. (CL-49: 1 -> A -> 168 St -> shuttle, also one fare and 10 minutes
+        # The 1 to 116 St, then the shuttle. (CL-51: 1 -> A -> 168 St -> shuttle, also one fare and 10 minutes
         # sooner, is now offered too, so pick the trip by its rides rather than its place in the list.)
         direct = next((o for o in found if [(leg["route"], leg.get("mode")) for leg in rides(o)] == [("1", None), ("1", "shuttle")]), None)
         self.assertIsNotNone(direct, [[(leg["route"], leg.get("mode")) for leg in rides(o)] for o in found])
@@ -179,7 +179,7 @@ class PlannerTests(SimpleTestCase):
         self.assertGreaterEqual(change["change_minutes"], tr.change_seconds(gtfs("117"), False) / 60 - 0.05)
 
     def test_a_one_fare_shuttle_trip_leads_a_two_fare_one_barely_quicker(self):
-        # CL-49 (BUG-71): N -> walk 57 St-7 Av to 59 St-Columbus Circle -> A -> walk to 191 St costs $6.00 and gets
+        # CL-51 (BUG-76): N -> walk 57 St-7 Av to 59 St-Columbus Circle -> A -> walk to 191 St costs $6.00 and gets
         # there 2 minutes before 1 -> A -> 168 St -> shuttle ($3.00), which it used to push out.
         options = self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=gtfs("110"))["options"]
         self.assertEqual(options[0]["fare"]["total"], 3.0, [(o["routes"], o["fare"]["total"]) for o in options])
