@@ -244,13 +244,34 @@ export function createFerryLayer(map, ends) {
 }
 
 /** NYC Ferry (IN-06 stage 3): route lines and landings, each with its next boats from the published
- *  timetable (popup text in nycferry-text.js). */
-export function createNycFerryLayer(map, clock) {
+ *  timetable (popup text in nycferry-text.js). While on, it refetches every minute and re-renders an
+ *  open popup every 30 s, so a boat that has left drops off; a failed refetch keeps the lines and
+ *  landings but no times. `now` (epoch seconds) and the timers can be swapped in tests. */
+export function createNycFerryLayer(map, clock, { now = () => Date.now() / 1000, every = setInterval, stop = clearInterval } = {}) {
   const layer = L.layerGroup();
+  const markers = [];
   let on = false;
-  let loaded = null;
-  const draw = (data) => {
+  let data = null;  // the last good response, plus fetched_at / failed
+  let drawn = "";
+  let timers = [];
+  const popupBox = (landing) => {
+    const box = document.createElement("div");
+    nycFerryPopup(landing, data, clock, now()).forEach((text, i) => {
+      const p = document.createElement(i === 0 ? "h3" : "p");
+      if (i) p.className = "meta";
+      p.textContent = text;
+      box.append(p);
+    });
+    return box;
+  };
+  const landingById = (id) => (data?.landings || []).find((l) => l.id === id);
+  const draw = () => {
+    // Geography only changes with a new timetable, so redraw only then (a redraw would close an open popup).
+    const key = JSON.stringify([Object.keys(data.lines || {}), (data.landings || []).map((l) => l.id)]);
+    if (key === drawn) return;
+    drawn = key;
     layer.clearLayers();
+    markers.length = 0;
     for (const [route, shapes] of Object.entries(data.lines || {})) {
       const color = data.routes[route]?.color || "#0B4F8A";
       for (const shape of shapes) {
@@ -262,29 +283,42 @@ export function createNycFerryLayer(map, clock) {
     for (const landing of data.landings || []) {
       const marker = L.circleMarker([landing.lat, landing.lon], { radius: 6, color: "#0B4F8A", weight: 2, fillColor: "#ffffff", fillOpacity: 1 });
       marker.bindTooltip(landing.name, { direction: "top" });
-      marker.bindPopup(() => {
-        const box = document.createElement("div");
-        nycFerryPopup(landing, data, clock).forEach((text, i) => {
-          const p = document.createElement(i === 0 ? "h3" : "p");
-          if (i) p.className = "meta";
-          p.textContent = text;
-          box.append(p);
-        });
-        return box;
-      });
+      marker.bindPopup(() => popupBox(landingById(landing.id) || landing));
+      marker.landingId = landing.id;
+      markers.push(marker);
       layer.addLayer(marker);
     }
   };
+  const refreshOpen = () => {
+    if (!data) return;
+    for (const marker of markers) {
+      if (marker.isPopupOpen?.()) marker.setPopupContent(popupBox(landingById(marker.landingId) || { name: "", next: [] }));
+    }
+  };
   const load = async () => {
+    let fresh = null;
     try {
       const response = await fetch("/api/nycferry/");
-      loaded = response.ok ? await response.json() : null;
-    } catch { loaded = null; }
-    if (on && loaded?.ok) draw(loaded);
+      fresh = response.ok ? await response.json() : null;
+    } catch { fresh = null; }
+    if (fresh?.ok) data = { ...fresh, fetched_at: now(), failed: false };
+    else if (data) data = { ...data, failed: true };  // keep the geography, drop the times
+    if (on && data) { draw(); refreshOpen(); }
   };
   return {
-    set(value) { on = value; if (on) { layer.addTo(map); load(); } else layer.remove(); },
+    set(value) {
+      on = value;
+      timers.forEach(stop);
+      timers = [];
+      if (on) {
+        layer.addTo(map);
+        load();
+        timers = [every(load, 60000), every(refreshOpen, 30000)];
+      } else layer.remove();
+    },
     get on() { return on; },
     get count() { return layer.getLayers().length; },
+    refresh: load,
+    tick: refreshOpen,
   };
 }
