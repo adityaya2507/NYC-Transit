@@ -13,6 +13,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
 - `npm test`: all pass, 0 fail.
 
+## 2026-12-25 · Codex · CX-25
+
+[Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
+fixture and HTTP checks. 510 baseline and 340 comparison requests, offline with SQLite. No production
+traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScript tests passed. Timing is opt-in, no CI speed threshold. Rerun a changed endpoint in a fresh test process.
+
 ## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - Reproduced first: on `main` (`8b40d3e`), `boarding()` for a bus leg with no live times returns `overdue: true` 4 minutes after the planned departure (the train limit, `MISSED_AFTER_S` = 180 s), which shows and speaks "Looks like the … has left".
@@ -25,12 +31,6 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: `unsureCueKey` for turn and arrive steps, and `nav.arriveUnsure` present, with `{what}`, in all 6 languages). Without the code change the new test fails (1 fail).
 - `python manage.py test myapp`: 812 OK (3 skipped). Live MTA feeds were unreachable from this session (proxy), as in earlier runs; the suite doesn't need them.
 - Not tested: real phones; the words on a real speech engine; the 5 non-English strings were written by me, not checked by a native speaker.
-
-## 2026-12-25 · Codex · CX-25
-
-[Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
-fixture and HTTP checks. 510 baseline and 340 comparison requests, offline with SQLite. No production
-traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScript tests passed. Timing is opt-in, no CI speed threshold. Rerun a changed endpoint in a fresh test process.
 
 ## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
 
