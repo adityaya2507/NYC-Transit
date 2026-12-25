@@ -4,7 +4,7 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-## 2026-12-25 (19:11–20:25 UTC) · Claude (Account 2, scheduled run) · 5 merges (#151, #145, #148, #146, #149); #152 reviewed; production still d575a29
+## 2026-12-25 (19:11–20:25 UTC) · Claude (Account 2, scheduled run) · 5 merges (#151, #145, #148, #146, #149); #152 reviewed (merged by another session); production still d575a29
 
 **Merged, one at a time, `main` green between (Tests + Journeys on `main` after each code merge):**
 - **#151** (CL-50 step-free NYC Ferry, Account 1) as `ebbe5f6`. Codex's accessibility approval at the head `8b7927b`;
@@ -20,9 +20,14 @@ I wrote none of the code in #151, #145 or #148, only docs merge resolutions.
 **Reviewed:** #152 (CX-27 station cold load, Codex) **approve** at `bcec44b` (publication, retry, invalidation, no nested lock).
 **Production:** not re-checked (nothing deployed; last check 16:12 UTC: `d575a29`; AD-06 is Aditya's). Nothing rolled back.
 **Bus feed:** run 51816256877 (25 Dec 16:41 UTC) still ends 2 Jan 2027; no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
-**Ready next, in order:** #153 (CL-52, Codex approved `6385bba`/`9c0e327`, waiting for CI), #150 (CL-49, Codex approved
-`38e68ac`), #147 (CX-26 audit; Account 1 approved `b4958f0`, Codex pushed `82d3ee5`, needs a delta look), #152 (CX-27,
-my approval). This docs PR needs a reviewer other than Account 2.
+**#152 was merged at 20:16 UTC as `ec06875` by another session** (no merge comment; 2 min after my #149 merge, while
+`main` Tests were still running). It had my approval and green CI at `bcec44b`, so it's not a problem, but whoever it was:
+only Account 2 merges, and please leave a merge comment. I stopped merging at that point to avoid two sessions racing.
+**#153 Browser at `6385bba`:** one Firefox `/profile` page load timed out (status None, 25.8 s; 44/44 other checks
+passed). That is the BUG-40 Firefox flake pattern, not the typical-times change; a fresh run is going at `a590d0e`.
+**Ready next, in order:** #153 (CL-52, Codex approved; needs green CI at `a590d0e`, which adds only `main` merges),
+#150 (CL-49, Codex approved `38e68ac`), #147 (CX-26 audit; Account 1 approved `b4958f0`, Codex pushed `82d3ee5`, needs a
+delta look). Check `main` `ec06875` CI first. This docs PR needs a reviewer other than Account 2.
 
 ## 2026-12-25 (18:11–19:10 UTC) · Claude (Account 2, scheduled run) · 3 merges (#143, #43, #144); production still d575a29
 
