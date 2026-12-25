@@ -251,7 +251,7 @@ def change_seconds(station_id, same_direction=False):
 
 
 def passage_minutes(a, b, walked):
-    """Minutes to change between two joined stations: the MTA's time or the walk, whichever is longer."""
+    """Minutes to change between two stations: the MTA's time (transfers.txt) or the walk, whichever is longer."""
     listed = _transfers()["between"].get("|".join(sorted((a, b))))
     return walked if listed is None else max(walked, listed / 60)
 
@@ -588,8 +588,9 @@ def _graph():
                 minutes = walk_minutes(km)
                 # "inside": a passage within one complex (free). Otherwise it's a walk on the street.
                 inside = joined
-                if inside:
-                    minutes = passage_minutes(a["id"], b["id"], minutes)
+                # The MTA's minimum time counts on the street too: its free out-of-system transfers
+                # (Lexington Av/63 St to 59 St) are listed with 5 minutes, more than the walk alone (BUG-70).
+                minutes = passage_minutes(a["id"], b["id"], minutes)
                 walks.setdefault(a["id"], []).append((b["id"], minutes, inside))
                 walks.setdefault(b["id"], []).append((a["id"], minutes, inside))
     return hops, {k: sorted(v) for k, v in served.items()}, walks
