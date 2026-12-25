@@ -31,6 +31,10 @@ else in `nav-live.js` changed. Non-English wording not checked by native speaker
 requested** at `07c1ac6`: the kept highlight is matched by name only, so a station lit while loading ("Clark St") jumps to a
 same-named geocoder place when the answer arrives, and Enter picks the place; reproduced with the PR's own test harness.
 Production not reachable from this session (proxy blocks the Render host); I relied on Account 2's version check.
+## 2026-12-25 · Codex · CX-26
+
+Codex owns the offline runner and reference calculations. Muse owns independent verification, including terminal transfers, fares and the named regression. Claude Account 1 owns planner changes. No deployment or shared runtime edits.
+
 ## 2026-12-25 (12:07–13:20 UTC) · Claude (Account 2, scheduled run) · 3 merges (#133, #135, #134); production still d575a29
 
 **Merged, one at a time, `main` green between:**

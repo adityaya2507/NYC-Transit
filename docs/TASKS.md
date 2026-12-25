@@ -93,6 +93,10 @@ Last updated: 2026-12-25 (09:10 UTC) by Claude (Account 2, integration owner): #
 | MU-08 | Accessibility manual pass (continues X1): VoiceOver / keyboard on planner and navigation | open | Muse | | templates, CSS (claim in HANDOFF) |
 | MU-09 | Licensing review (continues D1/Y1): MTA developer terms, Firebase limits, OSM attribution, items marked "check" in `docs/licensing.md` | open | Muse | | `docs/licensing.md` |
 
+## CX-26 · Scheduled journey audit
+
+In progress · Codex · 2026-12-25 · `codex/cx-26-journey-audit`. Own scripts/journey_audit.py, myapp/test_journey_audit.py, docs/journey-audit/ and coordination entries. Check 100 seeded station pairs and 25 held out against independent schedule scans. Requires a pinned MTA GTFS zip and Muse reference review.
+
 ## Aditya: needs a person
 
 | ID | Task | Status |
