@@ -13,7 +13,7 @@ import "./i18n-nav.js";
 const RECENT_KEY = "nyc-transit-recent-searches";
 const MAX_RECENT = 8;
 const DELAY_MS = 220;
-const MIN_CHARS = 2;
+const MIN_CHARS = 3; // matches the server's MIN_QUERY_CHARS: shorter text never leaves the device
 const MAX_PLACES = 6;
 const MAX_STATIONS = 3;
 const SEARCH_TIMEOUT_MS = 9000;
@@ -49,29 +49,56 @@ export async function searchServer(url, timeout = SEARCH_TIMEOUT_MS) {
 }
 
 /**
- * Everything the search box does for one query: the server search and Photon from the browser in
- * parallel; for "business + place" text the business is also looked for near the place the server
+ * Should the browser ask Photon itself? Only as a fallback: the server search failed, or it
+ * reported Photon degraded (paused/timeout/error). A healthy server answer already includes
+ * Photon's results, so a parallel browser request would be a duplicate (MU-03/BUG-08).
+ * "limited" (our own 429) and "offline" are honoured, not routed around: a rate limit is a
+ * signal to stop asking, and a device with no connection cannot reach Photon either.
+ */
+export function needsBrowserPhoton(data, full = false) {
+  if (full) return false; // Enter/full search is Nominatim's, server-side only
+  if (!data) return true;
+  if (data.problem === "limited" || data.problem === "offline"
+    || data.status === "limited" || data.status === "offline") return false;
+  if (data.problem) return true; // down/slow: the server search failed, the browser may still reach Photon
+  return Array.isArray(data.degraded) && data.degraded.includes("photon");
+}
+
+/**
+ * Everything the search box does for one query: the server search (GeoSearch + Photon), with
+ * Photon from the browser only as a fallback when the server's Photon is degraded; for
+ * "business + place" text the business is also looked for near the place the server
  * found; then the two merged, best first. Returns {places, data} (data = the server's answer).
  * The search regression suite (e2e/search_suite.py) calls this too, so it measures the real thing.
  */
 export async function searchPlaces(query, { area = null, full = false } = {}) {
-  const url = `/api/geocode/?q=${encodeURIComponent(query)}${full ? "&full=1" : ""}${area ? `&near=${area.lat},${area.lon}` : ""}`;
-  const [server, found] = await Promise.all([searchServer(url), full ? Promise.resolve(null) : photonSearch(query, area).then((r) => r, () => null)]);
-  let data = server;
-  let places = found;
+  const text = String(query || "").trim().replace(/\s+/g, " ");
+  // Shorter than the server's minimum: no request leaves the device at all, on Enter as
+  // well as while typing. Local station matches are the caller's and still apply.
+  if (text.length < MIN_CHARS) return { places: [], data: { results: [], status: "too_short" } };
+  const url = `/api/geocode/?q=${encodeURIComponent(text)}${full ? "&full=1" : ""}${area ? `&near=${area.lat},${area.lon}` : ""}`;
+  let data = await searchServer(url);
+  // The server already asks Photon (MU-03/BUG-08): asking again from the browser on every
+  // keystroke doubled the load on a fair-use service. The browser asks only when the server
+  // says its Photon was degraded, or the server search itself failed — the cases where the
+  // browser's own request can still find the place (cloud hosts are sometimes refused).
+  let places = [];
   if (data.split) {
-    // "Shake Shack Madison Square Park": the server found the place; look for the business near it.
+    // "Shake Shack Madison Square Park": the server found the place; look for the business
+    // near it. That targeted lookup is the one browser Photon call — the general fallback
+    // above would only duplicate it and its results would be discarded anyway.
     const spot = { lat: data.split.lat, lon: data.split.lon };
     const near = (await photonSearch(data.split.name, spot).catch(() => []))
       .filter((p) => metres(spot, p) <= NEAR_PLACE_M && squash(p.name).includes(squash(data.split.name).slice(0, 6)))
       .sort((a, b) => metres(spot, a) - metres(spot, b))
       .map((p) => ({ ...p, near: data.split.place }));
     data = { ...data, results: [...near, ...(data.results || [])] };
-    places = [];
+  } else if (needsBrowserPhoton(data, full)) {
+    places = await photonSearch(text, area).catch(() => []);
   }
   const serverKnows = !!data.corrected || (data.results || []).some((p) => p.near || p.matched);
-  const merged = mergePlaces(data.results, places || [], query, serverKnows);
-  if (area && !serverKnows) merged.sort((a, b) => rankFor(a, query) - rankFor(b, query) || metres(area, a) - metres(area, b));
+  const merged = mergePlaces(data.results, places || [], text, serverKnows);
+  if (area && !serverKnows) merged.sort((a, b) => rankFor(a, text) - rankFor(b, text) || metres(area, a) - metres(area, b));
   return { places: merged, data };
 }
 
@@ -266,6 +293,8 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   let seq = 0;
   let lastCorrected = "";
   let lastProblem = ""; // "", "offline", "down", "partial", "slow"
+  let lastQuery = ""; // query the current items were rendered for
+  let picking = false; // a pickTop() is already in flight
 
   const setOpen = (open) => input.setAttribute("aria-expanded", String(open));
 
@@ -322,6 +351,8 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   }
 
   function close() {
+    clearTimeout(timer); // Escape/blur must not be undone by a pending debounce
+    seq += 1; // and an in-flight answer must not reopen the list
     results.replaceChildren();
     items = [];
     active = -1;
@@ -359,6 +390,14 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
   }
 
   function renderResults(query, places, loading) {
+    // Keep the rider's highlight across the async re-render of the same query:
+    // resetting it would make Enter pick a different place than the one lit up.
+    // Match by kind plus stable identity (id when present, else name within the
+    // same kind), never by name alone: a same-named geocoder place displayed
+    // before a lit station (e.g. "Clark St") must not steal its highlight.
+    const lit = query === lastQuery && active >= 0 ? items[active] : null;
+    const keep = lit ? { kind: lit.kind, id: lit.place?.id ?? null, name: lit.place?.name ?? null } : null;
+    lastQuery = query;
     items = [];
     const nodes = [];
     const point = parseCoordinates(query);
@@ -379,8 +418,17 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
       note.setAttribute("role", "status");
       nodes.push(note);
     } else if (!loading && !nodes.length) nodes.push(el("p", "meta", t("trip.noPlaces")));
+    // Arrow-key order must follow what is on screen. Options are created
+    // station-first but may be displayed after the places (or before them).
+    const order = new Map(nodes.map((n, i) => [n, i]));
+    items.sort((a, b) => order.get(a.button) - order.get(b.button));
+    items.forEach((item, i) => { item.button.id = `${listId}-${i}`; });
     show(nodes);
-    if (nodes.length && !loading) highlight(items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
+    if (nodes.length && !loading) {
+      const kept = keep ? items.findIndex((i) => i.kind === keep.kind
+        && (keep.id != null ? i.place?.id === keep.id : keep.name != null && i.place?.name === keep.name)) : -1;
+      highlight(kept >= 0 ? kept : items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
+    }
   }
 
   /** The area to rank a chain's branches by, rounded to about 100 m: never the rider’s exact spot. */
@@ -418,17 +466,26 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
 
   /** Enter: the highlighted suggestion, else the best match (waiting for it), else a fuller search. */
   async function pickTop() {
+    if (picking) return false; // double Enter must not pick (or search) twice
+    picking = true;
+    try { return await pickTopOnce(); } finally { picking = false; }
+  }
+
+  async function pickTopOnce() {
     if (active >= 0 && items[active] && items[active].kind !== "clear") return choose(active);
     const query = input.value.trim();
     if (!query) return false;
     const point = parseCoordinates(query);
     if (point) { input.value = point.name; onPick(point); return true; }
     clearTimeout(timer);
-    let places = pending?.query === query ? await pending.promise : await geocode(query);
+    // Under MIN_CHARS nothing is sent anywhere (typing guard or not); a local station
+    // match can still be picked below.
+    let places = query.length < MIN_CHARS ? []
+      : pending?.query === query ? await pending.promise : await geocode(query);
     const stationFirst = STATION_WORDS.test(query);
     const stationsFound = matchStations(stations(), query);
     if (stationFirst && stationsFound.length) places = [];
-    if (!places.length && !stationsFound.length) places = await geocode(query, true);
+    if (!places.length && !stationsFound.length && query.length >= MIN_CHARS) places = await geocode(query, true);
     const pick = places[0] ? { name: places[0].name, label: places[0].label, lat: places[0].lat, lon: places[0].lon }
       : stationsFound[0] ? { id: stationsFound[0].id, name: stationsFound[0].name } : null;
     if (input.value.trim() !== query) return false;
@@ -440,10 +497,12 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     return true;
   }
 
-  input.addEventListener("input", () => { onClear?.(); render(); });
+  input.addEventListener("input", (e) => { if (e.isComposing) return; onClear?.(); render(); });
+  input.addEventListener("compositionend", () => { onClear?.(); render(); });
   input.addEventListener("focus", () => { if (!input.value.trim()) renderStart(); else render(); });
   input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) { close(); input.scrollLeft = 0; } }, 150));
   input.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // Enter/arrows confirm composed text, not a suggestion (229: WebKit IME, isComposing unset)
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!items.length) render();
       e.preventDefault();
