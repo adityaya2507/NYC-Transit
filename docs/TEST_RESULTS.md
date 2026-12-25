@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-38b shuttle buses in the typical-times planner · `claude/cl-38b-typical-shuttles` · Claude (Account 1)
+
+- New `TypicalTimesTests` in `myapp/test_shuttles.py`, 3 tests: shuttle hops both ways; Cathedral Pkwy to 215 St
+  by 1 → shuttle → 1 for $3 with the change kinds and half a headway to board, no train on the closed stretch;
+  none without a shuttle alert. Without the `transit.py` change: 1 fails.
+- `python manage.py test myapp`: 807 OK, 3 skipped. `npm test`: 160 pass, 0 fail.
+
 ## 2026-12-25 · CL-38 replacement shuttle buses · `claude/cl-38-shuttle-buses` · Claude (Account 1)
 
 - New `myapp/test_shuttles.py`, 16 tests: alert text (shuttle bus yes, shuttle train no); `suspensions_at` lists

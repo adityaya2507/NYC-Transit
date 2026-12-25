@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Shuttle buses for planned work are offered in the first minutes after the site wakes too, when trips use typical times (CL-38b).
 - Planned work with free shuttle buses: a trip can now take the shuttle bus across the closed stretch (train to the last open station, shuttle bus, train again), instead of going far around it. The card and navigation say where the shuttle stop is, that it's free, and that its times are estimates (CL-38). Navigation also says "Wait at the bus stop" instead of "Go to the other platform" at a change to a bus (BUG-65), and a trip's ride summary names the bus again ("Q36 bus → F train", not "Bus → F train", BUG-64).
 - When a trip says to leave later instead of waiting at a change, it now leaves 2 minutes of spare time at that change (on top of the change time or walk), so a train running a minute or two late still makes the connection. Arrival times don't change (CL-37).
 - A trip that rides the subway, then the LIRR or Metro-North, then the subway again now shows the second subway fare ($3 more): leaving the subway for a railroad ride doesn't give a free transfer back in (BUG-63, CL-36). Subway-to-bus and bus-to-bus transfers across the railroad stay free.
