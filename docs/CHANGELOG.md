@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- At stations with several lines (W 4 St, 125 St, Herald Sq) or behind trains that skip your stop, navigation, journey mode and the trip cards now still find your own live train, instead of falling back to the timetable time because other trains filled the list (BUG-67, CL-45).
 - Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
 - Waiting for a bus with no live time: navigation and journey mode now wait 6 minutes past the timetable time, not 3, before saying "Looks like the Q36 has left", since buses often run a few minutes behind their published times. Trains unchanged; a live bus time always wins (CL-43).
 - Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).

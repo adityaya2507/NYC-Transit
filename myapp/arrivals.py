@@ -3,6 +3,7 @@
 The MTA splits the subway into a few feeds by line. We download a feed at most once
 every FEED_TTL_SECONDS, index every upcoming stop it lists, and answer from that.
 """
+import re
 import threading
 import time
 import urllib.request
@@ -46,6 +47,8 @@ FEED_TIMEOUT_SECONDS = 10
 PAST_GRACE_SECONDS = 30  # a train "arriving" a few seconds ago is still at the platform
 LOOKAHEAD_MINUTES = 60
 PER_DIRECTION = 6
+MAX_LINES_PARAM = 8  # /api/arrivals/?lines=: a ride's line and its "or" lines; more is not a ride (CL-45)
+LINE_ID = re.compile(r"^[A-Za-z0-9]{1,4}$")  # a subway line id ("A", "6X", "FS"); anything else is ignored
 NORTH, SOUTH = "N", "S"
 # The realtime feed calls the shuttles by other names.
 FEED_ROUTE_NAMES = {"S": "GS", "SS": "SI", "SIR": "SI", **ROUTE_ALIASES}
@@ -247,11 +250,14 @@ def _reaches(datas, station, to):
     return found
 
 
-def station_arrivals(station, now=None, to=None):
+def station_arrivals(station, now=None, to=None, lines=None):
     """{"N": [...], "S": [...]}: the next trains at a station, each {route, toward, minutes}.
 
     With `to` (the station the rider gets off at), each train we know the stops of also says
-    `stops_at`: false when it won't stop there (skips it, turns short, or takes another branch)."""
+    `stops_at`: false when it won't stop there (skips it, turns short, or takes another branch).
+    With `lines` (the ride's lines), only their trains are listed. Either way the PER_DIRECTION
+    limit counts only trains that can make the ride, so the rider's train is never pushed off the
+    list by other lines or by trains that skip their stop (CL-45)."""
     from .planner import feed_is_live
 
     feeds = sorted({FEED_FOR_ROUTE[r] for r in station["lines"] if r in FEED_FOR_ROUTE})
@@ -271,6 +277,8 @@ def station_arrivals(station, now=None, to=None):
             for direction in (NORTH, SOUTH):
                 for when, route, last_stop in index.get(stop + direction, []):
                     minutes = (when - now) / 60
+                    if lines and route not in lines:
+                        continue
                     if -PAST_GRACE_SECONDS / 60 <= minutes <= LOOKAHEAD_MINUTES and last_stop != stop:
                         entry = {
                             "route": route,
@@ -283,8 +291,27 @@ def station_arrivals(station, now=None, to=None):
                             entry["stops_at"] = reach
                         found[direction].append(entry)
     for direction in found:
-        found[direction] = sorted(found[direction], key=lambda a: a["at"])[:PER_DIRECTION]
+        found[direction] = _first_that_count(sorted(found[direction], key=lambda a: a["at"]))
     return {"arrivals": found, "updated": int(now), "complete": errors == 0, "available": bool(indexes) or not feeds}
+
+
+def _first_that_count(trains):
+    """The next PER_DIRECTION trains that can make the ride, plus any that won't stop at the rider's stop
+    before the last of them (kept, still marked stops_at: false, so the list stays in time order)."""
+    kept, counted = [], 0
+    for train in trains:
+        if counted == PER_DIRECTION:
+            break
+        kept.append(train)
+        counted += train.get("stops_at") is not False
+    return kept
+
+
+def _lines_param(raw):
+    """?lines=E or ?lines=2,3 -> the set of line ids, or None (no filter) when absent or nothing usable."""
+    wanted = {part.strip() for part in (raw or "").split(",")[:MAX_LINES_PARAM]}
+    wanted = {line for line in wanted if LINE_ID.match(line)}
+    return wanted or None
 
 
 def _safe_feed(feed):
@@ -296,13 +323,14 @@ def _safe_feed(feed):
 
 @require_GET
 def arrivals_api(request):
-    """GET /api/arrivals/?station=ID[&to=ID] -> next trains each way, from the live feeds."""
+    """GET /api/arrivals/?station=ID[&to=ID][&lines=A,C] -> next trains each way, from the live feeds."""
     station = find_station(request.GET.get("station", ""))
     if station is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     # The rider's stop (CL-44): trains that won't stop there say so. An unknown id is ignored.
     to = find_station(request.GET.get("to", "")) if request.GET.get("to") else None
-    data = station_arrivals(station, to=to)
+    # The ride's lines (CL-45): other lines' trains can't push the rider's off the list.
+    data = station_arrivals(station, to=to, lines=_lines_param(request.GET.get("lines")))
     data["station"] = {"id": station["id"], "name": station["name"]}
     response = JsonResponse(data)
     response["Cache-Control"] = "no-store"

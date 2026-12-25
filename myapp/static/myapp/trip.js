@@ -86,9 +86,13 @@ export function planBetween(start, end, { prefer, stepFree, modes, exclude, when
   return getJSON(`/api/trip/?${params}`, { timeout: TRIP_TIMEOUT_MS });
 }
 
-/** Live trains at a station. With `toId` (where you get off), trains that won't stop there say `stops_at: false` (CL-44). */
-export const getArrivals = (stationId, toId) =>
-  getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}${toId ? `&to=${encodeURIComponent(toId)}` : ""}`);
+/** Live trains at a station. With `toId` (where you get off), trains that won't stop there say `stops_at: false` (CL-44).
+ *  With `lines`, only those lines' trains, and the server's per-direction limit counts only trains that can make the ride (CL-45). */
+export const getArrivals = (stationId, toId, lines) =>
+  getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}${toId ? `&to=${encodeURIComponent(toId)}` : ""}${lines?.length ? `&lines=${lines.map(encodeURIComponent).join(",")}` : ""}`);
+
+/** Live trains for one ride: its boarding station, its stop and its lines, so no other train can crowd its own off the list. */
+export const rideArrivals = (leg) => getArrivals(leg.from.id, leg.to?.id, [leg.route, ...(leg.also || [])].filter(Boolean));
 
 /** Minutes until each train that can make this ride (its line or an "or" line, right direction). */
 export function departuresFor(leg, arrivals) {
@@ -759,7 +763,7 @@ export async function loadDepartures(option, { busOnly = false } = {}) {
       return;
     }
     if (busOnly || leg.kind !== "ride" || !leg.from?.id) return;
-    try { result[i] = departuresFor(leg, await getArrivals(leg.from.id)); } catch (_) { /* no live data */ }
+    try { result[i] = departuresFor(leg, await rideArrivals(leg)); } catch (_) { /* no live data */ }
   }));
   return result;
 }
