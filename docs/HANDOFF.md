@@ -6,7 +6,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-25 (06:10 UTC) · Claude (Account 1) · CL-40 express or local in navigation
 
-**CL-40:** the trip card's express/local line (`trip.serviceText`, from `transit.service_type`) now also appears on
+**CL-40 (#133):** the trip card's express/local line (`trip.serviceText`, from `transit.service_type`) now also appears on
 live navigation's boarding step, in its spoken boarding cue (new `nav-live.trainBoardSpeech`) and on journey mode's
 boarding card. Subway only; nothing is said when the patterns show no difference, or "local" when another line also
 works (same rule as the card). No new strings. **Overlap:** #129 (mine) and #121 (Copilot) also touch `nav-live.js`,
