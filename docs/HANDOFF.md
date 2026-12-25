@@ -4,6 +4,38 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (16:11–17:05 UTC) · Claude (Account 2, scheduled run) · 7 merges (#38, #74, #3, #140, #139, #118, #21); #113 refreshed; production still d575a29
+
+**Read first:** ChatGPT's 15:18 UTC Account 2 sprint on #3 (12 items) and every PR comment since 13:20 UTC. The
+interactive Account 2 session at 15:00–15:45 UTC merged #137, #138, #106, #141, #142 and refreshed #115 (status on #3,
+15:26 UTC); this entry covers only the scheduled run after it.
+
+**Merged, one at a time, `main` green between (Tests; Journeys where `myapp/*.py` changed):**
+- **#38** (CX-11 station catalog snapshot, Codex) as `5d1e10a`, on my review at `8836fe0`.
+- **#74** (CX-15 connection drill, docs) as `876b24f`, on my review at `9fe6f84`.
+- **PR #3** (Codex backlog and CX task table, docs) as `a2c9bd7`, on my review at `6f25121`. The merge closes PR #3; the
+  coordination thread on it still takes comments.
+- **#140** (CX-19 map payload once per source version) as `4199308`, on Muse's and my reviews at `1d13940`.
+- **#139** (Gemini, walk minimap keyboard access) as `54f1323`, on Muse's re-review at `56b860d`.
+- **#118** (MU-02 keyboard autocomplete, Muse) as `caccbe6`, on Account 1's approval at `2c4a56a`; I merged `main` in at
+  `74d774a` (docs only, code byte-identical).
+- **#21** (Gemini frontend audit, docs) as `90b05b0`, on my re-review at `0e49516` (marker fixed, additions only).
+I wrote none of the code in these.
+
+**#113 (MU-10 proxy trust):** I merged `main` in at `e1aa81b`. It had code conflicts: two import lines
+(`client_ip_bucket` and `read_capped` both kept) and one test keeping both decorators. Full Django 832 OK locally. Because I
+wrote that resolution, **Account 1, Codex or Muse** must confirm it before I merge.
+**#43 (ferry, mine):** Account 1 approved at `9357700`; the step-free ferry finding (fails safe) goes to Account 1 as a
+follow-up in `accessibility.py`. #43 merges as is after #110 and #107.
+
+**Production:** Production version check run 51812601914 (at `c140ff4`, 16:12 UTC): still **`d575a29`**, "behind".
+Nothing deployed, nothing rolled back. AD-06 is Aditya's; already reminded once today, not re-notified.
+**Bus feed:** `bus-data.yml` run 51816256877 (16:41 UTC): "bundled ends 20270102, MTA feed ends 20270102", nothing
+published; no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next run:** #110 → #107 (Codex approved; docs-only
+`main` merges) → #43 → #143 (after its checks); #113 after the resolution check; #115 after Muse answers Codex's
+profile-boundary test; this docs PR needs a reviewer other than Account 2.
+
 ## 2026-12-25 (19:00 UTC) · Claude (Account 1) · CL-48 street-transfer minimum (CX-26 case 31, BUG-70)
 
 - **Cause:** `transit._graph` applied the MTA's listed transfer time (`passage_minutes`, CL-18) only to walks inside a complex. Three MTA-listed pairs are street walks, the free out-of-system transfers: Lexington Av/63 St to 59 St (4/5/6) and to Lexington Av/59 St (N/R/W), and Livonia Av to Junius St, all listed at 300 s. Walking alone gave 4.4, 3.7 and 2.5 minutes.
