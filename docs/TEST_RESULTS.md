@@ -507,7 +507,6 @@ Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged 
   `grade()` ignore unknown outages and entrances fails 7 tests. Skipped: Playwright/Lighthouse
   locally (run the "Browser tests" workflow on the new head; it's a manual workflow).
 
-<<<<<<< HEAD
 ## 2026-12-23 · CL-19 · Claude (Account 1)
 
 - `npm test`: 87 passed, 0 failed (5 new, on simulated noisy walks). No Python changed.
