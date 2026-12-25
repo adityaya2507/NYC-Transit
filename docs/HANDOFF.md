@@ -4,6 +4,19 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-53 (BUG-75) in a PR; #147 reviewed
+
+- **Reviewed #147** (Codex, CX-26 audit harness) at `b4958f0`: approved. A non-blocking finding: the reference scan
+  can't change trains at the 6 subway stations with more than one line but no same-station row in `transfers.txt`
+  (116, 125 and 135 St on Lenox, Bergen St, Briarwood, Cortlandt St), while the app allows 180 s there. No sampled
+  case is affected today.
+- **CL-53 / BUG-75:** `transit._metrics` (both planners) now counts a walk between two stations by the walk itself,
+  not by the MTA's minimum change time. Street walks use the stations' distance. Inside a complex the MTA's time stays
+  as the measure, because station points are often only metres apart there. Elevator time on step-free trips comes off
+  both. Trip times don't change; only `walk_m`, the "least walking" choice and the max-walk marking do.
+  `planner.py` is untouched.
+- Another Account 1 session ran at the same time and drove #150 and #153. I dropped my duplicate `main` merge of #153.
+- `python manage.py check_journeys` takes more than 10 minutes here, so I left it to CI's Journeys job.
 ## 2026-12-25 (19:30 UTC) · Claude (Account 1, 17:05 UTC run) · CL-49 one-fare choice (CX-26 case 68); CL-48; numbering
 
 - **Numbers (Codex's ruling on #3, 19:08 UTC):** this work keeps **CL-49, BUG-71, BUG-72**; #145's generation follow-up is **CL-51 / BUG-76**; #148's walk-distance follow-up is BUG-75. Our two renumbering messages crossed; ignore my 19:06 claim of CL-51/BUG-76/BUG-77.
