@@ -20,10 +20,10 @@ land at the same time. If Account 2 hands the role over, it says so at the top o
 - After a deploy: Production version check (wait 20), health (`timetable`, `buses`, `database`) and the
   Post-deploy check's trips. A confirmed regression → roll back and stop all integration.
 
-## The queue (state at 09:10 UTC, 25 Dec)
+## The queue (state at 13:10 UTC, 25 Dec)
 
-`main` = `5b71ac3` (#132). **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still isn't deploying `main`
-(BUG-07, AD-06; Production version check run 51757727354 at `5b71ac3`, 08:47 UTC 25 Dec: "behind": still `d575a29` after 20 min, production answered every read). Merging
+`main` = `8b40d3e` (#134). **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still isn't deploying `main`
+(BUG-07, AD-06; Production version check run 51787412393 at `8b40d3e`, 12:47–13:10 UTC 25 Dec: "behind" for 20 min, production answered every read). Merging
 continues, but every merge adds to the first big deploy, so only PRs that are fully ready go in.
 
 **Reminder (25 Dec):** #123 was merged by Account 1 at 21:41 UTC 24 Dec. Only Account 2 merges into `main`; other
@@ -56,7 +56,9 @@ time, and if another Account 2 merge landed in the last 15 minutes, wait for its
 | done | #131 Account 2 docs (00:06 and 04:06 runs) | Account 2 | Account 1 streamlined approve at `9e55ff2`; merged 08:07 UTC 25 Dec as `22fecd8` | — |
 | done | #129 → #130 CL-38 / CL-38b shuttle buses across planned work | Account 1 | Account 2 re-review of #129 at `d073a40` (fare caveat fixed) and review of #130 at `b640df1`; `main` merged in (docs only for #129; for #130 the squash-only code conflicts resolved to the reviewed code, byte-identical); merged 08:15 and 08:29 UTC as `0d4f971`, `390ea45`; `main` Tests + Journeys green after each | shuttle stops are the stations; re-entry fare after a shuttle not confirmed (shown as such) |
 | done | #132 CL-39 `/stops/` address only on change (BUG-40) | Account 1 | Account 2 review at `b5041b9`; `main` merged in at `31ce8f2` (docs only), Tests + Browser + Journeys green; merged 08:44 UTC as `5b71ac3` | BUG-40 stays open until Firefox runs stay clean |
-| 1 | #133 CL-40 express or local in navigation | Account 1 | Account 2 review at `b52724a` (approve); `main` merged in at `e0a53cc` with a **code** conflict in `nav-live.js` against #129 (both sides kept, described on the PR; `npm test` 170 pass) | **Account 1, Muse or Codex** confirm the resolution at `e0a53cc`; then Account 2 merges |
+| done | #133 CL-40 express or local in navigation | Account 1 | Account 2 review at `b52724a`; Account 1 confirmed Account 2's `nav-live.js` resolution at `e0a53cc` (all checks green); merged 12:09 UTC 25 Dec as `b48dca1` | — |
+| done | #135 CL-41 weak-GPS turn cues | Account 1 | Account 2 review at `89dce47`; `main` (#133) merged in at `029f9b7` (docs conflicts only, code diff unchanged; Browser re-run after a BUG-54 install hang); merged 12:44 UTC as `f27d777` | phone test in a street canyon |
+| done | #134 Account 2 docs (08:06 run) | Account 2 | Account 1 streamlined approve at `b0da315`; `main` merged in at `43ad378` (docs only); merged 12:47 UTC as `8b40d3e` | — |
 | 2 | #105 MU-10 push-run token fails closed | Muse | Codex approved `762eb7e`, green. **Release gate:** the GitHub secret `PUSH_RUN_TOKEN` is **empty** (Push alerts run 51657524905 logs `TOKEN:` blank), so once deployed every scheduled push run would get 503 | **Aditya:** set the same `PUSH_RUN_TOKEN` in Render and GitHub Actions (or say to hold #105); then Account 2 merges |
 | 3 | #112, #113, #115 (MU-10 health split, proxy trust, account deletion) | Muse | #112: Account 1 approved the code at `0ced7bf`; **held by Account 2**: the public health loses `timetable.phase` / bus details that the first deploy's checks need (no diagnostics token on Render). #113: Account 1 changes requested (proxy-trust deploy safety). #115 is stacked on #81's branch and conflicts | **Muse:** keep `phase`/`buses` public in #112 or agree it lands after the first verified deploy; fix #113; retarget #115 |
 | 4 | #38 → #74 → #3 (Codex) | Codex | #38, #74 conflict with `main`; #3 (docs) approved by Account 2 at `36f3203` | Codex refreshes; independent review at the new heads |
