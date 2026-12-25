@@ -2,7 +2,7 @@
 and still dropped when one isn't. Planned like test_nycferry_planner: Pier 11 → Greenpoint, 2017 subway timetable, NYC Ferry fixture."""
 from unittest.mock import patch
 
-from myapp import accessibility, nycferry
+from myapp import accessibility, nycferry, planner
 from myapp.test_nycferry_planner import _install_fixture, _Planner, ferry_legs
 
 PIER_11_LANDING = "NF87"
@@ -52,3 +52,36 @@ class StepFreeFerryTripTests(_Planner):
         used = [leg["to"]["name"] for o in result["options"] for leg in ferry_legs(o)]
         self.assertNotIn("Greenpoint", used)
 
+
+
+class BlockedLandingFirstPassTests(_Planner):
+    """CL-54 (BUG-79): the search itself keeps off a landing that's blocked today, so the last check has nothing
+    to drop and the trip it would have dropped is replaced by one the rider can use."""
+
+    def plan_blocked(self, landing):
+        with patch("myapp.planner._blocked_stations", return_value=({landing}, True)):
+            return self.plan(modes={"subway", "nycferry"}, step_free=True)
+
+    def test_blocked_landing_is_never_boarded_by_the_search(self):
+        _install_fixture()
+        for landing, name in ((PIER_11_LANDING, "Pier 11"), (GREENPOINT_LANDING, "Greenpoint")):
+            with self.subTest(landing=landing):
+                with self.assertNoLogs("myapp.accessibility", level="ERROR"):
+                    result = self.plan_blocked(landing)
+                used = {leg[end]["name"] for o in result["options"] for leg in ferry_legs(o) for end in ("from", "to")}
+                self.assertFalse(any(name in u for u in used), used)
+
+    def test_first_pass_uses_the_last_check_rule(self):
+        _install_fixture()
+        found = {}
+        real = planner.router.raptor
+
+        def spy(*args, **kw):
+            found["boardable"] = args[-1].boardable
+            return real(*args, **kw)
+
+        with patch.object(planner.router, "raptor", side_effect=spy):
+            self.plan_blocked(PIER_11_LANDING)
+        boardable = found["boardable"]
+        self.assertFalse(boardable(PIER_11_LANDING))
+        self.assertTrue(boardable(GREENPOINT_LANDING))
