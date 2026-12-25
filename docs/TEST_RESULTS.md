@@ -199,6 +199,22 @@ Django 574 passed including myapp/test_arrival_freshness.py and the timestamped 
 - `python manage.py test myapp`: 680 OK. `npm test`: 145 pass, 0 fail.
 - Not checked against real MTA alerts (this workspace can't reach api-endpoint.mta.info: proxy 403). Whether the MTA names the end stations of a suspension (where trains turn) isn't verified; they're treated as closed for that line.
 
+## 2026-12-24 · Codex · CX-11 (#38)
+
+Three station catalog tests passed on the updated tree, covering response isolation, invalidation and exact lookup semantics. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-11
+
+Django 429 passed, JS 81 passed. On a3a6f61 versus CX-11, median of 31 warm RequestFactory calls to stations_api went from 0.752 to 0.0025 ms. One pass over 493 station IDs took 3.459 to 0.054 ms and all names took 21.429 to 0.070 ms. Exact 117,244 response bytes preserved. Traced retained allocations including the response variable and indexes went from 551,721 to 598,338 bytes. No SQL permitted in new SimpleTestCase tests. No production checks.
+
+
+### CX-11 review on f4e8438
+
+445 Django and 81 JS tests passed. Compared all 493 bundled rows against the original ID and case-insensitive name scans, including real duplicate 23 St entries, and compared the complete GET response byte for byte with JsonResponse of the source file.
+
+Consumer audit on main and the new mode changes in #17, #28, #31, #36 and #37 found no in-place writes to shared catalog rows. Accessibility, arrivals, geocoding, planned work, planner, reliability, spelling, timetable and trains read rows or project new indexes. The exit, map and transit builders group input into new objects. Metro-North and LIRR build separate rail records. Transit combines references into a new lookup, and line_stops projects fresh stop dicts before lines.py adds step_free. Map data projects new dicts. Favorites coerces IDs to strings. Station pages spread into a fresh dict before adding transfers. The importer clears the local snapshot. Restart other processes after an out-of-process import, since other workers and their derived caches are independent. Keep catalog rows and nested lists read-only.
+
+
 ## 2026-12-24 · CL-27 twin elevators · `claude/cl-27-redundant-elevators` · Claude (Account 1)
 
 - `myapp.test_redundant_elevators`: 13 tests, OK. Without the `accessibility.py` and `build_elevators.py` changes: 3 failures, 3 errors.

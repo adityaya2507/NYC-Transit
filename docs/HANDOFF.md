@@ -432,6 +432,10 @@ Island buses Friday to Sunday. Production today isn't affected (inside every fee
 station (buses join only near a trip's two ends): Tottenville to Travis Av on a Saturday walks 46 min from the
 SIR. Needs buses in the middle of a trip; not started.
 
+## 2026-12-24 · Codex · CX-11 (#38)
+
+Reuse bundled station JSON and indexed ID and unambiguous name lookups until the station import clears the catalog. Independent code and security review required. After authorized release compare the GET body with the bundled catalog and confirm fresh headers. Restart workers after external imports. Revert the PR and restart workers if results diverge. No schema change. See #3 for the consolidated Codex task board.
+
 ## 2026-12-24 (morning) · Claude (Account 1) · CL-29 follow-up from #78; #91 reviewed
 
 **Did:** Account 2's follow-up 1 on #78. In `planner._legs`, a hidden passage (one station under two ids) after a

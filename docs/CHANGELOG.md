@@ -56,6 +56,7 @@ deploys, move those lines under the deployed commit and date.
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
   on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
   (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
+- CX-11 — Reuse bundled station JSON and indexed ID and unambiguous name lookups until the station import clears the catalog.
 - Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
 - Navigation handles a missed train: the arrival time follows the next one you can catch, it warns when that may be too late for your connection and offers another way, and "Missed it?" underground plans from the station you're in (BUG-51, CL-22).
