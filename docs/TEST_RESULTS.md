@@ -3,6 +3,21 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · Codex · CX-19 static map payload
+
+On 47cf0c1 and the map change, eight barrier-synchronized RequestFactory GETs in a fresh Django shell
+produced 8 vs 1 JSON encodes (1,253 vs 284 ms process CPU). All responses had the same headers and
+409,722 bytes, SHA-256 `11183cd795a8a31effb8ae4fdf94760dd9d0f8fdb93725841dfdaf6d9503ede6`.
+Median thread CPU for 100 warm calls fell from 12.136 to 0.012 ms. Tracemalloc peak across ten warm
+calls fell from 1,040,043 to 5,277 bytes, excluding the retained body. With eight threads and 1,000 queued
+calls, p95 from submission to completion fell from 12,084 to 43 ms. Shared machine, handler only.
+No middleware, compression, network or hosted capacity measurement.
+
+17 targeted Django tests passed (test_map_payload, test_upgrade.MapDataTests, test_mnr_map).
+CI guards one encode per cold burst, no warm re-encode, and a 1 MiB payload ceiling. Also covered
+atomic replacement, Metro-North removal/restoration, changing files during a build, failure retry and
+header isolation. Browser and full-suite results belong to the exact-head CI run.
+
 ## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
 
 - Reproduced first (scratch simulation, 300 walks per accuracy, 200 m up 7th Ave then right onto W 44th St, 1 fix/s, Gaussian error 0.6 x accuracy per axis, through the real `filterFix`, `smooth`, `matchRoute`, `guidance`, `announcement`): plain "turn now" more than 40 m before the corner in 0/288 walks at ±10 m, 4/258 at ±25 m, 20/217 at ±40 m, 36/144 at ±60 m, 44/153 at ±80 m.

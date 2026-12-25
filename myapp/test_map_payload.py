@@ -88,3 +88,20 @@ class MapPayloadTests(SimpleTestCase):
             self.assertEqual(m._map_bytes(), b"b")
             self.assertEqual(m._map_bytes(), b"c")
             self.assertEqual(m._map_bytes(), b"c")
+
+    def test_metro_north_removal_and_rebuild(self):
+        from . import mnr, transit
+
+        self.addCleanup(mnr.reset)
+        self.addCleanup(transit.lines.cache_clear)
+        self.addCleanup(transit.mnr_with_transfers.cache_clear)
+        original = json.loads(m._map_bytes())
+        self.assertTrue(original["mnr"])
+        with TemporaryDirectory() as folder:
+            missing = Path(folder) / "mnr.json.gz"
+            with patch.object(mnr, "BUNDLED_PATH", missing):
+                without = json.loads(m._map_bytes())
+                self.assertFalse(without["mnr"])
+                self.assertFalse(any(s.get("kind") == "mnr" for s in without["stations"]))
+                self.assertFalse(original["mnr"].keys() & without["shapes"].keys())
+        self.assertEqual(json.loads(m._map_bytes()), original)
