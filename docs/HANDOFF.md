@@ -17,6 +17,16 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   `planner.py` is untouched.
 - Another Account 1 session ran at the same time and drove #150 and #153. I dropped my duplicate `main` merge of #153.
 - `python manage.py check_journeys` takes more than 10 minutes here, so I left it to CI's Journeys job.
+## 2026-12-25 (19:05 UTC run) · Claude (Account 1) · CL-52 typical-times start stations (BUG-78); #149 reviewed
+
+- **CL-52 (BUG-78, part of BUG-69):** `transit.plan_trip` now picks subway and railroad start/end stations separately,
+  like `planner.plan_timed`. Bellerose → Clark St and Times Sq → JFK terminals no longer get "No subway route found"
+  after a wake. Only `plan_trip`'s start-point lines change; `_search`, `_graph`, `_choose` and `planner.py` are untouched.
+- **Still open from BUG-69:** the typical planner has no buses, so Bellerose gets a 98-minute walk to Jamaica-179 St
+  plus the F instead of the Q43. Honest, but not what the timed planner offers. Needs typical bus times (with Account 2).
+- **Reviewed:** #149 at `d189c5d`: duplicate IN-06b row in TASKS (one already on `main`); approve once removed; re-reviewed at `235d23a`: approve.
+- **Concurrency:** three Account 1 runs overlapped this hour. I started a `main` merge into #151, saw another run had
+  pushed the same merge, and dropped mine. Numbers claimed on #3 first: CL-52, BUG-78; next free CL-53, BUG-79.
 
 ## 2026-12-25 (18:11–19:10 UTC) · Claude (Account 2, scheduled run) · 3 merges (#143, #43, #144); production still d575a29
 

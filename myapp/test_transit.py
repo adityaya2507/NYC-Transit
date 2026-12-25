@@ -400,7 +400,18 @@ class SmarterRoutingTests(SimpleTestCase):
         self.assertIn("fastest", options[0]["labels"])
 
     def test_too_far_from_the_subway(self):
-        self.assertEqual(plan_trip(goal_point=(40.6413, -73.7781), location=self.TIMES_SQUARE)["options"], [])
+        # Out at sea off the Rockaways: no station of any kind within FAR_RADIUS_KM.
+        self.assertEqual(plan_trip(goal_point=(40.45, -73.80), location=self.TIMES_SQUARE)["options"], [])
+
+    def test_jfk_terminals_reach_an_airtrain_station(self):
+        # Before CL-52 the only end points near the terminals were LIRR stations, so a subway trip got
+        # nothing. Now the subway ends at an AirTrain station (the API turns the last walk into the AirTrain).
+        from myapp import airtrain
+
+        options = plan_trip(goal_point=(40.6413, -73.7781), location=self.TIMES_SQUARE)["options"]
+        self.assertTrue(options)
+        last_rides = [next(leg for leg in reversed(o["legs"]) if leg["kind"] == "ride") for o in options]
+        self.assertTrue(all(leg["to"]["name"] in airtrain.TRANSFER_STATIONS for leg in last_rides), last_rides)
 
     def test_api_with_points_and_exclude(self):
         url = f"/api/trip/?lat={self.TANDON[0]}&lon={self.TANDON[1]}&to_lat={self.TIMES_SQUARE[0]}&to_lon={self.TIMES_SQUARE[1]}&to_name=Times%20Square&exclude=A"

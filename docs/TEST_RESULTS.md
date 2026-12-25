@@ -9,6 +9,20 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New `myapp/test_walk_metres.py` (8 tests): 4 fail on `main`, and all 8 pass with the fix.
 - `python manage.py test myapp`: 898 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
 - Not run locally: `python manage.py check_journeys` (more than 10 minutes in this session; left to CI's Journeys job).
+## 2026-12-25 · CL-52 typical-times start stations (BUG-78) · `claude/cl-52-typical-start-stations` · Claude (Account 1)
+
+- New `myapp.test_typical_start_stations` (5 tests): 2 fail on `main` `f6fadf5` (Bellerose → Clark St and back get no
+  options), all pass with the change. `test_transit.test_too_far_from_the_subway` asserted that the JFK terminals got
+  no typical-times trip, which was only because LIRR stations crowded out the subway; it now uses a point at sea, and a
+  new test checks that the JFK trip ends at an AirTrain station (through `/api/trip/` it shows A → AirTrain, 65 min).
+- `python manage.py test myapp`: 885 tests, OK (4 skipped). `npm test`: 194 pass, 0 fail.
+- Before/after on 400 random points (seed 7) to a random subway station, subway only and with the LIRR (800 trips,
+  typical planner): 78 change. 37 empty answers get trips (36 subway-only). 33 keep the same first option and gain
+  choices. 8 change the first option: 6 are 1–26 min quicker, 2 are 1 and 3 min slower (LIRR on; a trip with one ride
+  fewer). An earlier draft that also added railroad stations beyond 2 km made a Wards Island trip lose its 6 → Metro-North
+  option, so far stations of either kind are used only when nothing is within 2 km, as before.
+- Not run: Browser and Journeys (CI runs them). 2017 test timetable not involved (typical planner only).
+
 
 ## 2026-12-25 · CL-48 street-transfer minimum (BUG-70) · `claude/cl-48-street-transfer-minimum` · Claude (Account 1)
 

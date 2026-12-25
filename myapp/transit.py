@@ -1017,12 +1017,33 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         return {"options": []}
     if same_spot(location if start is None else None, goal_point if goal is None else None):
         return {"options": [], "same_place": True}
-    starts = _start_points(start, location, step_free, blocked=blocked)
+    lirr_ends = any(sid in rail_stations() for sid in (start, goal) if sid)
+    modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
+    rail = rail_stations()
+    subway_only = set(stations) - set(rail)
+
+    def near(station_id, point):
+        """Start or end points: the nearest subway stations, plus the nearest railroad stations when
+        the railroads may be ridden, picked separately (as planner.plan_timed does). Mixed, a place by
+        an LIRR station (Bellerose) got only LIRR stations and no subway trip at all (CL-52, BUG-78).
+        As before, a station beyond START_RADIUS_KM is used only when no station of either kind is
+        within it: a far railroad station never joins a trip that has the subway close by."""
+        if station_id is not None:
+            return _start_points(station_id, None, step_free, blocked=blocked)
+        kinds = [_start_points(None, point, step_free, skip=rail, blocked=blocked)]
+        if LIRR in modes:
+            kinds.append(_start_points(None, point, step_free, skip=subway_only, blocked=blocked))
+        easy = walk_minutes(START_RADIUS_KM)
+        found = [p for points in kinds for p in points]
+        close = [p for p in found if p[1] <= easy]
+        return close or found
+
+    starts = near(start, location)
     if goal is not None:
         goals = {sid: 0.0 for sid in (step_free_ends(_siblings(goal), blocked) if step_free else _siblings(goal))}
         end_label = None
     else:
-        goals = dict(walk_limit(_start_points(None, goal_point, step_free, blocked=blocked), max_walk_m, group=_is_rail_station))
+        goals = dict(walk_limit(near(None, goal_point), max_walk_m, group=_is_rail_station))
         end_label = _point_label(goal_point, goal_name)
     starts = walk_limit(starts, max_walk_m, group=_is_rail_station)
     start_label = {"id": start, "name": stations[start]["name"]} if start else _point_label(location, start_name)
@@ -1030,8 +1051,6 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         return {"options": []}
     ends = {sid for sid, _ in starts} | set(goals)  # your own start and end are always allowed (with a warning)
 
-    lirr_ends = any(sid in rail_stations() for sid in (start, goal) if sid)
-    modes = (set(modes) or set(DEFAULT_MODES)) | ({LIRR} if lirr_ends else set())
     excluded = {r.upper() for r in exclude}
     closed = {r for r, status in problems.items() if status in CLOSED_STATUSES}
     suspensions = suspensions or {}
