@@ -353,6 +353,29 @@ CL-32 commit.
 **Reviewed:** #100 (Account 2's docs) at `2fb50ad`: approve. #28 (IN-09 Citi Bike docks) at `ff75af3`: changes
 requested, the map layer shows at most 10 docks (server `MAX_RESULTS`) whatever the view.
 **Asked:** review of #99 (CL-28b) by Account 2, Codex or Muse.
+## 2026-12-25 · Muse · MU-03 stage 1: browser Photon is fallback-only (BUG-08)
+
+**Claimed:** MU-03 on `muse/mu-03-photon-fallback`. The server already asks Photon on every
+autocomplete query; the browser asked again in parallel, doubling load on a fair-use service.
+Now the browser asks only when the server reports Photon degraded or the server search failed
+(the cloud-host-refused case the hedge existed for), and the client minimum query length matches
+the server's 3, so shorter text never leaves the device. Codex changes-requested at `10ab870`
+addressed: a 429 (`limited`) or `offline` answer is honoured, not routed around via browser
+Photon; `MIN_CHARS` is enforced in `searchPlaces` and on Enter (`pickTop`), with local station
+matches still pickable; split ("business near place") data runs only the targeted Photon lookup,
+never the general fallback as well. Licensing/privacy drafts now name the
+Overpass mirrors the browser may contact. **Not done:** Overpass hedge (up to 3 mirrors) and
+OSM tile usage (BUG-10, with CL-03) remain MU-03 follow-ups; search-results attribution in the
+dropdown is still owed. **Coordination:** #106 also touches `place-search.js` (changes requested
+on its `mergePlaces` dedup); whoever merges second rebases — the hunks are separate. #119
+(MU-09 licensing register) also edits the Photon/Overpass rows in `docs/licensing.md` and the
+Photon/Overpass rows in `docs/privacy-policy-draft.md` (plus CHANGELOG/HANDOFF/TASKS/
+TEST_RESULTS): merge this first, then rebase #119 updating its Photon row from "browser and
+server; duplicate calls are BUG-08" to server-side with browser fallback-only — or, if #119
+merges first, drop this PR's licensing/privacy hunks as superseded.
+Independent review requested at exact head (D-011); Account 2 queue unchanged.
+Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+
 ## 2026-12-24 (18:00 UTC) · Claude (Account 1) · CL-33 planned suspensions in the typical-times planner
 
 **Did:** `transit._search(..., closed_stops)` keeps off suspended stations on their line (no boarding, no riding

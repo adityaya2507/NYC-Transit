@@ -158,6 +158,16 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
   `nav-live.js` change: 2 failures.
 - `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
 - `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
+## 2026-12-25 · MU-03 stage 1 Photon fallback · `muse/mu-03-photon-fallback` · Muse
+
+- `node --test myapp/static/myapp/place-search.test.mjs`: 9 pass, 0 fail (fetch stubbed, no live
+  provider calls). Request counts through `searchPlaces`: healthy/429/offline/under-3-chars
+  (typed or full) ask browser Photon never; server-down and degraded ask once; degraded with
+  split data asks once (the targeted near-the-place lookup) and keeps its result.
+- `npm test` in the same worktree: 140 pass, 4 fail — all 4 are `ERR_MODULE_NOT_FOUND: linkedom`
+  (devDependency not installed in this worktree), in components/i18n-render/journey/
+  nav-profile-fixtures tests, unrelated to this change.
+
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides
