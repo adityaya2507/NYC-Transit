@@ -11,6 +11,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 944 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
 - Not run locally: `python manage.py check_journeys` (the journey matrix plans with the timed planner, which this doesn't change; left to CI).
 - Codex's review at `4733d22`: after the bus schedule ends (3 Feb 2027) the stand-in week wasn't flagged. Now `option.bus_schedule_outdated` and `leg.schedule_outdated` are set as in `plan_timed`, for bus options only. 3 new tests (2 fail without the change); 18 in the file. `python manage.py test myapp`: 948 OK (4 skipped); `npm test`: 194 pass.
+## 2026-12-25 · CL-56 bus-stop wording at a subway station (BUG-80) · `claude/cl-56-bus-to-subway-change` · Claude (Account 1)
+
+- Reproduced on `main` (`cad5508`), 2017 fixture: Bellerose → Clark St at 08:00, 13:00 and 21:00 on 12 Jul 2017 had 5 changes with `how: "bus_stop"` at a subway station (Sutphin Blvd-Archer Av, Jamaica-179 St).
+- New `myapp/test_bus_to_subway_change.py` (2 tests): 1 fails on `main`, and both pass with the fix. The other checks that a change onto the Q43 still waits at the bus stop.
+- `python manage.py test myapp`: 932 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
 ## 2026-12-25 · CL-54 blocked ferry landings in the step-free first pass (BUG-79) · `claude/cl-54-blocked-landing-first-pass` · Claude (Account 1)
 - Reproduced on `main` `99e0bea`: Pier 11 → Greenpoint fixture, step-free, `subway` + `nycferry`, Greenpoint landing NF17 blocked. `accessibility.drop_unsafe` logged "step-free check dropped a trip using [('NF17', 'get off'), ('NF17', 'end')]" three times.
 - New `BlockedLandingFirstPassTests` in `myapp.test_step_free_ferry` (2 tests). Both fail on `main` (the logged drops, and the search's `boardable` returns True for a blocked NF87). Both pass with the change.
