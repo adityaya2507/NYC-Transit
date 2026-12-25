@@ -86,12 +86,16 @@ export function planBetween(start, end, { prefer, stepFree, modes, exclude, when
   return getJSON(`/api/trip/?${params}`, { timeout: TRIP_TIMEOUT_MS });
 }
 
-export const getArrivals = (stationId) => getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}`);
+/** Live trains at a station. With `toId` (where you get off), trains that won't stop there say `stops_at: false` (CL-44). */
+export const getArrivals = (stationId, toId) =>
+  getJSON(`/api/arrivals/?station=${encodeURIComponent(stationId)}${toId ? `&to=${encodeURIComponent(toId)}` : ""}`);
 
 /** Minutes until each train that can make this ride (its line or an "or" line, right direction). */
 export function departuresFor(leg, arrivals) {
+  if (leg?.mode === "shuttle") return []; // a shuttle bus (CL-38) has no live times; the line's trains aren't running there
   const routes = [leg.route, ...(leg.also || [])];
-  return (arrivals?.arrivals?.[leg.direction] || []).filter((a) => routes.includes(a.route)).map((a) => a.minutes);
+  // A train that skips your stop, turns short or takes another branch can't make this ride (CL-44).
+  return (arrivals?.arrivals?.[leg.direction] || []).filter((a) => routes.includes(a.route) && a.stops_at !== false).map((a) => a.minutes);
 }
 
 /** Lines in this option that have a problem right now, and the active alerts about them. */
@@ -283,7 +287,7 @@ export function leaveText(option, now = Date.now()) {
 }
 
 /** True when a trip rides a bus or the ferry, so "no live prediction for these trains" would be wrong. */
-export const notOnlyTrains = (option) => option.legs.some((l) => l.kind === "ride" && (l.mode === "bus" || l.mode === "ferry"));
+export const notOnlyTrains = (option) => option.legs.some((l) => l.kind === "ride" && (l.mode === "bus" || l.mode === "ferry" || l.mode === "nycferry" || l.mode === "shuttle"));
 
 /** A small "Live" or "Scheduled" tag: where the first train's time comes from. */
 export function sourceTag(option) {
@@ -292,7 +296,7 @@ export function sourceTag(option) {
   const tag = el("p", `source-tag ${live ? "live" : "scheduled"}`);
   tag.append(el("span", "source-dot"), document.createTextNode(live
     ? t("trip.liveTrain", { time: clockText(fromEpoch(ride.depart)) })
-    : ride?.mode === "bus" || ride?.mode === "ferry" ? t(`${ride.mode}.at`, { time: clockText(fromEpoch(ride.depart)) })
+    : ride?.mode === "bus" || ride?.mode === "ferry" || ride?.mode === "nycferry" || ride?.mode === "shuttle" ? t(`${ride.mode}.at`, { time: clockText(fromEpoch(ride.depart)) })
       : t("trip.scheduledTrain", { time: clockText(fromEpoch(ride?.depart ?? option.leave_at)) })));
   tag.title = t(live ? "trip.liveHelp" : "trip.scheduledHelp");
   return tag;
@@ -302,7 +306,9 @@ export function sourceTag(option) {
 export function routeWords(option) {
   return option.legs.filter((l) => l.kind === "ride").map((l) => {
     const name = l.mode === "bus" ? t("mode.bus", { route: l.route })
+      : l.mode === "shuttle" ? t("shuttle.name", { route: l.route })
       : l.mode === "ferry" ? t("ferry.name")
+        : l.mode === "nycferry" ? t("nycferry.name", { route: l.route_name || l.route })
         : isLirr(l.route) ? t("mode.lirr")
         : isMnr(l.route) ? t("mode.mnr")
           : t("mode.train", { route: l.route });
@@ -314,7 +320,8 @@ export function routeWords(option) {
  *  when to leave. The whole card opens the trip; "Details" reveals the rest without leaving the list. */
 const MODE_PILL_KEY = {
   subway: "mode.subway",
-  bus: "mode.bus",
+  bus: "pill.bus", // not "mode.bus": that one is "{route} bus" in the ride summary (BUG-64)
+  shuttle: "mode.shuttle",
   ferry: "mode.ferry",
   nyc_ferry: "mode.nycFerry",
   citibike: "mode.citibike",
@@ -559,6 +566,8 @@ function stopsTimeline(leg, nextRide, statuses) {
 }
 
 const boardTitle = (leg, statuses) => (leg.mode === "ferry" ? el("h3", "trip-step-title", t("ferry.board"))
+  : leg.mode === "nycferry" ? el("h3", "trip-step-title", t("nycferry.board", { route: leg.route_name || leg.route }))
+  : leg.mode === "shuttle" ? withLines("shuttle.board", [leg.route], statuses, "h3", "trip-step-title")
   : withLines(leg.mode === "bus" ? "bus.board" : "trip.board", rideRoutes(leg), statuses, "h3", "trip-step-title"));
 
 /** "The 2 runs express here: it skips 12 stations (1 stops at every one)" / "Local: ...", from the
@@ -590,8 +599,11 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       // Changing trains in the same station: same platform, or the other side.
       const next = option.legs.slice(i + 1).find((l) => l.kind === "ride");
       mark.append(icon("arrow-down-up"));
-      if (next) body.append(withLines(next.mode === "bus" ? "bus.changeTo" : "trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
+      if (next) body.append(withLines(next.mode === "bus" ? "bus.changeTo" : next.mode === "shuttle" ? "shuttle.changeTo" : "trip.changeTo", rideRoutes(next), statuses, "h3", "trip-step-title"));
       const how = leg.how === "bus_stop" ? t("bus.waitHere", { place: leg.at?.name || "" })
+        : leg.how === "ferry_landing" ? t("nycferry.waitHere", { place: leg.at?.name || "" })
+        : leg.how === "shuttle_stop" ? t("shuttle.waitHere", { place: leg.at?.name || "" })
+        : leg.how === "from_shuttle" ? t("shuttle.enter", { place: leg.at?.name || "" })
         : leg.how === "same_platform"
           ? t("trip.howSame")
           : t("trip.howOther", { place: next?.toward?.[0] || "" });
@@ -639,7 +651,12 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       // What you pay boarding this ride: the fare, nothing (free transfer), or an express step-up.
       const paid = leg.fare_paid;
       if (leg.mode === "ferry") body.append(el("p", "meta", t("ferry.typical")));
+      if (leg.mode === "nycferry") body.append(el("p", "meta", t("nycferry.scheduled")));
+      if (leg.mode === "shuttle") body.append(el("p", "trip-how shuttle-how", t("shuttle.how", { min: leg.every_min || "" })));
       const fareLine = leg.mode === "ferry" ? t("ferry.free")
+        : leg.mode === "nycferry" ? (paid === 0 ? t("nycferry.sameTicket") : Number.isFinite(paid) ? t("nycferry.ticket", { fare: fareText(paid) }) : t("nycferry.unpriced"))
+        : leg.mode === "shuttle" ? t("shuttle.free")
+        : leg.after_shuttle && paid === 0 ? t("shuttle.reentry") // D-014: free re-entry not confirmed by the MTA
         : leg.sir_free ? t("sir.free")
         : isMnr(leg.route) ? (paid === 0 ? t("mnr.sameTicket")
           : Number.isFinite(paid) ? t(leg.mnr_period === "any" ? "mnr.intermediate" : `mnr.cityTicket.${leg.mnr_period === "peak" ? "peak" : "offPeak"}`, { fare: fareText(paid) })
@@ -659,7 +676,7 @@ export function optionSteps(option, { statuses, alerts, departures = {}, fare, w
       const leaving = when.mode === "now" && !isTimed(option) ? departText(departures[i], rides ? elapsed + wait : elapsed) : "";
       if (isTimed(option) && Number.isFinite(leg.depart)) {
         const at = el("p", `trip-live ${leg.live ? "live" : "scheduled"}`);
-        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? (leg.schedule_outdated ? "bus.atEstimated" : "bus.at") : leg.mode === "ferry" ? "ferry.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
+        at.append(icon("clock"), document.createTextNode(t(leg.mode === "bus" ? (leg.schedule_outdated ? "bus.atEstimated" : "bus.at") : leg.mode === "ferry" ? "ferry.at" : leg.mode === "nycferry" ? "nycferry.at" : leg.mode === "shuttle" ? "shuttle.at" : leg.live ? "trip.trainAtLive" : "trip.trainAt", { time: clockText(fromEpoch(leg.depart)) })));
         body.append(at);
       }
       if (leg.mode === "bus" && Array.isArray(departures[i]) && departures[i].length) {

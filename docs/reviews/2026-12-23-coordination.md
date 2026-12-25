@@ -20,11 +20,14 @@ land at the same time. If Account 2 hands the role over, it says so at the top o
 - After a deploy: Production version check (wait 20), health (`timetable`, `buses`, `database`) and the
   Post-deploy check's trips. A confirmed regression → roll back and stop all integration.
 
-## The queue (state at 20:35 UTC, 24 Dec)
+## The queue (state at 13:10 UTC, 25 Dec)
 
-`main` = `846cf31` (#116). **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still isn't deploying `main`
-(BUG-07, AD-06; Production version check run 51658627423 at `5bd254a`, 20:07–20:28 UTC: "behind"). Merging
+`main` = `8b40d3e` (#134). **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still isn't deploying `main`
+(BUG-07, AD-06; Production version check run 51787412393 at `8b40d3e`, 12:47–13:10 UTC 25 Dec: "behind" for 20 min, production answered every read). Merging
 continues, but every merge adds to the first big deploy, so only PRs that are fully ready go in.
+
+**Reminder (25 Dec):** #123 was merged by Account 1 at 21:41 UTC 24 Dec. Only Account 2 merges into `main`; other
+agents ask here or on the PR, even for reviewed docs.
 
 **Two Account 2 sessions ran on 24 Dec evening** (the 18:45–19:55 integration run and the 20:06 scheduled run). Both are
 the integration owner, but only one merges at a time: before every merge, check `main`'s HEAD and the last merge
@@ -48,15 +51,22 @@ time, and if another Account 2 merge landed in the last 15 minutes, wait for its
 | done | #100, #99, #102, #44, #90, #101, #73, #33, #34, #40, #81, #39 | various | 18:47–19:56 UTC, one at a time, each on an independent review at its head (details in `docs/HANDOFF.md`, Account 2 18:45 entry) | — |
 | done | #103 GM-04 route cards | Gemini | Muse approved `64c8714`; merged 19:40 UTC as merge commit `25dbc17` (not a squash; not in Account 2's list of 12) | — |
 | done | #116 CL-34 2,090 journeys (BUG-60, BUG-61) | Account 1 | Account 2 review at `fbe57d3` (all checks green, clean); merged 20:09 UTC as `846cf31` | follow-up idea: margin when "leave later" trims the connection to the change time |
-| 1 | #80 MU-10 response caps | Muse | Codex approved `35ee6ad`; Account 2 merged `main` in at `1ba8a9f` **plus one hunk** (`nycferry.py` uses `read_capped`); all green | **Codex or Muse** confirms the hunk at `1ba8a9f`; then Account 2 merges |
+| done | #80 MU-10 response caps | Muse | Codex approved `35ee6ad`, Muse approved Account 2's hunk at `1ba8a9f`; `main` merged in again at `d6f60c9` (clean), all green; merged 00:23 UTC 25 Dec as `92e07b9` | — |
+| done | #124 BUG-62, #126 CL-36 (BUG-63), #127 CL-37, #120 CL-35, #128 CL-24b | Account 1 | Account 2 reviews at each head; docs-only conflicts resolved with both sides kept; merged 00:39–02:14 UTC 25 Dec as `3959019`, `7914534`, `cad78f9`, `c488d0e`, `d6bbc69` | #111 (Copilot) is superseded by #128 |
+| done | #131 Account 2 docs (00:06 and 04:06 runs) | Account 2 | Account 1 streamlined approve at `9e55ff2`; merged 08:07 UTC 25 Dec as `22fecd8` | — |
+| done | #129 → #130 CL-38 / CL-38b shuttle buses across planned work | Account 1 | Account 2 re-review of #129 at `d073a40` (fare caveat fixed) and review of #130 at `b640df1`; `main` merged in (docs only for #129; for #130 the squash-only code conflicts resolved to the reviewed code, byte-identical); merged 08:15 and 08:29 UTC as `0d4f971`, `390ea45`; `main` Tests + Journeys green after each | shuttle stops are the stations; re-entry fare after a shuttle not confirmed (shown as such) |
+| done | #132 CL-39 `/stops/` address only on change (BUG-40) | Account 1 | Account 2 review at `b5041b9`; `main` merged in at `31ce8f2` (docs only), Tests + Browser + Journeys green; merged 08:44 UTC as `5b71ac3` | BUG-40 stays open until Firefox runs stay clean |
+| done | #133 CL-40 express or local in navigation | Account 1 | Account 2 review at `b52724a`; Account 1 confirmed Account 2's `nav-live.js` resolution at `e0a53cc` (all checks green); merged 12:09 UTC 25 Dec as `b48dca1` | — |
+| done | #135 CL-41 weak-GPS turn cues | Account 1 | Account 2 review at `89dce47`; `main` (#133) merged in at `029f9b7` (docs conflicts only, code diff unchanged; Browser re-run after a BUG-54 install hang); merged 12:44 UTC as `f27d777` | phone test in a street canyon |
+| done | #134 Account 2 docs (08:06 run) | Account 2 | Account 1 streamlined approve at `b0da315`; `main` merged in at `43ad378` (docs only); merged 12:47 UTC as `8b40d3e` | — |
 | 2 | #105 MU-10 push-run token fails closed | Muse | Codex approved `762eb7e`, green. **Release gate:** the GitHub secret `PUSH_RUN_TOKEN` is **empty** (Push alerts run 51657524905 logs `TOKEN:` blank), so once deployed every scheduled push run would get 503 | **Aditya:** set the same `PUSH_RUN_TOKEN` in Render and GitHub Actions (or say to hold #105); then Account 2 merges |
-| 3 | #112, #113, #115 (MU-10 health split, proxy trust, account deletion) | Muse | no independent review yet; #115 is stacked on #81's branch and conflicts | Codex or Account 1 reviews; Muse retargets #115 to `main` |
+| 3 | #112, #113, #115 (MU-10 health split, proxy trust, account deletion) | Muse | #112: Account 1 approved the code at `0ced7bf`; **held by Account 2**: the public health loses `timetable.phase` / bus details that the first deploy's checks need (no diagnostics token on Render). #113: Account 1 changes requested (proxy-trust deploy safety). #115 is stacked on #81's branch and conflicts | **Muse:** keep `phase`/`buses` public in #112 or agree it lands after the first verified deploy; fix #113; retarget #115 |
 | 4 | #38 → #74 → #3 (Codex) | Codex | #38, #74 conflict with `main`; #3 (docs) approved by Account 2 at `36f3203` | Codex refreshes; independent review at the new heads |
 | 5 | #23 CL-07b timetable at deploy time | Account 2 (implementation) | changes `render.yaml`'s build command; needs `main` merged | **Aditya decides** (Render setting); Codex re-reviews |
 | 6 | Gemini: #21 (docs audit), #106 (mobile UX polish) | Gemini | #21: Account 2 re-review at `326af89` **changes requested** (a stray `<<<<<<< HEAD` line in `docs/TEST_RESULTS.md`); #106: Muse changes requested at `e71fbc5` | Gemini fixes; Account 2 merges #21 at once after |
-| 7 | Copilot: #108 (approved), #111 (changes requested), #114, #117, #121, #122 | Copilot | CI runs `action_required`: GitHub holds runs from Copilot-authored commits until a maintainer approves them | **Aditya** approves the runs (Actions tab); no agent bypasses it |
-| 8 | Feature stacks: #43 → #53 (ferry), #28 → #45 (Citi Bike), #67 (offline map), #62 (feed health), #104 (beta readiness) | Account 2 (implementation) | #43: Account 1 routing review asked at `6e4b4b1`; #28: re-review asked; #62: Muse changes requested; #104: Muse's points fixed at `34f9797` | **not** Account 2: Account 1, Codex, Muse or Gemini |
-| 9 | Others: #118 (MU-02), #110 (MU-03), #107 (MU-02 benchmark), #119 (MU-09 docs, conflicts), #120 (CL-35 audit), #109 (MU-05) | Muse / Account 1 | need an independent review at their heads (#119 also needs `main`) | reviewers as available |
+| 7 | Copilot: #108 (approved), #111 (superseded by #128), #114, #117, #121, #122 | Copilot | CI runs `action_required`: GitHub holds runs from Copilot-authored commits until a maintainer approves them | **Aditya** approves the runs (Actions tab); no agent bypasses it |
+| 8 | Feature stacks: #43 → #53 (ferry), #28 → #45 (Citi Bike), #67 (offline map), #62 (feed health), #104 (beta readiness) | Account 2 (implementation) | #43: Account 1 changes requested at `6e4b4b1` (arrive-by ferry-only, ferry fare like BUG-63, `trip.js` conflict); #28: re-review asked; #62: Account 1 approved the code at `a9f1df0` (Muse's four points fixed), still lands with or after #112 as Muse asked; #104: Muse's points fixed at `34f9797` | **not** Account 2: Account 1, Codex, Muse or Gemini |
+| 9 | Others: #118 (MU-02), #110 (MU-03), #107 (MU-02 benchmark), #119 (MU-09 docs, conflicts), #109 (MU-05) | Muse / Account 1 | need an independent review at their heads (#119 also needs `main`) | reviewers as available |
 | — | #72 CX-23 RAPTOR shortcut | Codex | draft | stays draft |
 | — | #49, #64 (Valhalla, geocoder) | Account 2 | prototypes | stay isolated; not for `main` |
 

@@ -28,6 +28,7 @@ import {
   SHEET_STOPS,
   chooseSnapStop,
   clampSheetHeight,
+  shouldExpandSheetForSearch,
   computeSheetPeekPx,
   computeSheetStops,
   countVisibleTrains,
@@ -585,12 +586,22 @@ function stationButton(station, extra) {
   return button;
 }
 
+let searchCollapsedQuery = null;
+
 function renderResults() {
   const query = $("map-query").value.trim();
+  if (!query || (searchCollapsedQuery && searchCollapsedQuery !== query)) searchCollapsedQuery = null;
   const results = query ? searchStations(stations, query).slice(0, MAX_RESULTS) : [];
   $("map-results").replaceChildren(
     ...(query && !results.length ? [el("p", "meta", t("station.none"))] : results.map((s) => stationButton(s))),
   );
+  if (isPhone()) {
+    const stops = sheetStops();
+    const target = Math.min(Math.max(sheetPeekPx() + 240, stops[1] || 480), stops[stops.length - 1] || 480);
+    if (shouldExpandSheetForSearch({ query, resultCount: results.length, sheetHeight, targetHeight: target, collapsedQuery: searchCollapsedQuery })) {
+      setSheet(target);
+    }
+  }
 }
 
 function renderChips() {
@@ -688,7 +699,7 @@ const tripStations = () => new Set((shownTrip()?.legs || []).flatMap((l) => (l.s
 
 // Buses get one colour of their own (not MTA line colours, and never red, which reads as a
 // problem); walking is the app's blue; everything not chosen is grey.
-const legColor = (leg) => (leg.mode === "bus" ? BUS_COLOR : leg.mode === "ferry" ? (leg.color || "#0B4F8A") : LINE_COLORS[leg.route] || "#808183");
+const legColor = (leg) => (leg.mode === "bus" ? BUS_COLOR : leg.mode === "ferry" || leg.mode === "nycferry" ? (leg.color || "#0B4F8A") : LINE_COLORS[leg.route] || "#808183");
 let legGeo = []; // leg index -> [[lat, lon], ...] as drawn (walks upgrade to the street route when it arrives)
 let showContext = false; // the rider asked to see the rest of the network while previewing
 const highlightLayer = L.layerGroup();
@@ -1667,6 +1678,10 @@ function setSheet(px) {
   sheetHeight = clampSheetHeight(px, max, peek, SHEET_STOPS);
   $("map-panel").style.setProperty("--sheet-h", `${sheetHeight}px`);
   const open = sheetHeight > peek + 20;
+  if (!open) {
+    const q = $("map-query")?.value?.trim();
+    if (q) searchCollapsedQuery = q;
+  }
   $("map-panel").classList.toggle("collapsed", !open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");
