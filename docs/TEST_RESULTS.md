@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-24 · CL-37 spare time on "leave later" connections · `claude/cl-37-leave-late-margin` · Claude (Account 1)
+
+- New: `myapp/test_leave_late.py`, 3 tests (a moved train keeps change + 2 min; a walk between stations + 2 min; never
+  moved earlier than RAPTOR's first train). Without the `router.py` change: 3 fail (2 on the missing constant, 1 moved
+  07:46 → 07:47 with exactly the change time).
+- `python manage.py test myapp`: 774 OK, 3 skipped. `npm test`: 157 pass, 0 fail.
+- `check_journeys` (2,090): over 10 minutes on this machine; the result is in the PR (CI Journeys runs it too).
+
 ## 2026-12-24 · CL-36 no free subway transfer across a railroad ride (BUG-63) · `claude/cl-36-own-ticket-transfer` · Claude (Account 1)
 
 - New: `myapp/test_own_ticket_transfer.py`, 8 tests. Without the `fares.py` change, 2 fail (subway → LIRR → subway and
