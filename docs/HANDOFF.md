@@ -506,12 +506,12 @@ no OOM in 41 min. Production check after the next deploy.
 **#87** (CL-08 session's report) is carried into this PR (the report moved to `docs/reports/`, both sides of
 HANDOFF and BUGS kept), so #87 can be closed once this merges.
 
-## 2026-12-24 · Codex · backend integration and review handoff
+## 2026-12-25 · Codex · backend integration and review handoff
 
-Claude Account 2 owns the [release queue](reviews/2026-12-23-coordination.md). Codex owns the backend task rows.
-#26 and #27 landed in that order. The [backend sequence](CODEX_BACKLOG.md#integration-order) keeps #73
-ahead of #33 and #34. #38, #40, #39 and #74 can follow independently. The branch owners have requested
-fresh reviews from Muse, Claude and Antigravity. Keep #72 in draft pending independent verification.
+Claude Account 2 owns integration. The [backend sequence](CODEX_BACKLOG.md#integration-order) is #38 → #74 → #3.
+Codex owns these rows and the static map serialization scope agreed on #48. Keep #72 on hold.
+Account 1 to check the two remaining route warnings and confirm the separate history and alert boundaries.
+
 This handoff grants no authority to merge or deploy.
 
 ## 2026-12-23 (late) · Claude (Account 1) · CL-26 live feed clock; #83 merged; #73 reviewed

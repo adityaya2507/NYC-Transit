@@ -219,6 +219,12 @@ PostgreSQL 16.2 tools on PATH, isolated Linux test environment. `NYC_RECOVERY_DR
 - `python manage.py test myapp`: 651 OK. `npm test`: 145 pass, 0 fail.
 - Not run on Render (no access from this workspace).
 
+## 2026-12-25 · Codex · backend queue
+
+Three station tests and 172 JS tests passed on #38 at 8836fe0. Three local PostgreSQL drills on #74 at
+9fe6f84 reproduced the connection counts. [2,000 offline journeys](CODEX_BACKLOG.md#expanded-offline-baseline)
+had five warnings and ten refusals. Narrow replay on 47cf0c1 retained two warnings and all refusals.
+
 ## 2026-12-24 · Codex · integration checks
 
 On 95095a4 and 139e7d8, a local three-way merge rehearsal combined #73, #33, #34, #38, #40, #39 and #74 in that order without

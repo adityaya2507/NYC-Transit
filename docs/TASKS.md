@@ -115,14 +115,14 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 | ID | Task and completion check | Status | Coordination |
 |---|---|---|---|
 | CX-11 | Station catalog snapshot and lookup consistency | [in review](https://github.com/adityaya2507/NYC-Transit/pull/38) | Codex, 2026-12-24 · codex/cx-11-station-catalog · myapp/stations.py, test_station_catalog_perf.py, docs |
-| CX-12 | Offline regression budgets and deterministic limit tests | [in review](https://github.com/adityaya2507/NYC-Transit/pull/39) | Codex, 2026-12-24 · codex/cx-12-offline-bench · myapp/test_backend_workload.py, test_feedback.py, test_nav.py, test_security.py, docs |
-| CX-13 | PostgreSQL restore in an isolated database | [in review](https://github.com/adityaya2507/NYC-Transit/pull/40) | Codex, 2026-12-24 · codex/cx-13-recovery · myapp/test_recovery.py, docs |
+| CX-12 | Offline regression budgets and deterministic limit tests | [merged](https://github.com/adityaya2507/NYC-Transit/pull/39) | Codex, 2026-12-24 · codex/cx-12-offline-bench · myapp/test_backend_workload.py, test_feedback.py, test_nav.py, test_security.py, docs |
+| CX-13 | PostgreSQL restore in an isolated database | [merged](https://github.com/adityaya2507/NYC-Transit/pull/40) | Codex, 2026-12-24 · codex/cx-13-recovery · myapp/test_recovery.py, docs |
 | CX-14 | Coalesce concurrent identical reads outside history. Prove one invocation per key and release waiters after errors. | open | Claude, separate from CX-05 and existing arrival locks |
 | CX-15 | Measure connection reuse and peak sessions under eight threads. Verify cleanup after outages before considering any pool. | [in review](https://github.com/adityaya2507/NYC-Transit/pull/74) | Codex, 2026-12-24 · codex/cx-15-connection-lifetime · docs/connection-drill.md and coordination docs only |
 | CX-16 | Bound non-history caches by retained bytes and age. Test prolonged key churn, import and expiry. | open | Claude, separate from CX-03/04 |
 | CX-17 | Trace background jobs and bound simultaneous workers. Exercise retry, shutdown and duplicate writes. | open | Claude on #11, Muse on push |
 | CX-18 | Test overlapping feed refreshes, worker isolation and source age. Preserve unavailable states when timestamps cannot establish freshness. | open | Both Claude accounts |
-| CX-19 | Profile large response serialization beyond CX-11. Verify full response equivalence and retained memory before caching. | open | Map and line owners |
+| CX-19 | Profile large response serialization beyond CX-11. Verify full response equivalence and retained memory before caching. | in progress | Codex · 2026-12-24 · codex/cx-19-map-payload · map_data.py and test_map_payload.py per #48 |
 | CX-20 | Identify slow queries using synthetic plans and query fingerprints without parameters. Test overhead and exclude user data. | open | Muse on logging |
 | CX-21 | Extend #39 regression budgets with paired repeat runs, queue-inclusive timings and stable SQL ceilings. Avoid wall-time CI gates on shared runners. | open | Muse |
 | CX-23 | Compare 500 deterministic borough journeys, count redundant RAPTOR runs and verify serialized alternatives, arrivals, accessibility and fares. | [draft](https://github.com/adityaya2507/NYC-Transit/pull/72) | Codex 2026-12-23, codex/cx-23-routing-benchmark, isolated router.py experiment and test_route_benchmark.py per #39. Claude Account 1 owns runtime. |
@@ -134,8 +134,8 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 
 | ID | Task | Status | Owner / date | Branch | Expected files |
 |---|---|---|---|---|---|
-| CX-07 | Atomic daily counts | [in review](https://github.com/adityaya2507/NYC-Transit/pull/33) | Codex 2026-12-24 | codex/cx-07-counter | myapp/ (feedback.py, daily_counters.py, test_daily_counters.py), coordination docs |
-| CX-01 | Batch push route reads (#3) | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-01-push-queries) | Codex 2026-12-23 | codex/cx-01-push-queries | myapp/push.py, myapp/test_push_queries.py, coordination docs |
-| CX-10 | Grouped staff feedback totals | [in review](https://github.com/adityaya2507/NYC-Transit/pull/34) | Codex 2026-12-24 | codex/cx-10-metrics | myapp/ (feedback.py, feedback_metrics.py, test_feedback_metrics.py), coordination docs |
-| CX-09 | Bound push subscription memory after #26 | [in review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex/cx-09-push-pages) | Codex 2026-12-23 | codex/cx-09-push-pages | myapp/push.py, myapp/test_push_queries.py, coordination docs |
-| CX-22 | Station arrival freshness | [in review](https://github.com/adityaya2507/NYC-Transit/pull/73) | Codex 2026-12-24 | codex/cx-22-arrival-freshness | myapp/ (arrivals.py, test_arrival_freshness.py, test_transit.py), coordination docs |
+| CX-07 | Atomic daily counts | [merged](https://github.com/adityaya2507/NYC-Transit/pull/33) | Codex 2026-12-24 | codex/cx-07-counter | myapp/ (feedback.py, daily_counters.py, test_daily_counters.py), coordination docs |
+| CX-01 | Batch push route reads (#3) | [merged](https://github.com/adityaya2507/NYC-Transit/pull/26) | Codex 2026-12-23 | codex/cx-01-push-queries | myapp/push.py, myapp/test_push_queries.py, coordination docs |
+| CX-10 | Grouped staff feedback totals | [merged](https://github.com/adityaya2507/NYC-Transit/pull/34) | Codex 2026-12-24 | codex/cx-10-metrics | myapp/ (feedback.py, feedback_metrics.py, test_feedback_metrics.py), coordination docs |
+| CX-09 | Bound push subscription memory after #26 | [merged](https://github.com/adityaya2507/NYC-Transit/pull/27) | Codex 2026-12-23 | codex/cx-09-push-pages | myapp/push.py, myapp/test_push_queries.py, coordination docs |
+| CX-22 | Station arrival freshness | [merged](https://github.com/adityaya2507/NYC-Transit/pull/73) | Codex 2026-12-24 | codex/cx-22-arrival-freshness | myapp/ (arrivals.py, test_arrival_freshness.py, test_transit.py), coordination docs |

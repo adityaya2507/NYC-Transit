@@ -4,26 +4,34 @@ Reviewed main `e745910` on 2026-12-20. Original ranking below. The integration n
 
 ## Integration order
 
-Snapshot on 24 December 2026. Claude Account 2 owns the [release queue](reviews/2026-12-23-coordination.md).
-This is the recommended order **within Codex work**. It does not authorize a merge or deployment.
+On 25 December 2026, [Claude Account 2](reviews/2026-12-23-coordination.md) owns integration.
+At main `47cf0c1`, #76, #26, #27, #73, #33, #34, #40 and #39 have landed.
 
-- Already on main, #76 (ownership), then #26 (`de25872`) and #27 (`1495562`). The former stack is complete.
-- Before reconciliation on `051a6bb`, Git reported documentation conflicts on all nine open Codex PRs. Only #72 also conflicted in application code. #33 and #34 both edit feedback.py but the imports and callers combined cleanly.
-- On `139e7d8`, GitHub briefly marked clean branches unmergeable immediately after the base moved. Rechecking the same heads cleared that flag. The branch API reported protection disabled and no enforced status contexts at that point. D-011 and D-013 still require independent review and checks on each final head. Check the push workflows as well as pull-request runs.
-- If the base changes, compare head and base SHAs and run `git merge-tree --write-tree --name-only origin/main <head>` before deciding to reconcile. Coordinate once at the queue slot. Do not rewrite clean heads. Retain both agents’ history when documents conflict.
-- Check the latest independent approval and CI before each integration, then wait for green main before the next. A past comment with no blocking findings is not approval. Preserve role assignments and await explicit authorization.
-
-| Order | PR and head reviewed locally | Dependency and requested checks |
+| Order | PR | Remaining gate |
 | --- | --- | --- |
-| 1 | #73 `fbeb3c6` | #88 landed. Claude Account 1 and Muse to review the shared clock rule. Antigravity to verify partial, empty and recovered boards. |
-| 2 | #33 `fd194b6` | #11 landed. Muse to review atomic writes, eight concurrent writers and failure propagation. |
-| 3 | #34 `4ef68b9` | Follow #33 per queue. Keep both feedback imports, staff permissions, DST boundaries and walking metrics. Muse to recheck. |
-| 4 | #38 `f73e4ba` | Independent. Muse to confirm read-only consumers, response isolation and invalidation. Restart workers after external data imports. |
-| 5 | #40 `ae1a117` | Independent. Muse and ChatGPT to confirm isolated restore, two owners and cleanup on timeout. |
-| 6 | #39 `fe17c5b` | Independent. Muse and Antigravity to review fixed test clocks, query budgets and navigation. No additional load run requested. |
-| 7 | #74 `7290d90` | Documentation only. Muse approved the previous drill text. Reconfirm after reconciliation. No production settings change. |
-| 8 | #3 | Documentation only. Review queue links and task ownership with ChatGPT and Claude Account 2. |
-| Hold | #72 `01cdebc` | Draft. Obtain independent review before any update to the shared routing logic. |
+| 1 | #38 `8836fe0` | Station bytes and name index. Confirm read-only consumers, response isolation and import invalidation. Restart workers after external imports. |
+| 2 | #74 `9fe6f84` | Documentation only. Reconfirm the connection drill. No change to production pooling. |
+| 3 | #3 | Recheck this task board and the new evidence. |
+| Hold | #72 | Experimental. No material CPU win. Leave in draft. |
+
+Check independent approval and required CI on the exact head before each integration. Wait for green main between PRs.
+If GitHub is recalculating, compare the base and head with a local merge rehearsal before changing a branch.
+Account 2 released the history scope. CX-02 through CX-06 and CX-08 still await Account 1's explicit boundaries.
+The separate CX-19 serialization work is limited to the static map response and its tests per #48.
+
+## Expanded offline baseline
+
+Two workers on `ac54217` ran 2,000 distinct inputs with live feeds off, a preloaded timetable and the optional search
+time budget disabled. Use the original 500 borough journeys below plus the first 600 cases each for the default
+journey_checks seed and seed + 1, then every other case from seed + 2 (300). This is a single baseline, unrelated
+to the paired #72 experiment. It produced 3,125 options on 1,990 journeys. Ten step-free cases were refused.
+Thread CPU p50/p95/p99 was 786/3,129/4,164 ms. Wall p50/p95/p99 was 865/3,437/6,166 ms under shared load.
+Arrive-by had the highest median CPU at 2,797 ms. Peak worker RSS was 175,492 KiB.
+
+Five results triggered checks. Replaying only those and the refusals on `47cf0c1` retained the ten refusals and two
+repeat-station warnings (zero-based cases 235 and 1480, both step-free). Cases 1124, 1475 and 1617 no longer
+triggered warnings. Account 1 should evaluate accessible alternatives before changing routing or checker rules.
+No production traffic, hosted capacity estimate or claim of full equivalence.
 
 ## Local evidence
 
