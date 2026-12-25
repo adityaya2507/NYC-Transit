@@ -6,9 +6,12 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ## 2026-12-25 · Muse · MU-10 proxy-header trust gating (`muse/mu-10-proxy-trust`)
 
-**Did:** `X-Forwarded-For` and `X-Forwarded-Proto` are now honoured only when
-`TRUST_PROXY_HEADERS=1`, which `render.yaml` sets for the Render deployment (its proxy appends
-the address it saw, so the last entry still counts there, exactly as before). Anywhere else the
+**Did:** `X-Forwarded-For` and `X-Forwarded-Proto` are now honoured only behind the known
+proxy: on Render (`RENDER=true`; its proxy appends the address it saw, so the last entry still
+counts there, exactly as before) trust defaults on, and `TRUST_PROXY_HEADERS=0/1` overrides
+either way — so the live service, which was not created from `render.yaml`, needs no manual
+env change and visitors never share one rate-limit bucket for the proxy address (Claude
+Account 1's review of #113). Anywhere else the
 headers are ignored and `REMOTE_ADDR` / the real scheme are used. Addresses are parsed and
 normalised with `ipaddress`; an unparseable forwarded entry falls back to `REMOTE_ADDR`.
 Rate-limit keys (API middleware, geocode, places, walking, admin login throttle) bucket IPv6

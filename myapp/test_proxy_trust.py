@@ -1,16 +1,36 @@
 """Proxy-header trust (MU-10): X-Forwarded-For counts only behind a known proxy.
 
-render.yaml sets TRUST_PROXY_HEADERS=1 for the Render deployment, where the
-proxy appends the address it saw. Everywhere else the header is client input
-and must not choose the apparent visitor address for rate limits or /admin/.
+On Render (RENDER=true, its proxy appends the address it saw) trust defaults
+on, so a service not created from render.yaml still rate-limits per visitor
+instead of sharing one bucket for the proxy address; TRUST_PROXY_HEADERS=0/1
+overrides either way. Everywhere else the header is client input and must not
+choose the apparent visitor address for rate limits or /admin/.
 """
 from django.core.cache import cache
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
+from nyctransit.settings import _trust_proxy_headers
+
 from . import geocode, middleware
 
 FACTORY = RequestFactory()
+
+
+class TrustDefaultTests(SimpleTestCase):
+    def test_render_defaults_on_without_the_variable(self):
+        # The live service was not created from render.yaml, so the variable
+        # may be absent there; trust must still be on or every visitor
+        # shares the proxy address's rate-limit bucket.
+        self.assertTrue(_trust_proxy_headers({"RENDER": "true"}))
+
+    def test_explicit_setting_wins_either_way(self):
+        self.assertFalse(_trust_proxy_headers({"RENDER": "true", "TRUST_PROXY_HEADERS": "0"}))
+        self.assertTrue(_trust_proxy_headers({"TRUST_PROXY_HEADERS": "1"}))
+
+    def test_elsewhere_defaults_off(self):
+        self.assertFalse(_trust_proxy_headers({}))
+        self.assertFalse(_trust_proxy_headers({"TRUST_PROXY_HEADERS": "yes"}))
 
 
 def request(**meta):

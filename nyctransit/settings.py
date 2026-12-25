@@ -36,10 +36,17 @@ ALLOWED_HOSTS = [".elasticbeanstalk.com", ".onrender.com", "localhost", "127.0.0
 ALLOWED_HOSTS += [h for h in os.environ.get('EXTRA_ALLOWED_HOSTS', '').split(',') if h]
 CSRF_TRUSTED_ORIGINS = ["https://*.onrender.com"]
 # Only trust X-Forwarded-For / X-Forwarded-Proto when a known proxy in front of
-# the app appends/sets them. render.yaml sets TRUST_PROXY_HEADERS=1 for the
-# Render deployment; anywhere else the headers are ignored and REMOTE_ADDR /
+# the app appends/sets them. On Render (it sets RENDER=true, and its proxy
+# appends the address it saw) trust defaults on, so a service that was not
+# created from render.yaml still gets per-visitor rate limits instead of one
+# shared bucket for the proxy address; TRUST_PROXY_HEADERS=0/1 overrides the
+# default either way. Anywhere else the headers are ignored and REMOTE_ADDR /
 # the real scheme are used (see myapp.geocode.client_ip).
-TRUST_PROXY_HEADERS = os.environ.get('TRUST_PROXY_HEADERS', '0') == '1'
+def _trust_proxy_headers(env):
+    return env.get('TRUST_PROXY_HEADERS', '1' if env.get('RENDER') else '0') == '1'
+
+
+TRUST_PROXY_HEADERS = _trust_proxy_headers(os.environ)
 # Render terminates HTTPS in front of the app and says so in this header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if TRUST_PROXY_HEADERS else None
 # Send just our site's address (never the page path) with requests to other sites.

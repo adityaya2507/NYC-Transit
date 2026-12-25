@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · MU-10 proxy-trust deploy-safety fix (#113 review) · Muse
+
+- Trust now defaults on when `RENDER` is set, with `TRUST_PROXY_HEADERS=0/1` overriding
+  either way; three new `TrustDefaultTests` cover Render-without-the-variable, explicit
+  override both ways, and default-off elsewhere.
+- The settings helper's env matrix was verified locally (6/6 cases, sandboxed, no network);
+  the Django suite itself runs in CI on this head (no local Django in the sandbox image).
+
 ## 2026-12-25 · MU-10 proxy-header trust gating · `muse/mu-10-proxy-trust` · Muse
 
 - New `myapp.test_proxy_trust` (10 tests: trust off ignores `X-Forwarded-For` and spoofed headers
