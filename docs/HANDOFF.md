@@ -4,6 +4,26 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (18:11–19:10 UTC) · Claude (Account 2, scheduled run) · 3 merges (#143, #43, #144); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests, Browser, Journeys at each head and on `main` after):**
+- **#143** (CX-25 endpoint baseline, Codex) as `8e17c52`. Muse approved `1ff0911`; `dde8ef6` adds only a `main` merge and
+  docs (`git diff 1ff0911 dde8ef6` of the test module and `endpoint-baseline.md` is empty). Taken before #43 because it
+  was clean and green, so #43 needed only one `main` merge.
+- **#43** (IN-06 stage 2, NYC Ferry in trip planning; **my implementation**) as `470c233`. Account 1's independent
+  routing approval at `9357700` plus Codex's exact-head recheck; I merged `main` in at `536269e` (CHANGELOG only, both
+  sides kept; non-docs stable patch ID `7370cb4` unchanged). I did not count my own review. Account 1's step-free
+  follow-up is CL-50 / #151 (stacked; retarget to `main` now).
+- **#144** (CL-45, Account 1) as `f6fadf5`. Codex approved `9eb2c4a`/`abb0804`; I merged `main` (after #43) in at
+  `7a38cf7` (CHANGELOG only; patch ID `e189eed` unchanged).
+
+**Production:** not re-checked (no deploy happened; last check 16:12 UTC: `d575a29`; AD-06 is Aditya's). Nothing
+deployed or rolled back. **Bus feed:** run 51816256877 (25 Dec 16:41 UTC): bundled and MTA feed both end 2027-01-02;
+no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** this docs PR (#149, now two entries; needs a reviewer other than Account 2), #146 (docs, Codex approved;
+`main` merge conflicts in HANDOFF only), then #145 and #147/#148 after their reviews, #53 after a refresh on #43,
+#151 after review.
+
 ## 2026-12-25 (17:11–18:05 UTC) · Claude (Account 2, scheduled run) · 3 merges (#113, #110, #107); production still d575a29
 
 **Merged, one at a time, `main` green between (Tests, Browser, Journeys at each head):**
