@@ -288,6 +288,7 @@ def trip_fare(legs):
     rides_paid = 0
     notes = []
     prev = None  # previous ride: (kind, arrive)
+    last_omny = None  # kind of the last ride paid with OMNY (a railroad ride in between doesn't change it)
     left_subway = False  # walked out of the subway since the last subway ride
     express = lirr = False
     lirr_unpriced = False
@@ -371,10 +372,10 @@ def trip_fare(legs):
             express = express or kind == "express"
         elif kind == "subway" and prev[0] == "subway" and not left_subway:
             pass  # changing trains inside the subway
-        elif transfer_left and in_window and not (kind == "subway" and prev[0] == "subway"):
+        elif transfer_left and in_window and not (kind == "subway" and last_omny == "subway"):
             # (OMNY's free transfer is subway<->bus and bus<->bus; walking out of the subway and
-            # back in is a new fare)
-            if kind == "express" and prev[0] != "express":
+            # back in is a new fare, and so is riding the LIRR or Metro-North in between: BUG-63)
+            if kind == "express" and last_omny != "express":
                 total += EXPRESS - BASE  # step-up to an express bus
                 notes.append("express_step_up")
                 express = True
@@ -388,6 +389,7 @@ def trip_fare(legs):
         leg["fare_paid"] = round(total - before, 2)  # what you pay boarding this ride (0 = free transfer)
         left_subway = False
         prev = (kind, leg.get("arrive"))
+        last_omny = kind
     return {"total": round(total, 2), "rides_paid": rides_paid, "express": express, "lirr": lirr,
             "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes,
             "lirr_unpriced": lirr_unpriced, "mnr": mnr, "mnr_unpriced": mnr_unpriced,
