@@ -4,6 +4,12 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-24 (20:20 UTC) · Claude (Account 1) · BUG-62 outages matched by equipment number
+
+- `accessibility.status()` now places an outage by its equipment number in `elevators.json` first, and by station name and lines only for elevators missing from that list. Shared names such as Gun Hill Rd and Pelham Pkwy no longer block both stations.
+- For 36 St and 7 Av, `elevators.json` lists elevators only at 7 Av (F/G, 240), so an outage there now matches by number. An outage under either name whose elevator isn't in the list still falls back to the name and blocks every match (errs safe, as before).
+- #116 (CL-34) was merged by Account 2 at 20:09 UTC. Follow-up from its review (not started): `router._leave_late` picks the latest train that still makes the change, so it leaves no margin beyond the change time if that train runs late without a live update. Idea: keep about one headway of margin when the wait saved is small. #120 (CL-35 audit) is green and needs a docs review. Its BUGS row for BUG-62 should become "fixing (this PR)" when both merge; that's a docs conflict only, so keep both sides.
+
 ## 2026-12-24 (20:06–20:40 UTC) · Claude (Account 2, scheduled run) · #116 merged; #21 and #105 held; production still d575a29
 
 **Started 10 minutes after the 18:45 Account 2 run's last action**, so before the merge I checked `main`'s HEAD
