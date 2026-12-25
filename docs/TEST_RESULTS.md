@@ -3,6 +3,19 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-38 replacement shuttle buses · `claude/cl-38-shuttle-buses` · Claude (Account 1)
+
+- New `myapp/test_shuttles.py`, 16 tests: alert text (shuttle bus yes, shuttle train no); `suspensions_at` lists
+  shuttles only for suspensions that name stations and offer buses; shuttle routes (both directions, last open
+  station to first open one, 2x train time + 30 s a stop, every 10 min past midnight, end-of-line closure, unknown
+  line or station); RAPTOR rides a shuttle through closed stations; planner: 191 St by train then shuttle, Cathedral
+  Pkwy to 215 St train → shuttle → train for one $3 fare, no train on the closed stretch, `_rides_through` ignores
+  shuttles; journey rules; subway → shuttle → subway fare.
+- JS: `nav-core.test.mjs` (`changeHow`, `busLike`, `isShuttle`) and `trip.test.mjs` (no live times for a shuttle,
+  `routeWords`). Without the `trip.js`/`nav-core.js` changes: 3 fail.
+- `python manage.py test myapp`: 804 OK, 3 skipped. `npm test`: 159 pass, 0 fail.
+- Journey suite: 60 new `planned_work_shuttle` journeys (2,150 in all); the 60 alone: 0 wrong, 21 use a shuttle.
+
 ## 2026-12-24 · CL-37 spare time on "leave later" connections · `claude/cl-37-leave-late-margin` · Claude (Account 1)
 
 - New: `myapp/test_leave_late.py`, 3 tests (a moved train keeps change + 2 min; a walk between stations + 2 min; never

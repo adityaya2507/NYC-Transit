@@ -16,6 +16,7 @@ from . import buses as bus
 from . import lirr as lirr_timetable
 from . import mnr as mnr_timetable
 from . import ferry
+from . import shuttles as shuttle_buses
 from . import router, timetable
 from . import transit as tr
 from .schedule import _day as service_date
@@ -44,8 +45,10 @@ BUS_FALLBACK_STOPS = 6
 BUS_WINDOW_AFTER_SECONDS = 3 * 3600
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
 NEARBY_START_WALK_SECONDS = 8 * 60  # from a station: other lines this close on foot count as alternatives (Clark St -> High St)
-NO_SIBLING_MODES = ("bus", "ferry", "lirr")  # modes whose "same ride" lines aren't looked up (see _same_ride_lines)
-RAIL_MODES = ("lirr", "mnr")  # railroads: own ticket and timetable, offered unasked only when clearly quicker
+NO_SIBLING_MODES = ("bus", "ferry", "lirr", "shuttle")  # modes whose "same ride" lines aren't looked up (see _same_ride_lines)
+RAIL_MODES = ("lirr", "mnr")
+SHUTTLE_STOP = "shuttle_stop"  # a change from a train to a replacement shuttle bus (CL-38)
+FROM_SHUTTLE = "from_shuttle"  # and from the shuttle bus back to a train  # railroads: own ticket and timetable, offered unasked only when clearly quicker
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 # An express bus costs $7.25 against $3.00 (review of #50): it leads the list only when it beats the best
 # regular-fare trip by this much, and each extra express boarding (another $7.25) must save this much too.
@@ -353,6 +356,17 @@ def _merge_network(ctx, extras):
     return routes, serving, walks
 
 
+def _with_routes(routes, serving, more):
+    """The network plus `more` routes, leaving the shared lists untouched."""
+    if not more:
+        return routes, serving
+    serving = dict(serving)
+    for ri, r in enumerate(more, start=len(routes)):
+        for i, sid in enumerate(r.stops):
+            serving[sid] = serving.get(sid, []) + [(ri, i)]
+    return routes + more, serving
+
+
 def _place(n):
     if bus.is_node(n):
         schedule = bus.current()
@@ -474,6 +488,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         ctx, location if start is None else None, goal_point if goal is None else None, far,
         at_seconds=timetable.service_day(moment)[1])
     routes_all, serving_all, walks_all = _merge_network(ctx, extras)
+    # CL-38: free shuttle buses across a suspended stretch, when its alert says they run
+    routes_all, serving_all = _with_routes(routes_all, serving_all,
+                                           shuttle_buses.shuttle_routes(table, suspensions.get("shuttles")))
     if extras:
         starts = starts + tr.walk_limit(extras[1], max_walk_m, seconds=True)
         goals = {**goals, **{n: w for n, w in tr.walk_limit(list(extras[2].items()), max_walk_m, seconds=True) if n not in goals}}
@@ -679,7 +696,7 @@ def _latest_departure(run, target, earliest, options):
 def _rides_through(journey, segments):
     """Does a scheduled ride in `journey` board, leave or pass a station where its line is suspended?"""
     for p in journey["parts"]:
-        if p[0] == "ride" and not p[1].live:
+        if p[0] == "ride" and not p[1].live and p[1].mode != shuttle_buses.SHUTTLE_MODE:
             shut = segments.get(p[1].route)
             if shut and any(sid in shut for sid in p[1].stops[p[3]:p[4] + 1]):
                 return True
@@ -894,6 +911,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
             leg = _bus_ride_leg(r, i, k)
         elif r.mode == "ferry":
             leg = ferry.ride_leg(r, tr._place)
+        elif r.mode == shuttle_buses.SHUTTLE_MODE:
+            leg = shuttle_buses.ride_leg(r, i, k)
         else:
             visited = [(sid, (r.offsets[x] - r.offsets[i]) / 60) for x, sid in enumerate(r.stops[i:k + 1], start=i)]
             leg = tr._ride_leg(r.route, r.direction, visited)
@@ -943,7 +962,11 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
                 legs.append(leg)
                 prev_ride = (leg, arrive)
                 continue
-            if r.mode == "bus" or prev_ride[0].get("mode") == "bus":
+            if r.mode == shuttle_buses.SHUTTLE_MODE:
+                how = SHUTTLE_STOP  # out of the station to the shuttle bus stop
+            elif prev_ride[0].get("mode") == shuttle_buses.SHUTTLE_MODE:
+                how = FROM_SHUTTLE  # off the shuttle bus and into the station
+            elif r.mode == "bus" or prev_ride[0].get("mode") == "bus":
                 how = "bus_stop"
             else:
                 how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM

@@ -4,6 +4,29 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (01:40–03:00 UTC) · Claude (Account 1) · CL-38 shuttle buses; #128 reworked; #121 reviewed
+
+**CL-38 (PR on `claude/cl-38-shuttle-buses`):** when a planned suspension's alert says "shuttle bus", trips can ride
+a free shuttle across the closed stretch (`myapp/shuttles.py`, D-014). `planned.suspensions_at` adds `shuttles`;
+`plan_timed` adds the shuttle routes to the network (`_with_routes`, one hunk after `_merge_network`); `_legs` gives
+them `mode: "shuttle"`, `estimated`, `replaces`, and changes `how: "shuttle_stop"` / `"from_shuttle"`. The router lets
+shuttles through closed stations and `_leave_late` never swaps a train for a shuttle. Fares: free, the next train is
+one subway trip. Front end: `trip.js` (title, how, fare, time line, pill), `nav-core.changeHow` / `busLike` (also fixes
+BUG-65), `nav-live.js`, `journey.js`; strings in 6 languages in `i18n-nav.js`.
+**Account 2 (#43):** this touches `planner.py` in four small places (import, `NO_SIBLING_MODES`, the network line
+after `_merge_network`, a `_legs` branch next to the ferry one) and `trip.js`'s ride step. Whoever merges second keeps
+both sides; the ferry and shuttle branches are independent.
+**Limitations:** typical-times planner (`transit.plan_trip`) has no shuttles yet; shuttle stops are the stations
+(the real stop may be a block away); headway and speed are estimates; re-entry fare after a shuttle not verified.
+**#128 (CL-24b) reworked at `29e97b1`:** after a child timeout the table is used only if the file's inode, size or
+ns time changed since before the build (no clock slack), which also covers CP-01's finding on Copilot's #111;
+suggested closing #111 in favour of #128. Someone merged `main` into #128 at `7ed5764` while I worked; I built on it.
+**#121 (Copilot voice) reviewed at `4c38d48`: changes requested** (English voice chosen for Bengali/Chinese text,
+voice on/off toggle removed from Settings, English-only new strings).
+**BUG-64 (new, shared files):** `"mode.bus"` is defined twice per language in `i18n-nav.js`, so ride summaries
+say "Bus → 1 train". Not fixed (trip.js / i18n are shared; claim before editing).
+**Production:** not reachable from this sandbox (proxy 403); nothing deployed by me.
+
 ## 2026-12-24 (22:30 UTC) · Claude (Account 1) · CL-37 spare time on "leave later" connections; #113 reviewed
 
 **CL-37 (`router._leave_late` only):** Account 2's follow-up on #116. A moved train now keeps `LEAVE_LATE_SPARE_SECONDS`

@@ -277,6 +277,8 @@ def _kind(leg):
         return "mnr"
     if leg.get("mode") == "ferry":
         return "ferry"
+    if leg.get("mode") == "shuttle":
+        return "shuttle"
     if leg.get("mode") == "bus":
         return "express" if buses.is_express(leg.get("route")) else "bus"
     return "subway"
@@ -309,6 +311,11 @@ def trip_fare(legs):
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            continue
+        if kind == "shuttle":
+            # A replacement shuttle bus for planned work (CL-38) is free and stands in for the train: the ride
+            # goes on as one subway trip, so the next train is the same fare, as if the line were running.
+            leg["fare_paid"] = 0.0
             continue
         if sir_free(leg):
             leg["fare_paid"] = 0.0  # SIR between stations without fare control: free, no transfer used

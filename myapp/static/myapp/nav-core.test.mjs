@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  airtrainStep, announcement, arrived, boarding, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
+  airtrainStep, announcement, arrived, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
   straightRoute, tripAhead, turnList, upcomingStops,
 } from './nav-core.js';
 
@@ -362,4 +362,16 @@ test('navigation: the AirTrain is its own step, not a walk to the terminal or a 
   // Any other walk or change is unchanged.
   assert.equal(airtrainStep({ kind: 'walk', from: HOWARD_BEACH, to: TERMINAL_4, minutes: 69 }), null);
   assert.equal(airtrainStep({ kind: 'transfer', how: 'same_platform' }), null);
+});
+
+test('shuttle buses (CL-38) are waited for like a bus, and each change says where to go', () => {
+  const shuttle = { kind: 'ride', mode: 'shuttle', route: '1' };
+  assert.ok(isShuttle(shuttle) && busLike(shuttle) && busLike({ mode: 'bus' }));
+  assert.ok(!busLike({ kind: 'ride', route: '1' }) && !isShuttle({ mode: 'bus' }));
+  const at = { name: '116 St-Columbia University' };
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'shuttle_stop', at }), ['shuttle.waitHere', { place: at.name }]);
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'from_shuttle', at }), ['shuttle.enter', { place: at.name }]);
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'bus_stop', at }), ['bus.waitHere', { place: at.name }]);
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'same_platform' }), ['trip.howSame', {}]);
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'other_platform' }, 'Uptown'), ['trip.howOther', { place: 'Uptown' }]);
 });

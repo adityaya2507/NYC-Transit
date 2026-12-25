@@ -10,7 +10,7 @@ import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, exitList, getArrivals, isTimed, minutesUntil } from "./trip.js";
 import { doorText } from "./walk.js";
-import { airtrainStep, boarding, tripAhead } from "./nav-core.js";
+import { airtrainStep, boarding, changeHow as changeHowKey, tripAhead } from "./nav-core.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-journey";
@@ -130,7 +130,7 @@ export function runJourney(container, opts) {
   function changeHow(leg, at) {
     const airtrain = airtrainStep(leg);
     if (airtrain) return t(...airtrain.how);
-    return leg.how === "same_platform" ? t("trip.howSame") : t("trip.howOther", { place: nextRideFrom(at)?.leg.toward?.[0] || "" });
+    return t(...changeHowKey(leg, nextRideFrom(at)?.leg.toward?.[0] || ""));
   }
 
   function stageTitle(stage) {
