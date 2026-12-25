@@ -10,6 +10,7 @@ deploys, move those lines under the deployed commit and date.
 - Trips that start on a bus (eastern Queens, say) now also show the best one taking a different train after the bus, for when the first one is delayed: from Bellerose to Clark St, Q43 → F → 14 St → 2/3 next to Q43 → J/Z → A/C. It never needs a second fare when a one-fare choice exists (BUG-68, CL-46).
 - Step-free trips can use NYC Ferry: with step-free on, a ferry trip between landings NYC Ferry marks step-free is offered instead of being silently dropped. Landings without step-free access are still avoided (CL-50, BUG-74).
 - At stations with several lines (W 4 St, 125 St, Herald Sq) or behind trains that skip your stop, navigation, journey mode and the trip cards now still find your own live train, instead of falling back to the timetable time because other trains filled the list (BUG-67, CL-45).
+- Simultaneous station-list requests share the first catalog load after startup or a refresh (CX-27).
 - NYC Ferry in trip planning: when the ferry is clearly quicker (or you ask for it), trips can ride NYC Ferry's
   boats on their published timetable, with the ferry ticket ($5.00, free changes between ferry routes within
   2 hours) shown on its own, apart from the subway fare.

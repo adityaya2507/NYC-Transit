@@ -55,6 +55,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
 - Not tested: live MTA feeds (blocked from this session) or real phones.
 
+## 2026-12-25 · Codex · CX-27
+
+At 565c710, six station tests passed. The concurrent test failed on f6fadf5 with eight reads
+instead of one. Django suite on SQLite ran 882 tests in 281 s, 878 passed and four skipped
+(two opt-in benchmarks, PostgreSQL counter test and recovery drill). JS unchanged from f6fadf5,
+194 passed locally. [Paired isolated measurements and limits](station-cold-load.md).
+
 ## 2026-12-25 · Codex · CX-25
 
 [Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
