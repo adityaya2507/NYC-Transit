@@ -185,10 +185,12 @@ function walkActions(walk, legIndex) {
  */
 function miniMap(walk, leg) {
   const box = el("div", "walk-minimap");
-  box.setAttribute("role", "img");
-  box.setAttribute("aria-label", t("walk.mapLabel", { place: leg.to?.name || "" }));
+  box.setAttribute("role", "button");
+  box.tabIndex = 0;
+  box.setAttribute("aria-label", `${t("walk.mapLabel", { place: leg.to?.name || "" })} — ${t("preview.showOnMap")}`);
   const L = window.L;
   if (!L || !(walk.geometry?.length > 1)) { box.hidden = true; return box; }
+  const openMap = () => showOnMap({ route: walk.geometry });
   const build = () => {
     if (box.dataset.built) return;
     box.dataset.built = "1";
@@ -202,7 +204,13 @@ function miniMap(walk, leg) {
     dot(walk.geometry[0], "start");
     dot(walk.geometry[walk.geometry.length - 1], "end");
     mini.fitBounds(walk.geometry, { padding: [16, 16], maxZoom: MINI_MAX_ZOOM - 1 });
-    box.addEventListener("click", () => showOnMap({ route: walk.geometry }));
+    box.addEventListener("click", openMap);
+    box.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openMap();
+      }
+    });
   };
   if ("IntersectionObserver" in window) {
     const seen = new IntersectionObserver((entries) => {
@@ -232,7 +240,7 @@ export function walkOption(from, to, walk, { other = false } = {}) {
 
 /** The card for a walking-only option: time, distance, arrival; "Walking is faster" when it is. */
 export function walkCard(option, { faster = false, onOpen } = {}) {
-  const card = el("article", `trip-option walk-option${faster ? " best" : ""}`);
+  const card = el("article", `trip-option route-card walk-option${faster ? " best" : ""}`);
   const open = el("button", "trip-option-open");
   open.type = "button";
   const top = el("div", "trip-option-top");
