@@ -8,6 +8,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Reproduced first on `main` (`90b05b0`): `_graph()` gives Lexington Av/63 St to 59 St 4.4 minutes and to Lexington Av/59 St 3.7, Livonia Av to Junius St 2.5, against the MTA's 300 s in `transfers.json`. Only these three listed pairs aren't joined inside the gates.
 - New test in `test_transfer_times.py`: all four directions/pairs take 5 minutes and stay street walks. It fails on `main` (1 of 10) and passes with the fix (10 of 10).
 - `python manage.py test myapp`: 827 OK (3 skipped: the usual network-only ones). `npm test`: 191 pass, 0 fail.
+## 2026-12-25 · CL-50 step-free NYC Ferry trips (BUG-74) · `claude/cl-50-step-free-ferry` at `d49022c` (stacked on #43) · Claude (Account 1)
+
+- New `myapp/test_step_free_ferry.py` (6 tests; the sixth, from the 17:05 run's note on #151, keeps a landing in `blocked` unusable and fails without honouring `blocked`). Before the fix, 2 failed: a step-free landing wasn't usable, and Pier 11 → Greenpoint with step-free on offered only A → L while logging "step-free check dropped a trip using [('NF87', 'start'), …]". After: all 5 pass, with no step-free-check errors logged; a landing the feed doesn't mark step-free, and an unknown landing id, stay unusable, and no trip ends there.
+- `python manage.py test myapp`: 837 tests, OK (3 skipped, as on #43). `npm test`: 180 pass, 0 fail.
+- Not run: the 2,150-journey matrix (ferry is offered only when asked or clearly quicker, and the change touches only landing ids, which no subway journey uses). Not checked on today's NYC Ferry feed: the bundled file marks 24 of 25 landings step-free (not Governors Island).
+
 ## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
 
 - New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
