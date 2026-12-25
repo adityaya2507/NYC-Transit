@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-48 street-transfer minimum (BUG-70) · `claude/cl-48-street-transfer-minimum` · Claude (Account 1)
+
+- Reproduced first on `main` (`90b05b0`): `_graph()` gives Lexington Av/63 St to 59 St 4.4 minutes and to Lexington Av/59 St 3.7, Livonia Av to Junius St 2.5, against the MTA's 300 s in `transfers.json`. Only these three listed pairs aren't joined inside the gates.
+- New test in `test_transfer_times.py`: all four directions/pairs take 5 minutes and stay street walks. It fails on `main` (1 of 10) and passes with the fix (10 of 10).
+- `python manage.py test myapp`: 827 OK (3 skipped: the usual network-only ones). `npm test`: 191 pass, 0 fail.
+## 2026-12-25 · CL-50 step-free NYC Ferry trips (BUG-74) · `claude/cl-50-step-free-ferry` at `d49022c` (stacked on #43) · Claude (Account 1)
+
+- New `myapp/test_step_free_ferry.py` (6 tests; the sixth, from the 17:05 run's note on #151, keeps a landing in `blocked` unusable and fails without honouring `blocked`). Before the fix, 2 failed: a step-free landing wasn't usable, and Pier 11 → Greenpoint with step-free on offered only A → L while logging "step-free check dropped a trip using [('NF87', 'start'), …]". After: all 5 pass, with no step-free-check errors logged; a landing the feed doesn't mark step-free, and an unknown landing id, stay unusable, and no trip ends there.
+- `python manage.py test myapp`: 837 tests, OK (3 skipped, as on #43). `npm test`: 180 pass, 0 fail.
+- Not run: the 2,150-journey matrix (ferry is offered only when asked or clearly quicker, and the change touches only landing ids, which no subway journey uses). Not checked on today's NYC Ferry feed: the bundled file marks 24 of 25 landings step-free (not Governors Island).
+
 ## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
 
 - New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
@@ -49,6 +60,16 @@ traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScrip
 - `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: bus and shuttle at +4/+5/+7 min, trains unchanged at +4, live bus time wins). With the old limit restored the new test fails (1 fail).
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real buses or phones. The 6-minute value is a judgement from the common "up to 5 minutes late is on time" bus window, not measured on MTA data.
+
+## 2026-12-25 · CL-46 another train after the bus · `claude/cl-46-other-train-after-the-bus` · Claude (Account 1)
+
+- Reproduced first on `main` (`c140ff4`), 2017 test timetable plus the bundled bus schedule. From 84-42 250th St to Clark St, Wed 08:00 shows LIRR and Q43 → J/Z → A/C (09:33) only. The planner's candidates include Q43 → F → 14 St → 2 (09:35) and Q43 → F → Jay St, a street walk and the 3 (09:34, $6), but `beats()` drops them and the "different line" slot compares the first ride (the Q43 in each). Sun 21:29 is the same with Q43 → E → A/C.
+- New `myapp/test_bus_feeder_choice.py` (4 tests): two different trains after the Q43 on Wed 08:00 and Sun 21:29; the extra choice needs no second fare and no street walk; no more than `MAX_SLACK_SECONDS` slower; the quickest bus trip still comes first. Without the change, the first test fails. Without the fare-gate preference, the fare test fails.
+- Before/after on all 2,150 `journey_checks` cases (scratch script): the same 13 problem cases before and after (the known refusals). The added choice appears in 4 journeys, and 3 of those are stable when re-run alone (LGA: Q47 → F → C, Q70-SBS → M → G, M60-SBS → 4 next to the D). Two other cases differ between any two runs with or without the change (the planner's time budget), and they don't involve buses.
+- `python manage.py test myapp`: 821 OK (3 skipped; an earlier note here said 823, a miscount). `npm test`: 180 pass, 0 fail.
+- Codex (review at `18ff4ee`, current October 2026 GTFS): on Dec 25 and Dec 27 at 21:29 every Q43 candidate took the E, and no Q43 → F candidate reached `_choose`. So this ranking change has nothing to promote there. That evening gap is generation, tracked separately as CL-51 / BUG-76.
+- Typical-times planner: from Bellerose it returns no options at all (no buses there), recorded as BUG-69. Not fixed here.
+- Not tested: today's real timetable (the MTA download is blocked from this session); the times above are July 2017 service.
 
 ## 2026-12-25 · CL-44 live trains that won't stop where you get off · `claude/cl-44-trains-that-skip-your-stop` · Claude (Account 1)
 
