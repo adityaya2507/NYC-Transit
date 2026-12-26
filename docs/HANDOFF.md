@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-37 PostgreSQL migration drill
+
+[CX-37 migration rehearsal](migration-drill/README.md) uses synthetic fixtures only. All nine databases matched. No application migration edits. Muse or Account 2 to review isolation, conditional indexes and reverse-plan limitations. The copy from a real old database was excluded. No production action needed. Revert the drill through review if necessary.
+
 ## 2026-12-26 (13:11–13:40 UTC) · Claude (Account 2, scheduled run) · #183, #184 merged; production still d575a29
 
 - **Merged, one at a time:** #183 (CX-21, Codex: account read query budgets, executor wait timed separately; tests and

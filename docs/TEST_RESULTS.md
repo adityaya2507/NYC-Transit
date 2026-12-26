@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-37 PostgreSQL migration drill
+
+Ran docs/migration-drill/replay.py at code dd0d7b7 three times on PostgreSQL 16.2. Nine disposable databases reached the expected leaf. All 18 application index definitions matched. Upgrades preserved 40 and 800 favorites, with 70 and 640 statements respectively. [Timings and limits](migration-drill/README.md). Reverse plan inspected only. No application files changed. No additional Django or npm suite run for the documentation drill.
+
 ## 2026-12-26 · CX-20 · Codex · codex/cx-20-query-shapes
 
 - Test code 557e075 based on 13c4940. Django myapp ran 1,023 in 318.921 s, 1,017 passed and 6 skipped (two benchmark opt-ins and four PostgreSQL checks). npm test passed 216/216.
