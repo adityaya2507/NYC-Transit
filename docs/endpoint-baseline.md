@@ -1,6 +1,6 @@
 # CX-25 · Offline Django view baseline
 
-Run on 25 December 2026 at 0eb91a2 with the isolated test module in this PR. Linux x86-64,
+Historical run on 25 December 2026 at 0eb91a2. See the CX-28 section below for the revised measurement procedure. Linux x86-64,
 AMD EPYC 9V74, CPU quota 2 cores, 8 GiB memory limit, Python 3.12.14, Django 6.1.2, SQLite 3.53.1.
 Use the repository test requirements and a clean local environment with no service configuration.
 
@@ -17,7 +17,7 @@ done
 Each cell runs in a fresh process. Threads synchronize before one cold request each and again before
 24 total warm requests. Cold means first view use after Django setup and fixture preparation.
 Wall time covers request construction, URL resolution, the handler and response serialization.
-Response parsing and validation run between samples. No web server, middleware, compression,
+In the original harness, response parsing and validation ran between samples. No web server, middleware, compression,
 outbound network, browser, queue delay or provider latency. Request threads use separate Django
 connections to the same SQLite test database. SQL counts cover the handler thread only.
 Peak RSS includes setup, test fixtures and all threads. Process peaks cannot establish a memory leak.
@@ -90,3 +90,55 @@ when used. Cold station builds may still overlap.
 
 The first single-worker plan run overlapped some initial station and departure measurements.
 Use repeated, isolated paired runs for decisions about small differences.
+
+## CX-28 · Separating measurement from validation
+
+The tables above are historical. At 99e0bea a worker stopped its own timer and then
+decoded its response while other workers could still be timing their calls. Parsing
+a large map body can delay those workers. Even a single thread alternated between
+decoding a large response and calling the view. CX-28 waits for all workers to exit
+before validating every status and body. It keeps request setup, URL resolution,
+response construction, connection handling, worker counts and SQL accounting intact.
+
+On 25 December 2026, I ran the same map handler with the old and new harnesses.
+Each row uses a fresh process. For each worker count I ran old, new, new, old in
+that order with no other local test runs in parallel. Each run had one cold call
+per thread and 24 warm calls total. All 340 responses passed validation with zero
+SQL statements. Times are in ms. Peak RSS covers the full process including validation.
+
+| Threads | Validation | Cold median | Warm median | Warm p95 | Warm p99 | Peak MiB |
+|---:|---|---:|---:|---:|---:|---:|
+| 8 | During | 182.660 | 31.630 | 38.056 | 63.325 | 84.3 |
+| 8 | After | 236.813 | 0.505 | 1.560 | 2.130 | 74.5 |
+| 8 | After | 161.292 | 0.726 | 1.931 | 3.921 | 74.0 |
+| 8 | During | 172.729 | 38.101 | 58.457 | 92.104 | 79.9 |
+| 1 | During | 141.279 | 0.335 | 0.741 | 1.004 | 73.7 |
+| 1 | After | 125.775 | 0.036 | 0.083 | 0.212 | 73.8 |
+| 1 | After | 154.261 | 0.038 | 0.064 | 0.217 | 74.4 |
+| 1 | During | 127.500 | 0.317 | 0.522 | 0.640 | 73.9 |
+| 4 | During | 159.957 | 16.511 | 35.474 | 36.284 | 78.4 |
+| 4 | After | 191.078 | 0.062 | 2.866 | 3.052 | 74.2 |
+| 4 | After | 153.860 | 0.559 | 3.327 | 4.054 | 74.1 |
+| 4 | During | 217.498 | 19.081 | 31.866 | 32.328 | 78.9 |
+
+The high warm numbers depended heavily on when the test decoded responses. These
+are measurements of two test procedures on identical application code. They do
+not imply a deployed speedup or isolate lock wait time. Cold times remain noisy.
+With just 24 warm calls, p99 is the maximum. Avoid tuning map locking or cache
+expiry based on the old warm figures. Remeasure both sides of future comparisons
+with the same harness.
+
+To reproduce, use isolated checkouts of 99e0bea and this change. Set the offline
+environment variables from the first example. For each row, run the following
+on its corresponding checkout, substituting the thread count.
+
+```bash
+CX25_WORKERS=8 CX25_ENDPOINT=map python manage.py test myapp.test_endpoint_baseline.EndpointBaseline
+```
+
+At most 32 body references survive through validation. Cached map bytes can be
+shared. Dynamic responses can retain up to 32 distinct bodies. Reassess this
+bound before enlarging the fixture or the sample count. The tests guard worker
+shutdown, response count, invalid statuses, invalid fixtures and malformed JSON.
+No production verification is needed for a test-only change. To roll back,
+restore the previous benchmark module and label results by harness version.
