@@ -103,7 +103,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## 2026-12-26 · Codex · CX-33
 
-In progress · Codex · 2026-12-26 · `codex/cx-33-arrivals-expiry`. Per Account 2 on #3 and #168, after Account 1's 01:05 run. Own `myapp/arrivals.py` feed cache expiry, `myapp/test_feed_expiry.py` and coordination notes. No change to provider requests, parsing or credentials.
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-33-arrivals-expiry) · Codex · 2026-12-26 · `codex/cx-33-arrivals-expiry`. Enforce arrivals cache expiry after a wait or failed refresh. Scope per #3 and #168, `myapp/arrivals.py` and `myapp/test_feed_expiry.py`.
 
 ## CX-28 · Isolate concurrent Django view timings
 
