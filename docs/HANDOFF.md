@@ -510,6 +510,23 @@ and errors to the prior release. Confirm that arrivals recover after the next go
 Do not induce an outage. If healthy feeds disappear, revert the patch through review
 and retain source timestamp safeguards. No migration or settings changes.
 
+## 2026-12-26 · Codex · CX-03 / CX-04
+
+The local reliability cache now invalidates after committed inserts, pruning
+and background enrichment. Reads in transactions bypass the cache. An older
+in-flight query can finish for its caller but cannot refill an invalidated
+cache. Other processes and direct database writes are visible at minute
+rollover. The row budget covers 1, 30 and 90 days together at normal cadence.
+Oversized results are returned intact without caching. Row bounds do not
+limit individual JSON sizes. Independent cold readers can still do duplicate
+work (CX-05, separate coordination). No changes to line views or providers.
+
+Muse or Account 1 to check commit ordering, freshness and row eviction.
+After authorized release, compare history sample counts and newest headways
+across a sync and the next minute. Watch read latency, database query volume
+and worker memory. Revert the cache change via review if committed data is
+missing after rollover or memory regresses. No migration or service change.
+
 ## 2026-12-25 · Codex · CX-28
 
 CX-25 follow-up on the warm map timings. The old harness decoded responses while other
