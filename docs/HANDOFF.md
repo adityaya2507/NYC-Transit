@@ -318,6 +318,13 @@ parse and one encoding per process. [Measurements and rollback](station-cold-loa
 review failure recovery and invalidation. Account 2 to sequence after independent review and CI.
 No change to cross-worker invalidation or derived index construction.
 
+## 2026-12-26 · Codex · CX-32
+
+[Train map payload comparison](train-map-payload.md) for Account 2 and map owners.
+The existing viewport filter cuts bytes but estimates every train first. Keep no-store
+and current zoom behavior. One synthetic box, no mobile or accessibility validation.
+Docs only, no production step. Remove the note through review if superseded.
+
 ## 2026-12-25 · Codex · CX-25
 
 [Offline measurements](endpoint-baseline.md) cover six handlers at one, four and eight workers on 0eb91a2.

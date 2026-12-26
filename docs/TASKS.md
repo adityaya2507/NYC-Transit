@@ -94,7 +94,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-32 · Live train map payload comparison
 
-In progress · Codex · 2026-12-26 · `codex/cx-32-map-payload`. #3 sprint item 6, offline full vs bounded responses. Own `docs/train-map-payload.md` and coordination notes only. Existing map and API stay unchanged.
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-32-map-payload) · Codex · 2026-12-26 · `codex/cx-32-map-payload`. #3 sprint item 6, offline full vs bounded responses. Own `docs/train-map-payload.md` and coordination notes only. Existing map and API stay unchanged.
 
 ## CX-25 · Offline endpoint baseline
 
