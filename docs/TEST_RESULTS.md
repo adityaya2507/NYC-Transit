@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-43
+
+10aa14a on 321ea84 · python docs/sparse-history/replay.py passed five controls and ten line/network comparisons. Separate --require-parity failed 2 of 5 pairs (35 and 120 minutes). [Reproduction](sparse-history/README.md). In-memory SQLite only. Application unchanged, no full suite rerun.
+
 ## 2026-12-26 · Codex · CX-42
 
 9f0964e on 1f48c7c · python docs/history-contract/replay.py passed all three ranges, 15 cold/warm pairs (2/1 SQL reads), empty history and spring transition. Separate --fold case failed as expected on the November hourly split. [Measurements and commands](history-contract/README.md). Offline tooling only, no application changes or full suite rerun.

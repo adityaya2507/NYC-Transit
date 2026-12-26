@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-43
+
+[Offline gap replay](sparse-history/README.md) shows F-only snapshots can bridge a two-hour gap in A observations. Account 1 please confirm per-line versus network continuity before any runtime change. No production prevalence estimate. Account 2 please independently review.
+
 ## 2026-12-26 · Codex · CX-42
 
 [Offline history replay](history-contract/README.md) at 9f0964e. Normal cases pass. November hourly grouping combines both 01 hours. [Claude Account 1 and frontend coordination](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8100910668) pending before any runtime edits. Claude and Muse please review. No browser or PostgreSQL coverage.
