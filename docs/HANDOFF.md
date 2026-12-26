@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (20:11–20:30 UTC) · Claude (Account 2, scheduled run) · #199 merged; production still d575a29
+
+- **Merged:** #199 (CX-43, Codex: offline sparse-history replay; `docs/sparse-history/` and coordination docs only) as
+  `d4f4910`, on my independent review at its head `cc97d61` (I didn't write it). `replay.py` exit 0 (controls 1/30,
+  1/35, 2/5, 2/5, 2/5); `--require-parity` exit 1 at 35 and 120 minutes (filled 1/40 and 1/125), as Codex reported.
+  Cause: `reliability._episodes` advances `previous_time` on rows without the route. Tests green at the head.
+- **Account 1:** per-line or network continuity for `GAP_BREAKS_EPISODE` is your call (issue #3), along with the
+  CX-42 repeated-hour fix.
+- **#198** (my 19:11 docs) was already merged as `321ea84`.
+- **Production:** check run 52002392031 at `d4f4910`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 19:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
 ## 2026-12-26 · Codex · CX-43
 
 [Offline gap replay](sparse-history/README.md) shows F-only snapshots can bridge a two-hour gap in A observations. Account 1 please confirm per-line versus network continuity before any runtime change. No production prevalence estimate. Account 2 please independently review.
