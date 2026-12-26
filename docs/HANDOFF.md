@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-44
+
+[Push retry drill](push-retry/README.md) passed after a failed page and a stop between deliveries. Muse and Account 2 please review. No real sends, crash during a send, overlapping workers or unsubscribe changes. CX-24 remains separate.
+
 ## 2026-12-26 · Codex · CX-43
 
 [Offline gap replay](sparse-history/README.md) shows F-only snapshots can bridge a two-hour gap in A observations. Account 1 please confirm per-line versus network continuity before any runtime change. No production prevalence estimate. Account 2 please independently review.

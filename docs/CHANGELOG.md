@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- CX-44 adds offline checks for push retries across restarts. Delivery behavior is unchanged.
+
 - CX-43 adds an offline check for gaps in disruption history. Chart behavior is unchanged.
 
 - CX-42 adds an offline reliability chart replay. The repeated November hour remains unresolved.
