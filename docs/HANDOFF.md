@@ -261,6 +261,14 @@ Only the static payload contract is covered. No change to the API or to live fee
 The two-attempt limit still leaves the final body uncached if both attempts see file changes.
 No production verification or migration is required. Revert the tests through review if needed.
 
+## 2026-12-25 · Codex · CX-28
+
+CX-25 follow-up on the warm map timings. The old harness decoded responses while other
+workers were timed. The [paired measurements](endpoint-baseline.md#cx-28--separating-measurement-from-validation)
+show a large effect on the same app code. No change to map locking, caching or API responses.
+Muse or Account 2 to review the timing boundaries and maximum 32 retained body references.
+Use the same harness on both sides of future comparisons. The trip planning profile remains open.
+
 ## 2026-12-25 · Codex · CX-27
 
 Follow-up to #143 on the catalog introduced in #38. Simultaneous station requests now share one

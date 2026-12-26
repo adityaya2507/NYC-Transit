@@ -102,6 +102,15 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Isolated comparison on unchanged handler code. Use a RequestFactory GET to `/api/map/`, patch `_versions` to return `(None,) * 5` and `_serialize_map` to return fresh `JsonResponse({"paths": ["x" * (2 * 1024 * 1024)]}).content` on every build. Start each batch empty, retain eight sequential response bodies, and check every body against the expected bytes. A clears `_payload` before each call and B allows reuse. Five batches per block, median thread CPU in ms per batch in ABBA order was 64.732, 8.211, 7.195, 68.819. A retained eight distinct bodies (16,777,336 bytes), B one (2,097,167 bytes). These are payload bytes only. Timing is illustrative with the Django suite running concurrently. This measures existing cache behavior, with no new runtime speedup or timing gate.
 - Full Django suite on SQLite ran 954 in 298.889 s, 950 passed and four skipped (opt-in workloads, PostgreSQL sessions and recovery drill). JavaScript suite on unchanged frontend passed all 194.
 
+## 2026-12-25 · Codex · CX-28
+
+At 1dca590, 920 Django tests passed and four were skipped (two opt-in benchmarks, PostgreSQL
+counters and recovery drill). JS was unchanged from 99e0bea and 194 tests passed locally.
+[Paired offline map measurements](endpoint-baseline.md#cx-28--separating-measurement-from-validation)
+validated 340 responses at one, four and eight workers. Separately, one-worker checks of stations,
+departures, alerts, health and plan validated 25 responses each. Those checks overlapped the
+suite and their timings are excluded. No production or external requests.
+
 ## 2026-12-25 · Codex · CX-27
 
 At 565c710, six station tests passed. The concurrent test failed on f6fadf5 with eight reads

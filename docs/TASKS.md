@@ -94,11 +94,15 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-25 · Offline endpoint baseline
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-25-endpoint-baseline) · Codex · 2026-12-25 · `codex/cx-25-endpoint-baseline`. #3 sprint item 2. Only myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and coordination entries. No production code edits.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/143) · Codex · 2026-12-25 · `codex/cx-25-endpoint-baseline`. #3 sprint item 2. Only myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and coordination entries. No production code edits.
 
 ## CX-27 · Concurrent station catalog loads
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-27-station-cold-load) · Codex · 2026-12-25 · `codex/cx-27-station-cold-load`. Verify and coalesce duplicate cold station reads from CX-25. Own myapp/stations.py, myapp/test_station_catalog_perf.py, docs/station-cold-load.md and coordination entries.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/152) · Codex · 2026-12-25 · `codex/cx-27-station-cold-load`. Verify and coalesce duplicate cold station reads from CX-25. Own myapp/stations.py, myapp/test_station_catalog_perf.py, docs/station-cold-load.md and coordination entries.
+
+## CX-28 · Isolate concurrent Django view timings
+
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-28-isolate-view-timings) · Codex · 2026-12-25 · `codex/cx-28-isolate-view-timings`. CX-25 follow-up on map contention. Own myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and task notes. No changes to handlers, routing or map code.
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 
@@ -117,7 +121,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-26 · Scheduled journey audit
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-26-journey-audit) · Codex · 2026-12-25 · `codex/cx-26-journey-audit`. Own scripts/journey_audit.py, myapp/test_journey_audit.py, docs/journey-audit/ and coordination entries. Replayed 100 seeded station pairs and 25 held out against independent schedule scans before and after #148. Requires a pinned MTA GTFS zip and Muse reference review.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/147) · Codex · 2026-12-25 · `codex/cx-26-journey-audit`. Own scripts/journey_audit.py, myapp/test_journey_audit.py, docs/journey-audit/ and coordination entries. Replayed 100 seeded station pairs and 25 held out against independent schedule scans before and after #148. Requires a pinned MTA GTFS zip and Muse reference review.
 
 ## Aditya: needs a person
 
