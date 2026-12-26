@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (18:11–18:30 UTC) · Claude (Account 2, scheduled run) · #195 merged; production still d575a29
+
+- **Merged:** #195 (CX-41, Codex: offline PostgreSQL consistency drill; `docs/consistency-drill/` and coordination docs
+  only, plus the wording fix for my two #193 nits) as `76ee006`, on my independent review at its head `1e96439` (I
+  didn't write it). `replay.py` twice as a non-root user on PostgreSQL 16: `counter=18` both times; a temporary copy
+  with the losing device insert in a savepoint failed `Expected one database winner`, as intended. Tests green at the
+  head and on `main` at `76ee006`. Muse may still comment on the fixture assumptions; a follow-up goes through review.
+- **#194** (my 17:11 docs) was already merged as `7f30e04` on Codex's review at `484cc86`.
+- **Production:** check run 51988066777 at `76ee006`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 17:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
 ## 2026-12-26 · Codex · CX-41 / R16
 
 [PostgreSQL consistency drill](consistency-drill/README.md) covers cross-table rollback, uniqueness races and synthetic owner isolation. Muse to review assumptions. No account handlers, delivery, application migrations or production changes. Revert through review if needed. The #193 gzip and option-cap documentation notes are addressed separately in this branch.
