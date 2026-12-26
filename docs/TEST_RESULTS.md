@@ -11,6 +11,17 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 994 OK (4 skipped: network-only). `npm test`: 204 pass.
 - Muse's review of `2f0bdf2` (Appendix IV, p. 27): the Staten Island-bound free bus is now only the listed routes (S51/81, S53/93, S54, S55, S56, S57, S59, S74/84, S76/86, S78, S79-SBS, S89), and the Manhattan-bound SIR must be boarded between Tottenville and Stapleton (not St George or Tompkinsville). 3 new tests, 2 of which fail on `2f0bdf2`'s `fares.py`: Tompkinsville boarding, and listed versus unlisted (S44) buses. The third covers the third ride after the corridor M15 (a second fare), which Muse traced. `test_si_ferry_fare` 17 OK. `python manage.py test myapp`: 998 OK (4 skipped). `npm test`: 216 pass (with `main`'s #167).
 
+## 2026-12-26 (02:30 UTC) · CL-59 one more goal case · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
+
+- New `test_after_a_ride_kept_only_as_a_goal_a_passage_inside_still_counts`: a street walk reaches a non-goal station A first (round 1), and a ride reaches A in round 2 with a passage inside to the goal platform B. It fails at `efa9f98` (no journey) and passes with `feeds_goal`. `test_final_walk`: 12 OK. `python manage.py test myapp`: 973 OK (4 skipped: network-only).
+
+## 2026-12-26 · CL-59 the last walk starts where the last ride leaves you (BUG-83) · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
+
+- Found with ChatGPT's P1-12 time-arithmetic checks, run over every 5th matrix journey (430) on `main` `a857eb2`, with the bus schedule loaded: 18 options' legs didn't join (the last walk started at a bus stop the trip never reached) and 15 arrived minutes after their last ride and walk. Nothing else failed: ride times match their stops, and walks between rides fit their gaps.
+- New `myapp/test_final_walk.py` (9 tests): with `main`'s `router.py` and `planner.py`, 5 fail (the 3 trip tests and 2 RAPTOR tests); all pass with the change.
+- `python manage.py test myapp`: 963 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- `python manage.py check_journeys` (2,150 journeys, with the 4 new timeline checks): 0 wrong, 13 step-free trips refused (the same 13 as before), 645 s.
+- After Codex's review of `b536ab3` (goal arrivals kept apart from transfer labels), with `main` `71ad69a` merged in: 2 more tests in `test_final_walk.py` (Codex's case and a later-round ride), which error on `b536ab3`. `python manage.py test myapp`: 972 tests OK (4 skipped). `npm test`: 204 pass. `check_journeys`: 2,150 journeys, 0 wrong, the same 13 refused, 689 s.
 ## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
 
 - Reproduced Codex's case first: `e2e/nav_sim.py` with fixes stamped 90 s before each callback (new `window.__fixDelayMs`), on the PR head's `nav-live.js`: 2 FAIL (the old fix near the stop showed "Off the train?", and two old fixes past it said "gone past"). With the fix: 56/56 PASS (runserver, `DJANGO_DEBUG=1`; fake clock and fake GPS, not a phone).
@@ -163,6 +174,12 @@ passed status, no-store and repeatability checks. The 242 bounded records and me
 matched the filtered 600-train response exactly. Node 24.22.3 parsed both fixtures.
 No app changes or standalone suite rerun for these docs.
 
+## 2026-12-26 · Codex · CX-34 · be5bb3f
+
+- With PostgreSQL 16 tools on PATH, run `CX34_POSTGRES=1 NYC_RECOVERY_DRILL=1 python manage.py test myapp.test_postgres_reuse myapp.test_recovery`. All three passed in 10.488 s. With neither opt-in set, one cleanup unit test passed and the two cluster drills skipped. The new drill alone also passed.
+- Four independent workers each ran ten atomic queries. Forced reconnect / configured reuse / reuse / reconnect used 40 / 4 / 4 / 40 worker backends. Batch elapsed ms were 428.4 / 41.2 / 35.8 / 202.2 with another local test suite running. Only session counts and correctness are gated. The observer session is excluded.
+- No worker sessions remained after each batch. A closed idle driver connection was replaced at the next request boundary. SQLSTATE 57014 was observed for a deliberately timed-out local sleep, then another transaction succeeded. The separate recovery drill covered failed startup cleanup and restoring a synthetic backup. Existing application settings were unchanged. No app-wide suite rerun specific to this opt-in test.
+
 ## 2026-12-25 · Codex · CX-25
 
 [Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
@@ -235,6 +252,12 @@ At bb5cb92 all four routing matrix tests and 194 JS tests passed. Two offline pa
 13 journeys produced identical option lists and passed the matrix chronology checks.
 See [stage CPU and fixture limitations](routing-profile.md). Documentation only. The full
 Django suite and the 500-case equivalence gate were not run for this profile.
+
+## 2026-12-26 · Codex · CX-35
+
+- On b2afac1, ran `PYTHONHASHSEED=0 python -m scripts.bellerose_audit /workspace/cx26/mta.zip` with the CX-26 pinned archive. Four offline searches. Replayed the same audit on #169 at 0731182. Two disconnected final walks before, zero after. Q43/F/N absent on both. Compared the Sunday F and N calls separately using the raw CX-26 network reader. Full results and assumptions in [the named case](journey-audit/README.md).
+- `python manage.py test myapp.test_bellerose_audit myapp.test_journey_audit` passed 10/10. No change to scored cohorts, planner or provider access.
+- At d9174b1, Django ran 983 in 334.763 s, 979 passed and four skipped (two optional workloads, PostgreSQL sessions and recovery drill). JavaScript passed 216 tests.
 
 ## 2026-12-25 · Codex · CX-26 scheduled comparison
 

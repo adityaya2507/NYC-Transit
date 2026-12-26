@@ -112,6 +112,77 @@ The 2017 fixture reproduces a different service pattern. This is not a recreatio
 Account 1 to trace candidate generation and ranking on #145. A missing F alternative is not
 proof that a competitive F trip exists at that hour.
 
+#### CX-35 · Christmas morning, Q43 → F → N report
+
+The screenshot reports 10:23–12:07, 104 min, 1.1 km walking, two changes,
+$6 and “Fastest”. The exact endpoints, travel date, device time zone and transfer
+stations were unavailable. This separate named case assumes Christmas 2026 at
+10:23 EST (15:23 UTC), the public #145 test point (40.7330, −73.7165), and
+Clark St station 334 or its map point (40.6975, −73.9931). It does not change
+the 100 or 25 scores. **No matching F → N result was reproduced.** The $6
+charge in the screenshot remains unverified.
+
+From the root, use the pinned subway archive identified below and bundled buses.
+
+```sh
+PYTHONHASHSEED=0 python -m scripts.bellerose_audit /path/to/gtfs_subway.zip
+python manage.py test myapp.test_bellerose_audit myapp.test_journey_audit
+```
+
+The archive's calendar_dates adds Sunday and removes Weekday on Dec 25. The bus
+schedule reported exact date coverage. These are published schedules. No real-time
+observations, planned-work overrides, phone location or device clock were available.
+The script disables the optional search deadline and records Q43 candidates before
+selection as well as the returned Q43 options. The last two probes exclude Q36 and
+rail and restrict subway lines to F/N or J/Z/A/C. They test feasibility, not ranking.
+
+| b2afac1 selection | Leave EST | Arrive EST | Minutes | Walking | Modeled payments |
+|---|---|---|---:|---:|---|
+| Station, Q43/F/3 | 10:29:06 | 12:00:30 | 91 | 653 m | $3 + $0 + $3 |
+| Point, Q43/F/3 | 10:29:06 | 12:01:30 | 92 | 717 m | $3 + $0 + $3 |
+| Point, F/N probe, Q43/F | 10:29:06 | 12:05:06 | 96 | 634 m* | $3 + $0 |
+| Point, J/Z/A/C probe, Q43/J/A | 10:29:06 | 12:08:12 | 99 | 563 m* | $3 + $0 + $0 |
+
+I checked the F, 3, J and A separately against the archive's Sunday service.
+Each boarding and alighting station and time pair matched a single GTFS trip.
+The request time is earlier than the suggested departure. Durations use the
+suggested departure. Neither default Q43 option was labeled fastest. A Q43/F
+candidate reached selection for the point but was omitted. No Q43/F/2 was seen.
+
+- **F → 3.** Board Q43 at Hillside Av/Little Neck Pkwy at 10:34, alight at
+  Hillside Av/179 Pl at 10:58, use the SW elevator at 179th Pl and Hillside,
+  board F at 11:03:30, alight at 11:39:30, then ride the 3 from 11:44 to
+  12:00:30. At 42 St-Bryant Pk the planner marks the link from
+  D16 to Times Sq 127 as outside and charges again for the 3. The pinned
+  transfers file lacks that direct link. This does not settle whether a rider
+  could use the shuttle passage inside fare control at this hour. Account 1
+  is checking the passage and ranking. The point case uses Clark St & Henry St.
+- **F → Jay St and walk.** Following that same Sunday F trip
+  `BFA26GEN-F050-Sunday-00_066350_F..S69R` in raw stop_times gives Jay St
+  at 11:56:30. From the SW Jay St & Metrotech Walk exit, the app's distance
+  model estimates 10.5 minutes to the point, arriving 12:07 (about 98 min
+  from suggested departure, $3). This is a constructed comparison, not a
+  returned option or a verified walking route.
+- **F → N.** Staying inside Herald Square (D17 → R17) gives $3 total in the
+  fare model. The F reaches it at 11:41, with a published 180-second transfer.
+  The next southbound N (`BFA26GEN-N061-Sunday-00_068400_N..S36R`) leaves
+  11:49:30, going from Canal directly to Atlantic Av at 12:10. Its Ashland Pl
+  & Hanson Pl exit is about 1.89 km straight-line from the point. Even before
+  the estimated 29.6-minute walk, this is later than the reported arrival.
+  It cannot explain the screenshot via that connection.
+- **J → A.** The probe changes from Q43 at Sutphin Blvd/Jamaica Av, enters at
+  Sutphin Blvd & Archer Ave, and changes in-system at Broadway Junction.
+  J 11:23–11:46:30, A 11:49:30–12:04:30. The A exit is at Cadman Plaza West
+  and Cranberry St.
+  No Z or C variant appeared in the Q43 candidates.
+
+\* Both constrained probes on b2afac1 have disconnected final walks. On #169
+(`0731182`), the F option starts the walk at York St instead of High St and
+arrives 12:05:48 (97 min, 1,069 m), while the A option starts at High St instead
+of a bus stop and arrives 12:08:30 (99 min, 691 m). Both remain $3. The tests
+check the interval, fare boundaries and disconnected-leg detector. Real-world
+entrance access, the reported route and the production build remain unverified.
+
 ### Largest signed gaps among 68 schedule-only pairs
 
 Positive values mean the reference arrives first. Times start at the requested departure, including
