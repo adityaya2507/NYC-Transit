@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 (04:05 UTC) · CL-60 disruption and backtracking rules for typical times · `claude/cl-60-typical-journeys` · Claude (Account 1)
+
+- Added the timed matrix's rules that `typical_journey_checks` lacked: a suspended line or planned work when another option avoids it (and, when every option rides through the work, plan again without those lines), shuttle buses only where the alert says and across the closed stretch, and no station ridden through twice (one-way stops exempt, and on step-free trips a station that isn't step-free or whose elevator is out).
+- Before adding them, ran each over all 2,150 typical answers: suspended line 0, mixed planned work 0, misplaced shuttle 0. 18 journeys ride through planned work in every option; re-planned without the closed line, none has another way (the ends are on that line only), so they're right as shown with the alert. 5 options ride through a station twice, all step-free trips coming back through a station that isn't step-free or is blocked (Jay St → 7 Av on the F, then the G back through Bergen St), so not backtracking.
+- `python manage.py check_journeys --typical`: **2,150 journeys, 0 wrong**, 3 step-free refusals as before, 40 s.
+- `myapp/test_typical_journeys.py`: 8 new tests (14 in all); with the old `typical_journey_checks.py` 5 fail and 3 error, all pass with the rules.
+- `python manage.py test myapp`: 994 OK (4 skipped: network-only). `npm test`: 216 pass, 0 fail.
+
 ## 2026-12-26 · CL-60 typical-times planner on the journey matrix (BUG-84) · `claude/cl-60-typical-journeys` · Claude (Account 1)
 
 - New `myapp/typical_journey_checks.py` runs the 2,150 journeys of `journey_checks` through `transit.plan_trip`. On `main` (`13848ab`): **4 wrong**, all a zero-stop ride (Jay St → DeKalb Av step-free; LGA → 74 St; two Woodhaven address pairs). 3 step-free refusals (Staten Island stations with no step-free way).
