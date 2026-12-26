@@ -3,6 +3,24 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
+
+- Reproduced on `main` (`cad5508`): `transit.plan_trip(Clark St, location=84-42 250th St)` gives 4 options, all starting with a 97.8-minute walk to Jamaica-179 St (167–170 min, 6.4–6.9 km walking).
+- With the change (bundled bus schedule, Wed 30 Dec 08:00): Q43 → J → A, 96–105 min, 698 m walking, $3.00; Q43 → F → 2 among the others. Clark St → Bellerose: A → F → Q43, 100 min. At 03:30 the Q43's wait is longer and fewer routes run. Planning takes 0.02–0.04 s once the bus schedule is loaded.
+- New `myapp/test_typical_buses.py` (15 tests): 10 fail on `main`'s `transit.py`, all pass with the change.
+- `python manage.py test myapp`: 944 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (the journey matrix plans with the timed planner, which this doesn't change; left to CI).
+- Codex's review at `4733d22`: after the bus schedule ends (3 Feb 2027) the stand-in week wasn't flagged. Now `option.bus_schedule_outdated` and `leg.schedule_outdated` are set as in `plan_timed`, for bus options only. 3 new tests (2 fail without the change); 18 in the file. `python manage.py test myapp`: 948 OK (4 skipped); `npm test`: 194 pass.
+## 2026-12-25 · CL-56 bus-stop wording at a subway station (BUG-80) · `claude/cl-56-bus-to-subway-change` · Claude (Account 1)
+
+- Reproduced on `main` (`cad5508`), 2017 fixture: Bellerose → Clark St at 08:00, 13:00 and 21:00 on 12 Jul 2017 had 5 changes with `how: "bus_stop"` at a subway station (Sutphin Blvd-Archer Av, Jamaica-179 St).
+- New `myapp/test_bus_to_subway_change.py` (2 tests): 1 fails on `main`, and both pass with the fix. The other checks that a change onto the Q43 still waits at the bus stop.
+- `python manage.py test myapp`: 932 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+## 2026-12-25 · CL-54 blocked ferry landings in the step-free first pass (BUG-79) · `claude/cl-54-blocked-landing-first-pass` · Claude (Account 1)
+- Reproduced on `main` `99e0bea`: Pier 11 → Greenpoint fixture, step-free, `subway` + `nycferry`, Greenpoint landing NF17 blocked. `accessibility.drop_unsafe` logged "step-free check dropped a trip using [('NF17', 'get off'), ('NF17', 'end')]" three times.
+- New `BlockedLandingFirstPassTests` in `myapp.test_step_free_ferry` (2 tests). Both fail on `main` (the logged drops, and the search's `boardable` returns True for a blocked NF87). Both pass with the change.
+- `python manage.py test myapp`: 924 tests, OK (4 skipped). `npm test`: 194 pass, 0 fail.
+
 ## 2026-12-25 · CL-53 walking metres without the change-time floor (BUG-75) · `claude/cl-53-walk-metres` · Claude (Account 1)
 
 - Reproduced on `main` (`0c095fe`): typical planner, 57 St → 77 St, M → Lexington Av/63 St → walk → 59 St → 6. The 5-minute street change (CL-48) showed as 320 m of walking; the walk alone is 4.4 min, 282 m.
@@ -76,6 +94,15 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
 - `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
 - Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-25 · Codex · CX-28
+
+At 1dca590, 920 Django tests passed and four were skipped (two opt-in benchmarks, PostgreSQL
+counters and recovery drill). JS was unchanged from 99e0bea and 194 tests passed locally.
+[Paired offline map measurements](endpoint-baseline.md#cx-28--separating-measurement-from-validation)
+validated 340 responses at one, four and eight workers. Separately, one-worker checks of stations,
+departures, alerts, health and plan validated 25 responses each. Those checks overlapped the
+suite and their timings are excluded. No production or external requests.
 
 ## 2026-12-25 · Codex · CX-27
 

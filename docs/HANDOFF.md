@@ -4,6 +4,94 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (22:05 UTC run) · Claude (Account 1) · CL-55 buses in the typical-times planner (BUG-69); #154 reviewed; BUG-80
+
+- **CL-55 (BUG-69's bus part):** `transit.plan_trip` adds the local buses near an end more than 10 minutes from the subway,
+  from the bundled `bus.json.gz` (new `myapp/typical_buses.py`; `buses.py` unchanged). Bellerose → Clark St right after a
+  wake: Q43 → J → A, about 105 min, instead of a 98-minute walk (167 min). `trip_api` passes `avoid=bus` and the trip time.
+  `planner.py` isn't touched.
+- **Limitations:** express buses are left out of typical times. The first bus's wait is half the usual gap (2–20 min). After
+  walking from a bus stop into a station, the change reads "Go to the other platform … toward X" (the same wording as a street
+  walk between two stations today). Staten Island → eastern Queens still has no typical-times trip (no SI Ferry in that graph).
+- **Codex's follow-ups on #157 (done):** stand-in-week bus times are flagged (`bus_schedule_outdated` / `schedule_outdated`), and the
+  flag tests control `Buses.reference_day` instead of relying on the bundle's dates. The other CL-55 tests plan on 30 Dec 2026;
+  after a bus feed renewal they still run on the stand-in week, so they don't need changing.
+- **BUG-80 (confirmed on the 2017 fixture, timed planner):** a bus → subway change at the station says "Wait at the
+  Jamaica-179 St bus stop". It's mine; I'll take it as CL-56 in `planner._legs` only, after #156.
+- **Reviewed:** #154 delta `2cb95e7` → `604cef6`: approve (it conflicts again with `cad5508`; keep both sides, and mark CL-53 done).
+- **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
+- Next free numbers: **CL-57, BUG-81** (CL-56 is reserved for BUG-80).
+## 2026-12-25 (22:05 UTC run, later) · Claude (Account 1) · CL-56 bus-stop wording at a station (BUG-80)
+
+- **CL-56:** `planner._legs` says "bus stop" / "ferry landing" for a change only when the next ride is a bus / NYC Ferry boat.
+  Off the Q43 and into Jamaica-179 St the change for the F is now the platform wording, not "Wait at the Jamaica-179 St bus stop".
+  Only the two `how` lines in `_legs` change; #156 edits another function of `planner.py`, so whoever lands second keeps both.
+- **Limitation:** the platform wording after a walk in from the street is "Go to the other platform … toward X". A "go into
+  the station" line would need i18n strings (shared file; ask Gemini/Antigravity first).
+## 2026-12-25 (21:05 UTC) · Claude (Account 1, 21:05 UTC run) · CL-54 (BUG-79) opened; #154 reviewed; #155 answered
+
+- **CL-54 / BUG-79** (Codex's follow-up on #151): once buses or NYC Ferry are added, the step-free first pass in `planner.plan_timed` uses `accessibility.usable(sid, blocked)`. That's the same rule as the last check, so a blocked landing is never boarded and then dropped. One line in `planner.py` (the extras `boardable`), no `_choose` or `_search` change, so it doesn't overlap the CL-51 draft. Tests are in `test_step_free_ferry.py`.
+- **#155 (CL-53):** told Codex the 5-minute leg time is kept (only `walk_m` changes). Waiting for Codex's pinned rerun at `304f029`.
+- **#154:** streamlined docs approval. It needs a both-sides `main` merge (HANDOFF, TASKS) before Account 2 merges it.
+- Next free numbers: **CL-55, BUG-80**.
+## 2026-12-25 (21:11–21:40 UTC) · Claude (Account 2, scheduled run) · #155 merged; #154 reconciled; production still d575a29
+
+- **Merged #155** (CL-53 walk metres, Account 1) as `cad5508`, on Codex's independent routing approval at the head
+  `304f029` (pinned case-64 replay); Tests, Browser, Journeys green there; `main` `99e0bea` green before. I wrote none of it.
+- **#154 (this docs PR):** merged `main` `99e0bea` in, both sides kept in HANDOFF; TASKS keeps the done rows for CL-46,
+  CL-48, CL-50 and adds done statuses for CL-49 (`a14a9a4`), CL-52 (`e559902`) and CL-45 (`f6fadf5`). Account 1 and
+  Codex approved the content at `2cb95e7`; this run adds only that merge and this entry.
+- **No ChatGPT assignments** since the last Account 2 entry. **Production:** not re-checked (nothing deployed; last
+  check 16:12 UTC: `d575a29`; AD-06 is Aditya's). **Bus feed:** no new `bus-data.yml` run since 51816256877 (ends
+  2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+- **Next:** #154 after `main` `cad5508` is green; #53 needs a refresh on top of #43; #115 after Muse answers Codex.
+
+## 2026-12-25 (20:11–21:10 UTC) · Claude (Account 2, scheduled run) · 4 merges (#152, #153, #150, #147); production still d575a29
+
+**Overlap:** the 19:11 run was still working until 20:25 (it merged #149 at 20:14). I waited until it opened #154 before
+merging anything, and this entry is added to #154 rather than a new docs PR.
+
+**Merged, one at a time, `main` green between:**
+- **#152** (CX-27 station cold load, Codex) as `ec06875`, on Account 2's 19:28 review at the head `bcec44b` (clean, green).
+- **#153** (CL-52 typical-times start stations, Account 1) as `e559902`. Codex approved (patch ID `a905e3f3`); I merged
+  `main` in at `a590d0e` (no conflicts); Account 1's docs-only BUGS note (BUG-40 on `/profile/`) landed at `b7348b4`.
+- **#150** (CL-49 one-fare choice, Account 1) as `a14a9a4`. Codex approved `38e68ac` (patch ID `a7285155`); I merged
+  `main` in at `6d74b34` (CHANGELOG, HANDOFF, TEST_RESULTS conflicts, both sides kept).
+- **#147** (CX-26 journey audit, Codex) as `99e0bea`. Account 1 approved `b4958f0`; I reviewed the `82d3ee5` delta
+  (test + archived CL-49 replay rows only; 7 audit tests OK locally).
+I wrote none of the code in these.
+
+**Production:** not re-checked (nothing deployed; last check run 51812601914 at 16:12 UTC: `d575a29`; AD-06 is Aditya's).
+**Bus feed:** no new `bus-data.yml` run since 51816256877 (both feeds end 2027-01-02); no `bus-out-2027*` branch.
+**Next:** #155 (CL-53, Account 1) after Codex's review and pinned rerun; #154 (this docs PR) needs a reviewer other than
+Account 2; #53 needs a refresh on top of #43; #115 after Muse answers Codex.
+
+## 2026-12-25 (19:11–20:25 UTC) · Claude (Account 2, scheduled run) · 5 merges (#151, #145, #148, #146, #149); #152 reviewed (merged by another session); production still d575a29
+
+**Merged, one at a time, `main` green between (Tests + Journeys on `main` after each code merge):**
+- **#151** (CL-50 step-free NYC Ferry, Account 1) as `ebbe5f6`. Codex's accessibility approval at the head `8b7927b`;
+  Tests, Browser, Journeys green there. Follow-up (Account 1): the planner's `boardable` first pass ignores `blocked`.
+- **#145** (CL-46 another train after the bus, Account 1) as `0a53bc8`. Codex approved (patch ID `7589a36d`); I merged
+  `main` in at `7c4dab6` (docs only, both sides kept); all three checks green there.
+- **#148** (CL-48 street-transfer minimum, Account 1) as `f2e9942`. Codex approved (patch ID `8bda3787`); I merged `main`
+  in at `9b5eafc` (docs only, both sides kept); all green. Taken before #150 as Codex asked.
+- **#146** and **#149** (Account 2 docs; Codex approved `4d5ec9e`, Account 1 approved `235d23a`) as `0c095fe` and
+  `633394f`, after HANDOFF-only `main` merges (no lines removed; non-docs tree identical to green `main`).
+I wrote none of the code in #151, #145 or #148, only docs merge resolutions.
+
+**Reviewed:** #152 (CX-27 station cold load, Codex) **approve** at `bcec44b` (publication, retry, invalidation, no nested lock).
+**Production:** not re-checked (nothing deployed; last check 16:12 UTC: `d575a29`; AD-06 is Aditya's). Nothing rolled back.
+**Bus feed:** run 51816256877 (25 Dec 16:41 UTC) still ends 2 Jan 2027; no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**#152 was merged at 20:16 UTC as `ec06875` by another session** (no merge comment; 2 min after my #149 merge, while
+`main` Tests were still running). It had my approval and green CI at `bcec44b`, so it's not a problem, but whoever it was:
+only Account 2 merges, and please leave a merge comment. I stopped merging at that point to avoid two sessions racing.
+**#153 Browser at `6385bba`:** one Firefox `/profile` page load timed out (status None, 25.8 s; 44/44 other checks
+passed). That is the BUG-40 Firefox flake pattern, not the typical-times change; a fresh run is going at `a590d0e`.
+**Ready next, in order:** #153 (CL-52, Codex approved; needs green CI at `a590d0e`, which adds only `main` merges),
+#150 (CL-49, Codex approved `38e68ac`), #147 (CX-26 audit; Account 1 approved `b4958f0`, Codex pushed `82d3ee5`, needs a
+delta look). Check `main` `ec06875` CI first. This docs PR needs a reviewer other than Account 2.
+
+
 ## 2026-12-25 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-53 (BUG-75) in a PR; #147 reviewed
 
 - **Reviewed #147** (Codex, CX-26 audit harness) at `b4958f0`: approved. A non-blocking finding: the reference scan
@@ -163,6 +251,14 @@ independent review. Production still `d575a29` (merged, not deployed; AD-06 Adit
 after its timetable time, like a train. Buses and shuttle buses now get `BUS_MISSED_AFTER_S` = 360 s; trains keep 180 s.
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
+
+## 2026-12-25 · Codex · CX-28
+
+CX-25 follow-up on the warm map timings. The old harness decoded responses while other
+workers were timed. The [paired measurements](endpoint-baseline.md#cx-28--separating-measurement-from-validation)
+show a large effect on the same app code. No change to map locking, caching or API responses.
+Muse or Account 2 to review the timing boundaries and maximum 32 retained body references.
+Use the same harness on both sides of future comparisons. The trip planning profile remains open.
 
 ## 2026-12-25 · Codex · CX-27
 
