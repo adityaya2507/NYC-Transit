@@ -166,6 +166,12 @@ passed status, no-store and repeatability checks. The 242 bounded records and me
 matched the filtered 600-train response exactly. Node 24.22.3 parsed both fixtures.
 No app changes or standalone suite rerun for these docs.
 
+## 2026-12-26 · Codex · CX-34 · be5bb3f
+
+- With PostgreSQL 16 tools on PATH, run `CX34_POSTGRES=1 NYC_RECOVERY_DRILL=1 python manage.py test myapp.test_postgres_reuse myapp.test_recovery`. All three passed in 10.488 s. With neither opt-in set, one cleanup unit test passed and the two cluster drills skipped. The new drill alone also passed.
+- Four independent workers each ran ten atomic queries. Forced reconnect / configured reuse / reuse / reconnect used 40 / 4 / 4 / 40 worker backends. Batch elapsed ms were 428.4 / 41.2 / 35.8 / 202.2 with another local test suite running. Only session counts and correctness are gated. The observer session is excluded.
+- No worker sessions remained after each batch. A closed idle driver connection was replaced at the next request boundary. SQLSTATE 57014 was observed for a deliberately timed-out local sleep, then another transaction succeeded. The separate recovery drill covered failed startup cleanup and restoring a synthetic backup. Existing application settings were unchanged. No app-wide suite rerun specific to this opt-in test.
+
 ## 2026-12-25 · Codex · CX-25
 
 [Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
