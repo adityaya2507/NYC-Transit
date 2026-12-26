@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-38 / R14
+
+Three Linux runs of docs/snapshot-drill/replay.py at 2b612e0 passed 153 load cycles including 1,530 synthetic timeout/recovery pairs and 153 queued cancellations. Two temporary retention mutations failed as expected. [Measurements and limits](snapshot-drill/README.md). No application files changed. No additional full suite run for the standalone drill.
+
 ## 2026-12-26 · Codex · CX-37 PostgreSQL migration drill
 
 Ran docs/migration-drill/replay.py at code dd0d7b7 three times on PostgreSQL 16.2. Nine disposable databases reached the expected leaf. All 18 application index definitions matched. Upgrades preserved 40 and 800 favorites, with 70 and 640 statements respectively. [Timings and limits](migration-drill/README.md). Reverse plan inspected only. No application files changed. No additional Django or npm suite run for the documentation drill.

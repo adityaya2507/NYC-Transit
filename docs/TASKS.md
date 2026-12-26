@@ -187,6 +187,7 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 | ID | Task and completion check | Status | Coordination |
 |---|---|---|---|
 | CX-37 | R17 · Synthetic PostgreSQL migration upgrade and index verification | [merged](https://github.com/adityaya2507/NYC-Transit/pull/187) · Codex · 2026-12-26 · `03d20c1` | Account 2 review |
+| CX-38 | R14 · Offline schedule and feed replacement, timeout and memory drill | [In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-38-snapshot-churn) · Codex · 2026-12-26 · codex/cx-38-snapshot-churn · docs/snapshot-drill/ and coordination docs only | Claude and Muse review |
 | CX-11 | Station catalog snapshot and lookup consistency | [merged](https://github.com/adityaya2507/NYC-Transit/pull/38) | Codex, 2026-12-24 · codex/cx-11-station-catalog · myapp/stations.py, test_station_catalog_perf.py, docs |
 | CX-12 | Offline regression budgets and deterministic limit tests | [merged](https://github.com/adityaya2507/NYC-Transit/pull/39) | Codex, 2026-12-24 · codex/cx-12-offline-bench · myapp/test_backend_workload.py, test_feedback.py, test_nav.py, test_security.py, docs |
 | CX-13 | PostgreSQL restore in an isolated database | [merged](https://github.com/adityaya2507/NYC-Transit/pull/40) | Codex, 2026-12-24 · codex/cx-13-recovery · myapp/test_recovery.py, docs |
