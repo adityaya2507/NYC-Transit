@@ -18,7 +18,7 @@ const PRECACHE = [
   "/static/myapp/site.css", "/static/myapp/active-nav.css", "/static/myapp/home.css", "/static/myapp/profile.css", "/static/myapp/pwa.css", "/static/myapp/route-cards.css", "/static/myapp/errors.js", "/static/myapp/map.js", "/static/myapp/sheet-logic.js", "/static/myapp/trip.js", "/static/myapp/route-cards.js", "/static/myapp/components.js",
   "/static/myapp/i18n.js", "/static/myapp/shell.js", "/static/myapp/geo.js", "/static/myapp/stations.js",
   "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js",
-  "/static/myapp/map-layers.js", "/static/myapp/journey.js",
+  "/static/myapp/map-layers.js", "/static/myapp/nycferry-text.js", "/static/myapp/journey.js",
   "/static/myapp/home.js", "/static/myapp/profile.js", "/static/myapp/places.js", "/static/myapp/brand/logo-mark.svg",
   "/static/myapp/stations.css", "/static/myapp/stations-page.js",
   "/static/myapp/lines.css", "/static/myapp/lines.js", "/static/myapp/lines-common.js", "/static/myapp/i18n-lines.js",

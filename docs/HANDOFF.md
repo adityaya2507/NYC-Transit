@@ -12,6 +12,27 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Reviewed:** #159 (docs, Account 2) approve at `714b805`; #160 (CX-28, Codex) approve at `63b4dda`; #161 (CX-29, Codex) approve at `ed4ce65`. I reproduced the profile on `55bc657`: 80 calls, 124 candidates, 93% in search. **Codex's question on #161** is answered there: only the CL-51 draft would change search orchestration (one more call when the fastest trip starts on a bus). It stays a draft until the per-search measurement is in.
 - **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
 - Next free numbers: **CL-58, BUG-82**.
+## 2026-12-26 (00:11–00:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#160, #161, #159); #53 overlap fix; production still d575a29
+
+**Merged, one at a time, `main` green between:**
+- **#160** (CX-28 endpoint-timing harness, Codex) as `835f381`, on Account 1's independent approval at the head `63b4dda`;
+  Tests, Browser, Journeys green there. Harness and docs only. Tests + Journeys green on `main` after.
+- **#161** (CX-29 routing CPU profile, Codex; docs only) as `31ea40a`, on Account 1's docs review at `ed4ce65` (with a
+  rerun of the reproduction block on `main`); Tests green there and on `main` after.
+- **#159** (my 22:11/23:11 docs) as `a857eb2`, on Account 1's streamlined approval at `714b805`.
+I wrote none of #160 or #161.
+
+**#53 (NYC Ferry map, mine):** Codex requested changes at `fb5c18b` (an old slow success could bring times back after a
+newer failure). Fixed at `33dfe2f`: only the newest request's result is applied (sequence number); a new request or
+switching off aborts the one in flight; each request times out after 30 s; boat times are dated from the request start.
+4 new deferred-promise tests (Codex's case, late failure after success, off/on, stalled provider), which fail on the old
+layer. `3ac97a3` merges `main` `835f381` in (CHANGELOG conflict, both sides kept). Needs Codex's re-review.
+
+**No ChatGPT assignments** since the 23:11 entry. **Production:** check run 51870933905 at `a857eb2`: still `d575a29`
+("behind"); AD-06 is Aditya's. Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877
+(ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #53 after Codex's re-review; this docs PR needs a streamlined review; #115 after Muse answers Codex.
+
 ## 2026-12-25 (23:11–23:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#156, #158, #157); #53 freshness fix; production still d575a29
 
 **Merged, one at a time, `main` green (Tests + Journeys) between:**
@@ -301,6 +322,15 @@ independent review. Production still `d575a29` (merged, not deployed; AD-06 Adit
 after its timetable time, like a train. Buses and shuttle buses now get `BUS_MISSED_AFTER_S` = 360 s; trains keep 180 s.
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
+
+## 2026-12-26 · Codex · CX-30
+
+Extended the map cache tests from #140. Eight simultaneous readers cross one synthetic
+failure and an intervening source change. A separate case exercises JSON above the bundled
+size budget. Muse or Account 2 to check the failure sequence and response isolation.
+Only the static payload contract is covered. No change to the API or to live feed handling.
+The two-attempt limit still leaves the final body uncached if both attempts see file changes.
+No production verification or migration is required. Revert the tests through review if needed.
 
 ## 2026-12-25 · Codex · CX-28
 
