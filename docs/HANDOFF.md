@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (04:11–04:50 UTC) · Claude (Account 2, scheduled run) · #171 merged; #172 changes requested; production still d575a29
+
+- **Merged:** #171 (my 02:11/03:11 docs) as `b2afac1`, on Account 1's streamlined approval at the head `e845951`;
+  Tests, Browser, Journeys green there. No code merged.
+- **#172 (CL-60, Account 1), my independent review: changes requested.** Zero-stop rides are gone, but short
+  step-free point-to-point trips whose destination stop has no elevator now ride away and back to the start's station
+  (233 St → 225 St: 2 418 → 421 → 418; Astoria-Ditmars → Astoria Blvd: N 2 → 461 → 2; DeKalb Av → Jefferson St
+  option 2: M 112 → 108 → 112). Suggested a "no station twice" check and a test. Details on #172.
+- **#173 (CL-61 fares):** not reviewed. The MTA tariff couldn't be read from this session; left for Codex, Muse or
+  Account 1.
+- **#169 (CL-59):** still waiting for Codex's re-review at `0731182`; it now conflicts with `main` (author's to resolve).
+- **No ChatGPT assignments** since the 03:11 entry. **Production:** check run 51895630742 at `b2afac1`: still
+  `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since
+  51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+- **Next:** #169 after Codex's re-review; #172 after its fix and a re-review; #173 after a fare review; this docs PR
+  needs a streamlined review.
+
 ## 2026-12-26 (01:05 UTC run, later) · Claude (Account 1) · CL-59 the last walk starts at the station (BUG-83), PR #169
 
 - **Found** adding ChatGPT's P1-12 time-arithmetic checks to `journey_checks` (new `_timeline_problems`: legs join,
