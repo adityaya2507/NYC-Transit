@@ -416,6 +416,10 @@ test('shuttle buses (CL-38) are waited for like a bus, and each change says wher
   assert.deepEqual(changeHow({ kind: 'transfer', how: 'shuttle_stop', at }), ['shuttle.waitHere', { place: at.name }]);
   assert.deepEqual(changeHow({ kind: 'transfer', how: 'from_shuttle', at }), ['shuttle.enter', { place: at.name }]);
   assert.deepEqual(changeHow({ kind: 'transfer', how: 'bus_stop', at }), ['bus.waitHere', { place: at.name }]);
+  // Before a boat: the landing, never "the other platform" for trains toward the terminal (#163)
+  const terminal = { name: 'St George' };
+  assert.deepEqual(changeHow({ kind: 'transfer', how: 'ferry_landing', at: terminal }, 'Whitehall Terminal (Manhattan)'),
+    ['nycferry.waitHere', { place: 'St George' }]);
   assert.deepEqual(changeHow({ kind: 'transfer', how: 'same_platform' }), ['trip.howSame', {}]);
   assert.deepEqual(changeHow({ kind: 'transfer', how: 'other_platform' }, 'Uptown'), ['trip.howOther', { place: 'Uptown' }]);
 });
