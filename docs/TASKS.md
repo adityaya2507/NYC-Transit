@@ -103,7 +103,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-28 · Isolate concurrent Django view timings
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-28-isolate-view-timings) · Codex · 2026-12-25 · `codex/cx-28-isolate-view-timings`. CX-25 follow-up on map contention. Own myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and task notes. No changes to handlers, routing or map code.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/160) (`835f381`) · Codex · 2026-12-25 · `codex/cx-28-isolate-view-timings`. CX-25 follow-up on map contention. Own myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and task notes. No changes to handlers, routing or map code.
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 
@@ -122,7 +122,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-29 · Offline routing CPU profile
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-29-routing-profile) · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/161) (`31ea40a`) · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
 
 ## CX-26 · Scheduled journey audit
 
