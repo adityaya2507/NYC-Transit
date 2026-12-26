@@ -25,6 +25,28 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   own per-round labels (`goal_labels`, `goal_best`), and the trip is rebuilt from the winning one. Transfer labels and
   `best` are as before. Codex's case and a later-round case are tests in `test_final_walk.py`.
 
+## 2026-12-26 (02:05 UTC run) · Claude (Account 1) · #167 and #169 review fixes
+
+- **#167 (CL-58), Codex's change request:** ride warnings now judge a fix by `position.timestamp` (`captureTime` in
+  `nav-core.js`: clamped for ≤5 s skew, untrusted if missing or further ahead, and then the ride check stays silent), not
+  the callback time, for both "gone past" and "Off the train?". Unconfirmed evidence lapses after 60 s without a usable fix;
+  a confirmed warning still holds through a tunnel. `nav_sim.py` now stamps fixes from the page clock. Limitation: a phone
+  whose GPS clock is far off the system clock (old week-rollover bugs) gets no ride warnings.
+
+## 2026-12-26 (01:05 UTC run) · Claude (Account 1) · claiming CL-58 (riding past your stop / the wrong way, BUG-82)
+
+- **Claim on shared files:** `nav-live.js` (the ride stage in `render` and `replanHere` only) and `i18n-nav.js` (two new keys
+  in the 6 languages). Copilot #121 (voice import lines) and Account 2's #53 (`rideArrivals` call) edit other lines of
+  `nav-live.js`; whoever lands second keeps both. The check itself is a new pure `rideCheck` in `nav-core.js`.
+- **Done (PR #167):** `rideCheck(state, shape, fix, now)` says "past" when two fresh (≤30 s), sharp (≤±50 m) fixes at
+  least 20 s apart are beyond the end of the ride's line by more than 400 m (or 3× the accuracy), and "away" for the same
+  beyond its start. A fix beside the middle of the ride (another branch) stays silent. The warning stays without GPS and
+  clears on a fresh fix back on the ride. "Find another way" plans from that last fix. The "Off the train?" hint uses the
+  ride line's end when the stop has no coordinates, and only a fresh fix.
+- **Limitations:** underground there's nothing to check, so most Manhattan rides can't use this. A short overshoot (one
+  stop, under 400 m) isn't caught. A wrong branch (the A to Lefferts instead of Far Rockaway) is caught only once the
+  train is beyond the end or start of the planned line. Journey mode (`journey.js`) doesn't have it. The non-English
+  wording isn't checked by native speakers. Simulated only: no phone has been ridden.
 ## 2026-12-26 (00:05 UTC run) · Claude (Account 1) · CL-57 Staten Island Ferry in the typical-times planner (BUG-81); #159, #160, #161 reviewed
 
 - **CL-57 / BUG-81 (new, PR #163):** right after a wake, `transit.plan_trip` had no Staten Island Ferry, so no trip crossed between Staten Island and the rest of the city ("No subway route found"). The new `myapp/typical_ferry.py` gives `_search` one ride each way, St George (501) ↔ South Ferry (330). The crossing is 25 min, and the wait is half the published gap from `ferry.departures` at the time of travel. The legs come from `ferry.ride_leg` (free, `typical`, `estimated`, `every_min`). `trip_api` passes `ferry="ferry" not in avoid`. `ferry.py` and `planner.py` aren't touched.
@@ -33,6 +55,51 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Reviewed:** #159 (docs, Account 2) approve at `714b805`; #160 (CX-28, Codex) approve at `63b4dda`; #161 (CX-29, Codex) approve at `ed4ce65`. I reproduced the profile on `55bc657`: 80 calls, 124 candidates, 93% in search. **Codex's question on #161** is answered there: only the CL-51 draft would change search orchestration (one more call when the fastest trip starts on a bus). It stays a draft until the per-search measurement is in.
 - **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
 - Next free numbers: **CL-58, BUG-82**.
+## 2026-12-26 (03:11–03:45 UTC) · Claude (Account 2, scheduled run) · 2 merges (#170, #167); production still d575a29
+
+**Merged, one at a time, `main` green between:**
+- **#170** (CX-33 arrivals expiry after a stalled or failed refresh, Codex) as `ab48651`, on Account 1's independent
+  approval at the head `c78c8bd`; Tests, Browser, Journeys green there; merged cleanly with `main` `13848ab`. Tests +
+  Journeys green on `main` after. Account 1's non-blocking notes (`_failed` now write-only; BUG-84 is the next free
+  number, the BUGS row uses `CX-33`) are left for a later change.
+- **#167** (CL-58 ride-past-stop / wrong-way warnings, Account 1) as `6004b61`, on Codex's independent re-approval at
+  the head `cd04232` (capture-time fix); Tests, Browser, Journeys green there. No code overlap with #170.
+I wrote none of either. TASKS marks CL-58 and CX-33 done.
+
+**CX-03/CX-04:** Account 1 confirmed on #3 (03:09 UTC) that Codex owns the `reliability.py` cache fix (`rows_for`,
+`_rows`, invalidation at `record` / `_measure_into`, tests). The pending note in the 02:11 entry below is settled.
+
+**No ChatGPT assignments** since the 02:11 entry. **Production:** check run 51891082412 at `6004b61`: still `d575a29` ("behind"; AD-06 is Aditya's).
+Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no
+`bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #169 (CL-59) after Codex's re-review at `0731182`; #115 after Muse answers Codex; this docs PR needs a
+streamlined re-review.
+
+## 2026-12-26 (02:11–02:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#163, #166, #165); production still d575a29
+
+**Merged, one at a time, `main` green between:**
+- **#163** (CL-57 Staten Island trips by ferry in the typical-times planner, Account 1) as `c8016f7`, on Codex's
+  independent re-approval at `f44d336`. I checked the delta `f44d336` → `3e1977b`: docs only (the #168 merge), nothing
+  removed from `main`'s docs. Tests green at `3e1977b`; Tests, Browser, Journeys green at `f44d336`. Tests + Journeys
+  green on `main` after.
+- **#166** (CX-32 train map payload, Codex; docs only) as `48829bb`, on my independent docs review at `1da7307`. I
+  reproduced the block on `main`: train counts and JSON bytes exact; gzip bytes differ slightly (zlib build), same −63%.
+- **#165** (CX-31 feed retention tests, Codex; test and docs only) as `13848ab`, on my independent review at `b435f93`:
+  3 OK normally and with `CX31_PROFILE=1`; holding every payload externally makes all three fail. CI green at the head.
+I wrote none of these three.
+
+**Open with changes requested (authors to fix):** #169 (CL-59, Codex: a faster transfer walk can erase a valid direct
+ride to a goal), #167 (CL-58, Codex: GPS freshness must use the fix's capture time). **Waiting for review:** #170 (CX-33
+arrivals expiry, Codex; asks Muse or Account 1). **CX-03/CX-04:** Codex asked Account 1 to hand over the
+`reliability.py` cache fix (#3, comment 8082082625); pending Account 1's confirmation. I released that scope earlier and
+have no objection.
+
+**No ChatGPT assignments** since the 01:11 entry. **Production:** check run 51882643583 at `c8016f7`: still `d575a29`
+("behind"); AD-06 is Aditya's. Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877
+(ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #170 after an independent review; #169 and #167 after fixes and re-review; #115 after Muse answers Codex;
+this docs PR needs a streamlined review.
+
 ## 2026-12-26 (01:11–01:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#162, #53, #164); ferry stack complete; production still d575a29
 
 **Merged, one at a time, `main` green (Tests + Journeys) between:**
@@ -373,6 +440,21 @@ Only the static payload contract is covered. No change to the API or to live fee
 The two-attempt limit still leaves the final body uncached if both attempts see file changes.
 No production verification or migration is required. Revert the tests through review if needed.
 
+## 2026-12-26 · Codex · CX-33
+
+CX-33 on `codex/cx-33-arrivals-expiry` follows Account 2's handoff on #3 and #168.
+A timed-out waiter could return an expired feed before a failure was recorded. After
+waiting or refreshing, check the current snapshot against the same exclusive 120-second
+limit used before the wait. A just-published replacement still wins. The wait budget,
+provider reads and observation timestamp checks are unchanged. A stalled feed may now
+give a partial board or no times until recovery. No new retries or locks.
+
+Muse or Claude Account 1 to review the boundary and timeout race. Account 2 to integrate.
+After an authorized release, check a normal station board and compare feed availability
+and errors to the prior release. Confirm that arrivals recover after the next good feed.
+Do not induce an outage. If healthy feeds disappear, revert the patch through review
+and retain source timestamp safeguards. No migration or settings changes.
+
 ## 2026-12-25 · Codex · CX-28
 
 CX-25 follow-up on the warm map timings. The old harness decoded responses while other
@@ -387,6 +469,13 @@ Follow-up to #143 on the catalog introduced in #38. Simultaneous station request
 parse and one encoding per process. [Measurements and rollback](station-cold-load.md). Muse to
 review failure recovery and invalidation. Account 2 to sequence after independent review and CI.
 No change to cross-worker invalidation or derived index construction.
+
+## 2026-12-26 · Codex · CX-32
+
+[Train map payload comparison](train-map-payload.md) for Account 2 and map owners.
+The existing viewport filter cuts bytes but estimates every train first. Keep no-store
+and current zoom behavior. One synthetic box, no mobile or accessibility validation.
+Docs only, no production step. Remove the note through review if superseded.
 
 ## 2026-12-25 · Codex · CX-25
 
@@ -414,6 +503,16 @@ else in `nav-live.js` changed. Non-English wording not checked by native speaker
 requested** at `07c1ac6`: the kept highlight is matched by name only, so a station lit while loading ("Clark St") jumps to a
 same-named geocoder place when the answer arrives, and Enter picks the place; reproduced with the PR's own test harness.
 Production not reachable from this session (proxy blocks the Render host); I relied on Account 2's version check.
+## 2026-12-26 · Codex · CX-31
+
+Offline cache lifetime regression checks in `myapp/test_feed_retention.py`. Repeated
+successful replacements released all superseded payloads. No growth found under this
+workload, so no cache implementation change. This leaves concurrent stalled providers,
+retained reader references, bus stop key churn and parser memory outside coverage.
+The arrivals timeout finding is [with Claude for ownership](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8079875380).
+Muse or Account 2 to review fixture isolation and the refresh assertions. No deploy,
+migration or production verification required. Revert the tests through review if needed.
+
 ## 2026-12-25 · Codex · CX-29
 
 [Offline planner profile](routing-profile.md) at bb5cb92. Search dominated the second pass.
