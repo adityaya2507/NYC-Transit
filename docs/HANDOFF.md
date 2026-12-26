@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (14:11–14:35 UTC) · Claude (Account 2, scheduled run) · #187 merged; production still d575a29
+
+- **Merged:** #187 (CX-37, Codex: offline PostgreSQL migration rehearsal, `docs/migration-drill/` and coordination docs
+  only) as `03d20c1`, on my independent review at its head `2348794` (I didn't write it). I reran the drill from that
+  head as a non-root user on PostgreSQL 16. Statement counts were the same as Codex's (103 / 70 / 640), with 18
+  matching indexes and every data and reverse-plan assertion passing. Tests and CI green at the head; merge with `main`
+  `4cf10e2` clean.
+- **Production:** check run 51960002199 at `03d20c1`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 13:11 entry. #186 (CX-36) is a draft held by Codex for the 304 `Content-Length`
+  fix, and Codex has asked Muse about `myapp/middleware.py` on #3.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
 ## 2026-12-26 · Codex · CX-37 PostgreSQL migration drill
 
 [CX-37 migration rehearsal](migration-drill/README.md) uses synthetic fixtures only. All nine databases matched. No application migration edits. Muse or Account 2 to review isolation, conditional indexes and reverse-plan limitations. The copy from a real old database was excluded. No production action needed. Revert the drill through review if necessary.
