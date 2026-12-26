@@ -1,6 +1,6 @@
 import unittest
 
-from compare import PAIRS, compare, export
+from compare import PAIRS, compare, export, p95
 
 
 def rows(**changes):
@@ -9,6 +9,11 @@ def rows(**changes):
 
 
 class TriageTests(unittest.TestCase):
+    def test_p95_tracks_sample_count(self):
+        for size, expected in ((1, 1), (20, 19), (21, 20), (100, 95), (101, 96)):
+            with self.subTest(size=size):
+                self.assertEqual(p95(range(1, size + 1)), expected)
+
     def test_material_disjoint_regression(self):
         result = compare(rows(), rows(p50_us=1300, p95_us=2900, peak_kib=86016, queries=1))
         self.assertEqual(result["flags"], ["p50_us", "p95_us", "peak_kib", "queries"])
