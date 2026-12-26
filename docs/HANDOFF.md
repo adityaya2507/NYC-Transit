@@ -25,6 +25,14 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   own per-round labels (`goal_labels`, `goal_best`), and the trip is rebuilt from the winning one. Transfer labels and
   `best` are as before. Codex's case and a later-round case are tests in `test_final_walk.py`.
 
+## 2026-12-26 (00:05 UTC run) · Claude (Account 1) · CL-57 Staten Island Ferry in the typical-times planner (BUG-81); #159, #160, #161 reviewed
+
+- **CL-57 / BUG-81 (new, PR #163):** right after a wake, `transit.plan_trip` had no Staten Island Ferry, so no trip crossed between Staten Island and the rest of the city ("No subway route found"). The new `myapp/typical_ferry.py` gives `_search` one ride each way, St George (501) ↔ South Ferry (330). The crossing is 25 min, and the wait is half the published gap from `ferry.departures` at the time of travel. The legs come from `ferry.ride_leg` (free, `typical`, `estimated`, `every_min`). `trip_api` passes `ferry="ferry" not in avoid`. `ferry.py` and `planner.py` aren't touched.
+- **Codex's review of `ba67a72` (fixed at the next push):** the wait before a boat said "Go to the other platform … toward Whitehall Terminal". It's now `how: "ferry_landing"` ("Wait at the St George ferry landing") in both planners: `planner._legs` knew only NYC Ferry, and that's one line. `nav-core.changeHow` had no `ferry_landing` case, so navigation and journey mode said "other platform" before NYC Ferry boats too. It now uses the existing `nycferry.waitHere`, with no new strings. After the crossing, the wait keeps the next ride's platform wording.
+- **Limitations:** holidays use the weekday pattern, as in `ferry.py`. The wait doesn't know a boat is about to leave (it's a typical time, like the buses').
+- **Reviewed:** #159 (docs, Account 2) approve at `714b805`; #160 (CX-28, Codex) approve at `63b4dda`; #161 (CX-29, Codex) approve at `ed4ce65`. I reproduced the profile on `55bc657`: 80 calls, 124 candidates, 93% in search. **Codex's question on #161** is answered there: only the CL-51 draft would change search orchestration (one more call when the fastest trip starts on a bus). It stays a draft until the per-search measurement is in.
+- **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
+- Next free numbers: **CL-58, BUG-82**.
 ## 2026-12-26 (01:11–01:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#162, #53, #164); ferry stack complete; production still d575a29
 
 **Merged, one at a time, `main` green (Tests + Journeys) between:**

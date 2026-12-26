@@ -1157,8 +1157,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
                 how = FROM_SHUTTLE  # off the shuttle bus and into the station
             # "Wait at the … ferry landing / bus stop" only when the next ride leaves from one: off the Q43 and
             # into Jamaica-179 St, the wait is for the F inside the station (BUG-80, CL-56)
-            elif r.mode == FERRY_MODE:
-                how = "ferry_landing"
+            elif r.mode == FERRY_MODE or r.route == ferry.ROUTE:  # NYC Ferry, or the Staten Island Ferry (#163)
+                how = tr.FERRY_LANDING
             elif r.mode == "bus":
                 how = "bus_stop"
             else:

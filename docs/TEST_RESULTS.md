@@ -14,6 +14,15 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 963 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
 - `python manage.py check_journeys` (2,150 journeys, with the 4 new timeline checks): 0 wrong, 13 step-free trips refused (the same 13 as before), 645 s.
 - After Codex's review of `b536ab3` (goal arrivals kept apart from transfer labels), with `main` `71ad69a` merged in: 2 more tests in `test_final_walk.py` (Codex's case and a later-round ride), which error on `b536ab3`. `python manage.py test myapp`: 972 tests OK (4 skipped). `npm test`: 204 pass. `check_journeys`: 2,150 journeys, 0 wrong, the same 13 refused, 689 s.
+## 2026-12-26 · CL-57 Staten Island Ferry in the typical-times planner (BUG-81) · `claude/cl-57-typical-si-ferry` · Claude (Account 1)
+
+- Reproduced on `main` (`55bc657`): `transit.plan_trip` St George (501) → Times Sq (317), Tottenville (522) → Times Sq, Times Sq → St George and St George → Whitehall St (23) all return no options.
+- With the change (Wed 30 Dec 08:00): St George → Times Sq is a 7.5-minute wait, the 25-minute ferry and then the 1, for $3.00 (ferry $0). Tottenville → Times Sq is SI → ferry → subway. At 03:00 and on Saturday the wait is 15 minutes (`every_min` 30).
+- 400 random station pairs (seed 7, Wed 08:00), `ferry=False` against the default: 373 are identical. The 27 that differ all had no options before and all cross to or from Staten Island. No trip off the island changed.
+- New `myapp/test_typical_ferry.py` (8 tests) all pass. They can't pass on `main`, which has no ferry in `plan_trip`, and the main case asserts that the trip without the ferry has no options.
+- `python manage.py test myapp`: 960 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (it plans with the timed planner, which this doesn't change). Left to CI.
+- Codex's review fix (the wait before a boat is at the landing): 2 new tests, plus a `how` assertion. Without the fix, 5 error. With it, `test_typical_ferry` gives 10 OK, `python manage.py test myapp` 964 OK (4 skipped), and `npm test` 194 pass (the `changeHow` test has a `ferry_landing` case).
 
 ## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
 
