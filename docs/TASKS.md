@@ -132,6 +132,8 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## Codex · map response
 
+CX-30 in progress · Codex · 2026-12-26 · `codex/cx-30-map-recovery`. #3 sprint item 4, extending #140. Own myapp/test_map_payload.py and coordination notes only. Verify failure recovery across concurrent callers, source replacement and large JSON. No handler changes.
+
 [CX-19 merged](https://github.com/adityaya2507/NYC-Transit/pull/140) · 2026-12-25 · `codex/cx-19-map-payload` per #48. Static serialization and concurrent loads in myapp/map_data.py and myapp/test_map_payload.py.
 
 ## ChatGPT: strategy and review
