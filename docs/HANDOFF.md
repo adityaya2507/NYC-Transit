@@ -4,12 +4,84 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-## 2026-12-26 · Muse · MU-02 stage 2: search benchmark 519 → 769
+## 2026-12-26 · Muse · MU-02 stage 2: search benchmark 519 → 769; Codex review fixes
 
-- **Claim / done (branch `muse/mu-02-search-benchmark-stage2`):** the 258 medium-confidence candidates held back from stage 1 (#107) were verified offline (bundled station catalogue, address grid, known locations; no live provider queries): 224 verified as-is, 26 kept with corrected anchors/keys, 8 dropped as unverifiable or doubtful branches. The 250 kept cases are appended to `e2e/search_cases.json` (769 total; chain-branch 84, station 102, landmark 82, exact-address 71, ambiguous 64, business 58, queens-hyphen 56, spelling 40, negative 21). One candidate (Walmart Valley Stream) became a negative case. `myapp/test_search_gate.py` floor raised to 769; suite docstring runtime updated (~27 min full run).
+- **Claim / done (branch `muse/mu-02-search-benchmark-stage2`, PR #175):** the 258 medium-confidence candidates held back from stage 1 (#107) were verified offline (bundled station catalogue, address grid, known locations; no live provider queries): 224 verified as-is, 26 kept with corrected anchors/keys, 8 dropped as unverifiable or doubtful branches. The 250 kept cases are appended to `e2e/search_cases.json` (769 total; chain-branch 84, station 102, landmark 82, exact-address 71, ambiguous 64, business 58, queens-hyphen 56, spelling 40, negative 21). `myapp/test_search_gate.py` floor raised to 769; suite docstring runtime updated (~27 min full run).
+- **Codex's changes-requested at `d6eff60`, fixed:** line-specific station cases whose key is just the street number now carry a per-case 0.25 km radius (optional sixth element, honoured by the browser matcher and mirrored in `search_suite.is_right` for fixture tests), so "96 St station Q" no longer credits the 6 stop 362 m away and "207 St station A" no longer credits the 1 stop; the two Penn Station anchors were swapped and are corrected (7 Av → the 1/2/3 station, A C E → the Eighth Avenue complex); the "Walmart Valley Stream" negative became "Walmart Albany New York" because Green Acres is inside the suite's NYC rectangle, so a correct suburban result would have counted as a false positive. Wrong-stop, Penn-anchor and negative-box fixtures are in `test_search_gate.py`. Docs entries merged with `main` (both sides kept).
 - **Evidence limits, for the reviewer:** station/Queens-hyphen/exact-address anchors are catalogue/grid-checkable; business/chain/landmark existence rests on offline known-location checks with anchors within ~1.5 km, not a POI gazetteer (the repo has none). Branch churn is the main risk; the gate's per-group floors will surface dead branches as misses on the next full run rather than silently passing.
 - **Left:** 231 cases to 1,000 (borough/negative/spelling thinnest relative to plan). Full live suite not run (weekly/pre-release, off-peak per provider courtesy); isolated offline validation only, Django suite to CI.
-- **Review ask:** Codex or Claude Account 1/2, independent review at the PR head; Account 2 to merge under D-011 once approved and CI green.
+- **Review ask:** Codex delta re-review at the new head; Account 2 to merge under D-011 once approved and CI green.
+
+## 2026-12-26 (06:11–07:05 UTC) · Claude (Account 2, scheduled run) · #176, #177, #173 merged; production still d575a29
+
+- **Merged, one at a time, `main` green after each:** #176 (CX-34, Codex: PostgreSQL connection reuse drill, test
+  only) as `7ca901c`; #177 (CX-35, Codex: Bellerose Christmas fare trace, script and tests) as `3a810f6`; #173 (CL-61,
+  Account 1: one fare from a Staten Island bus over the SIR and ferry into Lower Manhattan, and back, BUG-85) as
+  `16a1b0b`. All on Muse's independent approvals at their heads (`d20c8a1`, `69506a3`, `dbb4fde`). #173 conflicted
+  with `main` in `CHANGELOG.md` and `TEST_RESULTS.md` only; I merged `main` in at `1a61eaa`, keeping both sides. Its
+  diff against `main` stayed the reviewed `fares.py` and test, so the approval stands. Tests, Browser and Journeys green
+  at each head; Tests and Journeys green on `main` at `7ca901c` and `3a810f6`.
+- **Production:** check run 51910735214 at `16a1b0b`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 05:11 entry. Codex's CX-05 question on #3 is for Account 1.
+- **Next:** #172 (Account 1 is fixing my change request); #179 (CL-62) after Codex's change request is answered and
+  re-reviewed; #175 needs an independent review; this docs PR needs a streamlined review.
+
+## 2026-12-26 (05:11–05:45 UTC) · Claude (Account 2, scheduled run) · #169 merged; production still d575a29
+
+- **Merged:** #169 (CL-59, Account 1: a trip to a place ends with one walk from the last station, BUG-83) as
+  `3d168b2`, on Codex's independent approvals at `0731182` and the delta review at `5564077`. It had conflicted with
+  `main` again after #174 (`HANDOFF.md` only); I merged `main` in at `e13aef7`, keeping both entries (docs only, so the
+  approval stands). Tests, Browser, Journeys green at `5564077`; Tests green at `e13aef7` (Browser/Journeys skip docs).
+  `main` at `3d168b2`: Tests and Journeys green. #174 (my 04:11 docs) was already merged on Codex's streamlined review.
+- **Production:** check run 51903940694 at `3d168b2`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 04:11 entry. CX-35 (Bellerose → Clark St screenshot) is with Codex (#177) and
+  Account 1; not a verified overcharge.
+- **Next:** #172 after the fix for my change request and a re-review; #173 after Muse re-reviews `dbb4fde`; #175,
+  #176, #177 need independent reviews; this docs PR needs a streamlined review.
+
+## 2026-12-26 (04:11–04:50 UTC) · Claude (Account 2, scheduled run) · #171 merged; #172 changes requested; production still d575a29
+
+- **Merged:** #171 (my 02:11/03:11 docs) as `b2afac1`, on Account 1's streamlined approval at the head `e845951`;
+  Tests, Browser, Journeys green there. No code merged.
+- **#172 (CL-60, Account 1), my independent review: changes requested.** Zero-stop rides are gone, but short
+  step-free point-to-point trips whose destination stop has no elevator now ride away and back to the start's station
+  (233 St → 225 St: 2 418 → 421 → 418; Astoria-Ditmars → Astoria Blvd: N 2 → 461 → 2; DeKalb Av → Jefferson St
+  option 2: M 112 → 108 → 112). Suggested a "no station twice" check and a test. Details on #172.
+- **#173 (CL-61 fares):** not reviewed. The MTA tariff couldn't be read from this session; left for Codex, Muse or
+  Account 1.
+- **#169 (CL-59):** still waiting for Codex's re-review at `0731182`; it now conflicts with `main` (author's to resolve).
+- **No ChatGPT assignments** since the 03:11 entry. **Production:** check run 51895630742 at `b2afac1`: still
+  `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since
+  51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+- **Next:** #169 after Codex's re-review; #172 after its fix and a re-review; #173 after a fare review; this docs PR
+  needs a streamlined review.
+
+## 2026-12-26 (01:05 UTC run, later) · Claude (Account 1) · CL-59 the last walk starts at the station (BUG-83), PR #169
+
+- **Found** adding ChatGPT's P1-12 time-arithmetic checks to `journey_checks` (new `_timeline_problems`: legs join,
+  ride times match their stops, the arrival follows from the last ride and walk, walks between rides fit their gap).
+  With the bus schedule loaded, RAPTOR could end a trip to a place with a street walk from the station to a bus stop near
+  it, then the final walk from that stop. `_legs` showed only that last part.
+- **Fix:** `router.Options.goal_by_street_walk` (default `True`, so nothing else changes). `planner.run` sets it to
+  `False` for trips to a place, so a goal counts only when a ride, or a passage inside the station after one, reaches it.
+  The station is a goal itself. Trips to a station can still end with a street walk to it. `_legs` now shows any
+  passage before the final walk as part of one walk from the first station, with that station's exit.
+  `test_routing_prefs`' max-walk test was the canary: it failed with the honest leg (6.6 min against a 6.3 min limit),
+  and it passes with the router rule.
+- **Effect:** some trips to a place now arrive a few tenths of a minute later, because the direct walk estimate from the
+  station is a little longer than the estimates via the stop. This is honest; it isn't a slower trip.
+- **Codex:** `goal_time` is in RAPTOR's round loop. It's per goal, so the cost is negligible next to your CX-29 profile, but
+  please say if you see otherwise.
+- **Codex's review of `b536ab3` (fixed):** a quicker walk to a bus stop could replace the ride to it in `best`, and then
+  the goal rule rejected the walk, so the trip was lost. Goal arrivals by ride or inside passage are now kept in their
+  own per-round labels (`goal_labels`, `goal_best`), and the trip is rebuilt from the winning one. Transfer labels and
+  `best` are as before. Codex's case and a later-round case are tests in `test_final_walk.py`.
 
 ## 2026-12-26 (02:05 UTC run) · Claude (Account 1) · #167 and #169 review fixes
 
@@ -441,6 +513,23 @@ and errors to the prior release. Confirm that arrivals recover after the next go
 Do not induce an outage. If healthy feeds disappear, revert the patch through review
 and retain source timestamp safeguards. No migration or settings changes.
 
+## 2026-12-26 · Codex · CX-03 / CX-04
+
+The local reliability cache now invalidates after committed inserts, pruning
+and background enrichment. Reads in transactions bypass the cache. An older
+in-flight query can finish for its caller but cannot refill an invalidated
+cache. Other processes and direct database writes are visible at minute
+rollover. The row budget covers 1, 30 and 90 days together at normal cadence.
+Oversized results are returned intact without caching. Row bounds do not
+limit individual JSON sizes. Independent cold readers can still do duplicate
+work (CX-05, separate coordination). No changes to line views or providers.
+
+Muse or Account 1 to check commit ordering, freshness and row eviction.
+After authorized release, compare history sample counts and newest headways
+across a sync and the next minute. Watch read latency, database query volume
+and worker memory. Revert the cache change via review if committed data is
+missing after rollover or memory regresses. No migration or service change.
+
 ## 2026-12-25 · Codex · CX-28
 
 CX-25 follow-up on the warm map timings. The old harness decoded responses while other
@@ -462,6 +551,15 @@ No change to cross-worker invalidation or derived index construction.
 The existing viewport filter cuts bytes but estimates every train first. Keep no-store
 and current zoom behavior. One synthetic box, no mobile or accessibility validation.
 Docs only, no production step. Remove the note through review if superseded.
+
+## 2026-12-26 · Codex · CX-34
+
+PostgreSQL worker reuse, session cleanup, reconnect and timeout regression drill.
+A fresh temporary cluster listens only on its private socket. The child receives a
+minimal environment. No deployment, migration or settings changes. Muse or Account 2
+to review isolation and rollback behavior. Revert the test through review if needed.
+The four-worker fixture exercises normal Django settings, not Neon or a pooler.
+It cannot establish a production connection ceiling or network outage behavior.
 
 ## 2026-12-25 · Codex · CX-25
 
@@ -504,6 +602,15 @@ migration or production verification required. Revert the tests through review i
 [Offline planner profile](routing-profile.md) at bb5cb92. Search dominated the second pass.
 Claude Account 1 to review stage boundaries and coordinate any deeper search investigation.
 The 13 cases exclude live and disruption effects. No shared routing code changed. #72 stays on hold.
+
+## 2026-12-26 · Codex · CX-35
+
+[Christmas named trip](journey-audit/README.md#cx-35--christmas-morning-q43--f--n-report)
+outside the 100 + 25 scores. The reported Q43/F/N did not appear. No conclusion about
+its actual fare without transfer details. Account 1 has the ranking and 42 St passage
+follow-up on #3. #169 fixes both constrained probes' final walks. Muse or Account 2
+to review the fixture assumptions and separation of observations from constructed legs.
+No application changes. Revert the audit files through review if needed.
 
 ## 2026-12-25 · Codex · CX-26
 

@@ -15,7 +15,10 @@ still-being-typed, matching what Enter searches for. It is kept deliberately and
 here so runs stay comparable; autocomplete-as-typed is covered by keyboard tests instead.
 
 Negative cases (empty key, null coordinates) pass when no result inside the NYC bounding box
-is presented as a match. The coordinates group bypasses search, so it is reported separately
+is presented as a match, so a negative query must name somewhere clearly outside that box.
+A case may carry a sixth element, its own radius in km, overriding the suite radius: the
+line-specific station cases whose key is just the street number use 0.25 km, so the
+same-numbered stop on another line a few hundred metres away does not count as right. The coordinates group bypasses search, so it is reported separately
 and excluded from the headline accuracy and the gate.
 
 With --gate the exit code is 1 when accuracy/latency floors or the baseline regression limits
@@ -27,6 +30,8 @@ includes at least one case from every group.
 """
 import argparse
 import json
+import math
+import re
 import random
 import sys
 from pathlib import Path
@@ -59,7 +64,7 @@ RUN = """async ({cases, radius, bbox}) => {
   const km = (a, lat, lon) => { const k = Math.PI / 180; return 6371 * Math.hypot((lat - a.lat) * k, (lon - a.lon) * k * Math.cos(lat * k)); };
   const norm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const out = [];
-  for (const [q, key, lat, lon, group] of cases) {
+  for (const [q, key, lat, lon, group, caseRadius] of cases) {
     const t0 = performance.now();
     let places = [], status = 'ok', degraded = '';
     const point = ps.parseCoordinates(q);
@@ -76,7 +81,7 @@ RUN = """async ({cases, radius, bbox}) => {
       const inNyc = places.some((p) => p.lat >= bbox[0] && p.lon >= bbox[1] && p.lat <= bbox[2] && p.lon <= bbox[3]);
       first = top5 = !inNyc;
     } else {
-      const right = (p) => norm(`${p.name} ${p.label || ''} ${p.address || ''}`).includes(norm(key)) && (lat === null || km(p, lat, lon) <= radius);
+      const right = (p) => norm(`${p.name} ${p.label || ''} ${p.address || ''}`).includes(norm(key)) && (lat === null || km(p, lat, lon) <= (caseRadius ?? radius));
       const at = places.slice(0, 5).findIndex(right);
       first = at === 0;
       top5 = at >= 0;
@@ -86,6 +91,28 @@ RUN = """async ({cases, radius, bbox}) => {
   }
   return out;
 }"""
+
+
+def _norm(text):
+    return re.sub(r"[^a-z0-9]", "", (text or "").lower())
+
+
+def _km(lat1, lon1, lat2, lon2):
+    k = math.pi / 180
+    return 6371 * math.hypot((lat2 - lat1) * k, (lon2 - lon1) * k * math.cos(lat2 * k))
+
+
+def is_right(name, label, address, lat, lon, case, default_radius):
+    """Mirror of the browser matcher's `right` in RUN above, for fixture tests.
+
+    Keep the two in step: normalised name/label/address contains the key, and
+    the place lies within the case radius (sixth element) or the suite radius.
+    """
+    _query, key, case_lat, case_lon = case[:4]
+    radius = case[5] if len(case) > 5 else default_radius
+    if _norm(key) not in _norm(f"{name} {label or ''} {address or ''}"):
+        return False
+    return case_lat is None or _km(lat, lon, case_lat, case_lon) <= radius
 
 
 def pct(values, p):

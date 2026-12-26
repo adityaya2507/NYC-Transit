@@ -179,7 +179,10 @@ class CasesFileTests(SimpleTestCase):
     def test_cases_are_well_formed_and_unique(self):
         suite = json.loads(CASES_PATH.read_text())
         seen = set()
-        for query, key, lat, lon, group in suite["cases"]:
+        for case in suite["cases"]:
+            query, key, lat, lon, group = case[:5]
+            if len(case) > 5:  # per-case radius override, never wider than the suite's
+                self.assertTrue(0 < case[5] <= suite["radius_km"], query)
             self.assertNotIn(query.lower(), seen, query)
             seen.add(query.lower())
             if group == "negative":
@@ -192,3 +195,31 @@ class CasesFileTests(SimpleTestCase):
                     self.assertTrue(40.3 < lat < 41.1, query)
                     self.assertTrue(-74.4 < lon < -73.5, query)
         self.assertGreaterEqual(len(suite["cases"]), 769)
+
+
+class MatcherFixtureTests(SimpleTestCase):
+    """Codex's #175 review: the matcher must not credit the wrong line's stop."""
+
+    def case(self, query):
+        suite = json.loads(CASES_PATH.read_text())
+        return suite, next(c for c in suite["cases"] if c[0] == query)
+
+    def test_wrong_line_stop_fails_and_right_stop_passes(self):
+        suite, case = self.case("96 St station Q")
+        # The 96 St stop on the 6, 362 m from the Q anchor: same key, wrong line.
+        self.assertFalse(search_suite.is_right(
+            "96 St", "6 train", "", 40.7857, -73.9511, case, suite["radius_km"]))
+        self.assertTrue(search_suite.is_right(
+            "96 St", "Q train", "", case[2], case[3], case, suite["radius_km"]))
+
+    def test_penn_station_anchors_are_on_the_named_lines(self):
+        _suite, seventh = self.case("Penn Station 34 St 7 Av")
+        _suite, eighth = self.case("34 St-Penn Station A C E")
+        self.assertLess(seventh[2], eighth[2])  # 1/2/3 station is south of the A/C/E complex
+
+    def test_negative_cases_name_somewhere_outside_the_nyc_box(self):
+        suite = json.loads(CASES_PATH.read_text())
+        queries = [c[0] for c in suite["cases"] if c[4] == "negative"]
+        # Valley Stream (Green Acres) is inside NYC_BBOX's rectangle, so a
+        # correct suburban result there would count as an NYC false positive.
+        self.assertNotIn("Walmart Valley Stream", queries)

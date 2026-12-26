@@ -1,5 +1,5 @@
 {
- "about": "Search regression suite: [query, words the right answer's name/address contains, lat, lon, group]. lat/lon null = any branch counts (chains). A result is right when its text contains the words and it lies within 1.5 km of the point. Negative group: empty key and null coordinates = no result inside NYC may be presented as a match. 769 cases (MU-02 stage 2, 2026-12-26: stage 1's 519 + 250 of the 258 medium-confidence candidates after offline verification against bundled station data, the address grid and known locations; 8 dropped as unverifiable/doubtful branches. 231 cases remain to the 1,000 target).",
+ "about": "Search regression suite: [query, words the right answer's name/address contains, lat, lon, group] with an optional sixth element, a per-case radius in km. lat/lon null = any branch counts (chains). A result is right when its text contains the words and it lies within the case radius (default 1.5 km) of the point; line-specific station cases whose key is just the street number carry 0.25 km so the same-numbered stop on another line does not count. Negative group: empty key and null coordinates = no result inside NYC may be presented as a match. 769 cases (MU-02 stage 2, 2026-12-26: stage 1's 519 + 250 of the 258 medium-confidence candidates after offline verification against bundled station data, the address grid and known locations; 8 dropped as unverifiable/doubtful branches. 231 cases remain to the 1,000 target).",
  "radius_km": 1.5,
  "cases": [
   [
@@ -3274,9 +3274,10 @@
   [
    "34 St-Penn Station A C E",
    "Penn",
-   40.7505,
-   -73.9935,
-   "station"
+   40.7523,
+   -73.9934,
+   "station",
+   0.25
   ],
   [
    "Herald Square 34 St station",
@@ -3346,28 +3347,32 @@
    "72",
    40.787,
    -73.9754,
-   "station"
+   "station",
+   0.25
   ],
   [
    "116 St-Columbia University station",
    "116",
    40.806,
    -73.962,
-   "station"
+   "station",
+   0.25
   ],
   [
    "145 St station A B C D",
    "145",
    40.8116,
    -73.9465,
-   "station"
+   "station",
+   0.25
   ],
   [
    "149 St-Grand Concourse station",
    "149",
    40.808,
    -73.923,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Hunts Point Av 6 station",
@@ -3423,7 +3428,8 @@
    "74",
    40.7557,
    -73.8851,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Forest Hills-71 Av station",
@@ -4224,7 +4230,7 @@
    "chain-branch"
   ],
   [
-   "Walmart Valley Stream",
+   "Walmart Albany New York",
    "",
    null,
    null,
@@ -5129,16 +5135,18 @@
   [
    "Penn Station 34 St 7 Av",
    "34",
-   40.7523,
-   -73.9934,
-   "station"
+   40.7505,
+   -73.9935,
+   "station",
+   0.25
   ],
   [
    "14 St 8 Av station",
    "14",
    40.7409,
    -74.0017,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Bleecker St station",
@@ -5152,35 +5160,40 @@
    "86",
    40.7859,
    -73.9689,
-   "station"
+   "station",
+   0.25
   ],
   [
    "96 St station Q",
    "96",
    40.7843,
    -73.9472,
-   "station"
+   "station",
+   0.25
   ],
   [
    "137 St-City College station",
    "137",
    40.822,
    -73.9537,
-   "station"
+   "station",
+   0.25
   ],
   [
    "181 St station A",
    "181",
    40.8517,
    -73.938,
-   "station"
+   "station",
+   0.25
   ],
   [
    "207 St station A",
    "207",
    40.8681,
    -73.9199,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Bedford Park Blvd station",
@@ -5215,7 +5228,8 @@
    "138",
    40.8132,
    -73.9298,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Pelham Pkwy station",
@@ -5236,7 +5250,8 @@
    "30",
    40.7668,
    -73.9215,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Court Sq-23 St station",
@@ -5250,14 +5265,16 @@
    "82",
    40.7477,
    -73.8837,
-   "station"
+   "station",
+   0.25
   ],
   [
    "90 St-Elmhurst Av station",
    "90",
    40.7484,
    -73.8766,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Kew Gardens-Union Tpke station",
@@ -5271,7 +5288,8 @@
    "179",
    40.7126,
    -73.7838,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Howard Beach-JFK Airport station",
@@ -5285,14 +5303,16 @@
    "116",
    40.5809,
    -73.8356,
-   "station"
+   "station",
+   0.25
   ],
   [
    "7 Av station Park Slope",
    "7",
    40.6663,
    -73.9803,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Prospect Park station B Q",
@@ -5327,28 +5347,32 @@
    "86",
    40.6227,
    -74.0284,
-   "station"
+   "station",
+   0.25
   ],
   [
    "77 St station Bay Ridge",
    "77",
    40.6297,
    -74.0255,
-   "station"
+   "station",
+   0.25
   ],
   [
    "59 St station Brooklyn N R",
    "59",
    40.6414,
    -74.0179,
-   "station"
+   "station",
+   0.25
   ],
   [
    "36 St station Brooklyn",
    "36",
    40.6551,
    -74.0035,
-   "station"
+   "station",
+   0.25
   ],
   [
    "Graham Av station L",
