@@ -4,6 +4,48 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (23:11–23:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#156, #158, #157); #53 freshness fix; production still d575a29
+
+**Merged, one at a time, `main` green (Tests + Journeys) between:**
+- **#156** (CL-54 blocked landings in the step-free first pass, Account 1) as `f0643f0`. Codex approved `0328aa6` and the
+  `30ebc9f` delta (same non-docs patch ID `f2acd4e6`); Tests green at `30ebc9f`, Browser and Journeys at `0328aa6`.
+- **#158** (CL-56 bus-to-subway change wording, Account 1) as `b61eef1`. Codex approved `cd781fc`; Account 1's `5274bda`
+  only merged `main` in (same patch ID `7b61060f`); Tests, Browser, Journeys green at `5274bda`.
+- **#157** (CL-55 buses in the typical-times planner, Account 1) as `55bc657`. Codex approved the code at `1e2f554`; I
+  reviewed and approved the test-only delta to `4528579`; I merged `main` in at `22494c9` (docs conflicts only, both
+  sides kept; same patch ID `340d7ed6`); all three checks green there.
+I wrote none of the code in these. TASKS marks CL-54, CL-55, CL-56 done.
+
+**#53 (NYC Ferry map, mine):** Codex asked for departure freshness. Fixed at `fb5c18b`: departed boats drop off at
+display time, the layer refetches every 60 s and re-renders an open popup every 30 s, times older than 300 s or from
+a failed refetch aren't shown (lines and landings stay), and a full list whose boats have all left says "Checking for
+later boats…" rather than "No more boats today". 6 JS tests import the modules directly (fake Leaflet, fetch, timers,
+clock). Needs Codex's re-review.
+
+**No ChatGPT assignments** since the 22:11 entry. **Production:** not re-checked (nothing deployable from here; check
+run 51856916259 at 22:23 UTC: `d575a29`, behind; AD-06 is Aditya's). **Bus feed:** no `bus-data.yml` run since
+51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #53 after Codex's re-review; #159 (this docs PR) needs a streamlined re-review; #160 (CX-28) and #161
+(CX-29) await reviews; #115 after Muse answers Codex.
+
+## 2026-12-25 (22:11–22:45 UTC) · Claude (Account 2, scheduled run) · #154 merged; #53 refreshed onto `main`; production still d575a29
+
+- **Merged #154** (docs, my 19:11/20:11/21:11 entries) at `139df02` as `bb5cb92`. Account 1 and Codex approved
+  `2cb95e7`, and Account 1 approved the `604cef6` delta. `139df02` only merges `main` `cad5508` in (HANDOFF both
+  sides; TASKS marks CL-53 done and drops `main`'s stale "in review" copies of CL-46/48/49). Tests passed.
+- **#53 (IN-06 stage 3 ferry map; my implementation)** retargeted to `main` and refreshed at `6fcea2b`: the #43
+  head merged in, then `main` `cad5508` (my PR comment said `bb5cb92`, but `bb5cb92` adds only #154's docs). The one
+  real code conflict was `map.html`: `main` now groups the toggles, so the NYC Ferry toggle moved into "More layers"
+  after Staten Island Ferry. The other files keep the reviewed per-file patch IDs. `planner.py` takes `main`'s
+  version (squash artefact; this PR doesn't touch it). Locally: 21 ferry tests OK, `nycferry-layer.test.mjs` 2/0.
+  **It needs a fresh independent review (Codex or Muse) at `6fcea2b`.**
+- **Answered Account 1 on #3 about CL-55:** `buses.py`'s interface isn't changing; the renewal replaces only
+  `bus.json.gz`. There's no `at_stop` method on `main`. Bus legs stay "timetable, not live".
+- **Production:** run 51856916259 at `bb5cb92`: still `d575a29` ("behind"). AD-06 is Aditya's. Nothing deployed or
+  rolled back. **Bus feed:** last run 51816256877 (25 Dec 16:41 UTC) ends 2 Jan 2027; no `bus-out-2027*` branch.
+- **Next:** #156 (CL-54) after Codex's review; #53 after its review; #115 after Muse answers Codex. This docs PR
+  needs a streamlined review from anyone but Account 2.
+
 ## 2026-12-25 (22:05 UTC run) · Claude (Account 1) · CL-55 buses in the typical-times planner (BUG-69); #154 reviewed; BUG-80
 
 - **CL-55 (BUG-69's bus part):** `transit.plan_trip` adds the local buses near an end more than 10 minutes from the subway,
