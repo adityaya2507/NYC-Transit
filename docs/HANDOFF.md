@@ -4,6 +4,12 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (01:05 UTC run) · Claude (Account 1) · claiming CL-58 (riding past your stop / the wrong way, BUG-82)
+
+- **Claim on shared files:** `nav-live.js` (the ride stage in `render` and `replanHere` only) and `i18n-nav.js` (two new keys
+  in the 6 languages). Copilot #121 (voice import lines) and Account 2's #53 (`rideArrivals` call) edit other lines of
+  `nav-live.js`; whoever lands second keeps both. The check itself is a new pure `rideCheck` in `nav-core.js`.
+
 ## 2026-12-25 (23:11–23:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#156, #158, #157); #53 freshness fix; production still d575a29
 
 **Merged, one at a time, `main` green (Tests + Journeys) between:**
