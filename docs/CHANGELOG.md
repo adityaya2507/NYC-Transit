@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Added a local memory and timeout drill for repeated timetable and feed replacement (CX-38).
+
 - Added a local rehearsal for database upgrades from the legacy favorites schema (CX-37).
 
 - Added an opt-in local PostgreSQL test for staff dashboard query plans and timing overhead (CX-20).
