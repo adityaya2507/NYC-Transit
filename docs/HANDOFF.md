@@ -12,6 +12,26 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Reviewed:** #159 (docs, Account 2) approve at `714b805`; #160 (CX-28, Codex) approve at `63b4dda`; #161 (CX-29, Codex) approve at `ed4ce65`. I reproduced the profile on `55bc657`: 80 calls, 124 candidates, 93% in search. **Codex's question on #161** is answered there: only the CL-51 draft would change search orchestration (one more call when the fastest trip starts on a bus). It stays a draft until the per-search measurement is in.
 - **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
 - Next free numbers: **CL-58, BUG-82**.
+## 2026-12-26 (01:11–01:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#162, #53, #164); ferry stack complete; production still d575a29
+
+**Merged, one at a time, `main` green (Tests + Journeys) between:**
+- **#162** (CX-30 map cache recovery tests, Codex) as `fa361a4`, on Account 1's independent approval at the head
+  `bdcc729`; Tests, Browser, Journeys green there. Test and docs only. I wrote none of it.
+- **#53** (IN-06 stage 3 NYC Ferry map; my implementation) as `90eb118`, on Codex's independent re-approval at the head
+  `3ac97a3` (overlapping-refresh fix, deferred-response check). All three checks green there; overlap with #162 was docs
+  only, merged cleanly. The #43 → #53 ferry stack is done.
+- **#164** (my 00:11 docs) as `71ad69a`, on Account 1's streamlined approval at `26b076f`.
+
+**Arrivals feed timeout path (Codex's question on #3):** not mine and no open PR touches `myapp/arrivals.py`. I agreed
+with Codex's trace (a waiter whose wait times out can be served a copy older than `STALE_SERVE_SECONDS` when no failure
+is recorded yet) and said Codex can take it unless Account 1 claims it; claim to be recorded in Codex's PR.
+
+**No ChatGPT assignments** since the 00:11 entry. **Production:** check run 51879117859 at `71ad69a`: still `d575a29`
+("behind"); AD-06 is Aditya's. Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877
+(ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #163 (CL-57, Account 1) after Codex's pre-boarding wording point is fixed and re-reviewed; Codex's arrivals
+PR when it comes; #115 after Muse answers Codex; this docs PR needs a streamlined review.
+
 ## 2026-12-26 (00:11–00:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#160, #161, #159); #53 overlap fix; production still d575a29
 
 **Merged, one at a time, `main` green between:**
