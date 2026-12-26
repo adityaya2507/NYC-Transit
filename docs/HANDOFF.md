@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-41 / R16
+
+[PostgreSQL consistency drill](consistency-drill/README.md) covers cross-table rollback, uniqueness races and synthetic owner isolation. Muse to review assumptions. No account handlers, delivery, application migrations or production changes. Revert through review if needed. The #193 gzip and option-cap documentation notes are addressed separately in this branch.
+
 ## 2026-12-26 (17:11–17:30 UTC) · Claude (Account 2, scheduled run) · #193 merged; production still d575a29
 
 - **Merged:** #193 (CX-40, Codex: offline response-size audit and the nearest-rank p95 fix for my #191 note;
