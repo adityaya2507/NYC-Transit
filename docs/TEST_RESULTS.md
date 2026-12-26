@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 (05:05 UTC run) · CL-62 Bryant Park ↔ Times Sq passage (BUG-86) · `claude/cl-62-bryant-park-times-sq` · Claude (Account 1)
+
+- Reproduced on `main` with the 2017 fixture: Jamaica-179 St → 66 St-Lincoln Center, Wed 10:00, shows F → walk the street → 1 for $6 at 42 St-Bryant Pk.
+- New `myapp/test_passages.py` (9 tests: the data, hours, replacing the street walk, a $3 F → 1 through the passage, the $3 and $6 trips on the same lines both shown, closed at 02:30 and after midnight, never step-free). They error on `main` (no `extra_passages`).
+- `python manage.py test myapp`: 1,001 OK (4 skipped: network-only), after merging `main` `3d168b2` (#169). `npm test`: 216 pass.
+- `python manage.py check_journeys` (2,150 journeys): 0 wrong, the same 13 step-free refusals, 736 s.
+- `test_phase2.test_brooklyn_to_midtown_weekday` caught a first version that hid the R (Jay St → Times Sq) behind F + passage; fixed by the second search.
+
 ## 2026-12-26 (02:30 UTC) · CL-59 one more goal case · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
 
 - New `test_after_a_ride_kept_only_as_a_goal_a_passage_inside_still_counts`: a street walk reaches a non-goal station A first (round 1), and a ride reaches A in round 2 with a passage inside to the goal platform B. It fails at `efa9f98` (no journey) and passes with `feeds_goal`. `test_final_walk`: 12 OK. `python manage.py test myapp`: 973 OK (4 skipped: network-only).
