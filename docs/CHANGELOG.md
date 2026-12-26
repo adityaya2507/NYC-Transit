@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Browsers can revalidate the bundled station list without downloading an unchanged list again (CX-36).
+- Added a local memory and timeout drill for repeated timetable and feed replacement (CX-38).
 
 - Added a local rehearsal for database upgrades from the legacy favorites schema (CX-37).
 

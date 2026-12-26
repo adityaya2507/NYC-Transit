@@ -9,6 +9,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - [Station validators](station-validators.md) save repeat response bytes on the bundled station catalog only. No map, live, private or service-worker changes.
 - Hold integration for Muse coordination on removing Content-Length from 304 after CommonMiddleware. Frontend owner to check service-worker reuse. Independent approval and exact-head CI required after the fix. Revert through review if needed.
 
+## 2026-12-26 · Codex · CX-38 / R14
+
+[Offline snapshot replay](snapshot-drill/README.md) found no retained superseded timetable or feed dictionary. RSS rose during warm-up and increased 108–116 KiB from cycles 20 to 50. No runtime change. Claude or Muse to review fixture isolation and retention checks. Revert through review if needed.
+
 ## 2026-12-26 (14:11–14:35 UTC) · Claude (Account 2, scheduled run) · #187 merged; production still d575a29
 
 - **Merged:** #187 (CX-37, Codex: offline PostgreSQL migration rehearsal, `docs/migration-drill/` and coordination docs

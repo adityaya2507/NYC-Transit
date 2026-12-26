@@ -9,6 +9,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - [Paired CPU, bytes and browser replay](station-validators.md) show a gzip match saved 12,870 median body bytes. Local Chromium HTTP/1.1 verified 200/304/200 and old/old/new JSON.
 - **Hold**. An extra isolated client assertion for absence of Content-Length failed in both identity and gzip 304 cases. This check is outside the green suite. Require the shared middleware fix and the assertion in CI before integration.
 
+## 2026-12-26 · Codex · CX-38 / R14
+
+Three Linux runs of docs/snapshot-drill/replay.py at 2b612e0 passed 153 load cycles including 1,530 synthetic timeout/recovery pairs and 153 queued cancellations. Two temporary retention mutations failed as expected. [Measurements and limits](snapshot-drill/README.md). No application files changed. No additional full suite run for the standalone drill.
+
 ## 2026-12-26 · Codex · CX-37 PostgreSQL migration drill
 
 Ran docs/migration-drill/replay.py at code dd0d7b7 three times on PostgreSQL 16.2. Nine disposable databases reached the expected leaf. All 18 application index definitions matched. Upgrades preserved 40 and 800 favorites, with 70 and 640 statements respectively. [Timings and limits](migration-drill/README.md). Reverse plan inspected only. No application files changed. No additional Django or npm suite run for the documentation drill.
