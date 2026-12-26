@@ -1,5 +1,5 @@
 {
- "about": "Search regression suite: [query, words the right answer's name/address contains, lat, lon, group]. lat/lon null = any branch counts (chains). A result is right when its text contains the words and it lies within 1.5 km of the point. Negative group: empty key and null coordinates = no result inside NYC may be presented as a match. 519 cases (MU-02 stage 1, 2026-12-25: 300 + 219 high-confidence additions toward the 1,000 target; 258 medium-confidence candidates await offline verification).",
+ "about": "Search regression suite: [query, words the right answer's name/address contains, lat, lon, group]. lat/lon null = any branch counts (chains). A result is right when its text contains the words and it lies within 1.5 km of the point. Negative group: empty key and null coordinates = no result inside NYC may be presented as a match. 769 cases (MU-02 stage 2, 2026-12-26: stage 1's 519 + 250 of the 258 medium-confidence candidates after offline verification against bundled station data, the address grid and known locations; 8 dropped as unverifiable/doubtful branches. 231 cases remain to the 1,000 target).",
  "radius_km": 1.5,
  "cases": [
   [
@@ -3634,6 +3634,1756 @@
    null,
    null,
    "negative"
+  ],
+  [
+   "Fairway Market Red Hook",
+   "Fairway",
+   40.675,
+   -74.01,
+   "business"
+  ],
+  [
+   "Smorgasburg Williamsburg",
+   "Smorgasburg",
+   40.7081,
+   -73.9571,
+   "business"
+  ],
+  [
+   "L&B Spumoni Gardens",
+   "Spumoni",
+   40.601,
+   -73.996,
+   "business"
+  ],
+  [
+   "Totonno's Pizzeria",
+   "Totonno",
+   40.5755,
+   -73.9707,
+   "business"
+  ],
+  [
+   "Mike's Deli Arthur Avenue",
+   "Mike",
+   40.8623,
+   -73.897,
+   "business"
+  ],
+  [
+   "Enzo's of Arthur Avenue",
+   "Enzo",
+   40.8623,
+   -73.897,
+   "business"
+  ],
+  [
+   "City Island Lobster House",
+   "City Island",
+   40.85,
+   -73.79,
+   "business"
+  ],
+  [
+   "Tangram Flushing",
+   "Tangram",
+   40.7675,
+   -73.8331,
+   "business"
+  ],
+  [
+   "Queens Night Market",
+   "Queens Night Market",
+   40.755,
+   -73.84,
+   "business"
+  ],
+  [
+   "Taverna Kyclades Astoria",
+   "Kyclades",
+   40.7644,
+   -73.9235,
+   "business"
+  ],
+  [
+   "Ayada Elmhurst",
+   "Ayada",
+   40.7362,
+   -73.882,
+   "business"
+  ],
+  [
+   "Snug Harbor Cultural Center",
+   "Snug Harbor",
+   40.627,
+   -74.077,
+   "business"
+  ],
+  [
+   "Historic Richmond Town",
+   "Richmond Town",
+   40.583,
+   -74.149,
+   "business"
+  ],
+  [
+   "Bushwick Collective",
+   "Bushwick Collective",
+   40.706,
+   -73.933,
+   "business"
+  ],
+  [
+   "Elsewhere Brooklyn",
+   "Elsewhere",
+   40.706,
+   -73.933,
+   "business"
+  ],
+  [
+   "Brooklyn Steel",
+   "Brooklyn Steel",
+   40.719,
+   -73.931,
+   "business"
+  ],
+  [
+   "Warsaw Greenpoint",
+   "Warsaw",
+   40.7308,
+   -73.954,
+   "business"
+  ],
+  [
+   "Union Pool Williamsburg",
+   "Union Pool",
+   40.7081,
+   -73.9571,
+   "business"
+  ],
+  [
+   "Nitehawk Cinema Williamsburg",
+   "Nitehawk",
+   40.7081,
+   -73.9571,
+   "business"
+  ],
+  [
+   "BAM Rose Cinemas",
+   "BAM",
+   40.686,
+   -73.978,
+   "business"
+  ],
+  [
+   "Film Forum",
+   "Film Forum",
+   40.7233,
+   -74.002,
+   "business"
+  ],
+  [
+   "Metrograph",
+   "Metrograph",
+   40.718,
+   -73.987,
+   "business"
+  ],
+  [
+   "Books Are Magic Cobble Hill",
+   "Books Are Magic",
+   40.6935,
+   -73.9905,
+   "business"
+  ],
+  [
+   "Greenlight Bookstore Fort Greene",
+   "Greenlight",
+   40.687,
+   -73.972,
+   "business"
+  ],
+  [
+   "Astoria Bookshop",
+   "Astoria Bookshop",
+   40.7644,
+   -73.9235,
+   "business"
+  ],
+  [
+   "Kew & Willow Books",
+   "Kew",
+   40.709,
+   -73.83,
+   "business"
+  ],
+  [
+   "The Lit Bar Bronx",
+   "Lit Bar",
+   40.808,
+   -73.923,
+   "business"
+  ],
+  [
+   "Cafe Reggio",
+   "Reggio",
+   40.7265,
+   -73.9815,
+   "business"
+  ],
+  [
+   "Caffe Dante",
+   "Dante",
+   40.7233,
+   -74.002,
+   "business"
+  ],
+  [
+   "Veniero's Pastry",
+   "Veniero",
+   40.7265,
+   -73.9815,
+   "business"
+  ],
+  [
+   "Economy Candy",
+   "Economy Candy",
+   40.718,
+   -73.987,
+   "business"
+  ],
+  [
+   "Di Palo's Fine Foods",
+   "Di Palo",
+   40.718,
+   -73.987,
+   "business"
+  ],
+  [
+   "Ellis Island Ferry",
+   "Ellis Island",
+   40.7033,
+   -74.017,
+   "landmark"
+  ],
+  [
+   "DUMBO Manhattan Bridge View",
+   "Manhattan Bridge",
+   40.6935,
+   -73.9905,
+   "landmark"
+  ],
+  [
+   "Prospect Park Boathouse",
+   "Boathouse",
+   40.6782,
+   -73.969,
+   "landmark"
+  ],
+  [
+   "Fort Greene Park Prison Ship Martyrs Monument",
+   "Fort Greene",
+   40.691,
+   -73.975,
+   "landmark"
+  ],
+  [
+   "Soldiers and Sailors Arch",
+   "Arch",
+   40.6782,
+   -73.969,
+   "landmark"
+  ],
+  [
+   "Louis Armstrong Stadium",
+   "Armstrong",
+   40.749,
+   -73.846,
+   "landmark"
+  ],
+  [
+   "Hunter's Point South Park",
+   "Hunter",
+   40.7447,
+   -73.9485,
+   "landmark"
+  ],
+  [
+   "Transmitter Park Greenpoint",
+   "Transmitter",
+   40.7308,
+   -73.954,
+   "landmark"
+  ],
+  [
+   "Belvedere Castle Central Park",
+   "Belvedere",
+   40.787,
+   -73.9754,
+   "landmark"
+  ],
+  [
+   "Bethesda Terrace",
+   "Bethesda",
+   40.7736,
+   -73.9566,
+   "landmark"
+  ],
+  [
+   "Strawberry Fields Central Park",
+   "Strawberry Fields",
+   40.787,
+   -73.9754,
+   "landmark"
+  ],
+  [
+   "Fort Tryon Park Heather Garden",
+   "Fort Tryon",
+   40.8677,
+   -73.9212,
+   "landmark"
+  ],
+  [
+   "Dyckman Farmhouse Museum",
+   "Dyckman",
+   40.8677,
+   -73.9212,
+   "landmark"
+  ],
+  [
+   "Morris-Jumel Mansion",
+   "Jumel",
+   40.8417,
+   -73.9397,
+   "landmark"
+  ],
+  [
+   "Hamilton Grange National Memorial",
+   "Hamilton Grange",
+   40.8116,
+   -73.9465,
+   "landmark"
+  ],
+  [
+   "Strivers Row Harlem",
+   "Strivers",
+   40.8116,
+   -73.9465,
+   "landmark"
+  ],
+  [
+   "Sylvan Terrace Washington Heights",
+   "Sylvan",
+   40.8417,
+   -73.9397,
+   "landmark"
+  ],
+  [
+   "Little Red Lighthouse",
+   "Lighthouse",
+   40.8417,
+   -73.9397,
+   "landmark"
+  ],
+  [
+   "Van Cortlandt House Museum",
+   "Van Cortlandt",
+   40.893,
+   -73.898,
+   "landmark"
+  ],
+  [
+   "Edgar Allan Poe Cottage",
+   "Poe",
+   40.8623,
+   -73.897,
+   "landmark"
+  ],
+  [
+   "Bronx County Courthouse",
+   "Bronx County",
+   40.816,
+   -73.925,
+   "landmark"
+  ],
+  [
+   "Heritage Field Bronx",
+   "Heritage",
+   40.8296,
+   -73.9262,
+   "landmark"
+  ],
+  [
+   "Staten Island Museum",
+   "Staten Island Museum",
+   40.627,
+   -74.077,
+   "landmark"
+  ],
+  [
+   "St. George Theatre",
+   "St. George Theatre",
+   40.6437,
+   -74.0736,
+   "landmark"
+  ],
+  [
+   "Conference House Park",
+   "Conference House",
+   40.509,
+   -74.242,
+   "landmark"
+  ],
+  [
+   "Fort Wadsworth Staten Island",
+   "Wadsworth",
+   40.606,
+   -74.055,
+   "landmark"
+  ],
+  [
+   "Snug Harbor Botanical Garden",
+   "Snug Harbor",
+   40.627,
+   -74.077,
+   "landmark"
+  ],
+  [
+   "Roosevelt Island Lighthouse",
+   "Lighthouse",
+   40.762,
+   -73.95,
+   "landmark"
+  ],
+  [
+   "Franklin D. Roosevelt Four Freedoms Park",
+   "Four Freedoms",
+   40.749,
+   -73.961,
+   "landmark"
+  ],
+  [
+   "Governors Island Castle Williams",
+   "Castle Williams",
+   40.6895,
+   -74.0168,
+   "landmark"
+  ],
+  [
+   "Edge Hudson Yards",
+   "Edge",
+   40.7638,
+   -73.9918,
+   "landmark"
+  ],
+  [
+   "Pier 57 Chelsea",
+   "Pier 57",
+   40.7465,
+   -74.0014,
+   "landmark"
+  ],
+  [
+   "Flatiron Plaza",
+   "Flatiron",
+   40.7411,
+   -73.9897,
+   "landmark"
+  ],
+  [
+   "Starbucks Fordham Road",
+   "Starbucks",
+   40.8623,
+   -73.897,
+   "chain-branch"
+  ],
+  [
+   "Starbucks Bay Ridge",
+   "Starbucks",
+   40.635,
+   -74.03,
+   "chain-branch"
+  ],
+  [
+   "Starbucks Forest Hills",
+   "Starbucks",
+   40.7196,
+   -73.8448,
+   "chain-branch"
+  ],
+  [
+   "Dunkin Jackson Heights",
+   "Dunkin",
+   40.7557,
+   -73.8851,
+   "chain-branch"
+  ],
+  [
+   "Dunkin Parkchester",
+   "Dunkin",
+   40.833,
+   -73.863,
+   "chain-branch"
+  ],
+  [
+   "Dunkin Tottenville",
+   "Dunkin",
+   40.509,
+   -74.242,
+   "chain-branch"
+  ],
+  [
+   "McDonald's Coney Island",
+   "McDonald",
+   40.5755,
+   -73.9707,
+   "chain-branch"
+  ],
+  [
+   "McDonald's Flushing Main Street",
+   "McDonald",
+   40.7675,
+   -73.8331,
+   "chain-branch"
+  ],
+  [
+   "Burger King Herald Square",
+   "Burger King",
+   40.7508,
+   -73.989,
+   "chain-branch"
+  ],
+  [
+   "Wendy's Jamaica Avenue",
+   "Wendy",
+   40.7027,
+   -73.789,
+   "chain-branch"
+  ],
+  [
+   "Popeyes Harlem",
+   "Popeyes",
+   40.8116,
+   -73.9465,
+   "chain-branch"
+  ],
+  [
+   "Chick-fil-A Fulton Street Brooklyn",
+   "Chick-fil-A",
+   40.6935,
+   -73.9905,
+   "chain-branch"
+  ],
+  [
+   "Chipotle Upper West Side",
+   "Chipotle",
+   40.787,
+   -73.9754,
+   "chain-branch"
+  ],
+  [
+   "Chipotle Fordham",
+   "Chipotle",
+   40.8623,
+   -73.897,
+   "chain-branch"
+  ],
+  [
+   "Chipotle Bay Ridge",
+   "Chipotle",
+   40.635,
+   -74.03,
+   "chain-branch"
+  ],
+  [
+   "Sweetgreen Williamsburg",
+   "Sweetgreen",
+   40.7081,
+   -73.9571,
+   "chain-branch"
+  ],
+  [
+   "Target Flushing Skyview",
+   "Target",
+   40.7675,
+   -73.8331,
+   "chain-branch"
+  ],
+  [
+   "Target College Point",
+   "Target",
+   40.793,
+   -73.815,
+   "chain-branch"
+  ],
+  [
+   "Target Staten Island Mall",
+   "Target",
+   40.583,
+   -74.165,
+   "chain-branch"
+  ],
+  [
+   "Walmart Valley Stream",
+   "",
+   null,
+   null,
+   "negative"
+  ],
+  [
+   "Best Buy Union Square",
+   "Best Buy",
+   40.7359,
+   -73.9911,
+   "chain-branch"
+  ],
+  [
+   "Best Buy Rego Park",
+   "Best Buy",
+   40.7298,
+   -73.8665,
+   "chain-branch"
+  ],
+  [
+   "Home Depot Bronx Terminal Market",
+   "Home Depot",
+   40.816,
+   -73.925,
+   "chain-branch"
+  ],
+  [
+   "Home Depot Staten Island",
+   "Home Depot",
+   40.627,
+   -74.166,
+   "chain-branch"
+  ],
+  [
+   "Costco Staten Island",
+   "Costco",
+   40.625,
+   -74.166,
+   "chain-branch"
+  ],
+  [
+   "BJ's Wholesale Bronx",
+   "BJ",
+   40.8209,
+   -73.889,
+   "chain-branch"
+  ],
+  [
+   "Trader Joe's Upper West Side",
+   "Trader Joe",
+   40.787,
+   -73.9754,
+   "chain-branch"
+  ],
+  [
+   "Whole Foods Upper East Side",
+   "Whole Foods",
+   40.7736,
+   -73.9566,
+   "chain-branch"
+  ],
+  [
+   "Whole Foods Harlem",
+   "Whole Foods",
+   40.8116,
+   -73.9465,
+   "chain-branch"
+  ],
+  [
+   "Aldi East Harlem",
+   "Aldi",
+   40.795,
+   -73.942,
+   "chain-branch"
+  ],
+  [
+   "CVS Astoria Ditmars",
+   "CVS",
+   40.7644,
+   -73.9235,
+   "chain-branch"
+  ],
+  [
+   "CVS Fordham Road",
+   "CVS",
+   40.8623,
+   -73.897,
+   "chain-branch"
+  ],
+  [
+   "Walgreens Astoria",
+   "Walgreens",
+   40.7644,
+   -73.9235,
+   "chain-branch"
+  ],
+  [
+   "Duane Reade Penn Station",
+   "Duane Reade",
+   40.7505,
+   -73.9935,
+   "chain-branch"
+  ],
+  [
+   "Apple Store Staten Island Mall",
+   "Apple",
+   40.583,
+   -74.165,
+   "chain-branch"
+  ],
+  [
+   "Barnes and Noble Upper West Side",
+   "Barnes",
+   40.787,
+   -73.9754,
+   "chain-branch"
+  ],
+  [
+   "Barnes & Noble Park Slope",
+   "Barnes",
+   40.671,
+   -73.9814,
+   "chain-branch"
+  ],
+  [
+   "Uniqlo Fifth Avenue",
+   "Uniqlo",
+   40.7549,
+   -73.97,
+   "chain-branch"
+  ],
+  [
+   "Zara Herald Square",
+   "Zara",
+   40.7508,
+   -73.989,
+   "chain-branch"
+  ],
+  [
+   "H&M Times Square",
+   "H&M",
+   40.758,
+   -73.9855,
+   "chain-branch"
+  ],
+  [
+   "Nike Fifth Avenue",
+   "Nike",
+   40.7549,
+   -73.97,
+   "chain-branch"
+  ],
+  [
+   "Adidas Fifth Avenue",
+   "Adidas",
+   40.7549,
+   -73.97,
+   "chain-branch"
+  ],
+  [
+   "Foot Locker Harlem",
+   "Foot Locker",
+   40.8116,
+   -73.9465,
+   "chain-branch"
+  ],
+  [
+   "Marshalls Harlem",
+   "Marshalls",
+   40.8116,
+   -73.9465,
+   "chain-branch"
+  ],
+  [
+   "TJ Maxx Rego Park",
+   "TJ Maxx",
+   40.7298,
+   -73.8665,
+   "chain-branch"
+  ],
+  [
+   "Burlington Bronx Hub",
+   "Burlington",
+   40.816,
+   -73.925,
+   "chain-branch"
+  ],
+  [
+   "Planet Fitness Astoria",
+   "Planet Fitness",
+   40.7644,
+   -73.9235,
+   "chain-branch"
+  ],
+  [
+   "Planet Fitness Bay Ridge",
+   "Planet Fitness",
+   40.635,
+   -74.03,
+   "chain-branch"
+  ],
+  [
+   "Blink Fitness Harlem",
+   "Blink",
+   40.8116,
+   -73.9465,
+   "chain-branch"
+  ],
+  [
+   "31-00 47th Avenue Long Island City",
+   "31-00 47",
+   40.7447,
+   -73.9485,
+   "queens-hyphen"
+  ],
+  [
+   "47-40 21st Street Long Island City",
+   "47-40 21",
+   40.7447,
+   -73.9485,
+   "queens-hyphen"
+  ],
+  [
+   "25-01 Jackson Avenue Long Island City",
+   "25-01 Jackson",
+   40.7447,
+   -73.9485,
+   "queens-hyphen"
+  ],
+  [
+   "44-02 23rd Street Long Island City",
+   "44-02 23",
+   40.7447,
+   -73.9485,
+   "queens-hyphen"
+  ],
+  [
+   "30-20 Thomson Avenue Long Island City",
+   "30-20 Thomson",
+   40.7447,
+   -73.9485,
+   "queens-hyphen"
+  ],
+  [
+   "37-15 82nd Street Jackson Heights",
+   "37-15 82",
+   40.7557,
+   -73.8851,
+   "queens-hyphen"
+  ],
+  [
+   "80-02 Roosevelt Avenue Jackson Heights",
+   "80-02 Roosevelt",
+   40.7557,
+   -73.8851,
+   "queens-hyphen"
+  ],
+  [
+   "72-11 Roosevelt Avenue Jackson Heights",
+   "72-11 Roosevelt",
+   40.7557,
+   -73.8851,
+   "queens-hyphen"
+  ],
+  [
+   "90-15 Roosevelt Avenue Jackson Heights",
+   "90-15 Roosevelt",
+   40.7557,
+   -73.8851,
+   "queens-hyphen"
+  ],
+  [
+   "59-17 Junction Boulevard Elmhurst",
+   "59-17 Junction",
+   40.7362,
+   -73.882,
+   "queens-hyphen"
+  ],
+  [
+   "86-55 Broadway Elmhurst",
+   "86-55 Broadway",
+   40.7362,
+   -73.882,
+   "queens-hyphen"
+  ],
+  [
+   "40-24 82nd Street Elmhurst",
+   "40-24 82",
+   40.7362,
+   -73.882,
+   "queens-hyphen"
+  ],
+  [
+   "136-18 39th Avenue Flushing",
+   "136-18 39",
+   40.7675,
+   -73.8331,
+   "queens-hyphen"
+  ],
+  [
+   "39-16 Prince Street Flushing",
+   "39-16 Prince",
+   40.7675,
+   -73.8331,
+   "queens-hyphen"
+  ],
+  [
+   "133-38 Sanford Avenue Flushing",
+   "133-38 Sanford",
+   40.7675,
+   -73.8331,
+   "queens-hyphen"
+  ],
+  [
+   "41-40 Union Street Flushing",
+   "41-40 Union",
+   40.7675,
+   -73.8331,
+   "queens-hyphen"
+  ],
+  [
+   "107-20 71st Road Forest Hills",
+   "107-20 71",
+   40.7196,
+   -73.8448,
+   "queens-hyphen"
+  ],
+  [
+   "70-20 Austin Street Forest Hills",
+   "70-20 Austin",
+   40.7196,
+   -73.8448,
+   "queens-hyphen"
+  ],
+  [
+   "99-01 Queens Boulevard Rego Park",
+   "99-01 Queens",
+   40.7298,
+   -73.8665,
+   "queens-hyphen"
+  ],
+  [
+   "61-35 Junction Boulevard Rego Park",
+   "61-35 Junction",
+   40.7298,
+   -73.8665,
+   "queens-hyphen"
+  ],
+  [
+   "166-01 Jamaica Avenue Jamaica",
+   "166-01 Jamaica",
+   40.7027,
+   -73.789,
+   "queens-hyphen"
+  ],
+  [
+   "90-01 Sutphin Boulevard Jamaica",
+   "90-01 Sutphin",
+   40.701,
+   -73.808,
+   "queens-hyphen"
+  ],
+  [
+   "153-01 Jamaica Avenue Jamaica",
+   "153-01 Jamaica",
+   40.7027,
+   -73.789,
+   "queens-hyphen"
+  ],
+  [
+   "28-11 Astoria Boulevard Astoria",
+   "28-11 Astoria",
+   40.7644,
+   -73.9235,
+   "queens-hyphen"
+  ],
+  [
+   "31-18 Ditmars Boulevard Astoria",
+   "31-18 Ditmars",
+   40.7644,
+   -73.9235,
+   "queens-hyphen"
+  ],
+  [
+   "23-18 31st Street Astoria",
+   "23-18 31",
+   40.7644,
+   -73.9235,
+   "queens-hyphen"
+  ],
+  [
+   "60-05 Woodside Avenue Woodside",
+   "60-05 Woodside",
+   40.7453,
+   -73.9024,
+   "queens-hyphen"
+  ],
+  [
+   "51-09 Skillman Avenue Sunnyside",
+   "51-09 Skillman",
+   40.7433,
+   -73.9196,
+   "queens-hyphen"
+  ],
+  [
+   "46-15 Greenpoint Avenue Sunnyside",
+   "46-15 Greenpoint",
+   40.7433,
+   -73.9196,
+   "queens-hyphen"
+  ],
+  [
+   "213-02 42nd Avenue Bayside",
+   "213-02 42",
+   40.762,
+   -73.771,
+   "queens-hyphen"
+  ],
+  [
+   "208-01 Northern Boulevard Bayside",
+   "208-01 Northern",
+   40.762,
+   -73.771,
+   "queens-hyphen"
+  ],
+  [
+   "150-02 14th Road Whitestone",
+   "150-02 14",
+   40.793,
+   -73.815,
+   "queens-hyphen"
+  ],
+  [
+   "3710 114 Street",
+   "3710 114",
+   40.7557,
+   -73.8851,
+   "queens-hyphen"
+  ],
+  [
+   "8211 37 Avenue Jackson Heights",
+   "82-11 37",
+   40.7557,
+   -73.8851,
+   "queens-hyphen"
+  ],
+  [
+   "13620 38 Avenue Flushing",
+   "136-20 38",
+   40.7675,
+   -73.8331,
+   "queens-hyphen"
+  ],
+  [
+   "10810 72 Avenue Forest Hills",
+   "108-10 72",
+   40.7196,
+   -73.8448,
+   "queens-hyphen"
+  ],
+  [
+   "Museum of Modern Art MoMa",
+   "Modern Art",
+   40.7549,
+   -73.97,
+   "spelling"
+  ],
+  [
+   "Ellis Isalnd",
+   "Ellis Island",
+   40.7033,
+   -74.017,
+   "spelling"
+  ],
+  [
+   "Governors Isalnd",
+   "Governors Island",
+   40.6895,
+   -74.0168,
+   "spelling"
+  ],
+  [
+   "Roosevelt Isalnd Tram",
+   "Roosevelt Island",
+   40.7549,
+   -73.97,
+   "spelling"
+  ],
+  [
+   "Astoria Boulavard",
+   "Astoria Boulevard",
+   40.7644,
+   -73.9235,
+   "spelling"
+  ],
+  [
+   "Staten Isalnd Ferry",
+   "Staten Island Ferry",
+   40.7033,
+   -74.017,
+   "spelling"
+  ],
+  [
+   "Harlem 125th Stret",
+   "125",
+   40.8116,
+   -73.9465,
+   "spelling"
+  ],
+  [
+   "Inwod Manhattan",
+   "Inwood",
+   40.8677,
+   -73.9212,
+   "spelling"
+  ],
+  [
+   "Riverdale Bronxs",
+   "Riverdale",
+   40.895,
+   -73.912,
+   "spelling"
+  ],
+  [
+   "Pelham Bay Pakr",
+   "Pelham Bay Park",
+   40.872,
+   -73.838,
+   "spelling"
+  ],
+  [
+   "Van Cortland Pakr",
+   "Van Cortlandt",
+   40.8623,
+   -73.897,
+   "spelling"
+  ],
+  [
+   "Zabars Upper West",
+   "Zabar",
+   40.787,
+   -73.9754,
+   "spelling"
+  ],
+  [
+   "Katz Deli Houston",
+   "Katz",
+   40.718,
+   -73.987,
+   "spelling"
+  ],
+  [
+   "Joes Pizza Carmine",
+   "Joe",
+   40.7265,
+   -73.9815,
+   "spelling"
+  ],
+  [
+   "Shake Shak Harlem",
+   "Shake Shack",
+   40.8116,
+   -73.9465,
+   "spelling"
+  ],
+  [
+   "Chipolte Times Square",
+   "Chipotle",
+   40.758,
+   -73.9855,
+   "spelling"
+  ],
+  [
+   "Washington Avenue Bronx",
+   "Washington",
+   40.816,
+   -73.925,
+   "ambiguous"
+  ],
+  [
+   "Atlantic Avenue Queens",
+   "Atlantic",
+   40.687,
+   -73.87,
+   "ambiguous"
+  ],
+  [
+   "Grand Street Brooklyn",
+   "Grand",
+   40.7081,
+   -73.9571,
+   "ambiguous"
+  ],
+  [
+   "Liberty Avenue Queens",
+   "Liberty",
+   40.7027,
+   -73.789,
+   "ambiguous"
+  ],
+  [
+   "Forest Avenue Queens",
+   "Forest",
+   40.7005,
+   -73.905,
+   "ambiguous"
+  ],
+  [
+   "Park Avenue Brooklyn",
+   "Park",
+   40.6872,
+   -73.9418,
+   "ambiguous"
+  ],
+  [
+   "Madison Street Brooklyn",
+   "Madison",
+   40.6872,
+   -73.9418,
+   "ambiguous"
+  ],
+  [
+   "Lexington Avenue Brooklyn",
+   "Lexington",
+   40.6872,
+   -73.9418,
+   "ambiguous"
+  ],
+  [
+   "Third Avenue Bronx",
+   "Third",
+   40.808,
+   -73.923,
+   "ambiguous"
+  ],
+  [
+   "Third Avenue Brooklyn",
+   "Third",
+   40.645,
+   -74.012,
+   "ambiguous"
+  ],
+  [
+   "Eighth Avenue Brooklyn",
+   "Eighth",
+   40.645,
+   -74.012,
+   "ambiguous"
+  ],
+  [
+   "Kings Highway Brooklyn",
+   "Kings Highway",
+   40.586,
+   -73.953,
+   "ambiguous"
+  ],
+  [
+   "270 Park Avenue",
+   "270 Park",
+   40.7527,
+   -73.9772,
+   "exact-address"
+  ],
+  [
+   "383 Madison Avenue",
+   "383 Madison",
+   40.7527,
+   -73.9772,
+   "exact-address"
+  ],
+  [
+   "731 Lexington Avenue",
+   "731 Lexington",
+   40.7549,
+   -73.97,
+   "exact-address"
+  ],
+  [
+   "1540 Broadway",
+   "1540 Broadway",
+   40.758,
+   -73.9855,
+   "exact-address"
+  ],
+  [
+   "1633 Broadway",
+   "1633 Broadway",
+   40.758,
+   -73.9855,
+   "exact-address"
+  ],
+  [
+   "330 West 42nd Street",
+   "330 West 42",
+   40.7638,
+   -73.9918,
+   "exact-address"
+  ],
+  [
+   "620 West 42nd Street",
+   "620 West 42",
+   40.7638,
+   -73.9918,
+   "exact-address"
+  ],
+  [
+   "555 West 42nd Street",
+   "555 West 42",
+   40.7638,
+   -73.9918,
+   "exact-address"
+  ],
+  [
+   "225 Liberty Street",
+   "225 Liberty",
+   40.7127,
+   -74.0134,
+   "exact-address"
+  ],
+  [
+   "250 Vesey Street",
+   "250 Vesey",
+   40.7127,
+   -74.0134,
+   "exact-address"
+  ],
+  [
+   "300 Vesey Street",
+   "300 Vesey",
+   40.7127,
+   -74.0134,
+   "exact-address"
+  ],
+  [
+   "1 Liberty Plaza",
+   "1 Liberty",
+   40.7075,
+   -74.0113,
+   "exact-address"
+  ],
+  [
+   "140 Broadway New York",
+   "140 Broadway",
+   40.7075,
+   -74.0113,
+   "exact-address"
+  ],
+  [
+   "195 Broadway",
+   "195 Broadway",
+   40.7075,
+   -74.0113,
+   "exact-address"
+  ],
+  [
+   "222 Broadway",
+   "222 Broadway",
+   40.7075,
+   -74.0113,
+   "exact-address"
+  ],
+  [
+   "388 Greenwich Street",
+   "388 Greenwich",
+   40.7163,
+   -74.0086,
+   "exact-address"
+  ],
+  [
+   "60 Hudson Street",
+   "60 Hudson",
+   40.7163,
+   -74.0086,
+   "exact-address"
+  ],
+  [
+   "85 Tenth Avenue",
+   "85 Tenth",
+   40.7465,
+   -74.0014,
+   "exact-address"
+  ],
+  [
+   "75 Ninth Avenue",
+   "75 Ninth",
+   40.7465,
+   -74.0014,
+   "exact-address"
+  ],
+  [
+   "450 West 15th Street",
+   "450 West 15",
+   40.7465,
+   -74.0014,
+   "exact-address"
+  ],
+  [
+   "770 Broadway",
+   "770 Broadway",
+   40.7359,
+   -73.9911,
+   "exact-address"
+  ],
+  [
+   "51 Astor Place",
+   "51 Astor",
+   40.7265,
+   -73.9815,
+   "exact-address"
+  ],
+  [
+   "375 Lafayette Street",
+   "375 Lafayette",
+   40.7265,
+   -73.9815,
+   "exact-address"
+  ],
+  [
+   "139 Flatbush Avenue Brooklyn",
+   "139 Flatbush",
+   40.6935,
+   -73.9905,
+   "exact-address"
+  ],
+  [
+   "335 Adams Street Brooklyn",
+   "335 Adams",
+   40.6935,
+   -73.9905,
+   "exact-address"
+  ],
+  [
+   "360 Adams Street Brooklyn",
+   "360 Adams",
+   40.6935,
+   -73.9905,
+   "exact-address"
+  ],
+  [
+   "210 Joralemon Street Brooklyn",
+   "210 Joralemon",
+   40.6935,
+   -73.9905,
+   "exact-address"
+  ],
+  [
+   "1 Pierrepont Plaza Brooklyn",
+   "Pierrepont",
+   40.6935,
+   -73.9905,
+   "exact-address"
+  ],
+  [
+   "50 Court Street Brooklyn",
+   "50 Court",
+   40.6935,
+   -73.9905,
+   "exact-address"
+  ],
+  [
+   "88-11 165th Street Jamaica",
+   "88-11 165",
+   40.7027,
+   -73.789,
+   "exact-address"
+  ],
+  [
+   "144-06 94th Avenue Jamaica",
+   "144-06 94",
+   40.701,
+   -73.815,
+   "exact-address"
+  ],
+  [
+   "2155 Grand Concourse Bronx",
+   "2155 Grand Concourse",
+   40.8623,
+   -73.897,
+   "exact-address"
+  ],
+  [
+   "1776 Eastchester Road Bronx",
+   "1776 Eastchester",
+   40.852,
+   -73.846,
+   "exact-address"
+  ],
+  [
+   "10 Richmond Terrace Staten Island",
+   "10 Richmond",
+   40.6437,
+   -74.0736,
+   "exact-address"
+  ],
+  [
+   "350 St Marks Place Staten Island",
+   "350 St Marks",
+   40.638,
+   -74.087,
+   "exact-address"
+  ],
+  [
+   "Penn Station 34 St 7 Av",
+   "34",
+   40.7523,
+   -73.9934,
+   "station"
+  ],
+  [
+   "14 St 8 Av station",
+   "14",
+   40.7409,
+   -74.0017,
+   "station"
+  ],
+  [
+   "Bleecker St station",
+   "Bleecker",
+   40.7259,
+   -73.9947,
+   "station"
+  ],
+  [
+   "86 St station B C",
+   "86",
+   40.7859,
+   -73.9689,
+   "station"
+  ],
+  [
+   "96 St station Q",
+   "96",
+   40.7843,
+   -73.9472,
+   "station"
+  ],
+  [
+   "137 St-City College station",
+   "137",
+   40.822,
+   -73.9537,
+   "station"
+  ],
+  [
+   "181 St station A",
+   "181",
+   40.8517,
+   -73.938,
+   "station"
+  ],
+  [
+   "207 St station A",
+   "207",
+   40.8681,
+   -73.9199,
+   "station"
+  ],
+  [
+   "Bedford Park Blvd station",
+   "Bedford Park",
+   40.8732,
+   -73.8871,
+   "station"
+  ],
+  [
+   "Kingsbridge Rd station",
+   "Kingsbridge",
+   40.867,
+   -73.8935,
+   "station"
+  ],
+  [
+   "Fordham Rd station B D",
+   "Fordham",
+   40.8613,
+   -73.8977,
+   "station"
+  ],
+  [
+   "Tremont Av station",
+   "Tremont",
+   40.8504,
+   -73.9052,
+   "station"
+  ],
+  [
+   "138 St-Grand Concourse station",
+   "138",
+   40.8132,
+   -73.9298,
+   "station"
+  ],
+  [
+   "Pelham Pkwy station",
+   "Pelham",
+   40.8572,
+   -73.8676,
+   "station"
+  ],
+  [
+   "Baychester Av station",
+   "Baychester",
+   40.8787,
+   -73.8386,
+   "station"
+  ],
+  [
+   "30 Av station Astoria",
+   "30",
+   40.7668,
+   -73.9215,
+   "station"
+  ],
+  [
+   "Court Sq-23 St station",
+   "Court",
+   40.7478,
+   -73.946,
+   "station"
+  ],
+  [
+   "82 St-Jackson Heights station",
+   "82",
+   40.7477,
+   -73.8837,
+   "station"
+  ],
+  [
+   "90 St-Elmhurst Av station",
+   "90",
+   40.7484,
+   -73.8766,
+   "station"
+  ],
+  [
+   "Kew Gardens-Union Tpke station",
+   "Kew Gardens",
+   40.7144,
+   -73.831,
+   "station"
+  ],
+  [
+   "Jamaica-179 St station",
+   "179",
+   40.7126,
+   -73.7838,
+   "station"
+  ],
+  [
+   "Howard Beach-JFK Airport station",
+   "Howard Beach",
+   40.6605,
+   -73.8303,
+   "station"
+  ],
+  [
+   "Rockaway Park-Beach 116 St station",
+   "116",
+   40.5809,
+   -73.8356,
+   "station"
+  ],
+  [
+   "7 Av station Park Slope",
+   "7",
+   40.6663,
+   -73.9803,
+   "station"
+  ],
+  [
+   "Prospect Park station B Q",
+   "Prospect Park",
+   40.6616,
+   -73.9622,
+   "station"
+  ],
+  [
+   "Church Av station Brooklyn",
+   "Church",
+   40.6505,
+   -73.963,
+   "station"
+  ],
+  [
+   "Newkirk Plaza station",
+   "Newkirk",
+   40.6351,
+   -73.9628,
+   "station"
+  ],
+  [
+   "Kings Hwy station B Q",
+   "Kings",
+   40.6087,
+   -73.9577,
+   "station"
+  ],
+  [
+   "86 St station Bay Ridge",
+   "86",
+   40.6227,
+   -74.0284,
+   "station"
+  ],
+  [
+   "77 St station Bay Ridge",
+   "77",
+   40.6297,
+   -74.0255,
+   "station"
+  ],
+  [
+   "59 St station Brooklyn N R",
+   "59",
+   40.6414,
+   -74.0179,
+   "station"
+  ],
+  [
+   "36 St station Brooklyn",
+   "36",
+   40.6551,
+   -74.0035,
+   "station"
+  ],
+  [
+   "Graham Av station L",
+   "Graham",
+   40.7146,
+   -73.9441,
+   "station"
+  ],
+  [
+   "Canarsie-Rockaway Pkwy station",
+   "Canarsie",
+   40.6467,
+   -73.9018,
+   "station"
+  ],
+  [
+   "St George station Staten Island Railway",
+   "St George",
+   40.6437,
+   -74.0736,
+   "station"
+  ],
+  [
+   "Tottenville station Staten Island Railway",
+   "Tottenville",
+   40.5128,
+   -74.252,
+   "station"
+  ],
+  [
+   "New Dorp station Staten Island Railway",
+   "New Dorp",
+   40.5735,
+   -74.1172,
+   "station"
   ]
  ]
 }

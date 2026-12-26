@@ -6,8 +6,8 @@
 
 Reports first-result and top-five accuracy (overall and per group), median and 95th-percentile
 latency, and every provider problem the server reported. Queries are spaced 2.1 s apart to stay
-under the site's own 30-searches-a-minute limit, so a full run takes about 18 minutes for the
-current 519 cases (35 minutes at the 1,000-case target) and hits free providers throughout:
+under the site's own 30-searches-a-minute limit, so a full run takes about 27 minutes for the
+current 769 cases (35 minutes at the 1,000-case target) and hits free providers throughout:
 run it weekly or pre-release, off-peak, never per-PR in CI. Use --sample for a smoke subset.
 
 A trailing space is appended to every query: it stops the browser treating the last word as
