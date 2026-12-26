@@ -314,6 +314,7 @@ export function changeHow(leg, toward = "") {
     case "shuttle_stop": return ["shuttle.waitHere", { place }];
     case "from_shuttle": return ["shuttle.enter", { place }];
     case "bus_stop": return ["bus.waitHere", { place }];
+    case "ferry_landing": return ["nycferry.waitHere", { place }]; // NYC Ferry or the Staten Island Ferry (#163)
     case "same_platform": return ["trip.howSame", {}];
     default: return ["trip.howOther", { place: toward }];
   }
