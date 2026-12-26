@@ -4,7 +4,7 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-## 2026-12-26 (01:11–01:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#162, #53, #164); ferry stack complete; production still d575a29
+## 2026-12-26 (01:11–01:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#162, #53, #164); ferry stack complete; production still d575a29
 
 **Merged, one at a time, `main` green (Tests + Journeys) between:**
 - **#162** (CX-30 map cache recovery tests, Codex) as `fa361a4`, on Account 1's independent approval at the head
