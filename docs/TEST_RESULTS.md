@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
+
+- Reproduced Codex's case first: `e2e/nav_sim.py` with fixes stamped 90 s before each callback (new `window.__fixDelayMs`), on the PR head's `nav-live.js`: 2 FAIL (the old fix near the stop showed "Off the train?", and two old fixes past it said "gone past"). With the fix: 56/56 PASS (runserver, `DJANGO_DEBUG=1`; fake clock and fake GPS, not a phone).
+- `nav-core.test.mjs`: 3 new tests (`captureTime`, late callbacks, lone fixes 10 min apart not paired while a confirmed warning lasts). The lapse test fails with the gap check removed. `npm test`: 206 pass, 0 fail.
+- Fixes in `nav_sim.py` are now stamped from the page's clock: Playwright's fake clock doesn't reach the geolocation override, which stamps real time.
+
 ## 2026-12-26 · CL-58 riding past your stop or the wrong way (BUG-82) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
 
 - Reproduced on `main` (`a857eb2`) with `e2e/nav_sim.py`'s subway trip: on the ride, a fresh ±15 m fix 40 m from Atlantic Av showed no "Off the train?" hint (the subway leg's stop has no coordinates), and two fixes 1 km past it showed nothing.
@@ -101,6 +107,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
 - `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
 - Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-26 · Codex · CX-30 map cache recovery · `41f160d`
+
+- Offline `python manage.py test myapp.test_map_payload` passed 7 tests on `55bc657` and 9 on the test branch. The new threaded case also passed 50 consecutive runs. Eight readers reached the lock. One received the injected error at revision 0, the build for revision 1 was invalidated mid-build, and all seven other readers received revision 2. Three builds total, including the failed one.
+- A second test checks shared immutable bytes above 1 MiB, independent headers, stable ETags and replacement with a smaller response. Neither test exercises a live feed.
+- Isolated comparison on unchanged handler code. Use a RequestFactory GET to `/api/map/`, patch `_versions` to return `(None,) * 5` and `_serialize_map` to return fresh `JsonResponse({"paths": ["x" * (2 * 1024 * 1024)]}).content` on every build. Start each batch empty, retain eight sequential response bodies, and check every body against the expected bytes. A clears `_payload` before each call and B allows reuse. Five batches per block, median thread CPU in ms per batch in ABBA order was 64.732, 8.211, 7.195, 68.819. A retained eight distinct bodies (16,777,336 bytes), B one (2,097,167 bytes). These are payload bytes only. Timing is illustrative with the Django suite running concurrently. This measures existing cache behavior, with no new runtime speedup or timing gate.
+- Full Django suite on SQLite ran 954 in 298.889 s, 950 passed and four skipped (opt-in workloads, PostgreSQL sessions and recovery drill). JavaScript suite on unchanged frontend passed all 194.
 
 ## 2026-12-25 · Codex · CX-28
 

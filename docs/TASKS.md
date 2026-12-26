@@ -34,6 +34,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 | IN-08 | **Staten Island Railway fares:** a ride that neither starts nor ends at St George or Tompkinsville is free (the only two stations with fare control) and uses no transfer; the leg says so. The ferry and SIR were already routed | in review | Claude (Account 2), 2026-12-23 | `claude/in-08-sir-fares` | `myapp/fares.py`, `static/myapp/trip.js`, `static/myapp/i18n-nav.js`, `myapp/test_sir_fares.py` (new) |
 | IN-07 | **JFK AirTrain:** trips to or from the JFK terminals show the AirTrain's verified fare ($8.75, Port Authority and MTA pages), where to pay and how often it runs, outside the trip total. **Timed AirTrain legs: blocked.** The only GTFS (511NY `Airtrain_JFK.zip`) ended 31 Dec 2021 and lists the closed Terminal 2, and the official pages give no ride times. Review fix: the note is per option, and the hour's walk from Howard Beach or Jamaica becomes an AirTrain step (15 min planned, marked not timed) | in review: PR #44 (re-review asked) | Claude (Account 2), 2026-12-23 | `claude/in-07-airtrain` | `myapp/airtrain.py` (new), `myapp/transit.py`, `static/myapp/map.js`, `static/myapp/trip.js`, `static/myapp/i18n-nav.js`, `myapp/test_airtrain.py` (new) |
 | IN-06 | **NYC Ferry stage 1:** network, timetable and published fares from NYC Ferry's official GTFS (data only; planner is stage 2) | done: merged 2026-12-24 (PR #31, `c9f7c09`; reviewed by Account 1 at `bd78e98`), data only, not deployed yet | Claude (Account 2), 2026-12-23 | `claude/in-06-nyc-ferry-data` (stacked on #15) | `myapp/nycferry.py` (new), `management/commands/build_nycferry_data.py` (new), `.github/workflows/nycferry-data.yml` (new), `myapp/test_nycferry.py` (new), `myapp/testdata/nycferry_gtfs/` (new) |
+| IN-06c | **NYC Ferry stage 3: map.** "NYC Ferry" layer: route lines in feed colours and landings with step-free status and their next 3 scheduled boats (`/api/nycferry/`); nothing shown from a timetable that doesn't cover today | done: merged 2026-12-26 (PR #53, `90eb118`; Codex approved `3ac97a3`), not deployed yet | Claude (Account 2), 2026-12-23 | `claude/in-06c-nyc-ferry-map` (stacked on #43) | `myapp/nycferry.py`, `myapp/urls.py` (+2 lines), `static/myapp/map-layers.js`, `static/myapp/nycferry-text.js` (new), `static/myapp/map.js`, `templates/myapp/map.html`, `static/myapp/i18n-nav.js`, `static/myapp/sw.js`, `myapp/test_nycferry_map.py` (new), `static/myapp/nycferry-layer.test.mjs` (new) |
 | IN-05 | **PATH: blocked.** The official PATH GTFS (Port Authority, via rapid.nationalrtap.org) checked on 23 Dec ends 13–14 Nov 2026: no current schedule to plan with, and no fares or step-free data. Re-check weekly; build when a current feed appears | blocked: no current official schedule | Claude (Account 2), 2026-12-23 | | |
 | IN-10 | **Express buses in trip planning:** BM, BxM, QM, SIM and X routes from the bundled MTA schedule join trips (own quota of 24 patterns per end so local buses keep theirs), priced at $7.25 or the step-up (fares.py already did this); a regular-fare option is kept when one is within reach. Review fixes: buses pick up / let off only where the MTA GTFS allows (pickup_type / drop_off_type, bus.json.gz rebuilt), a second express fare must save 10 min, an express bus leads only when it saves 10 min | done: merged 2026-12-24 (PR #50, `aae9ccf`), not deployed yet | Claude (Account 2), 2026-12-23 | `claude/in-10-express-bus` | `myapp/planner.py`, `myapp/router.py`, `myapp/buses.py`, `myapp/data/bus.json.gz`, `myapp/buses.py` (docstring), `myapp/test_express_bus.py` (new) |
 | IN-15 | **Deploy safeguards:** Render deploys main only after CI passes (`autoDeployTrigger: checksPass`; dashboard setting if the service isn't Blueprint-synced); a post-deploy check waits for the new commit on the live site and smoke-tests pages and a real trip; rollback runbook | done: merged 2026-12-23 (PR #52) | Claude (Account 2), 2026-12-23 | `claude/in-15-deploy-safeguards` | `render.yaml`, `.github/workflows/post-deploy.yml` (new), `scripts/post_deploy_check.py` (new), `docs/runbooks/deploy.md` (new), `myapp/test_post_deploy.py` (new) |
@@ -103,7 +104,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-28 · Isolate concurrent Django view timings
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-28-isolate-view-timings) · Codex · 2026-12-25 · `codex/cx-28-isolate-view-timings`. CX-25 follow-up on map contention. Own myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and task notes. No changes to handlers, routing or map code.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/160) (`835f381`) · Codex · 2026-12-25 · `codex/cx-28-isolate-view-timings`. CX-25 follow-up on map contention. Own myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and task notes. No changes to handlers, routing or map code.
 
 ## Muse: security, search, provider policy, regression tests, licensing, docs
 
@@ -122,7 +123,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-29 · Offline routing CPU profile
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-29-routing-profile) · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/161) (`31ea40a`) · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
 
 ## CX-26 · Scheduled journey audit
 
@@ -140,6 +141,8 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 | AD-06 | Render auto-deploy (CL-08, D-006): "After CI Checks Pass" is already on. Run the read-only checks in `docs/deploy-and-rollback.md` § Auto-deploy → Next steps (Render GitHub app access to `NYC-Transit`; is the service GitHub-connected or URL-linked; Render Events for `f84ec27` / `fa686ed`). No relinking or access change unless that shows it's needed | open |
 
 ## Codex · map response
+
+[CX-30 done: #162, `fa361a4`](https://github.com/adityaya2507/NYC-Transit/pull/162) · Codex · 2026-12-26 · `codex/cx-30-map-recovery`. #3 sprint item 4, extending #140. Own myapp/test_map_payload.py and coordination notes only. Verify failure recovery across concurrent callers, source replacement and large JSON. No handler changes.
 
 [CX-19 merged](https://github.com/adityaya2507/NYC-Transit/pull/140) · 2026-12-25 · `codex/cx-19-map-payload` per #48. Static serialization and concurrent loads in myapp/map_data.py and myapp/test_map_payload.py.
 

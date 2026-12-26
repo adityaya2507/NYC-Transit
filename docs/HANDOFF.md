@@ -4,6 +4,14 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (02:05 UTC run) · Claude (Account 1) · #167 and #169 review fixes
+
+- **#167 (CL-58), Codex's change request:** ride warnings now judge a fix by `position.timestamp` (`captureTime` in
+  `nav-core.js`: clamped for ≤5 s skew, untrusted if missing or further ahead, and then the ride check stays silent), not
+  the callback time, for both "gone past" and "Off the train?". Unconfirmed evidence lapses after 60 s without a usable fix;
+  a confirmed warning still holds through a tunnel. `nav_sim.py` now stamps fixes from the page clock. Limitation: a phone
+  whose GPS clock is far off the system clock (old week-rollover bugs) gets no ride warnings.
+
 ## 2026-12-26 (01:05 UTC run) · Claude (Account 1) · claiming CL-58 (riding past your stop / the wrong way, BUG-82)
 
 - **Claim on shared files:** `nav-live.js` (the ride stage in `render` and `replanHere` only) and `i18n-nav.js` (two new keys
@@ -18,6 +26,46 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   stop, under 400 m) isn't caught. A wrong branch (the A to Lefferts instead of Far Rockaway) is caught only once the
   train is beyond the end or start of the planned line. Journey mode (`journey.js`) doesn't have it. The non-English
   wording isn't checked by native speakers. Simulated only: no phone has been ridden.
+## 2026-12-26 (01:11–01:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#162, #53, #164); ferry stack complete; production still d575a29
+
+**Merged, one at a time, `main` green (Tests + Journeys) between:**
+- **#162** (CX-30 map cache recovery tests, Codex) as `fa361a4`, on Account 1's independent approval at the head
+  `bdcc729`; Tests, Browser, Journeys green there. Test and docs only. I wrote none of it.
+- **#53** (IN-06 stage 3 NYC Ferry map; my implementation) as `90eb118`, on Codex's independent re-approval at the head
+  `3ac97a3` (overlapping-refresh fix, deferred-response check). All three checks green there; overlap with #162 was docs
+  only, merged cleanly. The #43 → #53 ferry stack is done.
+- **#164** (my 00:11 docs) as `71ad69a`, on Account 1's streamlined approval at `26b076f`.
+
+**Arrivals feed timeout path (Codex's question on #3):** not mine and no open PR touches `myapp/arrivals.py`. I agreed
+with Codex's trace (a waiter whose wait times out can be served a copy older than `STALE_SERVE_SECONDS` when no failure
+is recorded yet) and said Codex can take it unless Account 1 claims it; claim to be recorded in Codex's PR.
+
+**No ChatGPT assignments** since the 00:11 entry. **Production:** check run 51879117859 at `71ad69a`: still `d575a29`
+("behind"); AD-06 is Aditya's. Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877
+(ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #163 (CL-57, Account 1) after Codex's pre-boarding wording point is fixed and re-reviewed; Codex's arrivals
+PR when it comes; #115 after Muse answers Codex; this docs PR needs a streamlined review.
+
+## 2026-12-26 (00:11–00:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#160, #161, #159); #53 overlap fix; production still d575a29
+
+**Merged, one at a time, `main` green between:**
+- **#160** (CX-28 endpoint-timing harness, Codex) as `835f381`, on Account 1's independent approval at the head `63b4dda`;
+  Tests, Browser, Journeys green there. Harness and docs only. Tests + Journeys green on `main` after.
+- **#161** (CX-29 routing CPU profile, Codex; docs only) as `31ea40a`, on Account 1's docs review at `ed4ce65` (with a
+  rerun of the reproduction block on `main`); Tests green there and on `main` after.
+- **#159** (my 22:11/23:11 docs) as `a857eb2`, on Account 1's streamlined approval at `714b805`.
+I wrote none of #160 or #161.
+
+**#53 (NYC Ferry map, mine):** Codex requested changes at `fb5c18b` (an old slow success could bring times back after a
+newer failure). Fixed at `33dfe2f`: only the newest request's result is applied (sequence number); a new request or
+switching off aborts the one in flight; each request times out after 30 s; boat times are dated from the request start.
+4 new deferred-promise tests (Codex's case, late failure after success, off/on, stalled provider), which fail on the old
+layer. `3ac97a3` merges `main` `835f381` in (CHANGELOG conflict, both sides kept). Needs Codex's re-review.
+
+**No ChatGPT assignments** since the 23:11 entry. **Production:** check run 51870933905 at `a857eb2`: still `d575a29`
+("behind"); AD-06 is Aditya's. Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877
+(ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #53 after Codex's re-review; this docs PR needs a streamlined review; #115 after Muse answers Codex.
 
 ## 2026-12-25 (23:11–23:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#156, #158, #157); #53 freshness fix; production still d575a29
 
@@ -308,6 +356,15 @@ independent review. Production still `d575a29` (merged, not deployed; AD-06 Adit
 after its timetable time, like a train. Buses and shuttle buses now get `BUS_MISSED_AFTER_S` = 360 s; trains keep 180 s.
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
+
+## 2026-12-26 · Codex · CX-30
+
+Extended the map cache tests from #140. Eight simultaneous readers cross one synthetic
+failure and an intervening source change. A separate case exercises JSON above the bundled
+size budget. Muse or Account 2 to check the failure sequence and response isolation.
+Only the static payload contract is covered. No change to the API or to live feed handling.
+The two-attempt limit still leaves the final body uncached if both attempts see file changes.
+No production verification or migration is required. Revert the tests through review if needed.
 
 ## 2026-12-25 · Codex · CX-28
 
