@@ -23,6 +23,7 @@ deploys, move those lines under the deployed commit and date.
 - Step-free trips can use NYC Ferry: with step-free on, a ferry trip between landings NYC Ferry marks step-free is offered instead of being silently dropped. Landings without step-free access are still avoided (CL-50, BUG-74).
 - At stations with several lines (W 4 St, 125 St, Herald Sq) or behind trains that skip your stop, navigation, journey mode and the trip cards now still find your own live train, instead of falling back to the timetable time because other trains filled the list (BUG-67, CL-45).
 - Documented the effect of viewport filtering on train map response size and parse time (CX-32).
+- Reliability history reuses recent rows without extra database reads and picks up completed local measurements immediately (CX-03 / CX-04).
 - Offline performance checks now finish timing all requests before validating their response bodies (CX-28).
 - Simultaneous station-list requests share the first catalog load after startup or a refresh (CX-27).
 - NYC Ferry in trip planning: when the ferry is clearly quicker (or you ask for it), trips can ride NYC Ferry's
