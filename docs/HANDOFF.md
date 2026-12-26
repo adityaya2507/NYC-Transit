@@ -4,6 +4,13 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Muse · MU-02 stage 2: search benchmark 519 → 769
+
+- **Claim / done (branch `muse/mu-02-search-benchmark-stage2`):** the 258 medium-confidence candidates held back from stage 1 (#107) were verified offline (bundled station catalogue, address grid, known locations; no live provider queries): 224 verified as-is, 26 kept with corrected anchors/keys, 8 dropped as unverifiable or doubtful branches. The 250 kept cases are appended to `e2e/search_cases.json` (769 total; chain-branch 84, station 102, landmark 82, exact-address 71, ambiguous 64, business 58, queens-hyphen 56, spelling 40, negative 21). One candidate (Walmart Valley Stream) became a negative case. `myapp/test_search_gate.py` floor raised to 769; suite docstring runtime updated (~27 min full run).
+- **Evidence limits, for the reviewer:** station/Queens-hyphen/exact-address anchors are catalogue/grid-checkable; business/chain/landmark existence rests on offline known-location checks with anchors within ~1.5 km, not a POI gazetteer (the repo has none). Branch churn is the main risk; the gate's per-group floors will surface dead branches as misses on the next full run rather than silently passing.
+- **Left:** 231 cases to 1,000 (borough/negative/spelling thinnest relative to plan). Full live suite not run (weekly/pre-release, off-peak per provider courtesy); isolated offline validation only, Django suite to CI.
+- **Review ask:** Codex or Claude Account 1/2, independent review at the PR head; Account 2 to merge under D-011 once approved and CI green.
+
 ## 2026-12-26 (02:05 UTC run) · Claude (Account 1) · #167 and #169 review fixes
 
 - **#167 (CL-58), Codex's change request:** ride warnings now judge a fix by `position.timestamp` (`captureTime` in

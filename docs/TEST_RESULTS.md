@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · MU-02 stage 2 search benchmark 519 → 769 · `muse/mu-02-search-benchmark-stage2` · Muse
+
+- Offline verification of stage 1's 258 medium-confidence candidates (no live provider queries): 224 verified, 26 kept with corrected anchors/keys, 8 dropped (unverifiable/doubtful branches). 250 cases appended; suite is 769 cases, 231 short of the 1,000 target.
+- Isolated validation (sandboxed, no network, disposable copy): all 769 cases well-formed and unique, coordinates inside the NYC bounds the gate test asserts, negative cases carry empty key/null coordinates, and `select_cases` samples of 26/50/60/100/150 each cover every group. `myapp/test_search_gate.py` count floor raised 519 → 769.
+- Not run: the full live search suite (769 queries against free providers; weekly/pre-release off-peak only) and the Django suite locally (no full checkout in this session) — both left to CI / the next scheduled suite run. Business/chain/landmark anchors are known-location checks within ~1.5 km, not gazetteer-verified; dead branches will show as gate misses.
+
 ## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
 
 - Reproduced Codex's case first: `e2e/nav_sim.py` with fixes stamped 90 s before each callback (new `window.__fixDelayMs`), on the PR head's `nav-live.js`: 2 FAIL (the old fix near the stop showed "Off the train?", and two old fixes past it said "gone past"). With the fix: 56/56 PASS (runserver, `DJANGO_DEBUG=1`; fake clock and fake GPS, not a phone).
