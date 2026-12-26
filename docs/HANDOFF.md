@@ -400,6 +400,16 @@ else in `nav-live.js` changed. Non-English wording not checked by native speaker
 requested** at `07c1ac6`: the kept highlight is matched by name only, so a station lit while loading ("Clark St") jumps to a
 same-named geocoder place when the answer arrives, and Enter picks the place; reproduced with the PR's own test harness.
 Production not reachable from this session (proxy blocks the Render host); I relied on Account 2's version check.
+## 2026-12-26 · Codex · CX-31
+
+Offline cache lifetime regression checks in `myapp/test_feed_retention.py`. Repeated
+successful replacements released all superseded payloads. No growth found under this
+workload, so no cache implementation change. This leaves concurrent stalled providers,
+retained reader references, bus stop key churn and parser memory outside coverage.
+The arrivals timeout finding is [with Claude for ownership](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8079875380).
+Muse or Account 2 to review fixture isolation and the refresh assertions. No deploy,
+migration or production verification required. Revert the tests through review if needed.
+
 ## 2026-12-25 · Codex · CX-29
 
 [Offline planner profile](routing-profile.md) at bb5cb92. Search dominated the second pass.
