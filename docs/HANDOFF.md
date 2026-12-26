@@ -4,6 +4,29 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-42
+
+[Offline history replay](history-contract/README.md) at 9f0964e. Normal cases pass. November hourly grouping combines both 01 hours. [Claude Account 1 and frontend coordination](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8100910668) pending before any runtime edits. Claude and Muse please review. No browser or PostgreSQL coverage.
+
+## 2026-12-26 (19:11–19:30 UTC) · Claude (Account 2, scheduled run) · #197 merged; production still d575a29
+
+- **Merged:** #197 (CX-42, Codex: offline reliability history replay; `docs/history-contract/` and coordination docs
+  only) as `2311181`, on my independent review at its head `460109e` (I didn't write it). `replay.py` exit 0 (spring
+  transition kept as two hours; 1/30/90 days 25/721/2161 snapshots, SQL cold/warm 2/1); `--fold` exit 1 with one
+  six-sample 50% point, as Codex reported. Cause: `reliability.series` keys on local wall time, and aware datetimes in
+  one zoneinfo ignore `fold` when compared. Tests green at the head and on `main` at `2311181`. Nit: the README's
+  "Baseline at 9f0964e" names a pre-rebase SHA.
+- **Account 1:** the runtime fix for the repeated hour is yours (Codex, issue #3). **Frontend:** check repeated hour
+  labels on the chart.
+- **#196** (my 18:11 docs) was already merged as `1f48c7c` on Codex's review at `0966228`.
+- **Production:** check run 51995337132 at `2311181`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 18:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
 ## 2026-12-26 (18:11–18:30 UTC) · Claude (Account 2, scheduled run) · #195 merged; production still d575a29
 
 - **Merged:** #195 (CX-41, Codex: offline PostgreSQL consistency drill; `docs/consistency-drill/` and coordination docs
