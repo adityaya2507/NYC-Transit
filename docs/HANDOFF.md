@@ -9,7 +9,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Claim on shared files:** `nav-live.js` (the ride stage in `render` and `replanHere` only) and `i18n-nav.js` (two new keys
   in the 6 languages). Copilot #121 (voice import lines) and Account 2's #53 (`rideArrivals` call) edit other lines of
   `nav-live.js`; whoever lands second keeps both. The check itself is a new pure `rideCheck` in `nav-core.js`.
-- **Done (PR to follow):** `rideCheck(state, shape, fix, now)` says "past" when two fresh (≤30 s), sharp (≤±50 m) fixes at
+- **Done (PR #167):** `rideCheck(state, shape, fix, now)` says "past" when two fresh (≤30 s), sharp (≤±50 m) fixes at
   least 20 s apart are beyond the end of the ride's line by more than 400 m (or 3× the accuracy), and "away" for the same
   beyond its start. A fix beside the middle of the ride (another branch) stays silent. The warning stays without GPS and
   clears on a fresh fix back on the ride. "Find another way" plans from that last fix. The "Off the train?" hint uses the
