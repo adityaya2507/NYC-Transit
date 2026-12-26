@@ -128,6 +128,13 @@ instead of one. Django suite on SQLite ran 882 tests in 281 s, 878 passed and fo
 (two opt-in benchmarks, PostgreSQL counter test and recovery drill). JS unchanged from f6fadf5,
 194 passed locally. [Paired isolated measurements and limits](station-cold-load.md).
 
+## 2026-12-26 · Codex · CX-32
+
+Ran the [offline reproduction](train-map-payload.md) against fa361a4. All 42 responses
+passed status, no-store and repeatability checks. The 242 bounded records and metadata
+matched the filtered 600-train response exactly. Node 24.22.3 parsed both fixtures.
+No app changes or standalone suite rerun for these docs.
+
 ## 2026-12-25 · Codex · CX-25
 
 [Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed

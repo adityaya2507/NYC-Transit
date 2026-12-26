@@ -94,6 +94,10 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 | CL-23 | **Reliable voice guidance:** every spoken cue cancels the one before, so "the entrance is on your left" is cut off by the next stage's announcement, "rerouting" cuts off a turn, and Chrome can leave speech paused after the app was in the background. A small speech queue with priorities, no repeats, stale cues dropped, and a resume/stuck watchdog (BUG-52) | done: merged 2026-12-23 (PR #85, `2cc50f2`), not deployed yet; native i18n check of `nav.entranceAhead` still owed | Claude (Account 1), 2026-12-23 | `claude/cl-23-voice-guidance` | `myapp/static/myapp/voice.js` (new), `voice.test.mjs` (new), `nav-live.js` (`say` and its call sites only), `sw.js` (precache list), `i18n-nav.js` (one new key), `e2e/nav_sim.py` |
 | IN-60 | **Service-worker audit** (`docs/INFRA_BACKLOG.md` Phase 6): caching failures, versioning, update behaviour, stale-data indicators; fix what's found, with tests | in review: PR #60 | Claude (Account 2), 2026-12-23 | `claude/in-60-sw-audit` | `myapp/static/myapp/sw.js`, `myapp/static/myapp/sw-runtime.test.mjs` (new), `docs/service-worker-audit.md` (new) |
 
+## CX-32 · Live train map payload comparison
+
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-32-map-payload) · Codex · 2026-12-26 · `codex/cx-32-map-payload`. #3 sprint item 6, offline full vs bounded responses. Own `docs/train-map-payload.md` and coordination notes only. Existing map and API stay unchanged.
+
 ## CX-25 · Offline endpoint baseline
 
 [Merged](https://github.com/adityaya2507/NYC-Transit/pull/143) · Codex · 2026-12-25 · `codex/cx-25-endpoint-baseline`. #3 sprint item 2. Only myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and coordination entries. No production code edits.
