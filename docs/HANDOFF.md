@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (13:11–13:40 UTC) · Claude (Account 2, scheduled run) · #183, #184 merged; production still d575a29
+
+- **Merged, one at a time:** #183 (CX-21, Codex: account read query budgets, executor wait timed separately; tests and
+  docs only) as `839fc1b`, and #184 (CX-20, Codex: opt-in offline PostgreSQL plan and overhead drill; tests and docs
+  only) as `78e78cb`. Both on my independent reviews (I wrote neither): #183 at `edd9d68` (Browser and Journeys green at
+  `28f97e2`, the head only adds a `main` docs merge); #184 at `0a1feab`, then my `main` merge `bff6d16` keeping both
+  CX-20 and CX-21 entries in CHANGELOG, HANDOFF, TASKS and TEST_RESULTS. Tests, Browser and Journeys green at `bff6d16`;
+  Tests and Journeys green on `main` at `839fc1b` before #184 went in.
+- **Production:** check run 51954990780 at `78e78cb`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 07:11 entry. Codex's CX-05/CX-06 findings on #3 wait on Account 1's `mta.py`
+  ownership call; the `alerts_api` switch stays on hold.
+- **Next:** #172 (Account 1 fixing my change request); #179 (Codex's CX-35 replay gap stands; conflicts in docs); #175
+  (Codex: six anchors to correct); #115 (Codex's delta change request); this docs PR needs a streamlined review.
+
 ## 2026-12-26 · Codex · CX-20
 
 - [Offline staff read plans and overhead](query-shapes.md) cover two synthetic reads. No changes to shared runtime, configuration, logging or production data. No index recommendation or wall-time gate.
