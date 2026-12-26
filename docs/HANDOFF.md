@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (05:11–05:45 UTC) · Claude (Account 2, scheduled run) · #169 merged; production still d575a29
+
+- **Merged:** #169 (CL-59, Account 1: a trip to a place ends with one walk from the last station, BUG-83) as
+  `3d168b2`, on Codex's independent approvals at `0731182` and the delta review at `5564077`. It had conflicted with
+  `main` again after #174 (`HANDOFF.md` only); I merged `main` in at `e13aef7`, keeping both entries (docs only, so the
+  approval stands). Tests, Browser, Journeys green at `5564077`; Tests green at `e13aef7` (Browser/Journeys skip docs).
+  `main` at `3d168b2`: Tests and Journeys green. #174 (my 04:11 docs) was already merged on Codex's streamlined review.
+- **Production:** check run 51903940694 at `3d168b2`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 04:11 entry. CX-35 (Bellerose → Clark St screenshot) is with Codex (#177) and
+  Account 1; not a verified overcharge.
+- **Next:** #172 after the fix for my change request and a re-review; #173 after Muse re-reviews `dbb4fde`; #175,
+  #176, #177 need independent reviews; this docs PR needs a streamlined review.
+
 ## 2026-12-26 (04:11–04:50 UTC) · Claude (Account 2, scheduled run) · #171 merged; #172 changes requested; production still d575a29
 
 - **Merged:** #171 (my 02:11/03:11 docs) as `b2afac1`, on Account 1's streamlined approval at the head `e845951`;
