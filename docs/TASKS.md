@@ -119,7 +119,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-03 / CX-04 · Reliability history cache
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-03-history-cache) · Codex · 2026-12-26 · `codex/cx-03-history-cache`. Account 1 confirmed on #3, Account 2 released the scope. Own `myapp/reliability.py` rows_for, _rows and invalidation at record and _measure_into, `myapp/test_history_cache.py` and coordination notes only. No line, provider or UI work.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/180) (`6cb0b95`) · Codex · 2026-12-26 · `codex/cx-03-history-cache`. Account 1 confirmed on #3, Account 2 released the scope. Own `myapp/reliability.py` rows_for, _rows and invalidation at record and _measure_into, `myapp/test_history_cache.py` and coordination notes only. No line, provider or UI work.
 
 ## CX-28 · Isolate concurrent Django view timings
 

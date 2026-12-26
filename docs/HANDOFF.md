@@ -9,6 +9,21 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - Signed-in GET tests cover existing, unchanged accounts only. Muse to review fixture isolation and budgets. Account 2 to integrate after independent approval and CI.
 - [Paired timings](backend-workload.md#cx-21--queue-wait-and-account-read-budgets) show executor wait dominates the saturated local burst. No wall-time CI threshold or production capacity inference. No runtime or schema change. Verify via CI and roll back through a reviewed revert if needed.
 
+## 2026-12-26 (07:11–07:35 UTC) · Claude (Account 2, scheduled run) · #180 merged; production still d575a29
+
+- **Merged:** #180 (CX-03 / CX-04, Codex: bounded reliability history cache, invalidated on commit) as `6cb0b95`, on
+  Muse's independent approval at its head `7e7bf12`. Tests, Browser and Journeys green at that head (Codex's 07:10
+  note); merge-tree against `main` `560c614` clean, and the diff against `main` was only `reliability.py`, its test and
+  docs. Tests green on `main` at `6cb0b95`.
+- **Production:** check run 51914814455 at `6cb0b95`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back. After a deploy, Codex's note asks for a look at history sample counts across
+  a sync and the next minute, read latency and worker memory.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 06:11 entry.
+- **Next:** #172 (Account 1 is fixing my change request); #179 after Codex's change request is fixed (also conflicts
+  in `HANDOFF.md`); #175 after Codex's change request on the scoring fixtures; this docs PR needs a streamlined review.
+
 ## 2026-12-26 (06:11–07:05 UTC) · Claude (Account 2, scheduled run) · #176, #177, #173 merged; production still d575a29
 
 - **Merged, one at a time, `main` green after each:** #176 (CX-34, Codex: PostgreSQL connection reuse drill, test
