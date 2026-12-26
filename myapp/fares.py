@@ -187,6 +187,49 @@ SIR_ROUTE = "SI"
 SIR_FARE_STATIONS = {"501", "502"}  # St George, Tompkinsville (ids from data/stations.json)
 
 
+# NYCT tariff, Special Transfer Rules, Appendix IV (effective 4 Jan 2026, mta.info/document/195641; checked 26 Dec
+# 2026), Manhattan-bound: a fare paid on a Staten Island local bus carries a free SIR ride (boarded between Tottenville
+# and Stapleton) to St George, and then
+# a free transfer at one of these Lower Manhattan subway stations or to these Manhattan buses (BUG-85, CL-61).
+# The appendix states no time limit; the tariff's general two-hour rule is kept (TRANSFER_WINDOW_SECONDS).
+# A fare paid on the SIR itself (at St George) isn't covered there, so that case is left as it was.
+SIR_TERMINAL = "501"  # St George
+# Station ids (data/stations.json): Bowling Green (4, 5), Wall St (4, 5; 2, 3), Fulton St (the transfer complex:
+# J, Z; A, C; 2, 3; 4, 5, not the G's Fulton St in Brooklyn), South Ferry (1), Rector St (1; R, W), Broad St (J, Z),
+# Whitehall St-South Ferry (R, W).
+SI_FERRY_SUBWAY = {"414", "413", "333", "106", "172", "332", "412", "330", "329", "22", "107", "23"}
+SI_FERRY_BUSES = {"M15", "M15-SBS", "M20", "M55"}
+SI_FERRY_TRANSFER_NOTE = "si_ferry_transfer"
+# Staten Island-bound (same appendix): a fare paid at any subway station or on a Manhattan local bus carries a free
+# SIR ride from St George, and leaving the SIR between Stapleton and Tottenville, a free ride on one of the listed
+# Staten Island buses.
+SIR_NO_BUS_TRANSFER = {"501", "502"}  # St George, Tompkinsville: not "between Stapleton and Tottenville"
+SIR_NO_CORRIDOR_BOARDING = SIR_NO_BUS_TRANSFER  # Manhattan-bound, the SIR is boarded "between Tottenville and Stapleton"
+# The Staten Island-bound free bus is one of the routes Appendix IV(3) lists ("S51/81, S53/93, S54, S55, S56, S57, S59,
+# S74/84, S76/86, S78, S79 SBS, S89"; the paired numbers are the same route's limited service). Muse's review on #173.
+SI_FERRY_HOME_BUSES = {"S51", "S81", "S53", "S93", "S54", "S55", "S56", "S57", "S59", "S74", "S84", "S76", "S86",
+                       "S78", "S79-SBS", "S89"}
+
+
+def _si_local_bus(leg):
+    """A Staten Island local bus (S40, S79-SBS...; not the SIM express buses)."""
+    route = str(leg.get("route", ""))
+    return _kind(leg) == "bus" and len(route) > 1 and route[0] == "S" and route[1].isdigit()
+
+
+def _manhattan_local_bus(leg):
+    route = str(leg.get("route", ""))
+    return _kind(leg) == "bus" and len(route) > 1 and route[0] == "M" and route[1].isdigit()
+
+
+def _si_ferry_onward(leg):
+    """The Lower Manhattan ride Appendix IV makes free after the SIR and the ferry: one of its subway stations,
+    or the M15, M20 or M55."""
+    if _kind(leg) == "bus":
+        return str(leg.get("route", "")) in SI_FERRY_BUSES
+    return _kind(leg) == "subway" and (leg.get("from") or {}).get("id") in SI_FERRY_SUBWAY
+
+
 def sir_free(leg):
     """A Staten Island Railway ride that neither starts nor ends at St George or Tompkinsville."""
     if str(leg.get("route", "")) != SIR_ROUTE:
@@ -341,6 +384,10 @@ def trip_fare(legs):
     mnr_done = set()  # later rides of a Metro-North stretch, already priced with its first ride
     prev_period = None
     after_shuttle = False  # the previous ride was a replacement shuttle bus (CL-38)
+    si_corridor = None  # (CL-61) "sir": on the SIR after a Staten Island bus fare; "ferry": then crossed on the ferry
+    si_bus_fare = False  # the OMNY fare in use was paid on a Staten Island local bus
+    city_fare = False  # ... or at a subway station or on a Manhattan local bus (the Staten Island-bound rule)
+    si_back = None  # (CL-61) "ferry": crossed to St George on that fare; "bus": then off the SIR where a bus is free
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
             # Out of the station: a free out-of-system transfer, or else re-entering costs again.
@@ -357,7 +404,34 @@ def trip_fare(legs):
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            si_corridor = "ferry" if si_corridor == "sir" else None
+            si_back = "ferry" if city_fare and (leg.get("to") or {}).get("id") == SIR_TERMINAL else None
             continue
+        in_time = paid_at is None or depart is None or depart - paid_at <= TRANSFER_WINDOW_SECONDS
+        if si_back == "ferry" and str(leg.get("route", "")) == SIR_ROUTE and \
+                (leg.get("from") or {}).get("id") == SIR_TERMINAL and in_time:
+            leg["fare_paid"] = 0.0  # Appendix IV, Staten Island-bound: the SIR from St George is free
+            leg["si_ferry_transfer"] = True
+            notes.append(SI_FERRY_TRANSFER_NOTE)
+            si_back = "bus" if (leg.get("to") or {}).get("id") not in SIR_NO_BUS_TRANSFER else None
+            si_corridor, left_subway = None, False
+            prev, last_omny = (kind, leg.get("arrive")), kind
+            continue
+        if si_back == "bus" and str(leg.get("route", "")) in SI_FERRY_HOME_BUSES and _kind(leg) == "bus" and in_time:
+            leg["fare_paid"] = 0.0  # ... and then a Staten Island local bus
+            leg["si_ferry_transfer"] = True
+            si_back, transfer_left = None, False
+            prev, last_omny = (kind, leg.get("arrive")), kind
+            continue
+        si_back = None
+        if si_corridor == "ferry" and _si_ferry_onward(leg) and in_time:
+            leg["fare_paid"] = 0.0  # Appendix IV: free after the Staten Island bus fare, the SIR and the ferry
+            leg["si_ferry_transfer"] = True
+            notes.append(SI_FERRY_TRANSFER_NOTE)
+            si_corridor, left_subway, transfer_left = None, False, False
+            prev, last_omny = (kind, leg.get("arrive")), kind
+            continue
+        si_corridor = None
         if kind == "nycferry":
             # Its own ticket; changes to other NYC Ferry routes within 120 minutes are free.
             nycferry = True
@@ -459,6 +533,13 @@ def trip_fare(legs):
             express = express or kind == "express"
             notes.append("second_fare")
         leg["fare_paid"] = round(total - before, 2)  # what you pay boarding this ride (0 = free transfer)
+        if leg["fare_paid"] >= BASE:
+            si_bus_fare = _si_local_bus(leg)
+            city_fare = (kind == "subway" and str(leg.get("route", "")) != SIR_ROUTE) or _manhattan_local_bus(leg)
+        if si_bus_fare and not leg["fare_paid"] and str(leg.get("route", "")) == SIR_ROUTE \
+                and (leg.get("to") or {}).get("id") == SIR_TERMINAL \
+                and (leg.get("from") or {}).get("id") not in SIR_NO_CORRIDOR_BOARDING:
+            si_corridor = "sir"
         left_subway = False
         prev = (kind, leg.get("arrive"))
         last_omny = kind

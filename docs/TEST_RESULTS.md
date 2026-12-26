@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · CL-61 one fare via the SIR and the Staten Island Ferry (BUG-85) · `claude/cl-61-si-ferry-transfer` · Claude (Account 1)
+
+- Reproduced on `main` (`13848ab`): `fares.trip_fare` for S78 → SIR Great Kills–St George → ferry → walk South Ferry–Bowling Green → 4 gives $6.00 (`second_fare`). The reverse (4 → walk → ferry → SIR from St George → S78) also gives $6.00.
+- New `myapp/test_si_ferry_fare.py` (14 tests): 6 fail and 2 error on `main`'s `fares.py`, all pass with the change. They cover both directions, the M15, a station and a bus the appendix doesn't list, the G's Fulton St in Brooklyn, more than two hours, a fare paid on the SIR itself (unchanged), an SIM express bus first, a ride in between, and getting off at Tompkinsville.
+- Planner check (`transit.plan_trip`, buses on, Wed 30 Dec 08:00, two Staten Island places ↔ Bowling Green and South Ferry): the same fares before and after. None of those trips rides on past the ferry terminal.
+- `python manage.py test myapp`: 994 OK (4 skipped: network-only). `npm test`: 204 pass.
+- Muse's review of `2f0bdf2` (Appendix IV, p. 27): the Staten Island-bound free bus is now only the listed routes (S51/81, S53/93, S54, S55, S56, S57, S59, S74/84, S76/86, S78, S79-SBS, S89), and the Manhattan-bound SIR must be boarded between Tottenville and Stapleton (not St George or Tompkinsville). 3 new tests, 2 of which fail on `2f0bdf2`'s `fares.py`: Tompkinsville boarding, and listed versus unlisted (S44) buses. The third covers the third ride after the corridor M15 (a second fare), which Muse traced. `test_si_ferry_fare` 17 OK. `python manage.py test myapp`: 998 OK (4 skipped). `npm test`: 216 pass (with `main`'s #167).
+
 ## 2026-12-26 (02:30 UTC) · CL-59 one more goal case · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
 
 - New `test_after_a_ride_kept_only_as_a_goal_a_passage_inside_still_counts`: a street walk reaches a non-goal station A first (round 1), and a ride reaches A in round 2 with a passage inside to the goal platform B. It fails at `efa9f98` (no journey) and passes with `feeds_goal`. `test_final_walk`: 12 OK. `python manage.py test myapp`: 973 OK (4 skipped: network-only).
