@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   airtrainStep, announcement, BUS_MISSED_AFTER_S, MISSED_AFTER_S, arrived, CUE_UNSURE_ACCURACY_M, filterFix, turnCue, unsureCueKey, boarding, busLike, changeHow, isShuttle, oncePerJourney, bearing, compassPoint, cumulative, distanceM, guidance, matchRoute, navStages, offRouteCheck, pointAlong, project, reachedEnd, sideOf, smooth,
-  straightRoute, tripAhead, turnList, upcomingStops,
+  straightRoute, tripAhead, turnList, upcomingStops, rideCheck, RIDE_OFF_SPAN_MS, RIDE_OFF_GAP_MS, captureTime, FIX_FUTURE_SKEW_MS,
 } from './nav-core.js';
 
 // An L-shaped walk: 200 m north up 7th Ave, then ~170 m east along W 44th St.
@@ -528,4 +528,137 @@ test('simulated walks: no plain "turn now" half a block early on weak GPS (CL-41
   assert.equal(good.unsure, 0);
   assert.ok(good.plain >= 190, `${good.plain}`); // good GPS: the plain cue, as before
   assert.equal(good.plainEarly, 0);
+});
+
+// CL-58: riding past your stop, or the wrong way. A 2.2 km ride due north along Broadway-ish.
+const RIDE = [[40.7000, -73.9900], [40.7100, -73.9900], [40.7200, -73.9900]];
+const NORTH_M = 1 / 111195; // degrees of latitude per metre
+const rideFix = (dLatM, dLonM, at, accuracy = 15) => ({ lat: 40.72 + dLatM * NORTH_M, lon: -73.99 + dLonM * NORTH_M / Math.cos(40.72 * Math.PI / 180), accuracy, at });
+
+test('rideCheck: two fresh, sharp fixes well past the stop, 20 s apart, say "past"', () => {
+  const state = {};
+  const t0 = 1_000_000;
+  assert.equal(rideCheck(state, RIDE, rideFix(700, 0, t0), t0), null); // one fix is never enough
+  const second = rideFix(900, 0, t0 + 25000);
+  const alarm = rideCheck(state, RIDE, second, t0 + 25000);
+  assert.equal(alarm.kind, 'past');
+  assert.ok(Math.abs(alarm.at.lat - second.lat) < 1e-9); // where to plan from
+});
+
+test('rideCheck: fixes closer together than the span wait for a later one', () => {
+  const state = {};
+  const t0 = 1_000_000;
+  rideCheck(state, RIDE, rideFix(700, 0, t0), t0);
+  assert.equal(rideCheck(state, RIDE, rideFix(750, 0, t0 + 5000), t0 + 5000), null);
+  assert.equal(rideCheck(state, RIDE, rideFix(800, 0, t0 + RIDE_OFF_SPAN_MS), t0 + RIDE_OFF_SPAN_MS).kind, 'past');
+});
+
+test('rideCheck: the same fix drawn twice counts once', () => {
+  const state = {};
+  const t0 = 1_000_000;
+  const f = rideFix(700, 0, t0);
+  rideCheck(state, RIDE, f, t0);
+  assert.equal(rideCheck(state, RIDE, f, t0 + 25000 - 1), null); // a stale-ish redraw, not a second opinion
+});
+
+test('rideCheck: stale, vague or nearby fixes never raise it', () => {
+  const t0 = 1_000_000;
+  // From before the tunnel: a minute old.
+  let state = {};
+  rideCheck(state, RIDE, rideFix(900, 0, t0 - 60000), t0);
+  assert.equal(rideCheck(state, RIDE, rideFix(950, 0, t0 - 35000), t0), null);
+  // ±80 m.
+  state = {};
+  rideCheck(state, RIDE, rideFix(900, 0, t0, 80), t0);
+  assert.equal(rideCheck(state, RIDE, rideFix(950, 0, t0 + 25000, 80), t0 + 25000), null);
+  // 300 m on: still around the station and its exits.
+  state = {};
+  rideCheck(state, RIDE, rideFix(300, 0, t0), t0);
+  assert.equal(rideCheck(state, RIDE, rideFix(320, 0, t0 + 25000), t0 + 25000), null);
+  // ±45 m and 420 m: 3x the accuracy (135 m) is less than 400 m, so 400 m decides; 380 m doesn't.
+  state = {};
+  rideCheck(state, RIDE, rideFix(380, 0, t0, 45), t0);
+  assert.equal(rideCheck(state, RIDE, rideFix(380, 0, t0 + 25000, 45), t0 + 25000), null);
+});
+
+test('rideCheck: a fix beside the middle of the ride (another branch) stays silent', () => {
+  const state = {};
+  const t0 = 1_000_000;
+  rideCheck(state, RIDE, rideFix(-1100, 1500, t0), t0);
+  assert.equal(rideCheck(state, RIDE, rideFix(-1000, 1600, t0 + 25000), t0 + 25000), null);
+});
+
+test('rideCheck: going away from where you boarded says "away"', () => {
+  const state = {};
+  const t0 = 1_000_000;
+  rideCheck(state, RIDE, rideFix(-2200 - 600, 0, t0), t0); // 600 m south of the boarding station
+  assert.equal(rideCheck(state, RIDE, rideFix(-2200 - 900, 0, t0 + 30000), t0 + 30000).kind, 'away');
+});
+
+test('rideCheck: the warning stays through the tunnel and clears on a fresh fix back on the ride', () => {
+  const state = {};
+  const t0 = 1_000_000;
+  rideCheck(state, RIDE, rideFix(700, 0, t0), t0);
+  rideCheck(state, RIDE, rideFix(900, 0, t0 + 25000), t0 + 25000);
+  // Underground again: no new fix for two minutes. Still warned, still planning from the last good fix.
+  const held = rideCheck(state, RIDE, rideFix(900, 0, t0 + 25000), t0 + 145000);
+  assert.equal(held.kind, 'past');
+  // A sharp fix at the right stop after all (the phone was wrong): gone.
+  assert.equal(rideCheck(state, RIDE, rideFix(-50, 0, t0 + 150000), t0 + 150000), null);
+  assert.equal(rideCheck(state, RIDE, null, t0 + 160000), null);
+});
+
+test('rideCheck: past then away needs its own two fixes', () => {
+  const state = {};
+  const t0 = 1_000_000;
+  rideCheck(state, RIDE, rideFix(700, 0, t0), t0);
+  assert.equal(rideCheck(state, RIDE, rideFix(900, 0, t0 + 25000), t0 + 25000).kind, 'past');
+  assert.equal(rideCheck(state, RIDE, rideFix(-2900, 0, t0 + 50000), t0 + 50000), null);
+  assert.equal(rideCheck(state, RIDE, rideFix(-2950, 0, t0 + 75000), t0 + 75000).kind, 'away');
+});
+
+test('rideCheck: no shape (a leg without one) is never checked', () => {
+  const t0 = 1_000_000;
+  assert.equal(rideCheck({}, [], rideFix(900, 0, t0), t0), null);
+  assert.equal(rideCheck({}, undefined, rideFix(900, 0, t0), t0), null);
+});
+
+test('captureTime: the phone\'s fix time, clamped for skew; missing or far-future times are not trusted', () => {
+  const now = 1_800_000_000_000;
+  assert.equal(captureTime(now - 90000, now), now - 90000);
+  assert.equal(captureTime(new Date(now - 1000), now), now - 1000);
+  assert.equal(captureTime(now + FIX_FUTURE_SKEW_MS - 1, now), now); // a little skew: now
+  assert.equal(captureTime(now + FIX_FUTURE_SKEW_MS + 1, now), null);
+  for (const bad of [undefined, null, NaN, 0, -5, 'soon']) assert.equal(captureTime(bad, now), null);
+});
+
+test('rideCheck: callbacks delivered late carry old fixes, judged by when they were taken (CL-58 review)', () => {
+  // Two positions taken 90 s before each callback, delivered 25 s apart: both too old to say anything.
+  const state = {};
+  const t0 = 1_000_000;
+  const delay = 90000;
+  for (const [d, at] of [[700, t0], [900, t0 + 25000]]) {
+    const taken = captureTime(at - delay, at);
+    assert.equal(rideCheck(state, RIDE, rideFix(d, 0, taken), at), null);
+  }
+  // The same fixes on time say "past".
+  const fresh = {};
+  rideCheck(fresh, RIDE, rideFix(700, 0, t0), t0);
+  assert.equal(rideCheck(fresh, RIDE, rideFix(900, 0, t0 + 25000), t0 + 25000).kind, 'past');
+});
+
+test('rideCheck: two lone fixes far apart in time are not paired; a confirmed warning still lasts', () => {
+  const t0 = 1_000_000;
+  const state = {};
+  rideCheck(state, RIDE, rideFix(700, 0, t0), t0);
+  const later = t0 + 10 * 60000; // ten minutes on, after a tunnel
+  assert.equal(rideCheck(state, RIDE, rideFix(900, 0, later), later), null);
+  assert.equal(rideCheck(state, RIDE, rideFix(950, 0, later + 25000), later + 25000).kind, 'past'); // a fresh pair does
+  // Just inside the gap, the pair still counts.
+  const near = {};
+  rideCheck(near, RIDE, rideFix(700, 0, t0), t0);
+  assert.equal(rideCheck(near, RIDE, rideFix(900, 0, t0 + RIDE_OFF_GAP_MS), t0 + RIDE_OFF_GAP_MS).kind, 'past');
+  // Confirmed, then 10 minutes without a usable fix: kept, and a fresh past fix keeps it.
+  assert.equal(rideCheck(near, RIDE, null, t0 + 11 * 60000).kind, 'past');
+  assert.equal(rideCheck(near, RIDE, rideFix(1500, 0, t0 + 11 * 60000), t0 + 11 * 60000).kind, 'past');
 });

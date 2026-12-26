@@ -3,6 +3,18 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
+
+- Reproduced Codex's case first: `e2e/nav_sim.py` with fixes stamped 90 s before each callback (new `window.__fixDelayMs`), on the PR head's `nav-live.js`: 2 FAIL (the old fix near the stop showed "Off the train?", and two old fixes past it said "gone past"). With the fix: 56/56 PASS (runserver, `DJANGO_DEBUG=1`; fake clock and fake GPS, not a phone).
+- `nav-core.test.mjs`: 3 new tests (`captureTime`, late callbacks, lone fixes 10 min apart not paired while a confirmed warning lasts). The lapse test fails with the gap check removed. `npm test`: 206 pass, 0 fail.
+- Fixes in `nav_sim.py` are now stamped from the page's clock: Playwright's fake clock doesn't reach the geolocation override, which stamps real time.
+
+## 2026-12-26 · CL-58 riding past your stop or the wrong way (BUG-82) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
+
+- Reproduced on `main` (`a857eb2`) with `e2e/nav_sim.py`'s subway trip: on the ride, a fresh ±15 m fix 40 m from Atlantic Av showed no "Off the train?" hint (the subway leg's stop has no coordinates), and two fixes 1 km past it showed nothing.
+- New `rideCheck` tests in `nav-core.test.mjs` (9): they need the new export, so all fail on `main`. `npm test`: 203 pass, 0 fail.
+- `e2e/nav_sim.py` against gunicorn with `DJANGO_DEBUG=0` (as CI): all checks PASS, including 8 new ones (hint near the stop, no warning at the stop, one fix isn't enough, two fixes warn, said aloud once, kept without GPS, plans from the last fix and not the boarding station, no page errors). A simulation with a fake clock and fake GPS, not a phone on a train.
+- `python manage.py test myapp`: 954 OK (4 skipped: network-only).
 ## 2026-12-26 · CL-57 Staten Island Ferry in the typical-times planner (BUG-81) · `claude/cl-57-typical-si-ferry` · Claude (Account 1)
 
 - Reproduced on `main` (`55bc657`): `transit.plan_trip` St George (501) → Times Sq (317), Tottenville (522) → Times Sq, Times Sq → St George and St George → Whitehall St (23) all return no options.
@@ -104,6 +116,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
 - `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
 - Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-26 · Codex · CX-33 arrivals expiry
+
+- Before the fix on 71ad69a, the first five new tests produced five failed assertions (including subtests). After 0ab3665 all five passed. A simulated in-flight refresh with a wait returning false and no prior failure, cached at 9400 and read at 10000, returned an expired record 1,000/1,000 times before and 0/1,000 after. Eight local workers, zero duplicate downloads in either run. This measures correctness, not latency. The timeout was simulated.
+- On a one-line station fixture, a prediction 60 seconds ahead was shown at cache ages 119, 120 and 121 seconds before the change. Afterward only the 119-second copy remained available. A fresh replacement restored the board. At 600 seconds the separate source timestamp guard already hid it. A replacement during a timed-out wait is also covered.
+- At 4292afb the six expiry tests plus existing cache, station freshness and feed clock tests passed 19/19. With #165 and #166 on 00d24fb, the same cases plus CX31_PROFILE=1 retention checks passed 22/22 locally.
+- At 4292afb, 50 alternating success and failure rounds used one refresh owner and seven waiting threads. Each round started with an expired entry and held the stub fetch until all seven waiters entered the wait path. One fetch per round, 200 fresh and 200 unavailable results, zero expired responses and no leftover in-flight entries.
+- Before the final station-board test, the full suite on 0ab3665 ran 966 in 312.995 s. Django passed 962 with four skips (opt-in workloads, PostgreSQL sessions and recovery drill). All 204 JavaScript tests passed. The additional station-board case ran in both focused checks above.
 
 ## 2026-12-26 · Codex · CX-30 map cache recovery · `41f160d`
 
