@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-39 / R18
+
+At 82a3fcc all four comparison tests passed. Forward #140 and docs-only comparison exited 0. Reversing #140 exited 1 as expected, flagging map p50 and p95 only. All 6,000 measured view reads matched within their comparisons and used zero SQL. [Measurements and limits](endpoint-triage/README.md). Standalone tooling only, no additional full suite run.
+
 ## 2026-12-26 · Codex · CX-38 / R14
 
 Three Linux runs of docs/snapshot-drill/replay.py at 2b612e0 passed 153 load cycles including 1,530 synthetic timeout/recovery pairs and 153 queued cancellations. Two temporary retention mutations failed as expected. [Measurements and limits](snapshot-drill/README.md). No application files changed. No additional full suite run for the standalone drill.

@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Added local comparisons of station and map read performance across main revisions (CX-39).
+
 - Added a local memory and timeout drill for repeated timetable and feed replacement (CX-38).
 
 - Added a local rehearsal for database upgrades from the legacy favorites schema (CX-37).
