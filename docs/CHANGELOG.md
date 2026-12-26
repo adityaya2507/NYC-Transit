@@ -7,6 +7,8 @@ deploys, move those lines under the deployed commit and date.
 
 - Browsers can revalidate the bundled station list without downloading an unchanged list again (CX-36).
 
+- Added a local rehearsal for database upgrades from the legacy favorites schema (CX-37).
+
 - Added an opt-in local PostgreSQL test for staff dashboard query plans and timing overhead (CX-20).
 - Internal tests now check query counts and account separation on favorites and account export. The offline benchmark reports queue wait separately (CX-21).
 
