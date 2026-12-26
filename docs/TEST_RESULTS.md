@@ -151,6 +151,42 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Isolated comparison on unchanged handler code. Use a RequestFactory GET to `/api/map/`, patch `_versions` to return `(None,) * 5` and `_serialize_map` to return fresh `JsonResponse({"paths": ["x" * (2 * 1024 * 1024)]}).content` on every build. Start each batch empty, retain eight sequential response bodies, and check every body against the expected bytes. A clears `_payload` before each call and B allows reuse. Five batches per block, median thread CPU in ms per batch in ABBA order was 64.732, 8.211, 7.195, 68.819. A retained eight distinct bodies (16,777,336 bytes), B one (2,097,167 bytes). These are payload bytes only. Timing is illustrative with the Django suite running concurrently. This measures existing cache behavior, with no new runtime speedup or timing gate.
 - Full Django suite on SQLite ran 954 in 298.889 s, 950 passed and four skipped (opt-in workloads, PostgreSQL sessions and recovery drill). JavaScript suite on unchanged frontend passed all 194.
 
+## 2026-12-26 · Codex · CX-03 / CX-04 · 3d168b2 → 65886cf
+
+In a fresh socket-only local PostgreSQL cluster for each version, create the
+StatusSnapshot table, bulk insert 25,920 snapshots five minutes apart ending at
+a fixed per-run now, each with 25 synthetic Good Service statuses, then ANALYZE.
+Use CaptureQueriesContext on a seven-day rows_for read and its immediate repeat.
+Time 30 warm calls with perf_counter. Clear the cache and collect garbage before
+starting tracemalloc. Request 1, 30 and 90 days in order at offsets 0, 1 and 2
+minutes, releasing the caller's reference after each. Verify chronological order
+and length at each step. Collect garbage before reading retained Python memory.
+
+| Local observation | Before | After |
+|---|---:|---:|
+| Cold / warm SELECTs | 3 / 2 | 1 / 0 |
+| Warm median, ms | 6.390 | 0.005 |
+| Cached windows / rows | 9 / 104,546 | 3 / 34,848 |
+| Traced Python bytes retained | 304,658,750 | 101,552,298 |
+| Traced Python peak bytes | 321,418,917 | 118,316,749 |
+
+EXPLAIN ANALYZE showed the old COUNT(*) scanning 1,994 shared hit blocks. The
+remaining cold range query used an index scan with 168 hit blocks both times.
+Local timings vary with concurrent jobs. Traced memory excludes database and
+native allocations. No Neon capacity or endpoint latency claim.
+
+- Before implementation, five of six initial cache cases failed or errored. The
+  final seven include row and window limits. All 10 history cache and reliability
+  tests passed on local PostgreSQL. With 2,161 synthetic hourly snapshots, the
+  combined summary and G analytics matched exactly across 18 paired SQLite
+  reads (1/30/90 days, three adjacent minutes, cold and warm).
+- SQLite cache, reliability and line dashboard tests passed 33/33. Including
+  test_lines initially failed PlannedTests.test_api (7 results vs 2) on both
+  3d168b2 and the branch. With views.sync_alerts stubbed to raise OSError and
+  socket connections disabled, all 55 passed. Reported to the owner on #3.
+- A separate controlled race held eight cold readers in _rows, invalidated history and populated fresh data before releasing them. In 50 rounds all 400 original readers finished with their own snapshot and none replaced the new cache entry.
+- At 65886cf the normal full Django suite passed 995 with four skips (two optional workloads, PostgreSQL sessions and recovery drill), 999 in 333.288 s. All 216 JavaScript tests passed. A local combination of #176, #177 and this branch on 3a6b466 passed 21 focused checks including CX34_POSTGRES=1.
+
 ## 2026-12-25 · Codex · CX-28
 
 At 1dca590, 920 Django tests passed and four were skipped (two opt-in benchmarks, PostgreSQL
