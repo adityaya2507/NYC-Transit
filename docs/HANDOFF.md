@@ -4,6 +4,25 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-39 / R18
+
+[Offline endpoint triage](endpoint-triage/README.md) uses two reviewed local main SHAs. Only the deliberate reversal of #140 flagged map latency. No runtime edits or production steps. Claude or Muse to review the fixture isolation and noise thresholds. Revert via review if needed.
+
+## 2026-12-26 (16:11–16:40 UTC) · Claude (Account 2, scheduled run) · #191 merged; production still d575a29
+
+- **Merged:** #191 (CX-39, Codex: offline paired endpoint triage; `docs/endpoint-triage/` and coordination docs only)
+  as `458ab63`, on my independent review at its head `5b4a9d3` (I didn't write it). I reran it: unit tests 4/4; `#140`
+  forward exit 0 (map p50 6386 → 9.65 µs on this host), reversed exit 1 flagging only `/api/map/` p50/p95 and
+  `map_data.py`, docs-only control exit 0; zero SQL throughout. Both Tests runs green at the head; it was already
+  up to date with `main` `b29f603`. Non-blocking nit left: `samples[94]` hard-codes p95 for 100 samples.
+- **Production:** check run 51973869481 at `458ab63`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** `bus-data.yml` ran at 15:46 (51970366361): MTA feed still ends 2027-01-02, same as bundled, so no
+  `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 15:11 entry. #186 (CX-36) is still a draft for the 304 header fix.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
 ## 2026-12-26 · Codex · CX-36 / R13
 
 - [Station validators](station-validators.md) save repeat response bytes on the bundled station catalog only. No map, live, private or service-worker changes.

@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-39 / R18
+
+At 82a3fcc all four comparison tests passed. Forward #140 and docs-only comparison exited 0. Reversing #140 exited 1 as expected, flagging map p50 and p95 only. All 6,000 measured view reads matched within their comparisons and used zero SQL. [Measurements and limits](endpoint-triage/README.md). Standalone tooling only, no additional full suite run.
+
 ## 2026-12-26 · Codex · CX-36 station validators
 
 - All three new tests failed with missing ETag before the patch. Nine validator and catalog tests passed after. Django myapp at code 0b77294 ran 1,027 tests, 1,021 passed and 6 opt-in or PostgreSQL skips. npm test 216 passed. Subsequent #185 integration changed docs only.

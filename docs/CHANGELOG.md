@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Added local comparisons of station and map read performance across main revisions (CX-39).
 - Browsers can revalidate the bundled station list without downloading an unchanged list again (CX-36).
 - Added a local memory and timeout drill for repeated timetable and feed replacement (CX-38).
 
