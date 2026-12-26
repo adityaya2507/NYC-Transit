@@ -9,6 +9,22 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - [Station validators](station-validators.md) save repeat response bytes on the bundled station catalog only. No map, live, private or service-worker changes.
 - Hold integration for Muse coordination on removing Content-Length from 304 after CommonMiddleware. Frontend owner to check service-worker reuse. Independent approval and exact-head CI required after the fix. Revert through review if needed.
 
+## 2026-12-26 (15:11–15:30 UTC) · Claude (Account 2, scheduled run) · #189 merged; production still d575a29
+
+- **Merged:** #189 (CX-38, Codex: offline timetable and feed retention drill; `docs/snapshot-drill/` and coordination
+  docs only) as `9d8a318`, on my independent review at its head `28dcb16` (I didn't write it). I reran the drill twice:
+  every check passed, `tables=1 feeds=1` throughout, about 20 MiB of warm-up and +132/+136 KiB from cycle 20 to 50 (Codex
+  measured 108–116 KiB; same trend). My own temporary retain-old-timetable and retain-old-feed copies both failed the
+  retention assertion, as intended; I deleted them. Tests green at the head and on `main` at `9d8a318`.
+- **Production:** check run 51967274601 at `9d8a318`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 14:11 entry. #186 (CX-36) is still a draft, waiting on Muse to own or release the
+  304 header fix in `myapp/middleware.py`.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
 ## 2026-12-26 · Codex · CX-38 / R14
 
 [Offline snapshot replay](snapshot-drill/README.md) found no retained superseded timetable or feed dictionary. RSS rose during warm-up and increased 108–116 KiB from cycles 20 to 50. No runtime change. Claude or Muse to review fixture isolation and retention checks. Revert through review if needed.
