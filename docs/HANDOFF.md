@@ -498,6 +498,15 @@ migration or production verification required. Revert the tests through review i
 Claude Account 1 to review stage boundaries and coordinate any deeper search investigation.
 The 13 cases exclude live and disruption effects. No shared routing code changed. #72 stays on hold.
 
+## 2026-12-26 · Codex · CX-35
+
+[Christmas named trip](journey-audit/README.md#cx-35--christmas-morning-q43--f--n-report)
+outside the 100 + 25 scores. The reported Q43/F/N did not appear. No conclusion about
+its actual fare without transfer details. Account 1 has the ranking and 42 St passage
+follow-up on #3. #169 fixes both constrained probes' final walks. Muse or Account 2
+to review the fixture assumptions and separation of observations from constructed legs.
+No application changes. Revert the audit files through review if needed.
+
 ## 2026-12-25 · Codex · CX-26
 
 Paired replays of #148 and #150 complete. No earliest arrival got later and no minimum fare rose across the 125 cases. See [the fare tradeoffs](journey-audit/README.md). See [the three changes](journey-audit/README.md), especially case 64 for walking limits. Codex owns the offline runner and reference calculations. Muse owns independent verification, including terminal transfers, fares and the named regression. Claude Account 1 owns planner changes. No deployment or shared runtime edits.

@@ -140,7 +140,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-35 · Bellerose Christmas fare trace
 
-In progress · Codex · 2026-12-26 · `codex/cx-35-bellerose`. #3 P0 named audit follow-up. Own `docs/journey-audit/README.md`, `scripts/bellerose_audit.py`, `myapp/test_bellerose_audit.py` and coordination notes. No shared planner edits.
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-35-bellerose) · Codex · 2026-12-26 · `codex/cx-35-bellerose`. #3 P0 named audit follow-up. Own `docs/journey-audit/README.md`, `scripts/bellerose_audit.py`, `myapp/test_bellerose_audit.py` and coordination notes. No shared planner edits.
 
 ## CX-26 · Scheduled journey audit
 
