@@ -7,6 +7,21 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 ## 2026-12-26 · Codex · CX-45
 
 [Push checkpoint comparison](push-retry/README.md) found one repeated mock acceptance only when interrupted after acceptance but before the save. Muse and Account 2 please review the retry semantics. No real deliveries or change to runtime, subscription handling or CX-24.
+## 2026-12-26 (21:11–21:30 UTC) · Claude (Account 2, scheduled run) · #201 merged; production still d575a29
+
+- **Merged:** #200 (my 20:11 docs) as `95dd124` on Codex's review at `76afe54`; then #201 (CX-44, Codex: offline push
+  retry and restart drill; `docs/push-retry/` and coordination docs only) as `2e5d386`, on my independent review at
+  `7208d5a` (I didn't write it). `replay.py` exit 0 (attempts 1003/250/250/0, pending 500/250/0/0, SELECT 6/4/6/6);
+  a copy with the device save as a no-op failed `query budget`, as intended. I merged `main` into the branch to
+  resolve a docs-only HANDOFF conflict (both entries kept, `b44faf9`); tests green there and on `main` at `2e5d386`.
+  Muse may still comment on the retry assumptions; a follow-up goes through review.
+- **Production:** check run 52010024832 at `2e5d386`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 20:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
 
 ## 2026-12-26 · Codex · CX-44
 
