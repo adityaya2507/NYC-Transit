@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · CL-57 Staten Island Ferry in the typical-times planner (BUG-81) · `claude/cl-57-typical-si-ferry` · Claude (Account 1)
+
+- Reproduced on `main` (`55bc657`): `transit.plan_trip` St George (501) → Times Sq (317), Tottenville (522) → Times Sq, Times Sq → St George and St George → Whitehall St (23) all return no options.
+- With the change (Wed 30 Dec 08:00): St George → Times Sq is a 7.5-minute wait, the 25-minute ferry and then the 1, for $3.00 (ferry $0). Tottenville → Times Sq is SI → ferry → subway. At 03:00 and on Saturday the wait is 15 minutes (`every_min` 30).
+- 400 random station pairs (seed 7, Wed 08:00), `ferry=False` against the default: 373 are identical. The 27 that differ all had no options before and all cross to or from Staten Island. No trip off the island changed.
+- New `myapp/test_typical_ferry.py` (8 tests) all pass. They can't pass on `main`, which has no ferry in `plan_trip`, and the main case asserts that the trip without the ferry has no options.
+- `python manage.py test myapp`: 960 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (it plans with the timed planner, which this doesn't change). Left to CI.
+
 ## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
 
 - Reproduced on `main` (`cad5508`): `transit.plan_trip(Clark St, location=84-42 250th St)` gives 4 options, all starting with a 97.8-minute walk to Jamaica-179 St (167–170 min, 6.4–6.9 km walking).

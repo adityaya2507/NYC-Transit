@@ -614,7 +614,7 @@ END = ("end",)
 
 
 def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed_stops=None, shuttle_net=None,
-            bus_net=None):
+            bus_net=None, ferry_net=None):
     """Dijkstra over (station, line, direction) states.
 
     Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train, and END.
@@ -626,6 +626,7 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
     buses as extra hops and boardings, in their own direction ("N-shuttle"); closed stations don't apply to them.
     `bus_net` (typical_buses.network, CL-55): bus routes near a far end, as hops, boardings, walks between bus
     stops and stations, and a usual wait per direction; every bus stop is step-free (buses kneel).
+    `ferry_net` (typical_ferry.network, CL-57): the Staten Island Ferry as hops and boardings, with the usual wait for a boat.
     Returns [(node, real minutes for the step into it), ...] or None.
     """
     from .buses import is_node as is_bus_stop
@@ -636,6 +637,8 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
     bus_net = bus_net or {}
     bus_hops, bus_served, bus_walks = bus_net.get("hops", {}), bus_net.get("served", {}), bus_net.get("walks", {})
     bus_waits, no_dropoff = bus_net.get("waits", {}), bus_net.get("no_dropoff", frozenset())
+    ferry_net = ferry_net or {}
+    ferry_hops, ferry_served, ferry_waits = ferry_net.get("hops", {}), ferry_net.get("served", {}), ferry_net.get("waits", {})
     closed_stops = closed_stops or {}
     shut = lambda route, sid, direction="": sid in closed_stops.get(route, ()) and not is_shuttle_direction(direction)
     queue, best, parent = [], {}, {}
@@ -661,13 +664,15 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
             _, station, fresh = node
             if not fresh and station in goals:
                 steps.append((END, goals[station], goals[station] * weights.walk_factor))
-            boardings = (served.get(station, []) + shuttle_served.get(station, []) + bus_served.get(station, [])) \
-                if reachable(station) else []
+            boardings = (served.get(station, []) + shuttle_served.get(station, []) + bus_served.get(station, [])
+                         + ferry_served.get(station, [])) if reachable(station) else []
             for route, direction in boardings:
                 if not weights.allowed(route) or shut(route, station, direction):
                     continue
                 if direction in bus_waits:  # the usual wait for that bus, first boarding or not (CL-55)
                     wait = bus_waits[direction]
+                elif direction in ferry_waits:  # the usual wait for a boat, first boarding or not (CL-57)
+                    wait = ferry_waits[direction]
                 else:
                     wait = (0.0 if fresh else TRANSFER_MIN) + (TYPICAL_WAIT_MIN if is_shuttle_direction(direction) else 0.0)
                 penalty = 0.0 if fresh else weights.change_penalty
@@ -685,7 +690,7 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
             if (not step_free or station in goals or usable(station)) and (direction, station) not in no_dropoff:
                 steps.append((("at", station, False), 0.0, 0.0))
             key = (route, direction, station)
-            for other, minutes in hops.get(key) or shuttle_hops.get(key) or bus_hops.get(key, []):
+            for other, minutes in hops.get(key) or shuttle_hops.get(key) or bus_hops.get(key) or ferry_hops.get(key, []):
                 if not shut(route, other, direction):
                     steps.append((("ride", other, route, direction), minutes, minutes))
         for nxt, minutes, weight in steps:
@@ -776,11 +781,13 @@ def service_type(route, direction, stops):
     return None
 
 
-def _legs(path, start_label, end_label=None, step_free=False, bus_waits=None):
-    from . import shuttles, typical_buses
+def _legs(path, start_label, end_label=None, step_free=False, bus_waits=None, ferry_waits=None):
+    from . import shuttles, typical_buses, typical_ferry
     from .buses import is_node as is_bus_stop
 
     def ride_leg(route, direction, visited):
+        if typical_ferry.is_ferry_direction(direction):  # the Staten Island Ferry (CL-57)
+            return typical_ferry.typical_leg(direction, _place, (ferry_waits or {}).get(direction))
         if typical_buses.is_bus_direction(direction):
             return typical_buses.typical_leg(route, direction, visited, (bus_waits or {}).get(direction))
         return (shuttles.typical_leg if shuttles.is_shuttle_direction(direction) else _ride_leg)(route, direction, visited)
@@ -821,7 +828,8 @@ def _legs(path, start_label, end_label=None, step_free=False, bus_waits=None):
                 ride = (route, direction, [(station, 0.0)])
                 if legs and legs[-1]["kind"] == "transfer":
                     legs[-1]["minutes"] = round(legs[-1]["minutes"] + minutes, 1)
-                elif minutes and (legs or typical_buses.is_bus_direction(direction)):  # a bus's wait counts from the start too
+                elif minutes and (legs or typical_buses.is_bus_direction(direction)
+                                  or typical_ferry.is_ferry_direction(direction)):  # a bus's or boat's wait counts from the start too
                     previous = legs[-1] if legs else {}
                     how = ("bus_stop" if typical_buses.is_bus_direction(direction)
                            else shuttles.SHUTTLE_STOP if shuttles.is_shuttle_direction(direction)
@@ -1032,7 +1040,7 @@ def _metrics(legs, problems):
 
 def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False, modes=DEFAULT_MODES,
               goal_point=None, start_name=None, goal_name=None, exclude=(), problems=None, max_walk_m=None,
-              blocked=frozenset(), elevators_known=True, suspensions=None, buses=False, when=None):
+              blocked=frozenset(), elevators_known=True, suspensions=None, buses=False, when=None, ferry=True):
     """Up to MAX_OPTIONS meaningfully different ways from A to B.
 
     A is station `start` or point `location`; B is station `goal` or point `goal_point` (lat, lon).
@@ -1044,7 +1052,8 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
     could be trusted (if not, no option is graded verified step-free). `suspensions` (planned.suspensions_at):
     lines and stations with no trains at the trip's time, kept off unless nothing else gets there, as in
     planner.plan_timed (CL-33). `buses`: when an end is a place far from the subway, also ride the buses near it
-    (typical_buses, CL-55), as they run around `when` (a datetime; default now).
+    (typical_buses, CL-55), as they run around `when` (a datetime; default now). `ferry`: ride the Staten Island
+    Ferry (typical_ferry, CL-57), with the usual wait for a boat around `when`; False for avoid=ferry.
     """
     from . import accessibility
 
@@ -1108,6 +1117,8 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
     from .shuttles import typical_network
 
     shuttle_net = typical_network(suspensions.get("shuttles")) if segments else None  # CL-38b
+    ferry_net = _typical_ferry_net(when) if ferry and SUBWAY in modes and ferry_ok(excluded) else None  # CL-57
+    ferry_waits = (ferry_net or {}).get("waits")
 
     def allowed_with(skip):
         def allowed(route):
@@ -1141,15 +1152,15 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
 
     options, by_key = [], {}
     for name, weights in strategies:
-        path = _search(starts, goals, weights, step_free, blocked, segments, shuttle_net, bus_net)
+        path = _search(starts, goals, weights, step_free, blocked, segments, shuttle_net, bus_net, ferry_net)
         if path is None and (closed or segments) and name == FASTEST:  # only a suspended line gets you there
             path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked,
-                           bus_net=bus_net)
+                           bus_net=bus_net, ferry_net=ferry_net)
         if step_free and path is not None and not accessibility.drop_unsafe([path], blocked, ends, accessibility.path_problems):
             path = None  # last line of defence (see accessibility.drop_unsafe)
         if path is None:
             continue
-        legs = _legs(path, start_label, end_label, step_free, (bus_net or {}).get("waits"))
+        legs = _legs(path, start_label, end_label, step_free, (bus_net or {}).get("waits"), ferry_waits)
         rides = [leg for leg in legs if leg["kind"] == "ride"]
         if name == FASTEST and rides:
             for leg in rides:
@@ -1206,6 +1217,24 @@ def _walk_group(stop):
     """walk_limit's kinds: railroad stations, bus stops (CL-55) and subway stations are limited apart."""
     from .buses import is_node as is_bus_stop
     return "bus" if is_bus_stop(stop) else _is_rail_station(stop)
+
+
+def ferry_ok(excluded):
+    from .ferry import ROUTE
+    return ROUTE not in excluded
+
+
+def _typical_ferry_net(when):
+    """typical_ferry.network around `when` (a datetime; default now), or None. A failure only means no ferry."""
+    from datetime import datetime, timezone
+    from . import timetable, typical_ferry
+    try:
+        day, seconds = timetable.service_day(when or datetime.now(timezone.utc))
+        return typical_ferry.network(day, seconds)
+    except Exception:  # noqa: BLE001 - plan without the ferry rather than fail
+        import logging
+        logging.getLogger(__name__).exception("typical-times ferry failed; planning without it")
+        return None
 
 
 def _typical_bus_net(starts, location, goal_point, goals, when):
@@ -1335,6 +1364,7 @@ def trip_api(request):
         exclude=exclude, problems=problems, max_walk_m=max_walk_m, blocked=a11y.blocked,
         elevators_known=a11y.known, suspensions=suspensions,
         buses="bus" not in avoid, when=arrive_by or depart,  # CL-55: buses near a place far from the subway
+        ferry="ferry" not in avoid,  # CL-57: the Staten Island Ferry, left out like the timed planner's
     )
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
