@@ -1,0 +1,103 @@
+"""CL-62 (BUG-86): the free passage between 42 St-Bryant Pk and the Times Sq-42 St shuttle (the MTA's 42 St
+Connection, open since Sept 2021) isn't in the MTA's station list or transfers.txt, so F -> Times Sq trips walked
+the street and paid twice. Planned on the bundled 2017 subway timetable, like test_bus_feeder_choice."""
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
+from django.test import SimpleTestCase
+
+from myapp import planner, timetable
+from myapp import transit as tr
+
+FIXTURE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
+NY = timetable.NEW_YORK
+BRYANT_PARK = "226"
+TIMES_SQ = {"468", "317", "11", "467", "163"}  # the shuttle, 1/2/3, N/Q/R/W, 7 and 42 St-Port Authority (A/C/E)
+JAMAICA_179 = "254"  # on the F
+LINCOLN_CENTER = "314"  # 66 St-Lincoln Center, on the 1
+HOUR = 3600
+
+
+def through_passage(option):
+    return [leg for leg in option["legs"] if leg["kind"] == "walk" and leg.get("transfer")
+            and {leg["from"].get("id"), leg["to"].get("id")} & {BRYANT_PARK}
+            and {leg["from"].get("id"), leg["to"].get("id")} & TIMES_SQ]
+
+
+class PassageDataTests(SimpleTestCase):
+    def test_bryant_park_joins_every_part_of_times_sq_both_ways(self):
+        pairs = {(p.a, p.b) for p in tr.extra_passages()}
+        for sid in TIMES_SQ:
+            self.assertIn((BRYANT_PARK, sid), pairs)
+            self.assertIn((sid, BRYANT_PARK), pairs)
+
+    def test_the_change_time_inside_times_sq_is_added(self):
+        by_pair = {(p.a, p.b): p for p in tr.extra_passages()}
+        shuttle, red_line = by_pair[(BRYANT_PARK, "468")], by_pair[(BRYANT_PARK, "317")]
+        self.assertEqual(red_line.minutes, shuttle.minutes + tr.passage_minutes("468", "317", 0))
+
+    def test_open_six_to_midnight_and_never_step_free(self):
+        p = next(p for p in tr.extra_passages() if (p.a, p.b) == (BRYANT_PARK, "317"))
+        self.assertFalse(p.step_free)
+        self.assertFalse(p.open_at(6 * HOUR - 1))
+        self.assertTrue(p.open_at(6 * HOUR))
+        self.assertTrue(p.open_at(24 * HOUR - 1))
+        self.assertFalse(p.open_at(24 * HOUR + 30 * 60))  # 00:30 the next morning, on the service day's clock
+
+    def test_a_passage_replaces_the_street_walk_and_leaves_the_shared_walks_alone(self):
+        walks = tr._graph()[2]
+        before = list(walks[BRYANT_PARK])
+        merged = planner._with_passages(walks, tr.extra_passages())
+        links = [w for w in merged[BRYANT_PARK] if w[0] == "317"]
+        self.assertEqual(len(links), 1)
+        self.assertIs(links[0][2], True)  # inside the fare gates
+        self.assertEqual(walks[BRYANT_PARK], before)
+        self.assertIn(("317", next(w[1] for w in before if w[0] == "317"), False), walks[BRYANT_PARK])
+
+
+class PassageTripTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+
+    def plan(self, hour, minute=0, **kw):
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False):
+            return planner.plan_timed(start=JAMAICA_179, goal=LINCOLN_CENTER, start_name="Jamaica-179 St",
+                                      goal_name="66 St-Lincoln Center", depart=datetime(2017, 7, 12, hour, minute, tzinfo=NY),
+                                      live=False, table=self.table, **kw)["options"]
+
+    def test_f_to_the_1_through_the_passage_is_one_fare(self):
+        options = self.plan(10)
+        inside = [o for o in options if through_passage(o)]
+        self.assertTrue(inside, [o["routes"] for o in options])
+        for o in inside:
+            self.assertTrue(all(leg["how"] == tr.WALK_INSIDE for leg in through_passage(o)))
+            self.assertEqual(o["fare"]["total"], 3.0, o["routes"])
+
+    def test_the_one_fare_trip_is_shown_beside_a_quicker_one_on_the_same_lines_that_pays_twice(self):
+        # F -> walk 47-50 Sts to 50 St -> 1 ($6) is quicker by more than SECOND_FARE_MIN_SAVING_SECONDS, so it
+        # stays first; the same F and 1 through the passage ($3) used to be dropped as "the same lines"
+        options = self.plan(10)
+        fares = {o["fare"]["total"] for o in options if o["routes"] == ["F", "1"]}
+        self.assertEqual(fares, {3.0, 6.0}, [(o["routes"], o["fare"]["total"]) for o in options])
+
+    def test_closed_at_night_back_out_on_the_street(self):
+        options = self.plan(2, 30)
+        self.assertTrue(options)
+        self.assertFalse([o["routes"] for o in options if any(leg["how"] == tr.WALK_INSIDE for leg in through_passage(o))])
+
+    def test_a_trip_reaching_it_after_midnight_does_not_use_it(self):
+        found = {"parts": [("start", JAMAICA_179, 0, 23 * HOUR), ("walk", BRYANT_PARK, "317", 24 * HOUR + 60, 24 * HOUR + 540, True)]}
+        self.assertTrue(planner._through_closed_passage(found, tr.extra_passages()))
+        found["parts"][1] = ("walk", BRYANT_PARK, "317", 23 * HOUR, 23 * HOUR + 480, True)
+        self.assertFalse(planner._through_closed_passage(found, tr.extra_passages()))
+
+    def test_never_on_a_step_free_trip(self):
+        passage = tr.Passage(BRYANT_PARK, "317", 8, 6 * HOUR, 24 * HOUR, False)
+        with patch.object(tr, "extra_passages", return_value=(passage,)), \
+                patch.object(planner, "_with_passages", wraps=planner._with_passages) as merged:
+            self.plan(10, step_free=True)
+        self.assertEqual(merged.call_args.args[1], [])
