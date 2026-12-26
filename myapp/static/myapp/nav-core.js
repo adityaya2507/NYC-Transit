@@ -220,6 +220,66 @@ export function offRouteCheck(state, offsetM, accuracyM, nowMs) {
   return { off: true, reroute };
 }
 
+// Riding past your stop or the wrong way (CL-58), from the GPS. Underground there is no fix, and the last one
+// can be from the street above the station you boarded at, so only fresh, sharp fixes count, and two of them.
+export const RIDE_CHECK_MAX_ACCURACY_M = 50; // vaguer fixes don't count
+export const RIDE_CHECK_FRESH_MS = 30000; // nor older ones
+export const RIDE_OFF_MIN_M = 400; // this far beyond the stop (or 3x the accuracy, if more): well clear of the platform
+export const RIDE_OFF_ACCURACY_FACTOR = 3;
+export const RIDE_OFF_FIXES = 2; // this many fixes in a row agree...
+export const RIDE_OFF_SPAN_MS = 20000; // ...at least this far apart, so one stray fix never raises it
+export const RIDE_OFF_GAP_MS = 60000; // unconfirmed evidence older than this is dropped, not paired with a later fix
+export const FIX_FUTURE_SKEW_MS = 5000; // a capture time this far ahead of the phone's clock isn't trusted
+
+/**
+ * When the phone took a fix (position.timestamp), in ms, or null if it gives none we can trust. A callback can
+ * arrive long after the fix was taken, so freshness is judged from this, not from when the callback ran. A time
+ * slightly in the future (clock skew) is clamped to now; one further ahead, or missing, is null.
+ */
+export function captureTime(timestamp, nowMs) {
+  const ts = timestamp instanceof Date ? timestamp.getTime() : Number(timestamp);
+  if (timestamp === null || timestamp === undefined || !Number.isFinite(ts) || ts <= 0 || ts > nowMs + FIX_FUTURE_SKEW_MS) return null;
+  return Math.min(ts, nowMs);
+}
+
+/**
+ * Is the rider past the stop they should get off at ("past"), or heading away from the stop they boarded at,
+ * the other way ("away")? shape = the ride's line from where you board to where you get off; fix = a phone
+ * fix {lat, lon, accuracy, at}, with at = when the phone took it (captureTime). state = {} kept for the ride. Returns {kind, at: {lat, lon}} once
+ * RIDE_OFF_FIXES fresh, sharp fixes beyond one end of the ride, RIDE_OFF_SPAN_MS apart, say so, and keeps it
+ * until a fresh, sharp fix is back along the ride; otherwise null. Unconfirmed evidence lapses after
+ * RIDE_OFF_GAP_MS without a usable fix; a confirmed warning stays through a tunnel. A fix beside the middle of the ride (another
+ * branch, a curve the shape cuts) never raises it: the rider is asked, never told, so it errs towards silence.
+ */
+export function rideCheck(state, shape, fix, nowMs) {
+  const usable = shape?.length >= 2 && fix && Number.isFinite(fix.lat) && Number.isFinite(fix.accuracy)
+    && fix.accuracy <= RIDE_CHECK_MAX_ACCURACY_M && nowMs - fix.at <= RIDE_CHECK_FRESH_MS && fix.at > (state.seen ?? -Infinity);
+  if (!usable) return state.alarm || null;
+  state.seen = fix.at; // each fix counts once, however often the screen is drawn
+  const cum = cumulative(shape);
+  const total = cum[cum.length - 1];
+  const { along } = project(shape, fix, cum);
+  const limit = Math.max(RIDE_OFF_MIN_M, RIDE_OFF_ACCURACY_FACTOR * fix.accuracy);
+  let kind = null;
+  if (along >= total - 1 && distanceM(fix, shape[shape.length - 1]) > limit) kind = "past";
+  else if (along <= 1 && distanceM(fix, shape[0]) > limit) kind = "away";
+  if (!kind) {
+    state.kind = null;
+    state.count = 0;
+    state.alarm = null;
+    state.last = fix.at;
+    return null;
+  }
+  const lapsed = !state.alarm && fix.at - (state.last ?? fix.at) > RIDE_OFF_GAP_MS;
+  if (state.kind !== kind || lapsed) Object.assign(state, { kind, count: 0, first: fix.at });
+  state.count += 1;
+  state.last = fix.at;
+  if (state.count >= RIDE_OFF_FIXES && fix.at - state.first >= RIDE_OFF_SPAN_MS) state.alarm = { kind, at: { lat: fix.lat, lon: fix.lon } };
+  else if (state.alarm?.kind !== kind) state.alarm = null;
+  if (state.alarm) state.alarm.at = { lat: fix.lat, lon: fix.lon };
+  return state.alarm;
+}
+
 export const arrived = (distanceToEndM, accuracyM) =>
   distanceToEndM <= Math.min(ARRIVED_MAX_M, Math.max(ARRIVED_M, Number.isFinite(accuracyM) ? accuracyM : ARRIVED_M));
 
