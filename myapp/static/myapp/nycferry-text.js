@@ -10,7 +10,7 @@ export const NYC_FERRY_PER_LANDING = 3;
 
 /** A landing's popup lines: its next boats from the published timetable (never live; nothing shown from
  *  a timetable that doesn't cover today, from a failed or out-of-date fetch, or once a boat has left).
- *  `data.fetched_at` is when the map fetched it and `data.failed` marks a failed refresh (both set by
+ *  `data.fetched_at` is when the map started the request and `data.failed` marks a failed refresh (both set by
  *  the layer); `now` is epoch seconds. */
 export function nycFerryPopup(landing, data, clock, now = Date.now() / 1000) {
   const lines = [landing.name, landing.accessible ? t("nycferry.stepFree") : t("nycferry.stepFreeUnknown")];

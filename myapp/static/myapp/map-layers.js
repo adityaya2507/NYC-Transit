@@ -246,14 +246,27 @@ export function createFerryLayer(map, ends) {
 /** NYC Ferry (IN-06 stage 3): route lines and landings, each with its next boats from the published
  *  timetable (popup text in nycferry-text.js). While on, it refetches every minute and re-renders an
  *  open popup every 30 s, so a boat that has left drops off; a failed refetch keeps the lines and
- *  landings but no times. `now` (epoch seconds) and the timers can be swapped in tests. */
-export function createNycFerryLayer(map, clock, { now = () => Date.now() / 1000, every = setInterval, stop = clearInterval } = {}) {
+ *  landings but no times. Only the newest request counts: starting one (or switching the layer off)
+ *  aborts the one before and discards its result, each is aborted after NYC_FERRY_FETCH_TIMEOUT ms,
+ *  and boat times are dated from when their request started. `now` (epoch seconds) and the timers
+ *  can be swapped in tests. */
+export const NYC_FERRY_FETCH_TIMEOUT = 30000;
+export function createNycFerryLayer(map, clock, { now = () => Date.now() / 1000, every = setInterval, stop = clearInterval,
+  later = setTimeout, unlater = clearTimeout } = {}) {
   const layer = L.layerGroup();
   const markers = [];
   let on = false;
   let data = null;  // the last good response, plus fetched_at / failed
   let drawn = "";
   let timers = [];
+  let seq = 0;          // the newest request; an older one's result is discarded
+  let pending = null;   // { controller, timer } of the request in flight
+  const cancel = () => {
+    if (!pending) return;
+    unlater(pending.timer);
+    pending.controller?.abort();
+    pending = null;
+  };
   const popupBox = (landing) => {
     const box = document.createElement("div");
     nycFerryPopup(landing, data, clock, now()).forEach((text, i) => {
@@ -296,12 +309,20 @@ export function createNycFerryLayer(map, clock, { now = () => Date.now() / 1000,
     }
   };
   const load = async () => {
+    cancel();
+    const mine = ++seq;
+    const started = now();
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const request = { controller, timer: later(() => controller?.abort(), NYC_FERRY_FETCH_TIMEOUT) };
+    pending = request;
     let fresh = null;
     try {
-      const response = await fetch("/api/nycferry/");
+      const response = await fetch("/api/nycferry/", controller ? { signal: controller.signal } : {});
       fresh = response.ok ? await response.json() : null;
     } catch { fresh = null; }
-    if (fresh?.ok) data = { ...fresh, fetched_at: now(), failed: false };
+    if (pending === request) { unlater(request.timer); pending = null; }
+    if (mine !== seq) return;  // superseded by a newer request, or the layer was switched off meanwhile
+    if (fresh?.ok) data = { ...fresh, fetched_at: started, failed: false };
     else if (data) data = { ...data, failed: true };  // keep the geography, drop the times
     if (on && data) { draw(); refreshOpen(); }
   };
@@ -310,6 +331,8 @@ export function createNycFerryLayer(map, clock, { now = () => Date.now() / 1000,
       on = value;
       timers.forEach(stop);
       timers = [];
+      cancel();
+      seq += 1;  // a result still on its way from before this switch is discarded
       if (on) {
         layer.addTo(map);
         load();

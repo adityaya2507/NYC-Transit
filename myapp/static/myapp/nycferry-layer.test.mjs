@@ -117,3 +117,104 @@ test("the layer re-renders an open popup and drops times when a refetch fails", 
   assert.deepEqual(shown(marker.popup()), []);
   layer.set(false);
 });
+
+// ---------- overlapping refreshes (Codex's review of fb5c18b) ----------
+
+const REPLY = (next) => ({ ok: true, covers_today: true, routes: { "NYCF-ER": { name: "East River" } }, lines: {},
+  landings: [{ id: "87", name: "Wall St/Pier 11", lat: 40.7, lon: -74, accessible: true, next }] });
+// A fetch whose replies the test settles by hand, one deferred promise per request.
+function deferredFetch() {
+  const calls = [];
+  globalThis.fetch = (url, options = {}) => new Promise((resolve, reject) => calls.push({ resolve, reject, signal: options.signal }));
+  const ok = (body) => ({ ok: true, json: async () => body });
+  return { calls, succeed: (i, body) => calls[i].resolve(ok(body)), fail: (i) => calls[i].resolve({ ok: false }), reject: (i) => calls[i].reject(new Error("network")) };
+}
+const settle = () => new Promise((r) => setImmediate(r));
+function layerAt(clockRef) {
+  const later = [];
+  const layer = createLayer({}, clock, { now: () => clockRef.now, every: () => 0, stop() {},
+    later: (fn, ms) => (later.push({ fn, ms, cleared: false }), later.length - 1), unlater: (id) => { if (later[id]) later[id].cleared = true; } });
+  return { layer, later };
+}
+let createLayer;
+
+test("a slow old success can't bring back times after a newer refresh failed", async () => {
+  ({ createNycFerryLayer: createLayer } = await import("./map-layers.js"));
+  const f = deferredFetch();
+  const at = { now: T0 };
+  const { layer } = layerAt(at);
+  const before = markers.length;
+  layer.set(true);                                  // a first good load, so the landing exists
+  f.succeed(0, REPLY([boat(T0 + 900)]));
+  await settle();
+  const marker = markers[before];
+  marker.open = true;
+  const a = layer.refresh();                        // A starts at T0 and stalls
+  at.now = T0 + 310;
+  const b = layer.refresh();                        // B starts at T0+310 and fails
+  assert.ok(f.calls[1].signal?.aborted, "starting B aborts A");
+  f.fail(2);
+  await b;
+  assert.deepEqual(shown(marker.content), []);
+  f.succeed(1, REPLY([boat(T0 + 900)]));            // A's old success arrives late
+  await a;
+  assert.deepEqual(shown(marker.content), [], "the superseded result is discarded");
+  assert.deepEqual(shown(marker.popup()), []);
+  layer.set(false);
+});
+
+test("a late failure can't erase a newer success", async () => {
+  const f = deferredFetch();
+  const at = { now: T0 };
+  const { layer } = layerAt(at);
+  const before = markers.length;
+  layer.set(true);                                  // request A, held
+  at.now = T0 + 10;
+  const b = layer.refresh();                        // request B succeeds
+  f.succeed(1, REPLY([boat(T0 + 900)]));
+  await b;
+  const marker = markers[before];
+  assert.deepEqual(shown(marker.popup()), [T0 + 900]);
+  f.reject(0);                                      // A fails afterwards
+  await settle();
+  assert.deepEqual(shown(marker.popup()), [T0 + 900]);
+  // Times are dated from when B started: 300 s after T0+10 they still show, one second later they don't.
+  at.now = T0 + 10 + NYC_FERRY_MAX_AGE;
+  assert.deepEqual(shown(marker.popup()), [T0 + 900]);
+  at.now += 1;
+  assert.deepEqual(shown(marker.popup()), []);
+  layer.set(false);
+});
+
+test("a request from before switching off and on again is discarded", async () => {
+  const f = deferredFetch();
+  const at = { now: T0 };
+  const { layer } = layerAt(at);
+  layer.set(true);                                  // A, held
+  layer.set(false);
+  assert.ok(f.calls[0].signal?.aborted, "switching off aborts A");
+  layer.set(true);                                  // C, held
+  f.succeed(0, REPLY([boat(T0 + 900)]));
+  await settle();
+  assert.equal(layer.count, 0, "nothing is drawn from A");
+  f.succeed(1, REPLY([boat(T0 + 900)]));
+  await settle();
+  assert.equal(layer.count, 1);
+  layer.set(false);
+});
+
+test("a stalled provider never has more than one request outstanding, and each one times out", async () => {
+  const f = deferredFetch();
+  const at = { now: T0 };
+  const { layer, later } = layerAt(at);
+  layer.set(true);
+  for (let i = 0; i < 4; i++) layer.refresh();
+  assert.equal(f.calls.length, 5);
+  assert.equal(f.calls.filter((c) => !c.signal.aborted).length, 1);
+  const live = later.filter((x) => !x.cleared);
+  assert.equal(live.length, 1);
+  assert.equal(live[0].ms, 30000);
+  live[0].fn();                                     // the timeout fires
+  assert.ok(f.calls[4].signal.aborted);
+  layer.set(false);
+});
