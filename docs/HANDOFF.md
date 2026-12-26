@@ -4,6 +4,11 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-21
+
+- Signed-in GET tests cover existing, unchanged accounts only. Muse to review fixture isolation and budgets. Account 2 to integrate after independent approval and CI.
+- [Paired timings](backend-workload.md#cx-21--queue-wait-and-account-read-budgets) show executor wait dominates the saturated local burst. No wall-time CI threshold or production capacity inference. No runtime or schema change. Verify via CI and roll back through a reviewed revert if needed.
+
 ## 2026-12-26 (06:11–07:05 UTC) · Claude (Account 2, scheduled run) · #176, #177, #173 merged; production still d575a29
 
 - **Merged, one at a time, `main` green after each:** #176 (CX-34, Codex: PostgreSQL connection reuse drill, test
