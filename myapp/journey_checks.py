@@ -26,6 +26,7 @@ MIN_CHANGE_SECONDS = 60
 MAX_WAIT_SECONDS = 45 * 60  # between two trains, except overnight
 MAX_EARLY_SECONDS = 60 * 60  # an arrive-by trip shouldn't get there more than an hour early, except overnight
 ROUNDING_MINUTES = 1.5
+TIMELINE_SLACK_SECONDS = 90  # leg minutes are rounded to 0.1 min; this allows for that and a minute more (CL-59)
 WALKABLE_M = 2000  # two addresses this close may get "no train trip" (walking is quicker): not wrong
 SUSPENDABLE = ["1", "2", "4", "6", "7", "A", "C", "E", "F", "N", "Q", "R", "L", "D"]
 COUNTS = {"depart": 120, "overnight": 80, "arrive_by": 120, "step_free": 80, "disrupted": 60, "weekend": 40,
@@ -297,6 +298,7 @@ def problems_with(case, answer):
             found.add("uses a line the rider excluded")
         if o["transfers"] != len(rides) - 1:
             found.add("wrong number of changes")
+        found |= _timeline_problems(o, rides)
         if abs((o["arrive_at"] - o["leave_at"]) / 60 - o["minutes"]) > ROUNDING_MINUTES:
             found.add("minutes don't add up")
         if ask.get("step_free"):
@@ -308,6 +310,39 @@ def problems_with(case, answer):
     if len(set(same)) != len(same):
         found.add("the same trip twice")
     return sorted(found)
+
+
+def _joins(a, b):
+    """Does a walk or ride that ends at `a` meet the next one starting at `b`? A missing end can't be checked."""
+    if not a or not b:
+        return True
+    if a.get("id") and b.get("id"):
+        return a["id"] == b["id"] or tr.same_complex(a["id"], b["id"])
+    return a.get("name") == b.get("name")
+
+
+def _timeline_problems(o, rides):
+    """CL-59: the legs of a trip join up, and its times add up from them (BUG-83: the final walk left out
+    the walk from the station to a bus stop near the place, so the trip arrived minutes after its legs did)."""
+    found = set()
+    legs = o["legs"]
+    moves = [leg for leg in legs if leg["kind"] in ("walk", "ride")]
+    if any(not _joins(x.get("to"), y.get("from")) for x, y in zip(moves, moves[1:])):
+        found.add("legs don't join")
+    for leg in rides:
+        times = [s["time"] for s in leg["stops"] if "time" in s]
+        if times and (times[0] != leg["depart"] or times[-1] != leg["arrive"]):
+            found.add("a ride's times don't match its stops")
+    last = legs.index(rides[-1])
+    after = sum(leg.get("minutes", 0) for leg in legs[last + 1:] if leg["kind"] == "walk") * 60
+    if abs(rides[-1]["arrive"] + after - o["arrive_at"]) > TIMELINE_SLACK_SECONDS:
+        found.add("the arrival doesn't follow from the last ride and walk")
+    for before, after_ride in zip(rides, rides[1:]):
+        between = legs[legs.index(before) + 1:legs.index(after_ride)]
+        walked = sum(leg.get("minutes", 0) for leg in between if leg["kind"] == "walk") * 60
+        if before["arrive"] + walked > after_ride["depart"] + TIMELINE_SLACK_SECONDS:
+            found.add("a walk between rides takes longer than the time for it")
+    return found
 
 
 def _no_trip_expected(case, table):

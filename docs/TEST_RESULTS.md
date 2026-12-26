@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 (02:30 UTC) · CL-59 one more goal case · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
+
+- New `test_after_a_ride_kept_only_as_a_goal_a_passage_inside_still_counts`: a street walk reaches a non-goal station A first (round 1), and a ride reaches A in round 2 with a passage inside to the goal platform B. It fails at `efa9f98` (no journey) and passes with `feeds_goal`. `test_final_walk`: 12 OK. `python manage.py test myapp`: 973 OK (4 skipped: network-only).
+
+## 2026-12-26 · CL-59 the last walk starts where the last ride leaves you (BUG-83) · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
+
+- Found with ChatGPT's P1-12 time-arithmetic checks, run over every 5th matrix journey (430) on `main` `a857eb2`, with the bus schedule loaded: 18 options' legs didn't join (the last walk started at a bus stop the trip never reached) and 15 arrived minutes after their last ride and walk. Nothing else failed: ride times match their stops, and walks between rides fit their gaps.
+- New `myapp/test_final_walk.py` (9 tests): with `main`'s `router.py` and `planner.py`, 5 fail (the 3 trip tests and 2 RAPTOR tests); all pass with the change.
+- `python manage.py test myapp`: 963 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- `python manage.py check_journeys` (2,150 journeys, with the 4 new timeline checks): 0 wrong, 13 step-free trips refused (the same 13 as before), 645 s.
+- After Codex's review of `b536ab3` (goal arrivals kept apart from transfer labels), with `main` `71ad69a` merged in: 2 more tests in `test_final_walk.py` (Codex's case and a later-round ride), which error on `b536ab3`. `python manage.py test myapp`: 972 tests OK (4 skipped). `npm test`: 204 pass. `check_journeys`: 2,150 journeys, 0 wrong, the same 13 refused, 689 s.
 ## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
 
 - Reproduced Codex's case first: `e2e/nav_sim.py` with fixes stamped 90 s before each callback (new `window.__fixDelayMs`), on the PR head's `nav-live.js`: 2 FAIL (the old fix near the stop showed "Off the train?", and two old fixes past it said "gone past"). With the fix: 56/56 PASS (runserver, `DJANGO_DEBUG=1`; fake clock and fake GPS, not a phone).
