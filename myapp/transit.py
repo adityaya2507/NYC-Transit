@@ -832,6 +832,7 @@ def _legs(path, start_label, end_label=None, step_free=False, bus_waits=None, fe
                                   or typical_ferry.is_ferry_direction(direction)):  # a bus's or boat's wait counts from the start too
                     previous = legs[-1] if legs else {}
                     how = ("bus_stop" if typical_buses.is_bus_direction(direction)
+                           else FERRY_LANDING if typical_ferry.is_ferry_direction(direction)  # wait at the terminal (Codex, #163)
                            else shuttles.SHUTTLE_STOP if shuttles.is_shuttle_direction(direction)
                            else shuttles.FROM_SHUTTLE if previous.get("mode") == shuttles.SHUTTLE_MODE
                            else SAME_PLATFORM if previous.get("direction") == direction else OTHER_PLATFORM)
@@ -881,6 +882,7 @@ def _place(station_id):
 
 
 SUBWAY, LIRR = "subway", "lirr"
+FERRY_LANDING = "ferry_landing"  # a change's `how` when the next ride is a boat: "Wait at the … ferry landing"
 NYCFERRY = "nycferry"  # NYC Ferry: asked for, or offered when clearly quicker (planner.py)
 DEFAULT_MODES = frozenset({SUBWAY})
 
