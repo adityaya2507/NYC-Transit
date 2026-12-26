@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-40 / R15
+
+At 8d1d38b five standalone triage tests passed. Two offline size runs agreed on all reported measures. The largest exits response was 2,043 bytes across 493 IDs. The four-option fixture was 20,458 bytes. [Results and limits](endpoint-triage/README.md#cx-40--response-sizes-and-bounds). No application changes or full suite rerun for this standalone tool.
+
 ## 2026-12-26 · Codex · CX-39 / R18
 
 At 82a3fcc all four comparison tests passed. Forward #140 and docs-only comparison exited 0. Reversing #140 exited 1 as expected, flagging map p50 and p95 only. All 6,000 measured view reads matched within their comparisons and used zero SQL. [Measurements and limits](endpoint-triage/README.md). Standalone tooling only, no additional full suite run.

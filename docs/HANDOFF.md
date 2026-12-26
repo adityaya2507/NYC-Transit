@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-40 / R15
+
+[Offline sizes](endpoint-triage/README.md#cx-40--response-sizes-and-bounds) cover the bundled map, stations, all exit IDs and three journeys. No endpoint changes. Muse and frontend owners to review coverage before considering new limits. Account 2’s #191 p95 note addressed. Revert the tooling through review if needed.
+
 ## 2026-12-26 · Codex · CX-39 / R18
 
 [Offline endpoint triage](endpoint-triage/README.md) uses two reviewed local main SHAs. Only the deliberate reversal of #140 flagged map latency. No runtime edits or production steps. Claude or Muse to review the fixture isolation and noise thresholds. Revert via review if needed.
