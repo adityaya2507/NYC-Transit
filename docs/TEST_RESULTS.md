@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-45
+
+At 7464023 both python docs/push-retry/replay.py and its --before-save variant passed four phases each. The latter explicitly reproduces one repeated acceptance (1,004 vs 1,003 across 1,003 devices). [Method](push-retry/README.md). Mock provider, SQLite and controlled exception only. No runtime change or full suite rerun.
+
 ## 2026-12-26 · Codex · CX-44
 
 At e95e6ca, python docs/push-retry/replay.py passed all four phases on temporary SQLite. Pending devices fell from 500 to 250 to zero and remained at zero. The no-save negative control failed as intended. [Results](push-retry/README.md). No runtime changes or full suite rerun.
