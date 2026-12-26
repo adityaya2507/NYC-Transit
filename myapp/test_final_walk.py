@@ -126,6 +126,18 @@ class GoalReachedOnFootTests(SimpleTestCase):
         self.assertEqual(journey["goal"], "STOP")
         self.assertEqual([p[0] for p in journey["parts"]][-1], "walk")
 
+    def test_after_a_ride_kept_only_as_a_goal_a_passage_inside_still_counts(self):
+        # Round 1: the X to T and a walk to the bus stop A (08:13), which is in `best` first. Round 2: the Z from
+        # T reaches A at 08:20, kept only as a goal arrival; the passage inside to the goal platform B (2 min)
+        # from it is still the end of the trip.
+        x = router.Route("X", "N", ["S", "T"], [0, 600], [8 * 3600])
+        z = router.Route("Z", "N", ["T", "A"], [0, 300], [8 * 3600 + 900])
+        routes = [x, z]
+        walks = {"T": [("A", 3, "bus")], "A": [("B", 2, True)]}
+        options = router.Options(goal_by_street_walk=False)
+        journeys = router.raptor(routes, router.index_routes(routes), walks, [("S", 0)], {"B": 60}, 8 * 3600 - 60, options)
+        self.assertEqual([j["arrive"] for j in journeys], [8 * 3600 + 1200 + 120 + 60])
+        self.assertEqual(journeys[0]["parts"][-1][:3], ("walk", "A", "B"))
 
 class TimelineCheckTests(SimpleTestCase):
     """journey_checks._timeline_problems on hand-made trips, so it's known to catch each kind of slip."""

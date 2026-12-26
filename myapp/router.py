@@ -125,6 +125,10 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     # on #169). goal_best: the earliest such arrival at each goal over all rounds; goal_labels: this round's.
     by_ride_only = not options.goal_by_street_walk
     goal_best = {}
+    # Stations with a passage inside to a goal platform: a ride there that `best` didn't take can still end the trip.
+    feeds_goal = set()
+    if by_ride_only:
+        feeds_goal = {sid for sid, links in walks.items() if any(inside is True and other in goals for other, _, inside in links)}
 
     def goal_time(label_round):
         found = None
@@ -149,7 +153,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                     queue[ri] = i
         improved = set()
         goal_labels = {}
-        goal_rides = {}  # rides reaching a goal that `best` didn't take (a walk got there first): passages may go on
+        goal_rides = {}  # rides to a goal, or to a station with a passage to one, that `best` didn't take
         for ri, first in queue.items():
             r = routes[ri]
             if not allowed(r.route):
@@ -173,7 +177,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                             best[sid] = arrive
                             current[sid] = ride
                             improved.add(sid)
-                        elif by_ride_only and goal_labels.get(sid) is ride:
+                        elif by_ride_only and (goal_labels.get(sid) is ride or sid in feeds_goal) and \
+                                arrive < goal_rides.get(sid, (INF,))[0]:
                             goal_rides[sid] = ride
                 label = previous.get(sid)
                 if label is not None and boardable(sid) and i not in r.no_pickup:
