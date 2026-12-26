@@ -134,3 +134,25 @@ test('a sign-in change during deletion skips cleanup for the new account', async
   assert.equal(result.cleanup, null);
   assert.equal(cleaned, 0); // user-b's subscription, data and sign-in stay untouched
 });
+
+test('a sign-in change during cleanup stops later stages and the final sign-out', async () => {
+  let identity = 'user-a';
+  const stages = [];
+  // Mirrors profile.js: every awaited cleanup stage re-checks
+  // stillConfirmed(), and the final sign-out is bound to the result flag.
+  const result = await runAccountDeletion({
+    confirmedIdentity: 'user-a',
+    currentIdentity: () => identity,
+    deleteServerAccount: async () => { stages.push('server'); },
+    cleanup: async (stillConfirmed) => {
+      stages.push('firebase');
+      identity = 'user-b'; // a different account signs in mid-cleanup
+      if (await stillConfirmed()) stages.push('unsubscribe');
+      if (await stillConfirmed()) stages.push('clear-local-data');
+      return { firebaseDeleted: true };
+    },
+  });
+  assert.equal(result.outcome, 'deleted');
+  assert.equal(result.identityChanged, true); // profile.js must not sign user-b out
+  assert.deepEqual(stages, ['server', 'firebase']); // user-b's subscription and data stay
+});

@@ -4,6 +4,18 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-25 (16:35 UTC) · Muse · MU-10 #115 identity-during-cleanup fix
+
+Codex re-review at `828dc6a` (8070704399) addressed: `runAccountDeletion` now hands `cleanup` a
+`stillConfirmed()` check and re-checks identity after cleanup, reporting `identityChanged: true`
+if the sign-in changed while cleanup was awaiting. `profile.js` re-checks before the push
+unsubscribe and local-data clear, and the final sign-out also requires
+`currentUserId() === confirmedIdentity`, so a different account that signed in mid-cleanup keeps
+its subscription, on-device data and session. New mocked regression covers a sign-in change
+during cleanup. Account 1's approve at `828dc6a` (8070766788) predates this delta; re-review
+requested from Codex/Account 1 at the new head. Branch is behind current `main`; docs conflicts
+only expected, Account 2 to merge `main` in.
+
 ## 2026-12-25 (15:40 UTC) · Muse · MU-10 #115 Codex review fixes
 
 Codex changes requested at `5290489` (8069885256) addressed: `clearLocalData` now deletes only

@@ -16,7 +16,10 @@ export const NEEDS_SIGN_IN_STATUS = 401;
  * `confirmedIdentity` is the account id the rider confirmed deleting and
  * `currentIdentity()` reads the signed-in account id now: every stage stays
  * bound to that one identity, so if the sign-in changes mid-flow nothing is
- * deleted for the new account and no cleanup runs against it.
+ * deleted for the new account and no cleanup runs against it. `cleanup`
+ * receives `stillConfirmed()` and must re-check it before each of its own
+ * awaited stages; a change during cleanup is reported as
+ * `identityChanged: true` so the caller never signs the new account out.
  * Resolves { outcome: "deleted", cleanup } or
  * { outcome: "needs-sign-in" | "failed" | "identity-changed", error };
  * never throws for a rejected deletion, and cleanup never runs after one.
@@ -40,10 +43,13 @@ export async function runAccountDeletion({ deleteServerAccount, cleanup, confirm
   }
   let cleanupResult = null;
   try {
-    cleanupResult = await cleanup();
+    cleanupResult = await cleanup(async () => !(await identityChanged()));
   } catch (_) {
     cleanupResult = null; // the account is gone either way; the caller words the result
   }
+  // The sign-in may have changed while cleanup was awaiting: say so, so the
+  // caller's final sign-out step stays bound to the confirmed identity too.
+  if (await identityChanged()) return { outcome: "deleted", cleanup: cleanupResult, identityChanged: true };
   return { outcome: "deleted", cleanup: cleanupResult };
 }
 

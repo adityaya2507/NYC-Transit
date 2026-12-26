@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-25 (16:35 UTC) · MU-10 #115 identity-during-cleanup fix · Muse
+
+- JS (sandboxed, network disabled; `auth.js` stubbed in the sandbox copy only):
+  `node --test account-delete.test.mjs`: 11/11 passed, including the new regression where the
+  sign-in changes during cleanup — later cleanup stages are skipped and `identityChanged: true`
+  keeps the final sign-out bound to the confirmed identity. `node --check profile.js` clean.
+  Full suite and Browser tests left to CI at the new head.
+
 ## 2026-12-25 (15:40 UTC) · MU-10 #115 Codex review fixes · Muse
 
 - JS (Bubblewrap sandbox, network disabled): `node --test account-delete.test.mjs`: 10/10 passed,
