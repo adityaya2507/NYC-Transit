@@ -11,7 +11,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New `myapp/test_typical_ferry.py` (8 tests) all pass. They can't pass on `main`, which has no ferry in `plan_trip`, and the main case asserts that the trip without the ferry has no options.
 - `python manage.py test myapp`: 960 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
 - Not run locally: `python manage.py check_journeys` (it plans with the timed planner, which this doesn't change). Left to CI.
-- Codex's review fix (the wait before a boat is at the landing): 2 new tests, plus a `how` assertion. Without the fix, 5 error. With it, `test_typical_ferry` gives 10 OK, `python manage.py test myapp` 962 OK (4 skipped), and `npm test` 194 pass (the `changeHow` test has a `ferry_landing` case).
+- Codex's review fix (the wait before a boat is at the landing): 2 new tests, plus a `how` assertion. Without the fix, 5 error. With it, `test_typical_ferry` gives 10 OK, `python manage.py test myapp` 964 OK (4 skipped), and `npm test` 194 pass (the `changeHow` test has a `ferry_landing` case).
 
 ## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
 
