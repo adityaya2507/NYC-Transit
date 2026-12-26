@@ -13,7 +13,7 @@ import { clockText, departuresFor, rideArrivals, serviceText } from "./trip.js";
 import { rideProgress } from "./journey.js";
 import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
+  airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideCheck, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
   tripAhead, turnCue, turnList, unsureCueKey, upcomingStops,
 } from "./nav-core.js";
@@ -447,7 +447,9 @@ export function startNavigation(opts) {
   function onFix(position) {
     const c = position.coords;
     gpsProblem = "";
-    const raw = { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: Date.now() };
+    const delivered = Date.now();
+    // at = when this callback ran; taken = when the phone took the fix (null if it gives no time we can trust).
+    const raw = { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: delivered, taken: captureTime(position.timestamp, delivered) };
     lastRaw = raw; // what the phone said last, even if the jump filter holds it back
     const walking = stage().kind === "walk";
     // Walking between tall buildings, fixes jump: hold a jump until a second fix agrees, and blend
@@ -684,8 +686,10 @@ export function startNavigation(opts) {
         sub.append(more);
       }
       // Above ground the GPS can tell you've stayed on past your stop or are going the other way (CL-58).
+      // Judged by when the phone took the fix: a late callback mustn't pass an old fix off as fresh.
       if (rideWatch.index !== index) rideWatch = { index };
-      const offCourse = rideCheck(rideWatch, s.leg.shape, lastRaw, Date.now());
+      const rideFix = lastRaw && lastRaw.taken !== null ? { ...lastRaw, at: lastRaw.taken } : null;
+      const offCourse = rideCheck(rideWatch, s.leg.shape, rideFix, Date.now());
       if (offCourse) {
         const key = offCourse.kind === "past" ? "alert.ridePast" : "alert.rideAway";
         const text = t(key, { place: (offCourse.kind === "past" ? s.leg.to : s.leg.from)?.name || "", dest: s.leg.to?.name || "" });
@@ -698,8 +702,8 @@ export function startNavigation(opts) {
       } else if (left === 2) alertOnce(`two:${index}`, t("alert.twoStops", { place: s.leg.to?.name || "" }));
       // Subway stops carry no coordinates in the leg: the ride's line ends at the platform.
       const exitPoint = Number.isFinite(s.leg.to?.lat) ? s.leg.to : s.leg.shape?.length ? s.leg.shape[s.leg.shape.length - 1] : null;
-      const freshFix = fix && Date.now() - fix.at < FRESH_FIX_MS;
-      if (!offCourse && freshFix && exitPoint && fix.accuracy < 60 && distanceM(fix, exitPoint) < NEAR_STATION_M) sub.append(el("span", "nav-warn", t("nav.atStation", { place: s.leg.to?.name || "" })));
+      const freshFix = rideFix && Date.now() - rideFix.at < FRESH_FIX_MS;
+      if (!offCourse && freshFix && exitPoint && rideFix.accuracy < 60 && distanceM(rideFix, exitPoint) < NEAR_STATION_M) sub.append(el("span", "nav-warn", t("nav.atStation", { place: s.leg.to?.name || "" })));
       const exit = option.legs.slice(s.index + 1).find((l) => l.exit)?.exit;
       if (exit) sub.append(el("span", null, doorText(exit, false)));
       actions.append(button(t("nav.gotOff"), () => go(index + 1), "primary"));

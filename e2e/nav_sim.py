@@ -117,6 +117,17 @@ def start_walk(pg):
     pg.locator("#trip-start").click(); pg.wait_for_timeout(1500)
 
 
+# A phone stamps each fix with its own clock. Playwright's fake clock doesn't reach the geolocation override (it
+# stamps real time), so stamp fixes from the page's clock, window.__fixDelayMs earlier: a callback that arrives late.
+FIX_TIMES_JS = """(() => {
+  const g = navigator.geolocation; if (!g) return;
+  const wrap = (cb) => (p) => cb({ coords: p.coords, timestamp: Date.now() - (window.__fixDelayMs || 0) });
+  const watch = g.watchPosition.bind(g), once = g.getCurrentPosition.bind(g);
+  g.watchPosition = (ok, err, o) => watch(wrap(ok), err, o);
+  g.getCurrentPosition = (ok, err, o) => once(wrap(ok), err, o);
+})();"""
+
+
 def step_to(pg, ctx, lat, lon, ms=9000, acc=8):
     pg.clock.fast_forward(ms); ctx.set_geolocation({"latitude": lat, "longitude": lon, "accuracy": acc}); pg.wait_for_timeout(500)
 
@@ -126,8 +137,10 @@ with sync_playwright() as p:
     b = p.chromium.launch(**({"executable_path": chrome} if chrome else {}))
 
     def new_ctx(perm=True, at=S):
-        return b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block",
-                             geolocation={"latitude": at[0], "longitude": at[1], "accuracy": 8}, permissions=["geolocation"] if perm else [])
+        c = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block",
+                          geolocation={"latitude": at[0], "longitude": at[1], "accuracy": 8}, permissions=["geolocation"] if perm else [])
+        c.add_init_script(FIX_TIMES_JS)
+        return c
 
     # 1. Wrong turn while the walking router is down: keep the checked route, say so, never a straight line.
     ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -343,6 +356,24 @@ with sync_playwright() as p:
     check("ride past your stop: plans from where the GPS last saw you, not the boarding station",
           replans and abs(seen_lat - (B["lat"] - 0.011)) < 0.0005 and f"from={A['id']}" not in replans[0], replans[:1])
     check("no page errors (past your stop)", not errs, "; ".join(errs[:2]))
+    ctx.close()
+
+    # CL-58 review: callbacks that arrive 90 s after the fixes were taken (a busy phone) never say "gone past".
+    ctx, pg, errs = subway_trip()
+    nav = pg.evaluate("JSON.parse(localStorage.getItem('nyc-transit-nav'))"); ent = nav["option"]["legs"][0]["entrance"]
+    step_to(pg, ctx, ent["lat"], ent["lon"], 15000); step_to(pg, ctx, ent["lat"] + 0.00001, ent["lon"], 5000); pg.wait_for_timeout(800)
+    pg.get_by_text("I'm on the train").click(); pg.wait_for_timeout(600)
+    pg.evaluate("window.__fixDelayMs = 90000")
+    step_to(pg, ctx, B["lat"] + 0.0004, B["lon"], 60000, acc=15)
+    check("late callbacks: an old fix near your stop doesn't say 'Off the train?'", "Off the train?" not in banner(pg), banner(pg)[:200])
+    step_to(pg, ctx, B["lat"] - 0.009, B["lon"], 30000, acc=15)
+    step_to(pg, ctx, B["lat"] - 0.011, B["lon"], 25000, acc=15)
+    check("late callbacks: two old fixes past your stop don't say 'gone past'", "gone past" not in banner(pg), banner(pg)[:200])
+    pg.evaluate("window.__fixDelayMs = 0")
+    step_to(pg, ctx, B["lat"] - 0.012, B["lon"], 5000, acc=15)
+    step_to(pg, ctx, B["lat"] - 0.013, B["lon"], 25000, acc=15)
+    check("late callbacks: once fixes arrive on time, two of them do", "gone past" in banner(pg), banner(pg)[:200])
+    check("no page errors (late callbacks)", not errs, "; ".join(errs[:2]))
     ctx.close()
 
     # Connections: on time, nothing to warn about; boarding 12 minutes late, the R 5 minutes later is at risk.
