@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · CL-60 typical-times planner on the journey matrix (BUG-84) · `claude/cl-60-typical-journeys` · Claude (Account 1)
+
+- New `myapp/typical_journey_checks.py` runs the 2,150 journeys of `journey_checks` through `transit.plan_trip`. On `main` (`13848ab`): **4 wrong**, all a zero-stop ride (Jay St → DeKalb Av step-free; LGA → 74 St; two Woodhaven address pairs). 3 step-free refusals (Staten Island stations with no step-free way).
+- With the `_search` fix: `python manage.py check_journeys --typical` **2,150 journeys, 0 wrong**, same 3 refusals, 39 s locally.
+- Before/after over all 2,150: 11 journeys' options differ. 3 lose the zero-stop option (one replaces it with a real 20-min M ride). The other 8 are equal-time ties (board one stop along the same line, change at another station of the same trip). The fastest time is the same in all 11.
+- Cost: `plan_trip` 15.0 → 18.1 ms median per trip (430 journeys × 3 runs). Real rides need real searching; queuing the new "board" state instead of expanding it inline cost 20.2 ms.
+- New `myapp/test_typical_journeys.py` (6 tests): 3 fail on `main`'s `transit.py`, all pass with the fix.
+- `python manage.py test myapp`: 986 OK (4 skipped: network-only). `npm test`: 204 pass. `check_journeys --every 8 --timed`: 269 journeys, 0 wrong.
+
 ## 2026-12-26 · CL-57 Staten Island Ferry in the typical-times planner (BUG-81) · `claude/cl-57-typical-si-ferry` · Claude (Account 1)
 
 - Reproduced on `main` (`55bc657`): `transit.plan_trip` St George (501) → Times Sq (317), Tottenville (522) → Times Sq, Times Sq → St George and St George → Whitehall St (23) all return no options.
