@@ -95,6 +95,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
 - Not tested: live MTA feeds (blocked from this session) or real phones.
 
+## 2026-12-26 · Codex · CX-30 map cache recovery · `41f160d`
+
+- Offline `python manage.py test myapp.test_map_payload` passed 7 tests on `55bc657` and 9 on the test branch. The new threaded case also passed 50 consecutive runs. Eight readers reached the lock. One received the injected error at revision 0, the build for revision 1 was invalidated mid-build, and all seven other readers received revision 2. Three builds total, including the failed one.
+- A second test checks shared immutable bytes above 1 MiB, independent headers, stable ETags and replacement with a smaller response. Neither test exercises a live feed.
+- Isolated comparison on unchanged handler code. Use a RequestFactory GET to `/api/map/`, patch `_versions` to return `(None,) * 5` and `_serialize_map` to return fresh `JsonResponse({"paths": ["x" * (2 * 1024 * 1024)]}).content` on every build. Start each batch empty, retain eight sequential response bodies, and check every body against the expected bytes. A clears `_payload` before each call and B allows reuse. Five batches per block, median thread CPU in ms per batch in ABBA order was 64.732, 8.211, 7.195, 68.819. A retained eight distinct bodies (16,777,336 bytes), B one (2,097,167 bytes). These are payload bytes only. Timing is illustrative with the Django suite running concurrently. This measures existing cache behavior, with no new runtime speedup or timing gate.
+- Full Django suite on SQLite ran 954 in 298.889 s, 950 passed and four skipped (opt-in workloads, PostgreSQL sessions and recovery drill). JavaScript suite on unchanged frontend passed all 194.
+
 ## 2026-12-25 · Codex · CX-28
 
 At 1dca590, 920 Django tests passed and four were skipped (two opt-in benchmarks, PostgreSQL

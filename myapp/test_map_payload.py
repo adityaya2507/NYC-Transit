@@ -59,6 +59,80 @@ class MapPayloadTests(SimpleTestCase):
             self.assertEqual(m._map_bytes(), b"ok")
             self.assertEqual(build.call_count, 2)
 
+    def test_failed_cold_build_and_replaced_revision_share_one_recovery(self):
+        workers = 8
+        gate = threading.Barrier(workers, timeout=10)
+        revisions = [(n, None, None, None, None) for n in range(3)]
+        current = revisions[0]
+        attempts = []
+
+        def build():
+            nonlocal current
+            attempts.append(current)
+            if current == revisions[0]:
+                current = revisions[1]
+                raise ValueError("incomplete source")
+            if current == revisions[1]:
+                current = revisions[2]
+                return b'{"revision":1}'
+            return b'{"revision":2}'
+
+        class TimedLock:
+            # A future timeout alone cannot interrupt a pool joining a blocked thread.
+            def __init__(self):
+                self.lock = threading.Lock()
+
+            def __enter__(self):
+                gate.wait()
+                if not self.lock.acquire(timeout=10):
+                    raise TimeoutError("map lock not released")
+
+            def __exit__(self, *exc):
+                self.lock.release()
+
+        def fetch():
+            return m.map_api(self.request).content
+
+        with patch.object(m, "_versions", side_effect=lambda: current), \
+                patch.object(m, "_refresh_sources") as refresh, \
+                patch.object(m, "_serialize_map", side_effect=build):
+            with patch.object(m, "_payload_lock", TimedLock()), ThreadPoolExecutor(workers) as pool:
+                jobs = [pool.submit(fetch) for _ in range(workers)]
+                errors = [job.exception(timeout=10) for job in jobs]
+            failures = [error for error in errors if error is not None]
+            self.assertEqual(len(failures), 1)
+            self.assertIsInstance(failures[0], ValueError)
+            for job in jobs:
+                if not job.exception():
+                    self.assertEqual(job.result(), b'{"revision":2}')
+            self.assertEqual(m._map_bytes(), b'{"revision":2}')
+            self.assertEqual(attempts, revisions)
+            self.assertEqual([call.args for call in refresh.call_args_list], list(zip(revisions, revisions[1:])))
+
+    def test_large_json_is_shared_then_replaced_without_reusing_old_bytes(self):
+        # Above the bundled map's 1 MiB regression budget. The endpoint has no response size cutoff.
+        large = json.dumps({"paths": ["x" * (2 * 1024 * 1024)]}).encode()
+        small = b'{"paths":[]}'
+        revision = (0, None, None, None, None)
+        with patch.object(m, "_versions", side_effect=lambda: revision), \
+                patch.object(m, "_refresh_sources") as refresh, \
+                patch.object(m, "_serialize_map", side_effect=[large, small]) as build:
+            first = m.map_api(self.request)
+            first["X-Request"] = "first"
+            second = m.map_api(self.request)
+            self.assertIs(first.content, large)
+            self.assertIs(second.content, large)
+            self.assertNotIn("X-Request", second)
+            self.assertEqual(set_response_etag(first)["ETag"], set_response_etag(second)["ETag"])
+            revision = (1, None, None, None, None)
+            replacement = m.map_api(self.request)
+            self.assertIs(replacement.content, small)
+            self.assertNotEqual(first["ETag"], set_response_etag(replacement)["ETag"])
+            self.assertIs(first.content, large)
+            self.assertIs(m._map_bytes(), small)
+            refresh.assert_called_once()
+            self.assertEqual(build.call_count, 2)
+
     def test_atomic_path_replacement_reloads_cached_source(self):
         self.addCleanup(m.route_paths.cache_clear)
         m.route_paths.cache_clear()
