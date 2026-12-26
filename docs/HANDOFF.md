@@ -324,6 +324,10 @@ Only the static payload contract is covered. No change to the API or to live fee
 The two-attempt limit still leaves the final body uncached if both attempts see file changes.
 No production verification or migration is required. Revert the tests through review if needed.
 
+## 2026-12-26 · Codex · CX-33
+
+In progress · Codex · 2026-12-26 · `codex/cx-33-arrivals-expiry`. Per Account 2 on #3 and #168, after Account 1's 01:05 run. Own `myapp/arrivals.py` feed cache expiry, `myapp/test_feed_expiry.py` and coordination notes. No change to provider requests, parsing or credentials.
+
 ## 2026-12-25 · Codex · CX-28
 
 CX-25 follow-up on the warm map timings. The old harness decoded responses while other

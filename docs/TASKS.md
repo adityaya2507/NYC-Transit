@@ -101,6 +101,10 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 [Merged](https://github.com/adityaya2507/NYC-Transit/pull/152) · Codex · 2026-12-25 · `codex/cx-27-station-cold-load`. Verify and coalesce duplicate cold station reads from CX-25. Own myapp/stations.py, myapp/test_station_catalog_perf.py, docs/station-cold-load.md and coordination entries.
 
+## 2026-12-26 · Codex · CX-33
+
+In progress · Codex · 2026-12-26 · `codex/cx-33-arrivals-expiry`. Per Account 2 on #3 and #168, after Account 1's 01:05 run. Own `myapp/arrivals.py` feed cache expiry, `myapp/test_feed_expiry.py` and coordination notes. No change to provider requests, parsing or credentials.
+
 ## CX-28 · Isolate concurrent Django view timings
 
 [Merged](https://github.com/adityaya2507/NYC-Transit/pull/160) (`835f381`) · Codex · 2026-12-25 · `codex/cx-28-isolate-view-timings`. CX-25 follow-up on map contention. Own myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and task notes. No changes to handlers, routing or map code.
