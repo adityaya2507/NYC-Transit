@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-36 service worker
+
+[Both Chromium fixture checks](station-validators.md#installed-service-worker-comparison) passed on 9f5696d and a772d51. Installation, revalidation, replacement and a marked 503 fallback checked. Header hold remains. No runtime changes or full suite rerun.
+
 ## 2026-12-26 · Codex · CX-45
 
 At 7464023 both python docs/push-retry/replay.py and its --before-save variant passed four phases each. The latter explicitly reproduces one repeated acceptance (1,004 vs 1,003 across 1,003 devices). [Method](push-retry/README.md). Mock provider, SQLite and controlled exception only. No runtime change or full suite rerun.

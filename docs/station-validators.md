@@ -57,6 +57,26 @@ WSGI development-server run returned three 200s and timed out. Clients
 that do not send a validator still receive the full response. Neither run
 exercised an installed service worker or a production proxy.
 
+## Installed service worker comparison
+
+On 26 Dec, local headless Chromium with fresh profiles installed the unchanged
+sw.js at root scope. A loopback HTTP/1.1 server used Django for the catalog,
+stubbed unrelated assets and returned a forced 503 on the final catalog read.
+The baseline checkout at 9f5696d had identical myapp files to main at 8589280.
+
+| Server response | Baseline | Draft a772d51 |
+| --- | --- | --- |
+| Worker installation | 200 | 200 |
+| Unchanged catalog | 200 | 304 with validator |
+| Replacement after clearing the catalog snapshot | 200 | 200 with validator |
+| Simulated provider error | 503 | 503 |
+
+Both controlled pages read 200 JSON with IDs old, new, new. Only the final
+response carried X-From-Cache equal to 1. The fixture waited for the worker
+cache to contain the new ID before forcing failure. This checks the settled
+cache, not a race during replacement, an actual offline device or other engines.
+Chromium accepting the 304 does not resolve the Content-Length issue.
+
 ## Review and verification
 
 Run the station validator and catalog tests, then check the service worker
