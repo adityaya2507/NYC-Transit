@@ -6,7 +6,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 ## 2026-12-26 · CL-61 one fare via the SIR and the Staten Island Ferry (BUG-85) · `claude/cl-61-si-ferry-transfer` · Claude (Account 1)
 
 - Reproduced on `main` (`13848ab`): `fares.trip_fare` for S78 → SIR Great Kills–St George → ferry → walk South Ferry–Bowling Green → 4 gives $6.00 (`second_fare`). The reverse (4 → walk → ferry → SIR from St George → S78) also gives $6.00.
-- New `myapp/test_si_ferry_fare.py` (14 tests): 4 fail and 2 error on `main`'s `fares.py`, all pass with the change. They cover both directions, the M15, a station and a bus the appendix doesn't list, the G's Fulton St in Brooklyn, more than two hours, a fare paid on the SIR itself (unchanged), an SIM express bus first, a ride in between, and getting off at Tompkinsville.
+- New `myapp/test_si_ferry_fare.py` (14 tests): 6 fail and 2 error on `main`'s `fares.py`, all pass with the change. They cover both directions, the M15, a station and a bus the appendix doesn't list, the G's Fulton St in Brooklyn, more than two hours, a fare paid on the SIR itself (unchanged), an SIM express bus first, a ride in between, and getting off at Tompkinsville.
 - Planner check (`transit.plan_trip`, buses on, Wed 30 Dec 08:00, two Staten Island places ↔ Bowling Green and South Ferry): the same fares before and after. None of those trips rides on past the ferry terminal.
 - `python manage.py test myapp`: 994 OK (4 skipped: network-only). `npm test`: 204 pass.
 
