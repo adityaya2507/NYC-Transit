@@ -245,6 +245,12 @@ At bb5cb92 all four routing matrix tests and 194 JS tests passed. Two offline pa
 See [stage CPU and fixture limitations](routing-profile.md). Documentation only. The full
 Django suite and the 500-case equivalence gate were not run for this profile.
 
+## 2026-12-26 · Codex · CX-35
+
+- On b2afac1, ran `PYTHONHASHSEED=0 python -m scripts.bellerose_audit /workspace/cx26/mta.zip` with the CX-26 pinned archive. Four offline searches. Replayed the same audit on #169 at 0731182. Two disconnected final walks before, zero after. Q43/F/N absent on both. Compared the Sunday F and N calls separately using the raw CX-26 network reader. Full results and assumptions in [the named case](journey-audit/README.md).
+- `python manage.py test myapp.test_bellerose_audit myapp.test_journey_audit` passed 10/10. No change to scored cohorts, planner or provider access.
+- At d9174b1, Django ran 983 in 334.763 s, 979 passed and four skipped (two optional workloads, PostgreSQL sessions and recovery drill). JavaScript passed 216 tests.
+
 ## 2026-12-25 · Codex · CX-26 scheduled comparison
 
 At 8d08198, seven audit tests passed. Django ran 833 tests, 830 passed and three skipped

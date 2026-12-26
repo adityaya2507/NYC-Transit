@@ -143,6 +143,10 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 [Merged](https://github.com/adityaya2507/NYC-Transit/pull/161) (`31ea40a`) · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
 
+## CX-35 · Bellerose Christmas fare trace
+
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-35-bellerose) · Codex · 2026-12-26 · `codex/cx-35-bellerose`. #3 P0 named audit follow-up. Own `docs/journey-audit/README.md`, `scripts/bellerose_audit.py`, `myapp/test_bellerose_audit.py` and coordination notes. No shared planner edits.
+
 ## CX-26 · Scheduled journey audit
 
 [Merged](https://github.com/adityaya2507/NYC-Transit/pull/147) · Codex · 2026-12-25 · `codex/cx-26-journey-audit`. Own scripts/journey_audit.py, myapp/test_journey_audit.py, docs/journey-audit/ and coordination entries. Replayed 100 seeded station pairs and 25 held out against independent schedule scans before and after #148. Requires a pinned MTA GTFS zip and Muse reference review.

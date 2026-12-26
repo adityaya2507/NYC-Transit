@@ -40,6 +40,7 @@ deploys, move those lines under the deployed commit and date.
 - Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
 - Waiting for a bus with no live time: navigation and journey mode now wait 6 minutes past the timetable time, not 3, before saying "Looks like the Q36 has left", since buses often run a few minutes behind their published times. Trains unchanged; a live bus time always wins (CL-43).
 - Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).
+- Added a separate Christmas trip comparison for Bellerose to Clark St with transfer and fare checks (CX-35).
 - Station boards now hide expired predictions if a refresh stalls or fails at the cache deadline (CX-33).
 - CX-30 · Added offline checks for map responses after a failed rebuild, a data replacement and a large JSON response.
 - CX-19 · Repeated map requests reuse the static station and line data until its source files change.
