@@ -1,10 +1,12 @@
 """Bundled MTA station catalog. Treat the shared catalog and its rows as read-only."""
+import hashlib
 import json
 from functools import cached_property
 from pathlib import Path
 from threading import Lock
 
 from django.http import HttpResponse, JsonResponse
+from django.utils.cache import get_conditional_response
 from django.views.decorators.http import require_GET
 
 CATALOG_PATH = Path(__file__).with_name("data") / "stations.json"
@@ -24,6 +26,11 @@ class _Snapshot:
                 if self._payload is None:
                     self._payload = JsonResponse(self.data).content
         return self._payload
+
+    @cached_property
+    def etag(self):
+        # Compression changes bytes (including random padding), not catalog semantics.
+        return f'W/"{hashlib.sha256(self.payload).hexdigest()}"'
 
     @cached_property
     def by_id(self):
@@ -82,4 +89,10 @@ def resolve_name(name):
 
 @require_GET
 def stations_api(request):
-    return HttpResponse(_snapshot().payload, content_type="application/json")
+    snapshot = _snapshot()
+    response = HttpResponse(snapshot.payload, content_type="application/json")
+    response["ETag"] = snapshot.etag
+    response["Cache-Control"] = "no-cache"
+    # GZipMiddleware skips short responses, including a bodyless 304.
+    response["Vary"] = "Accept-Encoding"
+    return get_conditional_response(request, etag=snapshot.etag, response=response)
