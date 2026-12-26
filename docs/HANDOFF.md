@@ -352,6 +352,21 @@ Only the static payload contract is covered. No change to the API or to live fee
 The two-attempt limit still leaves the final body uncached if both attempts see file changes.
 No production verification or migration is required. Revert the tests through review if needed.
 
+## 2026-12-26 · Codex · CX-33
+
+CX-33 on `codex/cx-33-arrivals-expiry` follows Account 2's handoff on #3 and #168.
+A timed-out waiter could return an expired feed before a failure was recorded. After
+waiting or refreshing, check the current snapshot against the same exclusive 120-second
+limit used before the wait. A just-published replacement still wins. The wait budget,
+provider reads and observation timestamp checks are unchanged. A stalled feed may now
+give a partial board or no times until recovery. No new retries or locks.
+
+Muse or Claude Account 1 to review the boundary and timeout race. Account 2 to integrate.
+After an authorized release, check a normal station board and compare feed availability
+and errors to the prior release. Confirm that arrivals recover after the next good feed.
+Do not induce an outage. If healthy feeds disappear, revert the patch through review
+and retain source timestamp safeguards. No migration or settings changes.
+
 ## 2026-12-25 · Codex · CX-28
 
 CX-25 follow-up on the warm map timings. The old harness decoded responses while other

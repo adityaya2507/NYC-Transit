@@ -105,6 +105,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
 - Not tested: live MTA feeds (blocked from this session) or real phones.
 
+## 2026-12-26 · Codex · CX-33 arrivals expiry
+
+- Before the fix on 71ad69a, the first five new tests produced five failed assertions (including subtests). After 0ab3665 all five passed. A simulated in-flight refresh with a wait returning false and no prior failure, cached at 9400 and read at 10000, returned an expired record 1,000/1,000 times before and 0/1,000 after. Eight local workers, zero duplicate downloads in either run. This measures correctness, not latency. The timeout was simulated.
+- On a one-line station fixture, a prediction 60 seconds ahead was shown at cache ages 119, 120 and 121 seconds before the change. Afterward only the 119-second copy remained available. A fresh replacement restored the board. At 600 seconds the separate source timestamp guard already hid it. A replacement during a timed-out wait is also covered.
+- At 4292afb the six expiry tests plus existing cache, station freshness and feed clock tests passed 19/19. With #165 and #166 on 00d24fb, the same cases plus CX31_PROFILE=1 retention checks passed 22/22 locally.
+- At 4292afb, 50 alternating success and failure rounds used one refresh owner and seven waiting threads. Each round started with an expired entry and held the stub fetch until all seven waiters entered the wait path. One fetch per round, 200 fresh and 200 unavailable results, zero expired responses and no leftover in-flight entries.
+- Before the final station-board test, the full suite on 0ab3665 ran 966 in 312.995 s. Django passed 962 with four skips (opt-in workloads, PostgreSQL sessions and recovery drill). All 204 JavaScript tests passed. The additional station-board case ran in both focused checks above.
+
 ## 2026-12-26 · Codex · CX-30 map cache recovery · `41f160d`
 
 - Offline `python manage.py test myapp.test_map_payload` passed 7 tests on `55bc657` and 9 on the test branch. The new threaded case also passed 50 consecutive runs. Eight readers reached the lock. One received the injected error at revision 0, the build for revision 1 was invalidated mid-build, and all seven other readers received revision 2. Three builds total, including the failed one.
