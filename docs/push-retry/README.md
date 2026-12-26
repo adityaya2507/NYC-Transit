@@ -1,0 +1,39 @@
+# CX-44 · Push retry across process restarts
+
+Run `python docs/push-retry/replay.py` from the repository root with test
+dependencies installed. The parent creates a private temporary SQLite fixture
+and runs four fresh Python interpreters in sequence. Each worker blocks socket
+connections and replaces the provider, enablement check and headline lookup.
+Only synthetic .invalid endpoints are used.
+
+## Results at e95e6ca
+
+The 502 owners each save one of four lines. All but one have two devices.
+A single change from good service to delays applies to all 1,003 devices.
+The first process returns FAILED for all of page two but continues to the tail.
+The second process stops before attempting the next send after 250 successes.
+The third resumes and the fourth repeats the unchanged input.
+
+| Process | Attempts | Successes | Remaining | SELECT | UPDATE | CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Failed middle page | 1003 | 503 | 500 | 6 | 503 | 408.37 |
+| Interrupted retry | 250 | 250 | 250 | 4 | 250 | 240.16 |
+| Resume | 250 | 250 | 0 | 6 | 250 | 213.00 |
+| Unchanged | 0 | 0 | 0 | 6 | 0 | 52.57 |
+
+The replay checks device IDs in order, message route, stored status and send
+timestamp presence. Every device had one simulated success. Each full pass
+used two reads per page, including the unchanged pass. The budget permits
+at most six reads and requires one update per success. In a separate negative
+control, replacing the device save with a no-op tripped the query budget.
+
+These are sequential phases of existing behavior, with no runtime change.
+Single-run process CPU excludes fixture creation, startup and verification.
+It cannot predict provider throughput or PostgreSQL latency. The test holds
+device lists for verification, so its memory use does not measure worker memory.
+
+The interruption happens **between** deliveries after completed saves. This
+does not test a crash after provider acceptance but before a save, concurrent
+workers, subscription changes or exactly-once guarantees. Keep CX-24 separate
+with Muse. No deployment or migration is required. Revert the drill through
+review if necessary.
