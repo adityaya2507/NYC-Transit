@@ -3,6 +3,23 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 (04:05 UTC) · CL-60 disruption and backtracking rules for typical times · `claude/cl-60-typical-journeys` · Claude (Account 1)
+
+- Added the timed matrix's rules that `typical_journey_checks` lacked: a suspended line or planned work when another option avoids it (and, when every option rides through the work, plan again without those lines), shuttle buses only where the alert says and across the closed stretch, and no station ridden through twice (one-way stops exempt, and on step-free trips a station that isn't step-free or whose elevator is out).
+- Before adding them, ran each over all 2,150 typical answers: suspended line 0, mixed planned work 0, misplaced shuttle 0. 18 journeys ride through planned work in every option; re-planned without the closed line, none has another way (the ends are on that line only), so they're right as shown with the alert. 5 options ride through a station twice, all step-free trips coming back through a station that isn't step-free or is blocked (Jay St → 7 Av on the F, then the G back through Bergen St), so not backtracking.
+- `python manage.py check_journeys --typical`: **2,150 journeys, 0 wrong**, 3 step-free refusals as before, 40 s.
+- `myapp/test_typical_journeys.py`: 8 new tests (14 in all); with the old `typical_journey_checks.py` 5 fail and 3 error, all pass with the rules.
+- `python manage.py test myapp`: 994 OK (4 skipped: network-only). `npm test`: 216 pass, 0 fail.
+
+## 2026-12-26 · CL-60 typical-times planner on the journey matrix (BUG-84) · `claude/cl-60-typical-journeys` · Claude (Account 1)
+
+- New `myapp/typical_journey_checks.py` runs the 2,150 journeys of `journey_checks` through `transit.plan_trip`. On `main` (`13848ab`): **4 wrong**, all a zero-stop ride (Jay St → DeKalb Av step-free; LGA → 74 St; two Woodhaven address pairs). 3 step-free refusals (Staten Island stations with no step-free way).
+- With the `_search` fix: `python manage.py check_journeys --typical` **2,150 journeys, 0 wrong**, same 3 refusals, 39 s locally.
+- Before/after over all 2,150: 11 journeys' options differ. 3 lose the zero-stop option (one replaces it with a real 20-min M ride). The other 8 are equal-time ties (board one stop along the same line, change at another station of the same trip). The fastest time is the same in all 11.
+- Cost: `plan_trip` 15.0 → 18.1 ms median per trip (430 journeys × 3 runs). Real rides need real searching; queuing the new "board" state instead of expanding it inline cost 20.2 ms.
+- New `myapp/test_typical_journeys.py` (6 tests): 3 fail on `main`'s `transit.py`, all pass with the fix.
+- `python manage.py test myapp`: 986 OK (4 skipped: network-only). `npm test`: 204 pass. `check_journeys --every 8 --timed`: 269 journeys, 0 wrong.
+
 ## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
 
 - Reproduced Codex's case first: `e2e/nav_sim.py` with fixes stamped 90 s before each callback (new `window.__fixDelayMs`), on the PR head's `nav-live.js`: 2 FAIL (the old fix near the stop showed "Off the train?", and two old fixes past it said "gone past"). With the fix: 56/56 PASS (runserver, `DJANGO_DEBUG=1`; fake clock and fake GPS, not a phone).
