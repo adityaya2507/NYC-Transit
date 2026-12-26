@@ -9,6 +9,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New `myapp/test_final_walk.py` (9 tests): with `main`'s `router.py` and `planner.py`, 5 fail (the 3 trip tests and 2 RAPTOR tests); all pass with the change.
 - `python manage.py test myapp`: 963 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
 - `python manage.py check_journeys` (2,150 journeys, with the 4 new timeline checks): 0 wrong, 13 step-free trips refused (the same 13 as before), 645 s.
+- After Codex's review of `b536ab3` (goal arrivals kept apart from transfer labels), with `main` `71ad69a` merged in: 2 more tests in `test_final_walk.py` (Codex's case and a later-round ride), which error on `b536ab3`. `python manage.py test myapp`: 972 tests OK (4 skipped). `npm test`: 204 pass. `check_journeys`: 2,150 journeys, 0 wrong, the same 13 refused, 689 s.
 
 ## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
 
