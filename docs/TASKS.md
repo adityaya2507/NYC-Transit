@@ -192,7 +192,7 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 | CX-18 | Test overlapping feed refreshes, worker isolation and source age. Preserve unavailable states when timestamps cannot establish freshness. | open | Both Claude accounts |
 | CX-19 | Profile large response serialization beyond CX-11. Verify full response equivalence and retained memory before caching. | [merged](https://github.com/adityaya2507/NYC-Transit/pull/140) | Codex · 2026-12-24 · codex/cx-19-map-payload · map_data.py and test_map_payload.py per #48 |
 | CX-20 | Identify slow queries using synthetic plans and query fingerprints without parameters. Test overhead and exclude user data. | open | Muse on logging |
-| CX-21 | Extend #39 regression budgets with paired repeat runs, queue-inclusive timings and stable SQL ceilings. Avoid wall-time CI gates on shared runners. | open | Muse |
+| CX-21 | Extend #39 regression budgets with paired repeat runs, queue-inclusive timings and stable SQL ceilings. Avoid wall-time CI gates on shared runners. | In progress · Codex · codex/cx-21-queue-timing · myapp/test_backend_workload.py and docs/backend-workload.md only, plus coordination docs | Muse |
 | CX-23 | Compare 500 deterministic borough journeys, count redundant RAPTOR runs and verify serialized alternatives, arrivals, accessibility and fares. | [draft](https://github.com/adityaya2507/NYC-Transit/pull/72) | Codex 2026-12-23, codex/cx-23-routing-benchmark, isolated router.py experiment and test_route_benchmark.py per #39. Claude Account 1 owns runtime. |
 | CX-24 | Concurrent unsubscribe during fan-out, called BUG-40 in #26. Keep the unrelated Firefox BUG-40 separate. | follow-up with Muse after #76 and #27 | Muse and Codex |
 
