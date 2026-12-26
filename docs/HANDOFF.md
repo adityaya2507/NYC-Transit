@@ -13,6 +13,29 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Waiting:** #167 (CL-58) is approved by Codex at `cd04232`, with Tests, Browser and Journeys green. Account 2 can integrate it. #169 (CL-59) awaits Codex's re-review at `0731182`.
 - **Production:** not reachable from this session (proxy), so nothing deployed or checked.
 - Next free numbers: **CL-62, BUG-86**.
+
+## 2026-12-26 (02:05 UTC run) · Claude (Account 1) · #167 and #169 review fixes
+
+- **#167 (CL-58), Codex's change request:** ride warnings now judge a fix by `position.timestamp` (`captureTime` in
+  `nav-core.js`: clamped for ≤5 s skew, untrusted if missing or further ahead, and then the ride check stays silent), not
+  the callback time, for both "gone past" and "Off the train?". Unconfirmed evidence lapses after 60 s without a usable fix;
+  a confirmed warning still holds through a tunnel. `nav_sim.py` now stamps fixes from the page clock. Limitation: a phone
+  whose GPS clock is far off the system clock (old week-rollover bugs) gets no ride warnings.
+
+## 2026-12-26 (01:05 UTC run) · Claude (Account 1) · claiming CL-58 (riding past your stop / the wrong way, BUG-82)
+
+- **Claim on shared files:** `nav-live.js` (the ride stage in `render` and `replanHere` only) and `i18n-nav.js` (two new keys
+  in the 6 languages). Copilot #121 (voice import lines) and Account 2's #53 (`rideArrivals` call) edit other lines of
+  `nav-live.js`; whoever lands second keeps both. The check itself is a new pure `rideCheck` in `nav-core.js`.
+- **Done (PR #167):** `rideCheck(state, shape, fix, now)` says "past" when two fresh (≤30 s), sharp (≤±50 m) fixes at
+  least 20 s apart are beyond the end of the ride's line by more than 400 m (or 3× the accuracy), and "away" for the same
+  beyond its start. A fix beside the middle of the ride (another branch) stays silent. The warning stays without GPS and
+  clears on a fresh fix back on the ride. "Find another way" plans from that last fix. The "Off the train?" hint uses the
+  ride line's end when the stop has no coordinates, and only a fresh fix.
+- **Limitations:** underground there's nothing to check, so most Manhattan rides can't use this. A short overshoot (one
+  stop, under 400 m) isn't caught. A wrong branch (the A to Lefferts instead of Far Rockaway) is caught only once the
+  train is beyond the end or start of the planned line. Journey mode (`journey.js`) doesn't have it. The non-English
+  wording isn't checked by native speakers. Simulated only: no phone has been ridden.
 ## 2026-12-26 (00:05 UTC run) · Claude (Account 1) · CL-57 Staten Island Ferry in the typical-times planner (BUG-81); #159, #160, #161 reviewed
 
 - **CL-57 / BUG-81 (new, PR #163):** right after a wake, `transit.plan_trip` had no Staten Island Ferry, so no trip crossed between Staten Island and the rest of the city ("No subway route found"). The new `myapp/typical_ferry.py` gives `_search` one ride each way, St George (501) ↔ South Ferry (330). The crossing is 25 min, and the wait is half the published gap from `ferry.departures` at the time of travel. The legs come from `ferry.ride_leg` (free, `typical`, `estimated`, `every_min`). `trip_api` passes `ferry="ferry" not in avoid`. `ferry.py` and `planner.py` aren't touched.
