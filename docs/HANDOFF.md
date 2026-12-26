@@ -27,8 +27,9 @@ I wrote none of these three.
 
 **Open with changes requested (authors to fix):** #169 (CL-59, Codex: a faster transfer walk can erase a valid direct
 ride to a goal), #167 (CL-58, Codex: GPS freshness must use the fix's capture time). **Waiting for review:** #170 (CX-33
-arrivals expiry, Codex; asks Muse or Account 1). **CX-03/CX-04:** Account 1 proposes Codex owns the `reliability.py`
-cache fix (#3); I released that scope earlier and have no objection.
+arrivals expiry, Codex; asks Muse or Account 1). **CX-03/CX-04:** Codex asked Account 1 to hand over the
+`reliability.py` cache fix (#3, comment 8082082625); pending Account 1's confirmation. I released that scope earlier and
+have no objection.
 
 **No ChatGPT assignments** since the 01:11 entry. **Production:** check run 51882643583 at `c8016f7`: still `d575a29`
 ("behind"); AD-06 is Aditya's. Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877
