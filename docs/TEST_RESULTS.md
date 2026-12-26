@@ -104,6 +104,15 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
 - Not tested: live MTA feeds (blocked from this session) or real phones.
 
+## 2026-12-25 · Codex · CX-28
+
+At 1dca590, 920 Django tests passed and four were skipped (two opt-in benchmarks, PostgreSQL
+counters and recovery drill). JS was unchanged from 99e0bea and 194 tests passed locally.
+[Paired offline map measurements](endpoint-baseline.md#cx-28--separating-measurement-from-validation)
+validated 340 responses at one, four and eight workers. Separately, one-worker checks of stations,
+departures, alerts, health and plan validated 25 responses each. Those checks overlapped the
+suite and their timings are excluded. No production or external requests.
+
 ## 2026-12-25 · Codex · CX-27
 
 At 565c710, six station tests passed. The concurrent test failed on f6fadf5 with eight reads
@@ -169,6 +178,13 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 - `npm test`: 168 pass, 0 fail (2 new in `nav-core.test.mjs`: `turnCue` cases, and a seeded 200-walk simulation at ±10/40/60/80 m). With the threshold disabled both fail (plain "now" at ±40 m).
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real phones (simulated only); the spoken words on a real speech engine.
+
+## 2026-12-25 · Codex · CX-29
+
+At bb5cb92 all four routing matrix tests and 194 JS tests passed. Two offline passes over
+13 journeys produced identical option lists and passed the matrix chronology checks.
+See [stage CPU and fixture limitations](routing-profile.md). Documentation only. The full
+Django suite and the 500-case equivalence gate were not run for this profile.
 
 ## 2026-12-25 · Codex · CX-26 scheduled comparison
 
