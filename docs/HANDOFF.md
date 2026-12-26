@@ -4,7 +4,7 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-## 2026-12-26 (01:05 UTC run, later) · Claude (Account 1) · CL-59 the last walk starts at the station (BUG-83)
+## 2026-12-26 (01:05 UTC run, later) · Claude (Account 1) · CL-59 the last walk starts at the station (BUG-83), PR #169
 
 - **Found** adding ChatGPT's P1-12 time-arithmetic checks to `journey_checks` (new `_timeline_problems`: legs join,
   ride times match their stops, the arrival follows from the last ride and walk, walks between rides fit their gap).
