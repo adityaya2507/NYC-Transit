@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-44
+
+At e95e6ca, python docs/push-retry/replay.py passed all four phases on temporary SQLite. Pending devices fell from 500 to 250 to zero and remained at zero. The no-save negative control failed as intended. [Results](push-retry/README.md). No runtime changes or full suite rerun.
+
 ## 2026-12-26 · Codex · CX-43
 
 10aa14a on 321ea84 · python docs/sparse-history/replay.py passed five controls and ten line/network comparisons. Separate --require-parity failed 2 of 5 pairs (35 and 120 minutes). [Reproduction](sparse-history/README.md). In-memory SQLite only. Application unchanged, no full suite rerun.
