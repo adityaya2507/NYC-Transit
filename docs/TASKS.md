@@ -101,7 +101,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-34 · PostgreSQL connection reuse and recovery
 
-In progress · Codex · 2026-12-26 · `codex/cx-34-postgres-reuse`. #3 sprint item 7. Own `myapp/test_postgres_reuse.py` and coordination notes only. Opt-in socket-only PostgreSQL drill, no settings or provider changes.
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-34-postgres-reuse) · Codex · 2026-12-26 · `codex/cx-34-postgres-reuse`. #3 sprint item 7. Own `myapp/test_postgres_reuse.py` and coordination notes only. Opt-in socket-only PostgreSQL drill, no settings or provider changes.
 
 ## CX-25 · Offline endpoint baseline
 

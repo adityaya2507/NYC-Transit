@@ -17,6 +17,7 @@ deploys, move those lines under the deployed commit and date.
 - Changing from the M or Q at Lexington Av/63 St to the 4/5/6 or N/R/W at 59 St (and from Livonia Av to Junius St) now allows the MTA's 5 minutes for the walk along the street, not the 3.7 to 4.4 minutes of walking alone, so a planned connection there isn't one you're likely to miss (BUG-70, CL-48).
 - Trips that start on a bus (eastern Queens, say) now also show the best one taking a different train after the bus, for when the first one is delayed: from Bellerose to Clark St, Q43 → F → 14 St → 2/3 next to Q43 → J/Z → A/C. It never needs a second fare when a one-fare choice exists (BUG-68, CL-46).
 - Changing from the M or Q at Lexington Av/63 St to the 4/5/6 or N/R/W at 59 St (and from Livonia Av to Junius St) now allows the MTA's 5 minutes for the walk along the street, not the 3.7 to 4.4 minutes of walking alone, so a planned connection there isn't one you're likely to miss (BUG-70, CL-48).
+- CX-34 · Added an optional local PostgreSQL check for session reuse, cleanup and reconnects.
 - CX-31 · Added offline regression tests for old train, bus and alert records left in memory after refresh.
 - Documented offline journey-planning CPU measurements for the five-borough test matrix (CX-29).
 - Step-free trips can use NYC Ferry: with step-free on, a ferry trip between landings NYC Ferry marks step-free is offered instead of being silently dropped. Landings without step-free access are still avoided (CL-50, BUG-74).

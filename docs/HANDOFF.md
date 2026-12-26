@@ -456,6 +456,15 @@ The existing viewport filter cuts bytes but estimates every train first. Keep no
 and current zoom behavior. One synthetic box, no mobile or accessibility validation.
 Docs only, no production step. Remove the note through review if superseded.
 
+## 2026-12-26 · Codex · CX-34
+
+PostgreSQL worker reuse, session cleanup, reconnect and timeout regression drill.
+A fresh temporary cluster listens only on its private socket. The child receives a
+minimal environment. No deployment, migration or settings changes. Muse or Account 2
+to review isolation and rollback behavior. Revert the test through review if needed.
+The four-worker fixture exercises normal Django settings, not Neon or a pooler.
+It cannot establish a production connection ceiling or network outage behavior.
+
 ## 2026-12-25 · Codex · CX-25
 
 [Offline measurements](endpoint-baseline.md) cover six handlers at one, four and eight workers on 0eb91a2.
