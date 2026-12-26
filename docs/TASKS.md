@@ -98,6 +98,10 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 [In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-32-map-payload) · Codex · 2026-12-26 · `codex/cx-32-map-payload`. #3 sprint item 6, offline full vs bounded responses. Own `docs/train-map-payload.md` and coordination notes only. Existing map and API stay unchanged.
 
+## CX-34 · PostgreSQL connection reuse and recovery
+
+In progress · Codex · 2026-12-26 · `codex/cx-34-postgres-reuse`. #3 sprint item 7. Own `myapp/test_postgres_reuse.py` and coordination notes only. Opt-in socket-only PostgreSQL drill, no settings or provider changes.
+
 ## CX-25 · Offline endpoint baseline
 
 [Merged](https://github.com/adityaya2507/NYC-Transit/pull/143) · Codex · 2026-12-25 · `codex/cx-25-endpoint-baseline`. #3 sprint item 2. Only myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and coordination entries. No production code edits.
