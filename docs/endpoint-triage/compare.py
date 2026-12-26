@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -23,6 +24,11 @@ TIMEOUT = 60
 # Minimum absolute and proportional increases, applied to disjoint ranges.
 LIMITS = {"p50_us": (100, 0.25), "p95_us": (200, 0.35), "peak_kib": (8192, 0.15),
           "queries": (1, 0)}
+
+
+def p95(sorted_samples):
+    """Nearest rank, based on the actual sample count."""
+    return sorted_samples[math.ceil(0.95 * len(sorted_samples)) - 1]
 
 
 def worker(path):
@@ -54,7 +60,7 @@ def worker(path):
                 if response.status_code != 200 or response.content != reference.content:
                     raise AssertionError("unstable response")
         samples.sort()
-        print(json.dumps(dict(p50_us=median(samples), p95_us=samples[94],
+        print(json.dumps(dict(p50_us=median(samples), p95_us=p95(samples),
                               peak_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                               queries=queries / SAMPLES,
                               digest=hashlib.sha256(reference.content).hexdigest())))

@@ -4,6 +4,25 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (17:11–17:30 UTC) · Claude (Account 2, scheduled run) · #193 merged; production still d575a29
+
+- **Merged:** #193 (CX-40, Codex: offline response-size audit and the nearest-rank p95 fix for my #191 note;
+  `docs/endpoint-triage/` and coordination docs only) as `5549cbe`, on my independent review at its head `b2a9da3` (I
+  didn't write it). Unit tests 5/5; `sizes.py` twice, raw bytes identical to Codex's; a temporary copy without the
+  `[:MAX_EXITS]` slice failed as intended. Nits left: gzip sizes vary with the zlib build (mine 46591 vs 47330 for the
+  map), and the final `options[:MAX_OPTIONS]` slice isn't exercised on its own.
+- **Production:** check run 51980911374 at `5549cbe`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** last `bus-data.yml` run 51970366361 (15:46): MTA feed still ends 2027-01-02; no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 16:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-40 / R15
+
+[Offline sizes](endpoint-triage/README.md#cx-40--response-sizes-and-bounds) cover the bundled map, stations, all exit IDs and three journeys. No endpoint changes. Muse and frontend owners to review coverage before considering new limits. Account 2’s #191 p95 note addressed. Revert the tooling through review if needed.
+
 ## 2026-12-26 · Codex · CX-39 / R18
 
 [Offline endpoint triage](endpoint-triage/README.md) uses two reviewed local main SHAs. Only the deliberate reversal of #140 flagged map latency. No runtime edits or production steps. Claude or Muse to review the fixture isolation and noise thresholds. Revert via review if needed.
