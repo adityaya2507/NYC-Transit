@@ -37,3 +37,34 @@ does not test a crash after provider acceptance but before a save, concurrent
 workers, subscription changes or exactly-once guarantees. Keep CX-24 separate
 with Muse. No deployment or migration is required. Revert the drill through
 review if necessary.
+
+## CX-45 · When the provider accepts before the checkpoint
+
+Run both commands in separate temporary environments created by the script.
+
+    python docs/push-retry/replay.py
+    python docs/push-retry/replay.py --before-save
+
+At 7464023 both commands passed their expected outcomes. Each worker records
+the synthetic device IDs accepted by the provider mock in a temporary receipt
+file separate from SQLite. The final worker checks the exact set and count of
+accepted IDs, including the identity of any repeated device.
+
+| Stop in retry process | Retry acceptances | Saved updates | Sends on resume | Total acceptances | Distinct devices |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| After save, before next send | 250 | 250 | 250 | 1,003 | 1,003 |
+| After acceptance, before save | 250 | 249 | 251 | 1,004 | 1,003 |
+
+Both runs used 6, 4, 6 and 6 SELECTs across the four phases. Neither made
+another attempt on the final unchanged pass. Only the second run retried
+the accepted device whose update was interrupted. The extra acceptance is
+a **reproduced limitation**, not a desired delivery guarantee. If retry
+semantics change, review this expectation with Muse before updating it.
+
+The second mode raises a controlled exception immediately before executing
+the checkpoint UPDATE. It records mock receipts after catching that exception,
+then starts a new interpreter. It does not kill a process or contact a provider.
+Provider acceptance does not establish whether a notification appeared on a
+device. No production frequency, user impact or cross-worker claim follows.
+Saving first would instead risk missing an alert if delivery failed. This
+experiment changes no delivery policy. Roll back the drill by reviewed revert.
