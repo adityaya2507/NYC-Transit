@@ -120,18 +120,24 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     journeys = []
     best_goal = INF
 
+    # Without street walks into a goal (options.goal_by_street_walk False), the arrivals that may end the trip are
+    # kept apart from the labels transfers use: a quicker walk to a bus stop must not erase the ride to it (Codex
+    # on #169). goal_best: the earliest such arrival at each goal over all rounds; goal_labels: this round's.
+    by_ride_only = not options.goal_by_street_walk
+    goal_best = {}
+
     def goal_time(label_round):
-        # Reached by a ride, or a passage inside the station after one; by a street walk (or one to a bus stop or
-        # landing) only when options.goal_by_street_walk says so.
         found = None
         for sid, walk in goals.items():
             label = label_round.get(sid)
-            if label is None or label[0] + walk >= (found[0] if found else INF):
-                continue
-            kind, inside = label[1][0], label[1][2] if label[1][0] == "walk" else None
-            if kind == "ride" or kind == "walk" and (inside is True or options.goal_by_street_walk):
+            if label is not None and label[1][0] in ("ride", "walk") and label[0] + walk < (found[0] if found else INF):
                 found = (label[0] + walk, sid)
         return found
+
+    def eligible(goal_labels, sid, arrive, label):
+        if sid in goals and arrive < goal_best.get(sid, INF):
+            goal_best[sid] = arrive
+            goal_labels[sid] = label
 
     for k in range(1, options.max_rounds + 1):
         previous, current = labels[k - 1], {}
@@ -142,6 +148,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 if i < queue.get(ri, INF):
                     queue[ri] = i
         improved = set()
+        goal_labels = {}
+        goal_rides = {}  # rides reaching a goal that `best` didn't take (a walk got there first): passages may go on
         for ri, first in queue.items():
             r = routes[ri]
             if not allowed(r.route):
@@ -157,10 +165,16 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                     continue
                 if trip is not None and i not in r.no_dropoff:
                     arrive = starts_[trip] + offsets[i]
-                    if arrive < best.get(sid, INF) and arrive < best_goal and boardable(sid):
-                        best[sid] = arrive
-                        current[sid] = (arrive, ("ride", ri, trip, board, i))
-                        improved.add(sid)
+                    if arrive < best_goal and boardable(sid):
+                        ride = (arrive, ("ride", ri, trip, board, i))
+                        if by_ride_only:
+                            eligible(goal_labels, sid, arrive, ride)
+                        if arrive < best.get(sid, INF):
+                            best[sid] = arrive
+                            current[sid] = ride
+                            improved.add(sid)
+                        elif by_ride_only and goal_labels.get(sid) is ride:
+                            goal_rides[sid] = ride
                 label = previous.get(sid)
                 if label is not None and boardable(sid) and i not in r.no_pickup:
                     came = label[1]
@@ -175,7 +189,9 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         # make two stations each other's parent and the journey rebuild would loop forever.
         rides_here = {sid: current[sid] for sid in improved}
         walked = set()
-        for sid, ride_label in rides_here.items():
+        froms = [(sid, label, True) for sid, label in rides_here.items()]
+        froms += [(sid, label, False) for sid, label in goal_rides.items()]  # these only end trips
+        for sid, ride_label, onward in froms:
             t = ride_label[0]
             for other, minutes, inside in walks.get(sid, ()):
                 if not inside and not options.street_walks:
@@ -183,16 +199,21 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 if not (boardable(sid) and boardable(other)) and options.boardable:
                     continue
                 arrive = t + minutes * 60 + options.passage_extra + (0 if inside else STREET_WALK_TOLL_SECONDS)
+                if by_ride_only and inside is True and arrive < best_goal:  # a passage inside the station still ends it
+                    eligible(goal_labels, other, arrive, (arrive, ("walk", sid, inside, ride_label)))
+                if not onward:
+                    continue  # transfers go on from the label `best` kept
                 if arrive < best.get(other, INF) and arrive < best_goal:
                     best[other] = arrive
                     current[other] = (arrive - (0 if inside else STREET_WALK_TOLL_SECONDS),
                                       ("walk", sid, inside, ride_label))
                     walked.add(other)
         marked = improved | walked
-        found = goal_time(current)
+        found = goal_time(goal_labels if by_ride_only else current)
         if found and found[0] < best_goal:
             best_goal = found[0]
-            journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]]), boardable, change)
+            start = goal_labels[found[1]] if by_ride_only else None
+            journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]], start), boardable, change)
             journeys.append(_leave_late(journey, change, routes, serving, closed_stops))
         if not marked:
             break
@@ -281,10 +302,11 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
 MAX_RECONSTRUCT_STEPS = 64  # a journey has at most MAX_ROUNDS rides and a walk before each
 
 
-def _reconstruct(labels, k, goal, routes, final_walk):
+def _reconstruct(labels, k, goal, routes, final_walk, label=None):
+    """label: the goal's label in round k, if not labels[k][goal] (a goal arrival kept apart, see raptor)."""
     parts = []
     sid = goal
-    label = labels[k][sid]
+    label = label or labels[k][sid]
     for _ in range(MAX_RECONSTRUCT_STEPS):
         t, parent = label
         kind = parent[0]

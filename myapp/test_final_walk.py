@@ -91,6 +91,32 @@ class GoalReachedOnFootTests(SimpleTestCase):
     def test_a_street_walk_between_stations_is_not_the_end_either(self):
         self.assertIsNone(self.plan({"STOP": 60}, False))
 
+    def test_a_quicker_walk_to_the_stop_doesnt_erase_the_ride_to_it(self):
+        # Codex on #169: Y rides to STOP (08:15); X to T and a 3-minute walk gets there 08:13. The ride still ends it.
+        x = router.Route("X", "N", ["S", "T"], [0, 600], [28800])
+        y = router.Route("Y", "N", ["S", "STOP"], [0, 900], [28800])
+        routes = [x, y]
+        options = router.Options(goal_by_street_walk=False)
+        for walks in ({}, {"T": [("STOP", 3, "bus")]}):
+            with self.subTest(walks=walks):
+                journeys = router.raptor(routes, router.index_routes(routes), walks, [("S", 0)], {"STOP": 60}, 28740, options)
+                journey = min(journeys, key=lambda j: j["arrive"])
+                self.assertEqual(journey["arrive"], 29760)
+                self.assertEqual([p[1].route for p in journey["parts"] if p[0] == "ride"], ["Y"])
+
+    def test_the_ride_to_the_stop_can_come_in_a_later_round(self):
+        # Round 1 walks to STOP at 08:13 (not a goal arrival); round 2 rides Y then Z there at 08:20.
+        x = router.Route("X", "N", ["S", "T"], [0, 600], [28800])
+        y = router.Route("Y", "N", ["S", "U"], [0, 300], [28800])
+        z = router.Route("Z", "N", ["U", "STOP"], [0, 600], [29400])
+        routes = [x, y, z]
+        options = router.Options(goal_by_street_walk=False)
+        journeys = router.raptor(routes, router.index_routes(routes), {"T": [("STOP", 3, "bus")]}, [("S", 0)],
+                                 {"STOP": 60}, 28740, options)
+        journey = min(journeys, key=lambda j: j["arrive"])
+        self.assertEqual(journey["arrive"], 30000 + 60)
+        self.assertEqual([p[1].route for p in journey["parts"] if p[0] == "ride"], ["Y", "Z"])
+
     def test_to_a_station_a_street_walk_still_ends_the_trip(self):
         journey = self.plan({"STOP": 0}, False, to_a_place=False)
         self.assertEqual(journey["goal"], "STOP")
