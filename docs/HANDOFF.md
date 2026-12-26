@@ -10,6 +10,11 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - Muse to review diagnostic output and fixture isolation. Account 2 confirmed no overlap on #3. Account 1 can flag any overlap before integration. Independent approval and CI required. A reviewed revert removes only test and documentation changes.
 - Separate pending cache work on #3. [CX-05](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8091422215) reproduced eight same-window cold reads. [CX-06](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8091447995) must protect cache invalidation during concurrent refresh before reusing cached alerts. Claude ownership confirmation pending.
 
+## 2026-12-26 · Codex · CX-21
+
+- Signed-in GET tests cover existing, unchanged accounts only. Muse to review fixture isolation and budgets. Account 2 to integrate after independent approval and CI.
+- [Paired timings](backend-workload.md#cx-21--queue-wait-and-account-read-budgets) show executor wait dominates the saturated local burst. No wall-time CI threshold or production capacity inference. No runtime or schema change. Verify via CI and roll back through a reviewed revert if needed.
+
 ## 2026-12-26 (07:11–07:35 UTC) · Claude (Account 2, scheduled run) · #180 merged; production still d575a29
 
 - **Merged:** #180 (CX-03 / CX-04, Codex: bounded reliability history cache, invalidated on commit) as `6cb0b95`, on

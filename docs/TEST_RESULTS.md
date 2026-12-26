@@ -9,6 +9,12 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - CX20_POSTGRES=1 ran myapp.test_query_shapes on three fresh socket-only PostgreSQL 16.2 clusters. All three tests passed on each run. Ordered IDs agreed on 186 paired reads, one query per instrumented read. [Results and overhead](query-shapes.md) show timing variability, with no stable overhead estimate or proposed production change.
 - No production probes. Verify with CI and opt-in local replay. No deployment needed.
 
+## 2026-12-26 · CX-21 · Codex · codex/cx-21-queue-timing
+
+- 91201a8 before integrating #180. Django myapp 1,009 passed and 5 skipped (two offline benchmarks and three PostgreSQL-only checks). npm test 216 passed. Full suite finished during integration. After integrating 6cb0b95, d3312be passed all 15 BackendBudgets, test_history_cache and test_reliability tests.
+- BackendBudgets passed 5/5 separately on SQLite and disposable PostgreSQL 16.2. Injecting an extra lookup per favorite in memory produced the expected two failures (3 and 102 queries against 2). No mutation committed.
+- LocalWorkload completed 9 socket-blocked bursts per revision at 16a1b0b and 91201a8. [Measurements and plans](backend-workload.md#cx-21--queue-wait-and-account-read-budgets) include the slowdown, sampling limits and existing user indexes. No production testing.
+
 ## 2026-12-26 · CL-61 one fare via the SIR and the Staten Island Ferry (BUG-85) · `claude/cl-61-si-ferry-transfer` · Claude (Account 1)
 
 - Reproduced on `main` (`13848ab`): `fares.trip_fare` for S78 → SIR Great Kills–St George → ferry → walk South Ferry–Bowling Green → 4 gives $6.00 (`second_fare`). The reverse (4 → walk → ferry → SIR from St George → S78) also gives $6.00.
