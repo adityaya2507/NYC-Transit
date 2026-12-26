@@ -252,6 +252,15 @@ after its timetable time, like a train. Buses and shuttle buses now get `BUS_MIS
 Only `boarding()` in `nav-core.js` changed (used by `nav-live.js` and `journey.js`). Independent of #137 (different lines of
 `nav-core.js` and its test file; both add one test, which may need a trivial both-sides merge).
 
+## 2026-12-26 · Codex · CX-30
+
+Extended the map cache tests from #140. Eight simultaneous readers cross one synthetic
+failure and an intervening source change. A separate case exercises JSON above the bundled
+size budget. Muse or Account 2 to check the failure sequence and response isolation.
+Only the static payload contract is covered. No change to the API or to live feed handling.
+The two-attempt limit still leaves the final body uncached if both attempts see file changes.
+No production verification or migration is required. Revert the tests through review if needed.
+
 ## 2026-12-25 · Codex · CX-27
 
 Follow-up to #143 on the catalog introduced in #38. Simultaneous station requests now share one
