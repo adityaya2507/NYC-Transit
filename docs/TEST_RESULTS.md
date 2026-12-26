@@ -3,6 +3,18 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
+
+- Reproduced Codex's case first: `e2e/nav_sim.py` with fixes stamped 90 s before each callback (new `window.__fixDelayMs`), on the PR head's `nav-live.js`: 2 FAIL (the old fix near the stop showed "Off the train?", and two old fixes past it said "gone past"). With the fix: 56/56 PASS (runserver, `DJANGO_DEBUG=1`; fake clock and fake GPS, not a phone).
+- `nav-core.test.mjs`: 3 new tests (`captureTime`, late callbacks, lone fixes 10 min apart not paired while a confirmed warning lasts). The lapse test fails with the gap check removed. `npm test`: 206 pass, 0 fail.
+- Fixes in `nav_sim.py` are now stamped from the page's clock: Playwright's fake clock doesn't reach the geolocation override, which stamps real time.
+
+## 2026-12-26 · CL-58 riding past your stop or the wrong way (BUG-82) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
+
+- Reproduced on `main` (`a857eb2`) with `e2e/nav_sim.py`'s subway trip: on the ride, a fresh ±15 m fix 40 m from Atlantic Av showed no "Off the train?" hint (the subway leg's stop has no coordinates), and two fixes 1 km past it showed nothing.
+- New `rideCheck` tests in `nav-core.test.mjs` (9): they need the new export, so all fail on `main`. `npm test`: 203 pass, 0 fail.
+- `e2e/nav_sim.py` against gunicorn with `DJANGO_DEBUG=0` (as CI): all checks PASS, including 8 new ones (hint near the stop, no warning at the stop, one fix isn't enough, two fixes warn, said aloud once, kept without GPS, plans from the last fix and not the boarding station, no page errors). A simulation with a fake clock and fake GPS, not a phone on a train.
+- `python manage.py test myapp`: 954 OK (4 skipped: network-only).
 ## 2026-12-26 · CL-57 Staten Island Ferry in the typical-times planner (BUG-81) · `claude/cl-57-typical-si-ferry` · Claude (Account 1)
 
 - Reproduced on `main` (`55bc657`): `transit.plan_trip` St George (501) → Times Sq (317), Tottenville (522) → Times Sq, Times Sq → St George and St George → Whitehall St (23) all return no options.
