@@ -1,4 +1,5 @@
 """Exercise notification retry checkpoints in fresh interpreters. No provider I/O."""
+import argparse
 import os
 import socket
 import subprocess
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PHASES = ("fail-page", "interrupt", "resume", "unchanged")
 
 
-class StopBeforeSend(Exception):
+class StopAtCheckpoint(Exception):
     pass
 
 
@@ -22,7 +23,7 @@ def check(ok, label):
         raise AssertionError(label)
 
 
-def worker(phase):
+def worker(phase, before_save):
     import django
     from django.conf import settings
 
@@ -62,27 +63,33 @@ def worker(phase):
         ])
 
     # Expected attempted devices and outstanding deliveries after this process.
+    saved = half - int(before_save)
     expected, pending = {
         "fail-page": (order, failed),
-        "interrupt": (failed[:half], failed[half:]),
-        "resume": (failed[half:], []),
+        "interrupt": (failed[:half], failed[saved:]),
+        "resume": (failed[saved:], []),
         "unchanged": ([], []),
     }[phase]
     attempts = []
+    accepted = []
     sql = Counter()
     outstanding = set(pending)
 
     def count(execute, statement, params, many, context):
-        sql[statement.split()[0].upper()] += 1
+        operation = statement.split()[0].upper()
+        if before_save and phase == "interrupt" and operation == "UPDATE" and len(accepted) == half:
+            raise StopAtCheckpoint
+        sql[operation] += 1
         return execute(statement, params, many, context)
 
     def deliver(device, message):
-        if phase == "interrupt" and len(attempts) == half:
-            raise StopBeforeSend
+        if not before_save and phase == "interrupt" and len(attempts) == half:
+            raise StopAtCheckpoint
         check(message["url"] == f"/lines/?route={route(device.pk)}", "wrong route")
         attempts.append(device.pk)
         if phase == "fail-page" and page < len(attempts) <= 2 * page:
             return push.FAILED
+        accepted.append(device.pk)
         return push.SENT
 
     statuses = {r: {"status": "Delays"} for r in routes}
@@ -94,13 +101,17 @@ def worker(phase):
         start = process_time_ns()
         try:
             sent = push.notify_changes(statuses)
-        except StopBeforeSend:
+        except StopAtCheckpoint:
             check(phase == "interrupt", "unexpected stop")
         else:
             check(phase != "interrupt" and sent == successes, "unexpected sent count")
         ms = (process_time_ns() - start) / 1e6
     check(attempts == expected, "skipped, repeated or out-of-order device")
-    check(sql["SELECT"] <= 6 and sql["UPDATE"] == successes, "query budget")
+    updates = saved if phase == "interrupt" else successes
+    check(sql["SELECT"] <= 6 and sql["UPDATE"] == updates, "query budget")
+    check(len(accepted) == successes, "mock acceptance count")
+    with Path("receipts.txt").open("a") as receipts:
+        receipts.writelines(f"{pk}\n" for pk in accepted)
     records = list(Device.objects.all())
     check(len(records) == size, "device count")
     for device in records:
@@ -108,19 +119,29 @@ def worker(phase):
         status = push.GOOD_SERVICE if pending_send else "Delays"
         check(device.last_statuses == {route(device.pk): status}, "status checkpoint")
         check((device.last_sent_at is None) == pending_send, "time checkpoint")
+    if phase == "unchanged":
+        counts = Counter(map(int, Path("receipts.txt").read_text().splitlines()))
+        check(set(counts) == set(order), "device never accepted")
+        repeats = {pk: n for pk, n in counts.items() if n > 1}
+        print("accepted", counts.total(), "unique", len(counts), "repeats", len(repeats), flush=True)
+        check(repeats == ({failed[half - 1]: 2} if before_save else {}), "unexpected repeat set")
     print(phase, "attempts", len(attempts), "pending", len(pending), "SQL", dict(sql),
           "CPU ms", round(ms, 2))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 1:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--before-save", action="store_true")
+    parser.add_argument("phase", nargs="?", choices=PHASES)
+    args = parser.parse_args()
+    if args.phase is None:
         with TemporaryDirectory() as work:
             env = dict(PATH=os.environ["PATH"], PYTHONPATH=str(ROOT), TIMETABLE_DOWNLOAD="0",
                        DJANGO_SETTINGS_MODULE="nyctransit.settings", FIXTURE_DIR=work)
             for phase in PHASES:
-                subprocess.run([sys.executable, str(Path(__file__).resolve()), phase],
+                subprocess.run([sys.executable, str(Path(__file__).resolve()), *sys.argv[1:], phase],
                                cwd=work, env=env, timeout=60, check=True)
     else:
-        check(sys.argv[1] in PHASES and Path.cwd() == Path(os.environ["FIXTURE_DIR"]), "fixture path")
+        check(Path.cwd() == Path(os.environ["FIXTURE_DIR"]), "fixture path")
         with patch.object(socket.socket, "connect", side_effect=AssertionError("network disabled")):
-            worker(sys.argv[1])
+            worker(args.phase, args.before_save)

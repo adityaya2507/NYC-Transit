@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- CX-45 compares offline push retries before and after saving delivery progress. No delivery behavior changed.
+
 - CX-44 adds offline checks for push retries across restarts. Delivery behavior is unchanged.
 
 - CX-43 adds an offline check for gaps in disruption history. Chart behavior is unchanged.
