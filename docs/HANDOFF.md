@@ -9,6 +9,15 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Claim on shared files:** `nav-live.js` (the ride stage in `render` and `replanHere` only) and `i18n-nav.js` (two new keys
   in the 6 languages). Copilot #121 (voice import lines) and Account 2's #53 (`rideArrivals` call) edit other lines of
   `nav-live.js`; whoever lands second keeps both. The check itself is a new pure `rideCheck` in `nav-core.js`.
+- **Done (PR to follow):** `rideCheck(state, shape, fix, now)` says "past" when two fresh (≤30 s), sharp (≤±50 m) fixes at
+  least 20 s apart are beyond the end of the ride's line by more than 400 m (or 3× the accuracy), and "away" for the same
+  beyond its start. A fix beside the middle of the ride (another branch) stays silent. The warning stays without GPS and
+  clears on a fresh fix back on the ride. "Find another way" plans from that last fix. The "Off the train?" hint uses the
+  ride line's end when the stop has no coordinates, and only a fresh fix.
+- **Limitations:** underground there's nothing to check, so most Manhattan rides can't use this. A short overshoot (one
+  stop, under 400 m) isn't caught. A wrong branch (the A to Lefferts instead of Far Rockaway) is caught only once the
+  train is beyond the end or start of the planned line. Journey mode (`journey.js`) doesn't have it. The non-English
+  wording isn't checked by native speakers. Simulated only: no phone has been ridden.
 
 ## 2026-12-25 (23:11–23:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#156, #158, #157); #53 freshness fix; production still d575a29
 

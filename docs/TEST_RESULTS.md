@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · CL-58 riding past your stop or the wrong way (BUG-82) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
+
+- Reproduced on `main` (`a857eb2`) with `e2e/nav_sim.py`'s subway trip: on the ride, a fresh ±15 m fix 40 m from Atlantic Av showed no "Off the train?" hint (the subway leg's stop has no coordinates), and two fixes 1 km past it showed nothing.
+- New `rideCheck` tests in `nav-core.test.mjs` (9): they need the new export, so all fail on `main`. `npm test`: 203 pass, 0 fail.
+- `e2e/nav_sim.py` against gunicorn with `DJANGO_DEBUG=0` (as CI): all checks PASS, including 8 new ones (hint near the stop, no warning at the stop, one fix isn't enough, two fixes warn, said aloud once, kept without GPS, plans from the last fix and not the boarding station, no page errors). A simulation with a fake clock and fake GPS, not a phone on a train.
+- `python manage.py test myapp`: 954 OK (4 skipped: network-only).
+
 ## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
 
 - Reproduced on `main` (`cad5508`): `transit.plan_trip(Clark St, location=84-42 250th St)` gives 4 options, all starting with a 97.8-minute walk to Jamaica-179 St (167–170 min, 6.4–6.9 km walking).
