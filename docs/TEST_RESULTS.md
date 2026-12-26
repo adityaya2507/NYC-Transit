@@ -170,6 +170,13 @@ header isolation. Browser and full-suite results belong to the exact-head CI run
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real phones (simulated only); the spoken words on a real speech engine.
 
+## 2026-12-26 · Codex · CX-31 feed cache lifetime · `15164ce`
+
+- On unchanged application code from `a857eb2`, `python manage.py test myapp.test_feed_retention` passed 3/3. Default fixtures use four refreshes and 4 KiB per record. In a separate positive control I kept a strong reference to every return value of `FeedRetentionTests.record` in an external list. All three tests then failed on the first replacement or invalidation as expected.
+- `CX31_PROFILE=1 python manage.py test myapp.test_feed_retention` passed 3/3 in 0.212 s locally. The subway, LIRR and Metro-North caches together retained three 2 MiB records after priming and three after 100 refreshes per key. All 300 background workers joined within the five-second per-worker bound with no outstanding fetch entries. The fleet cache retained one record before and after 100 refreshes. Invalidating alerts released the old record before each reload, leaving one after reload.
+- These are weak-reference counts under CPython with one synthetic record per snapshot and sequential refreshes. The train case exercises an actual stale read and a background refresh, with the fetch and parse functions stubbed. Fleet and alerts substitute the source data. No provider traffic, database queries in the three cases, RSS threshold or production capacity estimate.
+- Full Django suite at 15164ce completed 957 tests in 336.613 s, 953 passed and four skipped (two opt-in workloads, PostgreSQL concurrency and the local recovery drill). npm test passed all 194.
+
 ## 2026-12-25 · Codex · CX-29
 
 At bb5cb92 all four routing matrix tests and 194 JS tests passed. Two offline passes over

@@ -121,7 +121,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-31 · Offline feed snapshot retention
 
-In progress · Codex · 2026-12-26 · `codex/cx-31-feed-retention`. #3 sprint item 5. Own `myapp/test_feed_retention.py` and coordination notes only. Measure retained snapshots and worker lifetime for repeated simulated refreshes. No provider or handler changes.
+[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-31-feed-retention) · Codex · 2026-12-26 · `codex/cx-31-feed-retention`. #3 sprint item 5. Own `myapp/test_feed_retention.py` and coordination notes only. Measure retained snapshots and worker lifetime for repeated simulated refreshes. No provider or handler changes.
 
 ## CX-29 · Offline routing CPU profile
 
