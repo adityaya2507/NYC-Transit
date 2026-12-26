@@ -9,6 +9,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New `myapp/test_si_ferry_fare.py` (14 tests): 6 fail and 2 error on `main`'s `fares.py`, all pass with the change. They cover both directions, the M15, a station and a bus the appendix doesn't list, the G's Fulton St in Brooklyn, more than two hours, a fare paid on the SIR itself (unchanged), an SIM express bus first, a ride in between, and getting off at Tompkinsville.
 - Planner check (`transit.plan_trip`, buses on, Wed 30 Dec 08:00, two Staten Island places ↔ Bowling Green and South Ferry): the same fares before and after. None of those trips rides on past the ferry terminal.
 - `python manage.py test myapp`: 994 OK (4 skipped: network-only). `npm test`: 204 pass.
+- Muse's review of `2f0bdf2` (Appendix IV, p. 27): the Staten Island-bound free bus is now only the listed routes (S51/81, S53/93, S54, S55, S56, S57, S59, S74/84, S76/86, S78, S79-SBS, S89), and the Manhattan-bound SIR must be boarded between Tottenville and Stapleton (not St George or Tompkinsville). 3 new tests, 2 of which fail on `2f0bdf2`'s `fares.py`: Tompkinsville boarding, and listed versus unlisted (S44) buses. The third covers the third ride after the corridor M15 (a second fare), which Muse traced. `test_si_ferry_fare` 17 OK. `python manage.py test myapp`: 998 OK (4 skipped). `npm test`: 216 pass (with `main`'s #167).
 
 ## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
 

@@ -28,11 +28,11 @@ def walk(a, b):
             "how": "outside"}
 
 
-def to_manhattan(onward, start=0, first=None):
+def to_manhattan(onward, start=0, first=None, sir_from=GREAT_KILLS):
     """A Staten Island bus (or `first`), the SIR to St George, the ferry, then `onward` legs."""
     head = first if first is not None else [bus("S78", start, start + 15 * MIN)]
     return [*head,
-            ride("SI", GREAT_KILLS, ST_GEORGE, start + 20 * MIN, start + 45 * MIN),
+            ride("SI", sir_from, ST_GEORGE, start + 20 * MIN, start + 45 * MIN),
             ride("SIF", ST_GEORGE, SOUTH_FERRY, start + 50 * MIN, start + 75 * MIN, mode="ferry"),
             *onward]
 
@@ -68,6 +68,20 @@ class SiFerryCorridorTests(SimpleTestCase):
         brooklyn = to_manhattan([walk(SOUTH_FERRY, "292"), ride("G", "292", "282", 100 * MIN, 110 * MIN)])
         self.assertEqual(fares.trip_fare(brooklyn)["total"], 6.0)
 
+    def test_boarding_the_sir_at_tompkinsville_is_not_the_corridor(self):
+        """Appendix IV(1)/(2): the SIR is boarded "at any station between Tottenville and Stapleton" (Muse, #173)."""
+        legs = to_manhattan([walk(SOUTH_FERRY, BOWLING_GREEN), ride("4", BOWLING_GREEN, "383", 80 * MIN, 118 * MIN)],
+                            sir_from="502")
+        fare = fares.trip_fare(legs)
+        self.assertEqual(fare["total"], 6.0)
+        self.assertNotIn(fares.SI_FERRY_TRANSFER_NOTE, fare["notes"])
+
+    def test_a_third_ride_after_the_corridor_m15_is_a_second_fare(self):
+        legs = to_manhattan([bus("M15", 80 * MIN, 95 * MIN), ride("6", "403", "401", 100 * MIN, 110 * MIN)])
+        fare = fares.trip_fare(legs)
+        self.assertEqual(fare["total"], 6.0)
+        self.assertIn("second_fare", fare["notes"])
+
     def test_a_bus_not_on_the_list_is_a_second_fare(self):
         legs = to_manhattan([bus("M5", 80 * MIN, 110 * MIN)])
         self.assertEqual(fares.trip_fare(legs)["total"], 6.0)
@@ -98,6 +112,20 @@ class SiFerryCorridorTests(SimpleTestCase):
         self.assertEqual((fare["total"], fare["rides_paid"]), (3.0, 1))
         self.assertEqual([leg.get("fare_paid") for leg in legs if leg["kind"] == "ride"], [3.0, 0.0, 0.0, 0.0])
 
+    def test_staten_island_bound_the_free_bus_is_one_of_the_listed_routes(self):
+        """Appendix IV(3) lists the buses (S51/81 ... S89). The S79-SBS and a paired limited number count; the S44
+        isn't listed, so it's the subway fare's ordinary transfer, not the corridor's (Muse, #173)."""
+        for route in ("S79-SBS", "S81", "S89"):
+            with self.subTest(route=route):
+                legs = to_staten_island([ride("4", "383", BOWLING_GREEN, 0, 38 * MIN), walk(BOWLING_GREEN, SOUTH_FERRY)],
+                                        bus_route=route)
+                fares.trip_fare(legs)
+                self.assertTrue(legs[-1].get("si_ferry_transfer"))
+        legs = to_staten_island([ride("4", "383", BOWLING_GREEN, 0, 38 * MIN), walk(BOWLING_GREEN, SOUTH_FERRY)],
+                                bus_route="S44")
+        fares.trip_fare(legs)
+        self.assertNotIn("si_ferry_transfer", legs[-1])
+
     def test_staten_island_bound_from_a_manhattan_local_bus(self):
         self.assertEqual(fares.trip_fare(to_staten_island([bus("M15", 0, 30 * MIN)]))["total"], 3.0)
 
@@ -115,7 +143,7 @@ class SiFerryCorridorTests(SimpleTestCase):
         self.assertGreater(fares.trip_fare(legs)["total"], 3.0)
 
 
-def to_staten_island(head, sir_to=GREAT_KILLS, late=0):
+def to_staten_island(head, sir_to=GREAT_KILLS, late=0, bus_route="S78"):
     return [*head, ride("SIF", SOUTH_FERRY, ST_GEORGE, 45 * MIN, 70 * MIN, mode="ferry"),
             ride("SI", ST_GEORGE, sir_to, 75 * MIN + late, 100 * MIN + late),
-            bus("S78", 105 * MIN + late, 115 * MIN + late)]
+            bus(bus_route, 105 * MIN + late, 115 * MIN + late)]

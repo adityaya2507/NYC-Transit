@@ -188,7 +188,8 @@ SIR_FARE_STATIONS = {"501", "502"}  # St George, Tompkinsville (ids from data/st
 
 
 # NYCT tariff, Special Transfer Rules, Appendix IV (effective 4 Jan 2026, mta.info/document/195641; checked 26 Dec
-# 2026), Manhattan-bound: a fare paid on a Staten Island local bus carries a free SIR ride to St George, and then
+# 2026), Manhattan-bound: a fare paid on a Staten Island local bus carries a free SIR ride (boarded between Tottenville
+# and Stapleton) to St George, and then
 # a free transfer at one of these Lower Manhattan subway stations or to these Manhattan buses (BUG-85, CL-61).
 # The appendix states no time limit; the tariff's general two-hour rule is kept (TRANSFER_WINDOW_SECONDS).
 # A fare paid on the SIR itself (at St George) isn't covered there, so that case is left as it was.
@@ -200,8 +201,14 @@ SI_FERRY_SUBWAY = {"414", "413", "333", "106", "172", "332", "412", "330", "329"
 SI_FERRY_BUSES = {"M15", "M15-SBS", "M20", "M55"}
 SI_FERRY_TRANSFER_NOTE = "si_ferry_transfer"
 # Staten Island-bound (same appendix): a fare paid at any subway station or on a Manhattan local bus carries a free
-# SIR ride from St George, and leaving the SIR between Stapleton and Tottenville, a free Staten Island local bus.
+# SIR ride from St George, and leaving the SIR between Stapleton and Tottenville, a free ride on one of the listed
+# Staten Island buses.
 SIR_NO_BUS_TRANSFER = {"501", "502"}  # St George, Tompkinsville: not "between Stapleton and Tottenville"
+SIR_NO_CORRIDOR_BOARDING = SIR_NO_BUS_TRANSFER  # Manhattan-bound, the SIR is boarded "between Tottenville and Stapleton"
+# The Staten Island-bound free bus is one of the routes Appendix IV(3) lists ("S51/81, S53/93, S54, S55, S56, S57, S59,
+# S74/84, S76/86, S78, S79 SBS, S89"; the paired numbers are the same route's limited service). Muse's review on #173.
+SI_FERRY_HOME_BUSES = {"S51", "S81", "S53", "S93", "S54", "S55", "S56", "S57", "S59", "S74", "S84", "S76", "S86",
+                       "S78", "S79-SBS", "S89"}
 
 
 def _si_local_bus(leg):
@@ -410,7 +417,7 @@ def trip_fare(legs):
             si_corridor, left_subway = None, False
             prev, last_omny = (kind, leg.get("arrive")), kind
             continue
-        if si_back == "bus" and _si_local_bus(leg) and in_time:
+        if si_back == "bus" and str(leg.get("route", "")) in SI_FERRY_HOME_BUSES and _kind(leg) == "bus" and in_time:
             leg["fare_paid"] = 0.0  # ... and then a Staten Island local bus
             leg["si_ferry_transfer"] = True
             si_back, transfer_left = None, False
@@ -530,7 +537,8 @@ def trip_fare(legs):
             si_bus_fare = _si_local_bus(leg)
             city_fare = (kind == "subway" and str(leg.get("route", "")) != SIR_ROUTE) or _manhattan_local_bus(leg)
         if si_bus_fare and not leg["fare_paid"] and str(leg.get("route", "")) == SIR_ROUTE \
-                and (leg.get("to") or {}).get("id") == SIR_TERMINAL:
+                and (leg.get("to") or {}).get("id") == SIR_TERMINAL \
+                and (leg.get("from") or {}).get("id") not in SIR_NO_CORRIDOR_BOARDING:
             si_corridor = "sir"
         left_subway = False
         prev = (kind, leg.get("arrive"))
