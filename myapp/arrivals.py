@@ -155,17 +155,17 @@ def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
             "rail_cancelled": rail_cancelled, "timestamp": int(message.header.timestamp)}
 
 
-STALE_SERVE_SECONDS = 120  # a feed this old is still shown (marked stale) while a fresh copy downloads
+STALE_SERVE_SECONDS = 120  # exclusive age limit for reads during refresh
 _fetching = {}  # feed -> threading.Event while a download is running
 
 
 def feed_data(feed, now=None):
     """The parsed feed. Fresh copies are shared: many requests at once cause one download,
     and a slightly old copy is served right away while a new one downloads in the background."""
-    now = now or time.time()
+    started = time.time() if now is None else now
     with _lock:
         cached = _cache.get(feed)
-        age = now - cached[0] if cached else None
+        age = started - cached[0] if cached else None
         if cached and age < FEED_TTL_SECONDS:
             return cached[1]
         running = _fetching.get(feed)
@@ -185,7 +185,10 @@ def feed_data(feed, now=None):
         running.wait(FEED_TIMEOUT_SECONDS + 2)
     with _lock:
         cached = _cache.get(feed)
-    if cached is None or (_failed.get(feed, 0) > cached[0] and now - cached[0] > STALE_SERVE_SECONDS):
+    # A waiter can time out before the owner records a failure, or race a
+    # successful replacement. Decide from the current snapshot in either case.
+    checked = time.time() if now is None else now
+    if cached is None or checked - cached[0] >= STALE_SERVE_SECONDS:
         raise OSError(f"feed {feed} unavailable")
     return cached[1]
 
