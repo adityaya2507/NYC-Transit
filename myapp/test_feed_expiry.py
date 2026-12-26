@@ -63,3 +63,18 @@ class FeedExpiryTests(SimpleTestCase):
             clock.time.side_effect = [NOW, NOW + LIMIT]
             with self.assertRaises(OSError):
                 arrivals.feed_data(FEED)
+
+    def test_station_board_hides_expired_wait_then_recovers(self):
+        station = {"id": "fixture", "lines": ["G"], "gtfs_stop_ids": ["101"]}
+        self.assertEqual(arrivals.FEED_FOR_ROUTE["G"], FEED)
+        with patch.object(arrivals, "time") as clock:
+            clock.time.return_value = NOW
+            for age, available in ((LIMIT - 1, True), (LIMIT, False), (LIMIT + 1, False), (0, True)):
+                with self.subTest(age=age):
+                    data = {"timestamp": NOW - age, "index": {"101N": [(NOW + 60, "G", "102")]}}
+                    arrivals._cache[FEED] = (NOW - age, data)
+                    board = arrivals.station_arrivals(station)
+                    self.assertEqual(board["available"], available)
+                    self.assertEqual(board["complete"], available)
+                    self.assertEqual(len(board["arrivals"]["N"]), int(available))
+        self.fetch.assert_not_called()
