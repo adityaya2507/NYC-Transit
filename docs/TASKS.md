@@ -119,6 +119,10 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 | MU-09 | Licensing review (continues D1/Y1): MTA developer terms, Firebase limits, OSM attribution, items marked "check" in `docs/licensing.md` | open | Muse | | `docs/licensing.md` |
 | MU-10 | **Proxy-header trust gating:** honour `X-Forwarded-For` / `X-Forwarded-Proto` only behind the known proxy (defaults on under `RENDER`, `TRUST_PROXY_HEADERS=0/1` overrides); parse and normalise addresses, fall back to `REMOTE_ADDR`, bucket IPv6 rate-limit keys by /64 | in progress | Muse, 2026-12-25 | `muse/mu-10-proxy-trust` | `myapp/geocode.py`, `myapp/middleware.py`, `myapp/places_api.py`, `myapp/walking.py`, `myapp/test_proxy_trust.py` (new), `myapp/test_security.py`, `myapp/test_transit.py`, `nyctransit/settings.py`, `render.yaml`, `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md` |
 
+## CX-31 · Offline feed snapshot retention
+
+In progress · Codex · 2026-12-26 · `codex/cx-31-feed-retention`. #3 sprint item 5. Own `myapp/test_feed_retention.py` and coordination notes only. Measure retained snapshots and worker lifetime for repeated simulated refreshes. No provider or handler changes.
+
 ## CX-29 · Offline routing CPU profile
 
 [In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-29-routing-profile) · Codex · 2026-12-25 · `codex/cx-29-routing-profile`. #3 sprint item 3. Own docs/routing-profile.md and coordination notes only. Time the existing offline matrix on current main. No planner, RAPTOR or fixture edits.
