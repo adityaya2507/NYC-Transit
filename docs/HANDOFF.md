@@ -802,6 +802,15 @@ approval" while CI ran), #120 (CL-35 audit, finding fixed, green).
 - `accessibility.status()` now places an outage by its equipment number in `elevators.json` first, and by station name and lines only for elevators missing from that list. Shared names such as Gun Hill Rd and Pelham Pkwy no longer block both stations.
 - For 36 St and 7 Av, `elevators.json` lists elevators only at 7 Av (F/G, 240), so an outage there now matches by number. An outage under either name whose elevator isn't in the list still falls back to the name and blocks every match (errs safe, as before).
 - #116 (CL-34) was merged by Account 2 at 20:09 UTC. Follow-up from its review (not started): `router._leave_late` picks the latest train that still makes the change, so it leaves no margin beyond the change time if that train runs late without a live update. Idea: keep about one headway of margin when the wait saved is small. #120 (CL-35 audit) is green and needs a docs review. Its BUGS row for BUG-62 should become "fixing (this PR)" when both merge; that's a docs conflict only, so keep both sides.
+## 2026-12-24 · Claude (Account 2) · IN-80 (#62) review fixes (Muse, `3375da3`)
+
+**Did:** merged current `main`; Metro-North is loaded for `monitoring.schedules` the same way `mnr.status()`
+loads it, so cold starts and warm workers agree and an expiring Metro-North schedule is never missed; unloaded
+bus/LIRR tables now show `loaded: false` and `schedule_not_loaded:<name>` instead of passing silently;
+`monitoring.summary()` never raises (any failure gives `monitoring_error`, with a test); a feed stamped more than
+`LIVE_CLOCK_SKEW_SECONDS` ahead is stale, as the planner treats it; `feed_down` wording fixed in
+`docs/deploy-and-rollback.md`. **Sequencing (Muse):** land #62 with or after #112 (health split), which decides
+what stays public. **For the integration owner:** needs Muse's re-review at the new head.
 
 ## 2026-12-24 (20:06–20:40 UTC) · Claude (Account 2, scheduled run) · #116 merged; #21 and #105 held; production still d575a29
 
@@ -1466,6 +1475,14 @@ and `sw-runtime.test.mjs`, which runs the real worker against a fake Cache Stora
 bumped on purpose (13 branches touch that line); `activate` deletes the old per-trip copies instead.
 **For Gemini (#32) and anyone adding to `PRECACHE`:** the list and `CACHE` line are unchanged, so your
 branches merge cleanly; nothing else in `sw.js` needs to change for new pages.
+## 2026-12-23 · Claude (Account 2) · IN-80 feed freshness and provider health
+
+**Did:** `myapp/monitoring.py` (new) and one line in `views.health_api`: `/api/health/` gains `monitoring`
+(`status`, `problems`, per-feed `state`, elevators, alerts, schedule ends). `feed_ages` and the HTTP status
+are unchanged, so #12 (CL-01) and #52 (IN-15) keep working. Reads `planner.LIVE_MAX_AGE_SECONDS` and
+`accessibility.STALE_OUTAGES_SECONDS` (no change to either file). How to read it: `docs/deploy-and-rollback.md`.
+**Next:** a free uptime check (AD-04) could alert on `"status":"degraded"`; a scheduled GitHub check is
+possible but would wake the free instance, so it waits for D-009.
 
 ## 2026-12-23 · Claude (reviewing session, at Aditya's request) · CL-14 board direction key
 

@@ -141,3 +141,29 @@ Bus and LIRR schedules (`data/bus.json.gz`, `data/lirr.json.gz`) and entrances (
 are built in GitHub Actions (`data-bus-*`, `data-exits-*` branches) and copied to `main` like code.
 The bus schedule covers about three months: rebuild it each MTA "pick" (quarterly). The current one
 ends 2027-01-02.
+
+## Reading `monitoring` in `/api/health/` (IN-80)
+
+`/api/health/` has a `monitoring` block next to the older `feed_ages` (kept for the deploy checks).
+It never changes the HTTP status, which stays about the database.
+
+- `status`: `ok`, or `degraded` when `problems` is not empty.
+- `problems`, most urgent first: `schedule_expired:<buses|lirr|mnr>` (riders get estimated times),
+  `feed_down:<feed>` (no copy of that MTA realtime feed could be read: none yet, or refreshing it
+  keeps failing), `feed_stale:<feed>` (older than the planner's 5-minute cut-off, or stamped more than a
+  minute in the future, so trips say "scheduled"), `elevators_stale` (older than the 30 minutes a
+  step-free trip trusts), `schedule_expiring:<name>` (21 days or fewer left), `schedule_not_loaded:<name>`
+  (the bus or LIRR table isn't loaded yet, normal for a minute or two after a start), `monitoring_error`
+  (the block itself couldn't be built; health still answers).
+- `feeds`, `elevators`, `alerts`: `age_s` and `state` (`fresh` / `stale` / `down`, or `unknown` for a
+  source this worker hasn't asked yet). Alerts are refreshed when pages are opened, so an old copy on a
+  quiet night is reported but isn't a problem by itself.
+- `schedules`: each bundled schedule's `loaded`, `last_day` and `days_left` (Metro-North is loaded for this, as
+  `mnr.status()` already does, so it is listed the same way before and after a cold start).
+- **Public or not:** Muse's health split (#112) decides which of these fields stay on the public endpoint;
+  this PR is meant to land with or after it.
+
+What to do: `feed_down` for every feed at once is the MTA or our network, not a deploy; wait and
+re-check. A `schedule_expir…` problem means rebuilding that data (`bus-data.yml`, `mnr-data.yml`,
+`build_transit_data`) and deploying it. Nothing here costs anything or downloads extra: it reads what
+the health check already fetched.

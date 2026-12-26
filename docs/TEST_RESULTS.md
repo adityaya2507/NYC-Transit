@@ -360,6 +360,11 @@ claims. On #148 at e23f3b5, strict competitive first options rose to 29/68. All 
 ## 2026-12-25 · MU-02 keyboard autocomplete · `muse/mu-02-keyboard-autocomplete` · Muse
 
 - New `place-search-keyboard.test.mjs`: 9 tests (arrow wrap + aria, Enter picks highlighted, stale-response guard, Escape, double Enter, IME composition, display-order arrows, highlight preserved across re-render). 3 failed before the fix, exposing real bugs; full JS suite 162/162 pass after.
+## 2026-12-24 · IN-80 (#62) review fixes on current `main` · Claude (Account 2)
+
+- `python manage.py test myapp`: 789 OK, 3 skipped (PostgreSQL-only). `test_monitoring.py` now 18 (new: future-stamped feed,
+  Metro-North loaded on a cold start, unloaded schedules flagged, fail-safe block).
+- `npm test`: 157 passed, 0 failed.
 
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
@@ -666,6 +671,10 @@ conflicts. Only documentation changed from 051a6bb to 95095a4. Targeted suites p
 
 - `python manage.py test myapp`: 459 OK (1 new: `/api/trains/` never fetches the LIRR or Metro-North feed; it fails on the old `trains.py`). `npm test`: 81 passed, 0 failed.
 - MTA live feeds unreachable from this machine, as expected. Not run: Browser tests (run on GitHub after push).
+## 2026-12-23 · IN-80 feed freshness and provider health · Claude (Account 2)
+
+- `python manage.py test myapp`: 486 OK (15 new in `test_monitoring.py`, incl. `/api/health/` with feeds mocked up, down and stale, and a no-download check).
+- `npm test`: 82 passed, 0 failed. MTA hosts unreachable from this sandbox; the suite mocks them.
 
 ## 2026-12-23 · CL-15 PR #30 with updated CL-14 (board direction key, CL-09 stage 1) merged in · Claude (reviewing session)
 
