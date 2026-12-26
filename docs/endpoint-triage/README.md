@@ -69,8 +69,9 @@ Run `python docs/endpoint-triage/sizes.py` from a trusted checkout with the
 app dependencies. The launcher starts a separate process with an in-memory
 database, no alert records, blocked socket connections and downloads off.
 The measurements below matched across two runs of 8d1d38b on dc6001e.
-Gzip is a deterministic level-6 estimate without HTTP headers or random
-middleware padding. Numbers are response body bytes.
+Gzip is a level-6 estimate without HTTP headers or random middleware
+padding. Sizes can vary across zlib builds. The independent replay measured
+46,591 bytes for the same raw map that compressed to 47,330 here. Numbers are response body bytes.
 
 | View or trip | Records or options | Raw | Gzip |
 |---|---:|---:|---:|
@@ -90,7 +91,9 @@ unchanged. This checks response equivalence, not intermediary cache keys.
 The three journeys use the bundled timetable for Wednesday July 12, 2017,
 with optional search time limits disabled. The four-option case was chosen
 from the earlier offline matrix. A temporary one-option cap must keep the
-original first choice. These fixtures exercise the option count limit.
+original first choice. This checks the endpoint result. Earlier planner
+limits can already have reduced the list, so this does not independently
+exercise the final option slice.
 They do not establish a worst-case byte bound across all legal inputs,
 labels, languages, live alerts or schedules. No raw location or account
 data is collected.

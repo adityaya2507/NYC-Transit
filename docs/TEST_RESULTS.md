@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-41 / R16
+
+Three fresh PostgreSQL 16.2 runs of bdeb68d passed all three waves with eight sessions each. Counter 18 each time. Two temporary negative controls failed as expected. [Results and limits](consistency-drill/README.md). Standalone tool tested directly, no application suite rerun.
+
 ## 2026-12-26 · Codex · CX-40 / R15
 
 At 8d1d38b five standalone triage tests passed. Two offline size runs agreed on all reported measures. The largest exits response was 2,043 bytes across 493 IDs. The four-option fixture was 20,458 bytes. [Results and limits](endpoint-triage/README.md#cx-40--response-sizes-and-bounds). No application changes or full suite rerun for this standalone tool.
