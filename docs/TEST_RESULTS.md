@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-36 station validators
+
+- All three new tests failed with missing ETag before the patch. Nine validator and catalog tests passed after. Django myapp at code 0b77294 ran 1,027 tests, 1,021 passed and 6 opt-in or PostgreSQL skips. npm test 216 passed. Subsequent #185 integration changed docs only.
+- [Paired CPU, bytes and browser replay](station-validators.md) show a gzip match saved 12,870 median body bytes. Local Chromium HTTP/1.1 verified 200/304/200 and old/old/new JSON.
+- **Hold**. An extra isolated client assertion for absence of Content-Length failed in both identity and gzip 304 cases. This check is outside the green suite. Require the shared middleware fix and the assertion in CI before integration.
+
 ## 2026-12-26 · CX-20 · Codex · codex/cx-20-query-shapes
 
 - Test code 557e075 based on 13c4940. Django myapp ran 1,023 in 318.921 s, 1,017 passed and 6 skipped (two benchmark opt-ins and four PostgreSQL checks). npm test passed 216/216.
