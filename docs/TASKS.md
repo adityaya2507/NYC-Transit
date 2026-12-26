@@ -112,6 +112,10 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 [Merged](https://github.com/adityaya2507/NYC-Transit/pull/170) (`ab48651`) · Codex · 2026-12-26 · `codex/cx-33-arrivals-expiry`. Enforce arrivals cache expiry after a wait or failed refresh. Scope per #3 and #168, `myapp/arrivals.py` and `myapp/test_feed_expiry.py`.
 
+## CX-03 / CX-04 · Reliability history cache
+
+In progress · Codex · 2026-12-26 · `codex/cx-03-history-cache`. Account 1 confirmed on #3, Account 2 released the scope. Own `myapp/reliability.py` rows_for, _rows and invalidation at record and _measure_into, `myapp/test_history_cache.py` and coordination notes only. No line, provider or UI work.
+
 ## CX-28 · Isolate concurrent Django view timings
 
 [Merged](https://github.com/adityaya2507/NYC-Transit/pull/160) (`835f381`) · Codex · 2026-12-25 · `codex/cx-28-isolate-view-timings`. CX-25 follow-up on map contention. Own myapp/test_endpoint_baseline.py, docs/endpoint-baseline.md and task notes. No changes to handlers, routing or map code.
