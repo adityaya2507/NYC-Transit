@@ -62,3 +62,43 @@ As a positive control, comparing 4199308 back to a2c9bd7 flagged only
 serialized bytes. The five p50s spanned 12.28–12.57 µs versus
 10092–12680 µs. The p95s spanned 29.75–85.36 versus 14956–20159 µs.
 These numbers reproduce an earlier improvement, not a new speedup.
+
+## CX-40 · Response sizes and bounds
+
+Run `python docs/endpoint-triage/sizes.py` from a trusted checkout with the
+app dependencies. The launcher starts a separate process with an in-memory
+database, no alert records, blocked socket connections and downloads off.
+The measurements below matched across two runs of 8d1d38b on dc6001e.
+Gzip is a deterministic level-6 estimate without HTTP headers or random
+middleware padding. Numbers are response body bytes.
+
+| View or trip | Records or options | Raw | Gzip |
+|---|---:|---:|---:|
+| /api/map/ | 731 stations | 409722 | 47330 |
+| /api/stations/ | 493 stations | 117244 | 12817 |
+| /api/trip/ 371 to 169 | 4 | 20458 | 3364 |
+| /api/trip/ 174 to 317 | 3 | 14073 | 2196 |
+| /api/trip/ 327 to 298 | 1 | 4771 | 1459 |
+
+All 493 catalog station IDs returned an exits response. The largest was
+2,043 bytes for station 254, with 16 exits. Synthetic cases cover 0, 16
+and 17 distinct exits plus a duplicate, checking deduplication, stable
+ordering and truncation. Unknown stations return 404. Missing trip input
+returns 400. Unused query parameters must leave static catalog bytes
+unchanged. This checks response equivalence, not intermediary cache keys.
+
+The three journeys use the bundled timetable for Wednesday July 12, 2017,
+with optional search time limits disabled. The four-option case was chosen
+from the earlier offline matrix. A temporary one-option cap must keep the
+original first choice. These fixtures exercise the option count limit.
+They do not establish a worst-case byte bound across all legal inputs,
+labels, languages, live alerts or schedules. No raw location or account
+data is collected.
+
+The map is the largest measured response, and compression saves about 88%.
+The current map consumer expects all geometry in a single JSON response.
+Keep the existing contract until the frontend owner can verify a different
+loading strategy. No new pagination, request limits or runtime cache changes
+are included. Coordinate any future limits with Muse and frontend owners.
+The percentile helper now uses the nearest rank for the actual sample count.
+It retains index 94 for 100 samples and selects index 19 for 21 samples.
