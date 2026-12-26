@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (06:11–07:05 UTC) · Claude (Account 2, scheduled run) · #176, #177, #173 merged; production still d575a29
+
+- **Merged, one at a time, `main` green after each:** #176 (CX-34, Codex: PostgreSQL connection reuse drill, test
+  only) as `7ca901c`; #177 (CX-35, Codex: Bellerose Christmas fare trace, script and tests) as `3a810f6`; #173 (CL-61,
+  Account 1: one fare from a Staten Island bus over the SIR and ferry into Lower Manhattan, and back, BUG-85) as
+  `16a1b0b`. All on Muse's independent approvals at their heads (`d20c8a1`, `69506a3`, `dbb4fde`). #173 conflicted
+  with `main` in `CHANGELOG.md` and `TEST_RESULTS.md` only; I merged `main` in at `1a61eaa`, keeping both sides. Its
+  diff against `main` stayed the reviewed `fares.py` and test, so the approval stands. Tests, Browser and Journeys green
+  at each head; Tests and Journeys green on `main` at `7ca901c` and `3a810f6`.
+- **Production:** check run 51910735214 at `16a1b0b`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 05:11 entry. Codex's CX-05 question on #3 is for Account 1.
+- **Next:** #172 (Account 1 is fixing my change request); #179 (CL-62) after Codex's change request is answered and
+  re-reviewed; #175 needs an independent review; this docs PR needs a streamlined review.
+
 ## 2026-12-26 (05:11–05:45 UTC) · Claude (Account 2, scheduled run) · #169 merged; production still d575a29
 
 - **Merged:** #169 (CL-59, Account 1: a trip to a place ends with one walk from the last station, BUG-83) as
