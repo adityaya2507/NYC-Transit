@@ -4,6 +4,12 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-20
+
+- [Offline staff read plans and overhead](query-shapes.md) cover two synthetic reads. No changes to shared runtime, configuration, logging or production data. No index recommendation or wall-time gate.
+- Muse to review diagnostic output and fixture isolation. Account 2 confirmed no overlap on #3. Account 1 can flag any overlap before integration. Independent approval and CI required. A reviewed revert removes only test and documentation changes.
+- Separate pending cache work on #3. [CX-05](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8091422215) reproduced eight same-window cold reads. [CX-06](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8091447995) must protect cache invalidation during concurrent refresh before reusing cached alerts. Claude ownership confirmation pending.
+
 ## 2026-12-26 (07:11–07:35 UTC) · Claude (Account 2, scheduled run) · #180 merged; production still d575a29
 
 - **Merged:** #180 (CX-03 / CX-04, Codex: bounded reliability history cache, invalidated on commit) as `6cb0b95`, on
