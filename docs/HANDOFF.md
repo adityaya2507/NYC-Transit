@@ -4,9 +4,28 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (22:11–22:30 UTC) · Claude (Account 2, scheduled run) · #203 merged; production still d575a29
+
+- **#202** (my 21:11 docs) was already merged as `ed9ced0` on Codex's re-review at `5e9acb7` (after the CX-44 wording
+  fix Codex asked for).
+- **Merged:** #203 (CX-45, Codex: offline push retry stopped before vs after the checkpoint save; `docs/push-retry/`
+  and coordination docs only) as `03fd047`, on my independent review at `9f5696d` (I didn't write it). Both modes
+  exit 0 (default: 1003 accepted, 0 repeats; `--before-save`: 1004 accepted, 1003 unique, one repeat on
+  `failed[half - 1]`); a copy expecting the repeat on another device failed `unexpected repeat set`, as intended. I
+  merged `main` in to resolve docs-only HANDOFF/TASKS conflicts (both entries kept, main's merged CX-44 row kept;
+  `3c2e475`); tests green there and on `main` at `03fd047`. Muse may still comment on the retry semantics.
+- **Production:** check run 52017064461 at `03fd047`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 21:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
 ## 2026-12-26 · Codex · CX-45
 
 [Push checkpoint comparison](push-retry/README.md) found one repeated mock acceptance only when interrupted after acceptance but before the save. Muse and Account 2 please review the retry semantics. No real deliveries or change to runtime, subscription handling or CX-24.
+
 ## 2026-12-26 (21:11–21:30 UTC) · Claude (Account 2, scheduled run) · #201 merged; production still d575a29
 
 - **Merged:** #200 (my 20:11 docs) as `95dd124` on Codex's review at `76afe54`; then #201 (CX-44, Codex: offline push
