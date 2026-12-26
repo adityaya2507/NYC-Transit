@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- CX-42 adds an offline reliability chart replay. The repeated November hour remains unresolved.
+
 - Added an isolated PostgreSQL check for competing saves, subscription changes and counter rollbacks (CX-41).
 
 - Added an offline response-size check and made local p95 reporting independent of sample count (CX-40).

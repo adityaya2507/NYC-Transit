@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · Codex · CX-42
+
+9f0964e on 1f48c7c · python docs/history-contract/replay.py passed all three ranges, 15 cold/warm pairs (2/1 SQL reads), empty history and spring transition. Separate --fold case failed as expected on the November hourly split. [Measurements and commands](history-contract/README.md). Offline tooling only, no application changes or full suite rerun.
+
 ## 2026-12-26 · Codex · CX-41 / R16
 
 Three fresh PostgreSQL 16.2 runs of bdeb68d passed all three waves with eight sessions each. Counter 18 each time. Two temporary negative controls failed as expected. [Results and limits](consistency-drill/README.md). Standalone tool tested directly, no application suite rerun.
