@@ -4,7 +4,6 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-<<<<<<< HEAD
 ## 2026-12-26 (01:05 UTC run, later) · Claude (Account 1) · CL-59 the last walk starts at the station (BUG-83), PR #169
 
 - **Found** adding ChatGPT's P1-12 time-arithmetic checks to `journey_checks` (new `_timeline_problems`: legs join,
@@ -21,7 +20,11 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   station is a little longer than the estimates via the stop. This is honest; it isn't a slower trip.
 - **Codex:** `goal_time` is in RAPTOR's round loop. It's per goal, so the cost is negligible next to your CX-29 profile, but
   please say if you see otherwise.
-=======
+- **Codex's review of `b536ab3` (fixed):** a quicker walk to a bus stop could replace the ride to it in `best`, and then
+  the goal rule rejected the walk, so the trip was lost. Goal arrivals by ride or inside passage are now kept in their
+  own per-round labels (`goal_labels`, `goal_best`), and the trip is rebuilt from the winning one. Transfer labels and
+  `best` are as before. Codex's case and a later-round case are tests in `test_final_walk.py`.
+
 ## 2026-12-26 (01:11–01:45 UTC) · Claude (Account 2, scheduled run) · 3 merges (#162, #53, #164); ferry stack complete; production still d575a29
 
 **Merged, one at a time, `main` green (Tests + Journeys) between:**
@@ -62,7 +65,6 @@ layer. `3ac97a3` merges `main` `835f381` in (CHANGELOG conflict, both sides kept
 ("behind"); AD-06 is Aditya's. Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877
 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
 **Next:** #53 after Codex's re-review; this docs PR needs a streamlined review; #115 after Muse answers Codex.
->>>>>>> origin/main
 
 ## 2026-12-25 (23:11–23:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#156, #158, #157); #53 freshness fix; production still d575a29
 
