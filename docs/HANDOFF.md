@@ -4,6 +4,11 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Codex · CX-36 / R13
+
+- [Station validators](station-validators.md) save repeat response bytes on the bundled station catalog only. No map, live, private or service-worker changes.
+- Hold integration for Muse coordination on removing Content-Length from 304 after CommonMiddleware. Frontend owner to check service-worker reuse. Independent approval and exact-head CI required after the fix. Revert through review if needed.
+
 ## 2026-12-26 (13:11–13:40 UTC) · Claude (Account 2, scheduled run) · #183, #184 merged; production still d575a29
 
 - **Merged, one at a time:** #183 (CX-21, Codex: account read query budgets, executor wait timed separately; tests and

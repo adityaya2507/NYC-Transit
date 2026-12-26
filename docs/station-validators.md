@@ -1,0 +1,68 @@
+# CX-36 · Station catalog revalidation
+
+**Integration hold.** The draft returns a correct bodyless 304 but Django
+CommonMiddleware subsequently sets Content-Length to zero. [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6)
+allows this header on 304 only for the length of the matching 200 response.
+Omit it after CommonMiddleware, especially because gzip padding varies.
+[Muse coordination](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8094863770)
+is pending. Require both gzip and identity client tests to assert absence
+of Content-Length on 304 before release.
+
+## Scope
+
+Only GET /api/stations/ uses the validator. The bundled public catalog
+does not depend on sign-in, language, live feeds or query parameters.
+Its snapshot owns the serialized bytes and a weak SHA-256 ETag of those
+bytes. Matching weak and strong If-None-Match values can reuse the same
+representation across gzip and identity. Vary includes Accept-Encoding
+on the original and revalidated responses. Cache-Control no-cache requires
+HTTP caches to revalidate before reuse. The separate service-worker
+offline copy and its freshness labels are unchanged.
+
+The handler captures the snapshot once. An import clears the snapshot,
+including its validator. An import of equal bytes preserves the tag.
+Changed bytes require a new 200. A request already holding the previous
+snapshot may finish with that revision. As before, other processes must
+reload their own snapshots when replacing the underlying catalog.
+The first response per revision incurs hashing work. Concurrent first
+requests may compute the same digest more than once.
+
+## Isolated comparison
+
+Baseline 78e78cb versus 0b77294. Run the original and changed view with
+Django GZipMiddleware on the same host, in the same process, and warm
+each catalog first. Use RequestFactory GETs, with Accept-Encoding set to
+identity or gzip. For repeats, give both views the candidate's ETag in
+If-None-Match. Alternate which view runs first in 11 pairs of 25 calls.
+Below are median body bytes across calls and median process CPU microseconds
+per request across batches. The decoded initial bodies were identical.
+
+| Encoding and request | Original bytes | Draft bytes | Original µs | Draft µs |
+|---|---:|---:|---:|---:|
+| Identity, full | 117244 | 117244 | 14.02 | 12.35 |
+| Identity, matching | 117244 | 0 | 17.61 | 30.83 |
+| Gzip, full | 12865 | 12861 | 2892.33 | 2738.69 |
+| Gzip, matching | 12870 | 0 | 3003.96 | 42.96 |
+
+The repeat gzip request skips compression. The uncompressed repeat costs
+more CPU even though it saves the body. Small differences on full reads
+are noisy. This excludes header bytes, transport, cold disk reads, shared
+middleware, and actual client cache hit rates. No production extrapolation.
+
+In a separate local HTTP/1.1 Chromium run, fetch requested the same URL
+three times with an isolated profile. Replace the fixture and clear the
+snapshot after the second fetch. The server saw 200, 304, 200 and the
+client decoded the old, old and new station IDs as expected. An earlier
+WSGI development-server run returned three 200s and timed out. Clients
+that do not send a validator still receive the full response. Neither run
+exercised an installed service worker or a production proxy.
+
+## Review and verification
+
+Run the station validator and catalog tests, then check the service worker
+with the frontend owner. Require independent review after the header fix
+and CI on that head. Following an authorized release, the deployment owner
+should verify an unchanged repeat, a mismatched tag and an offline station
+lookup. Watch 304 counts, errors and catalog bytes. Revert the change
+through review if clients see empty catalogs or stale revisions. There is
+no schema migration or additional service.

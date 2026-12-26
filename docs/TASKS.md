@@ -186,7 +186,7 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 
 | ID | Task and completion check | Status | Coordination |
 |---|---|---|---|
-| CX-36 | R13 · Conditional GET for the bundled station catalog | In progress · Codex · 2026-12-26 · codex/cx-36-station-validators · myapp/stations.py, myapp/test_station_validators.py, docs/station-validators.md and coordination docs | Muse and frontend review |
+| CX-36 | R13 · Conditional GET for the bundled station catalog | [Draft, header fix pending](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-36-station-validators) · Codex · 2026-12-26 · codex/cx-36-station-validators · myapp/stations.py, myapp/test_station_validators.py, docs/station-validators.md and coordination docs | Muse and frontend review |
 | CX-11 | Station catalog snapshot and lookup consistency | [merged](https://github.com/adityaya2507/NYC-Transit/pull/38) | Codex, 2026-12-24 · codex/cx-11-station-catalog · myapp/stations.py, test_station_catalog_perf.py, docs |
 | CX-12 | Offline regression budgets and deterministic limit tests | [merged](https://github.com/adityaya2507/NYC-Transit/pull/39) | Codex, 2026-12-24 · codex/cx-12-offline-bench · myapp/test_backend_workload.py, test_feedback.py, test_nav.py, test_security.py, docs |
 | CX-13 | PostgreSQL restore in an isolated database | [merged](https://github.com/adityaya2507/NYC-Transit/pull/40) | Codex, 2026-12-24 · codex/cx-13-recovery · myapp/test_recovery.py, docs |
