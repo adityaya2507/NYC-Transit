@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · CX-20 · Codex · codex/cx-20-query-shapes
+
+- Test code 557e075 based on 13c4940. Django myapp ran 1,023 in 318.921 s, 1,017 passed and 6 skipped (two benchmark opt-ins and four PostgreSQL checks). npm test passed 216/216.
+- CX20_POSTGRES=1 ran myapp.test_query_shapes on three fresh socket-only PostgreSQL 16.2 clusters. All three tests passed on each run. Ordered IDs agreed on 186 paired reads, one query per instrumented read. [Results and overhead](query-shapes.md) show timing variability, with no stable overhead estimate or proposed production change.
+- No production probes. Verify with CI and opt-in local replay. No deployment needed.
+
 ## 2026-12-26 · CL-61 one fare via the SIR and the Staten Island Ferry (BUG-85) · `claude/cl-61-si-ferry-transfer` · Claude (Account 1)
 
 - Reproduced on `main` (`13848ab`): `fares.trip_fare` for S78 → SIR Great Kills–St George → ferry → walk South Ferry–Bowling Green → 4 gives $6.00 (`second_fare`). The reverse (4 → walk → ferry → SIR from St George → S78) also gives $6.00.
