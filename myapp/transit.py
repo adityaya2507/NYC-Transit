@@ -24,6 +24,8 @@ EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
 COMPLEXES_PATH = Path(__file__).with_name("data") / "complexes.json"  # the MTA's own list of joined stations
 TRANSFERS_PATH = Path(__file__).with_name("data") / "transfers.json"  # built by build_transfers
 ELEVATORS_PATH = Path(__file__).with_name("data") / "elevators.json"  # built by build_elevators
+PASSAGES_PATH = Path(__file__).with_name("data") / "passages.json"  # free passages the MTA's files don't list yet (CL-62)
+SECONDS_PER_DAY = 24 * 3600
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
@@ -254,6 +256,47 @@ def passage_minutes(a, b, walked):
     """Minutes to change between two stations: the MTA's time (transfers.txt) or the walk, whichever is longer."""
     listed = _transfers()["between"].get("|".join(sorted((a, b))))
     return walked if listed is None else max(walked, listed / 60)
+
+
+@dataclass(frozen=True)
+class Passage:
+    """One way along a free passage inside the fare gates that the MTA's own files don't list (CL-62)."""
+    a: str
+    b: str
+    minutes: float
+    opens: int  # seconds after midnight, New York time
+    closes: int
+    step_free: bool
+
+    def open_at(self, seconds):
+        """Open at this many seconds after the service day's midnight (past 24:00 is the next morning)."""
+        t = seconds % SECONDS_PER_DAY
+        return self.opens <= t < self.closes if self.opens <= self.closes else (t >= self.opens or t < self.closes)
+
+
+def _clock_seconds(text):
+    hours, minutes = text.split(":")
+    return int(hours) * 3600 + int(minutes) * 60
+
+
+@lru_cache(maxsize=1)
+def extra_passages():
+    """Both ways along each passage in passages.json, from its `from` station to its `to` station and to the
+    rest of `to`'s complex (adding the MTA's change time from `to` to that station)."""
+    if not PASSAGES_PATH.exists():
+        return ()
+    complexes = load_exits()["complexes"]
+    between = _transfers()["between"]
+    out = []
+    for p in json.loads(PASSAGES_PATH.read_text())["passages"]:
+        a, to = p["from"], p["to"]
+        joined = [to] + sorted(sid for sid, c in complexes.items() if to in complexes and c == complexes[to] and sid != to)
+        for b in joined:
+            minutes = p["minutes"] + (0 if b == to else between.get("|".join(sorted((to, b))), 0) / 60)
+            for x, y in ((a, b), (b, a)):
+                out.append(Passage(x, y, round(minutes, 1), _clock_seconds(p["opens"]), _clock_seconds(p["closes"]),
+                                   bool(p["step_free"])))
+    return tuple(out)
 
 
 def same_complex(a, b):

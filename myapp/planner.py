@@ -427,6 +427,28 @@ def _combine(*extras):
     return routes, starts, goals, walks
 
 
+def _with_passages(walks, passages):
+    """walks plus the free passages the MTA's files don't list (tr.extra_passages, CL-62), inside the fare gates.
+    A passage replaces the street walk between the same two stations. The shared lists are never changed."""
+    if not passages:
+        return walks
+    walks = dict(walks)
+    for p in passages:
+        walks[p.a] = [w for w in walks.get(p.a, ()) if w[0] != p.b] + [(p.b, p.minutes, True)]
+    return walks
+
+
+def _through_passage(journey, passages, closed_only=False):
+    """True if the journey walks along one of these passages (closed_only: while it's closed)."""
+    hours = {(p.a, p.b): p for p in passages}
+    return any(part[0] == "walk" and (part[1], part[2]) in hours and not (closed_only and hours[(part[1], part[2])].open_at(part[3]))
+               for part in journey["parts"])
+
+
+def _through_closed_passage(journey, passages):
+    return _through_passage(journey, passages, closed_only=True)
+
+
 def _merge_network(ctx, extras):
     """The day's subway network plus this trip's buses and ferries (the shared parts are never changed)."""
     if not extras:
@@ -602,6 +624,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     def change(sid, same_direction):
         return _change_seconds(sid, same_direction, step_free)
 
+    passages = [p for p in tr.extra_passages() if p.step_free or not step_free]  # step-free: only step-free ones
+    walks_open = _with_passages(walks_all, passages)
+
     def run(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
             options.boardable = boardable
@@ -612,7 +637,16 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         # To a place: a street walk from a station to a stop near it, then the walk on, is one walk from the
         # station, which is a goal itself (BUG-83). To a station: walking along the street to it still ends a trip.
         options.goal_by_street_walk = end_label is None
-        return router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
+        found = router.raptor(routes_all, serving_all, walks_open, starts_, goals, at_seconds, options)
+        if walks_open is walks_all:
+            return found
+        # When a trip found takes a passage the MTA's files don't list (CL-62), the search is run again without
+        # it, as before: a passage is a walk, and the ride it beat by a minute (the R straight to Times Sq, no
+        # walking) is still worth a look. It's only open some hours, so a trip reaching it closed is dropped.
+        if not any(_through_passage(j, passages) for j in found):
+            return found
+        usable = [j for j in found if not _through_closed_passage(j, passages)]
+        return usable + router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
 
     base_options = router.Options(allowed=allowed(), boardable=boardable)
     target, earliest, missed = None, None, False
@@ -949,7 +983,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)
         rides = [leg for leg in legs if leg["kind"] == "ride"]
-        key = tuple(frozenset([leg["route"], *leg["also"]]) for leg in rides)
+        # The same lines once paying twice (out along the street) and once inside the gates are two choices:
+        # F -> walk -> 1 for $6, or 5 minutes later through the passage for $3 (BUG-86)
+        key = (tuple(frozenset([leg["route"], *leg["also"]]) for leg in rides), reentries(j) > 0)
         if key in by_routes:
             continue
         by_routes.add(key)

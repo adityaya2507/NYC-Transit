@@ -1,0 +1,20 @@
+{
+  "note": "Free passages inside the fare gates that the MTA's station list (complexes.json) and transfers.txt don't have yet. Hand-kept: check each against its sources when either MTA file is rebuilt, and remove it once the MTA lists it. `from` is joined to `to` and, through it, to every station in `to`'s complex. `minutes`: the walk along the passage itself; the MTA's change time from `to` to the rest of its complex is added. `opens`/`closes`: hours (New York time) the passage is open. `step_free`: false keeps it off step-free trips.",
+  "passages": [
+    {
+      "from": "226",
+      "to": "468",
+      "name": "42 St Connection: 42 St-Bryant Pk to the Times Sq-42 St shuttle",
+      "minutes": 5,
+      "opens": "06:00",
+      "closes": "24:00",
+      "step_free": false,
+      "opened": "2021-09-07",
+      "sources": [
+        "https://www.mta.info/project/42-st-connection (MTA: a new in-station transfer between Times Sq-42 St and 42 St-Bryant Park, providing a free connection; completed September 2021)",
+        "https://www.mta.info/press-release/mta-launches-welcome-back-campaign-event-marking-opening-of-brand-new-42-street (MTA: free underground connection to the 42 St Bryant Park station)",
+        "https://en.wikipedia.org/wiki/Times_Square_station (opened 7 Sep 2021 with the new shuttle platform; open 6 a.m. to midnight; the passageway to 42 St-Bryant Park is not ADA accessible)"
+      ]
+    }
+  ]
+}
