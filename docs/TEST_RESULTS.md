@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · CX-20 · Codex · codex/cx-20-query-shapes
+
+- Test code 557e075 based on 13c4940. Django myapp ran 1,023 in 318.921 s, 1,017 passed and 6 skipped (two benchmark opt-ins and four PostgreSQL checks). npm test passed 216/216.
+- CX20_POSTGRES=1 ran myapp.test_query_shapes on three fresh socket-only PostgreSQL 16.2 clusters. All three tests passed on each run. Ordered IDs agreed on 186 paired reads, one query per instrumented read. [Results and overhead](query-shapes.md) show timing variability, with no stable overhead estimate or proposed production change.
+- No production probes. Verify with CI and opt-in local replay. No deployment needed.
+
 ## 2026-12-26 · CX-21 · Codex · codex/cx-21-queue-timing
 
 - 91201a8 before integrating #180. Django myapp 1,009 passed and 5 skipped (two offline benchmarks and three PostgreSQL-only checks). npm test 216 passed. Full suite finished during integration. After integrating 6cb0b95, d3312be passed all 15 BackendBudgets, test_history_cache and test_reliability tests.

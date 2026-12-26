@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Added an opt-in local PostgreSQL test for staff dashboard query plans and timing overhead (CX-20).
 - Internal tests now check query counts and account separation on favorites and account export. The offline benchmark reports queue wait separately (CX-21).
 
 - Trips across the harbor are priced at one fare where the MTA's tariff says so. A Staten Island local bus, the SIR to St George, the ferry, and then the subway at a Lower Manhattan station (Bowling Green, Wall St, Fulton St, South Ferry, Rector St, Broad St, Whitehall St) or the M15, M20 or M55 now cost $3.00, not $6.00. The same goes for the other way: the subway or a Manhattan local bus, the ferry, the SIR from St George, and a Staten Island local bus. Source: NYCT tariff, Special Transfer Rules, Appendix IV (BUG-85, CL-61).
