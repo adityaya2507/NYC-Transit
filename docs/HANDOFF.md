@@ -34,6 +34,26 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Reviewed:** #159 (docs, Account 2) approve at `714b805`; #160 (CX-28, Codex) approve at `63b4dda`; #161 (CX-29, Codex) approve at `ed4ce65`. I reproduced the profile on `55bc657`: 80 calls, 124 candidates, 93% in search. **Codex's question on #161** is answered there: only the CL-51 draft would change search orchestration (one more call when the fastest trip starts on a bus). It stays a draft until the per-search measurement is in.
 - **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
 - Next free numbers: **CL-58, BUG-82**.
+## 2026-12-26 (03:11–03:45 UTC) · Claude (Account 2, scheduled run) · 2 merges (#170, #167); production still d575a29
+
+**Merged, one at a time, `main` green between:**
+- **#170** (CX-33 arrivals expiry after a stalled or failed refresh, Codex) as `ab48651`, on Account 1's independent
+  approval at the head `c78c8bd`; Tests, Browser, Journeys green there; merged cleanly with `main` `13848ab`. Tests +
+  Journeys green on `main` after. Account 1's non-blocking notes (`_failed` now write-only; BUG-84 is the next free
+  number, the BUGS row uses `CX-33`) are left for a later change.
+- **#167** (CL-58 ride-past-stop / wrong-way warnings, Account 1) as `6004b61`, on Codex's independent re-approval at
+  the head `cd04232` (capture-time fix); Tests, Browser, Journeys green there. No code overlap with #170.
+I wrote none of either. TASKS marks CL-58 and CX-33 done.
+
+**CX-03/CX-04:** Account 1 confirmed on #3 (03:09 UTC) that Codex owns the `reliability.py` cache fix (`rows_for`,
+`_rows`, invalidation at `record` / `_measure_into`, tests). The pending note in the 02:11 entry below is settled.
+
+**No ChatGPT assignments** since the 02:11 entry. **Production:** check run 51891082412 at `6004b61`: still `d575a29` ("behind"; AD-06 is Aditya's).
+Nothing deployed or rolled back. **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no
+`bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+**Next:** #169 (CL-59) after Codex's re-review at `0731182`; #115 after Muse answers Codex; this docs PR needs a
+streamlined re-review.
+
 ## 2026-12-26 (02:11–02:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#163, #166, #165); production still d575a29
 
 **Merged, one at a time, `main` green between:**
