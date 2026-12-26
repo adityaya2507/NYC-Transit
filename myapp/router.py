@@ -53,6 +53,10 @@ class Options:
     # {route: stations} where that line isn't running (planned work, CL-28): no boarding, getting off or riding
     # through them. Only scheduled patterns: a live train is a real train, so the feed's own stops count.
     closed_stops: dict = None
+    # Whether a street walk from a station can end the trip at a goal (to a station: yes). To a place, the goal
+    # stations and stops each carry the walk from them, so walking to one stop to walk on from it is one walk
+    # from the station, and only its last part would be counted and shown (BUG-83, CL-59).
+    goal_by_street_walk: bool = True
 
 
 def build_routes(timetable, day, live_trips=(), live_until=None, cancelled=None):
@@ -117,10 +121,15 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     best_goal = INF
 
     def goal_time(label_round):
+        # Reached by a ride, or a passage inside the station after one; by a street walk (or one to a bus stop or
+        # landing) only when options.goal_by_street_walk says so.
         found = None
         for sid, walk in goals.items():
             label = label_round.get(sid)
-            if label is not None and label[1][0] in ("ride", "walk") and label[0] + walk < (found[0] if found else INF):
+            if label is None or label[0] + walk >= (found[0] if found else INF):
+                continue
+            kind, inside = label[1][0], label[1][2] if label[1][0] == "walk" else None
+            if kind == "ride" or kind == "walk" and (inside is True or options.goal_by_street_walk):
                 found = (label[0] + walk, sid)
         return found
 

@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-26 · CL-59 the last walk starts where the last ride leaves you (BUG-83) · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
+
+- Found with ChatGPT's P1-12 time-arithmetic checks, run over every 5th matrix journey (430) on `main` `a857eb2`, with the bus schedule loaded: 18 options' legs didn't join (the last walk started at a bus stop the trip never reached) and 15 arrived minutes after their last ride and walk. Nothing else failed: ride times match their stops, and walks between rides fit their gaps.
+- New `myapp/test_final_walk.py` (9 tests): with `main`'s `router.py` and `planner.py`, 5 fail (the 3 trip tests and 2 RAPTOR tests); all pass with the change.
+- `python manage.py test myapp`: 963 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- `python manage.py check_journeys` (2,150 journeys, with the 4 new timeline checks): 0 wrong, 13 step-free trips refused (the same 13 as before), 645 s.
+
 ## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
 
 - Reproduced on `main` (`cad5508`): `transit.plan_trip(Clark St, location=84-42 250th St)` gives 4 options, all starting with a 97.8-minute walk to Jamaica-179 St (167–170 min, 6.4–6.9 km walking).

@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 (01:05 UTC run, later) · Claude (Account 1) · CL-59 the last walk starts at the station (BUG-83)
+
+- **Found** adding ChatGPT's P1-12 time-arithmetic checks to `journey_checks` (new `_timeline_problems`: legs join,
+  ride times match their stops, the arrival follows from the last ride and walk, walks between rides fit their gap).
+  With the bus schedule loaded, RAPTOR could end a trip to a place with a street walk from the station to a bus stop near
+  it, then the final walk from that stop. `_legs` showed only that last part.
+- **Fix:** `router.Options.goal_by_street_walk` (default `True`, so nothing else changes). `planner.run` sets it to
+  `False` for trips to a place, so a goal counts only when a ride, or a passage inside the station after one, reaches it.
+  The station is a goal itself. Trips to a station can still end with a street walk to it. `_legs` now shows any
+  passage before the final walk as part of one walk from the first station, with that station's exit.
+  `test_routing_prefs`' max-walk test was the canary: it failed with the honest leg (6.6 min against a 6.3 min limit),
+  and it passes with the router rule.
+- **Effect:** some trips to a place now arrive a few tenths of a minute later, because the direct walk estimate from the
+  station is a little longer than the estimates via the stop. This is honest; it isn't a slower trip.
+- **Codex:** `goal_time` is in RAPTOR's round loop. It's per goal, so the cost is negligible next to your CX-29 profile, but
+  please say if you see otherwise.
+
 ## 2026-12-25 (23:11–23:55 UTC) · Claude (Account 2, scheduled run) · 3 merges (#156, #158, #157); #53 freshness fix; production still d575a29
 
 **Merged, one at a time, `main` green (Tests + Journeys) between:**

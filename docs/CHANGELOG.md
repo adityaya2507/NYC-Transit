@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- A trip to an address near a bus stop no longer ends with a walk that seems to start at that bus stop. Before, it could leave out the walk from the station to the stop: Upper East Side to Woodhaven showed 1.7 minutes from the Rockaway Blvd/90 St stop, but arrived 5.4 minutes after the A, and the walking distance and walking limit missed the rest. Now the last walk starts at the station, with its exit, and counts all of it (BUG-83, CL-59).
 - Right after the site wakes up (before real times load), a trip from or to a place far from the subway now takes the local bus near it instead of a long walk. From 84-42 250th St, Bellerose to Clark St: the Q43 to the J or F, about 105 minutes, not a 98-minute walk to Jamaica-179 St (167 minutes). The wait counts the usual gap between buses around the time you asked for, and only buses running then are used. "Avoid buses" still leaves them out (BUG-69, CL-55).
 - After getting off a bus or an NYC Ferry boat and walking into the subway, the change no longer says "Wait at the Jamaica-179 St bus stop": it tells you to go to the platform for your train. "Wait at the bus stop" (or ferry landing) is said only when the next ride leaves from one (BUG-80, CL-56).
 - Step-free trips no longer try to use an NYC Ferry landing that is blocked that day only to have the trip thrown away at the end: the search now keeps off it from the start, so it can find the best trip the rider can actually use instead (CL-54, BUG-79).
