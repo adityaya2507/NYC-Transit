@@ -3,7 +3,8 @@
 // browser says about location permission. Opened from the planner and from navigation.
 
 import { el, icon } from "./components.js";
-import { t } from "./i18n.js";
+import { getLang, t } from "./i18n.js";
+import { chooseVoice, normalizeSpeech, VOICE_KEY } from "./voice.js";
 import "./i18n-nav.js";
 
 const KEY = "nyc-transit-nav-settings";
@@ -95,8 +96,48 @@ export function openNavSettings() {
     return wrap;
   };
 
+  const voiceField = el("fieldset");
+  voiceField.append(el("legend", null, t("set.voice")));
+  if ("speechSynthesis" in window) {
+    const lang = getLang();
+    const langCode = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "fr-HT", ru: "ru-RU" }[lang] || "en-US";
+    let savedVoice = null;
+    try { savedVoice = localStorage.getItem(VOICE_KEY) || null; } catch (_) {}
+    const select = el("select", "set-voice-select");
+    select.append(el("option", null, "Automatic"));
+    const voices = (window.speechSynthesis.getVoices?.() || []).filter((v) =>
+      (v.lang || "").toLowerCase().split(/[-_]/)[0] === langCode.split("-")[0]);
+    for (const voice of voices) {
+      const option = el("option", null, voice.name);
+      option.value = voice.voiceURI;
+      option.selected = !!savedVoice && voice.voiceURI === savedVoice;
+      select.append(option);
+    }
+    select.addEventListener("change", () => {
+      try { localStorage.setItem(VOICE_KEY, select.value === "Automatic" ? "" : select.value); } catch (_) {}
+    });
+    const preview = el("button", "btn small");
+    preview.type = "button";
+    preview.textContent = "Preview";
+    preview.addEventListener("click", () => {
+      const chosen = voices.find((v) => v.voiceURI === select.value) || chooseVoice(voices, langCode);
+      const utterance = new SpeechSynthesisUtterance(normalizeSpeech(t("nav.starting", { place: "Times Square" })));
+      utterance.lang = langCode;
+      utterance.rate = 0.92;
+      utterance.pitch = 1;
+      if (chosen) utterance.voice = chosen;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    });
+    const row = el("div", "set-voice-row");
+    row.append(select, preview);
+    voiceField.append(row);
+  } else {
+    voiceField.append(el("p", "meta", t("set.voiceNone")));
+  }
+
   form.append(
-    toggle("voice", t("set.voice"), "speechSynthesis" in window ? t("set.voiceHint") : t("set.voiceNone")),
+    voiceField,
     choice("units", t("set.units"), [["imperial", t("set.imperial")], ["metric", t("set.metric")]]),
     choice("speed", t("set.speed"), [["slow", t("set.slow")], ["normal", t("set.normal")], ["fast", t("set.fast")]]),
     choice("orientation", t("set.orientation"), [["north", t("set.north")], ["heading", t("set.heading")]]),
