@@ -66,3 +66,60 @@ The catalog is overrepresented by design. The small RSS differences do not prove
 ## Queue-inclusive repeats on f4e8438
 
 Three bursts per size with eight workers. The timer starts immediately before submitting each item and ends when its view returns. It includes waiting for a worker and excludes HTTP transport. All nine bursts completed with the socket guard enabled. Across three 10,000-request bursts, p95 including queue time was 15.09–23.55 s versus 45.9–73.0 ms inside workers. Throughput was 379–600 requests/s. Shared CPU contention and the intentionally saturated queue limit extrapolation. Do not size production from these samples.
+
+## CX-21 · Queue wait and account read budgets
+
+For a paired comparison, run the command above in one fresh process per
+revision on the same idle host. Match rows by request count and trial
+number. Report each metric's median across the three trials per size.
+The original `queued ms` is total submit-to-completion latency. The new
+`wait ms` measures submission to worker entry on each individual request.
+It includes executor dispatch. Do not subtract percentiles to estimate wait.
+
+These are paired local runs of 16a1b0b and 91201a8, in that order. Each
+cell gives the baseline and instrumented result. Wait was only measured
+on the second run. The clock and sample collection add benchmark overhead.
+The second run was slower. These data do not isolate instrumentation cost
+from host noise, and no serving code changed.
+
+| Requests | Service p95 ms | Total p95 ms | Wait p95 ms | Requests/s | CPU s | Peak KiB |
+|---:|---:|---:|---:|---:|---:|---:|
+|100|2.048 → 5.414|11.300 → 19.940|18.476|7190 → 4321|0.014 → 0.024|76716 → 73720|
+|1000|8.595 → 10.500|151.532 → 167.090|166.579|5970 → 5505|0.170 → 0.181|77356 → 74232|
+|10000|9.743 → 11.360|1422.964 → 1641.325|1640.671|5707 → 4687|1.786 → 2.144|92972 → 92044|
+
+At 10,000 submissions the p95 wait alone exceeded 1.6 seconds. Eight
+workers handled the queue. This cannot establish a concurrent user limit
+or a production response time.
+
+The ordinary suite now exercises the signed-in GET views at 0, 1 and
+100 favorites and devices per existing account with a second account
+present. Only token verification is stubbed. The lookup plus favorites
+GET takes two queries. The lookup plus account export takes three. The
+two-query helper budget above still applies after lookup. Exact counts
+catch per-row reads and unexpected writes that add queries. The response
+checks also catch missing and foreign entries. These tests exclude first
+sign-in, profile changes, middleware and external identity verification.
+Review the budgets if a deliberate change reduces query counts.
+
+### PostgreSQL plan check
+
+On a disposable socket-only PostgreSQL 16.2 cluster with the migrations
+applied, create 2,000 synthetic users with ten favorites and two devices
+each, plus one with 100 of each. Insert rows round-robin by user for each
+ordinal, then run ANALYZE. For the first and last users, measure the ORM
+username equality filter and the two related querysets ordered as in
+`account.export`. Run `queryset.explain(format="json", analyze=True, buffers=True)`
+eleven times each. Drop the first execution and report median execution
+time in milliseconds. This excludes planning, ORM work and network latency.
+
+| Read | Typical rows | Typical ms | Large rows | Large ms |
+|---|---:|---:|---:|---:|
+| Username | 1 | 0.0125 | 1 | 0.0140 |
+| Favorites | 10 | 0.0455 | 100 | 0.0740 |
+| Devices | 2 | 0.0200 | 100 | 0.0735 |
+
+Both profiles used the existing username and user ID indexes. Related
+reads sorted only the matching rows. These warm plans give no reason to
+add another index for this distribution. Reassess with larger per-user
+counts or disk reads before proposing a migration.
