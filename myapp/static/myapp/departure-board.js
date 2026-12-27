@@ -55,7 +55,8 @@ export function formatUpdatedTime(updatedSec, loc = "en-US") {
 export function departureStatusText(data, t, loc = "en-US", nowMs = Date.now()) {
   const state = describeDepartureFreshness(data, nowMs);
   const rawTs = isValidEpochSec(data?.source_updated) ? data.source_updated : data?.updated;
-  const time = formatUpdatedTime(rawTs, loc);
+  const skewedFuture = isValidEpochSec(rawTs) && nowMs - rawTs * 1000 < -MAX_FUTURE_SKEW_MS;
+  const time = skewedFuture ? "" : formatUpdatedTime(rawTs, loc);
   if (state === "unavailable") return { state, text: t("arrivals.unavailable") };
   if (state === "stale") {
     return { state, text: time ? `${t("freshness.stale")} · ${time}` : t("freshness.stale") };

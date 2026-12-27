@@ -70,6 +70,10 @@ test("departureStatusText uses neutral/partial wording when source freshness is 
   assert.equal(implausible.text.includes("Invalid"), false);
   assert.equal(implausible.text, t("arrivals.updated"));
 
+  const futureSkewed = departureStatusText({ available: true, updated: Math.floor(now / 1000) + 3600 }, t, locale(), now);
+  assert.equal(futureSkewed.state, "unknown");
+  assert.equal(futureSkewed.text, t("arrivals.updated"));
+
   const partial = departureStatusText({ available: true, updated: freshSec, complete: false }, t, locale(), now);
   assert.equal(partial.state, "partial");
   assert.ok(partial.text.includes(t("arrivals.partial")));
