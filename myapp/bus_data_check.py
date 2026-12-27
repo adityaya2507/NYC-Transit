@@ -14,7 +14,7 @@ Nothing here downloads anything.
 import gzip
 import json
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import buses
 
@@ -54,6 +54,25 @@ def _ints(text):
         return None
 
 
+def _last_day(service):
+    """The last date a service runs (calendar.txt days within start-end, plus added dates, minus removed), or None."""
+    removed = {d for d in service.get("remove", ()) if _date(d)}
+    days, a, b = service.get("days", ""), _date(service.get("start", "")), _date(service.get("end", ""))
+    last = None
+    if a and b and len(days) == 7 and "1" in days:
+        day = b
+        while day >= a:  # at most a week back, plus any removed dates
+            if days[day.weekday()] == "1" and day.strftime("%Y%m%d") not in removed:
+                last = day
+                break
+            day -= timedelta(days=1)
+    for added in service.get("add", ()):
+        when = _date(added)
+        if when and added not in removed and (last is None or when > last):
+            last = when
+    return last
+
+
 def trip_starts(table):
     """{feed: number of trip starts} (one per trip per service)."""
     out = Counter()
@@ -70,6 +89,10 @@ def problems(table):
     missing = [k for k in TABLE_KEYS if k not in table]
     if missing:
         return [f"missing parts: {', '.join(missing)}"]
+    shapes = {"services": dict, "stops": dict, "routes": dict, "stop_ids": list, "patterns": list, "sources": list}
+    wrong = [k for k, kind in shapes.items() if not isinstance(table[k], kind)]  # Muse on #224: list, don't raise
+    if wrong:
+        return [f"wrong kind of data for: {', '.join(wrong)}"]
     out = []
     if table["format"] != 2:
         out.append(f"format {table['format']!r}, expected 2")
@@ -82,31 +105,31 @@ def problems(table):
 
     # Services: calendar.txt rows (days, start, end) and calendar_dates.txt (add, remove).
     services = table["services"]
-    ends = {}
     for sid, s in services.items():
         days, start, end = s.get("days", ""), s.get("start", ""), s.get("end", "")
         if len(days) != 7 or set(days) - {"0", "1"}:
             out.append(f"service {sid}: days {days!r}")
-        if start or end:
-            a, b = _date(start), _date(end)
-            if a is None or b is None:
-                out.append(f"service {sid}: dates {start!r}-{end!r}")
-                continue
-            if a > b:
-                out.append(f"service {sid}: starts {start} after it ends {end}")
-            ends[_feed(sid)] = max(ends.get(_feed(sid), b), b)
+        if (start or end) and (_date(start) is None or _date(end) is None):
+            out.append(f"service {sid}: dates {start!r}-{end!r}")
+        elif start and _date(start) > _date(end):
+            out.append(f"service {sid}: starts {start} after it ends {end}")
         bad = [d for d in list(s.get("add", ())) + list(s.get("remove", ())) if _date(d) is None]
         if bad:
             out.append(f"service {sid}: exception dates {bad[:3]}")
-        for d in s.get("add", ()):
-            if _date(d):
-                ends[_feed(sid)] = max(ends.get(_feed(sid), _date(d)), _date(d))
+    # Each feed must have a service that has trips AND really runs on some day (Codex on #224: a feed whose only
+    # service has days "0000000" and no added dates, or whose only future service has no trips, can't run a bus).
+    with_trips = {sid for p in table["patterns"] if isinstance(p, dict) for sid in (p.get("trips") or {})}
+    last_run = {}
+    for sid in with_trips & set(services):
+        day = _last_day(services[sid])
+        if day is not None:
+            last_run[_feed(sid)] = max(last_run.get(_feed(sid), day), day)
     for feed in sorted(feeds & set(table["sources"])):
-        last = ends.get(feed)
+        last = last_run.get(feed)
         if last is None:
-            out.append(f"feed {feed}: no service dates")
+            out.append(f"feed {feed}: no service with trips runs on any day")
         elif built and (last - built).days < MIN_LEFT_DAYS:
-            out.append(f"feed {feed}: ends {last:%Y%m%d}, before it was built ({built:%Y%m%d})")
+            out.append(f"feed {feed}: its buses stop running {last:%Y%m%d}, before it was built ({built:%Y%m%d})")
 
     # Stops: ids, names, coordinates.
     stop_ids, stops = table["stop_ids"], table["stops"]

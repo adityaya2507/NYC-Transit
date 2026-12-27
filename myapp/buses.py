@@ -220,9 +220,16 @@ def _unpack(text):
 
 
 def save(table, path=BUNDLED_PATH):
+    """Write the table to a temporary file beside `path` and swap it in only once it's complete, so a failed
+    write (disk full, an error mid-dump) leaves the last good schedule as it was (Codex on #224)."""
     path = Path(path)
-    with gzip.open(path, "wt", encoding="utf-8", compresslevel=9) as f:
-        json.dump(table, f, separators=(",", ":"))
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=9) as f:
+            json.dump(table, f, separators=(",", ":"))
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 # ---------- using it ----------

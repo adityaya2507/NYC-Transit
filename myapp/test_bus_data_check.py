@@ -96,7 +96,31 @@ class ProblemsTests(SimpleTestCase):
 
     def test_a_feed_that_had_already_ended_when_it_was_built(self):
         found = check.problems(compiled(busco=feed("busco", calendar=("20261001", "20261130"))))
-        self.assertTrue(any("feed busco: ends 20261130" in line for line in found), found)
+        self.assertTrue(any("feed busco: its buses stop running 20261130" in line for line in found), found)  # a Monday
+
+    def test_a_feed_whose_only_service_never_runs(self):
+        # Codex on #224: days "0000000" and no added dates, so no Bronx bus can run, though its trips are there
+        table = compiled()
+        table["services"]["bx:WKD"].update(days="0000000", add=[], remove=[])
+        self.assertIn("feed bx: no service with trips runs on any day", check.problems(table))
+
+    def test_a_service_that_runs_only_on_added_dates_is_fine(self):
+        table = compiled()
+        table["services"]["bx:WKD"].update(days="0000000", start="", end="", add=["20270105"], remove=[])
+        self.assertEqual(check.problems(table), [])
+        table["services"]["bx:WKD"]["remove"] = ["20270105"]  # ... unless that date is removed again
+        self.assertIn("feed bx: no service with trips runs on any day", check.problems(table))
+
+    def test_an_unused_future_service_does_not_hide_an_expired_one(self):
+        table = compiled(m=feed("m", calendar=("20261001", "20261130")))
+        table["services"]["m:FUTURE"] = {"days": "1111100", "start": "20261201", "end": "20270630", "add": [], "remove": []}
+        found = check.problems(table)
+        self.assertTrue(any("feed m: its buses stop running 20261130" in line for line in found), found)
+
+    def test_containers_of_the_wrong_kind_are_listed_not_raised(self):
+        table = compiled()
+        table["services"], table["stops"] = [], "nope"  # Muse on #224
+        self.assertEqual(check.problems(table), ["wrong kind of data for: services, stops"])
 
     def test_a_trip_on_a_route_the_feed_does_not_list(self):
         found = check.problems(compiled(m=feed("m", extra_route="M99")))
@@ -243,6 +267,25 @@ class CommandTests(SimpleTestCase):
         for path in (garbage, cut):
             with self.assertRaises(CommandError):
                 call_command("build_bus_data", check=str(path), stdout=io.StringIO(), stderr=io.StringIO())
+
+
+class SaveTests(SimpleTestCase):
+    """Codex on #224: a write that fails half way must leave the last good file byte for byte."""
+
+    def test_a_failed_write_keeps_the_old_file(self):
+        path = Path(tempfile.mkdtemp()) / "bus.json.gz"
+        buses.save(compiled(), path)
+        good = path.read_bytes()
+        with patch.object(buses.json, "dump", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            buses.save(compiled(), path)
+        self.assertEqual(path.read_bytes(), good)
+        self.assertEqual([p.name for p in path.parent.iterdir()], ["bus.json.gz"])  # no temporary file left
+
+    def test_a_good_write_replaces_it(self):
+        path = Path(tempfile.mkdtemp()) / "bus.json.gz"
+        path.write_bytes(b"old")
+        buses.save(compiled(), path)
+        self.assertEqual(check.problems(check.read(path)), [])
 
 
 class UnreadableBundleTests(SimpleTestCase):
