@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Claude (Account 3) · QA3-10 worker start-up (BUG-91)
+
+Based on `9bc05aa`.
+
+- `python manage.py test myapp`: 1052 run, 0 failed, 6 skipped. `npm test`: 226 of 226.
+- Real gunicorn, bundled timetable: before the fix, `--preload` left buses "loading" for 67 s with no end and a far trip
+  took 25 s. After it, buses are ready within 3 s with and without `--preload`, and the far trip takes 0.3–0.5 s and uses buses.
+- Not tested: Render itself, and a slow (0.1 CPU) start.
+
 ## 2026-12-27 · Muse · MU-07 health-test fixture
 
 Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite runs in CI

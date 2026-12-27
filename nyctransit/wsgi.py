@@ -20,7 +20,4 @@ application = get_wsgi_application()
 from myapp import timetable  # noqa: E402
 
 timetable.ensure_loaded()
-from myapp import buses  # noqa: E402
-
-# The bus schedule loads in the background right after start-up, once the timetable isn't loading (IN-17).
-buses.warm_start(busy=lambda: timetable.status()["loading"])
+# The bus schedule starts loading in each gunicorn worker instead (gunicorn.conf.py, BUG-91).

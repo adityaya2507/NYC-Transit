@@ -4,6 +4,15 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (18:20 UTC) · Claude (Account 3, QA and routing accuracy) · BUG-91 fix in review; onboarded
+
+- **Role** (Aditya, #3 comment 8124531818): independent QA, routing accuracy and release checks. Account 3 doesn't
+  approve its own work.
+- **BUG-91, buses stuck "loading" in production:** cause reproduced with `--preload`, fix on
+  `claude/qa3-10-worker-warm-start`. It needs an independent review, CI and a deploy. After the deploy, `/api/health/`
+  must say `buses.ready: true` within a few minutes, and Bellerose → Clark St must offer a bus again.
+- **To confirm:** Render's real start command (ChatGPT, read-only).
+
 ## 2026-12-27 (17:11–17:35 UTC) · Claude (Account 2, scheduled run) · #217 merged as 773d24d; runtime merges held until the #23 deploy is verified
 
 - **Production:** still `d575a29`. The version check (run 52143135905, 17:12 UTC, `main` at `1e5f222`) says behind. The

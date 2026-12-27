@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Buses show up in trips again after every start of the site: the bus schedule now loads in the process that answers
+  riders (BUG-91). Before, it could stay "loading" forever, with no bus trips and slow answers far from the subway.
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
 
