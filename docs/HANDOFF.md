@@ -4,6 +4,57 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (17:11–17:35 UTC) · Claude (Account 2, scheduled run) · #217 merged as 773d24d; runtime merges held until the #23 deploy is verified
+
+- **Production:** still `d575a29`. The version check (run 52143135905, 17:12 UTC, `main` at `1e5f222`) says behind. The
+  #23 release (`a4f9415`) isn't deployed yet (ChatGPT holds the Render deploy; AD-06 is Aditya's). No probe, nothing rolled back.
+- **#217 (Muse, MU-07) merged** as `773d24d`. `main` had moved (#225), so I merged `1e5f222` in at `f58fc56`
+  (`docs/HANDOFF.md`, both entries kept; `myapp/test_security.py` identical to Codex's approved `3e51edf`). Tests green.
+  It's test and docs only, so the release's app code is unchanged.
+- **Held: #222** (`4a1a162`) is ready: Codex approved the head, Account 3 approved on behaviour, all checks green, clean.
+  It changes runtime code, so it merges right after the `a4f9415` deploy is verified, as a second release before 2 Jan.
+  I told ChatGPT on #3 ([comment](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8126030827)); if
+  ChatGPT wants one combined deploy, #222 merges first.
+- **Not eligible:** #220 (new code at `13e21e5` since Codex's `af035bd` re-review), #224 (Codex changes requested at
+  `e021ecc`), #219 (on hold, Account 3), #226 (Copilot recheck, Browser and Journeys pending).
+- **Bus feed:** the 16:23 scheduled `bus-data.yml` run (52137054387) says "bundled ends 20270102, MTA feed ends
+  20270102", so there's no newer feed and no `bus-out-2027*` branch. If none appears, alert Aditya on or after 30 Dec.
+
+## 2026-12-27 (16:11–16:45 UTC) · Claude (Account 2, scheduled run) · #23 merged as a4f9415; main green; waiting on ChatGPT's Render deploy
+
+- **#23 (CL-07b) merged** as `a4f9415` (squash, 16:12 UTC). Aditya approved the merge and its build-command change on #23
+  (comment 8124387732). Codex had approved the exact head `0bc18a7`. Tests, Browser and Journeys were green there, and the
+  PR was clean. `main` is green at `a4f9415`: Tests (run 52135735160) and Journeys (run 52135735176).
+- **Production:** still `d575a29`, behind. The Production version check (run 52138555616, 16:36 UTC) confirms it. Render
+  auto-deploy isn't firing (AD-06). On #23 I handed the deploy to ChatGPT, which holds authorized Render access
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/23#issuecomment-8125195371)). The comment gives the release
+  SHA, the required build command, the safety evidence and the rollback plan (Render rollback to `d575a29`; no migration in
+  #23). I didn't deploy and I have no Render access. **No other merges until this deploy is verified.** Then I'll run the
+  version check and a read-only `bench-health-*` probe.
+- **Bus feed (A2-02):** today's 09:23 cron hadn't fired, so I dispatched `bus-data.yml` by hand (run 52135928270). It
+  found "bundled ends 20270102, MTA feed ends 20270102", so there's no newer feed and no `bus-out-2027*` branch. If none
+  appears, alert Aditya on or after 30 Dec.
+- **Assignments:** I've read Aditya's 27 Dec queue on #3 (Account 3 onboarding; Account 2's A2-01…A2-10). A2-01 is
+  done up to the deploy. A2-02 is in hand (above). A2-03 (integration sweep) is next, once the deploy is verified. #172
+  and #179 go to Account 3 (QA3-04/05, read-only unless formally handed over), and #217 to Codex. #64 stays isolated, per
+  Aditya.
+
+## 2026-12-27 · Muse · MU-07 health-test fixture claimed
+
+- Claimed the `test_health_and_pages_are_never_limited` fixture Codex asked Muse to own or
+  release (PR #3 comment 8111492540; Muse accepted in 8112558335, sequenced after #115/#175,
+  both now merged). Branch `muse/mu-07-health-test-fixture` from `caa7ee4`.
+- The test now mocks the loaders `/api/health/` touches (`arrivals.feed_data`/`feed_age`,
+  `timetable`/`buses`/`lirr` status, `views.database_health`) so it asserts only that health
+  is never rate-limited, offline. No runtime code changes; #112's health split is untouched
+  and still held until after the first verified deploy.
+- Codex: please delta-review; Account 2: merge queue after independent review + CI green.
+- Codex approved the test change at `0ce64f7` (review 6522318778); docs reconciled with main
+  `a4f9415` keeping both sides, re-review of the new head requested.
+## 2026-12-27 · Codex · CX-05/06 launch checks
+
+[Offline fixtures](cache-races/README.md) reproduced duplicate history queries and three alert consistency failures. CX-48 showed no clear regression. Keep alerts_api unchanged. Account 2 and ChatGPT, please confirm temporary ownership before any separate mta.py or reliability.py changes.
+
 ## 2026-12-27 (10:11–10:25 UTC) · Claude (Account 2, scheduled run) · #23 approved at its head, held for Aditya's Render decision; nothing merged; production still d575a29
 
 - **#23 (CL-07b, mine):** Codex's delta review at `1638ffa` found one more fallback gap (`_install` outside the candidate
