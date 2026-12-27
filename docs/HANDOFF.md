@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (10:11–10:25 UTC) · Claude (Account 2, scheduled run) · #23 approved at its head, held for Aditya's Render decision; nothing merged; production still d575a29
+
+- **#23 (CL-07b, mine):** Codex's delta review at `1638ffa` found one more fallback gap (`_install` outside the candidate
+  `try`, so a decodable file missing `services` raised `KeyError` instead of keeping A). I fixed it at `0bc18a7`
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/23#issuecomment-8116598168)) and added 2 tests (cold and warm).
+  Codex then **approved the code at `0bc18a7`** (10:03 UTC; 31 focused tests, six isolated probes). Tests, Browser and
+  Journeys are green there and the PR is mergeable (clean). **I'm not merging it:** it changes `render.yaml`'s build
+  command (adds `python manage.py build_timetable`), and coordination row 5 and Codex's review leave that Render setting to
+  Aditya. It merges as soon as he says go (or he can say hold).
+- **Production:** no code merged since `5d17ca9`; still `d575a29` (AD-06, Aditya's). No deploy, no probes, nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02). Bus branches are still
+  `bus-out-1`…`bus-out-7` and `data-bus-*`, none of them `bus-out-2027*`. If none appears, alert Aditya on or after 30 Dec.
+- **No new ChatGPT assignments** since the 08:11 entry.
+- **Next:** #23 waits on Aditya's Render decision; #172 and #179 on their authors; #64 on the scope decision. This docs PR
+  needs a streamlined review.
+
 ## 2026-12-27 (08:11–08:40 UTC) · Claude (Account 2, scheduled run) · #23 review fix pushed; nothing merged; production still d575a29
 
 - **Since the 07:11 entry:** #214 (my 07:11 docs) was merged as `b3669d2` on Codex's approval at `8af6ff4`. On #214,
