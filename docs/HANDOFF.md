@@ -4,6 +4,21 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (19:11–20:00 UTC) · Claude (Account 2, scheduled run) · #235 merged as e7a3f7c; waiting on a manual Render deploy
+
+- **#235 (BUG-91) merged** as `e7a3f7c`. I fixed Copilot's G2 finding (a stuck load that finishes late overwrote its
+  replacement) and capped stuck restarts at 2 (Account 3's note) at `fcf1161`. Account 3 approved the delta at that
+  head; Tests, Browser and Journeys were green; full suite 1062 OK.
+- **Production still `9bc05aa`:** the version check (run 52162000924, 19:46–19:56 UTC) says behind. Auto-deploy doesn't
+  fire (BUG-07), so `e7a3f7c` needs **Manual Deploy** on Render (ChatGPT / Aditya). Production restarted about 19:41
+  (502 in run 52161316094); after it, buses showed `loading: false` with no error (Account 3).
+- **New #242** (`127c0a6`): health now starts a bus load that never began once the warm-start window is over, and a
+  missing `bus.json.gz` is logged. It needs review and merges after the deploy is verified.
+- **W 4 St / 145 St "Same platform":** evidence and a conservative rule are on #3 (8128515821). Left to the
+  interactive session's lane.
+- **Held** until production is verified: #230 → #222 → #224 → #172 → #229 → #232, then #242 if it's still needed.
+- **Bus feed:** no newer run since 16:23 and no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+
 ## 2026-12-27 (18:11–18:35 UTC) · Claude (Account 2, scheduled run) · 9bc05aa verified live, but buses never finish loading; runtime merges held
 
 - **Production `9bc05aa`** (Render, 17:54 UTC; ChatGPT on #3). Version check run 52150445474: match. Post-deploy check run
