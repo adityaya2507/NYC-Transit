@@ -68,3 +68,37 @@ Provider acceptance does not establish whether a notification appeared on a
 device. No production frequency, user impact or cross-worker claim follows.
 Saving first would instead risk missing an alert if delivery failed. This
 experiment changes no delivery policy. Roll back the drill by reviewed revert.
+
+## CX-46 · Overlapping workers
+
+Run `python docs/push-retry/overlap.py` with project test dependencies on
+Python 3.12. Each arm uses a separate temporary SQLite database with one
+synthetic user, eight devices and one changed route. Two interpreters share
+the database within each arm. The transport is mocked and sockets are blocked.
+
+At 51941fa the two jobs produced the following totals, excluding setup and
+the final verification process.
+
+| Schedule | SELECT | UPDATE | Mock acceptances | Distinct devices | Extra acceptances |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sequential | 4 | 8 | 8 | 8 | 0 |
+| Both pages read before either save | 4 | 16 | 16 | 8 | 8 |
+
+The sequential control also starts a nested check at the first send. The
+process-local lock excludes it before any additional query. In the second
+arm each interpreter waits at its first mock send for the other to arrive.
+Both have already read the same pending page. Each accepts every device
+once. Both final verification processes see saved checkpoints and send
+nothing, so checking final state alone would miss the repeated work.
+
+This test characterizes an existing limitation. A pass means the expected
+repeat distribution was reproduced. If the runtime owners introduce
+cross-process exclusion, revise the synchronization and expectations
+together. A worker excluded before reaching the mock would time out here.
+Keep a single sender during any worker expansion until independent review
+of overlap and crash recovery. No change to worker configuration is included.
+
+The forced ordering establishes possibility only. It cannot measure real
+overlap frequency, PostgreSQL behavior, delivery to phones or provider
+deduplication. No runtime change, migration or deployment is needed.
+Revert this drill through review if required.

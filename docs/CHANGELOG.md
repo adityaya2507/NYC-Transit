@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- CX-46 adds an offline check for overlapping notification jobs. Delivery behavior is unchanged.
+
 - CX-45 compares offline push retries before and after saving delivery progress. No delivery behavior changed.
 
 - CX-44 adds offline checks for push retries across restarts. Delivery behavior is unchanged.

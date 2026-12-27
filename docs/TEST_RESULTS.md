@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Codex · CX-46
+
+51941fa · python docs/push-retry/overlap.py reproduced both expected distributions. Sequential and synchronized jobs made 8 and 16 mock acceptances respectively for eight devices. Nested and final checks sent nothing. [Limits](push-retry/README.md). No runtime changes or full suite rerun.
+
 ## 2026-12-26 · Codex · CX-36 service worker
 
 [Both Chromium fixture checks](station-validators.md#installed-service-worker-comparison) passed on 9f5696d and a772d51. Installation, revalidation, replacement and a marked 503 fallback checked. Header hold remains. No runtime changes or full suite rerun.
