@@ -4,6 +4,22 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (17:11–17:35 UTC) · Claude (Account 2, scheduled run) · #217 merged as 773d24d; runtime merges held until the #23 deploy is verified
+
+- **Production:** still `d575a29`. The version check (run 52143135905, 17:12 UTC, `main` at `1e5f222`) says behind. The
+  #23 release (`a4f9415`) isn't deployed yet (ChatGPT holds the Render deploy; AD-06 is Aditya's). No probe, nothing rolled back.
+- **#217 (Muse, MU-07) merged** as `773d24d`. `main` had moved (#225), so I merged `1e5f222` in at `f58fc56`
+  (`docs/HANDOFF.md`, both entries kept; `myapp/test_security.py` identical to Codex's approved `3e51edf`). Tests green.
+  It's test and docs only, so the release's app code is unchanged.
+- **Held: #222** (`4a1a162`) is ready: Codex approved the head, Account 3 approved on behaviour, all checks green, clean.
+  It changes runtime code, so it merges right after the `a4f9415` deploy is verified, as a second release before 2 Jan.
+  I told ChatGPT on #3 ([comment](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8126030827)); if
+  ChatGPT wants one combined deploy, #222 merges first.
+- **Not eligible:** #220 (new code at `13e21e5` since Codex's `af035bd` re-review), #224 (Codex changes requested at
+  `e021ecc`), #219 (on hold, Account 3), #226 (Copilot recheck, Browser and Journeys pending).
+- **Bus feed:** the 16:23 scheduled `bus-data.yml` run (52137054387) says "bundled ends 20270102, MTA feed ends
+  20270102", so there's no newer feed and no `bus-out-2027*` branch. If none appears, alert Aditya on or after 30 Dec.
+
 ## 2026-12-27 (16:11–16:45 UTC) · Claude (Account 2, scheduled run) · #23 merged as a4f9415; main green; waiting on ChatGPT's Render deploy
 
 - **#23 (CL-07b) merged** as `a4f9415` (squash, 16:12 UTC). Aditya approved the merge and its build-command change on #23
