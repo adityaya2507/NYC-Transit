@@ -14,6 +14,13 @@ infrastructure numbers and the raw suite scores.
 > with chains, negative cases and optional per-case radii). The script now scores those too (chains by name,
 > negatives by finding nothing inside NYC, per-case radius when given), but **the numbers below have not been
 > re-run** and are not comparable with a run on the larger suite.
+>
+> **Photon was asked with the wrong box in that run (Codex review, 27 Dec).** The script sent Photon the Nominatim
+> `viewbox` string as `bbox`, with south and north swapped (`-74.26,40.92,-73.68,40.49`); Photon reads min lon, min
+> lat, max lon, max lat. Both Photon rows below (self-hosted 59%, public 53%) were measured with that inverted box
+> and may understate Photon. Fixed: each server now gets the app's bounds in its own order, checked offline.
+> Nominatim's rows are unaffected. Scores for cases with a point are **proximity only** (the name isn't checked),
+> so they are not the app's search gate in `e2e/search_suite.py`.
 
 ## Cost to run
 

@@ -76,6 +76,28 @@ class ParsingTests(SimpleTestCase):
         self.assertIn("nyc-transit-class-project", request.get_header("User-agent"))
         self.assertGreaterEqual(ms, 0)
 
+    def test_each_server_gets_the_bounds_in_its_own_order(self):
+        from urllib.parse import parse_qs, urlsplit
+
+        with mock.patch("urllib.request.urlopen", return_value=reply([])) as urlopen:
+            bench.ask("nominatim", "http://n", "Times Square")
+        q = parse_qs(urlsplit(urlopen.call_args[0][0].full_url).query)
+        left, top, right, bottom = map(float, q["viewbox"][0].split(","))
+        self.assertEqual((left, top, right, bottom), (-74.27, 40.93, -73.68, 40.48))
+        self.assertEqual(q["bounded"], ["1"])
+        with mock.patch("urllib.request.urlopen", return_value=reply({"features": []})) as urlopen:
+            bench.ask("photon", "http://p", "Times Square")
+        q = parse_qs(urlsplit(urlopen.call_args[0][0].full_url).query)
+        min_lon, min_lat, max_lon, max_lat = map(float, q["bbox"][0].split(","))
+        self.assertLess(min_lat, max_lat, "Photon reads bbox as min lon, min lat, max lon, max lat")
+        self.assertLess(min_lon, max_lon)
+        self.assertEqual((min_lon, min_lat, max_lon, max_lat), (-74.27, 40.48, -73.68, 40.93))
+
+    def test_bounds_match_the_app(self):
+        from myapp import geocode
+
+        self.assertEqual(tuple(float(v) for v in bench.PHOTON_BBOX.split(",")), tuple(geocode.NYC_BBOX))
+
     def test_photon_answer_is_lon_lat(self):
         payload = {"features": [{"geometry": {"coordinates": [-73.9855, 40.758]}, "properties": {"name": "Times Square"}}]}
         with mock.patch("urllib.request.urlopen", return_value=reply(payload)):

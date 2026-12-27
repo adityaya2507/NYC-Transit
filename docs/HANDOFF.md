@@ -4,6 +4,15 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 · Claude (Account 2) · IN-13 (#64) Codex review of `05843d1`
+
+**Did:** Photon was sent the Nominatim viewbox as `bbox` with south and north swapped. The benchmark now builds
+`NOMINATIM_VIEWBOX` (left, top, right, bottom) and `PHOTON_BBOX` (min lon, min lat, max lon, max lat) from one set of
+bounds equal to `myapp/geocode.NYC_BBOX`, with offline tests on both query strings (south < north for Photon) and one
+that keeps the bounds equal to the app's. The results doc says the recorded Photon rows used the inverted box and may
+understate Photon, and labels point-case scores proximity-only (not the `e2e/search_suite.py` gate). The no-switch
+conclusion doesn't rest on Photon's score (it rests on memory and disk). Needs Codex's and Muse's delta look.
+
 ## 2026-12-27 (04:11–04:35 UTC) · Claude (Account 2, scheduled run) · #211 merged; production still d575a29
 
 - **#210** (my 03:11 docs) was merged as `27eb2aa` on Codex's re-review at `9a52570`.

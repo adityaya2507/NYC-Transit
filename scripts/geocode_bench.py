@@ -3,7 +3,8 @@
 Run by .github/workflows/geocode-bench.yml after it imports New York City into Nominatim (and builds
 Photon from it). For every case in e2e/search_cases.json: is the top result right, and how long did it take.
 Cases are [query, key, lat, lon, group] with an optional sixth element, a per-case radius in km:
-- with a point: right when the top result lies within the radius of it;
+- with a point: right when the top result lies within the radius of it (proximity only: unlike the app's
+  gate in e2e/search_suite.py, the name isn't checked, so these scores aren't comparable with that gate);
 - with no point (chains): right when the top result's name or address contains the key;
 - negative (empty key, no point): right when nothing inside NYC comes back.
 Public servers are asked politely: at most one request a second each, with a User-Agent (Nominatim's
@@ -22,9 +23,12 @@ import urllib.request
 CASES = json.load(open(os.path.join(os.path.dirname(__file__), "..", "e2e", "search_cases.json")))
 RADIUS_KM = CASES.get("radius_km", 1.0)
 PUBLIC_GAP_S = 1.1  # at most one request a second to a public server
-NYC_BOX = (40.49, 40.92, -74.26, -73.68)  # south, north, west, east
+NYC_BOX = (40.48, 40.93, -74.27, -73.68)  # south, north, west, east: myapp/geocode.NYC_BBOX (a test keeps them equal)
 UA = {"User-Agent": "nyc-transit-class-project (geocoder benchmark, CI)"}
-VIEWBOX = "-74.26,40.92,-73.68,40.49"  # NYC, as the app asks
+_S, _N, _W, _E = NYC_BOX
+# One set of bounds, written the way each server reads it (as myapp/geocode.py and place-search.js do):
+NOMINATIM_VIEWBOX = f"{_W},{_N},{_E},{_S}"  # left, top, right, bottom
+PHOTON_BBOX = f"{_W},{_S},{_E},{_N}"  # min lon, min lat, max lon, max lat
 SELF_HOSTED = {
     "nominatim (self-hosted)": ("nominatim", os.environ.get("NOMINATIM_LOCAL", "http://127.0.0.1:8080"), 0.0),
     "photon (self-hosted)": ("photon", os.environ.get("PHOTON_LOCAL", "http://127.0.0.1:2322"), 0.0),
@@ -45,9 +49,9 @@ def km(a, b):
 def ask(kind, base, query):
     """(top result or None, ms). A result is {"point": (lat, lon), "text": name and address}."""
     if kind == "nominatim":
-        url = f"{base}/search?" + urllib.parse.urlencode({"q": query, "format": "jsonv2", "limit": 1, "viewbox": VIEWBOX, "bounded": 1})
+        url = f"{base}/search?" + urllib.parse.urlencode({"q": query, "format": "jsonv2", "limit": 1, "viewbox": NOMINATIM_VIEWBOX, "bounded": 1})
     else:
-        url = f"{base}/api/?" + urllib.parse.urlencode({"q": query, "limit": 1, "lat": 40.73, "lon": -73.94, "bbox": VIEWBOX})
+        url = f"{base}/api/?" + urllib.parse.urlencode({"q": query, "limit": 1, "lat": 40.73, "lon": -73.94, "bbox": PHOTON_BBOX})
     started = time.perf_counter()
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as response:
         data = json.loads(response.read())
@@ -120,7 +124,7 @@ def run(engines, cases, ask=ask, sleep=time.sleep):
 
 def render(results, n):
     kinds = sorted({k for r in results.values() for k in r["by_kind"]})
-    lines = [f"### Geocoders on {n} NYC search cases (top result right: within {RADIUS_KM} km or the case radius; chains by name; negatives find nothing in NYC)", "",
+    lines = [f"### Geocoders on {n} NYC search cases (proximity-only for cases with a point: within {RADIUS_KM} km or the case radius; chains by name; negatives find nothing in NYC; not the app gate)", "",
              "| Engine | Found | p50 ms | p95 ms | Errors |", "|---|---|---|---|---|"]
     for name, r in results.items():
         p50 = "—" if r["p50"] is None else f"{r['p50']:.0f}"
