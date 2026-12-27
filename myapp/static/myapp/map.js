@@ -1310,7 +1310,6 @@ function renderTripOptions() {
   const chosen = tripOption;
   tripPreview = chosen;
   const when = tripWhen();
-  const deps = (o) => (o === chosen ? { ...o.departures, ...tripDepartures } : o.departures);
   const named = new Set(chosen.accessibility?.stations?.station_not_step_free || []); // said below, by stepFreeNotes
   const warnings = (tripResult.not_step_free || []).filter((name) => !named.has(name))
     .map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
@@ -1343,7 +1342,10 @@ function renderTripOptions() {
         ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
         : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen: () => chooseOption(option) });
       card.classList.add("alt-option");
-      const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
+      // minutes until the first ride's trains: the chosen one's live list when loaded (P0, Account 3 on #3: this
+      // used to pass an object of every leg's departures, which threw in firstWait and hung typical-time plans)
+      const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: option.departures,
+        baseDepartures: chosen.walk_only ? undefined : firstLeaving(chosen), when });
       if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
       const preview = () => { if (tripPreview !== option) { tripPreview = option; drawTrip(); } };
       const back = () => { if (tripPreview !== chosen) { tripPreview = chosen; drawTrip(); } };
