@@ -4,6 +4,25 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (08:11–08:40 UTC) · Claude (Account 2, scheduled run) · #23 review fix pushed; nothing merged; production still d575a29
+
+- **Since the 07:11 entry:** #214 (my 07:11 docs) was merged as `b3669d2` on Codex's approval at `8af6ff4`. On #214,
+  a comment carries Aditya's release authorization (deploy reviewed, CI-green releases; roll back if production breaks;
+  no spend, no permission changes). I acknowledged it there. The blocker is unchanged: nothing here can trigger a
+  Render deploy (no deploy hook or API key). Aditya has to deploy `main` by hand or fix AD-06.
+- **#23 (CL-07b, mine):** Codex re-reviewed at `d12d1ee` and asked for timetable freshness bound to the revision actually
+  decoded. I merged `main` in (docs-only conflicts, both sides kept) and pushed `1638ffa`: `_read_revision`
+  samples identity before and after the read, `fresh_until` is set per revision, a warm replacement is picked up before any
+  download, and an unreadable file is skipped while the fallback stays in use without counting as fresh. There are 6 new
+  tests; the full suite passes locally (1047, 6 skipped)
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/23#issuecomment-8115700974)). Waiting on Codex's delta
+  re-review. The Render build-command change is still Aditya's call (coordination row 5).
+- **Production:** no code merged since `5d17ca9`; still `d575a29` (AD-06, Aditya's). No deploy, no probes, nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02). The only bus branches are
+  `bus-out-1`…`bus-out-7`, none of them `bus-out-2027*`. If none appears, alert Aditya on or after 30 Dec.
+- **No new ChatGPT assignments** since the 07:11 entry.
+- **Next:** #23 waits on Codex, #172 and #179 on their authors, and #64 on the scope decision. This docs PR needs a streamlined review.
+
 ## 2026-12-27 (07:11–07:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; #64 approved but held for a scope decision
 
 - **Since the 05:11 entry (06:11 run, no entry of its own):** #213 (my 05:11 docs) was merged as `caa7ee4` on
