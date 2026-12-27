@@ -439,9 +439,15 @@ def _with_passages(walks, passages):
 
 
 def _through_passage(journey, passages, closed_only=False):
-    """True if the journey walks along one of these passages (closed_only: while it's closed)."""
+    """True if the journey walks along one of these passages (closed_only: while it's closed, at either end of the
+    walk: a rider who goes in at 23:52 and would come out at 00:00:30 meets a locked gate, Account 3 on #179).
+    Coming out exactly at closing time counts as closed (open_at(24:00) is False), the safe side."""
     hours = {(p.a, p.b): p for p in passages}
-    return any(part[0] == "walk" and (part[1], part[2]) in hours and not (closed_only and hours[(part[1], part[2])].open_at(part[3]))
+
+    def closed(part):
+        p = hours[(part[1], part[2])]
+        return not (p.open_at(part[3]) and p.open_at(part[4]))
+    return any(part[0] == "walk" and (part[1], part[2]) in hours and (not closed_only or closed(part))
                for part in journey["parts"])
 
 

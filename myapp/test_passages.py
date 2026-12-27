@@ -62,11 +62,12 @@ class PassageTripTests(SimpleTestCase):
         super().setUpClass()
         cls.table = timetable.Timetable(timetable._read(FIXTURE))
 
-    def plan(self, hour, minute=0, **kw):
+    def plan(self, hour, minute=0, reverse=False, **kw):
+        a, b = (LINCOLN_CENTER, JAMAICA_179) if reverse else (JAMAICA_179, LINCOLN_CENTER)
         with patch("myapp.timetable.current", return_value=self.table), \
                 patch.object(timetable, "downloads_allowed", return_value=False):
-            return planner.plan_timed(start=JAMAICA_179, goal=LINCOLN_CENTER, start_name="Jamaica-179 St",
-                                      goal_name="66 St-Lincoln Center", depart=datetime(2017, 7, 12, hour, minute, tzinfo=NY),
+            return planner.plan_timed(start=a, goal=b, start_name=tr.station_name(a),
+                                      goal_name=tr.station_name(b), depart=datetime(2017, 7, 12, hour, minute, tzinfo=NY),
                                       live=False, table=self.table, **kw)["options"]
 
     def test_f_to_the_1_through_the_passage_is_one_fare(self):
@@ -94,6 +95,31 @@ class PassageTripTests(SimpleTestCase):
         self.assertTrue(planner._through_closed_passage(found, tr.extra_passages()))
         found["parts"][1] = ("walk", BRYANT_PARK, "317", 23 * HOUR, 23 * HOUR + 480, True)
         self.assertFalse(planner._through_closed_passage(found, tr.extra_passages()))
+
+    def test_a_walk_still_inside_at_closing_time_does_not_use_it(self):
+        # Account 3 on #179: in at 23:52:30, out at 00:00:30, in either direction
+        passages = tr.extra_passages()
+        for a, b in ((BRYANT_PARK, "317"), ("317", BRYANT_PARK)):
+            late = {"parts": [("start", JAMAICA_179, 0, 23 * HOUR), ("walk", a, b, 23 * HOUR + 3150, 24 * HOUR + 30, True)]}
+            self.assertTrue(planner._through_closed_passage(late, passages), (a, b))
+            at_close = {"parts": [("start", JAMAICA_179, 0, 23 * HOUR), ("walk", a, b, 23 * HOUR + 3120, 24 * HOUR, True)]}
+            self.assertTrue(planner._through_closed_passage(at_close, passages), (a, b))  # out at 24:00: closed
+            before = {"parts": [("start", JAMAICA_179, 0, 23 * HOUR), ("walk", a, b, 23 * HOUR + 3000, 24 * HOUR - 1, True)]}
+            self.assertFalse(planner._through_closed_passage(before, passages), (a, b))
+
+    def test_trips_near_midnight_never_come_out_of_the_passage_after_it_closes(self):
+        # leaving Jamaica-179 St 22:00-23:54 every 6 min (Account 3 sampled every 3 on #179), and the other way
+        midnight = timetable.midnight_epoch(datetime(2017, 7, 13).date())
+        used = 0
+        for hour, minute in [(h, m) for h in (22, 23) for m in range(0, 60, 6)]:
+            for option in self.plan(hour, minute) + self.plan(hour, minute, reverse=True):
+                legs = option["legs"]
+                for i, leg in enumerate(legs):
+                    if leg in through_passage(option) and leg["how"] == tr.WALK_INSIDE:
+                        arrived = next(x["arrive"] for x in reversed(legs[:i]) if x["kind"] == "ride")
+                        used += 1
+                        self.assertLess(arrived + leg["minutes"] * 60, midnight, (hour, minute, option["routes"]))
+        self.assertTrue(used)  # the passage is still used before closing time
 
     def test_never_on_a_step_free_trip(self):
         passage = tr.Passage(BRYANT_PARK, "317", 8, 6 * HOUR, 24 * HOUR, False)
