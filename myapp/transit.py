@@ -1333,8 +1333,19 @@ def trip_api(request):
     def respond(answer):
         if "bus" not in avoid and (location is not None or goal_point is not None):
             from . import buses
-            if (any(o.get("walk_m", 0) >= 2000 for o in answer.get("options", []))
-                    and not any(o.get("bus") for o in answer["options"]) and not buses.status()["ready"]):
+            def long_access(option):
+                legs = option.get("legs") or []
+                if not legs:
+                    return False
+                # A long transfer inside the trip does not imply a missing feeder.
+                return any(point is not None and leg.get("kind") == "walk"
+                           and leg.get("minutes", 0) >= 15
+                           for point, leg in ((location, legs[0]), (goal_point, legs[-1])))
+
+            options = answer.get("options", [])
+            has_bus = any(o.get("bus") or any(leg.get("mode") == "bus" for leg in o.get("legs", []))
+                          for o in options)
+            if not has_bus and any(map(long_access, options)) and not buses.status()["ready"]:
                 answer["bus_pending"] = True
         return JsonResponse(planned_work.annotate_trip(answer))
 
