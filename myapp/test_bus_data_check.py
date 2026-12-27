@@ -281,6 +281,40 @@ class SaveTests(SimpleTestCase):
         self.assertEqual(path.read_bytes(), good)
         self.assertEqual([p.name for p in path.parent.iterdir()], ["bus.json.gz"])  # no temporary file left
 
+    def test_two_writers_at_once_never_corrupt_the_file(self):
+        # Codex on #224: A pauses inside json.dump, B saves a whole other table, then A finishes. With one shared
+        # .tmp, A kept writing into the file B had just published, which then wasn't a readable gzip.
+        import threading
+        path = Path(tempfile.mkdtemp()) / "bus.json.gz"
+        a_table, b_table = compiled(), compiled(q=feed("q", trips=7))
+        real_dump, in_dump, release = buses.json.dump, threading.Event(), threading.Event()
+
+        def dump(table, f, **kw):
+            if table is a_table:
+                in_dump.set()
+                release.wait(10)
+            return real_dump(table, f, **kw)
+        errors = []
+        with patch.object(buses.json, "dump", dump):
+            a = threading.Thread(target=lambda: self.save_or(errors, a_table, path))
+            a.start()
+            self.assertTrue(in_dump.wait(10))
+            buses.save(b_table, path)  # B publishes while A is still writing
+            self.assertEqual(check.problems(check.read(path)), [])
+            release.set()
+            a.join(10)
+        self.assertEqual(errors, [])
+        self.assertEqual(check.problems(check.read(path)), [])  # still a whole, readable schedule
+        self.assertEqual(check.trip_starts(check.read(path)), check.trip_starts(a_table))  # A replaced last
+        self.assertEqual([p.name for p in path.parent.iterdir()], ["bus.json.gz"])  # no temporary file left
+
+    @staticmethod
+    def save_or(errors, table, path):
+        try:
+            buses.save(table, path)
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+
     def test_a_good_write_replaces_it(self):
         path = Path(tempfile.mkdtemp()) / "bus.json.gz"
         path.write_bytes(b"old")

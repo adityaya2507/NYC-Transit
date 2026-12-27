@@ -21,6 +21,8 @@ import io
 import json
 import logging
 import math
+import os
+import tempfile
 import threading
 import time
 from collections import Counter, defaultdict
@@ -223,9 +225,12 @@ def save(table, path=BUNDLED_PATH):
     """Write the table to a temporary file beside `path` and swap it in only once it's complete, so a failed
     write (disk full, an error mid-dump) leaves the last good schedule as it was (Codex on #224)."""
     path = Path(path)
-    tmp = path.with_name(f".{path.name}.tmp")
+    # A temporary file of this call's own (two writers at once never share one, Codex on #224), in the same
+    # folder so the final replace is atomic; closed before it replaces the target.
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
     try:
-        with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=9) as f:
+        with os.fdopen(fd, "wb") as raw, gzip.open(raw, "wt", encoding="utf-8", compresslevel=9) as f:
             json.dump(table, f, separators=(",", ":"))
         tmp.replace(path)
     finally:
