@@ -480,9 +480,10 @@ class Buses:
 
 
 _state = {"buses": None, "loading": False, "error": None, "loader": None, "pid": None, "failed_at": None,
-          "loading_since": None}
+          "loading_since": None, "stuck_restarts": 0}
 LOAD_RETRY_SECONDS = 60  # after a failed load (a read error, say), try again on the next use this much later
 LOAD_STUCK_SECONDS = 600  # a load still running after this long counts as failed (production sat at loading for 38 min)
+STUCK_RESTART_LIMIT = 2  # fresh loads started over stuck ones; after that, report an error instead of adding a third load
 _lock = threading.Lock()
 
 
@@ -532,22 +533,38 @@ def current(wait_seconds=0.0):
             _state["loading"] = False
         elif _stuck(_state):
             _log_stuck(_state)
-            _state.update(loading=False, error=f"load took over {LOAD_STUCK_SECONDS} s", failed_at=time.time() - LOAD_RETRY_SECONDS)
+            _state["stuck_restarts"] = _state.get("stuck_restarts", 0) + 1
+            if _state["stuck_restarts"] > STUCK_RESTART_LIMIT:
+                # A stuck thread can't be stopped, and each fresh load holds another full copy: if memory is the
+                # cause, more loads make it worse. Say so and stop (until the process restarts), per Account 3.
+                _state.update(loading=False, failed_at=None,
+                              error=f"load stuck over {LOAD_STUCK_SECONDS} s {_state['stuck_restarts']} times; not retrying")
+            else:
+                _state.update(loading=False, error=f"load took over {LOAD_STUCK_SECONDS} s",
+                              failed_at=time.time() - LOAD_RETRY_SECONDS)
         if _retry_due(_state):  # a failed load isn't final: a passing read error mustn't hide buses for good (#235)
             _state["error"] = None
         if _state["buses"] is None and not _state["loading"] and _state["error"] is None and BUNDLED_PATH.exists():
             _state["loading"] = True
 
             def work():
+                me = threading.current_thread()
                 try:
-                    _state["buses"] = load()
+                    result, failure = load(), None
                 except Exception as error:  # noqa: BLE001
-                    _state["error"] = str(error)
-                    _state["failed_at"] = time.time()
+                    result, failure = None, error
                     log.warning("buses: could not load %s: %s", BUNDLED_PATH, error)
-                finally:
-                    if _state.get("loader") is threading.current_thread():  # not a load given up on as stuck
-                        _state["loading"] = False
+                with _lock:
+                    # Only the current loader may publish: a load given up on as stuck that finishes later must
+                    # not overwrite (or fail over) the fresh load that replaced it (Copilot G2 on #235).
+                    if _state.get("loader") is not me:
+                        return
+                    if failure is None:
+                        _state["buses"] = result
+                    else:
+                        _state["error"] = str(failure)
+                        _state["failed_at"] = time.time()
+                    _state["loading"] = False
 
             _state["loading_since"] = time.time()
             _state["loader"] = threading.Thread(target=work, name="buses", daemon=True)

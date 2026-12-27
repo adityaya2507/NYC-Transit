@@ -195,6 +195,72 @@ class StuckLoadTests(SimpleTestCase):
         finally:
             gate.set()
 
+    def test_a_load_given_up_on_never_overwrites_its_replacement(self):
+        """Copilot G2: the stuck load finishes after the fresh one succeeded; the fresh schedule stays."""
+        import os
+        import threading
+        import time
+        from unittest import mock
+        release_old = threading.Event()
+        calls = []
+
+        def fake_load(path=buses.BUNDLED_PATH):
+            calls.append(threading.current_thread())
+            if len(calls) == 1:
+                release_old.wait(10)
+                return "stale-worker"
+            return "replacement-worker"
+
+        buses._state.update({"buses": None, "loading": False, "error": None, "loader": None, "pid": None,
+                             "failed_at": None, "loading_since": None, "stuck_restarts": 0})
+        with mock.patch.object(buses, "load", fake_load):
+            buses.current()
+            old = buses._state["loader"]
+            buses._state["loading_since"] = time.time() - buses.LOAD_STUCK_SECONDS - 5
+            with self.assertLogs("myapp.buses", level="ERROR"):
+                self.assertEqual(buses.current(wait_seconds=10), "replacement-worker")
+            release_old.set()
+            old.join(10)
+        self.assertFalse(old.is_alive())
+        self.assertEqual(buses._state["buses"], "replacement-worker")
+        self.assertFalse(buses._state["loading"])
+        self.assertIsNone(buses._state["error"])
+        self.assertEqual(os.getpid(), buses._state["pid"])
+
+    def test_stuck_restarts_are_capped_then_reported(self):
+        """Account 3 on #235: a stuck thread can't be stopped, so only STUCK_RESTART_LIMIT fresh loads start."""
+        import os
+        import threading
+        import time
+        from unittest import mock
+        gate = threading.Event()
+        loads = []
+
+        def hang(path=buses.BUNDLED_PATH):
+            loads.append(1)
+            gate.wait(10)
+            return "late"
+
+        buses._state.update({"buses": None, "loading": False, "error": None, "loader": None, "pid": None,
+                             "failed_at": None, "loading_since": None, "stuck_restarts": 0})
+        try:
+            with mock.patch.object(buses, "load", hang), self.assertLogs("myapp.buses", level="ERROR"):
+                buses.current()
+                for _ in range(buses.STUCK_RESTART_LIMIT + 2):
+                    if buses._state["loading"]:
+                        buses._state["loading_since"] = time.time() - buses.LOAD_STUCK_SECONDS - 5
+                    buses.current()
+                    time.sleep(0.05)
+                health = buses.status()
+            self.assertEqual(len(loads), buses.STUCK_RESTART_LIMIT + 1)
+            self.assertFalse(health["ready"])
+            self.assertFalse(health["loading"])
+            self.assertIn("not retrying", health["error"])
+            self.assertFalse(buses._retry_due(buses._state, now=time.time() + 10 * buses.LOAD_RETRY_SECONDS))
+        finally:
+            gate.set()
+        self.assertEqual(os.getpid(), buses._state["pid"])
+
     def test_health_says_how_long_and_whether_the_thread_lives(self):
         import os
         import threading
