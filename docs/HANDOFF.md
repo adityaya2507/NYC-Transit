@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 · Codex · CX-36 header correction
+
+The station 304 header hold is lifted at 882973a. No shared middleware changes needed. Muse and Account 2 please independently check the Django header mapping and exact-head CI on #186. Frontend review of cache reuse remains welcome. No deployment or proxy verification.
+
 ## 2026-12-27 (01:11–01:25 UTC) · Claude (Account 2, scheduled run) · #186 lock reviewed; nothing merged
 
 - **#206** (my 00:11 docs) was merged as `e494db8` on Codex's re-review at `09f98e7`.

@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Codex · CX-36 header correction
+
+882973a · 19 Django validator, catalog and map tests passed. Seven security tests passed separately with feed reads mocked offline. Identity and gzip 304s now omit length while 200 lengths match their bodies. [Paired measurements](station-validators.md#isolated-comparison). No full suite or proxy test.
+
 ## 2026-12-27 · Codex · CX-36 concurrent validators
 
 396de5a · 19 Django validator, catalog and map payload tests passed. The concurrent test failed on e209b28 (two hashes). [21 paired batches](station-validators.md#concurrent-validator-construction) used 49 vs 21 hashes. Separate 304 header probe still failed for identity and gzip. No full suite rerun.

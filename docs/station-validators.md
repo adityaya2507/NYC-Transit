@@ -1,12 +1,13 @@
 # CX-36 · Station catalog revalidation
 
-**Integration hold.** The draft returns a correct bodyless 304 but Django
-CommonMiddleware subsequently sets Content-Length to zero. [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6)
-allows this header on 304 only for the length of the matching 200 response.
-Omit it after CommonMiddleware, especially because gzip padding varies.
-[Muse coordination](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8094863770)
-is pending. Require both gzip and identity client tests to assert absence
-of Content-Length on 304 before release.
+**Review required.** Django CommonMiddleware adds Content-Length zero to an
+empty 304. [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6)
+only permits the length of the corresponding 200, which can vary with gzip
+padding. At 882973a only the catalog 304 uses a ResponseHeaders subclass
+that drops Content-Length assignments. Django still controls the conditional
+decision and all other headers. Ordinary 200 and 412 responses are unchanged.
+No shared middleware or settings changed. Review this framework dependency
+on Django upgrades and verify headers again behind the serving proxy.
 
 ## Scope
 
@@ -49,7 +50,7 @@ Revert 396de5a through review to restore the earlier lazy digest if needed.
 
 ## Isolated comparison
 
-Baseline 78e78cb versus 0b77294. Run the original and changed view with
+Baseline 01ad895 versus 882973a. Run the original and changed view with
 Django GZipMiddleware on the same host, in the same process, and warm
 each catalog first. Use RequestFactory GETs, with Accept-Encoding set to
 identity or gzip. For repeats, give both views the candidate's ETag in
@@ -59,10 +60,10 @@ per request across batches. The decoded initial bodies were identical.
 
 | Encoding and request | Original bytes | Draft bytes | Original µs | Draft µs |
 |---|---:|---:|---:|---:|
-| Identity, full | 117244 | 117244 | 14.02 | 12.35 |
-| Identity, matching | 117244 | 0 | 17.61 | 30.83 |
-| Gzip, full | 12865 | 12861 | 2892.33 | 2738.69 |
-| Gzip, matching | 12870 | 0 | 3003.96 | 42.96 |
+| Identity, full | 117244 | 117244 | 7.06 | 8.58 |
+| Identity, matching | 117244 | 0 | 6.00 | 20.13 |
+| Gzip, full | 12864 | 12873 | 2185.24 | 1953.64 |
+| Gzip, matching | 12869 | 0 | 1764.15 | 22.67 |
 
 The repeat gzip request skips compression. The uncompressed repeat costs
 more CPU even though it saves the body. Small differences on full reads
@@ -95,7 +96,7 @@ Both controlled pages read 200 JSON with IDs old, new, new. Only the final
 response carried X-From-Cache equal to 1. The fixture waited for the worker
 cache to contain the new ID before forcing failure. This checks the settled
 cache, not a race during replacement, an actual offline device or other engines.
-Chromium accepting the 304 does not resolve the Content-Length issue.
+This browser comparison predates the Content-Length correction.
 
 ## Review and verification
 
