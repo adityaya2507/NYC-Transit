@@ -153,9 +153,12 @@ def compile_gtfs(source, label=""):
 def save(table, path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    try:  # the old file is only replaced by a complete new one; a failed write leaves no half-written copy behind
-        with gzip.open(tmp, "wt", encoding="utf-8") as f:
+    # Each call writes its own temporary file beside the target (two writers never share one: Codex on #224),
+    # closes it, then swaps it in; a failed write leaves the old file and no half-written copy behind.
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as raw, gzip.open(raw, "wt", encoding="utf-8") as f:
             json.dump(table, f, separators=(",", ":"))
         os.replace(tmp, path)
     finally:
