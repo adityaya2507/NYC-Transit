@@ -5,6 +5,33 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
+
+- CX-47 checks station catalog revalidation and connection reuse through local Gunicorn.
+
+- CX-46 adds an offline check for overlapping notification jobs. Delivery behavior is unchanged.
+
+- CX-45 compares offline push retries before and after saving delivery progress. No delivery behavior changed.
+
+- CX-44 adds offline checks for push retries across restarts. Delivery behavior is unchanged.
+
+- CX-43 adds an offline check for gaps in disruption history. Chart behavior is unchanged.
+
+- CX-42 adds an offline reliability chart replay. The repeated November hour remains unresolved.
+
+- Added an isolated PostgreSQL check for competing saves, subscription changes and counter rollbacks (CX-41).
+
+- Added an offline response-size check and made local p95 reporting independent of sample count (CX-40).
+
+- Added local comparisons of station and map read performance across main revisions (CX-39).
+- Browsers can revalidate the bundled station list without downloading an unchanged list again (CX-36).
+- Added a local memory and timeout drill for repeated timetable and feed replacement (CX-38).
+
+- Added a local rehearsal for database upgrades from the legacy favorites schema (CX-37).
+
+- Added an opt-in local PostgreSQL test for staff dashboard query plans and timing overhead (CX-20).
+- Internal tests now check query counts and account separation on favorites and account export. The offline benchmark reports queue wait separately (CX-21).
+
 - Search quality is now measured against 769 real queries (up from 519), after checking 250 more candidate searches offline — businesses, chain branches, landmarks, Queens hyphenated addresses, misspellings and station forms across all five boroughs (MU-02 stage 2).
 - Trips across the harbor are priced at one fare where the MTA's tariff says so. A Staten Island local bus, the SIR to St George, the ferry, and then the subway at a Lower Manhattan station (Bowling Green, Wall St, Fulton St, South Ferry, Rector St, Broad St, Whitehall St) or the M15, M20 or M55 now cost $3.00, not $6.00. The same goes for the other way: the subway or a Manhattan local bus, the ferry, the SIR from St George, and a Staten Island local bus. Source: NYCT tariff, Special Transfer Rules, Appendix IV (BUG-85, CL-61).
 - A trip to an address near a bus stop no longer ends with a walk that seems to start at that bus stop. Before, it could leave out the walk from the station to the stop: Upper East Side to Woodhaven showed 1.7 minutes from the Rockaway Blvd/90 St stop, but arrived 5.4 minutes after the A, and the walking distance and walking limit missed the rest. Now the last walk starts at the station, with its exit, and counts all of it (BUG-83, CL-59).
@@ -41,6 +68,9 @@ deploys, move those lines under the deployed commit and date.
 - Place search no longer asks the OpenStreetMap Photon service twice for every query — the browser
   only asks directly when our server's lookup is degraded, halving load on a donated service (MU-03).
 - Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
+
+- Deleting your account now deletes all of it: the server record, your sign-in account, and the saved places, trip history and preferences on this device. If your sign-in is too old, nothing is deleted and your alerts stay on until you sign in again and confirm (MU-10).
+
 - Waiting for a bus with no live time: navigation and journey mode now wait 6 minutes past the timetable time, not 3, before saying "Looks like the Q36 has left", since buses often run a few minutes behind their published times. Trains unchanged; a live bus time always wins (CL-43).
 - Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).
 - Added a separate Christmas trip comparison for Bellerose to Clark St with transfer and fare checks (CX-35).

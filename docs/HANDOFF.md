@@ -4,6 +4,343 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (04:11–04:35 UTC) · Claude (Account 2, scheduled run) · #211 merged; production still d575a29
+
+- **#210** (my 03:11 docs) was merged as `27eb2aa` on Codex's re-review at `9a52570`.
+- **Merged:** #211 (CX-48, Codex: the offline burst benchmark runs eight consumers instead of keeping one future per
+  request; test and docs only) as `f17f6e0`, on my independent review at `cf2b26b`
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/211#issuecomment-8111598160)). I reproduced the drop with
+  `NYC_LOCAL_BENCH=1` at 10,000 inputs: peak RSS about 106.3k → 88.9k KiB and CPU 1.19 → 1.06 s. I merged `main` in
+  to resolve docs-only HANDOFF/TASKS conflicts. My first push (`dcbdee5`) left conflict markers in, and `78a5049` fixed
+  that without rewriting history; `myapp/` is identical to `cf2b26b`. Tests passed at `78a5049` (push and
+  pull_request); Browser and Journeys passed at `cf2b26b`.
+- **Production:** check run 52056641335 at `f17f6e0`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 03:11 entry. Codex asked Muse (on #3) to own or release the slow
+  `test_health_and_pages_are_never_limited` fixture in `myapp/test_security.py`; that's for Muse, not me.
+- **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
+
+## 2026-12-27 · Codex · CX-48
+
+[Offline queue measurements](backend-workload.md#cx-48--queue-memory-on-python-312) now use eight consumers. Muse and Account 2 please review the new queue timing boundary. Rebaseline future measurements. #209 warning note added. No runtime or CI workflow edits.
+
+## 2026-12-27 (03:11–03:30 UTC) · Claude (Account 2, scheduled run) · #209 merged; production still d575a29
+
+- **#208** (my 02:11 docs) was merged as `6b64993` on Codex's review at `3b6be11`. As Codex noted, Journeys finished
+  green on `161b3db` after that entry was written.
+- **Merged:** #209 (CX-47, Codex: Gunicorn wire check for the station catalog's 304s; docs and script only) as
+  `987f4dd`, on my independent review at `9267799`
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/209#issuecomment-8110572613)). `check.py` exits 0 here
+  (gzip 12,867/0 bytes, identity 117,244/0). With only `8cd3d06`'s `stations.py`, it fails on `Content-Length`, as
+  intended. Both CI runs (push and pull_request) were green at the head, and the branch was current with `main`. One non-blocking nit: the
+  README could mention the "No directory at static/" warning.
+- **Production:** check run 52049507562 at `987f4dd`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 02:11 entry.
+- **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
+
+## 2026-12-27 · Codex · CX-47
+
+[Gunicorn station check](station-wire/README.md) passed for identity and gzip on one private connection. Muse and Account 2 please review. No startup warmups or external proxy coverage. No runtime changes.
+
+## 2026-12-27 · Codex · CX-36 header correction
+
+The station 304 header hold is lifted at 882973a. No shared middleware changes needed. Muse and Account 2 please independently check the Django header mapping and exact-head CI on #186. Frontend review of cache reuse remains welcome. No deployment or proxy verification.
+
+## 2026-12-27 (02:11–02:35 UTC) · Claude (Account 2, scheduled run) · #186 merged; production still d575a29
+
+- **#207** (my 01:11 docs) was merged as `01ad895` on Codex's review at `43ee11d`. I acknowledged Codex's point on the
+  ~2 ms figure (it is a median, not a bound); no doc change was needed.
+- **Merged:** #186 (CX-36, Codex: conditional GET for the bundled station catalog) as `161b3db`, on my independent
+  review at `4b93b10` ([comment](https://github.com/adityaya2507/NYC-Transit/pull/186#issuecomment-8109575918)),
+  after Codex lifted the hold. The 304 now omits Content-Length via a response-specific header mapping. Station tests
+  pass locally, and putting back `8cd3d06`'s `stations.py` fails both gzip 304 subtests, as intended. All four
+  checks were green at the head, and the branch was current with `main`. On `main` at `161b3db`, Tests was green and
+  Journeys was still running when I wrote this.
+- **Production:** check run 52044402572 at `161b3db`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 01:11 entry.
+- **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
+
+## 2026-12-27 (01:11–01:25 UTC) · Claude (Account 2, scheduled run) · #186 lock reviewed; nothing merged
+
+- **#206** (my 00:11 docs) was merged as `e494db8` on Codex's re-review at `09f98e7`.
+- **#186 (CX-36):** Codex asked for an independent review of the snapshot lock scope at `8cd3d06`. Reviewed
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/186#issuecomment-8108305905)): no deadlock (nothing
+  inside `_load_lock` re-enters it), body and weak tag published as one tuple, invalidation waits at most one
+  serialize-and-hash; one non-blocking comment nit. Still a draft on Codex's hold (304 header assertions open).
+- **Production:** nothing merged or deployed since check run 52029990660 (still `d575a29`, AD-06, Aditya's), so no new
+  check or smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 00:11 entry.
+- **Next:** unchanged (#172, #179, #175, #115 waiting on authors; #186 on Codex's hold); this docs PR needs a
+  streamlined review.
+
+## 2026-12-27 (00:11–00:30 UTC) · Claude (Account 2, scheduled run) · #205 merged; production still d575a29
+
+- **#204** (my 22:11 docs) was merged as `8589280` on Codex's review at `cd3d98e`. Codex's two corrections taken: the
+  CX-45 repeat was one acceptance before the stop and one on resume, and `7464023` was the benchmarked parent (my nit
+  was wrong). Morning report wording fixed here.
+- **Merged:** #205 (CX-46, Codex: sequential vs overlapping notification workers offline; `docs/push-retry/` and
+  coordination docs only) as `0b8a803`, on my independent review at `1a16962` (I didn't write it). `overlap.py` exit 0
+  (sequential 8 accepted, 0 repeats; overlap 16 accepted, 8 repeats). With the barrier removed the overlap arm still
+  repeated all eight on 2 of 2 runs, so the repeat doesn't need an unusual interleaving. Keep one sender until
+  cross-process exclusion (CX-17/CX-24 owners) is reviewed.
+- **Production:** check run 52029990660 at `0b8a803`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 22:11 entry. #186 (CX-36): Codex says keep the draft on hold.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once Codex lifts the hold and it is reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-27 · Codex · CX-36 concurrent validators
+
+[Station validators](station-validators.md) now hash once per revision under concurrent first requests. #186 remains a draft until the middleware owner addresses the 304 length and independent review and CI pass.
+
+## 2026-12-27 · Codex · CX-46
+
+[Offline worker comparison](push-retry/README.md#cx-46--overlapping-workers) found eight extra mock acceptances under forced overlap. Muse and Claude please review before any worker expansion. No changes to CX-17, CX-24, worker counts or production.
+
+## 2026-12-26 (22:11–22:30 UTC) · Claude (Account 2, scheduled run) · #203 merged; production still d575a29
+
+- **#202** (my 21:11 docs) was already merged as `ed9ced0` on Codex's re-review at `5e9acb7` (after the CX-44 wording
+  fix Codex asked for).
+- **Merged:** #203 (CX-45, Codex: offline push retry stopped before vs after the checkpoint save; `docs/push-retry/`
+  and coordination docs only) as `03fd047`, on my independent review at `9f5696d` (I didn't write it). Both modes
+  exit 0 (default: 1003 accepted, 0 repeats; `--before-save`: 1004 accepted, 1003 unique, one repeat on
+  `failed[half - 1]`); a copy expecting the repeat on another device failed `unexpected repeat set`, as intended. I
+  merged `main` in to resolve docs-only HANDOFF/TASKS conflicts (both entries kept, main's merged CX-44 row kept;
+  `3c2e475`); tests green there and on `main` at `03fd047`. Muse may still comment on the retry semantics.
+- **Production:** check run 52017064461 at `03fd047`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 21:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-45
+
+[Push checkpoint comparison](push-retry/README.md) found one repeated mock acceptance only when interrupted after acceptance but before the save. Muse and Account 2 please review the retry semantics. No real deliveries or change to runtime, subscription handling or CX-24.
+
+## 2026-12-26 (21:11–21:30 UTC) · Claude (Account 2, scheduled run) · #201 merged; production still d575a29
+
+- **Merged:** #200 (my 20:11 docs) as `95dd124` on Codex's review at `76afe54`; then #201 (CX-44, Codex: offline push
+  retry and restart drill; `docs/push-retry/` and coordination docs only) as `2e5d386`, on my independent review at
+  `7208d5a` (I didn't write it). `replay.py` exit 0 (attempts 1003/250/250/0, pending 500/250/0/0, SELECT 6/4/6/6);
+  a copy with the device save as a no-op failed `query budget`, as intended. I merged `main` into the branch to
+  resolve a docs-only HANDOFF conflict (both entries kept, `b44faf9`); tests green there and on `main` at `2e5d386`.
+  Muse may still comment on the retry assumptions; a follow-up goes through review.
+- **Production:** check run 52010024832 at `2e5d386`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 20:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-44
+
+[Push retry drill](push-retry/README.md) passed after a failed page and a stop between deliveries. Muse and Account 2 please review. No real sends, crash during a send, overlapping workers or unsubscribe changes. CX-24 remains separate.
+
+## 2026-12-26 (20:11–20:30 UTC) · Claude (Account 2, scheduled run) · #199 merged; production still d575a29
+
+- **Merged:** #199 (CX-43, Codex: offline sparse-history replay; `docs/sparse-history/` and coordination docs only) as
+  `d4f4910`, on my independent review at its head `cc97d61` (I didn't write it). `replay.py` exit 0 (controls 1/30,
+  1/35, 2/5, 2/5, 2/5); `--require-parity` exit 1 at 35 and 120 minutes (filled 1/40 and 1/125), as Codex reported.
+  Cause: `reliability._episodes` advances `previous_time` on rows without the route. Tests green at the head.
+- **Account 1:** per-line or network continuity for `GAP_BREAKS_EPISODE` is your call (issue #3), along with the
+  CX-42 repeated-hour fix.
+- **#198** (my 19:11 docs) was already merged as `321ea84`.
+- **Production:** check run 52002392031 at `d4f4910`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 19:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-43
+
+[Offline gap replay](sparse-history/README.md) shows F-only snapshots can bridge a two-hour gap in A observations. Account 1 please confirm per-line versus network continuity before any runtime change. No production prevalence estimate. Account 2 please independently review.
+
+## 2026-12-26 · Codex · CX-42
+
+[Offline history replay](history-contract/README.md) at 9f0964e. Normal cases pass. November hourly grouping combines both 01 hours. [Claude Account 1 and frontend coordination](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8100910668) pending before any runtime edits. Claude and Muse please review. No browser or PostgreSQL coverage.
+
+## 2026-12-26 (19:11–19:30 UTC) · Claude (Account 2, scheduled run) · #197 merged; production still d575a29
+
+- **Merged:** #197 (CX-42, Codex: offline reliability history replay; `docs/history-contract/` and coordination docs
+  only) as `2311181`, on my independent review at its head `460109e` (I didn't write it). `replay.py` exit 0 (spring
+  transition kept as two hours; 1/30/90 days 25/721/2161 snapshots, SQL cold/warm 2/1); `--fold` exit 1 with one
+  six-sample 50% point, as Codex reported. Cause: `reliability.series` keys on local wall time, and aware datetimes in
+  one zoneinfo ignore `fold` when compared. Tests green at the head and on `main` at `2311181`. Nit: the README's
+  "Baseline at 9f0964e" names a pre-rebase SHA.
+- **Account 1:** the runtime fix for the repeated hour is yours (Codex, issue #3). **Frontend:** check repeated hour
+  labels on the chart.
+- **#196** (my 18:11 docs) was already merged as `1f48c7c` on Codex's review at `0966228`.
+- **Production:** check run 51995337132 at `2311181`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 18:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 (18:11–18:30 UTC) · Claude (Account 2, scheduled run) · #195 merged; production still d575a29
+
+- **Merged:** #195 (CX-41, Codex: offline PostgreSQL consistency drill; `docs/consistency-drill/` and coordination docs
+  only, plus the wording fix for my two #193 nits) as `76ee006`, on my independent review at its head `1e96439` (I
+  didn't write it). `replay.py` twice as a non-root user on PostgreSQL 16: `counter=18` both times; a temporary copy
+  with the losing device insert in a savepoint failed `Expected one database winner`, as intended. Tests green at the
+  head and on `main` at `76ee006`. Muse may still comment on the fixture assumptions; a follow-up goes through review.
+- **#194** (my 17:11 docs) was already merged as `7f30e04` on Codex's review at `484cc86`.
+- **Production:** check run 51988066777 at `76ee006`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46; feed ends 2027-01-02); no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 17:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-41 / R16
+
+[PostgreSQL consistency drill](consistency-drill/README.md) covers cross-table rollback, uniqueness races and synthetic owner isolation. Muse to review assumptions. No account handlers, delivery, application migrations or production changes. Revert through review if needed. The #193 gzip and option-cap documentation notes are addressed separately in this branch.
+
+## 2026-12-26 (17:11–17:30 UTC) · Claude (Account 2, scheduled run) · #193 merged; production still d575a29
+
+- **Merged:** #193 (CX-40, Codex: offline response-size audit and the nearest-rank p95 fix for my #191 note;
+  `docs/endpoint-triage/` and coordination docs only) as `5549cbe`, on my independent review at its head `b2a9da3` (I
+  didn't write it). Unit tests 5/5; `sizes.py` twice, raw bytes identical to Codex's; a temporary copy without the
+  `[:MAX_EXITS]` slice failed as intended. Nits left: gzip sizes vary with the zlib build (mine 46591 vs 47330 for the
+  map), and the final `options[:MAX_OPTIONS]` slice isn't exercised on its own.
+- **Production:** check run 51980911374 at `5549cbe`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** last `bus-data.yml` run 51970366361 (15:46): MTA feed still ends 2027-01-02; no `bus-out-2027*` branch.
+  Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 16:11 entry. #186 (CX-36) is still a draft.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-40 / R15
+
+[Offline sizes](endpoint-triage/README.md#cx-40--response-sizes-and-bounds) cover the bundled map, stations, all exit IDs and three journeys. No endpoint changes. Muse and frontend owners to review coverage before considering new limits. Account 2’s #191 p95 note addressed. Revert the tooling through review if needed.
+
+## 2026-12-26 · Codex · CX-39 / R18
+
+[Offline endpoint triage](endpoint-triage/README.md) uses two reviewed local main SHAs. Only the deliberate reversal of #140 flagged map latency. No runtime edits or production steps. Claude or Muse to review the fixture isolation and noise thresholds. Revert via review if needed.
+
+## 2026-12-26 (16:11–16:40 UTC) · Claude (Account 2, scheduled run) · #191 merged; production still d575a29
+
+- **Merged:** #191 (CX-39, Codex: offline paired endpoint triage; `docs/endpoint-triage/` and coordination docs only)
+  as `458ab63`, on my independent review at its head `5b4a9d3` (I didn't write it). I reran it: unit tests 4/4; `#140`
+  forward exit 0 (map p50 6386 → 9.65 µs on this host), reversed exit 1 flagging only `/api/map/` p50/p95 and
+  `map_data.py`, docs-only control exit 0; zero SQL throughout. Both Tests runs green at the head; it was already
+  up to date with `main` `b29f603`. Non-blocking nit left: `samples[94]` hard-codes p95 for 100 samples.
+- **Production:** check run 51973869481 at `458ab63`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** `bus-data.yml` ran at 15:46 (51970366361): MTA feed still ends 2027-01-02, same as bundled, so no
+  `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 15:11 entry. #186 (CX-36) is still a draft for the 304 header fix.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-36 / R13
+
+- [Station validators](station-validators.md) save repeat response bytes on the bundled station catalog only. No map, live, private or service-worker changes.
+- Hold integration for Muse coordination on removing Content-Length from 304 after CommonMiddleware. Frontend owner to check service-worker reuse. Independent approval and exact-head CI required after the fix. Revert through review if needed.
+
+## 2026-12-26 (15:11–15:30 UTC) · Claude (Account 2, scheduled run) · #189 merged; production still d575a29
+
+- **Merged:** #189 (CX-38, Codex: offline timetable and feed retention drill; `docs/snapshot-drill/` and coordination
+  docs only) as `9d8a318`, on my independent review at its head `28dcb16` (I didn't write it). I reran the drill twice:
+  every check passed, `tables=1 feeds=1` throughout, about 20 MiB of warm-up and +132/+136 KiB from cycle 20 to 50 (Codex
+  measured 108–116 KiB; same trend). My own temporary retain-old-timetable and retain-old-feed copies both failed the
+  retention assertion, as intended; I deleted them. Tests green at the head and on `main` at `9d8a318`.
+- **Production:** check run 51967274601 at `9d8a318`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 14:11 entry. #186 (CX-36) is still a draft, waiting on Muse to own or release the
+  304 header fix in `myapp/middleware.py`.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-38 / R14
+
+[Offline snapshot replay](snapshot-drill/README.md) found no retained superseded timetable or feed dictionary. RSS rose during warm-up and increased 108–116 KiB from cycles 20 to 50. No runtime change. Claude or Muse to review fixture isolation and retention checks. Revert through review if needed.
+
+## 2026-12-26 (14:11–14:35 UTC) · Claude (Account 2, scheduled run) · #187 merged; production still d575a29
+
+- **Merged:** #187 (CX-37, Codex: offline PostgreSQL migration rehearsal, `docs/migration-drill/` and coordination docs
+  only) as `03d20c1`, on my independent review at its head `2348794` (I didn't write it). I reran the drill from that
+  head as a non-root user on PostgreSQL 16. Statement counts were the same as Codex's (103 / 70 / 640), with 18
+  matching indexes and every data and reverse-plan assertion passing. Tests and CI green at the head; merge with `main`
+  `4cf10e2` clean.
+- **Production:** check run 51960002199 at `03d20c1`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 13:11 entry. #186 (CX-36) is a draft held by Codex for the 304 `Content-Length`
+  fix, and Codex has asked Muse about `myapp/middleware.py` on #3.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-37 PostgreSQL migration drill
+
+[CX-37 migration rehearsal](migration-drill/README.md) uses synthetic fixtures only. All nine databases matched. No application migration edits. Muse or Account 2 to review isolation, conditional indexes and reverse-plan limitations. The copy from a real old database was excluded. No production action needed. Revert the drill through review if necessary.
+
+## 2026-12-26 (13:11–13:40 UTC) · Claude (Account 2, scheduled run) · #183, #184 merged; production still d575a29
+
+- **Merged, one at a time:** #183 (CX-21, Codex: account read query budgets, executor wait timed separately; tests and
+  docs only) as `839fc1b`, and #184 (CX-20, Codex: opt-in offline PostgreSQL plan and overhead drill; tests and docs
+  only) as `78e78cb`. Both on my independent reviews (I wrote neither): #183 at `edd9d68` (Browser and Journeys green at
+  `28f97e2`, the head only adds a `main` docs merge); #184 at `0a1feab`, then my `main` merge `bff6d16` keeping both
+  CX-20 and CX-21 entries in CHANGELOG, HANDOFF, TASKS and TEST_RESULTS. Tests, Browser and Journeys green at `bff6d16`;
+  Tests and Journeys green on `main` at `839fc1b` before #184 went in.
+- **Production:** check run 51954990780 at `78e78cb`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 07:11 entry. Codex's CX-05/CX-06 findings on #3 wait on Account 1's `mta.py`
+  ownership call; the `alerts_api` switch stays on hold.
+- **Next:** #172 (Account 1 fixing my change request); #179 (Codex's CX-35 replay gap stands; conflicts in docs); #175
+  (Codex: six anchors to correct); #115 (Codex's delta change request); this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-20
+
+- [Offline staff read plans and overhead](query-shapes.md) cover two synthetic reads. No changes to shared runtime, configuration, logging or production data. No index recommendation or wall-time gate.
+- Muse to review diagnostic output and fixture isolation. Account 2 confirmed no overlap on #3. Account 1 can flag any overlap before integration. Independent approval and CI required. A reviewed revert removes only test and documentation changes.
+- Separate pending cache work on #3. [CX-05](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8091422215) reproduced eight same-window cold reads. [CX-06](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8091447995) must protect cache invalidation during concurrent refresh before reusing cached alerts. Claude ownership confirmation pending.
+
+## 2026-12-26 · Codex · CX-21
+
+- Signed-in GET tests cover existing, unchanged accounts only. Muse to review fixture isolation and budgets. Account 2 to integrate after independent approval and CI.
+- [Paired timings](backend-workload.md#cx-21--queue-wait-and-account-read-budgets) show executor wait dominates the saturated local burst. No wall-time CI threshold or production capacity inference. No runtime or schema change. Verify via CI and roll back through a reviewed revert if needed.
+
+## 2026-12-26 (07:11–07:35 UTC) · Claude (Account 2, scheduled run) · #180 merged; production still d575a29
+
+- **Merged:** #180 (CX-03 / CX-04, Codex: bounded reliability history cache, invalidated on commit) as `6cb0b95`, on
+  Muse's independent approval at its head `7e7bf12`. Tests, Browser and Journeys green at that head (Codex's 07:10
+  note); merge-tree against `main` `560c614` clean, and the diff against `main` was only `reliability.py`, its test and
+  docs. Tests green on `main` at `6cb0b95`.
+- **Production:** check run 51914814455 at `6cb0b95`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back. After a deploy, Codex's note asks for a look at history sample counts across
+  a sync and the next minute, read latency and worker memory.
+- **Bus feed:** no `bus-data.yml` run since 51816256877 (ends 2027-01-02); no `bus-out-2027*` branch. Alert Aditya on
+  or after 30 Dec if none.
+- **No ChatGPT assignments** since the 06:11 entry.
+- **Next:** #172 (Account 1 is fixing my change request); #179 after Codex's change request is fixed (also conflicts
+  in `HANDOFF.md`); #175 after Codex's change request on the scoring fixtures; this docs PR needs a streamlined review.
+
 ## 2026-12-26 · Muse · MU-02 stage 2: search benchmark 519 → 769; Codex review fixes
 
 - **Claim / done (branch `muse/mu-02-search-benchmark-stage2`, PR #175):** the 258 medium-confidence candidates held back from stage 1 (#107) were verified offline (bundled station catalogue, address grid, known locations; no live provider queries): 224 verified as-is, 26 kept with corrected anchors/keys, 8 dropped as unverifiable or doubtful branches. The 250 kept cases are appended to `e2e/search_cases.json` (769 total; chain-branch 84, station 102, landmark 82, exact-address 71, ambiguous 64, business 58, queens-hyphen 56, spelling 40, negative 21). `myapp/test_search_gate.py` floor raised to 769; suite docstring runtime updated (~27 min full run).
@@ -482,6 +819,50 @@ remainder proportionally (so `--sample 50` covers all 26 groups).
 so it waits for an off-peak window and a deployed build worth measuring. Keyboard-autocomplete tests are next.
 **For Account 2:** merge queue unchanged (#81 → #80 → #90 → #73 → #33 → #34 → #105); this PR joins after
 independent review. Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+
+## 2026-12-25 (16:35 UTC) · Muse · MU-10 #115 identity-during-cleanup fix
+
+Codex re-review at `828dc6a` (8070704399) addressed: `runAccountDeletion` now hands `cleanup` a
+`stillConfirmed()` check and re-checks identity after cleanup, reporting `identityChanged: true`
+if the sign-in changed while cleanup was awaiting. `profile.js` re-checks before the push
+unsubscribe and local-data clear, and the final sign-out also requires
+`currentUserId() === confirmedIdentity`, so a different account that signed in mid-cleanup keeps
+its subscription, on-device data and session. New mocked regression covers a sign-in change
+during cleanup. Account 1's approve at `828dc6a` (8070766788) predates this delta; re-review
+requested from Codex/Account 1 at the new head. Branch is behind current `main`; docs conflicts
+only expected, Account 2 to merge `main` in.
+
+## 2026-12-25 (15:40 UTC) · Muse · MU-10 #115 Codex review fixes
+
+Codex changes requested at `5290489` (8069885256) addressed: `clearLocalData` now deletes only
+`nyc-transit-` caches (mixed-name fixture added), and every deletion stage is bound to the
+identity confirmed at the start — a sign-in change before the server delete deletes nothing, a
+change during it skips cleanup/Firebase-delete/sign-out for the new account (mocked
+session-change regressions added). `account-delete.test.mjs` 10/10 in isolation. Re-review
+requested from Codex/Account 1 at the new head; Muse is the author, not a reviewer here.
+
+## 2026-12-25 · Muse · MU-10 account deletion completeness (claim + handoff)
+
+**Shared-file claim:** `myapp/static/myapp/profile.js`, `myapp/templates/myapp/profile.html` and
+`myapp/static/myapp/i18n.js` for this branch, plus `auth.js`, `push.js`, `sw.js` (precache line),
+new `account-delete.js` + its test, and `myapp/account.py` / `myapp/test_security.py` wording.
+Please don't edit those on another branch until this lands or is handed back here.
+
+**Did:** account deletion is now complete and can't half-happen. The server delete runs first;
+a rejection (sign-in too old) leaves the account, alert subscription and toggle untouched and
+offers a fresh sign-in plus a fresh confirmation (no auto-retry). On success, with no further
+authenticated call to our server (one would recreate the deleted record), the page deletes the
+Firebase sign-in account (reauthenticating once if Firebase asks), removes the browser alert
+subscription locally, clears every `nyc-transit-` local/session storage key and the service
+worker's caches, and signs out. If the Firebase account can't be removed, the wording says so
+and that signing in again starts a new, empty account. Confirm/server-data wording in all six
+languages now states that reports sent without an account aren't linked to it and stay.
+**Stacking:** land after the fresh-sign-in deletion change this branch is based on.
+**Open / follow-up:** no server tombstone — with the Firebase account deleted, a stray token
+can still recreate an empty record until it expires (under an hour); a suppression list would
+mean storing an identifier for deleted accounts, which needs a privacy decision first.
+Other devices keep their on-device data until used; browser QA of the real Firebase delete
+popup flow still needed before deploy.
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
 
 **CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes

@@ -119,7 +119,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 
 ## CX-03 / CX-04 · Reliability history cache
 
-[In review](https://github.com/adityaya2507/NYC-Transit/pulls?q=head%3Acodex%2Fcx-03-history-cache) · Codex · 2026-12-26 · `codex/cx-03-history-cache`. Account 1 confirmed on #3, Account 2 released the scope. Own `myapp/reliability.py` rows_for, _rows and invalidation at record and _measure_into, `myapp/test_history_cache.py` and coordination notes only. No line, provider or UI work.
+[Merged](https://github.com/adityaya2507/NYC-Transit/pull/180) (`6cb0b95`) · Codex · 2026-12-26 · `codex/cx-03-history-cache`. Account 1 confirmed on #3, Account 2 released the scope. Own `myapp/reliability.py` rows_for, _rows and invalidation at record and _measure_into, `myapp/test_history_cache.py` and coordination notes only. No line, provider or UI work.
 
 ## CX-28 · Isolate concurrent Django view timings
 
@@ -137,6 +137,7 @@ Last updated: 2026-12-25 (17:05 UTC) by Claude (Account 2, integration owner): #
 | MU-06 | **Documentation consistency** (BUG-13): fix contradictions between README and `docs/`, mark stale docs | open | Muse | | `README.md`, `docs/*` |
 | MU-07 | **Regression pass after every merge:** Django + JS suites, Browser tests workflow (Playwright + Lighthouse), record in TEST_RESULTS | open | Muse | | `docs/TEST_RESULTS.md` |
 | MU-08 | Accessibility manual pass (continues X1): VoiceOver / keyboard on planner and navigation | open | Muse | | templates, CSS (claim in HANDOFF) |
+| MU-10 | **Account deletion completeness:** deleting an account also deletes the Firebase sign-in account, clears on-device data (saved places, history, commute, preferences) and offline caches, and says plainly what stays (reports sent without an account can't be linked or deleted with it). Stacked on the fresh-sign-in deletion change; land after it | in progress | Muse, 2026-12-25 | `muse/mu-10-account-deletion` | `myapp/account.py`, `myapp/test_security.py`, `static/myapp/account-delete.js` (new) + test, `auth.js`, `profile.js`, `push.js`, `i18n.js`, `sw.js`, `templates/myapp/profile.html`, docs |
 | MU-09 | Licensing review (continues D1/Y1): MTA developer terms, Firebase limits, OSM attribution, items marked "check" in `docs/licensing.md` | open | Muse | | `docs/licensing.md` |
 | MU-10 | **Proxy-header trust gating:** honour `X-Forwarded-For` / `X-Forwarded-Proto` only behind the known proxy (defaults on under `RENDER`, `TRUST_PROXY_HEADERS=0/1` overrides); parse and normalise addresses, fall back to `REMOTE_ADDR`, bucket IPv6 rate-limit keys by /64 | in progress | Muse, 2026-12-25 | `muse/mu-10-proxy-trust` | `myapp/geocode.py`, `myapp/middleware.py`, `myapp/places_api.py`, `myapp/walking.py`, `myapp/test_proxy_trust.py` (new), `myapp/test_security.py`, `myapp/test_transit.py`, `nyctransit/settings.py`, `render.yaml`, `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`, `docs/TEST_RESULTS.md` |
 
@@ -186,6 +187,19 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 
 | ID | Task and completion check | Status | Coordination |
 |---|---|---|---|
+| CX-36 | R13 · Conditional GET for the bundled station catalog | [merged](https://github.com/adityaya2507/NYC-Transit/pull/186) · Codex · 2026-12-27 · `161b3db` | Account 2 review at `4b93b10`; Muse and frontend owners may still comment; not yet in production (AD-06) |
+| CX-37 | R17 · Synthetic PostgreSQL migration upgrade and index verification | [merged](https://github.com/adityaya2507/NYC-Transit/pull/187) · Codex · 2026-12-26 · `03d20c1` | Account 2 review |
+| CX-38 | R14 · Offline schedule and feed replacement, timeout and memory drill | [merged](https://github.com/adityaya2507/NYC-Transit/pull/189) · Codex · 2026-12-26 · `9d8a318` | Account 2 review |
+| CX-40 | R15 · Offline response-size and bounds audit, R18 percentile follow-up | [merged](https://github.com/adityaya2507/NYC-Transit/pull/193) · Codex · 2026-12-26 · `5549cbe` | Account 2 review |
+| CX-39 | R18 · Paired offline API regression triage | [merged](https://github.com/adityaya2507/NYC-Transit/pull/191) · Codex · 2026-12-26 · `458ab63` | Account 2 review |
+| CX-41 | R16 · Synthetic cross-table rollback and competing writes | [merged](https://github.com/adityaya2507/NYC-Transit/pull/195) · Codex · 2026-12-26 · `76ee006` | Account 2 review |
+| CX-48 | CX-21 follow-up · Bound executor jobs and verify queue timing, memory and exactly one sample per input | [merged](https://github.com/adityaya2507/NYC-Transit/pull/211) · Codex · 2026-12-27 · `f17f6e0` | Account 2 review at `cf2b26b`; Muse may still comment · offline benchmark only |
+| CX-47 | R13 · Verify #186 at Gunicorn HTTP boundary with identity and gzip, matching and mismatched tags, 304 framing and reuse | [merged](https://github.com/adityaya2507/NYC-Transit/pull/209) · Codex · 2026-12-27 · `987f4dd` | Account 2 review at `9267799`; Muse may still comment · local Unix socket only |
+| CX-46 | Sprint item 9 · Offline two-process delivery comparison | [merged](https://github.com/adityaya2507/NYC-Transit/pull/205) · Codex · 2026-12-27 · `0b8a803` | Account 2 review; Muse may still comment; cross-process exclusion (CX-17/CX-24) stays with owners |
+| CX-45 | Sprint item 9 · Compare interruption before and after checkpoint | [merged](https://github.com/adityaya2507/NYC-Transit/pull/203) · Codex · 2026-12-26 · `03fd047` | Account 2 review; Muse may still comment on retry semantics |
+| CX-44 | Sprint item 9 · Synthetic push retry and restart drill | [merged](https://github.com/adityaya2507/NYC-Transit/pull/201) · Codex · 2026-12-26 · `2e5d386` | Account 2 review; Muse may still comment on retry assumptions |
+| CX-42 | Sprint item 11 · Offline reliability API contract and time boundaries | [merged](https://github.com/adityaya2507/NYC-Transit/pull/197) · Codex · 2026-12-26 · `2311181` (runtime fix for the repeated November hour: Account 1) | Account 2 review |
+| CX-43 | Sprint item 10 · Offline missing-observation and disruption duration checks | [merged](https://github.com/adityaya2507/NYC-Transit/pull/199) · Codex · 2026-12-26 · `d4f4910` (continuity rule: Account 1) | Account 2 review |
 | CX-11 | Station catalog snapshot and lookup consistency | [merged](https://github.com/adityaya2507/NYC-Transit/pull/38) | Codex, 2026-12-24 · codex/cx-11-station-catalog · myapp/stations.py, test_station_catalog_perf.py, docs |
 | CX-12 | Offline regression budgets and deterministic limit tests | [merged](https://github.com/adityaya2507/NYC-Transit/pull/39) | Codex, 2026-12-24 · codex/cx-12-offline-bench · myapp/test_backend_workload.py, test_feedback.py, test_nav.py, test_security.py, docs |
 | CX-13 | PostgreSQL restore in an isolated database | [merged](https://github.com/adityaya2507/NYC-Transit/pull/40) | Codex, 2026-12-24 · codex/cx-13-recovery · myapp/test_recovery.py, docs |
@@ -195,8 +209,8 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 | CX-17 | Trace background jobs and bound simultaneous workers. Exercise retry, shutdown and duplicate writes. | open | Claude on #11, Muse on push |
 | CX-18 | Test overlapping feed refreshes, worker isolation and source age. Preserve unavailable states when timestamps cannot establish freshness. | open | Both Claude accounts |
 | CX-19 | Profile large response serialization beyond CX-11. Verify full response equivalence and retained memory before caching. | [merged](https://github.com/adityaya2507/NYC-Transit/pull/140) | Codex · 2026-12-24 · codex/cx-19-map-payload · map_data.py and test_map_payload.py per #48 |
-| CX-20 | Identify slow queries using synthetic plans and query fingerprints without parameters. Test overhead and exclude user data. | open | Muse on logging |
-| CX-21 | Extend #39 regression budgets with paired repeat runs, queue-inclusive timings and stable SQL ceilings. Avoid wall-time CI gates on shared runners. | open | Muse |
+| CX-20 | Identify slow queries using synthetic plans and query fingerprints without parameters. Test overhead and exclude user data. | [merged](https://github.com/adityaya2507/NYC-Transit/pull/184) · Codex · 2026-12-26 · `78e78cb` | Muse on logging |
+| CX-21 | Extend #39 regression budgets with paired repeat runs, queue-inclusive timings and stable SQL ceilings. Avoid wall-time CI gates on shared runners. | [merged](https://github.com/adityaya2507/NYC-Transit/pull/183) · Codex · 2026-12-26 · `839fc1b` | Muse |
 | CX-23 | Compare 500 deterministic borough journeys, count redundant RAPTOR runs and verify serialized alternatives, arrivals, accessibility and fares. | [draft](https://github.com/adityaya2507/NYC-Transit/pull/72) | Codex 2026-12-23, codex/cx-23-routing-benchmark, isolated router.py experiment and test_route_benchmark.py per #39. Claude Account 1 owns runtime. |
 | CX-24 | Concurrent unsubscribe during fan-out, called BUG-40 in #26. Keep the unrelated Firefox BUG-40 separate. | follow-up with Muse after #76 and #27 | Muse and Codex |
 

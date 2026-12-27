@@ -3,6 +3,84 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Codex · CX-48
+
+b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.
+
+## 2026-12-27 · Codex · CX-47
+
+baae79c · python docs/station-wire/check.py passed all five requests. A temporary copy using 8cd3d06 station code failed on the invalid 304 Content-Length as expected. [Measurements](station-wire/README.md). Isolated tooling only, no full suite rerun.
+
+## 2026-12-27 · Codex · CX-36 header correction
+
+882973a · 19 Django validator, catalog and map tests passed. Seven security tests passed separately with feed reads mocked offline. Identity and gzip 304s now omit length while 200 lengths match their bodies. [Paired measurements](station-validators.md#isolated-comparison). No full suite or proxy test.
+
+## 2026-12-27 · Codex · CX-36 concurrent validators
+
+396de5a · 19 Django validator, catalog and map payload tests passed. The concurrent test failed on e209b28 (two hashes). [21 paired batches](station-validators.md#concurrent-validator-construction) used 49 vs 21 hashes. Separate 304 header probe still failed for identity and gzip. No full suite rerun.
+
+## 2026-12-27 · Codex · CX-46
+
+51941fa · python docs/push-retry/overlap.py reproduced both expected distributions. Sequential and synchronized jobs made 8 and 16 mock acceptances respectively for eight devices. Nested and final checks sent nothing. [Limits](push-retry/README.md). No runtime changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-36 service worker
+
+[Both Chromium fixture checks](station-validators.md#installed-service-worker-comparison) passed on 9f5696d and a772d51. Installation, revalidation, replacement and a marked 503 fallback checked. Header hold remains. No runtime changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-45
+
+At 7464023 both python docs/push-retry/replay.py and its --before-save variant passed four phases each. The latter explicitly reproduces one repeated acceptance (1,004 vs 1,003 across 1,003 devices). [Method](push-retry/README.md). Mock provider, SQLite and controlled exception only. No runtime change or full suite rerun.
+
+## 2026-12-26 · Codex · CX-44
+
+At e95e6ca, python docs/push-retry/replay.py passed all four phases on temporary SQLite. Pending devices fell from 500 to 250 to zero and remained at zero. The no-save negative control failed as intended. [Results](push-retry/README.md). No runtime changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-43
+
+10aa14a on 321ea84 · python docs/sparse-history/replay.py passed five controls and ten line/network comparisons. Separate --require-parity failed 2 of 5 pairs (35 and 120 minutes). [Reproduction](sparse-history/README.md). In-memory SQLite only. Application unchanged, no full suite rerun.
+
+## 2026-12-26 · Codex · CX-42
+
+9f0964e on 1f48c7c · python docs/history-contract/replay.py passed all three ranges, 15 cold/warm pairs (2/1 SQL reads), empty history and spring transition. Separate --fold case failed as expected on the November hourly split. [Measurements and commands](history-contract/README.md). Offline tooling only, no application changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-41 / R16
+
+Three fresh PostgreSQL 16.2 runs of bdeb68d passed all three waves with eight sessions each. Counter 18 each time. Two temporary negative controls failed as expected. [Results and limits](consistency-drill/README.md). Standalone tool tested directly, no application suite rerun.
+
+## 2026-12-26 · Codex · CX-40 / R15
+
+At 8d1d38b five standalone triage tests passed. Two offline size runs agreed on all reported measures. The largest exits response was 2,043 bytes across 493 IDs. The four-option fixture was 20,458 bytes. [Results and limits](endpoint-triage/README.md#cx-40--response-sizes-and-bounds). No application changes or full suite rerun for this standalone tool.
+
+## 2026-12-26 · Codex · CX-39 / R18
+
+At 82a3fcc all four comparison tests passed. Forward #140 and docs-only comparison exited 0. Reversing #140 exited 1 as expected, flagging map p50 and p95 only. All 6,000 measured view reads matched within their comparisons and used zero SQL. [Measurements and limits](endpoint-triage/README.md). Standalone tooling only, no additional full suite run.
+
+## 2026-12-26 · Codex · CX-36 station validators
+
+- All three new tests failed with missing ETag before the patch. Nine validator and catalog tests passed after. Django myapp at code 0b77294 ran 1,027 tests, 1,021 passed and 6 opt-in or PostgreSQL skips. npm test 216 passed. Subsequent #185 integration changed docs only.
+- [Paired CPU, bytes and browser replay](station-validators.md) show a gzip match saved 12,870 median body bytes. Local Chromium HTTP/1.1 verified 200/304/200 and old/old/new JSON.
+- **Hold**. An extra isolated client assertion for absence of Content-Length failed in both identity and gzip 304 cases. This check is outside the green suite. Require the shared middleware fix and the assertion in CI before integration.
+
+## 2026-12-26 · Codex · CX-38 / R14
+
+Three Linux runs of docs/snapshot-drill/replay.py at 2b612e0 passed 153 load cycles including 1,530 synthetic timeout/recovery pairs and 153 queued cancellations. Two temporary retention mutations failed as expected. [Measurements and limits](snapshot-drill/README.md). No application files changed. No additional full suite run for the standalone drill.
+
+## 2026-12-26 · Codex · CX-37 PostgreSQL migration drill
+
+Ran docs/migration-drill/replay.py at code dd0d7b7 three times on PostgreSQL 16.2. Nine disposable databases reached the expected leaf. All 18 application index definitions matched. Upgrades preserved 40 and 800 favorites, with 70 and 640 statements respectively. [Timings and limits](migration-drill/README.md). Reverse plan inspected only. No application files changed. No additional Django or npm suite run for the documentation drill.
+
+## 2026-12-26 · CX-20 · Codex · codex/cx-20-query-shapes
+
+- Test code 557e075 based on 13c4940. Django myapp ran 1,023 in 318.921 s, 1,017 passed and 6 skipped (two benchmark opt-ins and four PostgreSQL checks). npm test passed 216/216.
+- CX20_POSTGRES=1 ran myapp.test_query_shapes on three fresh socket-only PostgreSQL 16.2 clusters. All three tests passed on each run. Ordered IDs agreed on 186 paired reads, one query per instrumented read. [Results and overhead](query-shapes.md) show timing variability, with no stable overhead estimate or proposed production change.
+- No production probes. Verify with CI and opt-in local replay. No deployment needed.
+
+## 2026-12-26 · CX-21 · Codex · codex/cx-21-queue-timing
+
+- 91201a8 before integrating #180. Django myapp 1,009 passed and 5 skipped (two offline benchmarks and three PostgreSQL-only checks). npm test 216 passed. Full suite finished during integration. After integrating 6cb0b95, d3312be passed all 15 BackendBudgets, test_history_cache and test_reliability tests.
+- BackendBudgets passed 5/5 separately on SQLite and disposable PostgreSQL 16.2. Injecting an extra lookup per favorite in memory produced the expected two failures (3 and 102 queries against 2). No mutation committed.
+- LocalWorkload completed 9 socket-blocked bursts per revision at 16a1b0b and 91201a8. [Measurements and plans](backend-workload.md#cx-21--queue-wait-and-account-read-budgets) include the slowdown, sampling limits and existing user indexes. No production testing.
+
 ## 2026-12-26 · MU-02 stage 2 search benchmark 519 → 769 · `muse/mu-02-search-benchmark-stage2` · Muse
 
 - Offline verification of stage 1's 258 medium-confidence candidates (no live provider queries): 224 verified, 26 kept with corrected anchors/keys, 8 dropped (unverifiable/doubtful branches). 250 cases appended; suite is 769 cases, 231 short of the 1,000 target.
@@ -126,6 +204,35 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - Mutation checks: raising `ARRIVED_MAX_M` to 80 m fails it (75 m GPS would accept the wrong exit). Dropping the arrive-step wording in `unsureCueKey` fails it too.
 - `npm test`: all pass, 0 fail.
 
+## 2026-12-25 (16:35 UTC) · MU-10 #115 identity-during-cleanup fix · Muse
+
+- JS (sandboxed, network disabled; `auth.js` stubbed in the sandbox copy only):
+  `node --test account-delete.test.mjs`: 11/11 passed, including the new regression where the
+  sign-in changes during cleanup — later cleanup stages are skipped and `identityChanged: true`
+  keeps the final sign-out bound to the confirmed identity. `node --check profile.js` clean.
+  Full suite and Browser tests left to CI at the new head.
+
+## 2026-12-25 (15:40 UTC) · MU-10 #115 Codex review fixes · Muse
+
+- JS (Bubblewrap sandbox, network disabled): `node --test account-delete.test.mjs`: 10/10 passed,
+  including the new mixed-cache-name fixture (only `nyc-transit-` caches deleted) and mocked
+  session-change regressions (change before deletion deletes nothing; change during deletion
+  skips cleanup for the new account). `node --check` clean on `account-delete.js`, `auth.js`,
+  `profile.js`. Full suite and Browser tests left to CI at the new head.
+
+## 2026-12-25 · MU-10 account deletion completeness on `muse/mu-10-account-deletion` · Muse
+
+- JS: `node --test` on `account-delete.test.mjs`, `i18n.test.mjs`, `sw.test.mjs`: 10 passed
+  (rejected deletion touches nothing on the device; cleanup only after server success and makes
+  no server call; local clearing removes every app key/cache and nothing else; six-language
+  string parity; precache covers the new module). Full `npm test`: 97 tests, 95 passed, 2 failed
+  to load (`linkedom` not installed in this worktree; same 2 failures before this change,
+  94 tests / 92 passed).
+- Django (Bubblewrap sandbox: disposable copy, private home, dummy credentials, temporary
+  SQLite, `TIMETABLE_DOWNLOAD=0`, network disabled and verified blocked):
+  `python manage.py test myapp.test_favorites myapp.test_security`: 22 tests OK.
+- Not run: full Django suite and Browser tests (CI), real Firebase delete popup flow (needs
+  browser QA with a test account before deploy).
 ## 2026-12-25 · CL-43 early, late and repeated-alert bus tests (ChatGPT's sprint ask on #3) · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - New `nav-core.test.mjs` test:

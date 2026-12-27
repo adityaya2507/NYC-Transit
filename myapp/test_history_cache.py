@@ -1,0 +1,84 @@
+"""History cache contract with real commits and a controlled in-flight read."""
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from django.db import transaction
+from django.test import TransactionTestCase
+
+from . import reliability as history
+from .models import StatusSnapshot
+
+NOW = datetime(2026, 12, 25, 15, tzinfo=timezone.utc)
+
+
+class HistoryCacheTests(TransactionTestCase):
+    def setUp(self):
+        history._cache.clear()
+        self.addCleanup(history._cache.clear)
+        self.snap = StatusSnapshot.objects.create(taken_at=NOW, statuses={"G": "Good Service"})
+
+    def test_cold_then_warm_and_external_writer_expiry(self):
+        with self.assertNumQueries(1):
+            initial = history.rows_for(7, NOW)
+        StatusSnapshot.objects.filter(pk=self.snap.pk).update(statuses={"G": "Delays"})
+        with self.assertNumQueries(0):
+            self.assertIs(history.rows_for(7, NOW), initial)
+        with self.assertNumQueries(1):
+            rows = history.rows_for(7, NOW + timedelta(seconds=history.CACHE_SECONDS))
+        self.assertEqual(rows[0][1], {"G": "Delays"})
+
+    def test_committed_measurements_replace_primed_rows(self):
+        history.rows_for(7, NOW)
+        with patch.object(history, "measure", return_value=({"G": 123}, {}, {})):
+            history._measure_into(self.snap.pk)
+        self.assertEqual(history.rows_for(7, NOW)[0][1][history.HEADWAY_KEY], {"G": 123})
+
+    def test_record_commit_and_prune(self):
+        StatusSnapshot.objects.create(taken_at=NOW - timedelta(days=91), statuses={})
+        later = NOW + history.SNAPSHOT_EVERY
+        self.assertEqual(len(history.rows_for(90, later)), 1)
+        with transaction.atomic():
+            history.record({"G": {"status": "Delays"}}, now=later, headways={})
+            self.assertEqual(len(history.rows_for(90, later)), 2)
+        self.assertEqual(StatusSnapshot.objects.count(), 2)
+        rows = history.rows_for(90, later)
+        self.assertEqual([stamp for stamp, _ in rows], [NOW, later])
+
+    def test_rollback_cannot_publish_uncommitted_history(self):
+        with transaction.atomic():
+            StatusSnapshot.objects.filter(pk=self.snap.pk).update(statuses={})
+            self.assertEqual(history.rows_for(7, NOW)[0][1], {})
+            transaction.set_rollback(True)
+        self.assertEqual(history.rows_for(7, NOW)[0][1], self.snap.statuses)
+
+    def test_older_inflight_read_cannot_refill_after_measurement(self):
+        read = history._rows
+
+        def overlapping(since):
+            old = read(since)
+            with patch.object(history, "measure", return_value=({"G": 456}, {}, {})):
+                history._measure_into(self.snap.pk)
+            return old
+
+        with patch.object(history, "_rows", side_effect=overlapping):
+            history.rows_for(7, NOW)
+        self.assertEqual(history.rows_for(7, NOW)[0][1][history.HEADWAY_KEY], {"G": 456})
+
+    def test_minute_rollover_drops_overlapping_windows(self):
+        for minute in range(3):
+            for days in (1, 30, 90):
+                history.rows_for(days, NOW + timedelta(minutes=minute))
+        self.assertEqual(len(history._cache), 3)
+
+    def test_bounds_evict_oldest_without_truncating_oversize_results(self):
+        with patch.object(history, "MAX_HISTORY_ROWS", 2):
+            for days in (1, 7, 30):
+                history.rows_for(days, NOW)
+            self.assertEqual(list(history._cache), [7, 30])
+            oversized = [(NOW, {})] * 3
+            with patch.object(history, "_rows", return_value=oversized):
+                self.assertEqual(history.rows_for(90, NOW), oversized)
+            self.assertNotIn(90, history._cache)
+        with patch.object(history, "MAX_HISTORY_WINDOWS", 2):
+            history.rows_for(90, NOW)
+            self.assertEqual(list(history._cache), [30, 90])
