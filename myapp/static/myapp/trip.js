@@ -53,12 +53,28 @@ export function savePlan(from, to, result, now = Date.now(), store = globalThis.
   } catch (_) { /* storage full or blocked: nothing to keep */ }
 }
 
+/** Mark a cached itinerary as an offline saved copy and strip stale live/realtime flags. */
+export function markOfflineSavedPlan(result, savedAt) {
+  if (!result) return null;
+  const options = Array.isArray(result.options)
+    ? result.options.map((opt) => ({
+        ...opt,
+        live: false,
+        stale: true,
+        legs: Array.isArray(opt.legs)
+          ? opt.legs.map((leg) => ({ ...leg, live: false, realtime: false }))
+          : opt.legs,
+      }))
+    : result.options;
+  return { ...result, live: false, saved_at: savedAt, options };
+}
+
 /** The plan kept for this trip, marked with when it was made (`saved_at`), or null. */
 export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage) {
   try {
     const hit = JSON.parse(store.getItem(PLANS_KEY) || "[]").find((p) => p.key === planKey(from, to));
     if (!hit || now - hit.at >= SAVED_PLAN_MAX_AGE_MS || !hit.result?.options?.length) return null;
-    return { ...hit.result, saved_at: hit.at };
+    return markOfflineSavedPlan(hit.result, hit.at);
   } catch (_) { return null; }
 }
 

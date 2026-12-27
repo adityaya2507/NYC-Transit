@@ -1326,7 +1326,14 @@ function renderTripOptions() {
     notice.append(el("span", null, t("trip.stepFreeLinkOff")), restore);
     warnings.unshift(notice);
   }
-  if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
+  if (tripResult.saved_at) {
+    const savedBox = el("div", "trip-advisory saved-plan");
+    const retry = el("button", "btn small", t("home.retry"));
+    retry.type = "button";
+    retry.addEventListener("click", () => { lastPlan = { key: "", at: 0 }; maybePlan(); });
+    savedBox.append(el("span", null, t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })), retry);
+    warnings.push(savedBox);
+  }
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
   if (chosen.airtrain) { // this option takes the AirTrain: its own fare, not in the total (airtrain.py)
