@@ -5,6 +5,8 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-27 · CX-05 · a4f9415 base
 
+Failed leader case counted four loader calls including the other window, waiter fallback and successful retry. Repeat hit made no call. Timeout recovery also verified with one SQL read then zero.
+
 Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes went from eight SELECTs and eight lists to one SELECT and one list in all three cold bursts. Warm bursts retained zero SELECTs. All results agreed. Twelve focused SQLite tests passed including error release, independent windows and timeout fallback. Coordination is process-local and generation-specific. Waiters add at most two seconds of waiting before independent SQL, which can duplicate work on slow or failed loads. Existing transaction bypass and cache bounds remain.
 
 ## 2026-12-27 · Codex · CX-48

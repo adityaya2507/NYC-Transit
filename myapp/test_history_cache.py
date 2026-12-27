@@ -129,6 +129,10 @@ class HistoryCacheTests(TransactionTestCase):
                     self.assertIs(second.result(timeout=5), shared)
                     self.assertEqual(query.call_count, 3 if failure else 2)
                     self.assertFalse(history._history_pending)
+                    if failure:
+                        self.assertIs(history.rows_for(7, NOW), shared)
+                        self.assertIs(history.rows_for(7, NOW), shared)
+                        self.assertEqual(query.call_count, 4)
 
     def test_timed_out_waiter_reads_without_publishing(self):
         from threading import Event
@@ -140,3 +144,7 @@ class HistoryCacheTests(TransactionTestCase):
             with self.assertNumQueries(1):
                 self.assertEqual(len(history.rows_for(7, NOW)), 1)
             self.assertNotIn(7, history._cache)
+        with self.assertNumQueries(1):
+            retry = history.rows_for(7, NOW)
+        with self.assertNumQueries(0):
+            self.assertIs(history.rows_for(7, NOW), retry)
