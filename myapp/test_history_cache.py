@@ -148,3 +148,64 @@ class HistoryCacheTests(TransactionTestCase):
             retry = history.rows_for(7, NOW)
         with self.assertNumQueries(0):
             self.assertIs(history.rows_for(7, NOW), retry)
+
+    def test_new_generation_never_waits_for_obsolete_read(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+
+        started, release = Event(), Event()
+        old, new = [(NOW, {"G": "Delays"})], [(NOW, {"G": "Good Service"})]
+
+        def read(since):
+            if started.is_set():
+                return new
+            started.set()
+            if not release.wait(5):
+                raise AssertionError("old read stalled")
+            return old
+
+        with patch.object(history, "_rows", side_effect=read) as query, ThreadPoolExecutor(1) as pool:
+            first = pool.submit(history.rows_for, 7, NOW)
+            try:
+                self.assertTrue(started.wait(5))
+                pending = history._history_pending[history._history_generation, 7]
+                history._invalidate_history()
+                with patch.object(pending, "wait", side_effect=AssertionError("joined obsolete read")):
+                    self.assertIs(history.rows_for(7, NOW), new)
+            finally:
+                release.set()
+            self.assertIs(first.result(timeout=5), old)
+            self.assertIs(history.rows_for(7, NOW), new)
+            self.assertEqual(query.call_count, 2)
+            self.assertFalse(history._history_pending)
+
+    def test_serializers_preserve_shared_history(self):
+        from copy import deepcopy
+
+        rows = history.rows_for(7, NOW)
+        before = deepcopy(rows)
+        with self.assertNumQueries(1):  # summary also looks up the earliest snapshot
+            history.summary(7, NOW, route="G", bucket="hour")
+        with self.assertNumQueries(0):
+            history.analytics("G", 7, NOW)
+            self.assertIs(history.rows_for(7, NOW), rows)
+        self.assertEqual(rows, before)
+
+    def test_distinct_failed_windows_release_every_entry(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        group = Barrier(8, timeout=5)
+
+        def fail(since):
+            group.wait()
+            raise RuntimeError("offline")
+
+        def attempt(days):
+            with self.assertRaisesRegex(RuntimeError, "offline"):
+                history.rows_for(days, NOW)
+
+        with patch.object(history, "_rows", side_effect=fail), ThreadPoolExecutor(8) as pool:
+            list(pool.map(attempt, range(1, 81)))
+        self.assertFalse(history._history_pending)
+        self.assertFalse(history._cache)
