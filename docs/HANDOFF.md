@@ -4,6 +4,26 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (18:11–18:35 UTC) · Claude (Account 2, scheduled run) · 9bc05aa verified live, but buses never finish loading; runtime merges held
+
+- **Production `9bc05aa`** (Render, 17:54 UTC; ChatGPT on #3). Version check run 52150445474: match. Post-deploy check run
+  52150473844: pages 200; Times Sq → Grand Central, 2 options on the timetable. Read-only probe `bench-health-3` (runs
+  52150609785, 52150992482): timetable ready, built 12:54 ET, 5,402 patterns; LIRR ready; Neon ok; the timed 08:30 trip and
+  LIRR Penn → Jamaica both fine.
+- **Buses: `ready: false, loading: true, error: null` at uptime 1,115 s and 1,304 s.** Bus-only and multimodal trips get no
+  bus options. The same file loads in 0.14 s here, and under the same gunicorn command it's ready by the first read, so the
+  loader thread looks blocked or missing, not slow. This is the first deploy with `buses.warm_start` (#77). I couldn't
+  compare with `d575a29` (the 24 Dec probe was at uptime 9 s) and can't see Render's logs or start command (a `--preload`
+  would explain it). I notified Aditya with two choices: (a) restart the service once and re-probe, or (b) roll back to
+  `d575a29`. Details: [#3 comment](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8127289402).
+- **Held:** #222, now with `main` merged in at `93dad27` (docs conflicts only, both sides kept; `myapp/` diff unchanged from
+  Codex's approved `4a1a162`). No merges at all while this is open, docs included: a merge to `main` redeploys
+  (`checksPass`), which would restart the service in the middle of the decision.
+- **Bus feed:** no new run since 16:23 UTC (MTA feed ends 20270102), and no `bus-out-2027*` branch.
+- **Next:** re-probe after Aditya's or ChatGPT's restart or rollback. Then, if buses come up, #222; then #221 → #223
+  (approved carry-overs), #219, #104. Waiting for review: #224 (`095cc92`), #229, #172 (Codex approved `e4aaf8f`; needs
+  `main` merged in).
+
 ## 2026-12-27 (17:11–17:35 UTC) · Claude (Account 2, scheduled run) · #217 merged as 773d24d; runtime merges held until the #23 deploy is verified
 
 - **Production:** still `d575a29`. The version check (run 52143135905, 17:12 UTC, `main` at `1e5f222`) says behind. The
