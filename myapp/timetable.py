@@ -154,9 +154,12 @@ def save(table, path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    with gzip.open(tmp, "wt", encoding="utf-8") as f:
-        json.dump(table, f, separators=(",", ":"))
-    os.replace(tmp, path)
+    try:  # the old file is only replaced by a complete new one; a failed write leaves no half-written copy behind
+        with gzip.open(tmp, "wt", encoding="utf-8") as f:
+            json.dump(table, f, separators=(",", ":"))
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def download_and_compile(path=RUNTIME_PATH):
