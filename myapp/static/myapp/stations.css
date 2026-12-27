@@ -71,9 +71,12 @@
 .board-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .board-live { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .board-live:not(:empty)::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--live); animation: pulse 2.4s infinite; }
-.board-live[data-freshness="stale"] { color: var(--warn, #9A3B00); font-weight: var(--fw-medium); }
-.board-live[data-freshness="stale"]::before { background: var(--warn, #9A3B00); animation: none; }
-.board-live[data-freshness="scheduled"]::before { background: var(--muted); animation: none; }
+.board-live[data-freshness="stale"],
+.board-live[data-freshness="partial"] { color: var(--warn, #9A3B00); font-weight: var(--fw-medium); }
+.board-live[data-freshness="stale"]::before,
+.board-live[data-freshness="partial"]::before { background: var(--warn, #9A3B00); animation: none; }
+.board-live[data-freshness="scheduled"]::before,
+.board-live[data-freshness="unknown"]::before { background: var(--muted); animation: none; }
 .board-status { display: flex; flex-wrap: wrap; gap: 6px; }
 .board-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; text-decoration: none; font-weight: var(--fw-medium); font-size: var(--fs-footnote); background: var(--bad-bg); color: var(--bad); }
 .board-chip.planned { background: var(--planned-bg); color: var(--planned); }
