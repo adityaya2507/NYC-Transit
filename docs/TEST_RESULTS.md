@@ -9,6 +9,12 @@ Failed leader case counted four loader calls including the other window, waiter 
 
 Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes went from eight SELECTs and eight lists to one SELECT and one list in all three cold bursts. Warm bursts retained zero SELECTs. All results agreed. Twelve focused SQLite tests passed including error release, independent windows and timeout fallback. Coordination is process-local and generation-specific. Waiters add at most two seconds of waiting before independent SQL, which can duplicate work on slow or failed loads. Existing transaction bypass and cache bounds remain.
 
+## 2026-12-27 · Codex · launch checks on a4f9415
+
+- [Cache fixtures](cache-races/README.md) on disposable PostgreSQL 16.2. Two passed, three intentionally exposed unresolved alert consistency failures. No runtime patch.
+- Offline reliability, alert impact, alert polish and workload tests with provider access blocked and sync mocked unavailable, 20 passed and one timed workload skipped. Seven history tests passed. All nine workload tests passed separately with NYC_LOCAL_BENCH=1. JavaScript 226 passed after supplying the missing linkedom dependency from an identical lockfile. Full Django and browser suites not repeated locally for this docs-only change.
+- CX-48 repeated [the same endpoint mix](backend-workload.md) in a fresh process, eight consumers, three bursts per size. Median queued p95 was 6.966, 84.904 and 818.407 ms at 100, 1,000 and 10,000 inputs. At 10,000, median CPU was 0.856 s and final peak RSS 79,596 KiB versus 0.906 s and 79,980 KiB on the previous candidate. Prior p95 of 867.075 ms falls inside this run’s 762.336–929.376 ms range. No clear regression or demonstrated speedup. In-process synthetic measurements only.
+
 ## 2026-12-27 · Codex · CX-48
 
 b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.

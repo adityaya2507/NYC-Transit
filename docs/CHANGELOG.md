@@ -7,6 +7,8 @@ deploys, move those lines under the deployed commit and date.
 
 - CX-05 · Share concurrent history reads for the same window.
 
+- Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
+
 - Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,
   so trips use real times straight away instead of typical times for 1–2 minutes after every wake.
 - CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
