@@ -58,6 +58,7 @@ class StationValidatorTests(SimpleTestCase):
         self.assertTrue(tag.startswith('W/"'))
         self.assertEqual(compressed["ETag"], tag)
         for response in (plain, compressed):
+            self.assertEqual(int(response["Content-Length"]), len(response.content))
             self.assertIn("Accept-Encoding", response["Vary"])
             self.assertEqual(response["Cache-Control"], "no-cache")
         for encoding in ("gzip", "identity"):
@@ -71,6 +72,8 @@ class StationValidatorTests(SimpleTestCase):
                     self.assertEqual(response["Cache-Control"], "no-cache")
                     self.assertIn("Accept-Encoding", response["Vary"])
                     self.assertNotIn("Content-Encoding", response)
+                    self.assertNotIn("Content-Length", response)
+                    self.assertIn("X-Content-Type-Options", response)
 
     def test_reload_same_bytes_then_replace(self):
         with patch.object(stations, "CATALOG_PATH") as path:

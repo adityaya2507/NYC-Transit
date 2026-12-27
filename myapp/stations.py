@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Lock
 
 from django.http import HttpResponse, JsonResponse
+from django.http.response import ResponseHeaders
 from django.utils.cache import get_conditional_response
 from django.views.decorators.http import require_GET
 
@@ -45,6 +46,8 @@ class _Snapshot:
 
 
 _current = None
+# Non-reentrant. Protects snapshot publication and the first body/tag pair.
+# Do not call _snapshot() while holding it.
 _load_lock = Lock()
 
 
@@ -83,6 +86,16 @@ def resolve_name(name):
     return _snapshot().unique_names.get(name.casefold())
 
 
+class _NotModifiedHeaders(ResponseHeaders):
+    """Omit Content-Length only on catalog 304s (RFC 9110 section 8.6)."""
+
+    def __setitem__(self, key, value):
+        # CommonMiddleware measures the empty 304 body. The corresponding 200
+        # can have variable gzip padding, so we cannot supply its length.
+        if key.lower() != "content-length":
+            super().__setitem__(key, value)
+
+
 @require_GET
 def stations_api(request):
     body, etag = _snapshot().representation
@@ -91,4 +104,7 @@ def stations_api(request):
     response["Cache-Control"] = "no-cache"
     # GZipMiddleware skips short responses, including a bodyless 304.
     response["Vary"] = "Accept-Encoding"
-    return get_conditional_response(request, etag=etag, response=response)
+    response = get_conditional_response(request, etag=etag, response=response)
+    if response.status_code == 304:
+        response.headers = _NotModifiedHeaders(response.headers)
+    return response
