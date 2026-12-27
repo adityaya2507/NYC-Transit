@@ -44,3 +44,74 @@ class WarmStartTests(SimpleTestCase):
         from pathlib import Path
         text = (Path(buses.__file__).parent.parent / "nyctransit" / "wsgi.py").read_text()
         self.assertIn("buses.warm_start(", text)
+
+
+class OrphanedLoadTests(SimpleTestCase):
+    """Production 9bc05aa: buses said `loading: true` for good. Under gunicorn --preload the load began in the
+    parent; the forked worker kept the flag but not the thread. A load with no live thread here starts again."""
+
+    def setUp(self):
+        self.saved = dict(buses._state)
+
+    def tearDown(self):
+        buses._state.clear()
+        buses._state.update(self.saved)
+
+    def stuck(self, **kw):
+        buses._state.update({"buses": None, "loading": True, "error": None, "loader": None, "pid": None, **kw})
+
+    def test_a_flag_left_by_another_process_is_cleared_and_the_load_runs(self):
+        import os
+        import threading
+        alive = threading.Thread(target=lambda: None)
+        alive.is_alive = lambda: True  # a thread "alive" in the parent, but this is another process
+        self.stuck(loader=alive, pid=os.getpid() + 1)
+        with self.assertLogs("myapp.buses", level="WARNING"):
+            self.assertIsNotNone(buses.current(wait_seconds=60))
+        self.assertFalse(buses._state["loading"])
+
+    def test_a_flag_whose_thread_died_is_cleared(self):
+        import os
+        import threading
+        dead = threading.Thread(target=lambda: None)
+        dead.start()
+        dead.join()
+        self.stuck(loader=dead, pid=os.getpid())
+        with self.assertLogs("myapp.buses", level="WARNING"):
+            self.assertIsNotNone(buses.current(wait_seconds=60))
+
+    def test_health_restarts_a_stuck_load(self):
+        self.stuck()
+        with self.assertLogs("myapp.buses", level="WARNING"):
+            buses.status()
+        self.assertTrue(buses._state["loading"] or buses._state["buses"] is not None)
+        buses.current(wait_seconds=60)
+        self.assertTrue(buses.status()["ready"])
+
+    def test_a_load_really_under_way_is_left_alone(self):
+        import os
+        import threading
+        gate = threading.Event()
+        worker = threading.Thread(target=gate.wait, daemon=True)
+        worker.start()
+        self.stuck(loader=worker, pid=os.getpid())
+        try:
+            self.assertFalse(buses._orphaned(buses._state))
+            self.assertIsNone(buses.current())  # still loading: no second load started
+            self.assertIs(buses._state["loader"], worker)
+        finally:
+            gate.set()
+
+
+class PostForkTests(SimpleTestCase):
+    def test_gunicorn_restarts_the_loads_in_a_preloaded_worker(self):
+        import importlib.util
+        from pathlib import Path
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location("gconf", Path(__file__).resolve().parent.parent / "gunicorn.conf.py")
+        conf = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(conf)
+        with mock.patch("myapp.timetable.ensure_loaded") as ensure, mock.patch("myapp.buses.warm_start") as warm:
+            conf.post_fork(None, None)
+        ensure.assert_called_once()
+        warm.assert_called_once()

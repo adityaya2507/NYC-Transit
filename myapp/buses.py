@@ -21,6 +21,7 @@ import io
 import json
 import logging
 import math
+import os
 import threading
 import time
 from collections import Counter, defaultdict
@@ -478,8 +479,16 @@ class Buses:
         return ["north", "east", "south", "west"][int(((angle + 45) % 360) // 90)]
 
 
-_state = {"buses": None, "loading": False, "error": None}
+_state = {"buses": None, "loading": False, "error": None, "loader": None, "pid": None}
 _lock = threading.Lock()
+
+
+def _orphaned(state):
+    """True when `state` says a load is under way but no thread of this process is doing it (the load started in
+    gunicorn's parent before the worker was forked, so the worker has the flag but not the thread; or the thread
+    died). Production 9bc05aa sat on buses `loading: true` with no error for 17 min (Account 3 on #3)."""
+    loader = state.get("loader")
+    return bool(state.get("loading")) and (state.get("pid") != os.getpid() or loader is None or not loader.is_alive())
 
 
 def load(path=BUNDLED_PATH):
@@ -491,6 +500,9 @@ def current(wait_seconds=0.0):
     """The loaded bus schedule, or None. Starts loading in the background on first use; waits up
     to `wait_seconds` for it (the first trip after a restart that needs a bus waits once)."""
     with _lock:
+        if _orphaned(_state):
+            log.warning("buses: a load was marked under way with no thread doing it; starting it again")
+            _state["loading"] = False
         if _state["buses"] is None and not _state["loading"] and _state["error"] is None and BUNDLED_PATH.exists():
             _state["loading"] = True
 
@@ -503,7 +515,9 @@ def current(wait_seconds=0.0):
                 finally:
                     _state["loading"] = False
 
-            threading.Thread(target=work, name="buses", daemon=True).start()
+            _state["loader"] = threading.Thread(target=work, name="buses", daemon=True)
+            _state["pid"] = os.getpid()
+            _state["loader"].start()
     deadline = time.time() + wait_seconds
     while _state["buses"] is None and _state["loading"] and time.time() < deadline:
         time.sleep(0.1)
@@ -549,6 +563,8 @@ def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
 
 def status(today=None):
     b = _state["buses"]
+    if _orphaned(_state):  # say so, and start again: a stuck flag must not hide the schedule for good
+        current()
     return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],
             "built": b.built if b else None, "patterns": len(b.patterns) if b else 0,
             "covers": [b.first, b.last] if b else None,
