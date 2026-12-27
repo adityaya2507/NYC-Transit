@@ -69,3 +69,14 @@ test("resetSettings clears nyc-transit-a11y and resets documentElement classes",
     globalThis.document = prevDoc;
   }
 });
+
+test("resolveInitialStepFree honors legacy nav-only state and explicit URL overrides", async () => {
+  const { resolveInitialStepFree } = await import("./nav-settings.js");
+  // Legacy nav-only state: nyc-transit-prefs has false/unset, nyc-transit-nav-settings has true
+  assert.equal(resolveInitialStepFree(new URLSearchParams(""), false, true), true);
+  assert.equal(resolveInitialStepFree(new URLSearchParams(""), true, false), true);
+  assert.equal(resolveInitialStepFree(new URLSearchParams(""), false, false), false);
+  // Explicit URL overrides win in both directions
+  assert.equal(resolveInitialStepFree(new URLSearchParams("step_free=0"), true, true), false);
+  assert.equal(resolveInitialStepFree(new URLSearchParams("step_free=1"), false, false), true);
+});

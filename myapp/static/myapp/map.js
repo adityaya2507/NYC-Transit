@@ -39,7 +39,7 @@ import {
 import { distanceM, navStages } from "./nav-core.js";
 import { kindIcon, nearbyPicker, reverseGeocode, walkText } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
-import { navSettings, openNavSettings, saveNavSettings } from "./nav-settings.js";
+import { navSettings, openNavSettings, resolveInitialStepFree, saveNavSettings } from "./nav-settings.js";
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 import { parseRequest } from "./assistant.js";
@@ -2014,7 +2014,7 @@ async function start() {
   const from = placeFromUrl(params, "from");
   const to = placeFromUrl(params, "to");
   renderExcludeChips();
-  if (params.get("step_free") === "1" || (!params.has("step_free") && MODE === "plan" && getPrefs().stepFree)) $("trip-step-free").checked = true;
+  $("trip-step-free").checked = resolveInitialStepFree(params, getPrefs().stepFree, navSettings().stepFree);
   setTripping(Boolean(from || to));
   renderQuickPicks();
   if (params.get("travel") === "walk") setTravel("walk", false);

@@ -62,6 +62,14 @@ export function resetNavSettings() {
   return next;
 }
 
+/** Resolve initial planner/map step-free state: explicit URL override wins over unified legacy/current prefs. */
+export function resolveInitialStepFree(params, prefsStepFree, navStepFree) {
+  const raw = params?.get?.("step_free");
+  if (raw === "1") return true;
+  if (raw === "0") return false;
+  return Boolean(prefsStepFree || navStepFree);
+}
+
 /** Seconds on foot, adjusted for the rider's own pace. */
 export const paced = (seconds) => seconds / (WALK_SPEEDS[navSettings().speed] || 1);
 
@@ -133,12 +141,13 @@ export function openNavSettings() {
   const state = el("p", "meta", "…");
   loc.append(state, el("p", "meta", t("set.locHow")));
   permissionText().then((text) => { state.textContent = text; });
-  const reset = el("button", "text-btn", t("a11y.reset"));
+  const reset = el("button", "text-btn nav-settings-reset", t("a11y.reset"));
   reset.type = "button";
   reset.addEventListener("click", () => {
     resetNavSettings();
     dialog.close();
-    openNavSettings();
+    const reopened = openNavSettings();
+    reopened?.querySelector?.(".nav-settings-reset")?.focus();
   });
   form.append(loc, el("p", "meta set-limits", t("set.limits")), reset);
   dialog.append(head, form);
