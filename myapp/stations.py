@@ -15,22 +15,18 @@ CATALOG_PATH = Path(__file__).with_name("data") / "stations.json"
 class _Snapshot:
     def __init__(self):
         self.data = json.loads(CATALOG_PATH.read_text())
-        self._payload = None
+        self._representation = None
 
     @property
-    def payload(self):
-        # Cache bytes only. Headers and cookies belong to individual responses.
-        # cached_property permits duplicate first evaluations on Python 3.12+.
-        if self._payload is None:
+    def representation(self):
+        # Publish the bytes and weak tag together. Concurrent first requests
+        # must not serialize or hash the same revision more than once.
+        if self._representation is None:
             with _load_lock:
-                if self._payload is None:
-                    self._payload = JsonResponse(self.data).content
-        return self._payload
-
-    @cached_property
-    def etag(self):
-        # Compression changes bytes (including random padding), not catalog semantics.
-        return f'W/"{hashlib.sha256(self.payload).hexdigest()}"'
+                if self._representation is None:
+                    body = JsonResponse(self.data).content
+                    self._representation = body, f'W/"{hashlib.sha256(body).hexdigest()}"'
+        return self._representation
 
     @cached_property
     def by_id(self):
@@ -89,10 +85,10 @@ def resolve_name(name):
 
 @require_GET
 def stations_api(request):
-    snapshot = _snapshot()
-    response = HttpResponse(snapshot.payload, content_type="application/json")
-    response["ETag"] = snapshot.etag
+    body, etag = _snapshot().representation
+    response = HttpResponse(body, content_type="application/json")
+    response["ETag"] = etag
     response["Cache-Control"] = "no-cache"
     # GZipMiddleware skips short responses, including a bodyless 304.
     response["Vary"] = "Accept-Encoding"
-    return get_conditional_response(request, etag=snapshot.etag, response=response)
+    return get_conditional_response(request, etag=etag, response=response)

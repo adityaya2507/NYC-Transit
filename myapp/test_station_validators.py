@@ -1,9 +1,13 @@
 """HTTP revalidation for the bundled catalog only."""
 import gzip
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.http import JsonResponse
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 
 from . import stations
 
@@ -14,6 +18,35 @@ class StationValidatorTests(SimpleTestCase):
     def setUp(self):
         stations.catalog.cache_clear()
         self.addCleanup(stations.catalog.cache_clear)
+
+    def test_concurrent_first_responses_hash_once_per_revision(self):
+        stations.catalog()  # Typical after a station lookup, before the first API read.
+        request = RequestFactory().get(URL)
+        workers = 8
+        start = Barrier(workers, timeout=10)
+        calls = []
+
+        def digest(data):
+            calls.append(len(data))
+            return hashlib.sha256(data)
+
+        def read():
+            start.wait()
+            return stations.stations_api(request)
+
+        with patch.object(stations, "hashlib", SimpleNamespace(sha256=digest)):
+            with ThreadPoolExecutor(workers) as pool:
+                jobs = [pool.submit(read) for _ in range(workers)]
+                responses = [job.result(timeout=10) for job in jobs]
+            body = responses[0].content
+            self.assertEqual(calls, [len(body)])
+            tag = f'W/"{hashlib.sha256(body).hexdigest()}"'
+            for response in responses:
+                self.assertEqual(response.content, body)
+                self.assertEqual(response["ETag"], tag)
+            stations.catalog.cache_clear()
+            self.assertEqual(stations.stations_api(request)["ETag"], tag)
+            self.assertEqual(calls, [len(body), len(body)])
 
     def test_variants_share_weak_tag_and_revalidate_without_body(self):
         plain = self.client.get(URL)
