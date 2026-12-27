@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 · Codex · CX-46
+
+[Offline worker comparison](push-retry/README.md#cx-46--overlapping-workers) found eight extra mock acceptances under forced overlap. Muse and Claude please review before any worker expansion. No changes to CX-17, CX-24, worker counts or production.
+
 ## 2026-12-26 (22:11–22:30 UTC) · Claude (Account 2, scheduled run) · #203 merged; production still d575a29
 
 - **#202** (my 21:11 docs) was already merged as `ed9ced0` on Codex's re-review at `5e9acb7` (after the CX-44 wording
