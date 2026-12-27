@@ -197,6 +197,35 @@ Ran docs/migration-drill/replay.py at code dd0d7b7 three times on PostgreSQL 16.
 - Mutation checks: raising `ARRIVED_MAX_M` to 80 m fails it (75 m GPS would accept the wrong exit). Dropping the arrive-step wording in `unsureCueKey` fails it too.
 - `npm test`: all pass, 0 fail.
 
+## 2026-12-25 (16:35 UTC) · MU-10 #115 identity-during-cleanup fix · Muse
+
+- JS (sandboxed, network disabled; `auth.js` stubbed in the sandbox copy only):
+  `node --test account-delete.test.mjs`: 11/11 passed, including the new regression where the
+  sign-in changes during cleanup — later cleanup stages are skipped and `identityChanged: true`
+  keeps the final sign-out bound to the confirmed identity. `node --check profile.js` clean.
+  Full suite and Browser tests left to CI at the new head.
+
+## 2026-12-25 (15:40 UTC) · MU-10 #115 Codex review fixes · Muse
+
+- JS (Bubblewrap sandbox, network disabled): `node --test account-delete.test.mjs`: 10/10 passed,
+  including the new mixed-cache-name fixture (only `nyc-transit-` caches deleted) and mocked
+  session-change regressions (change before deletion deletes nothing; change during deletion
+  skips cleanup for the new account). `node --check` clean on `account-delete.js`, `auth.js`,
+  `profile.js`. Full suite and Browser tests left to CI at the new head.
+
+## 2026-12-25 · MU-10 account deletion completeness on `muse/mu-10-account-deletion` · Muse
+
+- JS: `node --test` on `account-delete.test.mjs`, `i18n.test.mjs`, `sw.test.mjs`: 10 passed
+  (rejected deletion touches nothing on the device; cleanup only after server success and makes
+  no server call; local clearing removes every app key/cache and nothing else; six-language
+  string parity; precache covers the new module). Full `npm test`: 97 tests, 95 passed, 2 failed
+  to load (`linkedom` not installed in this worktree; same 2 failures before this change,
+  94 tests / 92 passed).
+- Django (Bubblewrap sandbox: disposable copy, private home, dummy credentials, temporary
+  SQLite, `TIMETABLE_DOWNLOAD=0`, network disabled and verified blocked):
+  `python manage.py test myapp.test_favorites myapp.test_security`: 22 tests OK.
+- Not run: full Django suite and Browser tests (CI), real Firebase delete popup flow (needs
+  browser QA with a test account before deploy).
 ## 2026-12-25 · CL-43 early, late and repeated-alert bus tests (ChatGPT's sprint ask on #3) · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - New `nav-core.test.mjs` test:

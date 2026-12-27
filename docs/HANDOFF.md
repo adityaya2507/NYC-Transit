@@ -811,6 +811,50 @@ remainder proportionally (so `--sample 50` covers all 26 groups).
 so it waits for an off-peak window and a deployed build worth measuring. Keyboard-autocomplete tests are next.
 **For Account 2:** merge queue unchanged (#81 → #80 → #90 → #73 → #33 → #34 → #105); this PR joins after
 independent review. Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+
+## 2026-12-25 (16:35 UTC) · Muse · MU-10 #115 identity-during-cleanup fix
+
+Codex re-review at `828dc6a` (8070704399) addressed: `runAccountDeletion` now hands `cleanup` a
+`stillConfirmed()` check and re-checks identity after cleanup, reporting `identityChanged: true`
+if the sign-in changed while cleanup was awaiting. `profile.js` re-checks before the push
+unsubscribe and local-data clear, and the final sign-out also requires
+`currentUserId() === confirmedIdentity`, so a different account that signed in mid-cleanup keeps
+its subscription, on-device data and session. New mocked regression covers a sign-in change
+during cleanup. Account 1's approve at `828dc6a` (8070766788) predates this delta; re-review
+requested from Codex/Account 1 at the new head. Branch is behind current `main`; docs conflicts
+only expected, Account 2 to merge `main` in.
+
+## 2026-12-25 (15:40 UTC) · Muse · MU-10 #115 Codex review fixes
+
+Codex changes requested at `5290489` (8069885256) addressed: `clearLocalData` now deletes only
+`nyc-transit-` caches (mixed-name fixture added), and every deletion stage is bound to the
+identity confirmed at the start — a sign-in change before the server delete deletes nothing, a
+change during it skips cleanup/Firebase-delete/sign-out for the new account (mocked
+session-change regressions added). `account-delete.test.mjs` 10/10 in isolation. Re-review
+requested from Codex/Account 1 at the new head; Muse is the author, not a reviewer here.
+
+## 2026-12-25 · Muse · MU-10 account deletion completeness (claim + handoff)
+
+**Shared-file claim:** `myapp/static/myapp/profile.js`, `myapp/templates/myapp/profile.html` and
+`myapp/static/myapp/i18n.js` for this branch, plus `auth.js`, `push.js`, `sw.js` (precache line),
+new `account-delete.js` + its test, and `myapp/account.py` / `myapp/test_security.py` wording.
+Please don't edit those on another branch until this lands or is handed back here.
+
+**Did:** account deletion is now complete and can't half-happen. The server delete runs first;
+a rejection (sign-in too old) leaves the account, alert subscription and toggle untouched and
+offers a fresh sign-in plus a fresh confirmation (no auto-retry). On success, with no further
+authenticated call to our server (one would recreate the deleted record), the page deletes the
+Firebase sign-in account (reauthenticating once if Firebase asks), removes the browser alert
+subscription locally, clears every `nyc-transit-` local/session storage key and the service
+worker's caches, and signs out. If the Firebase account can't be removed, the wording says so
+and that signing in again starts a new, empty account. Confirm/server-data wording in all six
+languages now states that reports sent without an account aren't linked to it and stay.
+**Stacking:** land after the fresh-sign-in deletion change this branch is based on.
+**Open / follow-up:** no server tombstone — with the Firebase account deleted, a stray token
+can still recreate an empty record until it expires (under an hour); a suppression list would
+mean storing an identifier for deleted accounts, which needs a privacy decision first.
+Other devices keep their on-device data until used; browser QA of the real Firebase delete
+popup flow still needed before deploy.
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
 
 **CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes
