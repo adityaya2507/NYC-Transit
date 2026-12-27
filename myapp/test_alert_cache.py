@@ -66,3 +66,41 @@ class AlertReadBoundaries(TransactionTestCase):
                 replace("replacement")
                 self.assertEqual(pool.submit(separate_reader).result(timeout=5), ["initial"])
             self.assertEqual(ids(), ["replacement"])
+
+    def test_overlapping_writers_commit_in_reverse_start_order(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires PostgreSQL concurrent writers")
+        from threading import Event
+
+        started, resume = Event(), Event()
+
+        def first_writer():
+            try:
+                with transaction.atomic():
+                    self.assertEqual(ids(), ["initial"])
+                    started.set()
+                    if not resume.wait(5):
+                        raise AssertionError("second writer stalled")
+                    replace("last-commit")
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(first_writer)
+            try:
+                self.assertTrue(started.wait(5))
+                replace("first-commit")
+                self.assertEqual(ids(), ["first-commit"])
+            finally:
+                resume.set()
+            first.result(timeout=5)
+
+        committed = list(ServiceAlert.objects.values_list("alert_id", flat=True))
+        self.assertEqual(committed, ["last-commit"])
+        self.assertEqual(ids(), committed)
+        with transaction.atomic():
+            replace("aborted")
+            self.assertEqual(ids(), ["aborted"])
+            transaction.set_rollback(True)
+        with self.assertNumQueries(0):
+            self.assertEqual(ids(), committed)
