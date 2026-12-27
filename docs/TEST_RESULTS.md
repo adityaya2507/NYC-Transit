@@ -11,6 +11,13 @@ Five PostgreSQL checks now pass including overlapping writer transactions commit
 
 Disposable PostgreSQL 16.2 went from one of four to four of four alert consistency checks passing. Warm repeat used zero queries. SQLite focused checks passed 19 with two skips. JS unchanged, 226 passed on base. Full suite left to CI.
 
+
+## 2026-12-27 · Muse · MU-07 health-test fixture
+
+Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite runs in CI
+on the PR head, since repository code execution here requires the verified isolated setup.
+Expected: `myapp.test_security` passes offline without live feed reads (Codex measured
+25.94 s unmocked vs 0.174 s mocked with sockets blocked, PR #3 comment 8111492540).
 ## 2026-12-27 · Codex · launch checks on a4f9415
 
 - [Cache fixtures](cache-races/README.md) on disposable PostgreSQL 16.2. Two passed, three intentionally exposed unresolved alert consistency failures. No runtime patch.
