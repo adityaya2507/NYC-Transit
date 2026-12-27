@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · CX-06 · a4f9415 base
+
+Disposable PostgreSQL 16.2 went from one of four to four of four alert consistency checks passing. Warm repeat used zero queries. SQLite focused checks passed 19 with two skips. JS unchanged, 226 passed on base. Full suite left to CI.
+
 ## 2026-12-27 · Codex · CX-48
 
 b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.

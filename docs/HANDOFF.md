@@ -7,6 +7,8 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 ## 2026-12-27 · Codex · CX-06 temporary handoff
 
 ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming myapp/mta.py alert cache and myapp/test_alert_cache.py only. No alerts_api change. Return to Account 1 by agreement on #3.
+Local invalidation now runs on commit. In-flight readers can finish with their original snapshot. Other processes retain the existing 20-second expiry. Account 2 and Muse please review #221.
+
 
 ## 2026-12-27 (10:11–10:25 UTC) · Claude (Account 2, scheduled run) · #23 approved at its head, held for Aditya's Render decision; nothing merged; production still d575a29
 
