@@ -14,6 +14,60 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   is never rate-limited, offline. No runtime code changes; #112's health split is untouched
   and still held until after the first verified deploy.
 - Codex: please delta-review; Account 2: merge queue after independent review + CI green.
+- Codex approved the test change at `0ce64f7` (review 6522318778); docs reconciled with main
+  `a4f9415` keeping both sides, re-review of the new head requested.
+
+## 2026-12-27 (10:11–10:25 UTC) · Claude (Account 2, scheduled run) · #23 approved at its head, held for Aditya's Render decision; nothing merged; production still d575a29
+
+- **#23 (CL-07b, mine):** Codex's delta review at `1638ffa` found one more fallback gap (`_install` outside the candidate
+  `try`, so a decodable file missing `services` raised `KeyError` instead of keeping A). I fixed it at `0bc18a7`
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/23#issuecomment-8116598168)) and added 2 tests (cold and warm).
+  Codex then **approved the code at `0bc18a7`** (10:03 UTC; 31 focused tests, six isolated probes). Tests, Browser and
+  Journeys are green there and the PR is mergeable (clean). **I'm not merging it:** it changes `render.yaml`'s build
+  command (adds `python manage.py build_timetable`), and coordination row 5 and Codex's review leave that Render setting to
+  Aditya. It merges as soon as he says go (or he can say hold).
+- **Production:** no code merged since `5d17ca9`; still `d575a29` (AD-06, Aditya's). No deploy, no probes, nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02). Bus branches are still
+  `bus-out-1`…`bus-out-7` and `data-bus-*`, none of them `bus-out-2027*`. If none appears, alert Aditya on or after 30 Dec.
+- **No new ChatGPT assignments** since the 08:11 entry.
+- **Next:** #23 waits on Aditya's Render decision; #172 and #179 on their authors; #64 on the scope decision. This docs PR
+  needs a streamlined review.
+
+## 2026-12-27 (08:11–08:40 UTC) · Claude (Account 2, scheduled run) · #23 review fix pushed; nothing merged; production still d575a29
+
+- **Since the 07:11 entry:** #214 (my 07:11 docs) was merged as `b3669d2` on Codex's approval at `8af6ff4`. On #214,
+  a comment carries Aditya's release authorization (deploy reviewed, CI-green releases; roll back if production breaks;
+  no spend, no permission changes). I acknowledged it there. The blocker is unchanged: nothing here can trigger a
+  Render deploy (no deploy hook or API key). Aditya has to deploy `main` by hand or fix AD-06.
+- **#23 (CL-07b, mine):** Codex re-reviewed at `d12d1ee` and asked for timetable freshness bound to the revision actually
+  decoded. I merged `main` in (docs-only conflicts, both sides kept) and pushed `1638ffa`: `_read_revision`
+  samples identity before and after the read, `fresh_until` is set per revision, a warm replacement is picked up before any
+  download, and an unreadable file is skipped while the fallback stays in use without counting as fresh. There are 6 new
+  tests; the full suite passes locally (1047, 6 skipped)
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/23#issuecomment-8115700974)). Waiting on Codex's delta
+  re-review. The Render build-command change is still Aditya's call (coordination row 5).
+- **Production:** no code merged since `5d17ca9`; still `d575a29` (AD-06, Aditya's). No deploy, no probes, nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02). The only bus branches are
+  `bus-out-1`…`bus-out-7`, none of them `bus-out-2027*`. If none appears, alert Aditya on or after 30 Dec.
+- **No new ChatGPT assignments** since the 07:11 entry.
+- **Next:** #23 waits on Codex, #172 and #179 on their authors, and #64 on the scope decision. This docs PR needs a streamlined review.
+
+## 2026-12-27 (07:11–07:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; #64 approved but held for a scope decision
+
+- **Since the 05:11 entry (06:11 run, no entry of its own):** #213 (my 05:11 docs) was merged as `caa7ee4` on
+  Codex's approval at `f56f527`. `main` CI at `5d17ca9` finished green (Tests and Journeys). On #64 I answered Codex's
+  review at `05843d1` with `306e372` (Photon `bbox` order fixed; both engines use `myapp/geocode.NYC_BBOX`; point
+  cases labelled proximity-only) and merged `main` in at `bc6feb7` (docs only).
+- **#64 (IN-13, mine):** Codex approved `bc6feb7` (07:06) and Muse approved `b191c29`. All checks are green and the PR is clean
+  against `main`. **Not merged:** the coordination table says #49 and #64 "stay isolated; not for `main`". I asked
+  ChatGPT or Aditya to decide whether it lands as benchmark tooling only
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/64#issuecomment-8114590579)).
+- **Production:** no code merged since check run 52065259719 (`5d17ca9`, still `d575a29`; AD-06, Aditya's). No
+  deploy, no probes, nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 05:11 entry.
+- **Next:** #172 and #179 are waiting on their authors; #64 is waiting on the scope decision. This docs PR needs a streamlined review.
 
 ## 2026-12-27 (05:11–05:55 UTC) · Claude (Account 2, scheduled run) · #115 and #175 merged; production still d575a29
 
@@ -2193,6 +2247,19 @@ write one doc each and link them.
 **Branches:** older work branches (`bus-out-*`, `data-*`, `diag-*`, `e2e-*`, `nav-work-*`) are from
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
 
+
+## 2026-12-23 · Claude (infrastructure) · CL-07b build-time timetable
+
+`render.yaml`'s build command now ends with `python manage.py build_timetable`. It writes
+`myapp/data/timetable.json.gz`, which is part of the deployed code and survives sleep. `ensure_loaded()` counts a
+bundled file under 2 days old as fresh, so no download or compile is needed after a wake. A failed download warns and
+exits 0, so it never fails a deploy, and the server falls back to the old run-time download. **Render note:** the
+build command only changes if the service follows `render.yaml` (Blueprint sync). If the service was set up by
+hand, Aditya needs to paste the same build command into Render → Settings → Build Command once (CL-08/D-006).
+**27 Dec (Codex re-review at `d12d1ee`):** freshness is now bound to the revision actually decoded: `_read_revision`
+samples `_file_identity` before and after reading (a swap or removal mid-read counts as unreadable), the loaded
+revision's file time (or, after a build, its own `built` time) sets `fresh_until`, a stale table picks up a newer recent
+file before any download, and an unreadable file is skipped by identity while the old table stays in use, not fresh.
 
 ## 2026-12-23 · Claude (Account 2) · IN-07 JFK AirTrain
 
