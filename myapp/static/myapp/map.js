@@ -39,7 +39,7 @@ import {
 import { distanceM, navStages } from "./nav-core.js";
 import { kindIcon, nearbyPicker, reverseGeocode, walkText } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
-import { navSettings, openNavSettings, resolveInitialStepFree, saveNavSettings } from "./nav-settings.js";
+import { buildShareUrl, isStepFreeLinkOverride, navSettings, openNavSettings, resolveInitialStepFree, saveNavSettings } from "./nav-settings.js";
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 import { parseRequest } from "./assistant.js";
@@ -1140,7 +1140,7 @@ function renderExcludeChips() {
 
 async function shareTrip() {
   updateTripUrl();
-  const url = window.location.href;
+  const url = buildShareUrl(window.location.href);
   const title = t("trip.to", { place: placeName(tripTo) });
   try {
     if (navigator.share) { await navigator.share({ title, url }); return; }
@@ -1318,6 +1318,14 @@ function renderTripOptions() {
   const named = new Set(chosen.accessibility?.stations?.station_not_step_free || []); // said below, by stepFreeNotes
   const warnings = (tripResult.not_step_free || []).filter((name) => !named.has(name))
     .map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
+  if (isStepFreeLinkOverride(new URLSearchParams(window.location.search), $("trip-step-free")?.checked, getPrefs().stepFree || navSettings().stepFree)) {
+    const notice = el("div", "trip-advisory step-free-override");
+    const restore = el("button", "btn small", t("trip.turnStepFreeOn"));
+    restore.type = "button";
+    restore.addEventListener("click", () => { $("trip-step-free").checked = true; maybePlan(); });
+    notice.append(el("span", null, t("trip.stepFreeLinkOff")), restore);
+    warnings.unshift(notice);
+  }
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));

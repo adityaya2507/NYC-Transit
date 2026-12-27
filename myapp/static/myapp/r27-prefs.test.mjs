@@ -80,3 +80,27 @@ test("resolveInitialStepFree honors legacy nav-only state and explicit URL overr
   assert.equal(resolveInitialStepFree(new URLSearchParams("step_free=0"), true, true), false);
   assert.equal(resolveInitialStepFree(new URLSearchParams("step_free=1"), false, false), true);
 });
+
+test("buildShareUrl drops step_free=0 so shared links never lower a recipient's saved step-free need", async () => {
+  const { buildShareUrl, isStepFreeLinkOverride, resolveInitialStepFree } = await import("./nav-settings.js");
+  // Sender turned step-free off for one trip: address bar has step_free=0, shareTrip drops it
+  const shared = buildShareUrl("https://example.com/plan/?from=164&to=317&step_free=0");
+  assert.equal(new URL(shared).searchParams.has("step_free"), false);
+  // Recipient with stepFree default ON opens the shared link -> stays ON
+  assert.equal(resolveInitialStepFree(new URL(shared).searchParams, false, true), true);
+  // Sender turned step-free ON -> shareTrip preserves step_free=1
+  const sharedOn = buildShareUrl("https://example.com/plan/?from=164&to=317&step_free=1");
+  assert.equal(new URL(sharedOn).searchParams.get("step_free"), "1");
+  // Direct address-bar copy with step_free=0 triggers the restore notice for a recipient with default ON
+  assert.equal(isStepFreeLinkOverride(new URLSearchParams("step_free=0"), false, true), true);
+  assert.equal(isStepFreeLinkOverride(new URLSearchParams("step_free=0"), true, true), false);
+  assert.equal(isStepFreeLinkOverride(new URLSearchParams("step_free=0"), false, false), false);
+});
+
+test("stepFreeLinkOff and turnStepFreeOn exist in all six languages", async () => {
+  const { NAV_STRINGS } = await import("./i18n-nav.js");
+  for (const lang of Object.keys(LANGUAGES)) {
+    assert.ok(NAV_STRINGS[lang]["trip.stepFreeLinkOff"], `${lang} has trip.stepFreeLinkOff`);
+    assert.ok(NAV_STRINGS[lang]["trip.turnStepFreeOn"], `${lang} has trip.turnStepFreeOn`);
+  }
+});

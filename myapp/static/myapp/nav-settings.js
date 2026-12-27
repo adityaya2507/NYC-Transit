@@ -70,6 +70,18 @@ export function resolveInitialStepFree(params, prefsStepFree, navStepFree) {
   return Boolean(prefsStepFree || navStepFree);
 }
 
+/** Share URL keeps step_free=1 but drops step_free=0 so a link never lowers a recipient's saved need. */
+export function buildShareUrl(href) {
+  const url = new URL(href);
+  if (url.searchParams.get("step_free") === "0") url.searchParams.delete("step_free");
+  return url.toString();
+}
+
+/** True when an address-bar link's step_free=0 is overriding a rider's saved step-free default. */
+export function isStepFreeLinkOverride(params, checked, defaultStepFree) {
+  return params?.get?.("step_free") === "0" && !checked && Boolean(defaultStepFree);
+}
+
 /** Seconds on foot, adjusted for the rider's own pace. */
 export const paced = (seconds) => seconds / (WALK_SPEEDS[navSettings().speed] || 1);
 
