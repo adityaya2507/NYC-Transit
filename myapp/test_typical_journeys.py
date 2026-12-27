@@ -170,3 +170,61 @@ class DisruptionRuleTests(SimpleTestCase):
     def test_one_way_stations_come_from_the_timetable(self):
         table = mock.Mock(patterns=[{"dir": "N", "stops": ["1", "2", "3"]}, {"dir": "S", "stops": ["3", "1"]}])
         self.assertEqual(typical_journey_checks.one_way_stations(table), frozenset({"2"}))
+
+
+class OutAndBackTests(SimpleTestCase):
+    """Account 3's review of #172: with zero-stop rides gone, a trip whose stop nearest both ends is the same one
+    rode out and back to it. Such a trip is searched again without that end station (`_no_out_and_back`)."""
+
+    @staticmethod
+    def point(sid):
+        s = tr._stations()[sid]
+        return s["lat"], s["lon"]
+
+    def assert_no_ride_comes_back(self, answer):
+        for option in answer["options"]:
+            legs = rides(option)
+            with self.subTest(option=[(leg["route"], leg["from"].get("id"), leg["to"].get("id")) for leg in legs]):
+                if legs:
+                    self.assertNotEqual(legs[0]["from"].get("id"), legs[-1]["to"].get("id"))
+                for leg in legs:
+                    self.assertNotEqual(leg["from"].get("id"), leg["to"].get("id"))
+
+    def test_hewes_st_to_marcy_av_step_free(self):
+        # was: J from Marcy Av to Flushing Av, then J back to Marcy Av
+        self.assert_no_ride_comes_back(tr.plan_trip(None, location=self.point("100"), goal_point=self.point("101"),
+                                                    step_free=True))
+
+    def test_kings_hwy_to_avenue_u_on_the_f_step_free(self):
+        self.assert_no_ride_comes_back(tr.plan_trip(None, location=self.point("250"), goal_point=self.point("251"),
+                                                    step_free=True))
+
+    def test_broadway_to_murray_hill_lirr_stations(self):
+        # was (not step-free): the 7 from Flushing-Main St to Mets-Willets Point and back
+        self.assert_no_ride_comes_back(tr.plan_trip(None, location=(40.76165, -73.80177), goal_point=(40.76271, -73.81454)))
+
+    def test_a_change_inside_a_complex_is_still_a_trip(self):
+        # same complex, different platform ids: Jay St-MetroTech (A/C/F, R) is one station here, so ride on and change
+        answer = tr.plan_trip(DEKALB, start=JAY_ST)
+        self.assertTrue(answer["options"])
+        self.assert_no_ride_comes_back(answer)
+
+    def test_the_helper_finds_the_station_it_came_back_to(self):
+        path = [(("at", "101", True), 2.0), (("board", "101", "J", "S"), 0.0), (("ride", "98", "J", "S"), 2.0),
+                (("at", "98", False), 0.0), (("board", "98", "J", "N"), 4.0), (("ride", "101", "J", "N"), 2.0),
+                (("at", "101", False), 0.0), (tr.END, 3.0)]
+        self.assertEqual(tr._back_where_it_boarded(path), "101")
+        onward = path[:3] + [(("at", "98", False), 0.0), (tr.END, 3.0)]
+        self.assertIsNone(tr._back_where_it_boarded(onward))
+
+    def test_no_out_and_back_searches_again_without_that_end_and_gives_up_cleanly(self):
+        loop = [(("at", "101", True), 2.0), (("board", "101", "J", "S"), 0.0), (("ride", "98", "J", "S"), 2.0),
+                (("at", "98", False), 0.0), (("board", "98", "J", "N"), 4.0), (("ride", "101", "J", "N"), 2.0),
+                (("at", "101", False), 0.0), (tr.END, 3.0)]
+        asked = []
+        self.assertIsNone(tr._no_out_and_back(loop, {"101": 3.0}, lambda ends: asked.append(dict(ends))))
+        self.assertEqual(asked, [])  # no end left: no search, and no trip (the page offers the walk)
+        other = [(("at", "101", True), 2.0), (("board", "101", "M", "S"), 0.0), (("ride", "98", "M", "S"), 2.0),
+                 (("at", "98", False), 0.0), (tr.END, 1.0)]
+        self.assertIs(tr._no_out_and_back(loop, {"101": 3.0, "98": 1.0}, lambda ends: asked.append(dict(ends)) or other), other)
+        self.assertEqual(asked, [{"98": 1.0}])

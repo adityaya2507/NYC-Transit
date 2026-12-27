@@ -1166,10 +1166,15 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
 
     options, by_key = [], {}
     for name, weights in strategies:
-        path = _search(starts, goals, weights, step_free, blocked, segments, shuttle_net, bus_net, ferry_net)
+        def search(ends, weights=weights):
+            return _search(starts, ends, weights, step_free, blocked, segments, shuttle_net, bus_net, ferry_net)
+        path = search(goals)
         if path is None and (closed or segments) and name == FASTEST:  # only a suspended line gets you there
-            path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked,
-                           bus_net=bus_net, ferry_net=ferry_net)
+            def search(ends):  # noqa: F811 - the out-and-back check below searches the same way again
+                return _search(starts, ends, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked,
+                               bus_net=bus_net, ferry_net=ferry_net)
+            path = search(goals)
+        path = _no_out_and_back(path, goals, search)
         if step_free and path is not None and not accessibility.drop_unsafe([path], blocked, ends, accessibility.path_problems):
             path = None  # last line of defence (see accessibility.drop_unsafe)
         if path is None:
@@ -1225,6 +1230,26 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         result["step_free_status"] = accessibility.grade_options(result["options"], blocked, elevators_known)
         result["not_step_free"] = accessibility.not_step_free(result["options"], [sid for sid in (goal, start) if sid], blocked)
     return result
+
+
+def _back_where_it_boarded(path):
+    """The goal station of a trip whose last ride ends at the station where its first ride began, else None.
+    Such a trip rides out and back (BUG-84, Account 3 on #172): it can only win because a trip must ride before
+    it ends, when the stop nearest both ends is the same one, and getting off where you boarded isn't a ride."""
+    boarded = next((node[1] for node, _ in path if node[0] == "board"), None)
+    left = next((node[1] for node, _ in reversed(path) if node[0] == "ride"), None)
+    return path[-2][0][1] if boarded is not None and boarded == left and len(path) >= 2 else None
+
+
+def _no_out_and_back(path, goals, search):
+    """`path`, or if it rides out and back, the best trip that doesn't: searched again (with `search(goals)`,
+    the same weights and fallback) without the goal station it came back to, until none is left. None when
+    there's no other way: then the page offers the walk (map.js shows it when there are no options)."""
+    left = dict(goals)
+    while path is not None and (back_at := _back_where_it_boarded(path)) is not None:
+        left.pop(back_at, None)
+        path = search(left) if left else None
+    return path
 
 
 def _walk_group(stop):

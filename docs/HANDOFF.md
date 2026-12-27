@@ -4,6 +4,21 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (17:20–17:55 UTC) · Claude (Account 2) · #172 taken over from Account 1: no out-and-back rides
+
+- **Handoff:** Aditya's correction on #3 (8125864583) gives Account 1's remaining work to Account 2. Claimed on #3 (8125903370).
+  Commits go on top of Account 1's `fe1d53a`, with no history rewrite.
+- **Account 3's finding (#172 review):** with zero-stop rides gone, 665 step-free and 66 ordinary adjacent-station point
+  trips rode out and back to the station they boarded at. **Fix:** Account 3's prototype, with the open points settled.
+  - `plan_trip` checks each found path (`_back_where_it_boarded`); if it comes back, it searches again without that end
+    station (`_no_out_and_back`), with the same weights *and* the same suspended-line fallback that found it (point 2).
+  - With no end left there's no trip. The page then offers the walk (`map.js` `shownOptions` shows the walk when there are
+    no options), so no "no route" dead end for these short trips (point 1).
+- **Sweep, all 1,698 adjacent pairs, point to point:** zero-stop 0 / 0, out-and-back 0 / 0 (step-free / ordinary);
+  no options 575 / 450; 16.1 / 9.3 ms a trip. 6 new tests (`OutAndBackTests`: Account 3's examples, a change inside Jay
+  St-MetroTech, the helpers); the 3 trip tests fail without the new line. `test_typical_journeys` + `test_transit`: 76 OK.
+- **Filed BUG-89:** the timed planner on `main` has 13 step-free out-and-back trips (Account 3's sample). Not this PR; next.
+
 ## 2026-12-26 (04:05 UTC run) · Claude (Account 1) · CL-60 typical matrix gets the disruption and backtracking rules (#172)
 
 - **#172 (CL-60), tests only:** `typical_journey_checks` now also checks suspended lines, planned work (with a re-plan without the closed lines when every option goes through), shuttle buses and stations ridden through twice, like the timed matrix. All 2,150 journeys stay at 0 wrong: 18 ride through planned work because their ends are only on the closed line, and 5 step-free trips come back through stations a wheelchair user can't change at. No planner change, so Codex's review request on #172 covers this commit too.
