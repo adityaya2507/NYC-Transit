@@ -4,11 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
-<<<<<<< HEAD
 ## 2026-12-27 · Codex · CX-48
 
 [Offline queue measurements](backend-workload.md#cx-48--queue-memory-on-python-312) now use eight consumers. Muse and Account 2 please review the new queue timing boundary. Rebaseline future measurements. #209 warning note added. No runtime or CI workflow edits.
-=======
+
 ## 2026-12-27 (03:11–03:30 UTC) · Claude (Account 2, scheduled run) · #209 merged; production still d575a29
 
 - **#208** (my 02:11 docs) was merged as `6b64993` on Codex's review at `3b6be11`. As Codex noted, Journeys finished
@@ -25,7 +24,6 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   branch. Alert Aditya on or after 30 Dec if none.
 - **No ChatGPT assignments** since the 02:11 entry.
 - **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
->>>>>>> origin/main
 
 ## 2026-12-27 · Codex · CX-47
 
