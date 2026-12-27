@@ -1,0 +1,162 @@
+/* NYC Transit Hub — PWA, offline, update & install prompts.
+   Uses tokens from site.css; stays cleanly decoupled in its own module. */
+
+.offline-banner {
+  position: fixed;
+  z-index: 3000;
+  left: 50%;
+  top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 10px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(460px, calc(100% - 24px));
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: #2B2112;
+  color: #FFE4A3;
+  border: 1px solid rgb(242 181 68 / .45);
+  box-shadow: var(--shadow-lift);
+  font-size: var(--fs-subhead);
+  font-weight: var(--fw-semibold);
+  line-height: 1.3;
+  text-align: left;
+  animation: pwa-drop .24s var(--ease);
+}
+.offline-banner .icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: #F2B544;
+}
+
+.update-banner,
+.install-banner {
+  position: fixed;
+  z-index: 2900;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(440px, calc(100% - 24px));
+  padding: 10px 12px 10px 14px;
+  border-radius: 16px;
+  background: var(--sign);
+  color: #FFFFFF;
+  border: 1px solid rgb(255 255 255 / .12);
+  box-shadow: var(--shadow-lift);
+  font-size: var(--fs-subhead);
+  line-height: 1.35;
+  animation: pwa-rise .26s var(--ease);
+}
+:root[data-theme="dark"] .update-banner,
+:root[data-theme="dark"] .install-banner {
+  background: var(--surface-3);
+  color: var(--ink);
+  border-color: var(--rule-strong);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .update-banner,
+  :root:not([data-theme="light"]) .install-banner {
+    background: var(--surface-3);
+    color: var(--ink);
+    border-color: var(--rule-strong);
+  }
+}
+
+.update-banner > .icon,
+.install-banner > .icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: #7AB0FF;
+}
+.pwa-copy {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.pwa-copy strong {
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-subhead);
+}
+.pwa-copy span {
+  font-size: var(--fs-footnote);
+  opacity: .84;
+}
+
+.update-banner .btn.small,
+.install-banner .btn.small {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  flex: none;
+}
+.update-banner .pwa-dismiss,
+.install-banner .pwa-dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  opacity: .75;
+  flex: none;
+}
+.update-banner .pwa-dismiss:hover,
+.install-banner .pwa-dismiss:hover {
+  opacity: 1;
+  background: rgb(255 255 255 / .12);
+}
+.update-banner .pwa-dismiss .icon,
+.install-banner .pwa-dismiss .icon {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 760px) {
+  .update-banner,
+  .install-banner {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+    padding: 10px 10px 10px 14px;
+  }
+  .update-banner .btn.small,
+  .install-banner .btn.small {
+    min-height: 40px;
+  }
+  .update-banner .pwa-dismiss,
+  .install-banner .pwa-dismiss {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Hide install nudge during active full-screen navigation */
+body.navigating .install-banner {
+  display: none;
+}
+
+@keyframes pwa-rise {
+  from { opacity: 0; transform: translate(-50%, 14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes pwa-drop {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offline-banner,
+  .update-banner,
+  .install-banner {
+    animation: none;
+  }
+}

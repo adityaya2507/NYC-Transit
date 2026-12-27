@@ -14,6 +14,8 @@ SEVENTY_SECOND_123 = "313"  # express and local across the platform
 PENN_ACE, W4, HUDSON_YARDS = "164", "167", "471"
 HERALD_NQRW, HERALD_BDFM = "12", "227"
 CORTLANDT, PARK_PL = "21", "331"
+LEX_63, FIFTY_NINTH_456, LEX_59_NRW = "223", "400", "7"  # the MTA's free out-of-system transfers
+LIVONIA, JUNIUS = "135", "349"
 MINUTE = 60
 
 
@@ -42,6 +44,16 @@ class ChangeTimeTests(SimpleTestCase):
         self.assertEqual(minutes(CORTLANDT, PARK_PL), 7)
         self.assertEqual(tr.passage_minutes(HERALD_NQRW, HERALD_BDFM, 9.5), 9.5)
         self.assertEqual(tr.passage_minutes("1", "2", 4.2), 4.2)  # not a pair the MTA lists
+
+    def test_the_mtas_time_counts_on_a_street_walk_too(self):
+        # BUG-70 (CX-26 case 31): Lexington Av/63 St to 59 St (4/5/6) is a free transfer along the street. The
+        # MTA lists 5 minutes for it; the walk alone was 4.4, so M -> 5 changes were planned with 270 s.
+        links = tr._graph()[2]
+        walk = lambda a, b: next((m, inside) for other, m, inside in links[a] if other == b)
+        for a, b in ((LEX_63, FIFTY_NINTH_456), (FIFTY_NINTH_456, LEX_63), (LEX_63, LEX_59_NRW), (LIVONIA, JUNIUS)):
+            minutes, inside = walk(a, b)
+            self.assertFalse(inside)  # still a walk on the street, not a passage
+            self.assertEqual(minutes, 5, (a, b))
 
 
 class RouterTests(SimpleTestCase):

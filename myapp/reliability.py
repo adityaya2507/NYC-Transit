@@ -30,7 +30,7 @@ import time
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
-from django.db import close_old_connections
+from django.db import close_old_connections, connection, transaction
 from django.http import JsonResponse
 from django.utils import timezone
 
@@ -150,6 +150,7 @@ def _measure_into(snapshot_id):
             data[DELAY_KEY] = delays
         snap.statuses = data
         snap.save(update_fields=["statuses"])
+        transaction.on_commit(_invalidate_history)
     except Exception:
         log.exception("snapshot measurement failed")
     finally:
@@ -166,9 +167,9 @@ def record(statuses, now=None, headways=None, background=True):
     if headways is not None:  # given (tests): no feed reading
         if headways:
             data[HEADWAY_KEY] = headways
-        StatusSnapshot.objects.create(taken_at=now, statuses=data)
-    else:
-        snap = StatusSnapshot.objects.create(taken_at=now, statuses=data)
+    snap = StatusSnapshot.objects.create(taken_at=now, statuses=data)
+    transaction.on_commit(_invalidate_history)
+    if headways is None:
         from .timetable import downloads_allowed  # same switch: no network in tests
 
         if not downloads_allowed():
@@ -177,8 +178,9 @@ def record(statuses, now=None, headways=None, background=True):
             threading.Thread(target=_measure_into, args=(snap.pk,), daemon=True).start()
         else:
             _measure_into(snap.pk)
-    StatusSnapshot.objects.filter(taken_at__lt=now - timedelta(days=SNAPSHOT_DAYS)).delete()
-    _cache.clear()
+    deleted, _ = StatusSnapshot.objects.filter(taken_at__lt=now - timedelta(days=SNAPSHOT_DAYS)).delete()
+    if deleted:
+        transaction.on_commit(_invalidate_history)
     return True
 
 
@@ -192,7 +194,20 @@ def kind(status):
     return "bad"
 
 
-_cache = {}  # (days, newest snapshot) -> rows
+# Allow common 1, 30 and 90 day windows together at the usual sampling rate.
+MAX_HISTORY_ROWS = (1 + 30 + SNAPSHOT_DAYS) * (timedelta(days=1) // SNAPSHOT_EVERY) + 3
+MAX_HISTORY_WINDOWS = 8
+_cache = {}  # days -> chronological rows, shared read-only
+_history_lock = threading.Lock()
+_history_minute = None
+_history_generation = 0
+
+
+def _invalidate_history():
+    global _history_generation
+    with _history_lock:
+        _history_generation += 1
+        _cache.clear()
 
 
 def _rows(since):
@@ -200,15 +215,34 @@ def _rows(since):
 
 
 def rows_for(days, now=None):
-    """Snapshots of the last `days` days, shared between requests for a minute."""
+    """Share committed history locally for one minute. Other writers expire at rollover."""
+    global _history_minute, _history_generation
     now = now or timezone.now()
-    newest = StatusSnapshot.objects.order_by("-taken_at").values_list("pk", "taken_at").first()
-    key = (days, int(now.timestamp() // CACHE_SECONDS), newest, StatusSnapshot.objects.count())
-    if key not in _cache:
-        if len(_cache) > 8:
+    since = now - timedelta(days=days)
+    # Never publish uncommitted data or hide a transaction's own changes.
+    if connection.in_atomic_block or (connection.connection is not None and not connection.get_autocommit()):
+        return _rows(since)
+
+    minute = int(now.timestamp() // CACHE_SECONDS)
+    with _history_lock:
+        if minute != _history_minute:
+            _history_minute = minute
+            _history_generation += 1
             _cache.clear()
-        _cache[key] = _rows(now - timedelta(days=days))
-    return _cache[key]
+        if days in _cache:
+            return _cache[days]
+        generation = _history_generation
+
+    rows = _rows(since)  # no lock across database I/O
+    with _history_lock:
+        # A commit or rollover may have raced the query. Never repopulate
+        # the cache with its old result, or overwrite a concurrent winner.
+        if generation == _history_generation and days not in _cache and len(rows) <= MAX_HISTORY_ROWS:
+            while _cache and (len(_cache) >= MAX_HISTORY_WINDOWS or
+                              sum(map(len, _cache.values())) + len(rows) > MAX_HISTORY_ROWS):
+                _cache.pop(next(iter(_cache)))
+            _cache[days] = rows
+    return rows
 
 
 def _episodes(rows, route):

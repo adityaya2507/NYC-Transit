@@ -24,7 +24,8 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
-from .geocode import NYC_BBOX, USER_AGENT, _nice, client_ip
+from .geocode import NYC_BBOX, USER_AGENT, _nice, client_ip_bucket
+from .httpfetch import read_capped
 
 GEOSEARCH_REVERSE_URL = "https://geosearch.planninglabs.nyc/v2/reverse"
 PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse"
@@ -63,7 +64,7 @@ _overpass_last = [0.0]
 def _get(url, data=None):
     request = urllib.request.Request(url, data=data, headers={"User-Agent": USER_AGENT, "Accept-Language": "en"})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        return json.loads(response.read())
+        return json.loads(read_capped(response))
 
 
 def _km(a, b):
@@ -85,7 +86,7 @@ def _remember(key, seconds, make):
 
 
 def _over_limit(request, name):
-    bucket = f"{name}:{client_ip(request)}:{int(time.time() // RATE_WINDOW_SECONDS)}"
+    bucket = f"{name}:{client_ip_bucket(request)}:{int(time.time() // RATE_WINDOW_SECONDS)}"
     count = cache.get(bucket, 0) + 1
     cache.set(bucket, count, RATE_WINDOW_SECONDS)
     return count > RATE_LIMIT

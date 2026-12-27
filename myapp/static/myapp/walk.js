@@ -183,16 +183,26 @@ function walkActions(walk, legIndex) {
  * A small map of the walk inside the trip step: the street route in blue, where you start and
  * end. Built only when it scrolls into view (Leaflet is on the planner page).
  */
-function miniMap(walk, leg) {
+export function miniMap(walk, leg, onOpen = () => showOnMap({ route: walk.geometry })) {
   const box = el("div", "walk-minimap");
-  box.setAttribute("role", "img");
-  box.setAttribute("aria-label", t("walk.mapLabel", { place: leg.to?.name || "" }));
-  const L = window.L;
+  box.setAttribute("role", "button");
+  box.tabIndex = 0;
+  box.setAttribute("aria-label", `${t("walk.mapLabel", { place: leg.to?.name || "" })} — ${t("preview.showOnMap")}`);
+  const L = globalThis.L || globalThis.window?.L;
   if (!L || !(walk.geometry?.length > 1)) { box.hidden = true; return box; }
+  const openMap = () => onOpen(walk.geometry);
+  box.addEventListener("click", openMap);
+  // Activate on Enter/Space before lazy build() so keyboard users can open the map immediately.
+  box.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openMap();
+    }
+  });
   const build = () => {
     if (box.dataset.built) return;
     box.dataset.built = "1";
-    const mini = L.map(box, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+    const mini = L.map(box, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
       boxZoom: false, keyboard: false, tap: false, touchZoom: false });
     L.tileLayer(TILE_URL, { maxZoom: MINI_MAX_ZOOM, attribution: "© OpenStreetMap" }).addTo(mini);
     const line = walk.estimated ? { dashArray: "2 10" } : {};
@@ -202,14 +212,13 @@ function miniMap(walk, leg) {
     dot(walk.geometry[0], "start");
     dot(walk.geometry[walk.geometry.length - 1], "end");
     mini.fitBounds(walk.geometry, { padding: [16, 16], maxZoom: MINI_MAX_ZOOM - 1 });
-    box.addEventListener("click", () => showOnMap({ route: walk.geometry }));
   };
-  if ("IntersectionObserver" in window) {
+  if (typeof IntersectionObserver === "function") {
     const seen = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); build(); }
     });
-    requestAnimationFrame(() => seen.observe(box));
-  } else requestAnimationFrame(build);
+    (globalThis.requestAnimationFrame || ((fn) => setTimeout(fn, 0)))(() => seen.observe(box));
+  } else (globalThis.requestAnimationFrame || ((fn) => setTimeout(fn, 0)))(build);
   return box;
 }
 
@@ -232,7 +241,7 @@ export function walkOption(from, to, walk, { other = false } = {}) {
 
 /** The card for a walking-only option: time, distance, arrival; "Walking is faster" when it is. */
 export function walkCard(option, { faster = false, onOpen } = {}) {
-  const card = el("article", `trip-option walk-option${faster ? " best" : ""}`);
+  const card = el("article", `trip-option route-card walk-option${faster ? " best" : ""}`);
   const open = el("button", "trip-option-open");
   open.type = "button";
   const top = el("div", "trip-option-top");

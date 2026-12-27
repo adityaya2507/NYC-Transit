@@ -1,0 +1,170 @@
+/* NYC Transit Hub — Profile, Preferences & Privacy redesign (loaded on /profile/).
+   Standalone modular stylesheet matching the home.css & active-nav.css design language. */
+
+.profile {
+  max-width: 1120px;
+  padding: clamp(16px, 2.8vw, 32px) var(--gutter) 96px;
+  gap: 20px;
+}
+#place-form {
+  scroll-margin-bottom: 92px;
+}
+
+/* ---------- Hero card ---------- */
+.profile-hero {
+  padding: clamp(22px, 3vw, 32px);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 4% 0%, color-mix(in srgb, var(--accent) 11%, transparent) 0%, transparent 55%),
+    var(--surface);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+  gap: 18px 22px;
+}
+.profile-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.profile-avatar .icon {
+  width: 32px;
+  height: 32px;
+}
+.profile-hero h1 {
+  font-size: clamp(1.6rem, 3.4vw, 2.1rem);
+  letter-spacing: -.025em;
+}
+.profile-hero .meta {
+  font-size: var(--fs-body);
+  line-height: 1.45;
+}
+.profile-account .btn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-weight: var(--fw-semibold);
+}
+
+/* ---------- First-time / guest onboarding highlights ---------- */
+.profile-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.profile-pillar {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  color: inherit;
+  transition: transform var(--fast) var(--ease), border-color var(--fast);
+}
+a.profile-pillar:hover {
+  transform: translateY(-1px);
+  border-color: var(--rule-strong);
+}
+.profile-pillar strong {
+  font-size: var(--fs-subhead);
+  font-weight: var(--fw-semibold);
+  color: var(--ink);
+}
+.profile-pillar span {
+  font-size: var(--fs-footnote);
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* ---------- Bento cards ---------- */
+.profile-grid {
+  gap: 18px;
+}
+.profile-grid > .hub-card {
+  padding: 20px;
+  border-radius: 20px;
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+}
+.profile-grid .place-row {
+  border-radius: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  background: var(--surface-2);
+  transition: border-color var(--fast);
+}
+.profile-grid .place-row:hover {
+  border-color: var(--rule-strong);
+}
+.profile-grid .place-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.pref-list {
+  display: grid;
+  gap: 10px;
+}
+.pref {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--rule);
+}
+
+#data-card .btn.small {
+  min-height: 40px;
+  border-radius: 12px;
+}
+.account-data {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  display: grid;
+  gap: 10px;
+}
+.account-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .profile {
+    padding-inline: 14px;
+    padding-bottom: 40px;
+  }
+  .profile-hero {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+  .profile-pillars {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+  .profile-grid > #places {
+    grid-row: auto;
+  }
+  .profile-grid > .hub-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+  .profile-account,
+  .profile-account .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.profile-pillar:hover { transform: none; }
+}

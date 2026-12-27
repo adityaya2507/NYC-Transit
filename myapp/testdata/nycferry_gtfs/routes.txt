@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_type,route_color
+ER,NYCF,ER,East River,4,00839C
+SB,NYCF,SB,South Brooklyn,4,F59F1A
+RWS,NYCF,RWS,Rockaway West,3,00A1E1

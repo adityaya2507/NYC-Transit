@@ -4,5 +4,6 @@
   </footer>
   <div id="toast" class="toast" role="status" hidden></div>
   {% if firebase_config %}{{ firebase_config|json_script:"firebase-config" }}{% endif %}
+<link rel="stylesheet" href="{% static 'myapp/pwa.css' %}">
 <script type="module" src="{% static 'myapp/a11y.js' %}"></script>
 <script type="module" src="{% static 'myapp/net.js' %}"></script>

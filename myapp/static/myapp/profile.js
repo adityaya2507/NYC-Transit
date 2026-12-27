@@ -10,7 +10,8 @@ import { searchStations } from "./stations.js";
 import { clearCommute, loadCommute } from "./trip.js";
 import { favoriteRoutes, isPending, loadFavorites, onFavoritesChange, savedStations, stationPending, toggleFavorite, toggleStation } from "./favorites.js";
 import { getIdToken, signIn, signOut } from "./auth.js";
-import { disablePush, enablePush, pushSupport } from "./push.js";
+import { disablePush, enablePush, pushSupport, unsubscribeLocalPush } from "./push.js";
+import { runAccountDeletion } from "./account-delete.js";
 import "./i18n-nav.js"; // College and other newer wording
 import { openFeedback } from "./feedback.js";
 import {
@@ -98,13 +99,16 @@ function renderPlaces() {
 
 function openPlaceForm(kind) {
   editing = kind;
-  $("place-form").hidden = false;
+  const form = $("place-form");
+  form.hidden = false;
   $("place-label").hidden = kind !== "other";
   $("place-label").value = "";
   $("place-form-label").textContent = t(kind === "other" ? "profile.newPlace" : "profile.setPlace", { place: t(`places.${kind}`) });
   $("place-query").value = "";
   $("place-results").replaceChildren();
-  $("place-query").focus();
+  $("place-query").focus({ preventScroll: true });
+  const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  form.scrollIntoView?.({ block: "end", behavior: reduced ? "auto" : "smooth" });
 }
 
 function closePlaceForm() {
@@ -344,7 +348,11 @@ async function accountRequest(method) {
   const token = await getIdToken();
   if (!token) throw new Error(t("signIn"));
   const res = await fetch("/api/me/", { method, headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok && res.status !== 204) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+  if (!res.ok && res.status !== 204) {
+    const err = new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
   return res;
 }
 $("data-download").addEventListener("click", async () => {
@@ -359,12 +367,32 @@ $("data-download").addEventListener("click", async () => {
 });
 $("data-delete").addEventListener("click", async () => {
   if (!window.confirm(t("profile.deleteConfirm"))) return;
-  try {
-    if (notifyOn()) { await disablePush().catch(() => {}); setNotify(false); }
-    await accountRequest("DELETE");
+  // Server first, device second (account-delete.js): a rejected deletion --
+  // e.g. the sign-in is too old -- leaves the account, the alert subscription
+  // and the toggle untouched, and cleanup makes no authenticated call that
+  // could recreate the deleted record.
+  const result = await runAccountDeletion({
+    deleteServerAccount: () => accountRequest("DELETE"),
+    cleanup: async () => {
+      await unsubscribeLocalPush().catch(() => {});
+      setNotify(false);
+    },
+  });
+  if (result.outcome === "deleted") {
     toast(t("profile.deleted"));
     signOut();
-  } catch (err) { toast(t("profile.dataFailed", { error: err.message })); }
+  } else if (result.outcome === "needs-sign-in") {
+    renderPush();
+    if (window.confirm(t("profile.deleteNeedsSignIn"))) {
+      try {
+        await signIn();
+        toast(t("profile.deleteSignInAgain")); // no auto-retry: deleting needs a fresh confirmation
+      } catch (err) { toast(t("profile.dataFailed", { error: err.message })); }
+    }
+  } else {
+    renderPush();
+    toast(t("profile.dataFailed", { error: result.error.message }));
+  }
 });
 window.addEventListener("places-change", () => { renderPlaces(); renderHistory(); });
 onFavoritesChange(() => { renderLines(); renderStations(); });

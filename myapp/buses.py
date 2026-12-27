@@ -42,6 +42,10 @@ FEEDS = {  # borough feeds + MTA Bus Company; first URL that works wins
     "busco": ["https://rrgtfsfeeds.s3.amazonaws.com/gtfs_busco.zip", "http://web.mta.info/developers/data/busco/google_transit.zip"],
 }
 ROUND_SECONDS = 30
+# GTFS pickup_type / drop_off_type: 1 = none at this stop (express buses pick up only in the outer
+# boroughs, drop off only in Manhattan, and pass highway timing points such as the NJ Turnpike with neither;
+# 2 and 3, by arrangement, still count as a stop). Review of #50.
+NO_SERVICE_FLAG = "1"
 MERGE_SECONDS = 90  # neighbouring hours whose running times differ by less than this share a group
 NODE_PREFIX = "bus:"
 BUS_BLUE = "#0039A6"
@@ -57,6 +61,7 @@ GRID = 0.005  # ~500 m cells for finding stops near a point
 # Keeping the schedule current (CL-02)
 NEW_YORK = ZoneInfo("America/New_York")
 STAND_IN_WEEKS = 4  # outside the schedule, look at this many same weekdays it covers and take the usual one
+FULL_DAY_SHARE = 0.5  # a stand-in day runs at least this share of the busiest candidate's trips
 EXPIRY_WARNING_DAYS = 21  # health says "expiring" this many days before the last day the schedule covers
 
 
@@ -124,12 +129,14 @@ def compile_feeds(feeds):
                 return
             route, direction, service, sign = info
             rows.sort()
-            seq = [stop for _, _, stop in rows]
+            seq = [stop for _, _, stop, _, _ in rows]
+            no_pickup = tuple(i for i, row in enumerate(rows) if row[3] == NO_SERVICE_FLAG)
+            no_dropoff = tuple(i for i, row in enumerate(rows) if row[4] == NO_SERVICE_FLAG)
             start = rows[0][1]
-            offsets = [round((t - start) / ROUND_SECONDS) * ROUND_SECONDS for _, t, _ in rows]
+            offsets = [round((t - start) / ROUND_SECONDS) * ROUND_SECONDS for _, t, _, _, _ in rows]
             for i in range(1, len(offsets)):  # never earlier than the stop before
                 offsets[i] = max(offsets[i], offsets[i - 1])
-            gkey = (route, direction, tuple(seq))
+            gkey = (route, direction, tuple(seq), no_pickup, no_dropoff)
             groups[gkey].append((service, start, offsets))
             signs[gkey][sign] += 1
 
@@ -146,7 +153,8 @@ def compile_feeds(feeds):
                 current, rows = trip_id, []
             clock = row.get("departure_time") or row.get("arrival_time")
             if clock and trip_id in trips:
-                rows.append((int(row["stop_sequence"]), _seconds(clock), row["stop_id"]))
+                rows.append((int(row["stop_sequence"]), _seconds(clock), row["stop_id"],
+                             (row.get("pickup_type") or "0").strip(), (row.get("drop_off_type") or "0").strip()))
         if current is not None:
             finish(current, rows)
         if leftovers:
@@ -155,7 +163,7 @@ def compile_feeds(feeds):
 
     patterns = []
     for gkey, trips in groups.items():
-        route, direction, seq = gkey
+        route, direction, seq, no_pickup, no_dropoff = gkey
         trips.sort(key=lambda x: x[1])
         by_hour = defaultdict(list)
         for trip in trips:
@@ -178,7 +186,8 @@ def compile_feeds(feeds):
             for service, start, _ in members:
                 starts[service].append(start)
             patterns.append({"route": route, "dir": direction, "stops": list(seq), "offsets": profile, "headsign": headsign,
-                             "trips": {s: sorted(v) for s, v in starts.items()}})
+                             "trips": {s: sorted(v) for s, v in starts.items()},
+                             "no_pickup": list(no_pickup), "no_dropoff": list(no_dropoff)})
     used = sorted({sid for p in patterns for sid in p["stops"]})
     index = {sid: i for i, sid in enumerate(used)}
     return {
@@ -191,7 +200,10 @@ def compile_feeds(feeds):
         "routes": routes,
         "patterns": [{"route": p["route"], "dir": p["dir"], "headsign": p["headsign"],
                       "stops": _pack([index[x] for x in p["stops"]]), "offsets": _pack(p["offsets"]),
-                      "trips": {svc: _pack(v) for svc, v in p["trips"].items()}} for p in patterns],
+                      "trips": {svc: _pack(v) for svc, v in p["trips"].items()},
+                      # positions in "stops" where the bus doesn't pick up / let off (left out when none)
+                      **({"no_pickup": _pack(p["no_pickup"])} if p["no_pickup"] else {}),
+                      **({"no_dropoff": _pack(p["no_dropoff"])} if p["no_dropoff"] else {})} for p in patterns],
     }
 
 
@@ -219,7 +231,7 @@ EXPRESS = re.compile(r"^(BM|BxM|BXM|QM|SIM|X)\d", re.I)  # premium-fare express 
 
 
 def is_express(route):
-    """Express buses cost a premium fare (no free transfer from the subway), so trips skip them."""
+    """Express buses (BM, BxM, QM, SIM, X): a premium fare ($7.25, or a step-up after a local ride; fares.py)."""
     return bool(EXPRESS.match(route or ""))
 
 
@@ -236,6 +248,11 @@ def _metres(a, b):
     return 6371000 * math.hypot((b[0] - a[0]) * k, (b[1] - a[1]) * k * math.cos(a[0] * k))
 
 
+def _feed(service_id):
+    """The feed a service id comes from: "si" for "si:YU_..." ("" when it has no prefix)."""
+    return service_id.split(":", 1)[0] if ":" in service_id else ""
+
+
 def _active(services, day):
     stamp = day.strftime("%Y%m%d")
     weekday = day.weekday()
@@ -250,7 +267,7 @@ def _active(services, day):
 
 class Pattern:
     """One bus stop pattern; numbers in compact arrays (there are ~9,000 of these)."""
-    __slots__ = ("route", "dir", "headsign", "stop_index", "offsets", "trips", "stops")
+    __slots__ = ("route", "dir", "headsign", "stop_index", "offsets", "trips", "stops", "no_pickup", "no_dropoff")
 
     def __init__(self, raw, stop_ids):
         intern = sys.intern
@@ -265,6 +282,10 @@ class Pattern:
             self.offsets = array("i", raw["offsets"])
             self.trips = {intern(svc): array("i", v) for svc, v in raw["trips"].items()}
         self.stops = _StopIds(self.stop_index, stop_ids)
+        # Positions where the bus doesn't pick up / let off (GTFS pickup_type / drop_off_type 1); older files
+        # have neither key, and then every stop counts as both, as before.
+        self.no_pickup = frozenset(_unpack(raw["no_pickup"])) if raw.get("no_pickup") else frozenset()
+        self.no_dropoff = frozenset(_unpack(raw["no_dropoff"])) if raw.get("no_dropoff") else frozenset()
 
     def __getitem__(self, key):  # p["route"], p["stops"]... like the plain dicts used to be
         return getattr(self, key)
@@ -311,7 +332,7 @@ class Buses:
         self.first = min(starts) if starts else None
         self.last = max(ends) if ends else None
         self._days = {}
-        self._stand_ins = {}  # (nearest covered weekday, direction) -> the stand-in day to use
+        self._stand_ins = {}  # (feed or None for the whole schedule, nearest covered weekday, step) -> the stand-in day to use
 
     # where
     def near(self, point, metres, limit=None):
@@ -334,37 +355,90 @@ class Buses:
         return {"id": None, "name": name, "lat": lat, "lon": lon, "bus_stop": stop_id}
 
     # when
-    def reference_day(self, day):
-        """The day whose service to use: `day` itself, or (when the bundled schedule doesn't reach it)
-        the nearest day of the same weekday it does cover."""
-        if _active(self.services, day) or not self.first:
+    def _feeds(self):
+        """{feed: (its services, first YYYYMMDD, last YYYYMMDD)}. Service ids are "<feed>:<id>" (one MTA
+        feed per borough, plus MTA Bus Co.); the feeds don't start and end on the same day."""
+        feeds = getattr(self, "_feed_cache", None)
+        if feeds is None:
+            grouped = defaultdict(dict)
+            for sid, s in self.services.items():
+                grouped[_feed(sid)][sid] = s
+            feeds = {}
+            for name, services in grouped.items():
+                starts = [s["start"] for s in services.values() if s["start"]]
+                ends = [s["end"] for s in services.values() if s["end"]]
+                feeds[name] = (services, min(starts) if starts else None, max(ends) if ends else None)
+            self._feed_cache = feeds
+        return feeds
+
+    def _trips_on(self, services, day):
+        """How many trips the given services run on `day` (each service counts once without patterns)."""
+        counts = getattr(self, "_service_trips", None)
+        if counts is None:
+            counts = defaultdict(int)
+            for p in getattr(self, "patterns", None) or ():
+                for sid, starts in p.trips.items():
+                    counts[sid] += len(starts)
+            self._service_trips = counts
+        active = _active(services, day)
+        return sum(counts.get(sid, 0) for sid in active) if counts else len(active)
+
+    def _feed_day(self, name, day):
+        """(the day whose service feed `name` uses for `day`, whether that's `day` itself)."""
+        services, first, last = self._feeds()[name]
+        if _active(services, day) or not first:
             return day, True
-        first = datetime.strptime(self.first, "%Y%m%d").date()
-        last = datetime.strptime(self.last, "%Y%m%d").date()
+        first, last = (datetime.strptime(x, "%Y%m%d").date() for x in (first, last))
         if day < first:
             nearest, step = first + timedelta(days=(day.weekday() - first.weekday()) % 7), timedelta(weeks=1)
         elif day > last:
             nearest, step = last - timedelta(days=(last.weekday() - day.weekday()) % 7), timedelta(weeks=-1)
         else:
             return day, False  # inside the dates but nothing runs (a gap in the feed): keep the day
-        return self._usual_weekday(nearest, step, first, last), False
+        return self._usual_weekday(nearest, step, first, last, name), False
 
-    def _usual_weekday(self, nearest, step, first, last):
+    def reference_day(self, day):
+        """The day whose service to use, and whether it is `day` itself for every feed. When a feed
+        doesn't reach `day`, its nearest usual day of the same weekday stands in (see services_on); the
+        day returned is the whole schedule's stand-in, for display."""
+        exact = all(self._feed_day(name, day)[1] for name in self._feeds())
+        if exact or not self.first:
+            return day, exact
+        first, last = (datetime.strptime(x, "%Y%m%d").date() for x in (self.first, self.last))
+        if day < first:
+            return self._usual_weekday(first + timedelta(days=(day.weekday() - first.weekday()) % 7), timedelta(weeks=1), first, last), False
+        if day > last:
+            return self._usual_weekday(last - timedelta(days=(last.weekday() - day.weekday()) % 7), timedelta(weeks=-1), first, last), False
+        return day, False  # inside the dates, but a feed doesn't reach this day (or has a gap)
+
+    def services_on(self, day):
+        """The service ids to run on `day`: each feed's own, or its stand-in day's when it doesn't reach `day`
+        (BUG-58: Staten Island's feed starts four days after the others)."""
+        out = set()
+        for name, (services, _, _) in self._feeds().items():
+            out |= _active(services, self._feed_day(name, day)[0])
+        return out
+
+    def _usual_weekday(self, nearest, step, first, last, feed=None):
         """The nearest of the next STAND_IN_WEEKS same weekdays (from `nearest`, going by `step`) that is
-        an ordinary day: one the feed adds no special service to. The MTA marks holidays and recess
-        weeks by adding services in calendar_dates (New Year's Day runs a Sunday schedule), so they
-        never stand in for an ordinary Friday. If every candidate is special, the nearest one."""
-        key = (nearest, step)
+        an ordinary, full day. Ordinary: the feed adds no special service to it. The MTA marks holidays and
+        recess weeks by adding services in calendar_dates (New Year's Day runs a Sunday schedule), so they
+        never stand in for an ordinary Friday. Full: at least FULL_DAY_SHARE of the busiest candidate's
+        trips (a feed's first day can carry a handful, the old feed having run the rest). If no candidate
+        is both, the nearest full one; failing that, the nearest."""
+        services = self.services if feed is None else self._feeds()[feed][0]
+        key = (feed, nearest, step)
         if key not in self._stand_ins:
-            chosen, day = nearest, nearest
+            candidates, day = [], nearest
             for _ in range(STAND_IN_WEEKS):
                 if not first <= day <= last:
                     break
                 stamp = day.strftime("%Y%m%d")
-                if not any(stamp in s["add"] for s in self.services.values()):
-                    chosen = day
-                    break
+                candidates.append((day, not any(stamp in s["add"] for s in services.values()), self._trips_on(services, day)))
                 day += step
+            busiest = max((n for _, _, n in candidates), default=0)
+            full = [c for c in candidates if c[2] >= FULL_DAY_SHARE * busiest]
+            chosen = next((d for d, ordinary, _ in full if ordinary), full[0][0] if full else nearest)
             self._stand_ins[key] = chosen
         return self._stand_ins[key]
 
@@ -375,10 +449,8 @@ class Buses:
         if key not in self._days:
             if len(self._days) > 3:
                 self._days.clear()
-            ref, _ = self.reference_day(day)
-            prev, _ = self.reference_day(day - timedelta(days=1))
-            after, _ = self.reference_day(day + timedelta(days=1))
-            self._days[key] = (_active(self.services, ref), _active(self.services, prev), _active(self.services, after), {})
+            self._days[key] = (self.services_on(day), self.services_on(day - timedelta(days=1)),
+                               self.services_on(day + timedelta(days=1)), {})
         today, yesterday, tomorrow, cache = self._days[key]
         if pattern_index not in cache:
             p = self.patterns[pattern_index]
@@ -436,6 +508,32 @@ def current(wait_seconds=0.0):
     while _state["buses"] is None and _state["loading"] and time.time() < deadline:
         time.sleep(0.1)
     return _state["buses"]
+
+
+WARM_START_MAX_WAIT_SECONDS = 180  # how long start-up waits for the timetable's own load to finish first
+WARM_START_POLL_SECONDS = 1.0
+
+
+def warm_start(busy=lambda: False):
+    """Start loading the bus schedule at start-up, in the background (IN-17). Without this it loaded only
+    when the first trip asked for a bus, so after every wake from sleep health said "not ready" and the first
+    nearby trip had no bus options at all. `busy()`: true while something heavier is loading (the subway
+    timetable), so the two don't peak in memory together on the small server; waits for it at most
+    WARM_START_MAX_WAIT_SECONDS."""
+    def work():
+        deadline = time.time() + WARM_START_MAX_WAIT_SECONDS
+        while time.time() < deadline:
+            try:
+                if not busy():
+                    break
+            except Exception:  # noqa: BLE001 - a broken check mustn't stop the schedule loading
+                break
+            time.sleep(WARM_START_POLL_SECONDS)
+        current()
+
+    thread = threading.Thread(target=work, name="buses-warm-start", daemon=True)
+    thread.start()
+    return thread
 
 
 def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):

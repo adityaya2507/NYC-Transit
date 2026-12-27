@@ -110,11 +110,11 @@ class RateLimitMiddleware:
     def __call__(self, request):
         path = request.path
         if path.startswith("/api/") and path != "/api/health/":
-            from .geocode import client_ip
+            from .geocode import client_ip_bucket
 
             prefix, limit = next((p, n) for p, n in RATE_LIMITS if path.startswith(p))
             window = int(time.time() // RATE_WINDOW_SECONDS)
-            key = f"rl:{prefix}:{client_ip(request)}:{window}"
+            key = f"rl:{prefix}:{client_ip_bucket(request)}:{window}"
             count = cache.get(key, 0) + 1
             cache.set(key, count, RATE_WINDOW_SECONDS)
             if count > limit:
@@ -142,20 +142,32 @@ class AdminGuardMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
         self.enabled = os.environ.get("ADMIN_ENABLED", "1") != "0"
-        self.allowed = {ip.strip() for ip in os.environ.get("ADMIN_ALLOWED_IPS", "").split(",") if ip.strip()}
+        # Normalised so an expanded/upper-case IPv6 entry still matches client_ip;
+        # an unparseable entry is kept as-is and simply never matches (fail closed).
+        import ipaddress
+
+        self.allowed = set()
+        for entry in os.environ.get("ADMIN_ALLOWED_IPS", "").split(","):
+            entry = entry.strip()
+            if entry:
+                try:
+                    entry = str(ipaddress.ip_address(entry))
+                except ValueError:
+                    pass
+                self.allowed.add(entry)
 
     def __call__(self, request):
         if not request.path.startswith(ADMIN_PREFIX):
             return self.get_response(request)
         from django.http import Http404
 
-        from .geocode import client_ip
+        from .geocode import client_ip, client_ip_bucket
 
         ip = client_ip(request)
         if not self.enabled or (self.allowed and ip not in self.allowed):
             raise Http404("Not found")
         if request.method == "POST" and request.path.startswith(ADMIN_PREFIX + "login"):
-            key = f"admin-login:{ip}:{int(time.time() // ADMIN_LOGIN_WINDOW_SECONDS)}"
+            key = f"admin-login:{client_ip_bucket(request)}:{int(time.time() // ADMIN_LOGIN_WINDOW_SECONDS)}"
             count = cache.get(key, 0) + 1
             cache.set(key, count, ADMIN_LOGIN_WINDOW_SECONDS)
             if count > ADMIN_LOGIN_ATTEMPTS:
