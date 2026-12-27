@@ -104,3 +104,15 @@ class AlertReadBoundaries(TransactionTestCase):
             transaction.set_rollback(True)
         with self.assertNumQueries(0):
             self.assertEqual(ids(), committed)
+
+    def test_savepoint_rollback_does_not_publish_or_invalidate(self):
+        self.assertEqual(ids(), ["initial"])
+        with transaction.atomic():
+            with transaction.atomic():
+                replace("discarded")
+                self.assertEqual(ids(), ["discarded"])
+                transaction.set_rollback(True)
+            self.assertEqual(ids(), ["initial"])
+        with self.assertNumQueries(0):
+            self.assertEqual(ids(), ["initial"])
+        self.assertEqual(list(ServiceAlert.objects.values_list("alert_id", flat=True)), ["initial"])

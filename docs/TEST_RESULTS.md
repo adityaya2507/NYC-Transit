@@ -5,6 +5,8 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-27 · CX-06 · a4f9415 base
 
+On 1e5f222, all six disposable PostgreSQL 16.2 checks passed, including inner savepoint rollback and successful outer commit. SQLite passed four with two PostgreSQL skips. Two separate processes shared a private cluster. After the writer committed, the reader with controlled monotonic time still returned the initial rows at cache ages 0, 19.999 and 20 seconds, then fetched the new rows at 20.001 seconds. This measures local cache eligibility, not a wall-clock guarantee or cross-worker invalidation.
+
 Five PostgreSQL checks now pass including overlapping writer transactions committing in reverse start order, fresh DB comparison and rollback. Writes themselves are serialized in this fixture.
 
 Disposable PostgreSQL 16.2 went from one of four to four of four alert consistency checks passing. Warm repeat used zero queries. SQLite focused checks passed 19 with two skips. JS unchanged, 226 passed on base. Full suite left to CI.
