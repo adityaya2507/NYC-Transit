@@ -1078,7 +1078,7 @@ function useMyLocation() {
 }
 
 // The trip lives in the address bar, so a link to it can be shared (except "my location").
-const URL_KEYS = ["from", "to", "from_lat", "from_lon", "from_name", "to_lat", "to_lon", "to_name", "travel"];
+const URL_KEYS = ["from", "to", "from_lat", "from_lon", "from_name", "to_lat", "to_lon", "to_name", "travel", "step_free"];
 
 function updateTripUrl() {
   const url = new URL(window.location.href);
@@ -1092,6 +1092,10 @@ function updateTripUrl() {
     }
   }
   if (travelMode === "walk") url.searchParams.set("travel", "walk");
+  const stepFreeChecked = Boolean($("trip-step-free")?.checked);
+  const defaultStepFree = Boolean(getPrefs().stepFree || navSettings().stepFree);
+  if (stepFreeChecked) url.searchParams.set("step_free", "1");
+  else if (defaultStepFree) url.searchParams.set("step_free", "0");
   window.history.replaceState(null, "", url);
 }
 
@@ -2010,7 +2014,7 @@ async function start() {
   const from = placeFromUrl(params, "from");
   const to = placeFromUrl(params, "to");
   renderExcludeChips();
-  if (params.get("step_free") === "1" || (MODE === "plan" && getPrefs().stepFree)) $("trip-step-free").checked = true;
+  if (params.get("step_free") === "1" || (!params.has("step_free") && MODE === "plan" && getPrefs().stepFree)) $("trip-step-free").checked = true;
   setTripping(Boolean(from || to));
   renderQuickPicks();
   if (params.get("travel") === "walk") setTravel("walk", false);
