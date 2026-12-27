@@ -10,7 +10,7 @@ import { bullet, el, icon, routeText, statusWord } from "./components.js";
 import { GOOD_SERVICE, nearest, severity, walkMinutes } from "./geo.js";
 import { getLang, t, tStatus } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
-import { commuteDirection, departuresFor, firstRide, lineBadge, loadCommute, optionCard, planTrip, rideArrivals } from "./trip.js";
+import { clearCommute, commuteDirection, departuresFor, firstRide, lineBadge, loadCommute, missingCommuteStations, optionCard, planTrip, rideArrivals } from "./trip.js";
 import { loadFavorites, onFavoritesChange, savedStations } from "./favorites.js";
 import { getPlaces, getPrefs, planUrl, recentTrips } from "./places.js";
 import { navSettings } from "./nav-settings.js";
@@ -324,19 +324,49 @@ async function renderCommute() {
   flip.addEventListener("click", () => { commuteFlipped = !commuteFlipped; commuteOption = null; renderCommute(); });
   $("hub-commute-route").replaceChildren(
     document.createTextNode(`${t(way.back ? "commute.back" : "commute.out")}: ${saved.from.name} → ${saved.to.name} `), flip);
+  const removeBtn = () => {
+    const btn = el("button", "text-btn", t("remove"));
+    btn.type = "button";
+    btn.addEventListener("click", () => { clearCommute(); commuteOption = null; commuteFlipped = false; renderCommute(); });
+    return btn;
+  };
+  const missing = missingCommuteStations(stored, stations);
+  if (missing.length) {
+    commuteOption = null;
+    const setLink = el("a", "btn small", t("home.setCommute"));
+    setLink.href = "/plan/";
+    const actions = el("div", "place-actions");
+    actions.append(setLink, removeBtn());
+    body.replaceChildren(
+      el("p", "meta", t("commute.missingStation", { stations: missing.map((m) => m.name).join(", ") })),
+      actions,
+    );
+    return;
+  }
   const key = `${saved.from.id}>${saved.to.id}`;
   if (commuteOption && commuteOption.key !== key) commuteOption = null;
   if (!commuteOption) body.replaceChildren(el("div", "skeleton skeleton-card"));
   try {
     const plan = await planTrip({ from: saved.from.id, to: saved.to.id });
     const option = plan.options?.[0];
-    if (!option) { body.replaceChildren(el("p", "meta", t(plan.no_service ? "trip.noService" : "trip.none"))); return; }
+    if (!option) {
+      const actions = el("div", "place-actions");
+      const open = el("a", "btn small", t("profile.go"));
+      open.href = planUrl(saved.from, saved.to);
+      actions.append(open, removeBtn());
+      body.replaceChildren(el("p", "meta", t(plan.no_service ? "trip.noService" : "trip.none")), actions);
+      return;
+    }
     let departures = [];
     const leg = firstRide(option);
     if (!plan.timed && leg) { try { departures = departuresFor(leg, await rideArrivals(leg)); } catch (_) {} }
     commuteOption = { plan, option, departures, key };
   } catch (err) {
-    if (!commuteOption) { cardError("hub-commute-body", t("trip.failed", { error: friendlyError(err).message }), renderCommute); return; }
+    if (!commuteOption) {
+      cardError("hub-commute-body", t("trip.failed", { error: friendlyError(err).message }), renderCommute);
+      body.append(removeBtn());
+      return;
+    }
   }
   const { plan, option, departures } = commuteOption;
   body.replaceChildren(optionCard(option, {
@@ -431,6 +461,7 @@ async function loadStations() {
     stations = [];
   }
   if (here) renderNearby(); else renderNearbyPrompt();
+  renderCommute();
   renderSaved();
   renderVisit();
 }
