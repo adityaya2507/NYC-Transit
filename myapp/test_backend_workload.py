@@ -3,7 +3,8 @@ import json
 import math
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
+from queue import SimpleQueue
 from unittest import skipUnless
 from unittest.mock import patch
 
@@ -98,6 +99,66 @@ class BackendBudgets(TestCase):
             notify.assert_not_called()
 
 
+def collect_burst(pool, n):
+    """Keep the entire burst eligible without retaining a Future per request."""
+    pending = SimpleQueue()
+    samples = [None] * n
+
+    def consume():
+        for index, submitted in iter(pending.get, None):
+            delay = (time.perf_counter() - submitted) * 1000
+            service = request_once(index)
+            samples[index] = service, (time.perf_counter() - submitted) * 1000, delay
+
+    workers = []
+    try:
+        for _ in range(min(WORKERS, n)):
+            workers.append(pool.submit(consume))
+        for i in range(n):
+            pending.put((i, time.perf_counter()))
+    finally:
+        for _ in workers:
+            pending.put(None)
+        wait(workers)
+    for worker in workers:
+        worker.result()  # Propagate failed requests before printing any percentiles.
+    return samples
+
+
+class BurstAccounting(SimpleTestCase):
+    def test_one_sample_per_index_with_bounded_executor_jobs(self):
+        for n in (1, WORKERS, 10000):
+            calls = SimpleQueue()
+
+            def record(index):
+                calls.put(index)
+                return index
+
+            with self.subTest(size=n), ThreadPoolExecutor(WORKERS) as pool, \
+                    patch.object(pool, "submit", wraps=pool.submit) as submit, \
+                    patch(__name__ + ".request_once", new=record):
+                samples = collect_burst(pool, n)
+                self.assertEqual(submit.call_count, min(n, WORKERS))
+                self.assertEqual(calls.qsize(), n)
+                self.assertEqual([s[0] for s in samples], list(range(n)))
+                self.assertTrue(all(total >= delay >= 0 for _, total, delay in samples))
+
+    def test_wait_starts_at_enqueue_and_total_includes_service(self):
+        with ThreadPoolExecutor(1) as pool, \
+                patch(__name__ + ".request_once", return_value=500), \
+                patch(__name__ + ".time") as clock:
+            clock.perf_counter.side_effect = [1, 1.25, 1.75]
+            self.assertEqual(collect_burst(pool, 1), [(500, 750, 250)])
+
+    def test_failed_request_aborts_measurement_and_releases_pool(self):
+        with ThreadPoolExecutor(2) as pool:
+            with patch(__name__ + ".request_once", side_effect=RuntimeError("fixture")):
+                with self.assertRaisesRegex(RuntimeError, "fixture"):
+                    collect_burst(pool, 30)
+            with patch(__name__ + ".request_once", return_value=0):
+                self.assertEqual(len(collect_burst(pool, 3)), 3)
+
+
 @skipUnless(os.environ.get("NYC_LOCAL_BENCH") == "1", "Opt-in local benchmark")
 class LocalWorkload(SimpleTestCase):
     def test_bursts(self):
@@ -111,15 +172,9 @@ class LocalWorkload(SimpleTestCase):
                     self.measure(pool, n, trial, resource)
 
     def measure(self, pool, n, trial, resource):
-        def timed(i, submitted):
-            wait = (time.perf_counter() - submitted) * 1000
-            service = request_once(i)
-            return service, (time.perf_counter() - submitted) * 1000, wait
-
         wall = time.perf_counter()
         cpu = time.process_time()
-        futures = [pool.submit(timed, i, time.perf_counter()) for i in range(n)]
-        samples = [future.result() for future in futures]
+        samples = collect_burst(pool, n)
         elapsed = time.perf_counter() - wall
         used = time.process_time() - cpu
 
