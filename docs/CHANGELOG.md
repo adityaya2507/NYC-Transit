@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Search benchmark completed to 1,000 cases (MU-02 stage 3) for regression gating. Serving behaviour is unchanged.
+
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
 
 - Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,

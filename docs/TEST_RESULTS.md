@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+
+## 2026-12-27 · Muse · MU-02 stage 3 offline validation
+
+- Search benchmark 769 → 1,000 cases: offline schema validation passed (1,000 unique
+  queries, 26 groups, negative/radius/bounds checks mirroring `test_search_gate.py`).
+  No live suite run: the full run (~35 min, free providers) stays weekly/pre-release
+  off-peak, and the first gated run re-baselines attraction/address/university/negative.
+
 ## 2026-12-27 · Codex · launch checks on a4f9415
 
 - [Cache fixtures](cache-races/README.md) on disposable PostgreSQL 16.2. Two passed, three intentionally exposed unresolved alert consistency failures. No runtime patch.

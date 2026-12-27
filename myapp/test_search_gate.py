@@ -194,7 +194,7 @@ class CasesFileTests(SimpleTestCase):
                 if lat is not None:
                     self.assertTrue(40.3 < lat < 41.1, query)
                     self.assertTrue(-74.4 < lon < -73.5, query)
-        self.assertGreaterEqual(len(suite["cases"]), 769)
+        self.assertGreaterEqual(len(suite["cases"]), 1000)
 
 
 class MatcherFixtureTests(SimpleTestCase):
