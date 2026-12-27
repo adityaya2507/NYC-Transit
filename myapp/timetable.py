@@ -184,6 +184,7 @@ def download_and_compile(path=RUNTIME_PATH):
 # ---------- using it ----------
 
 _state = {"table": None, "loading": False, "error": None, "loaded_at": None, "loaded_path": None,
+          "loaded_identity": None, "fresh_until": None, "unreadable": set(),
           "loading_since": None, "phase": None, "phase_since": None}
 _lock = threading.Lock()
 
@@ -219,33 +220,98 @@ def _install(table):
 
 
 def _candidates():
-    """The timetable files on disk, best first: recent ones before old ones, newest first within each."""
-    paths = [Path(p) for p in (RUNTIME_PATH, BUNDLED_PATH) if Path(p).exists()]
-    return sorted(paths, key=lambda p: (not _recent(p), -p.stat().st_mtime))
+    """[(path, identity)] of the timetable files on disk, best first: recent before old, newest first within each.
+
+    Each file is sampled once here, so the order and the later checks talk about the same revision."""
+    found = []
+    for path in (Path(RUNTIME_PATH), Path(BUNDLED_PATH)):
+        identity = _file_identity(path)
+        if identity is not None:
+            found.append((path, identity))
+    return sorted(found, key=lambda item: (not _identity_recent(item[1]), -item[1][3]))
+
+
+def _identity_recent(identity):
+    """True if the revision with this `_file_identity` was written less than MAX_AGE_SECONDS ago."""
+    return identity is not None and time.time() - identity[3] / 1e9 < MAX_AGE_SECONDS
 
 
 def _recent(path):
     """Built less than MAX_AGE_SECONDS ago. The bundled file counts too: since D-009 it's compiled during
     each deploy (manage.py build_timetable), so after a wake it's as good as a fresh download."""
-    path = Path(path)
-    return path.exists() and time.time() - path.stat().st_mtime < MAX_AGE_SECONDS
+    return _identity_recent(_file_identity(Path(path)))
+
+
+def _read_revision(path):
+    """(table, identity) of the revision actually decoded.
+
+    The file is sampled before and after reading. `save()` renames a new file over the old one, so a writer
+    can swap the file at any moment; if the two samples differ (replaced or removed mid-read) we can't say
+    which revision was decoded, and the read counts as failed."""
+    before = _file_identity(path)
+    if before is None:
+        raise FileNotFoundError(path)
+    table = _read(path)
+    if _file_identity(path) != before:
+        raise RuntimeError(f"{path} was replaced while it was read")
+    return table, before
+
+
+def _fresh_until_built(table):
+    """When a just-built table stops being fresh, from its own `built` time (ISO, New York)."""
+    try:
+        built = datetime.fromisoformat(table["built"]).timestamp()
+    except (KeyError, TypeError, ValueError):
+        built = time.time()  # built by this process just now
+    return built + MAX_AGE_SECONDS
+
+
+def _load_from_disk(only_recent):
+    """Install the best readable file that isn't the revision in use. True if one was installed.
+
+    With a table already loaded (`only_recent`), only a recent revision can replace it, so a stale
+    fallback stays in use rather than being decoded again on every request. A file that doesn't decode
+    is remembered by identity and skipped until it changes; whatever table was in use stays in use."""
+    unreadable = _state["unreadable"]
+    for path, identity in _candidates():
+        if identity == _state["loaded_identity"] or identity in unreadable:
+            continue
+        if only_recent and not _identity_recent(identity):
+            continue
+        try:
+            table, identity = _read_revision(path)
+        except Exception as error:  # a half-written, corrupt or swapped file: try the next one
+            log.warning("timetable: could not read %s: %s", path, error)
+            if len(unreadable) > 16:
+                unreadable.clear()
+            unreadable.add(identity)
+            continue
+        _install(table)
+        _state["loaded_path"] = path
+        _state["loaded_identity"] = identity
+        _state["fresh_until"] = identity[3] / 1e9 + MAX_AGE_SECONDS
+        return True
+    return False
+
+
+def _loaded_is_fresh():
+    return _state["table"] is not None and time.time() < (_state["fresh_until"] or 0)
 
 
 def ensure_loaded(background=True):
-    """Load the timetable from disk if there is one; fetch a fresh one in the background if it's old or missing."""
+    """Load the timetable from disk if there is one; fetch a fresh one in the background if it's old or missing.
+
+    Freshness belongs to the revision actually decoded (its file time when read, or its `built` time when
+    built here), never to whatever file sits at that path now: another writer can replace it (review of #23).
+    When the table in use goes stale, a newer recent file on disk is picked up before any download."""
     with _lock:
         if _state["table"] is None:
-            for path in _candidates():
-                try:
-                    _install(_read(path))
-                    _state["loaded_path"] = path
-                    break
-                except Exception as error:  # a half-written or corrupt file: try the next one
-                    log.warning("timetable: could not read %s: %s", path, error)
-        # Fresh only if the file actually loaded is recent: a recent file that didn't decode, or wasn't the
-        # one picked, says nothing about the table in use (review of #23).
-        loaded = _state.get("loaded_path")
-        fresh = loaded is not None and _recent(loaded)
+            _state["loaded_identity"] = None
+            _state["fresh_until"] = None
+            _load_from_disk(only_recent=False)
+        elif not _loaded_is_fresh():
+            _load_from_disk(only_recent=True)
+        fresh = _loaded_is_fresh()
         if fresh or _state["loading"] or not downloads_allowed():
             return _state["table"]
         _state["loading"] = True
@@ -254,8 +320,14 @@ def ensure_loaded(background=True):
 
     def work():
         try:
-            _install(_with_file_lock(build_lowered))
-            _state["loaded_path"] = RUNTIME_PATH  # build_lowered and the file lock both read the runtime file
+            table = _with_file_lock(build_lowered)
+            with _lock:
+                _install(table)
+                # Bound to this table's own build time, not to the runtime file's time now: a waiter may have
+                # read an older file left by a builder that failed, and that must not count as fresh.
+                _state["loaded_path"] = RUNTIME_PATH
+                _state["loaded_identity"] = None
+                _state["fresh_until"] = _fresh_until_built(table)
             _state["error"] = None
         except Exception as error:
             _state["error"] = str(error)

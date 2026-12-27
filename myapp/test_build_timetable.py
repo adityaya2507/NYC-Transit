@@ -45,7 +45,7 @@ class FreshnessTests(SimpleTestCase):
             timetable.save({"built": "t", "source": "", "services": {}, "patterns": []}, bundled)
             with mock.patch.object(timetable, "BUNDLED_PATH", bundled), mock.patch.object(timetable, "RUNTIME_PATH", runtime), \
                     mock.patch.object(timetable, "downloads_allowed", return_value=True), \
-                    mock.patch("threading.Thread") as thread, mock.patch.dict(timetable._state, table=None, loading=False):
+                    mock.patch("threading.Thread") as thread, mock.patch.dict(timetable._state, table=None, loading=False, loaded_identity=None, fresh_until=None):
                 timetable.ensure_loaded()
                 thread.assert_not_called()  # no background download: the deploy's copy is fresh
 
@@ -59,7 +59,8 @@ class LoadedPathFreshnessTests(SimpleTestCase):
         with mock.patch.object(timetable, "BUNDLED_PATH", bundled), mock.patch.object(timetable, "RUNTIME_PATH", runtime), \
                 mock.patch.object(timetable, "downloads_allowed", return_value=True), \
                 mock.patch("threading.Thread") as thread, \
-                mock.patch.dict(timetable._state, table=None, loading=False, loaded_path=None):
+                mock.patch.dict(timetable._state, table=None, loading=False, loaded_path=None,
+                                loaded_identity=None, fresh_until=None):
             timetable.ensure_loaded()
             return thread, timetable._state["loaded_path"]
 
@@ -86,3 +87,111 @@ class LoadedPathFreshnessTests(SimpleTestCase):
             thread, loaded = self.run_ensure(runtime, bundled)
             self.assertEqual(loaded, runtime)
             thread.assert_called_once()  # one background refresh
+
+
+class DecodedRevisionFreshnessTests(SimpleTestCase):
+    """Codex's re-review of #23 at d12d1ee: freshness is bound to the revision actually decoded, not to
+    whatever file sits at the path later. Synthetic gzip tables only; nothing is downloaded."""
+
+    def table(self, built="t"):
+        return {"built": built, "source": "", "services": {}, "patterns": []}
+
+    def age(self, path, seconds=timetable.MAX_AGE_SECONDS + 60):
+        old = time.time() - seconds
+        os.utime(path, (old, old))
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.runtime = Path(self.tmp.name) / "runtime.json.gz"
+        self.bundled = Path(self.tmp.name) / "no-bundle.json.gz"
+        self.thread = mock.patch("threading.Thread").start()
+        for patcher in (mock.patch.object(timetable, "BUNDLED_PATH", self.bundled),
+                        mock.patch.object(timetable, "RUNTIME_PATH", self.runtime),
+                        mock.patch.object(timetable, "downloads_allowed", return_value=True),
+                        mock.patch.dict(timetable._state, table=None, loading=False, loaded_path=None,
+                                        loaded_identity=None, fresh_until=None, unreadable=set())):
+            patcher.start()
+        self.addCleanup(mock.patch.stopall)
+
+    def replace(self, table):
+        """Another writer swaps the file atomically, the way save() does."""
+        other = Path(self.tmp.name) / "other.json.gz"
+        timetable.save(table, other)
+        os.replace(other, self.runtime)
+
+    def test_warm_replacement_with_a_recent_file_is_picked_up_and_nothing_is_downloaded(self):
+        timetable.save(self.table("A"), self.runtime)
+        timetable.ensure_loaded()
+        self.assertEqual(timetable._state["table"].built, "A")
+        self.age(self.runtime)  # A is now past MAX_AGE_SECONDS (its file time; the identity changes with it)
+        timetable._state["fresh_until"] = time.time() - 1  # ...and so is the revision in memory
+        self.replace(self.table("B"))
+        timetable.ensure_loaded()
+        self.assertEqual(timetable._state["table"].built, "B")
+        self.thread.assert_not_called()
+
+    def test_stale_table_does_not_borrow_freshness_from_a_replacement(self):
+        """The reproduced gap: A loaded and stale, B dropped in at the same path. A must not count as fresh."""
+        timetable.save(self.table("A"), self.runtime)
+        self.age(self.runtime)
+        timetable.ensure_loaded()
+        self.assertEqual(timetable._state["table"].built, "A")
+        self.assertEqual(self.thread.call_count, 1)  # A is old: one refresh
+        timetable._state["loading"] = False  # that refresh ended without a table
+        with mock.patch.object(timetable, "_read_revision", side_effect=RuntimeError("swapped mid-read")):
+            self.replace(self.table("B"))
+            timetable.ensure_loaded()
+        self.assertEqual(timetable._state["table"].built, "A")  # B couldn't be confirmed; A stays usable
+        self.assertEqual(self.thread.call_count, 2)  # and A is still stale, so another refresh
+
+    def test_a_corrupt_replacement_keeps_the_fallback_without_calling_it_fresh(self):
+        timetable.save(self.table("A"), self.runtime)
+        self.age(self.runtime)
+        timetable.ensure_loaded()
+        timetable._state["loading"] = False
+        self.runtime.write_bytes(b"not a gzip file")  # recent but unreadable
+        timetable.ensure_loaded()
+        self.assertEqual(timetable._state["table"].built, "A")
+        self.assertFalse(timetable._loaded_is_fresh())
+        self.assertEqual(self.thread.call_count, 2)
+        with mock.patch.object(timetable, "_read", wraps=timetable._read) as read:
+            timetable._state["loading"] = False
+            timetable.ensure_loaded()
+            read.assert_not_called()  # the corrupt revision isn't decoded again on every request
+
+    def test_disappearance_keeps_the_table_and_its_own_freshness(self):
+        timetable.save(self.table("A"), self.runtime)
+        timetable.ensure_loaded()
+        self.runtime.unlink()
+        timetable.ensure_loaded()
+        self.assertEqual(timetable._state["table"].built, "A")
+        self.assertTrue(timetable._loaded_is_fresh())  # A was recent when decoded and still is
+        self.thread.assert_not_called()
+
+    def test_a_file_replaced_while_it_is_read_counts_as_unreadable(self):
+        timetable.save(self.table("A"), self.runtime)
+        real = timetable._read
+
+        def read_then_swap(path):
+            table = real(path)
+            self.replace(self.table("B"))
+            return table
+
+        with mock.patch.object(timetable, "_read", side_effect=read_then_swap):
+            with self.assertRaises(RuntimeError):
+                timetable._read_revision(self.runtime)
+
+    def test_a_built_table_is_fresh_by_its_own_build_time(self):
+        """A waiter that read an old file left by a failed builder must not call it fresh."""
+        from datetime import datetime, timedelta
+        old = (datetime.now(timetable.NEW_YORK) - timedelta(seconds=timetable.MAX_AGE_SECONDS + 60)).isoformat()
+        with mock.patch.object(timetable, "_with_file_lock", return_value=self.table(old)):
+            timetable.ensure_loaded(background=False)
+        self.assertEqual(timetable._state["table"].built, old)
+        self.assertFalse(timetable._loaded_is_fresh())
+        now = datetime.now(timetable.NEW_YORK).isoformat()
+        timetable._state["loading"] = False
+        with mock.patch.object(timetable, "_with_file_lock", return_value=self.table(now)):
+            timetable.ensure_loaded(background=False)
+        self.assertTrue(timetable._loaded_is_fresh())

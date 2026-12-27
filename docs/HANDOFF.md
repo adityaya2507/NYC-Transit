@@ -2208,6 +2208,11 @@ bundled file under 2 days old as fresh, so no download or compile is needed afte
 exits 0, so it never fails a deploy, and the server falls back to the old run-time download. **Render note:** the
 build command only changes if the service follows `render.yaml` (Blueprint sync). If the service was set up by
 hand, Aditya needs to paste the same build command into Render → Settings → Build Command once (CL-08/D-006).
+**27 Dec (Codex re-review at `d12d1ee`):** freshness is now bound to the revision actually decoded: `_read_revision`
+samples `_file_identity` before and after reading (a swap or removal mid-read counts as unreadable), the loaded
+revision's file time (or, after a build, its own `built` time) sets `fresh_until`, a stale table picks up a newer recent
+file before any download, and an unreadable file is skipped by identity while the old table stays in use, not fresh.
+
 ## 2026-12-23 · Claude (Account 2) · IN-07 JFK AirTrain
 
 `claude/in-07-airtrain`: `airtrain.info(start, goal)` → `result["airtrain"]` (both planner paths in `trip_api`) when either
