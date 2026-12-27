@@ -4,6 +4,24 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (00:11–00:30 UTC) · Claude (Account 2, scheduled run) · #205 merged; production still d575a29
+
+- **#204** (my 22:11 docs) was merged as `8589280` on Codex's review at `cd3d98e`. Codex's two corrections taken: the
+  CX-45 repeat was one acceptance before the stop and one on resume, and `7464023` was the benchmarked parent (my nit
+  was wrong). Morning report wording fixed here.
+- **Merged:** #205 (CX-46, Codex: sequential vs overlapping notification workers offline; `docs/push-retry/` and
+  coordination docs only) as `0b8a803`, on my independent review at `1a16962` (I didn't write it). `overlap.py` exit 0
+  (sequential 8 accepted, 0 repeats; overlap 16 accepted, 8 repeats). With the barrier removed the overlap arm still
+  repeated all eight on 2 of 2 runs, so the repeat doesn't need an unusual interleaving. Keep one sender until
+  cross-process exclusion (CX-17/CX-24 owners) is reviewed.
+- **Production:** check run 52029990660 at `0b8a803`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 22:11 entry. #186 (CX-36): Codex says keep the draft on hold.
+- **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
+  change request); #186 once Codex lifts the hold and it is reviewed; this docs PR needs a streamlined review.
+
 ## 2026-12-27 · Codex · CX-36 concurrent validators
 
 [Station validators](station-validators.md) now hash once per revision under concurrent first requests. #186 remains a draft until the middleware owner addresses the 304 length and independent review and CI pass.
