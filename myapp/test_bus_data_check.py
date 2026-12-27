@@ -1,6 +1,7 @@
 """A2-08 (R7): a broken bus schedule is refused and the last good one stays. Small made-up GTFS feeds, no downloads."""
 import gzip
 import io
+import json
 import tempfile
 import zipfile
 from pathlib import Path
@@ -122,6 +123,59 @@ class ProblemsTests(SimpleTestCase):
     def test_not_a_table(self):
         self.assertEqual(check.problems([]), ["not a bus table"])
         self.assertTrue(check.problems({"format": 2})[0].startswith("missing parts"))
+
+
+def reordered(zf):
+    """The same feed with every file's rows in reverse order (stop_times: trips reversed, each trip's rows too)."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name in zf.namelist():
+            head, *rows = zf.read(name).decode().splitlines(True)
+            if name == "stop_times.txt":
+                blocks = {}
+                for row in rows:
+                    blocks.setdefault(row.split(",")[0], []).append(row)
+                rows = [row for trip in reversed(list(blocks)) for row in reversed(blocks[trip])]
+            else:
+                rows.reverse()
+            z.writestr(name, head + "".join(rows))
+    out.seek(0)
+    return zipfile.ZipFile(out)
+
+
+def tied_headsigns(zf):
+    """Half the trips say "Uptown", half "Downtown": a tie for the pattern's headsign."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name in zf.namelist():
+            text = zf.read(name).decode()
+            if name == "trips.txt":
+                head, *rows = text.splitlines(True)
+                text = head + "".join(row.replace("Downtown", "Uptown") if i % 2 else row for i, row in enumerate(rows))
+            z.writestr(name, text)
+    out.seek(0)
+    return zipfile.ZipFile(out)
+
+
+class DeterministicBuildTests(SimpleTestCase):
+    """Batch B A2-4: the same feeds with their rows in another order build the same schedule."""
+
+    @staticmethod
+    def canonical(table):
+        table = dict(table)
+        table.pop("built")
+        patterns = sorted(json.dumps(p, sort_keys=True) for p in table.pop("patterns"))
+        return json.dumps(table, sort_keys=True), patterns
+
+    def test_reordered_rows_build_the_same_schedule(self):
+        base = {key: tied_headsigns(zf) for key, zf in feeds().items()}
+        first = self.canonical(buses.compile_feeds(base))
+        again = self.canonical(buses.compile_feeds({key: reordered(zf) for key, zf in base.items()}))
+        self.assertEqual(first, again)
+
+    def test_a_headsign_tie_goes_to_the_first_alphabetically(self):
+        table = buses.compile_feeds({key: tied_headsigns(zf) for key, zf in feeds().items()})
+        self.assertEqual({p["headsign"] for p in table["patterns"]}, {"Downtown"})
 
 
 class ChangesTests(SimpleTestCase):

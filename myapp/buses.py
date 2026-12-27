@@ -178,7 +178,9 @@ def compile_feeds(feeds):
                 runs[-1] = ([_median([t[2][i] for t in merged]) for i in range(len(seq))], merged)
             else:
                 runs.append((profile, list(bucket)))
-        headsign = signs[gkey].most_common(1)[0][0]
+        # the most common headsign; a tie goes to the first alphabetically, so the same feed always builds the
+        # same file whatever order its rows come in (A2-08, batch B A2-4)
+        headsign = min(signs[gkey].items(), key=lambda kv: (-kv[1], kv[0]))[0]
         for profile, members in runs:
             for i in range(1, len(profile)):
                 profile[i] = max(profile[i], profile[i - 1])
