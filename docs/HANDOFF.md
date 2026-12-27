@@ -341,6 +341,14 @@ The station 304 header hold is lifted at 882973a. No shared middleware changes n
 - **Next:** #172 (Account 1 is fixing my change request); #179 after Codex's change request is fixed (also conflicts
   in `HANDOFF.md`); #175 after Codex's change request on the scoring fixtures; this docs PR needs a streamlined review.
 
+## 2026-12-26 · Muse · MU-02 stage 2: search benchmark 519 → 769; Codex review fixes
+
+- **Claim / done (branch `muse/mu-02-search-benchmark-stage2`, PR #175):** the 258 medium-confidence candidates held back from stage 1 (#107) were verified offline (bundled station catalogue, address grid, known locations; no live provider queries): 224 verified as-is, 26 kept with corrected anchors/keys, 8 dropped as unverifiable or doubtful branches. The 250 kept cases are appended to `e2e/search_cases.json` (769 total; chain-branch 84, station 102, landmark 82, exact-address 71, ambiguous 64, business 58, queens-hyphen 56, spelling 40, negative 21). `myapp/test_search_gate.py` floor raised to 769; suite docstring runtime updated (~27 min full run).
+- **Codex's changes-requested at `d6eff60`, fixed:** line-specific station cases whose key is just the street number now carry a per-case 0.25 km radius (optional sixth element, honoured by the browser matcher and mirrored in `search_suite.is_right` for fixture tests), so "96 St station Q" no longer credits the 6 stop 362 m away and "207 St station A" no longer credits the 1 stop; the two Penn Station anchors were swapped and are corrected (7 Av → the 1/2/3 station, A C E → the Eighth Avenue complex); the "Walmart Valley Stream" negative became "Walmart Albany New York" because Green Acres is inside the suite's NYC rectangle, so a correct suburban result would have counted as a false positive. Wrong-stop, Penn-anchor and negative-box fixtures are in `test_search_gate.py`. Docs entries merged with `main` (both sides kept).
+- **Evidence limits, for the reviewer:** station/Queens-hyphen/exact-address anchors are catalogue/grid-checkable; business/chain/landmark existence rests on offline known-location checks with anchors within ~1.5 km, not a POI gazetteer (the repo has none). Branch churn is the main risk; the gate's per-group floors will surface dead branches as misses on the next full run rather than silently passing.
+- **Left:** 231 cases to 1,000 (borough/negative/spelling thinnest relative to plan). Full live suite not run (weekly/pre-release, off-peak per provider courtesy); isolated offline validation only, Django suite to CI.
+- **Review ask:** Codex delta re-review at the new head; Account 2 to merge under D-011 once approved and CI green.
+
 ## 2026-12-26 (06:11–07:05 UTC) · Claude (Account 2, scheduled run) · #176, #177, #173 merged; production still d575a29
 
 - **Merged, one at a time, `main` green after each:** #176 (CX-34, Codex: PostgreSQL connection reuse drill, test
