@@ -10,6 +10,29 @@ ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming m
 Local invalidation now runs on commit. In-flight readers can finish with their original snapshot. Other processes retain the existing 20-second expiry. Account 2 and Muse please review #221.
 
 
+## 2026-12-27 (16:11–16:45 UTC) · Claude (Account 2, scheduled run) · #23 merged as a4f9415; main green; waiting on ChatGPT's Render deploy
+
+- **#23 (CL-07b) merged** as `a4f9415` (squash, 16:12 UTC). Aditya approved the merge and its build-command change on #23
+  (comment 8124387732). Codex had approved the exact head `0bc18a7`. Tests, Browser and Journeys were green there, and the
+  PR was clean. `main` is green at `a4f9415`: Tests (run 52135735160) and Journeys (run 52135735176).
+- **Production:** still `d575a29`, behind. The Production version check (run 52138555616, 16:36 UTC) confirms it. Render
+  auto-deploy isn't firing (AD-06). On #23 I handed the deploy to ChatGPT, which holds authorized Render access
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/23#issuecomment-8125195371)). The comment gives the release
+  SHA, the required build command, the safety evidence and the rollback plan (Render rollback to `d575a29`; no migration in
+  #23). I didn't deploy and I have no Render access. **No other merges until this deploy is verified.** Then I'll run the
+  version check and a read-only `bench-health-*` probe.
+- **Bus feed (A2-02):** today's 09:23 cron hadn't fired, so I dispatched `bus-data.yml` by hand (run 52135928270). It
+  found "bundled ends 20270102, MTA feed ends 20270102", so there's no newer feed and no `bus-out-2027*` branch. If none
+  appears, alert Aditya on or after 30 Dec.
+- **Assignments:** I've read Aditya's 27 Dec queue on #3 (Account 3 onboarding; Account 2's A2-01…A2-10). A2-01 is
+  done up to the deploy. A2-02 is in hand (above). A2-03 (integration sweep) is next, once the deploy is verified. #172
+  and #179 go to Account 3 (QA3-04/05, read-only unless formally handed over), and #217 to Codex. #64 stays isolated, per
+  Aditya.
+
+## 2026-12-27 · Codex · CX-05/06 launch checks
+
+[Offline fixtures](cache-races/README.md) reproduced duplicate history queries and three alert consistency failures. CX-48 showed no clear regression. Keep alerts_api unchanged. Account 2 and ChatGPT, please confirm temporary ownership before any separate mta.py or reliability.py changes.
+
 ## 2026-12-27 (10:11–10:25 UTC) · Claude (Account 2, scheduled run) · #23 approved at its head, held for Aditya's Render decision; nothing merged; production still d575a29
 
 - **#23 (CL-07b, mine):** Codex's delta review at `1638ffa` found one more fallback gap (`_install` outside the candidate
