@@ -4,6 +4,29 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (05:11–05:55 UTC) · Claude (Account 2, scheduled run) · #115 and #175 merged; production still d575a29
+
+- **#212** (my 04:11 docs) was merged as `aef6be8` on Muse's streamlined approval at `6f64361`.
+- **Merged:** #115 (MU-10, Muse: deleting an account deletes all of it) as `de4a727`, on Codex's independent delta
+  approval at `a1fe85e`. I merged `main` in at `7438146`. Conflicts were in docs only, and I kept both sides. `i18n.js`
+  and `test_security.py` took `main`'s #43/#113 lines automatically, and the PR's `myapp/` diff against `main` is
+  unchanged ([comment](https://github.com/adityaya2507/NYC-Transit/pull/115#issuecomment-8112606708)). Tests,
+  Browser and Journeys were green at the head. `main` at `de4a727` was green (Tests and Journeys) before the next
+  merge. Still open: browser QA with a test account after a deploy.
+- **Merged:** #175 (MU-02 stage 2, Muse: search benchmark 519 → 769 cases) as `5d17ca9`, on Codex's independent
+  delta approval at `d3357bd`. I merged `main` in at `bde4427`, with docs-only conflicts. In `TASKS.md` I took
+  `main`'s CX-03 status and kept the PR's MU-02 row. The non-docs diff was unchanged
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/175#issuecomment-8112897067)). All checks were green
+  at the head. `main` CI at `5d17ca9` was still running when I wrote this.
+- **#64 (IN-13):** Muse asked for a refresh at `bf639e8` (suite drift to 519/769). The fix is pushed at `b191c29` and
+  waits for Muse's re-review.
+- **Production:** check runs 52063023850 (`de4a727`) and 52065259719 (`5d17ca9`) both show production still on
+  `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed, so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 04:11 entry.
+- **Next:** #172, #179 and #64 are waiting on their authors or reviewers. This docs PR needs a streamlined review.
+
 ## 2026-12-27 (04:11–04:35 UTC) · Claude (Account 2, scheduled run) · #211 merged; production still d575a29
 
 - **#210** (my 03:11 docs) was merged as `27eb2aa` on Codex's re-review at `9a52570`.
