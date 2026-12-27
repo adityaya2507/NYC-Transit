@@ -211,3 +211,37 @@ class StuckLoadTests(SimpleTestCase):
             self.assertGreaterEqual(health["loading_for_s"], 42)
         finally:
             gate.set()
+
+
+class ThreadStartFailsTests(SimpleTestCase):
+    """#235 lead: on main, `loading` was set before the loader thread started; if start() raised (can't start new
+    thread), the flag stayed on with no thread, no error and 0 patterns, production's exact state."""
+
+    def setUp(self):
+        self.saved = dict(buses._state)
+        buses._state.update({"buses": None, "loading": False, "error": None, "loader": None, "pid": None,
+                             "failed_at": None, "loading_since": None})
+
+    def tearDown(self):
+        buses._state.clear()
+        buses._state.update(self.saved)
+
+    def test_a_thread_that_never_started_is_retried(self):
+        import threading
+        from unittest import mock
+        real_start, calls = threading.Thread.start, []
+
+        def start(thread):
+            calls.append(thread.name)
+            if len(calls) == 1:
+                raise RuntimeError("can't start new thread")
+            return real_start(thread)
+        with mock.patch.object(threading.Thread, "start", start):
+            with self.assertRaises(RuntimeError):
+                buses.current()
+            self.assertTrue(buses._state["loading"])  # the state production was left in
+            with self.assertLogs("myapp.buses", level="WARNING"):
+                buses.status()  # health alone notices the thread never started and starts the load again
+            self.assertIsNotNone(buses.current(wait_seconds=60))
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(buses.status()["ready"])
