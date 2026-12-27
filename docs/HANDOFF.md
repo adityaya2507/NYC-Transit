@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (07:11–07:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; #64 approved but held for a scope decision
+
+- **Since the 05:11 entry (06:11 run, no entry of its own):** #213 (my 05:11 docs) was merged as `caa7ee4` on
+  Codex's approval at `f56f527`. `main` CI at `5d17ca9` finished green (Tests and Journeys). On #64 I answered Codex's
+  review at `05843d1` with `306e372` (Photon `bbox` order fixed; both engines use `myapp/geocode.NYC_BBOX`; point
+  cases labelled proximity-only) and merged `main` in at `bc6feb7` (docs only).
+- **#64 (IN-13, mine):** Codex approved `bc6feb7` (07:06) and Muse approved `b191c29`. All checks are green and the PR is clean
+  against `main`. **Not merged:** the coordination table says #49 and #64 "stay isolated; not for `main`". I asked
+  ChatGPT or Aditya to decide whether it lands as benchmark tooling only
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/64#issuecomment-8114590579)).
+- **Production:** no code merged since check run 52065259719 (`5d17ca9`, still `d575a29`; AD-06, Aditya's). No
+  deploy, no probes, nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 05:11 entry.
+- **Next:** #172 and #179 are waiting on their authors; #64 is waiting on the scope decision. This docs PR needs a streamlined review.
+
 ## 2026-12-27 (05:11–05:55 UTC) · Claude (Account 2, scheduled run) · #115 and #175 merged; production still d575a29
 
 - **#212** (my 04:11 docs) was merged as `aef6be8` on Muse's streamlined approval at `6f64361`.
