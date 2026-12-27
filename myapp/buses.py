@@ -21,6 +21,7 @@ import io
 import json
 import logging
 import math
+import os
 import threading
 import time
 from collections import Counter, defaultdict
@@ -478,8 +479,44 @@ class Buses:
         return ["north", "east", "south", "west"][int(((angle + 45) % 360) // 90)]
 
 
-_state = {"buses": None, "loading": False, "error": None}
+_state = {"buses": None, "loading": False, "error": None, "loader": None, "pid": None, "failed_at": None,
+          "loading_since": None, "stuck_restarts": 0}
+LOAD_RETRY_SECONDS = 60  # after a failed load (a read error, say), try again on the next use this much later
+LOAD_STUCK_SECONDS = 600  # a load still running after this long counts as failed (production sat at loading for 38 min)
+STUCK_RESTART_LIMIT = 2  # fresh loads started over stuck ones; after that, report an error instead of adding a third load
 _lock = threading.Lock()
+
+
+def _retry_due(state, now=None):
+    """True when the last load failed at least LOAD_RETRY_SECONDS ago (and nothing is loaded or loading)."""
+    failed = state.get("failed_at")
+    return (state.get("error") is not None and state.get("buses") is None and not state.get("loading")
+            and failed is not None and (now or time.time()) - failed >= LOAD_RETRY_SECONDS)
+
+
+def _stuck(state, now=None):
+    """A load whose own thread has run for over LOAD_STUCK_SECONDS (#235: production 9bc05aa sat at `loading:
+    true` for 38 min with no preload). It counts as failed, so the usual retry starts a fresh load."""
+    since = state.get("loading_since")
+    return bool(state.get("loading") and since and (now or time.time()) - since > LOAD_STUCK_SECONDS)
+
+
+def _log_stuck(state):
+    """The stuck loader's stack, to the log (Render's logs, not the public health answer), so the cause can be read."""
+    import traceback
+    loader = state.get("loader")
+    frame = sys._current_frames().get(getattr(loader, "ident", None))
+    log.error("buses: the load has run for %d s; its thread is %s:\n%s", time.time() - state["loading_since"],
+              "alive" if loader is not None and loader.is_alive() else "gone",
+              "".join(traceback.format_stack(frame)) if frame is not None else "(no stack)")
+
+
+def _orphaned(state):
+    """True when `state` says a load is under way but no thread of this process is doing it (the load started in
+    gunicorn's parent before the worker was forked, so the worker has the flag but not the thread; or the thread
+    died). Production 9bc05aa sat on buses `loading: true` with no error for 17 min (Account 3 on #3)."""
+    loader = state.get("loader")
+    return bool(state.get("loading")) and (state.get("pid") != os.getpid() or loader is None or not loader.is_alive())
 
 
 def load(path=BUNDLED_PATH):
@@ -491,19 +528,48 @@ def current(wait_seconds=0.0):
     """The loaded bus schedule, or None. Starts loading in the background on first use; waits up
     to `wait_seconds` for it (the first trip after a restart that needs a bus waits once)."""
     with _lock:
+        if _orphaned(_state):
+            log.warning("buses: a load was marked under way with no thread doing it; starting it again")
+            _state["loading"] = False
+        elif _stuck(_state):
+            _log_stuck(_state)
+            _state["stuck_restarts"] = _state.get("stuck_restarts", 0) + 1
+            if _state["stuck_restarts"] > STUCK_RESTART_LIMIT:
+                # A stuck thread can't be stopped, and each fresh load holds another full copy: if memory is the
+                # cause, more loads make it worse. Say so and stop (until the process restarts), per Account 3.
+                _state.update(loading=False, failed_at=None,
+                              error=f"load stuck over {LOAD_STUCK_SECONDS} s {_state['stuck_restarts']} times; not retrying")
+            else:
+                _state.update(loading=False, error=f"load took over {LOAD_STUCK_SECONDS} s",
+                              failed_at=time.time() - LOAD_RETRY_SECONDS)
+        if _retry_due(_state):  # a failed load isn't final: a passing read error mustn't hide buses for good (#235)
+            _state["error"] = None
         if _state["buses"] is None and not _state["loading"] and _state["error"] is None and BUNDLED_PATH.exists():
             _state["loading"] = True
 
             def work():
+                me = threading.current_thread()
                 try:
-                    _state["buses"] = load()
+                    result, failure = load(), None
                 except Exception as error:  # noqa: BLE001
-                    _state["error"] = str(error)
+                    result, failure = None, error
                     log.warning("buses: could not load %s: %s", BUNDLED_PATH, error)
-                finally:
+                with _lock:
+                    # Only the current loader may publish: a load given up on as stuck that finishes later must
+                    # not overwrite (or fail over) the fresh load that replaced it (Copilot G2 on #235).
+                    if _state.get("loader") is not me:
+                        return
+                    if failure is None:
+                        _state["buses"] = result
+                    else:
+                        _state["error"] = str(failure)
+                        _state["failed_at"] = time.time()
                     _state["loading"] = False
 
-            threading.Thread(target=work, name="buses", daemon=True).start()
+            _state["loading_since"] = time.time()
+            _state["loader"] = threading.Thread(target=work, name="buses", daemon=True)
+            _state["pid"] = os.getpid()
+            _state["loader"].start()
     deadline = time.time() + wait_seconds
     while _state["buses"] is None and _state["loading"] and time.time() < deadline:
         time.sleep(0.1)
@@ -549,7 +615,13 @@ def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
 
 def status(today=None):
     b = _state["buses"]
+    if _orphaned(_state) or _retry_due(_state) or _stuck(_state):  # start again: a stuck flag or an old failure mustn't hide buses for good
+        current()
+    since = _state.get("loading_since") if _state["loading"] else None
+    loader = _state.get("loader")
     return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],
+            "loading_for_s": round(time.time() - since) if since else None,
+            "loader_alive": bool(loader is not None and loader.is_alive()) if _state["loading"] else None,
             "built": b.built if b else None, "patterns": len(b.patterns) if b else 0,
             "covers": [b.first, b.last] if b else None,
             **coverage(b.last if b else None, today)}
