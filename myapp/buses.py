@@ -62,6 +62,7 @@ GRID = 0.005  # ~500 m cells for finding stops near a point
 NEW_YORK = ZoneInfo("America/New_York")
 STAND_IN_WEEKS = 4  # outside the schedule, look at this many same weekdays it covers and take the usual one
 FULL_DAY_SHARE = 0.5  # a stand-in day runs at least this share of the busiest candidate's trips
+USUAL_DAY_SHARE = 0.95  # ... and, if any ordinary day does, this share of the busiest ordinary one (A2-02)
 EXPIRY_WARNING_DAYS = 21  # health says "expiring" this many days before the last day the schedule covers
 
 
@@ -424,8 +425,11 @@ class Buses:
         an ordinary, full day. Ordinary: the feed adds no special service to it. The MTA marks holidays and
         recess weeks by adding services in calendar_dates (New Year's Day runs a Sunday schedule), so they
         never stand in for an ordinary Friday. Full: at least FULL_DAY_SHARE of the busiest candidate's
-        trips (a feed's first day can carry a handful, the old feed having run the rest). If no candidate
-        is both, the nearest full one; failing that, the nearest."""
+        trips (a feed's first day can carry a handful, the old feed having run the rest). Usual: at least
+        USUAL_DAY_SHARE of the busiest ordinary candidate, because a feed can also mark a recess week only by
+        giving it its own reduced service in calendar.txt, with nothing added in calendar_dates (A2-02: the
+        MTA's 28-30 Dec 2026 run ~12% fewer trips and mustn't stand in for the Mondays to Wednesdays after
+        2 Jan). If no candidate is ordinary and full, the nearest full one; failing that, the nearest."""
         services = self.services if feed is None else self._feeds()[feed][0]
         key = (feed, nearest, step)
         if key not in self._stand_ins:
@@ -438,7 +442,9 @@ class Buses:
                 day += step
             busiest = max((n for _, _, n in candidates), default=0)
             full = [c for c in candidates if c[2] >= FULL_DAY_SHARE * busiest]
-            chosen = next((d for d, ordinary, _ in full if ordinary), full[0][0] if full else nearest)
+            usual = max((n for _, ordinary, n in full if ordinary), default=0)
+            chosen = next((d for d, ordinary, n in full if ordinary and n >= USUAL_DAY_SHARE * usual),
+                          full[0][0] if full else nearest)
             self._stand_ins[key] = chosen
         return self._stand_ins[key]
 
