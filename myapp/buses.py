@@ -544,6 +544,10 @@ def current(wait_seconds=0.0):
                               failed_at=time.time() - LOAD_RETRY_SECONDS)
         if _retry_due(_state):  # a failed load isn't final: a passing read error mustn't hide buses for good (#235)
             _state["error"] = None
+        if _state["buses"] is None and not _state["loading"] and _state["error"] is None and not BUNDLED_PATH.exists():
+            if not _state.get("missing_logged"):
+                _state["missing_logged"] = True
+                log.error("buses: no bus schedule at %s; bus trips are off", BUNDLED_PATH)
         if _state["buses"] is None and not _state["loading"] and _state["error"] is None and BUNDLED_PATH.exists():
             _state["loading"] = True
 
@@ -597,9 +601,21 @@ def warm_start(busy=lambda: False):
             time.sleep(WARM_START_POLL_SECONDS)
         current()
 
+    _state["warm_start_at"] = time.time()
     thread = threading.Thread(target=work, name="buses-warm-start", daemon=True)
     thread.start()
     return thread
+
+
+def _never_started(state, now=None):
+    """Nothing loaded, loading or failed, and the start-up wait is over: production 9bc05aa sat at `ready: false,
+    loading: false`, no error, 298 s after a boot (Account 3 on #3, 8128885085), so the warm start's load never
+    began. Health then starts it, as a trip that needs a bus would. Inside the start-up window it waits, so the
+    bus load still doesn't peak in memory with the timetable's."""
+    if state.get("buses") is not None or state.get("loading") or state.get("error") is not None:
+        return False
+    since = state.get("warm_start_at")
+    return since is None or (now or time.time()) - since > WARM_START_MAX_WAIT_SECONDS
 
 
 def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
@@ -615,8 +631,8 @@ def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
 
 def status(today=None):
     b = _state["buses"]
-    if _orphaned(_state) or _retry_due(_state) or _stuck(_state):  # start again: a stuck flag or an old failure mustn't hide buses for good
-        current()
+    if _orphaned(_state) or _retry_due(_state) or _stuck(_state) or _never_started(_state):
+        current()  # start (again): a stuck flag, an old failure or a load that never began mustn't hide buses for good
     since = _state.get("loading_since") if _state["loading"] else None
     loader = _state.get("loader")
     return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],

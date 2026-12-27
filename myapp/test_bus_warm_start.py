@@ -311,3 +311,51 @@ class ThreadStartFailsTests(SimpleTestCase):
             self.assertIsNotNone(buses.current(wait_seconds=60))
         self.assertEqual(len(calls), 2)
         self.assertTrue(buses.status()["ready"])
+
+
+class NeverStartedTests(SimpleTestCase):
+    """Account 3 on #3 (8128885085): production showed buses `ready: false, loading: false`, no error, 298 s after a
+    boot. Health alone now starts the load once the warm start's window is over."""
+
+    def setUp(self):
+        self.saved = dict(buses._state)
+
+    def tearDown(self):
+        buses._state.clear()
+        buses._state.update(self.saved)
+
+    def _idle(self, warm_start_at):
+        buses._state.update({"buses": None, "loading": False, "error": None, "loader": None, "pid": None,
+                             "failed_at": None, "loading_since": None, "stuck_restarts": 0,
+                             "warm_start_at": warm_start_at})
+
+    def test_health_starts_a_load_that_never_began(self):
+        import time
+        from unittest import mock
+        self._idle(time.time() - buses.WARM_START_MAX_WAIT_SECONDS - 5)
+        with mock.patch.object(buses, "load", return_value="loaded") as load:
+            buses.status()
+            buses._state["loader"].join(5)
+        self.assertEqual(load.call_count, 1)
+        self.assertEqual(buses._state["buses"], "loaded")
+
+    def test_health_waits_during_the_warm_start_window(self):
+        import time
+        from unittest import mock
+        self._idle(time.time())
+        with mock.patch.object(buses, "load", return_value="loaded") as load:
+            health = buses.status()
+        self.assertEqual(load.call_count, 0)
+        self.assertFalse(health["loading"])
+
+    def test_a_missing_schedule_is_logged_once(self):
+        import time
+        from unittest import mock
+        self._idle(time.time() - buses.WARM_START_MAX_WAIT_SECONDS - 5)
+        buses._state["missing_logged"] = False
+        with mock.patch.object(buses, "BUNDLED_PATH", buses.BUNDLED_PATH.with_name("nope.json.gz")), \
+                self.assertLogs("myapp.buses", level="ERROR") as logs:
+            buses.status()
+            buses.status()
+        self.assertEqual(len([line for line in logs.output if "no bus schedule" in line]), 1)
+        self.assertFalse(buses._state["loading"])
