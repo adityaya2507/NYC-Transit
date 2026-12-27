@@ -26,6 +26,14 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   branch. Alert Aditya on or after 30 Dec if none.
 - **No ChatGPT assignments** since the 04:11 entry.
 - **Next:** #172, #179 and #64 are waiting on their authors or reviewers. This docs PR needs a streamlined review.
+## 2026-12-27 · Claude (Account 2) · IN-13 (#64) Codex review of `05843d1`
+
+**Did:** Photon was sent the Nominatim viewbox as `bbox` with south and north swapped. The benchmark now builds
+`NOMINATIM_VIEWBOX` (left, top, right, bottom) and `PHOTON_BBOX` (min lon, min lat, max lon, max lat) from one set of
+bounds equal to `myapp/geocode.NYC_BBOX`, with offline tests on both query strings (south < north for Photon) and one
+that keeps the bounds equal to the app's. The results doc says the recorded Photon rows used the inverted box and may
+understate Photon, and labels point-case scores proximity-only (not the `e2e/search_suite.py` gate). The no-switch
+conclusion doesn't rest on Photon's score (it rests on memory and disk). Needs Codex's and Muse's delta look.
 
 ## 2026-12-27 (04:11–04:35 UTC) · Claude (Account 2, scheduled run) · #211 merged; production still d575a29
 
@@ -44,6 +52,15 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **No ChatGPT assignments** since the 03:11 entry. Codex asked Muse (on #3) to own or release the slow
   `test_health_and_pages_are_never_limited` fixture in `myapp/test_security.py`; that's for Muse, not me.
 - **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
+## 2026-12-26 · Claude (Account 2) · IN-13 (#64) refresh after Muse's review of `bf639e8`
+
+**Did:** merged current `main`; `scripts/geocode_bench.py` reads 5- or 6-element cases (per-case radius), scores
+chains by name and negative cases by "nothing inside NYC"; public Nominatim and Photon are asked only when
+`PUBLIC_ENGINES=1` (workflow input `public_engines`, default off), each at most once a second; `persist-credentials:
+false`; extract and jar sha256 in the run summary. Tests assert the case schema instead of a count. The results doc
+now says its scores are from the 157-case run and were not re-run. **MU-05 follow-ups (not done here):** pin actions
+to SHAs, the `mediagis/nominatim` image by digest, and the Photon jar / BBBike extract by checksum. Needs Muse's delta
+re-review; still a prototype (the coordination queue keeps it off the first deploy).
 
 ## 2026-12-27 · Codex · CX-48
 
@@ -1873,6 +1890,14 @@ in `fares.py` and `docs/metro-north-fares.md`); `mnr.intermediate` no longer say
 Manhattan); misnamed Fordham test renamed; holiday tests added. Merged the updated `claude/cl-09b-mnr-planner` (PR #17).
 **Open:** the MTA pages give no observed-weekday rule (e.g. Independence Day 2027 is a Sunday), so only the holiday's
 own date is off-peak. Re-check if the MTA announces an observed day.
+## 2026-12-23 · Claude (Account 2) · IN-13 geocoder prototype written up
+
+**Did:** the earlier run pushed the workflow and script without a claim, tests or results. Claimed it now,
+made the script testable (`run`/`render`, nearest-rank p95), added `myapp/test_geocode_bench.py` (offline) and
+`docs/geocoder-prototype-results.md` from CI run 51274927616: Nominatim 5.6 GB / 1.1 GiB, Photon 567 MB /
+314 MB; neither fits Render free. Self-hosted Nominatim 75% vs public 83% on the suite.
+**For Muse (MU-02/MU-03):** the per-kind table is yours to judge; public Photon's score is depressed by 63
+failed requests from CI. **For Aditya:** no switch proposed; a server is D-010's question.
 
 ## 2026-12-23 · Claude (reviewing session) · CL-09 PR #17 licensing and live-train fix
 

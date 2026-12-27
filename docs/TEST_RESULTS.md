@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · IN-13 (#64) refresh on current `main` · Claude (Account 2)
+
+- `python manage.py test myapp`: 1044 OK, 6 skipped (PostgreSQL-only). `test_geocode_bench.py` 13 OK (new: case schema,
+  per-case radius, chain and negative scoring, public servers opt-in and paced at 1 a second).
+- The benchmark itself was not re-run (no change for riders; the recorded scores are the 157-case run of 23 Dec).
+
 ## 2026-12-27 · Codex · CX-48
 
 b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.
@@ -811,6 +817,10 @@ conflicts. Only documentation changed from 051a6bb to 95095a4. Targeted suites p
 
 - `python manage.py test myapp`: 475 OK. 5 new in `test_mnr_fares.HolidayTests` (Fordham -> Grand Central arriving 08:35 on 25 Dec 2026 and 1 Jan 2027 off-peak $5.25; Grand Central -> Fordham 17:00 on Thanksgiving 2026 off-peak; an ordinary weekday 08:35 still peak $7.25; LIRR Jamaica -> Penn 08:35 on Christmas off-peak; holiday dates 2026-2028). The 4 holiday tests failed on the old `fares.py`; the ordinary-weekday one passed both before and after.
 - `npm test`: 81 passed, 0 failed. MTA live feeds unreachable from this machine, as expected.
+## 2026-12-23 · IN-13 geocoder prototype · Claude (Account 2)
+
+- CI run 51274927616 (`bench-geocode-1`): Nominatim import 2,015 s, Photon 309 s; suite scores in `docs/geocoder-prototype-results.md`.
+- `python manage.py test myapp.test_geocode_bench`: 10 OK (offline; network mocked).
 
 ## 2026-12-23 · CL-09 PR #17: Metro-North licensing, footer credit, live-train feed fix · Claude (reviewing session)
 
