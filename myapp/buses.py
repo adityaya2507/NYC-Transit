@@ -483,6 +483,7 @@ _state = {"buses": None, "loading": False, "error": None, "loader": None, "pid":
           "loading_since": None, "stuck_restarts": 0}
 LOAD_RETRY_SECONDS = 60  # after a failed load (a read error, say), try again on the next use this much later
 LOAD_STUCK_SECONDS = 600  # a load still running after this long counts as failed (production sat at loading for 38 min)
+START_FAILED_ERROR = "could not start loading"  # public health text when the load thread can't start
 STUCK_RESTART_LIMIT = 2  # fresh loads started over stuck ones; after that, report an error instead of adding a third load
 _lock = threading.Lock()
 
@@ -573,7 +574,11 @@ def current(wait_seconds=0.0):
             _state["loading_since"] = time.time()
             _state["loader"] = threading.Thread(target=work, name="buses", daemon=True)
             _state["pid"] = os.getpid()
-            _state["loader"].start()
+            try:
+                _state["loader"].start()
+            except Exception:  # noqa: BLE001 - e.g. "can't start new thread": health and trips must still answer
+                log.exception("buses: could not start the load thread")  # detail to the log only (Codex on #242)
+                _state.update(loading=False, loader=None, error=START_FAILED_ERROR, failed_at=time.time())
     deadline = time.time() + wait_seconds
     while _state["buses"] is None and _state["loading"] and time.time() < deadline:
         time.sleep(0.1)
