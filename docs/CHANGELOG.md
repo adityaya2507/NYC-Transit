@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Step-free trips between two neighbouring stations no longer ride away and back to where they started; you get a real alternative or the walk (BUG-89).
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
 
