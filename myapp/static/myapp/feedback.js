@@ -76,6 +76,7 @@ export function openFeedback({ journey = null, kind = "", helpOpen = false, open
   head.append(title, close);
 
   const form = el("form", "nav-settings-form feedback-form");
+  form.noValidate = true;
   const help = buildHelpPanel(helpOpen);
   const kindLabel = el("label", "trip-prefer");
   const select = el("select", "field");

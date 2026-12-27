@@ -92,12 +92,15 @@ test("keyboard Escape and close button close the dialog and restore focus to the
   let calls = 0;
   globalThis.fetch = async () => { calls += 1; return { ok: true, status: 201 }; };
   const dialog2 = openFeedback({ opener });
+  const form2 = dialog2.querySelector("form");
+  assert.equal(form2.noValidate, true);
   const select = dialog2.querySelector("#fb-kind");
   let focusedSelect = 0;
   select.focus = () => { focusedSelect += 1; };
-  dialog2.querySelector("form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+  form2.dispatchEvent(new window.Event("submit", { cancelable: true }));
   assert.equal(calls, 0);
   assert.equal(focusedSelect, 1);
+  assert.equal(dialog2.querySelector("#fb-status").textContent, NAV_STRINGS.en["fb.incomplete"]);
   assert.equal(focusedClose, 0);
   dialog2.querySelector("#fb-close").click();
 });
