@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
+
 - CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
 
 - CX-47 checks station catalog revalidation and connection reuse through local Gunicorn.

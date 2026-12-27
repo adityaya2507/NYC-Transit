@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Muse · MU-07 health-test fixture
+
+Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite runs in CI
+on the PR head, since repository code execution here requires the verified isolated setup.
+Expected: `myapp.test_security` passes offline without live feed reads (Codex measured
+25.94 s unmocked vs 0.174 s mocked with sockets blocked, PR #3 comment 8111492540).
+
 ## 2026-12-27 · Codex · CX-48
 
 b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.
