@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.

@@ -1,6 +1,7 @@
 # Handoff
 
-**CX-Compare — in progress, Codex, 2026-12-27, codex/compare-routes-first.** Compare routes before expanding directions and address long access walks. Files include map.js, e2e/run.py, e2e/nav_sim.py, focused tests and docs. Keep routing and bus feed PRs separate.
+**CX-Compare — in review, Codex, 2026-12-27, codex/compare-routes-first.** Compare routes before expanding directions and address long access walks. Files include map.js, e2e/run.py, e2e/nav_sim.py, focused tests and docs. Keep routing and bus feed PRs separate.
+Compare-first replaces automatic directions. Review the mobile layout and two-option typical case before launch. Live bus schedule loading is separate and unresolved. Check for conflicts with Gemini map.js updates.
 
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next

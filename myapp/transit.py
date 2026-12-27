@@ -1330,6 +1330,14 @@ def trip_api(request):
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
         exclude=exclude, problems=problems,
     )
+    def respond(answer):
+        if "bus" not in avoid and (location is not None or goal_point is not None):
+            from . import buses
+            if (any(o.get("walk_m", 0) >= 2000 for o in answer.get("options", []))
+                    and not any(o.get("bus") for o in answer["options"]) and not buses.status()["ready"]):
+                answer["bus_pending"] = True
+        return JsonResponse(planned_work.annotate_trip(answer))
+
     result = None
     from . import lirr as lirr_timetable
     if LIRR not in modes or lirr_timetable.current() is not None:  # LIRR trips need its timetable
@@ -1356,7 +1364,7 @@ def trip_api(request):
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
         _airtrain_note(result, location, goal_point)
-        return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
+        return respond(mark_walk_limit(result, max_walk_m))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
     result = plan_trip(
@@ -1382,7 +1390,7 @@ def trip_api(request):
     result["fare"] = FARE_DOLLARS
     result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
     result["timed"] = False
-    return JsonResponse(planned_work.annotate_trip(result))
+    return respond(result)
 
 
 def _airtrain_note(result, location, goal_point):
