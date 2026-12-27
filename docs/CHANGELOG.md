@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
+- Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
 
 - Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,
   so trips use real times straight away instead of typical times for 1–2 minutes after every wake.

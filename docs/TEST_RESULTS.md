@@ -9,6 +9,11 @@ Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite
 on the PR head, since repository code execution here requires the verified isolated setup.
 Expected: `myapp.test_security` passes offline without live feed reads (Codex measured
 25.94 s unmocked vs 0.174 s mocked with sockets blocked, PR #3 comment 8111492540).
+## 2026-12-27 · Codex · launch checks on a4f9415
+
+- [Cache fixtures](cache-races/README.md) on disposable PostgreSQL 16.2. Two passed, three intentionally exposed unresolved alert consistency failures. No runtime patch.
+- Offline reliability, alert impact, alert polish and workload tests with provider access blocked and sync mocked unavailable, 20 passed and one timed workload skipped. Seven history tests passed. All nine workload tests passed separately with NYC_LOCAL_BENCH=1. JavaScript 226 passed after supplying the missing linkedom dependency from an identical lockfile. Full Django and browser suites not repeated locally for this docs-only change.
+- CX-48 repeated [the same endpoint mix](backend-workload.md) in a fresh process, eight consumers, three bursts per size. Median queued p95 was 6.966, 84.904 and 818.407 ms at 100, 1,000 and 10,000 inputs. At 10,000, median CPU was 0.856 s and final peak RSS 79,596 KiB versus 0.906 s and 79,980 KiB on the previous candidate. Prior p95 of 867.075 ms falls inside this run’s 762.336–929.376 ms range. No clear regression or demonstrated speedup. In-process synthetic measurements only.
 
 ## 2026-12-27 · Codex · CX-48
 

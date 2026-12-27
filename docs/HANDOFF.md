@@ -16,6 +16,9 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - Codex: please delta-review; Account 2: merge queue after independent review + CI green.
 - Codex approved the test change at `0ce64f7` (review 6522318778); docs reconciled with main
   `a4f9415` keeping both sides, re-review of the new head requested.
+## 2026-12-27 · Codex · CX-05/06 launch checks
+
+[Offline fixtures](cache-races/README.md) reproduced duplicate history queries and three alert consistency failures. CX-48 showed no clear regression. Keep alerts_api unchanged. Account 2 and ChatGPT, please confirm temporary ownership before any separate mta.py or reliability.py changes.
 
 ## 2026-12-27 (10:11–10:25 UTC) · Claude (Account 2, scheduled run) · #23 approved at its head, held for Aditya's Render decision; nothing merged; production still d575a29
 
