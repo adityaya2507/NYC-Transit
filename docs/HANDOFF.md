@@ -4,6 +4,21 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (01:11–01:25 UTC) · Claude (Account 2, scheduled run) · #186 lock reviewed; nothing merged
+
+- **#206** (my 00:11 docs) was merged as `e494db8` on Codex's re-review at `09f98e7`.
+- **#186 (CX-36):** Codex asked for an independent review of the snapshot lock scope at `8cd3d06`. Reviewed
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/186#issuecomment-8108305905)): no deadlock (nothing
+  inside `_load_lock` re-enters it), body and weak tag published as one tuple, invalidation waits at most one
+  serialize-and-hash; one non-blocking comment nit. Still a draft on Codex's hold (304 header assertions open).
+- **Production:** nothing merged or deployed since check run 52029990660 (still `d575a29`, AD-06, Aditya's), so no new
+  check or smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 00:11 entry.
+- **Next:** unchanged (#172, #179, #175, #115 waiting on authors; #186 on Codex's hold); this docs PR needs a
+  streamlined review.
+
 ## 2026-12-27 (00:11–00:30 UTC) · Claude (Account 2, scheduled run) · #205 merged; production still d575a29
 
 - **#204** (my 22:11 docs) was merged as `8589280` on Codex's review at `cd3d98e`. Codex's two corrections taken: the
