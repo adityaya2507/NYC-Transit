@@ -19,7 +19,7 @@ import {
   stepFreeNotes,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
-import { createBikeLayer, createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers } from "./map-layers.js";
+import { createBikeLayer, createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers, createNycFerryLayer } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
@@ -28,6 +28,7 @@ import {
   SHEET_STOPS,
   chooseSnapStop,
   clampSheetHeight,
+  shouldExpandSheetForSearch,
   computeSheetPeekPx,
   computeSheetStops,
   countVisibleTrains,
@@ -126,6 +127,7 @@ let busLayer = null;
 let stopLayer = null;
 let entranceLayer = null;
 let ferryLayer = null;
+let nycFerryLayer = null;
 let journey = null; // the running journey (journey.js), if any
 let journeyDot = null;
 let stationPanel = null; // {id, timers}
@@ -585,12 +587,22 @@ function stationButton(station, extra) {
   return button;
 }
 
+let searchCollapsedQuery = null;
+
 function renderResults() {
   const query = $("map-query").value.trim();
+  if (!query || (searchCollapsedQuery && searchCollapsedQuery !== query)) searchCollapsedQuery = null;
   const results = query ? searchStations(stations, query).slice(0, MAX_RESULTS) : [];
   $("map-results").replaceChildren(
     ...(query && !results.length ? [el("p", "meta", t("station.none"))] : results.map((s) => stationButton(s))),
   );
+  if (isPhone()) {
+    const stops = sheetStops();
+    const target = Math.min(Math.max(sheetPeekPx() + 240, stops[1] || 480), stops[stops.length - 1] || 480);
+    if (shouldExpandSheetForSearch({ query, resultCount: results.length, sheetHeight, targetHeight: target, collapsedQuery: searchCollapsedQuery })) {
+      setSheet(target);
+    }
+  }
 }
 
 function renderChips() {
@@ -688,7 +700,7 @@ const tripStations = () => new Set((shownTrip()?.legs || []).flatMap((l) => (l.s
 
 // Buses get one colour of their own (not MTA line colours, and never red, which reads as a
 // problem); walking is the app's blue; everything not chosen is grey.
-const legColor = (leg) => (leg.mode === "bus" ? BUS_COLOR : leg.mode === "ferry" ? (leg.color || "#0B4F8A") : LINE_COLORS[leg.route] || "#808183");
+const legColor = (leg) => (leg.mode === "bus" ? BUS_COLOR : leg.mode === "ferry" || leg.mode === "nycferry" ? (leg.color || "#0B4F8A") : LINE_COLORS[leg.route] || "#808183");
 let legGeo = []; // leg index -> [[lat, lon], ...] as drawn (walks upgrade to the street route when it arrives)
 let showContext = false; // the rider asked to see the rest of the network while previewing
 const highlightLayer = L.layerGroup();
@@ -1305,6 +1317,12 @@ function renderTripOptions() {
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
+  if (chosen.airtrain) { // this option takes the AirTrain: its own fare, not in the total (airtrain.py)
+    const a = chosen.airtrain;
+    warnings.push(el("p", "trip-advisory airtrain-note", t(`airtrain.${a.direction === "to_airport" ? "to" : "from"}`, {
+      fare: `$${a.fare.toFixed(2)}`, min: a.every_min[0], max: a.every_min[1],
+    })));
+  }
   stepFreeNotes(tripResult, chosen).forEach((note) => warnings.push(el("p", "trip-advisory step-free-note", note.text)));
   if (tripResult.elevator_outages_considered === false) warnings.push(el("p", "trip-advisory", t("a11y.outagesUnknown")));
   if ("elevator_outages_considered" in tripResult) warnings.push(el("p", "meta a11y-limits", t("a11y.stepFreeLimits")));
@@ -1323,7 +1341,7 @@ function renderTripOptions() {
     for (const option of others) {
       const card = option.walk_only
         ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
-        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, onOpen: () => chooseOption(option) });
+        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen: () => chooseOption(option) });
       card.classList.add("alt-option");
       const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
       if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
@@ -1345,7 +1363,10 @@ function renderTripOptions() {
   const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
   if (fittedFor !== where) { // a new trip only, not refreshes
     fittedFor = where;
-    if (isPhone()) showSheetForPreview();
+    if (isPhone()) {
+      showSheetForPreview();
+      summary.scrollIntoView({ block: "nearest" });
+    }
     fitTrip(chosen);
   }
   redraw();
@@ -1537,9 +1558,10 @@ function initLayers() {
   stopLayer = createStopLayer(map, { onDirections: (place) => setTripTo(place) });
   entranceLayer = createEntranceLayer(map);
   const terminal = (id, key) => { const s = byId.get(id); return s ? { name: t(key), lat: s.lat, lon: s.lon } : null; };
+  nycFerryLayer = createNycFerryLayer(map, (epoch) => clockText(new Date(epoch * 1000)));
   ferryLayer = createFerryLayer(map, () => [terminal("501", "ferry.stGeorge"), terminal("330", "ferry.whitehall")]); // St George / South Ferry
   const bikeLayer = createBikeLayer(map, { onStatus: (text) => { const box = $("citibike-status"); if (box) box.textContent = text; } });
-  const apply = { buses: (on) => busLayer.set(on), stops: (on) => stopLayer.set(on), entrances: (on) => entranceLayer.set(on), ferry: (on) => ferryLayer.set(on),
+  const apply = { buses: (on) => busLayer.set(on), stops: (on) => stopLayer.set(on), entrances: (on) => entranceLayer.set(on), ferry: (on) => ferryLayer.set(on), nycferry: (on) => nycFerryLayer.set(on),
     citibike: (on) => bikeLayer.set(on),
     nearby: (on) => { if (!on) nearbyLayer?.remove(); }, walks: () => redraw() };
   for (const [name, set] of Object.entries(apply)) {
@@ -1660,6 +1682,10 @@ function setSheet(px) {
   sheetHeight = clampSheetHeight(px, max, peek, SHEET_STOPS);
   $("map-panel").style.setProperty("--sheet-h", `${sheetHeight}px`);
   const open = sheetHeight > peek + 20;
+  if (!open) {
+    const q = $("map-query")?.value?.trim();
+    if (q) searchCollapsedQuery = q;
+  }
   $("map-panel").classList.toggle("collapsed", !open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");

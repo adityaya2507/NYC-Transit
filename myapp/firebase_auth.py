@@ -10,6 +10,7 @@ How sign-in works:
 No secrets are needed for this: only the Firebase project id.
 """
 import json
+from .httpfetch import read_capped
 import re
 import threading
 import time
@@ -49,7 +50,7 @@ def is_configured():
 def _download_certs():
     request = urllib.request.Request(FIREBASE_CERTS_URL, headers={"User-Agent": "nyc-transit"})
     with urllib.request.urlopen(request, timeout=CERT_FETCH_TIMEOUT_SECONDS) as response:
-        certs = json.load(response)
+        certs = json.loads(read_capped(response))
         match = MAX_AGE_PATTERN.search(response.headers.get("Cache-Control", ""))
     max_age = int(match.group(1)) if match else DEFAULT_CERT_CACHE_SECONDS
     return certs, max_age

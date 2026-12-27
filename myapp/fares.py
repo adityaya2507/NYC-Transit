@@ -19,6 +19,10 @@ Rules (MTA fares since 2026-01-04, mta.info/fares-and-tolls):
   (`mnr_unpriced`).
 - `total` is what the whole trip costs (railroad tickets with known prices included, as before for
   the LIRR); `omny_total` is the OMNY part alone, so a railroad ticket is never counted as an OMNY tap.
+- NYC Ferry is its own ticket too (not OMNY, no transfer to or from the subway or buses): the one-way
+  price is the one NYC Ferry's GTFS publishes (fare_attributes.txt; $5.00 since 19 Oct 2026, matching
+  NYCEDC's announcement), and a ticket covers changes to other NYC Ferry routes within 120 minutes of
+  boarding (ferry.nyc ticket rules). No published fare, or more than one, means no price is shown.
 - Weekly caps: $35 for subway + local bus, $67 including express buses (12 paid rides, then free).
 """
 from functools import lru_cache
@@ -183,6 +187,49 @@ SIR_ROUTE = "SI"
 SIR_FARE_STATIONS = {"501", "502"}  # St George, Tompkinsville (ids from data/stations.json)
 
 
+# NYCT tariff, Special Transfer Rules, Appendix IV (effective 4 Jan 2026, mta.info/document/195641; checked 26 Dec
+# 2026), Manhattan-bound: a fare paid on a Staten Island local bus carries a free SIR ride (boarded between Tottenville
+# and Stapleton) to St George, and then
+# a free transfer at one of these Lower Manhattan subway stations or to these Manhattan buses (BUG-85, CL-61).
+# The appendix states no time limit; the tariff's general two-hour rule is kept (TRANSFER_WINDOW_SECONDS).
+# A fare paid on the SIR itself (at St George) isn't covered there, so that case is left as it was.
+SIR_TERMINAL = "501"  # St George
+# Station ids (data/stations.json): Bowling Green (4, 5), Wall St (4, 5; 2, 3), Fulton St (the transfer complex:
+# J, Z; A, C; 2, 3; 4, 5, not the G's Fulton St in Brooklyn), South Ferry (1), Rector St (1; R, W), Broad St (J, Z),
+# Whitehall St-South Ferry (R, W).
+SI_FERRY_SUBWAY = {"414", "413", "333", "106", "172", "332", "412", "330", "329", "22", "107", "23"}
+SI_FERRY_BUSES = {"M15", "M15-SBS", "M20", "M55"}
+SI_FERRY_TRANSFER_NOTE = "si_ferry_transfer"
+# Staten Island-bound (same appendix): a fare paid at any subway station or on a Manhattan local bus carries a free
+# SIR ride from St George, and leaving the SIR between Stapleton and Tottenville, a free ride on one of the listed
+# Staten Island buses.
+SIR_NO_BUS_TRANSFER = {"501", "502"}  # St George, Tompkinsville: not "between Stapleton and Tottenville"
+SIR_NO_CORRIDOR_BOARDING = SIR_NO_BUS_TRANSFER  # Manhattan-bound, the SIR is boarded "between Tottenville and Stapleton"
+# The Staten Island-bound free bus is one of the routes Appendix IV(3) lists ("S51/81, S53/93, S54, S55, S56, S57, S59,
+# S74/84, S76/86, S78, S79 SBS, S89"; the paired numbers are the same route's limited service). Muse's review on #173.
+SI_FERRY_HOME_BUSES = {"S51", "S81", "S53", "S93", "S54", "S55", "S56", "S57", "S59", "S74", "S84", "S76", "S86",
+                       "S78", "S79-SBS", "S89"}
+
+
+def _si_local_bus(leg):
+    """A Staten Island local bus (S40, S79-SBS...; not the SIM express buses)."""
+    route = str(leg.get("route", ""))
+    return _kind(leg) == "bus" and len(route) > 1 and route[0] == "S" and route[1].isdigit()
+
+
+def _manhattan_local_bus(leg):
+    route = str(leg.get("route", ""))
+    return _kind(leg) == "bus" and len(route) > 1 and route[0] == "M" and route[1].isdigit()
+
+
+def _si_ferry_onward(leg):
+    """The Lower Manhattan ride Appendix IV makes free after the SIR and the ferry: one of its subway stations,
+    or the M15, M20 or M55."""
+    if _kind(leg) == "bus":
+        return str(leg.get("route", "")) in SI_FERRY_BUSES
+    return _kind(leg) == "subway" and (leg.get("from") or {}).get("id") in SI_FERRY_SUBWAY
+
+
 def sir_free(leg):
     """A Staten Island Railway ride that neither starts nor ends at St George or Tompkinsville."""
     if str(leg.get("route", "")) != SIR_ROUTE:
@@ -270,16 +317,54 @@ def _mnr_tickets(stretch):
     return tickets
 
 
+FERRY_TRANSFER_SECONDS = 120 * 60  # NYC Ferry: free changes to other routes within 120 minutes of activation
+
+
+def nycferry_price():
+    """The one-way NYC Ferry fare from its feed, or None (no fare, or several we can't choose between)."""
+    from . import nycferry
+
+    prices = {f["price"] for f in nycferry.fares() if f.get("currency", "USD") in ("USD", "")}
+    return prices.pop() if len(prices) == 1 else None
+
+
 def _kind(leg):
     if leg.get("mode") == "lirr" or str(leg.get("route", "")).startswith("LIRR-"):
         return "lirr"
     if leg.get("mode") == "mnr" or str(leg.get("route", "")).startswith("MNR-"):
         return "mnr"
+    if leg.get("mode") == "nycferry" or str(leg.get("route", "")).startswith("NYCF-"):
+        return "nycferry"
     if leg.get("mode") == "ferry":
         return "ferry"
+    if leg.get("mode") == "shuttle":
+        return "shuttle"
     if leg.get("mode") == "bus":
         return "express" if buses.is_express(leg.get("route")) else "bus"
     return "subway"
+
+
+SHUTTLE_REENTRY_NOTE = "shuttle_reentry_unverified"  # CL-38 / D-014: free re-entry after a shuttle isn't confirmed
+
+
+def _complex_names(place):
+    """The station's name and those of every station joined to it inside the gates (59 St on the 4/5/6 is
+    one station with Lexington Av/59 St on the N/R/W)."""
+    from . import transit
+
+    sid = place.get("id")
+    complexes = transit.load_exits()["complexes"] if sid else {}
+    if sid not in complexes:
+        return {place.get("name")}
+    return {place.get("name")} | {transit.station_name(other) for other, c in complexes.items() if c == complexes[sid]}
+
+
+def free_out_of_system(a, b):
+    """True when walking along the street from station a to station b ({"id", "name"}) is one of the MTA's free
+    out-of-system transfers (OUT_OF_SYSTEM_FREE), from any part of either station complex."""
+    names_a, names_b = _complex_names(a), _complex_names(b)
+    return any((x in names_a and y in names_b) or (y in names_a and x in names_b)
+               for x, y in (tuple(pair) for pair in OUT_OF_SYSTEM_FREE))
 
 
 def trip_fare(legs):
@@ -288,26 +373,88 @@ def trip_fare(legs):
     rides_paid = 0
     notes = []
     prev = None  # previous ride: (kind, arrive)
+    last_omny = None  # kind of the last ride paid with OMNY (a railroad ride in between doesn't change it)
     left_subway = False  # walked out of the subway since the last subway ride
     express = lirr = False
     lirr_unpriced = False
     mnr = mnr_unpriced = False  # rode Metro-North; and a ticket with no known price (see the module docstring)
-    rail_tickets = 0.0  # railroad ticket prices included in total (never OMNY)
+    rail_tickets = 0.0  # railroad and NYC Ferry ticket prices included in total (never OMNY)
+    nycferry = nycferry_unpriced = False
+    ferry_price = ferry_paid_at = None
     mnr_done = set()  # later rides of a Metro-North stretch, already priced with its first ride
     prev_period = None
+    after_shuttle = False  # the previous ride was a replacement shuttle bus (CL-38)
+    si_corridor = None  # (CL-61) "sir": on the SIR after a Staten Island bus fare; "ferry": then crossed on the ferry
+    si_bus_fare = False  # the OMNY fare in use was paid on a Staten Island local bus
+    city_fare = False  # ... or at a subway station or on a Manhattan local bus (the Staten Island-bound rule)
+    si_back = None  # (CL-61) "ferry": crossed to St George on that fare; "bus": then off the SIR where a bus is free
     for leg in legs:
         if leg["kind"] == "walk" and prev and prev[0] == "subway" and leg.get("how") != "inside":
             # Out of the station: a free out-of-system transfer, or else re-entering costs again.
-            names = {leg.get("from", {}).get("name"), leg.get("to", {}).get("name")}
-            left_subway = left_subway or not any(names <= pair for pair in OUT_OF_SYSTEM_FREE)
+            left_subway = left_subway or not free_out_of_system(leg.get("from") or {}, leg.get("to") or {})
             continue
         if leg["kind"] != "ride":
             continue
         kind = _kind(leg)
+        if after_shuttle and kind == "subway":
+            leg["after_shuttle"] = True
+            notes.append(SHUTTLE_REENTRY_NOTE)
+        after_shuttle = after_shuttle and kind == "shuttle"
         depart = leg.get("depart")
         before = total
         if kind == "ferry":
             leg["fare_paid"] = 0.0  # the Staten Island Ferry is free and doesn't use up a transfer
+            si_corridor = "ferry" if si_corridor == "sir" else None
+            si_back = "ferry" if city_fare and (leg.get("to") or {}).get("id") == SIR_TERMINAL else None
+            continue
+        in_time = paid_at is None or depart is None or depart - paid_at <= TRANSFER_WINDOW_SECONDS
+        if si_back == "ferry" and str(leg.get("route", "")) == SIR_ROUTE and \
+                (leg.get("from") or {}).get("id") == SIR_TERMINAL and in_time:
+            leg["fare_paid"] = 0.0  # Appendix IV, Staten Island-bound: the SIR from St George is free
+            leg["si_ferry_transfer"] = True
+            notes.append(SI_FERRY_TRANSFER_NOTE)
+            si_back = "bus" if (leg.get("to") or {}).get("id") not in SIR_NO_BUS_TRANSFER else None
+            si_corridor, left_subway = None, False
+            prev, last_omny = (kind, leg.get("arrive")), kind
+            continue
+        if si_back == "bus" and str(leg.get("route", "")) in SI_FERRY_HOME_BUSES and _kind(leg) == "bus" and in_time:
+            leg["fare_paid"] = 0.0  # ... and then a Staten Island local bus
+            leg["si_ferry_transfer"] = True
+            si_back, transfer_left = None, False
+            prev, last_omny = (kind, leg.get("arrive")), kind
+            continue
+        si_back = None
+        if si_corridor == "ferry" and _si_ferry_onward(leg) and in_time:
+            leg["fare_paid"] = 0.0  # Appendix IV: free after the Staten Island bus fare, the SIR and the ferry
+            leg["si_ferry_transfer"] = True
+            notes.append(SI_FERRY_TRANSFER_NOTE)
+            si_corridor, left_subway, transfer_left = None, False, False
+            prev, last_omny = (kind, leg.get("arrive")), kind
+            continue
+        si_corridor = None
+        if kind == "nycferry":
+            # Its own ticket; changes to other NYC Ferry routes within 120 minutes are free.
+            nycferry = True
+            if prev and prev[0] == "nycferry" and ferry_paid_at is not None and depart is not None \
+                    and depart - ferry_paid_at <= FERRY_TRANSFER_SECONDS:
+                leg["fare_paid"] = 0.0 if ferry_price is not None else None
+            else:
+                ferry_price = nycferry_price()
+                ferry_paid_at = depart
+                leg["fare_paid"] = ferry_price
+                if ferry_price is None:
+                    nycferry_unpriced = True
+                else:
+                    total += ferry_price
+                    rail_tickets += ferry_price
+            prev = ("nycferry", leg.get("arrive"))
+            continue
+        if kind == "shuttle":
+            # A replacement shuttle bus for planned work (CL-38) is free and stands in for the train: the ride
+            # goes on as one subway trip, so the next train is the same fare, as if the line were running.
+            # Not confirmed on an official MTA page (D-014), so the next subway ride says so (`after_shuttle`).
+            leg["fare_paid"] = 0.0
+            after_shuttle = True
             continue
         if sir_free(leg):
             leg["fare_paid"] = 0.0  # SIR between stations without fare control: free, no transfer used
@@ -364,17 +511,17 @@ def trip_fare(legs):
             prev = ("lirr", leg.get("arrive"))
             continue
         in_window = paid_at is None or depart is None or depart - paid_at <= TRANSFER_WINDOW_SECONDS
-        if prev is None or prev[0] in ("lirr", "mnr") and paid_at is None:
+        if prev is None or prev[0] in ("lirr", "mnr", "nycferry") and paid_at is None:
             total += EXPRESS if kind == "express" else BASE
             rides_paid += 1
             paid_at, transfer_left = depart, kind != "lirr"
             express = express or kind == "express"
         elif kind == "subway" and prev[0] == "subway" and not left_subway:
             pass  # changing trains inside the subway
-        elif transfer_left and in_window and not (kind == "subway" and prev[0] == "subway"):
+        elif transfer_left and in_window and not (kind == "subway" and last_omny == "subway"):
             # (OMNY's free transfer is subway<->bus and bus<->bus; walking out of the subway and
-            # back in is a new fare)
-            if kind == "express" and prev[0] != "express":
+            # back in is a new fare, and so is riding the LIRR or Metro-North in between: BUG-63)
+            if kind == "express" and last_omny != "express":
                 total += EXPRESS - BASE  # step-up to an express bus
                 notes.append("express_step_up")
                 express = True
@@ -386,9 +533,18 @@ def trip_fare(legs):
             express = express or kind == "express"
             notes.append("second_fare")
         leg["fare_paid"] = round(total - before, 2)  # what you pay boarding this ride (0 = free transfer)
+        if leg["fare_paid"] >= BASE:
+            si_bus_fare = _si_local_bus(leg)
+            city_fare = (kind == "subway" and str(leg.get("route", "")) != SIR_ROUTE) or _manhattan_local_bus(leg)
+        if si_bus_fare and not leg["fare_paid"] and str(leg.get("route", "")) == SIR_ROUTE \
+                and (leg.get("to") or {}).get("id") == SIR_TERMINAL \
+                and (leg.get("from") or {}).get("id") not in SIR_NO_CORRIDOR_BOARDING:
+            si_corridor = "sir"
         left_subway = False
         prev = (kind, leg.get("arrive"))
+        last_omny = kind
     return {"total": round(total, 2), "rides_paid": rides_paid, "express": express, "lirr": lirr,
             "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes,
             "lirr_unpriced": lirr_unpriced, "mnr": mnr, "mnr_unpriced": mnr_unpriced,
+            "nycferry": nycferry, "nycferry_unpriced": nycferry_unpriced,
             "omny_total": round(total - rail_tickets, 2)}

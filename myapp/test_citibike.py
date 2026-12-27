@@ -64,6 +64,28 @@ class NearTests(SimpleTestCase):
         self.assertNotIn("bikes", docks["d"])
         self.assertEqual((docks["e"]["known"], docks["e"]["reason"]), (False, "not_installed"))
 
+    def report(self, last_reported):
+        status = {"station_id": "a", "num_bikes_available": 5, "num_docks_available": 30,
+                  "is_installed": 1, "is_renting": 1, "is_returning": 1, "last_reported": last_reported}
+        return citibike.describe("a", INFO["data"]["stations"][0], status, NOW)
+
+    def test_a_report_from_the_future_is_not_trusted(self):
+        # Copilot's finding on #28 (#114): a dock whose clock runs an hour ahead looked freshly reported
+        for ahead in (citibike.CLOCK_SKEW_SECONDS + 1, 3600):
+            dock = self.report(NOW + ahead)
+            self.assertEqual((dock["known"], dock["reason"], dock["ahead_seconds"]), (False, "stale", ahead))
+            self.assertNotIn("bikes", dock)
+
+    def test_small_clock_skew_is_accepted(self):
+        dock = self.report(NOW + citibike.CLOCK_SKEW_SECONDS)
+        self.assertTrue(dock["known"])
+        self.assertEqual(dock["age_seconds"], 0)
+
+    def test_a_timestamp_that_is_not_a_time_shows_no_counts(self):
+        for junk in (float("nan"), float("inf"), True, "1766800000", None, 0, -5):
+            dock = self.report(junk)
+            self.assertEqual((dock["known"], dock["reason"]), (False, "stale"), junk)
+
     def test_status_feed_down_lists_docks_without_counts(self):
         with mock.patch.object(citibike, "_get", fake_get(status=OSError("timeout"))):
             result = citibike.near(TIMES_SQ, 600, now=NOW)

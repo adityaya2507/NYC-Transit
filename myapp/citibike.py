@@ -33,6 +33,7 @@ FETCH_TIMEOUT_SECONDS = 10
 INFO_CACHE_SECONDS = 6 * 3600
 STATUS_CACHE_SECONDS = 60
 STALE_SECONDS = 15 * 60  # a station that hasn't reported for this long: counts not shown
+CLOCK_SKEW_SECONDS = 60  # a report this far in the future is clock skew; further ahead, it isn't trusted (Copilot #114)
 DEFAULT_RADIUS_M = 600
 MAX_RADIUS_M = 2000
 MAX_RESULTS = 10  # the nearest docks (trip planning, IN-09 stage 2)
@@ -100,7 +101,10 @@ def describe(station_id, info, status, now):
     if not status:
         return {**out, "known": False, "reason": "no_status"}
     reported = status.get("last_reported")
-    age = None if not isinstance(reported, (int, float)) or reported <= 0 else max(0, int(now - reported))
+    usable = isinstance(reported, (int, float)) and not isinstance(reported, bool) and math.isfinite(reported) and reported > 0
+    age = max(0, int(now - reported)) if usable else None
+    if usable and reported - now > CLOCK_SKEW_SECONDS:  # a report from the future: the dock's clock is wrong
+        return {**out, "known": False, "reason": "stale", "age_seconds": None, "ahead_seconds": int(reported - now)}
     if not status.get("is_installed", 1):
         return {**out, "known": False, "reason": "not_installed"}
     if age is None or age > STALE_SECONDS:
