@@ -14,6 +14,10 @@ Content-Encoding. Each following 200 must have the right length and decode
 to the original bytes. All five responses must require revalidation and
 vary on Accept-Encoding.
 
+A checkout without collected static assets can emit a “No directory at static/”
+warning. This check uses only the Django catalog endpoint. No static files are
+needed. Check the script exit code for the result.
+
 ## Local results at baae79c
 
 Gunicorn 27.0.1 with Django 6.1.2 and the station code merged in #186.

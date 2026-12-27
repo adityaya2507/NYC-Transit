@@ -123,3 +123,36 @@ Both profiles used the existing username and user ID indexes. Related
 reads sorted only the matching rows. These warm plans give no reason to
 add another index for this distribution. Reassess with larger per-user
 counts or disk reads before proposing a migration.
+
+## CX-48 · Queue memory on Python 3.12
+
+Compare 987f4dd and b7bfd0d with the first reproduction command above.
+Each burst now starts up to eight consumers. Each input enters a FIFO with
+its own timestamp immediately before insertion. Wait runs from that timestamp
+to worker pickup. Total includes the view call. The full burst remains eligible.
+The queue and sample array still scale with the number of inputs. Only the
+number of executor jobs is bounded. Consumers may process unequal shares.
+
+To isolate bookkeeping, replace request_once with a function that increments
+a per-index counter and returns zero. Warm the eight threads, then time
+LocalWorkload.measure with process_time_ns. Separately trace peak Python
+allocations with tracemalloc around measure. Alternate revision order between
+trials. Median of three trials per cell, with each index counted once.
+
+| Inputs | Prior peak KiB | New peak KiB | Prior CPU ms | New CPU ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 164 | 21 | 0.70 | 0.28 |
+| 1,000 | 1,614 | 86 | 5.86 | 0.67 |
+| 10,000 | 16,658 | 1,246 | 129.41 | 5.63 |
+
+In separate Linux processes using the actual offline views, the candidate
+ran first. At 10,000 inputs the median process CPU over three bursts fell
+from 1.166 to 0.906 seconds. Final process peak RSS fell from 97,588 to
+79,980 KiB. This includes Django and earlier bursts. Median total p95 was
+908.170 vs 867.075 ms. Faster submission changes the arrival pattern, so
+establish a new queue baseline before comparing future view changes.
+These numbers describe benchmark overhead and cannot predict server capacity.
+
+The ordinary tests check sample order, count, worker budget, clock boundaries
+and recovery after a failed request. No timing threshold, deployed change
+or migration. Revert through review to restore the previous dispatch model.
