@@ -161,3 +161,53 @@ class FailedLoadRetryTests(SimpleTestCase):
             buses.current(wait_seconds=60)
         self.assertEqual(len(calls), 2)
         self.assertTrue(buses.status()["ready"])
+
+
+class StuckLoadTests(SimpleTestCase):
+    """#235: production sat at `loading: true` for 38 min without --preload, its loader thread apparently alive.
+    Health now says for how long and whether the thread lives; past LOAD_STUCK_SECONDS the stack is logged and
+    a fresh load starts."""
+
+    def setUp(self):
+        self.saved = dict(buses._state)
+
+    def tearDown(self):
+        buses._state.clear()
+        buses._state.update(self.saved)
+
+    def test_a_load_running_too_long_is_logged_and_started_again(self):
+        import os
+        import threading
+        import time
+        gate = threading.Event()
+        hung = threading.Thread(target=gate.wait, daemon=True, name="buses")
+        hung.start()
+        buses._state.update({"buses": None, "loading": True, "error": None, "loader": hung, "pid": os.getpid(),
+                             "failed_at": None, "loading_since": time.time() - buses.LOAD_STUCK_SECONDS - 5})
+        try:
+            self.assertTrue(buses._stuck(buses._state))
+            with self.assertLogs("myapp.buses", level="ERROR") as logs:
+                schedule = buses.current(wait_seconds=60)
+            self.assertIsNotNone(schedule)
+            self.assertIn("in wait", "\n".join(logs.output))  # the hung thread's stack (threading.Event.wait)
+            self.assertIsNot(buses._state["loader"], hung)
+            self.assertTrue(buses.status()["ready"])
+        finally:
+            gate.set()
+
+    def test_health_says_how_long_and_whether_the_thread_lives(self):
+        import os
+        import threading
+        import time
+        gate = threading.Event()
+        worker = threading.Thread(target=gate.wait, daemon=True)
+        worker.start()
+        buses._state.update({"buses": None, "loading": True, "error": None, "loader": worker, "pid": os.getpid(),
+                             "failed_at": None, "loading_since": time.time() - 42})
+        try:
+            health = buses.status()
+            self.assertTrue(health["loading"])
+            self.assertTrue(health["loader_alive"])
+            self.assertGreaterEqual(health["loading_for_s"], 42)
+        finally:
+            gate.set()

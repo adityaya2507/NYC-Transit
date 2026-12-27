@@ -479,8 +479,10 @@ class Buses:
         return ["north", "east", "south", "west"][int(((angle + 45) % 360) // 90)]
 
 
-_state = {"buses": None, "loading": False, "error": None, "loader": None, "pid": None, "failed_at": None}
+_state = {"buses": None, "loading": False, "error": None, "loader": None, "pid": None, "failed_at": None,
+          "loading_since": None}
 LOAD_RETRY_SECONDS = 60  # after a failed load (a read error, say), try again on the next use this much later
+LOAD_STUCK_SECONDS = 600  # a load still running after this long counts as failed (production sat at loading for 38 min)
 _lock = threading.Lock()
 
 
@@ -489,6 +491,23 @@ def _retry_due(state, now=None):
     failed = state.get("failed_at")
     return (state.get("error") is not None and state.get("buses") is None and not state.get("loading")
             and failed is not None and (now or time.time()) - failed >= LOAD_RETRY_SECONDS)
+
+
+def _stuck(state, now=None):
+    """A load whose own thread has run for over LOAD_STUCK_SECONDS (#235: production 9bc05aa sat at `loading:
+    true` for 38 min with no preload). It counts as failed, so the usual retry starts a fresh load."""
+    since = state.get("loading_since")
+    return bool(state.get("loading") and since and (now or time.time()) - since > LOAD_STUCK_SECONDS)
+
+
+def _log_stuck(state):
+    """The stuck loader's stack, to the log (Render's logs, not the public health answer), so the cause can be read."""
+    import traceback
+    loader = state.get("loader")
+    frame = sys._current_frames().get(getattr(loader, "ident", None))
+    log.error("buses: the load has run for %d s; its thread is %s:\n%s", time.time() - state["loading_since"],
+              "alive" if loader is not None and loader.is_alive() else "gone",
+              "".join(traceback.format_stack(frame)) if frame is not None else "(no stack)")
 
 
 def _orphaned(state):
@@ -511,6 +530,9 @@ def current(wait_seconds=0.0):
         if _orphaned(_state):
             log.warning("buses: a load was marked under way with no thread doing it; starting it again")
             _state["loading"] = False
+        elif _stuck(_state):
+            _log_stuck(_state)
+            _state.update(loading=False, error=f"load took over {LOAD_STUCK_SECONDS} s", failed_at=time.time() - LOAD_RETRY_SECONDS)
         if _retry_due(_state):  # a failed load isn't final: a passing read error mustn't hide buses for good (#235)
             _state["error"] = None
         if _state["buses"] is None and not _state["loading"] and _state["error"] is None and BUNDLED_PATH.exists():
@@ -524,8 +546,10 @@ def current(wait_seconds=0.0):
                     _state["failed_at"] = time.time()
                     log.warning("buses: could not load %s: %s", BUNDLED_PATH, error)
                 finally:
-                    _state["loading"] = False
+                    if _state.get("loader") is threading.current_thread():  # not a load given up on as stuck
+                        _state["loading"] = False
 
+            _state["loading_since"] = time.time()
             _state["loader"] = threading.Thread(target=work, name="buses", daemon=True)
             _state["pid"] = os.getpid()
             _state["loader"].start()
@@ -574,9 +598,13 @@ def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
 
 def status(today=None):
     b = _state["buses"]
-    if _orphaned(_state) or _retry_due(_state):  # start again: a stuck flag or an old failure mustn't hide buses for good
+    if _orphaned(_state) or _retry_due(_state) or _stuck(_state):  # start again: a stuck flag or an old failure mustn't hide buses for good
         current()
+    since = _state.get("loading_since") if _state["loading"] else None
+    loader = _state.get("loader")
     return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],
+            "loading_for_s": round(time.time() - since) if since else None,
+            "loader_alive": bool(loader is not None and loader.is_alive()) if _state["loading"] else None,
             "built": b.built if b else None, "patterns": len(b.patterns) if b else 0,
             "covers": [b.first, b.last] if b else None,
             **coverage(b.last if b else None, today)}
