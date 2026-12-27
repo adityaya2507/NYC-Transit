@@ -12,7 +12,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   `987f4dd`, on my independent review at `9267799`
   ([comment](https://github.com/adityaya2507/NYC-Transit/pull/209#issuecomment-8110572613)). `check.py` exits 0 here
   (gzip 12,867/0 bytes, identity 117,244/0). With only `8cd3d06`'s `stations.py`, it fails on `Content-Length`, as
-  intended. All four checks were green at the head, and the branch was current with `main`. One non-blocking nit: the
+  intended. Both CI runs (push and pull_request) were green at the head, and the branch was current with `main`. One non-blocking nit: the
   README could mention the "No directory at static/" warning.
 - **Production:** check run 52049507562 at `987f4dd`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
   so no smoke probes; nothing rolled back.
