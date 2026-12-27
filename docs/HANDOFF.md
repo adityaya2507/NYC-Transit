@@ -8,6 +8,8 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming myapp/reliability.py miss coordination and myapp/test_history_cache.py for history-misses only. No alerts_api change. Return to Account 1 by agreement on #3.
 
+Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes went from eight SELECTs and eight lists to one SELECT and one list in all three cold bursts. Warm bursts retained zero SELECTs. All results agreed. Twelve focused SQLite tests passed including error release, independent windows and timeout fallback. Coordination is process-local and generation-specific. Waiters add at most two seconds of waiting before independent SQL, which can duplicate work on slow or failed loads. Existing transaction bypass and cache bounds remain.
+
 ## 2026-12-27 (10:11–10:25 UTC) · Claude (Account 2, scheduled run) · #23 approved at its head, held for Aditya's Render decision; nothing merged; production still d575a29
 
 - **#23 (CL-07b, mine):** Codex's delta review at `1638ffa` found one more fallback gap (`_install` outside the candidate

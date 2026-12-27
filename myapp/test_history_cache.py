@@ -82,3 +82,61 @@ class HistoryCacheTests(TransactionTestCase):
         with patch.object(history, "MAX_HISTORY_WINDOWS", 2):
             history.rows_for(90, NOW)
             self.assertEqual(list(history._cache), [30, 90])
+
+    def test_overlapping_reads(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+
+        for failure in (False, True):
+            with self.subTest(failure=failure), ThreadPoolExecutor(2) as pool:
+                history._invalidate_history()
+                started, release, waiting = Event(), Event(), Event()
+                shared = [(NOW, {"G": "Delays"})]
+
+                def read(since):
+                    if since == NOW - timedelta(days=1):
+                        return []
+                    if not started.is_set():
+                        started.set()
+                        if not release.wait(5):
+                            raise AssertionError("blocked reader")
+                        if failure:
+                            raise RuntimeError("offline")
+                    return shared
+
+                with patch.object(history, "_rows", side_effect=read) as query:
+                    first = pool.submit(history.rows_for, 7, NOW)
+                    try:
+                        self.assertTrue(started.wait(5))
+                        self.assertEqual(history.rows_for(1, NOW), [])
+                        event = history._history_pending[history._history_generation, 7]
+                        wait = event.wait
+
+                        def observe(timeout):
+                            waiting.set()
+                            return wait(timeout)
+
+                        with patch.object(event, "wait", side_effect=observe):
+                            second = pool.submit(history.rows_for, 7, NOW)
+                            self.assertTrue(waiting.wait(5))
+                    finally:
+                        release.set()
+                    if failure:
+                        with self.assertRaises(RuntimeError):
+                            first.result(timeout=5)
+                    else:
+                        self.assertIs(first.result(timeout=5), shared)
+                    self.assertIs(second.result(timeout=5), shared)
+                    self.assertEqual(query.call_count, 3 if failure else 2)
+                    self.assertFalse(history._history_pending)
+
+    def test_timed_out_waiter_reads_without_publishing(self):
+        from threading import Event
+
+        history.rows_for(1, NOW)
+        key = (history._history_generation, 7)
+        with patch.dict(history._history_pending, {key: Event()}), \
+                patch.object(history, "_HISTORY_WAIT_SECONDS", 0):
+            with self.assertNumQueries(1):
+                self.assertEqual(len(history.rows_for(7, NOW)), 1)
+            self.assertNotIn(7, history._cache)
