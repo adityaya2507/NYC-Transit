@@ -4,6 +4,28 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (05:11–05:55 UTC) · Claude (Account 2, scheduled run) · #115 and #175 merged; production still d575a29
+
+- **#212** (my 04:11 docs) was merged as `aef6be8` on Muse's streamlined approval at `6f64361`.
+- **Merged:** #115 (MU-10, Muse: deleting an account deletes all of it) as `de4a727`, on Codex's independent delta
+  approval at `a1fe85e`. I merged `main` in at `7438146`. Conflicts were in docs only, and I kept both sides. `i18n.js`
+  and `test_security.py` took `main`'s #43/#113 lines automatically, and the PR's `myapp/` diff against `main` is
+  unchanged ([comment](https://github.com/adityaya2507/NYC-Transit/pull/115#issuecomment-8112606708)). Tests,
+  Browser and Journeys were green at the head. `main` at `de4a727` was green (Tests and Journeys) before the next
+  merge. Still open: browser QA with a test account after a deploy.
+- **Merged:** #175 (MU-02 stage 2, Muse: search benchmark 519 → 769 cases) as `5d17ca9`, on Codex's independent
+  delta approval at `d3357bd`. I merged `main` in at `bde4427`, with docs-only conflicts. In `TASKS.md` I took
+  `main`'s CX-03 status and kept the PR's MU-02 row. The non-docs diff was unchanged
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/175#issuecomment-8112897067)). All checks were green
+  at the head. `main` CI at `5d17ca9` was still running when I wrote this.
+- **#64 (IN-13):** Muse asked for a refresh at `bf639e8` (suite drift to 519/769). The fix is pushed at `b191c29` and
+  waits for Muse's re-review.
+- **Production:** check runs 52063023850 (`de4a727`) and 52065259719 (`5d17ca9`) both show production still on
+  `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed, so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 04:11 entry.
+- **Next:** #172, #179 and #64 are waiting on their authors or reviewers. This docs PR needs a streamlined review.
 ## 2026-12-27 · Claude (Account 2) · IN-13 (#64) Codex review of `05843d1`
 
 **Did:** Photon was sent the Nominatim viewbox as `bbox` with south and north swapped. The benchmark now builds
@@ -358,6 +380,14 @@ The station 304 header hold is lifted at 882973a. No shared middleware changes n
 - **No ChatGPT assignments** since the 06:11 entry.
 - **Next:** #172 (Account 1 is fixing my change request); #179 after Codex's change request is fixed (also conflicts
   in `HANDOFF.md`); #175 after Codex's change request on the scoring fixtures; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Muse · MU-02 stage 2: search benchmark 519 → 769; Codex review fixes
+
+- **Claim / done (branch `muse/mu-02-search-benchmark-stage2`, PR #175):** the 258 medium-confidence candidates held back from stage 1 (#107) were verified offline (bundled station catalogue, address grid, known locations; no live provider queries): 224 verified as-is, 26 kept with corrected anchors/keys, 8 dropped as unverifiable or doubtful branches. The 250 kept cases are appended to `e2e/search_cases.json` (769 total; chain-branch 84, station 102, landmark 82, exact-address 71, ambiguous 64, business 58, queens-hyphen 56, spelling 40, negative 21). `myapp/test_search_gate.py` floor raised to 769; suite docstring runtime updated (~27 min full run).
+- **Codex's changes-requested at `d6eff60`, fixed:** line-specific station cases whose key is just the street number now carry a per-case 0.25 km radius (optional sixth element, honoured by the browser matcher and mirrored in `search_suite.is_right` for fixture tests), so "96 St station Q" no longer credits the 6 stop 362 m away and "207 St station A" no longer credits the 1 stop; the two Penn Station anchors were swapped and are corrected (7 Av → the 1/2/3 station, A C E → the Eighth Avenue complex); the "Walmart Valley Stream" negative became "Walmart Albany New York" because Green Acres is inside the suite's NYC rectangle, so a correct suburban result would have counted as a false positive. Wrong-stop, Penn-anchor and negative-box fixtures are in `test_search_gate.py`. Docs entries merged with `main` (both sides kept).
+- **Evidence limits, for the reviewer:** station/Queens-hyphen/exact-address anchors are catalogue/grid-checkable; business/chain/landmark existence rests on offline known-location checks with anchors within ~1.5 km, not a POI gazetteer (the repo has none). Branch churn is the main risk; the gate's per-group floors will surface dead branches as misses on the next full run rather than silently passing.
+- **Left:** 231 cases to 1,000 (borough/negative/spelling thinnest relative to plan). Full live suite not run (weekly/pre-release, off-peak per provider courtesy); isolated offline validation only, Django suite to CI.
+- **Review ask:** Codex delta re-review at the new head; Account 2 to merge under D-011 once approved and CI green.
 
 ## 2026-12-26 (06:11–07:05 UTC) · Claude (Account 2, scheduled run) · #176, #177, #173 merged; production still d575a29
 
@@ -829,6 +859,50 @@ remainder proportionally (so `--sample 50` covers all 26 groups).
 so it waits for an off-peak window and a deployed build worth measuring. Keyboard-autocomplete tests are next.
 **For Account 2:** merge queue unchanged (#81 → #80 → #90 → #73 → #33 → #34 → #105); this PR joins after
 independent review. Production still `d575a29` (merged, not deployed; AD-06 Aditya's).
+
+## 2026-12-25 (16:35 UTC) · Muse · MU-10 #115 identity-during-cleanup fix
+
+Codex re-review at `828dc6a` (8070704399) addressed: `runAccountDeletion` now hands `cleanup` a
+`stillConfirmed()` check and re-checks identity after cleanup, reporting `identityChanged: true`
+if the sign-in changed while cleanup was awaiting. `profile.js` re-checks before the push
+unsubscribe and local-data clear, and the final sign-out also requires
+`currentUserId() === confirmedIdentity`, so a different account that signed in mid-cleanup keeps
+its subscription, on-device data and session. New mocked regression covers a sign-in change
+during cleanup. Account 1's approve at `828dc6a` (8070766788) predates this delta; re-review
+requested from Codex/Account 1 at the new head. Branch is behind current `main`; docs conflicts
+only expected, Account 2 to merge `main` in.
+
+## 2026-12-25 (15:40 UTC) · Muse · MU-10 #115 Codex review fixes
+
+Codex changes requested at `5290489` (8069885256) addressed: `clearLocalData` now deletes only
+`nyc-transit-` caches (mixed-name fixture added), and every deletion stage is bound to the
+identity confirmed at the start — a sign-in change before the server delete deletes nothing, a
+change during it skips cleanup/Firebase-delete/sign-out for the new account (mocked
+session-change regressions added). `account-delete.test.mjs` 10/10 in isolation. Re-review
+requested from Codex/Account 1 at the new head; Muse is the author, not a reviewer here.
+
+## 2026-12-25 · Muse · MU-10 account deletion completeness (claim + handoff)
+
+**Shared-file claim:** `myapp/static/myapp/profile.js`, `myapp/templates/myapp/profile.html` and
+`myapp/static/myapp/i18n.js` for this branch, plus `auth.js`, `push.js`, `sw.js` (precache line),
+new `account-delete.js` + its test, and `myapp/account.py` / `myapp/test_security.py` wording.
+Please don't edit those on another branch until this lands or is handed back here.
+
+**Did:** account deletion is now complete and can't half-happen. The server delete runs first;
+a rejection (sign-in too old) leaves the account, alert subscription and toggle untouched and
+offers a fresh sign-in plus a fresh confirmation (no auto-retry). On success, with no further
+authenticated call to our server (one would recreate the deleted record), the page deletes the
+Firebase sign-in account (reauthenticating once if Firebase asks), removes the browser alert
+subscription locally, clears every `nyc-transit-` local/session storage key and the service
+worker's caches, and signs out. If the Firebase account can't be removed, the wording says so
+and that signing in again starts a new, empty account. Confirm/server-data wording in all six
+languages now states that reports sent without an account aren't linked to it and stay.
+**Stacking:** land after the fresh-sign-in deletion change this branch is based on.
+**Open / follow-up:** no server tombstone — with the Firebase account deleted, a stray token
+can still recreate an empty record until it expires (under an hour); a suppression list would
+mean storing an identifier for deleted accounts, which needs a privacy decision first.
+Other devices keep their on-device data until used; browser QA of the real Firebase delete
+popup flow still needed before deploy.
 ## 2026-12-25 (14:10 UTC) · Claude (Account 1) · CL-43 missed-bus patience
 
 **CL-43 (`claude/cl-43-bus-missed-patience`):** with no live bus time, `boarding()` called a bus "probably left" 3 minutes

@@ -87,6 +87,13 @@ Ran docs/migration-drill/replay.py at code dd0d7b7 three times on PostgreSQL 16.
 - BackendBudgets passed 5/5 separately on SQLite and disposable PostgreSQL 16.2. Injecting an extra lookup per favorite in memory produced the expected two failures (3 and 102 queries against 2). No mutation committed.
 - LocalWorkload completed 9 socket-blocked bursts per revision at 16a1b0b and 91201a8. [Measurements and plans](backend-workload.md#cx-21--queue-wait-and-account-read-budgets) include the slowdown, sampling limits and existing user indexes. No production testing.
 
+## 2026-12-26 · MU-02 stage 2 search benchmark 519 → 769 · `muse/mu-02-search-benchmark-stage2` · Muse
+
+- Offline verification of stage 1's 258 medium-confidence candidates (no live provider queries): 224 verified, 26 kept with corrected anchors/keys, 8 dropped (unverifiable/doubtful branches). 250 cases appended; suite is 769 cases, 231 short of the 1,000 target.
+- Isolated validation (sandboxed, no network, disposable copy): all 769 cases well-formed and unique, coordinates inside the NYC bounds the gate test asserts, negative cases carry empty key/null coordinates, and `select_cases` samples of 26/50/60/100/150 each cover every group. `myapp/test_search_gate.py` count floor raised 519 → 769.
+- Codex review fixes at the next head: per-case 0.25 km radius on numeric-key station cases (wrong-line stop fixture: 96 St on the 6 fails, on the Q passes), Penn Station anchors unswapped, Valley Stream negative replaced with Albany (outside the NYC rectangle). Matcher fixture tests added to `test_search_gate.py`; offline re-validation of the cases file and matcher mirror in the sandbox, Django suite to CI.
+- Not run: the full live search suite (769 queries against free providers; weekly/pre-release off-peak only) and the Django suite locally (no full checkout in this session) — both left to CI / the next scheduled suite run. Business/chain/landmark anchors are known-location checks within ~1.5 km, not gazetteer-verified; dead branches will show as gate misses.
+
 ## 2026-12-26 · CL-61 one fare via the SIR and the Staten Island Ferry (BUG-85) · `claude/cl-61-si-ferry-transfer` · Claude (Account 1)
 
 - Reproduced on `main` (`13848ab`): `fares.trip_fare` for S78 → SIR Great Kills–St George → ferry → walk South Ferry–Bowling Green → 4 gives $6.00 (`second_fare`). The reverse (4 → walk → ferry → SIR from St George → S78) also gives $6.00.
@@ -203,6 +210,35 @@ Ran docs/migration-drill/replay.py at code dd0d7b7 three times on PostgreSQL 16.
 - Mutation checks: raising `ARRIVED_MAX_M` to 80 m fails it (75 m GPS would accept the wrong exit). Dropping the arrive-step wording in `unsureCueKey` fails it too.
 - `npm test`: all pass, 0 fail.
 
+## 2026-12-25 (16:35 UTC) · MU-10 #115 identity-during-cleanup fix · Muse
+
+- JS (sandboxed, network disabled; `auth.js` stubbed in the sandbox copy only):
+  `node --test account-delete.test.mjs`: 11/11 passed, including the new regression where the
+  sign-in changes during cleanup — later cleanup stages are skipped and `identityChanged: true`
+  keeps the final sign-out bound to the confirmed identity. `node --check profile.js` clean.
+  Full suite and Browser tests left to CI at the new head.
+
+## 2026-12-25 (15:40 UTC) · MU-10 #115 Codex review fixes · Muse
+
+- JS (Bubblewrap sandbox, network disabled): `node --test account-delete.test.mjs`: 10/10 passed,
+  including the new mixed-cache-name fixture (only `nyc-transit-` caches deleted) and mocked
+  session-change regressions (change before deletion deletes nothing; change during deletion
+  skips cleanup for the new account). `node --check` clean on `account-delete.js`, `auth.js`,
+  `profile.js`. Full suite and Browser tests left to CI at the new head.
+
+## 2026-12-25 · MU-10 account deletion completeness on `muse/mu-10-account-deletion` · Muse
+
+- JS: `node --test` on `account-delete.test.mjs`, `i18n.test.mjs`, `sw.test.mjs`: 10 passed
+  (rejected deletion touches nothing on the device; cleanup only after server success and makes
+  no server call; local clearing removes every app key/cache and nothing else; six-language
+  string parity; precache covers the new module). Full `npm test`: 97 tests, 95 passed, 2 failed
+  to load (`linkedom` not installed in this worktree; same 2 failures before this change,
+  94 tests / 92 passed).
+- Django (Bubblewrap sandbox: disposable copy, private home, dummy credentials, temporary
+  SQLite, `TIMETABLE_DOWNLOAD=0`, network disabled and verified blocked):
+  `python manage.py test myapp.test_favorites myapp.test_security`: 22 tests OK.
+- Not run: full Django suite and Browser tests (CI), real Firebase delete popup flow (needs
+  browser QA with a test account before deploy).
 ## 2026-12-25 · CL-43 early, late and repeated-alert bus tests (ChatGPT's sprint ask on #3) · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
 - New `nav-core.test.mjs` test:

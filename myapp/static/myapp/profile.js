@@ -9,9 +9,9 @@ import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
 import { clearCommute, loadCommute } from "./trip.js";
 import { favoriteRoutes, isPending, loadFavorites, onFavoritesChange, savedStations, stationPending, toggleFavorite, toggleStation } from "./favorites.js";
-import { getIdToken, signIn, signOut } from "./auth.js";
+import { currentUserId, deleteFirebaseUser, getIdToken, signIn, signOut } from "./auth.js";
 import { disablePush, enablePush, pushSupport, unsubscribeLocalPush } from "./push.js";
-import { runAccountDeletion } from "./account-delete.js";
+import { clearLocalData, deleteConfirmedAccount } from "./account-delete.js";
 import "./i18n-nav.js"; // College and other newer wording
 import { openFeedback } from "./feedback.js";
 import {
@@ -371,16 +371,21 @@ $("data-delete").addEventListener("click", async () => {
   // e.g. the sign-in is too old -- leaves the account, the alert subscription
   // and the toggle untouched, and cleanup makes no authenticated call that
   // could recreate the deleted record.
-  const result = await runAccountDeletion({
+  const confirmedIdentity = currentUserId();
+  // The whole flow (cleanup stages, identity binding, final sign-out)
+  // lives in account-delete.js so it is tested at this boundary.
+  const result = await deleteConfirmedAccount({
+    confirmedIdentity,
+    currentIdentity: currentUserId,
     deleteServerAccount: () => accountRequest("DELETE"),
-    cleanup: async () => {
-      await unsubscribeLocalPush().catch(() => {});
-      setNotify(false);
-    },
+    deleteFirebaseUser,
+    unsubscribeLocalPush,
+    clearLocalData,
+    signOut,
   });
   if (result.outcome === "deleted") {
-    toast(t("profile.deleted"));
-    signOut();
+    toast(t(result.messageKey));
+    renderAll();
   } else if (result.outcome === "needs-sign-in") {
     renderPush();
     if (window.confirm(t("profile.deleteNeedsSignIn"))) {
@@ -389,6 +394,9 @@ $("data-delete").addEventListener("click", async () => {
         toast(t("profile.deleteSignInAgain")); // no auto-retry: deleting needs a fresh confirmation
       } catch (err) { toast(t("profile.dataFailed", { error: err.message })); }
     }
+  } else if (result.outcome === "identity-changed") {
+    renderPush();
+    toast(t("profile.deleteSignInAgain")); // nothing was deleted; confirm again as this account
   } else {
     renderPush();
     toast(t("profile.dataFailed", { error: result.error.message }));
