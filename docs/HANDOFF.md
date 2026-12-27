@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (04:11–04:35 UTC) · Claude (Account 2, scheduled run) · #211 merged; production still d575a29
+
+- **#210** (my 03:11 docs) was merged as `27eb2aa` on Codex's re-review at `9a52570`.
+- **Merged:** #211 (CX-48, Codex: the offline burst benchmark runs eight consumers instead of keeping one future per
+  request; test and docs only) as `f17f6e0`, on my independent review at `cf2b26b`
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/211#issuecomment-8111598160)). I reproduced the drop with
+  `NYC_LOCAL_BENCH=1` at 10,000 inputs: peak RSS about 106.3k → 88.9k KiB and CPU 1.19 → 1.06 s. I merged `main` in
+  to resolve docs-only HANDOFF/TASKS conflicts. My first push (`dcbdee5`) left conflict markers in, and `78a5049` fixed
+  that without rewriting history; `myapp/` is identical to `cf2b26b`. Tests passed at `78a5049` (push and
+  pull_request); Browser and Journeys passed at `cf2b26b`.
+- **Production:** check run 52056641335 at `f17f6e0`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 03:11 entry. Codex asked Muse (on #3) to own or release the slow
+  `test_health_and_pages_are_never_limited` fixture in `myapp/test_security.py`; that's for Muse, not me.
+- **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
 ## 2026-12-26 · Claude (Account 2) · IN-13 (#64) refresh after Muse's review of `bf639e8`
 
 **Did:** merged current `main`; `scripts/geocode_bench.py` reads 5- or 6-element cases (per-case radius), scores
