@@ -115,3 +115,49 @@ class PostForkTests(SimpleTestCase):
             conf.post_fork(None, None)
         ensure.assert_called_once()
         warm.assert_called_once()
+
+
+class FailedLoadRetryTests(SimpleTestCase):
+    """Codex on #235: a load that failed once (a passing read error) set `error` and was never tried again."""
+
+    def setUp(self):
+        self.saved = dict(buses._state)
+        buses._state.update({"buses": None, "loading": False, "error": None, "loader": None, "pid": None, "failed_at": None})
+
+    def tearDown(self):
+        buses._state.clear()
+        buses._state.update(self.saved)
+
+    def flaky(self):
+        from unittest import mock
+        real, calls = buses.load, []
+
+        def load():
+            calls.append(1)
+            if len(calls) == 1:
+                raise OSError("boom")
+            return real()
+        return mock.patch.object(buses, "load", load), calls
+
+    def test_a_failed_load_is_tried_again_after_a_while(self):
+        patcher, calls = self.flaky()
+        with patcher, self.assertLogs("myapp.buses", level="WARNING"):
+            self.assertIsNone(buses.current(wait_seconds=5))
+            self.assertEqual(buses.status()["error"], "boom")
+            self.assertIsNone(buses.current(wait_seconds=5))  # too soon: no new read on every request
+            self.assertEqual(len(calls), 1)
+            buses._state["failed_at"] -= buses.LOAD_RETRY_SECONDS + 1
+            self.assertIsNotNone(buses.current(wait_seconds=60))
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(buses.status()["ready"])
+        self.assertIsNone(buses.status()["error"])
+
+    def test_health_alone_retries_a_failed_load(self):
+        patcher, calls = self.flaky()
+        with patcher, self.assertLogs("myapp.buses", level="WARNING"):
+            buses.current(wait_seconds=5)
+            buses._state["failed_at"] -= buses.LOAD_RETRY_SECONDS + 1
+            buses.status()  # no trip needed
+            buses.current(wait_seconds=60)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(buses.status()["ready"])

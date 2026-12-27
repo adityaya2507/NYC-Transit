@@ -479,8 +479,16 @@ class Buses:
         return ["north", "east", "south", "west"][int(((angle + 45) % 360) // 90)]
 
 
-_state = {"buses": None, "loading": False, "error": None, "loader": None, "pid": None}
+_state = {"buses": None, "loading": False, "error": None, "loader": None, "pid": None, "failed_at": None}
+LOAD_RETRY_SECONDS = 60  # after a failed load (a read error, say), try again on the next use this much later
 _lock = threading.Lock()
+
+
+def _retry_due(state, now=None):
+    """True when the last load failed at least LOAD_RETRY_SECONDS ago (and nothing is loaded or loading)."""
+    failed = state.get("failed_at")
+    return (state.get("error") is not None and state.get("buses") is None and not state.get("loading")
+            and failed is not None and (now or time.time()) - failed >= LOAD_RETRY_SECONDS)
 
 
 def _orphaned(state):
@@ -503,6 +511,8 @@ def current(wait_seconds=0.0):
         if _orphaned(_state):
             log.warning("buses: a load was marked under way with no thread doing it; starting it again")
             _state["loading"] = False
+        if _retry_due(_state):  # a failed load isn't final: a passing read error mustn't hide buses for good (#235)
+            _state["error"] = None
         if _state["buses"] is None and not _state["loading"] and _state["error"] is None and BUNDLED_PATH.exists():
             _state["loading"] = True
 
@@ -511,6 +521,7 @@ def current(wait_seconds=0.0):
                     _state["buses"] = load()
                 except Exception as error:  # noqa: BLE001
                     _state["error"] = str(error)
+                    _state["failed_at"] = time.time()
                     log.warning("buses: could not load %s: %s", BUNDLED_PATH, error)
                 finally:
                     _state["loading"] = False
@@ -563,7 +574,7 @@ def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
 
 def status(today=None):
     b = _state["buses"]
-    if _orphaned(_state):  # say so, and start again: a stuck flag must not hide the schedule for good
+    if _orphaned(_state) or _retry_due(_state):  # start again: a stuck flag or an old failure mustn't hide buses for good
         current()
     return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],
             "built": b.built if b else None, "patterns": len(b.patterns) if b else 0,
