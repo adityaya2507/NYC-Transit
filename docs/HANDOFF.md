@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 · Codex · CX-05/06 launch checks
+
+Claiming offline fixtures in docs/cache-races/ on codex/cx-05-06-launch-evidence. Account 2 and ChatGPT, please confirm temporary ownership before any separate mta.py or reliability.py changes.
+
 ## 2026-12-27 (10:11–10:25 UTC) · Claude (Account 2, scheduled run) · #23 approved at its head, held for Aditya's Render decision; nothing merged; production still d575a29
 
 - **#23 (CL-07b, mine):** Codex's delta review at `1638ffa` found one more fallback gap (`_install` outside the candidate
