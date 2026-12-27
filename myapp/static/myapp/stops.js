@@ -15,6 +15,7 @@ import { t, tStatus } from "./i18n.js";
 import "./i18n-lines.js"; // the Status pages' sub-navigation labels
 import { getJSON, initShell, markReady } from "./shell.js";
 import { stationOutages } from "./stations.js";
+import { replaceUrl } from "./url-state.js";
 
 const LIRR_ORDER = Object.keys(LIRR_LINES);
 const SERVICES = ["all_times", "no_late_nights", "late_nights", "rush_hours", "weekdays", "part_time"];
@@ -222,7 +223,7 @@ async function choose(route) {
   current = route || null;
   const url = new URL(window.location.href);
   if (current) url.searchParams.set("line", current); else url.searchParams.delete("line");
-  window.history.replaceState(null, "", url);
+  replaceUrl(url); // only when the line changed: no same-page navigation while loading (BUG-40)
   fillPicker();
   render();
   if (current && !cache.has(current)) {

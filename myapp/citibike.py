@@ -33,9 +33,11 @@ FETCH_TIMEOUT_SECONDS = 10
 INFO_CACHE_SECONDS = 6 * 3600
 STATUS_CACHE_SECONDS = 60
 STALE_SECONDS = 15 * 60  # a station that hasn't reported for this long: counts not shown
+CLOCK_SKEW_SECONDS = 60  # a report this far in the future is clock skew; further ahead, it isn't trusted (Copilot #114)
 DEFAULT_RADIUS_M = 600
 MAX_RADIUS_M = 2000
-MAX_RESULTS = 10
+MAX_RESULTS = 10  # the nearest docks (trip planning, IN-09 stage 2)
+MAP_MAX_RESULTS = 250  # the map layer asks for every dock in its view (Midtown at zoom 15 holds several dozen)
 EARTH_M = 6_371_000
 
 _cache = {"info": None, "info_at": 0.0, "status": None, "status_at": 0.0, "status_error": None}
@@ -99,7 +101,10 @@ def describe(station_id, info, status, now):
     if not status:
         return {**out, "known": False, "reason": "no_status"}
     reported = status.get("last_reported")
-    age = None if not isinstance(reported, (int, float)) or reported <= 0 else max(0, int(now - reported))
+    usable = isinstance(reported, (int, float)) and not isinstance(reported, bool) and math.isfinite(reported) and reported > 0
+    age = max(0, int(now - reported)) if usable else None
+    if usable and reported - now > CLOCK_SKEW_SECONDS:  # a report from the future: the dock's clock is wrong
+        return {**out, "known": False, "reason": "stale", "age_seconds": None, "ahead_seconds": int(reported - now)}
     if not status.get("is_installed", 1):
         return {**out, "known": False, "reason": "not_installed"}
     if age is None or age > STALE_SECONDS:
@@ -151,14 +156,16 @@ NYC_BOX = (40.45, -74.30, 40.95, -73.65)  # lat/lon box the app serves (Citi Bik
 
 @require_GET
 def citibike_api(request):
-    """GET /api/citibike/?lat=&lon=&radius= -> nearest Citi Bike docks with bikes, e-bikes and docks."""
+    """GET /api/citibike/?lat=&lon=&radius=&limit= -> nearest Citi Bike docks with bikes, e-bikes and docks."""
     lat, lon = _float(request.GET.get("lat")), _float(request.GET.get("lon"))
     if lat is None or lon is None or not (NYC_BOX[0] <= lat <= NYC_BOX[2] and NYC_BOX[1] <= lon <= NYC_BOX[3]):
         return JsonResponse({"error": "lat and lon inside New York City are required."}, status=400)
     radius = _float(request.GET.get("radius")) or DEFAULT_RADIUS_M
     radius = max(50, min(MAX_RADIUS_M, radius))
+    # limit=: how many docks (the map asks for its whole view, up to MAP_MAX_RESULTS; default the nearest 10)
+    limit = int(max(1, min(MAP_MAX_RESULTS, _float(request.GET.get("limit")) or MAX_RESULTS)))
     try:
-        result = near((lat, lon), radius)
+        result = near((lat, lon), radius, limit=limit)
     except Exception:  # noqa: BLE001 - station list unreachable and none cached
         return JsonResponse({"ok": False, "error": "Citi Bike data is unavailable right now.", "stations": [],
                              "attribution": ATTRIBUTION, "license_url": LICENSE_URL}, status=503)

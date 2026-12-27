@@ -64,6 +64,28 @@ class NearTests(SimpleTestCase):
         self.assertNotIn("bikes", docks["d"])
         self.assertEqual((docks["e"]["known"], docks["e"]["reason"]), (False, "not_installed"))
 
+    def report(self, last_reported):
+        status = {"station_id": "a", "num_bikes_available": 5, "num_docks_available": 30,
+                  "is_installed": 1, "is_renting": 1, "is_returning": 1, "last_reported": last_reported}
+        return citibike.describe("a", INFO["data"]["stations"][0], status, NOW)
+
+    def test_a_report_from_the_future_is_not_trusted(self):
+        # Copilot's finding on #28 (#114): a dock whose clock runs an hour ahead looked freshly reported
+        for ahead in (citibike.CLOCK_SKEW_SECONDS + 1, 3600):
+            dock = self.report(NOW + ahead)
+            self.assertEqual((dock["known"], dock["reason"], dock["ahead_seconds"]), (False, "stale", ahead))
+            self.assertNotIn("bikes", dock)
+
+    def test_small_clock_skew_is_accepted(self):
+        dock = self.report(NOW + citibike.CLOCK_SKEW_SECONDS)
+        self.assertTrue(dock["known"])
+        self.assertEqual(dock["age_seconds"], 0)
+
+    def test_a_timestamp_that_is_not_a_time_shows_no_counts(self):
+        for junk in (float("nan"), float("inf"), True, "1766800000", None, 0, -5):
+            dock = self.report(junk)
+            self.assertEqual((dock["known"], dock["reason"]), (False, "stale"), junk)
+
     def test_status_feed_down_lists_docks_without_counts(self):
         with mock.patch.object(citibike, "_get", fake_get(status=OSError("timeout"))):
             result = citibike.near(TIMES_SQ, 600, now=NOW)
@@ -102,3 +124,32 @@ class ApiTests(SimpleTestCase):
             r = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]})
         self.assertEqual(r.status_code, 503)
         self.assertEqual(r.json()["stations"], [])
+
+
+class MapViewTests(SimpleTestCase):
+    """Review of #28 (Account 1): the map asks for every dock in its view, not just the nearest 10."""
+
+    def setUp(self):
+        citibike.reset()
+        stations = [{"station_id": f"s{i}", "name": f"Dock {i}", "lat": 40.754 + i * 0.0005, "lon": -73.987, "capacity": 20}
+                    for i in range(30)]  # 30 docks ~55 m apart in a line north of Times Sq
+        self.info = {"data": {"stations": stations}}
+        self.status = {"data": {"stations": [
+            {"station_id": f"s{i}", "num_bikes_available": 3, "num_docks_available": 10, "is_installed": 1,
+             "is_renting": 1, "is_returning": 1, "last_reported": NOW - 30} for i in range(30)]}}
+
+    def get(self, **params):
+        with mock.patch.object(citibike, "_get", fake_get(self.info, self.status)), mock.patch("time.time", return_value=NOW):
+            return self.client.get("/api/citibike/", {"lat": 40.754, "lon": -73.987, "radius": 2000, **params}).json()["stations"]
+
+    def test_the_map_gets_every_dock_in_range(self):
+        docks = self.get(limit=citibike.MAP_MAX_RESULTS)
+        self.assertEqual(len(docks), 30)
+        self.assertGreater(max(d["metres"] for d in docks), 1500)
+
+    def test_without_a_limit_it_is_still_the_nearest_ten(self):
+        self.assertEqual(len(self.get()), citibike.MAX_RESULTS)
+
+    def test_the_limit_is_capped(self):
+        self.assertEqual(len(self.get(limit=10_000)), 30)
+        self.assertEqual(len(self.get(limit="junk")), citibike.MAX_RESULTS)

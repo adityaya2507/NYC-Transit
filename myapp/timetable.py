@@ -22,12 +22,13 @@ import time
 import urllib.request
 import zipfile
 from bisect import bisect_left
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .mta import SUBWAY_ROUTES
+from .httpfetch import MAX_ZIP_BYTES, read_capped
 from .stations import catalog
 
 log = logging.getLogger(__name__)
@@ -163,12 +164,15 @@ def download_and_compile(path=RUNTIME_PATH):
     last_error = None
     for url in SOURCES:
         try:
+            _set_phase(PHASE_DOWNLOADING)
             request = urllib.request.Request(url, headers={"User-Agent": "nyc-transit-class-project"})
             with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
-                raw = response.read()
+                raw = read_capped(response, MAX_ZIP_BYTES)
+            _set_phase(PHASE_COMPILING)
             with zipfile.ZipFile(io.BytesIO(raw)) as zf:
                 table = compile_gtfs(zf, label=url)
             if table["patterns"]:
+                _set_phase(PHASE_SAVING)
                 save(table, path)
                 return table
         except Exception as error:  # try the next source
@@ -179,8 +183,30 @@ def download_and_compile(path=RUNTIME_PATH):
 
 # ---------- using it ----------
 
-_state = {"table": None, "loading": False, "error": None, "loaded_at": None}
+_state = {"table": None, "loading": False, "error": None, "loaded_at": None, "loaded_path": None,
+          "loaded_identity": None, "fresh_until": None, "unreadable": set(),
+          "loading_since": None, "phase": None, "phase_since": None}
 _lock = threading.Lock()
+
+# CL-24 diagnostics: where a background build is, so health shows why `loading` stays true. In the child process
+# these only change the child's own copy; the web process sees `child` until the child exits.
+PHASE_WAITING_LOCK = "waiting_lock"  # another worker process holds the build lock
+PHASE_CHILD = "child"  # the niced child process is downloading and compiling
+PHASE_DOWNLOADING = "downloading"  # in-process build: fetching the GTFS zip
+PHASE_COMPILING = "compiling"  # in-process build: compiling it
+PHASE_SAVING = "saving"  # in-process build: writing the file
+PHASE_READING = "reading"  # reading the finished file into memory
+
+
+def _set_phase(phase):
+    _state["phase"] = phase
+    _state["phase_since"] = time.time() if phase else None
+
+
+def _utc_iso(epoch):
+    if epoch is None:
+        return None
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat(timespec="seconds")
 
 
 def _read(path):
@@ -193,30 +219,122 @@ def _install(table):
     _state["loaded_at"] = time.time()
 
 
+def _candidates():
+    """[(path, identity)] of the timetable files on disk, best first: recent before old, newest first within each.
+
+    Each file is sampled once here, so the order and the later checks talk about the same revision."""
+    found = []
+    for path in (Path(RUNTIME_PATH), Path(BUNDLED_PATH)):
+        identity = _file_identity(path)
+        if identity is not None:
+            found.append((path, identity))
+    return sorted(found, key=lambda item: (not _identity_recent(item[1]), -item[1][3]))
+
+
+def _identity_recent(identity):
+    """True if the revision with this `_file_identity` was written less than MAX_AGE_SECONDS ago."""
+    return identity is not None and time.time() - identity[3] / 1e9 < MAX_AGE_SECONDS
+
+
+def _recent(path):
+    """Built less than MAX_AGE_SECONDS ago. The bundled file counts too: since D-009 it's compiled during
+    each deploy (manage.py build_timetable), so after a wake it's as good as a fresh download."""
+    return _identity_recent(_file_identity(Path(path)))
+
+
+def _read_revision(path):
+    """(table, identity) of the revision actually decoded.
+
+    The file is sampled before and after reading. `save()` renames a new file over the old one, so a writer
+    can swap the file at any moment; if the two samples differ (replaced or removed mid-read) we can't say
+    which revision was decoded, and the read counts as failed."""
+    before = _file_identity(path)
+    if before is None:
+        raise FileNotFoundError(path)
+    table = _read(path)
+    if _file_identity(path) != before:
+        raise RuntimeError(f"{path} was replaced while it was read")
+    return table, before
+
+
+def _fresh_until_built(table):
+    """When a just-built table stops being fresh, from its own `built` time (ISO, New York)."""
+    try:
+        built = datetime.fromisoformat(table["built"]).timestamp()
+    except (KeyError, TypeError, ValueError):
+        built = time.time()  # built by this process just now
+    return built + MAX_AGE_SECONDS
+
+
+def _load_from_disk(only_recent):
+    """Install the best readable file that isn't the revision in use. True if one was installed.
+
+    With a table already loaded (`only_recent`), only a recent revision can replace it, so a stale
+    fallback stays in use rather than being decoded again on every request. A file that doesn't decode
+    is remembered by identity and skipped until it changes; whatever table was in use stays in use."""
+    unreadable = _state["unreadable"]
+    for path, identity in _candidates():
+        if identity == _state["loaded_identity"] or identity in unreadable:
+            continue
+        if only_recent and not _identity_recent(identity):
+            continue
+        try:
+            table, identity = _read_revision(path)
+            _install(table)  # a file that decodes but isn't a usable table (missing keys) fails here, not later
+        except Exception as error:  # a half-written, corrupt, swapped or malformed file: try the next one
+            log.warning("timetable: could not read %s: %s", path, error)
+            if len(unreadable) > 16:
+                unreadable.clear()
+            unreadable.add(identity)
+            continue
+        _state["loaded_path"] = path
+        _state["loaded_identity"] = identity
+        _state["fresh_until"] = identity[3] / 1e9 + MAX_AGE_SECONDS
+        return True
+    return False
+
+
+def _loaded_is_fresh():
+    return _state["table"] is not None and time.time() < (_state["fresh_until"] or 0)
+
+
 def ensure_loaded(background=True):
-    """Load the timetable from disk if there is one; fetch a fresh one in the background if it's old or missing."""
+    """Load the timetable from disk if there is one; fetch a fresh one in the background if it's old or missing.
+
+    Freshness belongs to the revision actually decoded (its file time when read, or its `built` time when
+    built here), never to whatever file sits at that path now: another writer can replace it (review of #23).
+    When the table in use goes stale, a newer recent file on disk is picked up before any download."""
     with _lock:
         if _state["table"] is None:
-            for path in (RUNTIME_PATH, BUNDLED_PATH):
-                if Path(path).exists():
-                    try:
-                        _install(_read(path))
-                        break
-                    except Exception as error:  # a half-written file: ignore it
-                        log.warning("timetable: could not read %s: %s", path, error)
-        fresh = RUNTIME_PATH.exists() and time.time() - RUNTIME_PATH.stat().st_mtime < MAX_AGE_SECONDS
+            _state["loaded_identity"] = None
+            _state["fresh_until"] = None
+            _load_from_disk(only_recent=False)
+        elif not _loaded_is_fresh():
+            _load_from_disk(only_recent=True)
+        fresh = _loaded_is_fresh()
         if fresh or _state["loading"] or not downloads_allowed():
             return _state["table"]
         _state["loading"] = True
+        _state["loading_since"] = time.time()
+        _set_phase(None)
 
     def work():
         try:
-            _install(_with_file_lock(build_lowered))
+            table = _with_file_lock(build_lowered)
+            with _lock:
+                _install(table)
+                # Bound to this table's own build time, not to the runtime file's time now: a waiter may have
+                # read an older file left by a builder that failed, and that must not count as fresh.
+                _state["loaded_path"] = RUNTIME_PATH
+                _state["loaded_identity"] = None
+                _state["fresh_until"] = _fresh_until_built(table)
             _state["error"] = None
         except Exception as error:
             _state["error"] = str(error)
         finally:
             _state["loading"] = False
+            _state["loading_since"] = None
+            _set_phase(None)
 
     if background:
         threading.Thread(target=work, name="timetable", daemon=True).start()
@@ -231,6 +349,15 @@ _CHILD_CODE = (
     "import os, django; os.nice({nice}); os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'nyctransit.settings'); "
     "django.setup(); from myapp import timetable; timetable.download_and_compile()"
 )
+
+
+def _file_identity(path):
+    """The file's inode, size and time in ns, or None when there's no file. A rename over it changes the inode."""
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
 
 
 def build_lowered():
@@ -248,14 +375,30 @@ def build_lowered():
     import sys
 
     root = Path(__file__).resolve().parent.parent
+    before = _file_identity(RUNTIME_PATH)
+    _set_phase(PHASE_CHILD)
     try:
         done = subprocess.run([sys.executable, "-c", _CHILD_CODE.format(nice=CHILD_NICE)], cwd=root,
                               timeout=CHILD_TIMEOUT_SECONDS, capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        # CL-24: never start the whole build again in the web process after a timeout. On Render's tenth of a CPU
+        # the child can save the table right at the limit; production then rebuilt in-process for over an hour
+        # with health saying `loading: true`. `save()` writes a new file and renames it over the old one, so a file
+        # that isn't the one there before the child started is whole and is this build's. CL-24b: compare the
+        # file itself, not its time with the clock: the kernel's coarse file time can trail time.time() (seen in CI),
+        # and any slack for that would accept an older table saved just before the build.
+        after = _file_identity(RUNTIME_PATH)
+        if after is not None and after != before:
+            log.warning("timetable: child build passed %s s after saving the table; using that table", CHILD_TIMEOUT_SECONDS)
+            _set_phase(PHASE_READING)
+            return _read(RUNTIME_PATH)
+        raise RuntimeError(f"timetable build timed out after {CHILD_TIMEOUT_SECONDS} s") from None
     except (OSError, subprocess.SubprocessError) as error:
         log.warning("timetable: child build didn't run (%s); building in-process", error)
         return download_and_compile()
     if done.returncode != 0:
         raise RuntimeError(f"timetable build failed: {(done.stderr or '').strip().splitlines()[-1:] or done.returncode}")
+    _set_phase(PHASE_READING)
     return _read(RUNTIME_PATH)
 
 
@@ -275,9 +418,11 @@ def _with_file_lock(build):
         if time.time() - lock_path.stat().st_mtime > 10 * 60:  # a crashed builder
             lock_path.unlink(missing_ok=True)
             return _with_file_lock(build)
+        _set_phase(PHASE_WAITING_LOCK)
         for _ in range(180):  # wait for the other process
             time.sleep(1)
             if not lock_path.exists() and RUNTIME_PATH.exists():
+                _set_phase(PHASE_READING)
                 return _read(RUNTIME_PATH)
         raise RuntimeError("timed out waiting for another process to build the timetable")
     try:
@@ -298,6 +443,9 @@ def status():
         "ready": table is not None,
         "built": table.built if table else None,
         "loading": _state["loading"],
+        "loading_since": _utc_iso(_state["loading_since"]) if _state["loading"] else None,
+        "phase": _state["phase"] if _state["loading"] else None,
+        "phase_since": _utc_iso(_state["phase_since"]) if _state["loading"] else None,
         "error": _state["error"],
         "patterns": len(table.patterns) if table else 0,
     }

@@ -1,0 +1,585 @@
+/* NYC Transit Hub — Active Turn-by-Turn Navigation UI (loaded after nav.css on /plan/ and /map/).
+   Designed for one-handed mobile clarity, high outdoor contrast, and honest GPS/underground states.
+   Keeps all existing nav-live.js controls, ARIA attributes, and callbacks intact. */
+
+/* ---------- Top Turn / Stage Banner ---------- */
+.nav-banner {
+  margin: calc(env(safe-area-inset-top, 0px) + 10px) 10px 0;
+  padding: 16px 16px 14px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, #0B6830 0%, #074B23 100%);
+  color: #FFFFFF;
+  border: 1px solid rgb(255 255 255 / .14);
+  box-shadow: 0 10px 28px rgb(0 0 0 / .36);
+  transition: background .2s var(--ease);
+}
+.nav-banner[data-stage="board"] {
+  background: linear-gradient(155deg, #132C56 0%, #0B1A36 100%);
+}
+.nav-banner[data-stage="ride"] {
+  background: linear-gradient(155deg, #1D2433 0%, #111622 100%);
+}
+.nav-banner[data-stage="change"] {
+  background: linear-gradient(155deg, #0C50BC 0%, #083784 100%);
+}
+.nav-banner[data-stage="arrived"] {
+  background: linear-gradient(155deg, #12803E 0%, #0B572A 100%);
+}
+.nav-banner.off-route {
+  background: linear-gradient(155deg, #A35500 0%, #753A00 100%);
+}
+
+.nav-stage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.nav-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .16);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.nav-stage-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(255 255 255 / .8);
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-instruction {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nav-banner[data-stage="board"] .nav-instruction,
+.nav-banner[data-stage="ride"] .nav-instruction,
+.nav-banner[data-stage="change"] .nav-instruction {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.nav-arrow {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / .16);
+  border: 1px solid rgb(255 255 255 / .2);
+  flex: none;
+}
+.nav-arrow .icon {
+  width: 32px;
+  height: 32px;
+  background-color: #FFFFFF;
+}
+.nav-dist {
+  margin: 0;
+  font-size: clamp(1.35rem, 5.2vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.nav-dist:empty {
+  display: none;
+}
+.nav-text {
+  margin: 2px 0 0;
+  font-size: var(--fs-callout);
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgb(255 255 255 / .96);
+}
+.nav-text .bullet {
+  width: 22px;
+  height: 22px;
+  font-size: var(--fs-footnote);
+  vertical-align: -4px;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / .85);
+}
+
+.nav-then {
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / .16);
+  font-size: var(--fs-footnote);
+  line-height: 1.35;
+}
+.nav-then .meta {
+  color: rgb(255 255 255 / .82);
+  font-size: var(--fs-footnote);
+}
+
+/* Honest GPS / underground / off-route pills */
+.nav-banner .nav-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / .28);
+  border: 1px solid rgb(255 227 148 / .38);
+  color: #FFE59B;
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* ---------- Collapsible upcoming stops rail timeline (while riding) ---------- */
+.nav-coming-more {
+  margin: 2px 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / .1);
+  border: 1px solid rgb(255 255 255 / .14);
+}
+.nav-coming-more summary {
+  cursor: pointer;
+  padding: 8px 10px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+  color: #FFFFFF;
+  list-style: none;
+}
+.nav-coming-more summary::-webkit-details-marker { display: none; }
+.nav-coming-more summary::after {
+  content: "▾";
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 12px;
+  opacity: .85;
+}
+.nav-coming-more[open] summary::after {
+  content: "▴";
+}
+.nav-coming {
+  position: relative;
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0 10px 8px;
+  border-top: 1px solid rgb(255 255 255 / .12);
+  background: none;
+  border-radius: 0;
+}
+.nav-coming li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: var(--fs-subhead);
+  color: rgb(255 255 255 / .88);
+}
+.nav-coming li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .45);
+  justify-self: center;
+}
+.nav-coming li.yours {
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.nav-coming li.yours::before {
+  width: 10px;
+  height: 10px;
+  background: #46C27A;
+  box-shadow: 0 0 0 3px rgb(70 194 122 / .28);
+}
+.nav-coming li.gap {
+  padding: 0;
+  color: rgb(255 255 255 / .5);
+  font-size: 11px;
+  line-height: 1;
+}
+.nav-coming li.gap::before {
+  content: "";
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / .3);
+}
+.nav-coming li .meta {
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / .78);
+  font-size: var(--fs-footnote);
+}
+
+/* ---------- One-handed floating map controls ---------- */
+.nav-side {
+  gap: 10px;
+  margin-right: 12px;
+}
+.nav-ctl {
+  width: 48px;
+  height: 48px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: saturate(1.6) blur(14px);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  border: 1px solid var(--rule-strong);
+  box-shadow: 0 4px 14px rgb(0 0 0 / .24);
+  transition: transform var(--fast) var(--ease), background-color var(--fast), color var(--fast);
+}
+.nav-ctl:active {
+  transform: scale(.94);
+}
+.nav-ctl[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+/* ---------- Bottom Navigation Sheet ---------- */
+.nav-sheet {
+  padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  border-radius: 22px 22px 0 0;
+  border-top: 1px solid var(--rule);
+  box-shadow: 0 -10px 30px rgb(0 0 0 / .22);
+  gap: 9px;
+  max-height: 64dvh;
+}
+
+/* Segmented stage progress bar */
+.nav-progress {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  margin-bottom: 2px;
+}
+.nav-progress-seg {
+  flex: 1 1 0;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--rule-strong);
+  transition: background-color .25s var(--ease);
+}
+.nav-progress-seg.done {
+  background: var(--good);
+}
+.nav-progress-seg.current {
+  background: var(--accent);
+  animation: nav-seg-pulse 2s var(--ease) infinite;
+}
+@keyframes nav-seg-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .6; }
+}
+
+.nav-summary {
+  display: grid;
+  gap: 4px;
+}
+.nav-summary-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.nav-left {
+  font-size: clamp(1.3rem, 4.8vw, 1.55rem);
+  font-weight: 700;
+  color: var(--good);
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.nav-summary .meta {
+  font-size: var(--fs-subhead);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.nav-next-ride {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--rule);
+  font-size: var(--fs-footnote);
+  font-weight: 500;
+  color: var(--ink);
+}
+.nav-next-ride .bullet {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+
+.nav-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.nav-actions .btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  font-size: var(--fs-subhead);
+  font-weight: 600;
+  border-radius: 14px;
+  justify-content: center;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+.nav-sheet .btn.danger {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  font-weight: 600;
+  background: var(--bad-bg);
+  color: var(--bad);
+  border: 1px solid color-mix(in srgb, var(--bad) 32%, transparent);
+}
+.nav-sheet .btn.danger:hover {
+  background: var(--bad);
+  color: #FFFFFF;
+}
+
+/* All steps / Turn list */
+.nav-steps {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+}
+.nav-steps summary {
+  font-size: var(--fs-subhead);
+  font-weight: 600;
+  color: var(--ink);
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+.nav-step-list {
+  margin: 6px 0 2px;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 6px;
+  font-size: var(--fs-subhead);
+}
+.nav-turn-list li.next {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 6px 8px;
+  border-bottom: 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .08);
+}
+
+/* Keep Leaflet attribution cleanly visible above the bottom sheet during active nav */
+body.navigating .leaflet-bottom.leaflet-right {
+  top: auto !important;
+  bottom: calc(var(--nav-sheet-h, 230px) + 6px);
+  left: auto;
+  right: 8px;
+  z-index: 1100;
+}
+body.navigating .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
+  color: var(--ink) !important;
+  border-radius: 6px;
+  padding: 2px 6px !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+}
+body.navigating .leaflet-control-attribution a {
+  color: var(--accent) !important;
+}
+
+@media (max-width: 760px) {
+  body.navigating .leaflet-bottom.leaflet-right {
+    top: auto !important;
+    left: 8px;
+    right: auto;
+    bottom: calc(var(--nav-sheet-h, 230px) + 6px);
+    max-width: calc(100vw - 74px);
+    pointer-events: auto;
+  }
+  .nav-banner {
+    padding: 10px 12px;
+  }
+  .nav-stage-row {
+    margin-bottom: 6px;
+  }
+  .nav-side {
+    margin: 0 10px 12px 0;
+  }
+  .nav-sheet {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    align-items: start;
+  }
+  .nav-progress,
+  .nav-actions,
+  .nav-steps,
+  .nav-credit {
+    grid-column: 1 / -1;
+  }
+  .nav-summary {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .nav-sheet > .btn.danger {
+    grid-column: 2;
+    grid-row: 2;
+    width: auto;
+    min-height: 40px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    align-self: start;
+  }
+  .nav-actions .btn {
+    min-height: 44px;
+    padding: 9px 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .nav-banner {
+    margin: calc(env(safe-area-inset-top) + 6px) 6px 0;
+    padding: 8px 10px;
+  }
+  .nav-dist {
+    font-size: 1.25rem;
+  }
+  .nav-side {
+    gap: 6px;
+    margin: 0 6px 6px 0;
+  }
+  .nav-ctl {
+    width: 38px;
+    height: 38px;
+  }
+  .nav-sheet {
+    padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
+    gap: 6px 8px;
+  }
+  .nav-left {
+    font-size: 1.15rem;
+  }
+}
+
+@media (max-height: 640px) and (max-width: 760px) {
+  .nav-side {
+    gap: 6px;
+  }
+  .nav-ctl {
+    width: 38px;
+    height: 38px;
+  }
+  .nav-banner .nav-warn {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+  .nav-coming-more summary {
+    padding: 6px 8px;
+    min-height: 32px;
+  }
+  .nav-sheet {
+    max-height: 44dvh;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .nav-screen {
+    grid-template-columns: minmax(260px, 340px) 1fr auto;
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .nav-banner {
+    grid-column: 1;
+    grid-row: 1;
+    margin: calc(env(safe-area-inset-top) + 6px) 0 0 calc(env(safe-area-inset-left) + 8px);
+    padding: 8px 10px;
+    max-height: 50dvh;
+    overflow-y: auto;
+  }
+  .nav-sheet {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: end;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    margin: 0 0 calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px);
+    padding: 8px 10px;
+    border-radius: 16px;
+    max-height: 46dvh;
+    overflow-y: auto;
+  }
+  .nav-progress,
+  .nav-actions,
+  .nav-steps,
+  .nav-credit {
+    grid-column: 1 / -1;
+  }
+  .nav-summary {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .nav-sheet > .btn.danger {
+    grid-column: 2;
+    grid-row: 2;
+    width: auto;
+    min-height: 34px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    align-self: center;
+  }
+  .nav-actions .btn {
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+  .nav-side {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    align-self: center;
+    margin-right: calc(env(safe-area-inset-right) + 8px);
+  }
+  body.navigating .leaflet-bottom.leaflet-right {
+    top: auto !important;
+    bottom: 6px;
+    left: auto;
+    right: 8px;
+  }
+}
+
+@media (min-width: 900px) {
+  .nav-screen {
+    grid-template-columns: minmax(0, 420px) 1fr auto;
+  }
+  .nav-banner {
+    margin: 18px;
+  }
+  .nav-sheet {
+    margin: 0 18px 18px;
+    border-radius: 22px;
+    border: 1px solid var(--rule);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress-seg.current { animation: none; }
+  .nav-ctl:active { transform: none; }
+  .nav-banner { transition: none; }
+}

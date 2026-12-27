@@ -1,10 +1,11 @@
 """Feedback and usage counts (K1): consent for the trip, nothing personal stored, staff-only overview."""
 import json
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import TestCase
 
-from myapp import feedback
+from myapp import feedback, middleware
 from myapp.models import DailyCount, Feedback
 
 JOURNEY = {
@@ -52,7 +53,9 @@ class FeedbackTests(TestCase):
         self.assertEqual(self.post({"kind": "bug", "message": "x" * 30000}).status_code, 400)
         self.assertFalse(Feedback.objects.exists())
 
-    def test_rate_limited(self):
+    @patch.object(middleware, "time")
+    def test_rate_limited(self, clock):
+        clock.time.return_value = middleware.RATE_WINDOW_SECONDS // 2
         codes = [self.post({"kind": "bug", "message": "hi"}, REMOTE_ADDR="9.9.9.9").status_code for _ in range(7)]
         self.assertEqual(codes.count(201), 5)
         self.assertEqual(codes[-1], 429)

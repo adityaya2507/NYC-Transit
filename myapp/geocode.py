@@ -16,6 +16,7 @@ To be a good citizen of free services we:
 - limit each visitor to a few searches a minute, and
 - never send anything about the user, only the text they typed.
 """
+from .httpfetch import read_capped
 import json
 import re
 import socket
@@ -57,7 +58,7 @@ _nominatim_last = [0.0]
 def _get(url, timeout=TIMEOUT_SECONDS):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read())
+        return json.loads(read_capped(response))
 
 
 def fetch(query, near=None, timeout=TIMEOUT_SECONDS):
@@ -457,18 +458,59 @@ def search(query, full=False, near=None, report=None):
     return results
 
 
+IPV6_BUCKET_PREFIXLEN = 64  # one household/subnet shares a rate-limit bucket
+
+
+def _parse_ip(value):
+    """A parsed, normalised IP address, or None for anything that isn't one."""
+    import ipaddress
+
+    try:
+        address = ipaddress.ip_address((value or "").strip().split("%", 1)[0])
+    except ValueError:
+        return None
+    mapped = getattr(address, "ipv4_mapped", None)  # ::ffff:1.2.3.4 is 1.2.3.4
+    return mapped if mapped is not None else address
+
+
 def client_ip(request):
-    """The visitor's address. Render's proxy *appends* the address it saw to X-Forwarded-For,
-    so the last entry is the trustworthy one; earlier entries are whatever the client sent
-    (taking the first let anyone dodge the rate limit by sending a fake header)."""
-    forwarded = [part.strip() for part in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if part.strip()]
-    return forwarded[-1] if forwarded else (request.META.get("REMOTE_ADDR") or "?")
+    """The visitor's address, as a normalised IP string ("?" if unknown).
+
+    X-Forwarded-For is honoured only when TRUST_PROXY_HEADERS is on (set in
+    render.yaml, where Render's proxy *appends* the address it saw, so the last
+    entry is the trustworthy one and earlier entries are whatever the client
+    sent). With trust off the header is ignored entirely. An unparseable last
+    entry falls back to REMOTE_ADDR rather than becoming a cache key."""
+    from django.conf import settings
+
+    if getattr(settings, "TRUST_PROXY_HEADERS", False):
+        forwarded = [part.strip() for part in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if part.strip()]
+        if forwarded:
+            address = _parse_ip(forwarded[-1])
+            if address is not None:
+                return str(address)
+    address = _parse_ip(request.META.get("REMOTE_ADDR"))
+    return str(address) if address is not None else "?"
+
+
+def client_ip_bucket(request):
+    """The rate-limit bucket for a visitor: the exact IPv4 address, or the /64
+    network for IPv6 (addresses within a /64 are one household and are cheap to
+    rotate, so per-address buckets would reset the limit). Use this for limit
+    keys only; exact-address checks (the admin allowlist) use client_ip."""
+    import ipaddress
+
+    address = _parse_ip(client_ip(request))
+    if address is None:
+        return "?"
+    if address.version == 6:
+        return str(ipaddress.ip_network(f"{address}/{IPV6_BUCKET_PREFIXLEN}", strict=False))
+    return str(address)
 
 
 def _over_limit(request):
     """Simple fixed-window limit per visitor (IP), kept in Django's cache."""
-    ip = client_ip(request)
-    bucket = f"geocode:{ip}:{int(time.time() // RATE_WINDOW_SECONDS)}"
+    bucket = f"geocode:{client_ip_bucket(request)}:{int(time.time() // RATE_WINDOW_SECONDS)}"
     count = cache.get(bucket, 0) + 1
     cache.set(bucket, count, RATE_WINDOW_SECONDS)
     return count > RATE_LIMIT

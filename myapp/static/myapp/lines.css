@@ -282,7 +282,10 @@
   .lx-hero { gap: 16px; }
   .lx-hero::after { width: 200px; opacity: .3; }
   .lx-health { gap: 14px; }
-  .lx-filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; margin-right: calc(-1 * var(--gutter)); }
+  .lx-filters {
+    flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; padding-right: 0;
+    margin-right: 0; -webkit-mask-image: none; mask-image: none;
+  }
   .lx-grid { grid-template-columns: 1fr; }
   .lx-card-meta { padding-left: 0; }
   .lp-actions { width: 100%; }

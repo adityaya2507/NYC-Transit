@@ -78,6 +78,25 @@ class BikePlanTests(SimpleTestCase):
         with feeds(dock("a", "Start", 40.7572, -73.9903), dock("z", "End", 40.7402, -73.9902), status_error=OSError("down")):
             self.assertEqual(bikeplan.plan(START, GOAL, now=NOW), {"ok": False, "reason": "live_status_unavailable"})
 
+    def test_a_bike_beyond_the_nearest_ten_docks_is_found(self):
+        # Copilot's finding on #45 (#117): the nearest 10 docks are empty, the 11th has bikes
+        docks = [dock(f"e{i}", f"Empty {i}", 40.7572 - i * 0.0001, -73.9903, bikes=0, ebikes=0) for i in range(10)]
+        docks.append(dock("bike", "Has bikes", 40.7572 - 10 * 0.0001, -73.9903, bikes=3))
+        docks.append(dock("z", "End", 40.7402, -73.9902, docks=3))
+        with feeds(*docks):
+            trip = bikeplan.plan(START, GOAL, now=NOW)
+        self.assertTrue(trip["ok"], trip)
+        self.assertEqual(trip["start_dock"]["id"], "bike")
+
+    def test_a_free_dock_beyond_the_nearest_ten_is_found(self):
+        docks = [dock("a", "Start", 40.7572, -73.9903)]
+        docks += [dock(f"f{i}", f"Full {i}", 40.7402 + i * 0.0001, -73.9902, docks=0) for i in range(10)]
+        docks.append(dock("room", "Has room", 40.7402 + 10 * 0.0001, -73.9902, docks=4))
+        with feeds(*docks):
+            trip = bikeplan.plan(START, GOAL, now=NOW)
+        self.assertTrue(trip["ok"], trip)
+        self.assertEqual(trip["end_dock"]["id"], "room")
+
     def test_too_short_and_too_far(self):
         self.assertEqual(bikeplan.plan(START, (40.7572, -73.9903))["reason"], "too_short")
         self.assertEqual(bikeplan.plan(START, (40.60, -73.95))["reason"], "too_far")

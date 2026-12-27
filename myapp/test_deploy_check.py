@@ -198,3 +198,17 @@ class GitAncestryTests(SimpleTestCase):
 
     def test_unknown_commit_is_not_an_ancestor(self):
         self.assertFalse(dc.git_is_ancestor("0000000", self.head))
+
+
+class WorkflowTriggerTests(SimpleTestCase):
+    """IN-18: Render deploys a commit only after every check run on it passes, so this workflow must never
+    attach a run to main by itself (push, schedule or workflow_run)."""
+
+    def test_the_version_check_runs_by_hand_only(self):
+        from pathlib import Path
+        text = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "deploy-check.yml").read_text()
+        on = text.split("\non:", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("workflow_dispatch", on)
+        for trigger in ("push:", "schedule:", "workflow_run:", "pull_request"):
+            self.assertNotIn(trigger, on)
+        self.assertIn("cancel-in-progress: false", text)

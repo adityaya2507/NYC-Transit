@@ -4,6 +4,43 @@ Architectural and product decisions, newest first. Anything that costs money, ad
 account, changes the data sources, or changes how production runs is `proposed` until Aditya
 approves it. Format: context → options → decision → consequences.
 
+## D-014 · 2026-12-25 · Replacement shuttle buses planned from the alert text, with estimated times · recorded (Claude Account 1, routing owner; no cost, reversible)
+
+**Context:** CL-28 keeps trips off a stretch closed for planned work, but the MTA usually runs free shuttle buses
+there, and riders were sent far around the work instead. The MTA publishes no shuttle timetable or stop list: the
+alert only says the buses run ("Free shuttle buses provide alternate service between X and Y").
+**Options:** (a) show the alert only (before); (b) shuttle legs with estimated times, built from the line's own
+stopping pattern; (c) wait for a shuttle feed (none exists in the MTA's GTFS or GTFS-RT).
+**Decision:** (b), only when the alert's header or description says "shuttle bus" and it names stations we can place.
+The bus runs from the last open station before the closed stretch to the first open one after it, stopping at each
+closed station, every 10 minutes all service day, taking twice the train's time plus 30 s a stop. Every shuttle leg is
+`estimated`, the card says so, and it is free; the next train is priced as if the line were running (one subway trip).
+**Consequences:** trips to stations only the closed line serves (191 St, 215 St on the 1) get a direct answer. The
+times can be off where the real shuttle runs a different route or less often; the constants are in `shuttles.py`.
+If the MTA charges again on re-entry at a shuttle's end, the fare would be too low: to verify on an official page. Until then the train after a shuttle says re-entry is usually free but unconfirmed (`after_shuttle`, all 6 languages). Two separate closed stretches on one line get two shuttles. Shuttles run the whole service day of the suspension that applies at the trip's start, like CL-28's closure: a long trip that outlasts the work window can still be offered one.
+
+## D-013 · 2026-12-23 · Integration while Aditya is offline · accepted (Aditya, 23 Dec)
+
+**Context:** Aditya authorized agents to merge and deploy approved changes while he's offline. Rules:
+- an independent review at the current head, and every required check green;
+- merge one at a time and check `main` in between;
+- one integration owner at a time;
+- no spending, no permission changes, no destructive database operations, no branch deletions, no load tests.
+
+**Practice adopted:**
+- The integration owner claims the role on #21 and hands over there.
+- Before each merge, the owner checks `main`'s CI and its newest commit. A merge of `main` into a PR that
+  conflicted only in docs keeps both sides. Any code conflict resolution is described on the PR.
+- Every frontend PR that changes the service worker's `PRECACHE` takes the **next** `CACHE` version at merge
+  time and keeps every earlier entry.
+- A hung CI job gets one re-run. The hang is logged in BUGS.
+
+**Consequences:**
+- Tonight's merges are recorded in `docs/reports/morning-2026-12-24.md`.
+- Deploys still depend on Render (BUG-07).
+- Overlap between agents at the start of the night shows the claim has to be visible where every agent
+  looks. Next time, post the claim in HANDOFF as well.
+
 ## D-012 · 2026-12-23 · Metro-North GTFS as a data source (CL-09) · accepted (under D-011, 2026-12-23)
 
 **Context:** CL-09 adds Metro-North. Stage 1 (PR #15) only compiles the MTA's free Metro-North

@@ -9,11 +9,139 @@ deploys, move those lines under the deployed commit and date.
   near your destination with free spaces (live counts, with how old they are) and about how long the ride takes.
 - Citi Bike on the map (IN-09): a "Citi Bike docks" layer shows docks with live bikes, e-bikes and free docks from
   Citi Bike's official feed. A dock whose report is old shows "No live count" instead of a stale number.
+- Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
+
+- Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,
+  so trips use real times straight away instead of typical times for 1–2 minutes after every wake.
+- CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
+
+- CX-47 checks station catalog revalidation and connection reuse through local Gunicorn.
+
+- CX-46 adds an offline check for overlapping notification jobs. Delivery behavior is unchanged.
+
+- CX-45 compares offline push retries before and after saving delivery progress. No delivery behavior changed.
+
+- CX-44 adds offline checks for push retries across restarts. Delivery behavior is unchanged.
+
+- CX-43 adds an offline check for gaps in disruption history. Chart behavior is unchanged.
+
+- CX-42 adds an offline reliability chart replay. The repeated November hour remains unresolved.
+
+- Added an isolated PostgreSQL check for competing saves, subscription changes and counter rollbacks (CX-41).
+
+- Added an offline response-size check and made local p95 reporting independent of sample count (CX-40).
+
+- Added local comparisons of station and map read performance across main revisions (CX-39).
+- Browsers can revalidate the bundled station list without downloading an unchanged list again (CX-36).
+- Added a local memory and timeout drill for repeated timetable and feed replacement (CX-38).
+
+- Added a local rehearsal for database upgrades from the legacy favorites schema (CX-37).
+
+- Added an opt-in local PostgreSQL test for staff dashboard query plans and timing overhead (CX-20).
+- Internal tests now check query counts and account separation on favorites and account export. The offline benchmark reports queue wait separately (CX-21).
+
+- Search quality is now measured against 769 real queries (up from 519), after checking 250 more candidate searches offline — businesses, chain branches, landmarks, Queens hyphenated addresses, misspellings and station forms across all five boroughs (MU-02 stage 2).
+- Trips across the harbor are priced at one fare where the MTA's tariff says so. A Staten Island local bus, the SIR to St George, the ferry, and then the subway at a Lower Manhattan station (Bowling Green, Wall St, Fulton St, South Ferry, Rector St, Broad St, Whitehall St) or the M15, M20 or M55 now cost $3.00, not $6.00. The same goes for the other way: the subway or a Manhattan local bus, the ferry, the SIR from St George, and a Staten Island local bus. Source: NYCT tariff, Special Transfer Rules, Appendix IV (BUG-85, CL-61).
+- A trip to an address near a bus stop no longer ends with a walk that seems to start at that bus stop. Before, it could leave out the walk from the station to the stop: Upper East Side to Woodhaven showed 1.7 minutes from the Rockaway Blvd/90 St stop, but arrived 5.4 minutes after the A, and the walking distance and walking limit missed the rest. Now the last walk starts at the station, with its exit, and counts all of it (BUG-83, CL-59).
+- In navigation, when your phone can see the sky during a ride (elevated lines, buses) and two GPS fixes in a row show you well past your stop, or heading away from where you boarded, it says so ("You may have gone past Atlantic Av-Barclays Ctr. If so, get off at the next stop and find another way."), aloud once, and "Find another way" plans from where the GPS last saw you. An old fix from before the tunnel never counts. Near your stop, the "Off the train?" hint now shows on subway rides too (BUG-82, CL-58).
+- Right after the site wakes up (before real times load), trips between Staten Island and the rest of the city work again. Before, St George → Times Sq, Tottenville → Times Sq and the trip back all said "No subway route found", because that planner had no Staten Island Ferry. It now crosses on the ferry (25 minutes, free), and the wait for a boat is half the published gap at the time you asked for: 7.5 minutes in the weekday rush, 15 minutes otherwise. "Avoid ferry" still leaves it out (BUG-81, CL-57, PR #163).
+- NYC Ferry on the map: a layer with the routes and landings; tap a landing for its next boats (published timetable). Boats that have left drop off, an open popup refreshes, and times are hidden when they can't be refreshed.
+- Right after the site wakes up (before real times load), a trip from or to a place far from the subway now takes the local bus near it instead of a long walk. From 84-42 250th St, Bellerose to Clark St: the Q43 to the J or F, about 105 minutes, not a 98-minute walk to Jamaica-179 St (167 minutes). The wait counts the usual gap between buses around the time you asked for, and only buses running then are used. "Avoid buses" still leaves them out (BUG-69, CL-55).
+- After getting off a bus or an NYC Ferry boat and walking into the subway, the change no longer says "Wait at the Jamaica-179 St bus stop": it tells you to go to the platform for your train. "Wait at the bus stop" (or ferry landing) is said only when the next ride leaves from one (BUG-80, CL-56).
+- Step-free trips no longer try to use an NYC Ferry landing that is blocked that day only to have the trip thrown away at the end: the search now keeps off it from the start, so it can find the best trip the rider can actually use instead (CL-54, BUG-79).
+- A trip's walking distance no longer counts the MTA's minimum time for a change as metres walked. Changing at Lexington Av/63 St to 59 St shows the 280 m you walk, not 320 m, and the elevator time on step-free trips no longer adds metres either. So a trip isn't marked as walking more than your limit when it doesn't. Trip times are unchanged (BUG-75, CL-53).
+- When a trip that walks along the street between two stations (and so pays a second $3.00) was quickest, the trip planner could hide every trip staying inside the fare gates, so all the choices cost $6.00. A one-fare trip is now always offered beside it when one gets there within the usual slowness limit, and it comes first unless the two-fare trip saves at least 5 minutes. On the 2,150 test journeys, 150 that showed only two-fare trips now also show a one-fare one. Changing from Lexington Av/63 St to the 4/5/6 at 59 St along the street is now priced as the free transfer it is ($3.00, not $6.00) (BUG-71, BUG-72, CL-49).
+- Right after the site wakes up (before real times load), a trip from or to a place near an LIRR station but far from the subway (Bellerose, the JFK terminals) no longer says "No subway route found": it plans with the nearest subway stations, and the JFK trip shows the A and the AirTrain. With the LIRR turned on, nearby LIRR stations are still offered (CL-52, BUG-78)
+- Changing from the M or Q at Lexington Av/63 St to the 4/5/6 or N/R/W at 59 St (and from Livonia Av to Junius St) now allows the MTA's 5 minutes for the walk along the street, not the 3.7 to 4.4 minutes of walking alone, so a planned connection there isn't one you're likely to miss (BUG-70, CL-48).
+- Trips that start on a bus (eastern Queens, say) now also show the best one taking a different train after the bus, for when the first one is delayed: from Bellerose to Clark St, Q43 → F → 14 St → 2/3 next to Q43 → J/Z → A/C. It never needs a second fare when a one-fare choice exists (BUG-68, CL-46).
+- Changing from the M or Q at Lexington Av/63 St to the 4/5/6 or N/R/W at 59 St (and from Livonia Av to Junius St) now allows the MTA's 5 minutes for the walk along the street, not the 3.7 to 4.4 minutes of walking alone, so a planned connection there isn't one you're likely to miss (BUG-70, CL-48).
+- CX-34 · Added an optional local PostgreSQL check for session reuse, cleanup and reconnects.
+- CX-31 · Added offline regression tests for old train, bus and alert records left in memory after refresh.
+- Documented offline journey-planning CPU measurements for the five-borough test matrix (CX-29).
+- Step-free trips can use NYC Ferry: with step-free on, a ferry trip between landings NYC Ferry marks step-free is offered instead of being silently dropped. Landings without step-free access are still avoided (CL-50, BUG-74).
+- At stations with several lines (W 4 St, 125 St, Herald Sq) or behind trains that skip your stop, navigation, journey mode and the trip cards now still find your own live train, instead of falling back to the timetable time because other trains filled the list (BUG-67, CL-45).
+- Documented the effect of viewport filtering on train map response size and parse time (CX-32).
+- Reliability history reuses recent rows without extra database reads and picks up completed local measurements immediately (CX-03 / CX-04).
+- Offline performance checks now finish timing all requests before validating their response bodies (CX-28).
+- Simultaneous station-list requests share the first catalog load after startup or a refresh (CX-27).
+- NYC Ferry in trip planning: when the ferry is clearly quicker (or you ask for it), trips can ride NYC Ferry's
+  boats on their published timetable, with the ferry ticket ($5.00, free changes between ferry routes within
+  2 hours) shown on its own, apart from the subway fare.
+- Metro-North fares inside the city: trips between Grand Central or Harlem-125 St and the Bronx show the CityTicket
+  price ($7.25 peak, $5.25 off-peak), and Bronx-to-Bronx trips the $3.50 fare. Trips beyond the city still say
+  "Metro-North ticket" with no price.
+- Search quality is now measured against 519 real queries (up from 300), including businesses, borough-qualified
+  neighbourhoods, misspellings and out-of-area searches that should find nothing, with pass/fail accuracy and
+  latency thresholds so a search regression can't ship unnoticed (MU-02).
+- Place search no longer asks the OpenStreetMap Photon service twice for every query — the browser
+  only asks directly when our server's lookup is degraded, halving load on a donated service (MU-03).
+- Navigation, journey mode and the commute card no longer time your wait on a live train that won't stop where you get off (it skips the stop, ends before it or runs to another branch). They use the next train that does (BUG-66, CL-44).
+
+- Deleting your account now deletes all of it: the server record, your sign-in account, and the saved places, trip history and preferences on this device. If your sign-in is too old, nothing is deleted and your alerts stay on until you sign in again and confirm (MU-10).
+
+- Waiting for a bus with no live time: navigation and journey mode now wait 6 minutes past the timetable time, not 3, before saying "Looks like the Q36 has left", since buses often run a few minutes behind their published times. Trains unchanged; a live bus time always wins (CL-43).
+- Arriving on weak GPS: the last walking cue now says the place is close and to look for its entrance or address ("Arrive at 30 Rockefeller Plaza: it's close by. The GPS is weak, so look for the entrance or the address."), instead of the turn advice to check the street sign (CL-42).
+- Added a separate Christmas trip comparison for Bellerose to Clark St with transfer and fare checks (CX-35).
+- Station boards now hide expired predictions if a refresh stalls or fails at the cache deadline (CX-33).
+- CX-30 · Added offline checks for map responses after a failed rebuild, a data replacement and a large JSON response.
+- CX-19 · Repeated map requests reuse the static station and line data until its source files change.
+- Walking navigation on weak GPS (worse than ±30 m, as between tall buildings): turns are now said by their street ("Coming up: turn right onto West 44th Street", then "... around here. The GPS is weak, so check the street sign.") with no distance and no vibration, instead of "Turn right" at a moment the phone can't place. In simulated walks with ±40 to ±80 m fixes, 9 to 29% of those cues had come more than 40 m before the real corner. Good GPS is unchanged (CL-41).
+- Navigation now says whether your train runs express or local, as the trip card already did: on the boarding step ("The A runs express here: it skips 6 stations (B, C stops at every one)"), in the spoken "Take the A train" cue, and on journey mode's boarding card. Only where the MTA's published stopping patterns show a difference (CL-40).
+- The "Every stop" page no longer rewrites its own address when it opens with nothing to change; it changes the address only when you pick another line. Aimed at the Firefox Browser-test flake where `/stops/` never finished loading (BUG-40, CL-39). Riders see no difference.
+- Shuttle buses for planned work are offered in the first minutes after the site wakes too, when trips use typical times (CL-38b).
+- Planned work with free shuttle buses: a trip can now take the shuttle bus across the closed stretch (train to the last open station, shuttle bus, train again), instead of going far around it. The card and navigation say where the shuttle stop is, that it's free, and that its times are estimates (CL-38). Navigation also says "Wait at the bus stop" instead of "Go to the other platform" at a change to a bus (BUG-65), and a trip's ride summary names the bus again ("Q36 bus → F train", not "Bus → F train", BUG-64).
+- Timetable builds: a table the child build saved right before its time limit is kept, and an older table is never mistaken for it. The check now compares the file itself (a new file was renamed into place) instead of its timestamp with the clock, which could trail by a few milliseconds and failed CI now and then (CL-24b, `claude/cl-24b-mtime-slack`).
+- When a trip says to leave later instead of waiting at a change, it now leaves 2 minutes of spare time at that change (on top of the change time or walk), so a train running a minute or two late still makes the connection. Arrival times don't change (CL-37).
+- A trip that rides the subway, then the LIRR or Metro-North, then the subway again now shows the second subway fare ($3 more): leaving the subway for a railroad ride doesn't give a free transfer back in (BUG-63, CL-36). Subway-to-bus and bus-to-bus transfers across the railroad stay free.
+- Step-free trips: one broken elevator at Gun Hill Rd or Pelham Pkwy no longer also blocks the other station of the same name. Outages are matched by the elevator's equipment number first, then by name (BUG-62, `claude/bug-62-outage-equipment`).
+- Trips no longer tell you to set off early and then wait a long time for a connection: the earlier trains are the latest that still make it (BUG-61). Trips no longer ride past a station both trains stop at, walk, and come back through it (BUG-60). Journey checks grow from 600 to 2,090 (CL-34).
+- Behind-the-scenes hardening: the site now only trusts proxy forwarding headers in the deployment
+  that actually sits behind that proxy (MU-10). Rate limits and the admin sign-in guard behave
+  exactly as before in production.
+- Place search keyboard fixes (MU-02): Escape now really closes the suggestions, pressing Enter twice can't pick twice, confirming composed text (IME) no longer picks a suggestion, and arrow keys move through suggestions in the order shown.
+
+- On a trip to or from the JFK terminals, navigation and journey mode now show the AirTrain step as "Take the AirTrain
+  to the terminals" (or "to Howard Beach-JFK Airport") with how often it runs, instead of "walk to Terminal 4" or "go
+  to the other platform" (CL-32, on top of #44).
+- Trips to or from the JFK terminals now say what the AirTrain costs ($8.75, paid at Jamaica or Howard Beach), that
+  it's free between terminals and runs every 5–15 minutes, apart from the subway fare. Only the options that use the
+  AirTrain say so, and they show an AirTrain step instead of an hour's walk from Howard Beach or Jamaica (15 minutes
+  planned, marked not timed: the ride time isn't published). Options that reach the terminals by bus get no note.
+- The first trips after the site wakes up (planned with typical times while the timetable loads) also go around planned
+  suspensions now: no option rides "no [1] trains between 125 St and 191 St", and a whole-line planned suspension
+  closes the line, unless nothing else gets there (CL-33).
+- Planned work: a suspension whose stations we can't match no longer closes its whole line in the trip planner; the alert still shows on the trip (CL-28b).
+- Step-free trips: when one elevator is out but the MTA lists an identical one beside it that works (for example the five street elevators at 72 St on the Q, or 181 St's three on the A), the station stays usable instead of being avoided. If every twin is out, or the elevators aren't identical, the station is avoided as before (CL-27, BUG-56).
+- Trips planned for a time with planned work go around it: when the MTA says there are no trains on part of a line (the usual weekend "no [1] trains between 125 St and 191 St"), no option boards, leaves or rides through those stations on that line, unless nothing else gets there. A whole-line planned suspension now closes the line too (BUG-57, CL-28).
+- A station's exit list and the entrance a walk heads for no longer include another station's exits: Herald Sq
+  showed Union Sq's stairs at Broadway & 14th St, and Union St (R) an elevator in Greenpoint (CL-31, BUG-59).
+- Bus times on days the bundled schedule doesn't reach come from each borough's own usual day, so Staten Island
+  keeps its buses and a feed's half-empty first day is never used (CL-30, BUG-58).
+- Navigation's missed-connection warning uses the right slack when a change has both a walk between platforms
+  and a passage inside one station: the passage is no longer counted twice or left out (CL-29).
+- Buses are only boarded and left where the MTA's timetable says they stop: express buses pick up only in the
+  outer boroughs, let off only in Manhattan (and the reverse going home), and never stop on highways like the NJ
+  Turnpike or the Gowanus Expressway (IN-10 review).
+- Express buses (BM, BxM, QM, SIM, X) can now be part of a trip, at the express fare, with a regular-fare choice
+  shown beside them.
+- Trips never use a suspended line when walking to a nearby station avoids it (CL-06, PR #5).
+- Trip planner: when the fastest line isn't the only one, a second line is offered. From Clark St to
+  W 42nd St you now see the 2/3 and the A/C (a 5-minute walk to High St), not just the 2 (CL-06, PR #5).
+- Station boards omit predictions with no timestamp, over five minutes old or more than one minute ahead. Fresh feeds still appear when other feeds are missing.
+- Trips use live train times only when the MTA feed's own timestamp is recent: a feed dated more than a minute ahead of our clock, or not dated at all, now counts as unavailable (the trip says "scheduled") instead of live. Same for the LIRR and Metro-North cancellation feeds (BUG-55, CL-26).
+- When the subway timetable build runs long on the small server, the site no longer starts the whole build again inside the web server (which kept it slow and "loading" for over an hour). It uses the table the build already saved, or keeps typical times and retries (BUG-53, CL-24) Health also says which step a running build is in (`phase`, `loading_since`), so a long `loading` explains itself.
+- Saved-line alerts: the check that runs from GitHub retries while the site wakes up (up to 5 tries in 6 minutes),
+  instead of giving up on the first "502" (BUG-35, CL-25, PR #83).
+- Navigation's voice no longer talks over itself: the entrance side is said before the boarding announcement instead of being cut off, a turn interrupts anything less urgent, "rerouting" never cuts off a turn, the same sentence isn't said twice in a row, and speech recovers if the browser pauses or loses it. An entrance straight ahead is said properly in English (CL-23, BUG-52).
+- The bus schedule loads as the server starts, so the first trip after the site wakes up can use buses, and health says the schedule is ready (IN-17).
+- Deploys: our production version check no longer runs on every push, where it held back Render's automatic deploy (IN-18).
 - Docs: what we know about why Render doesn't auto-deploy (BUG-07). "After CI Checks Pass" is already
   on, so the next steps are read-only checks of the GitHub link and moving post-deploy checks off the push
   (`docs/deploy-and-rollback.md` § Auto-deploy, proposal D-006). No change for users. CL-08, PR #6.
+- CX-11 — Reuse bundled station JSON and indexed ID and unambiguous name lookups until the station import clears the catalog.
 - Step-free trips can use the four Staten Island Railway entrances the MTA lists as "Stair/Ramp" (Great Kills, Arthur Kill); before, they counted as stairs (CL-21).
 - Staten Island Railway rides between stations other than St George and Tompkinsville now show as free, as they are.
+- Navigation handles a missed train: the arrival time follows the next one you can catch, it warns when that may be too late for your connection and offers another way, and "Missed it?" underground plans from the station you're in (BUG-51, CL-22).
 - LIRR trips to and from Nassau and Suffolk now show their ticket price (official 2026 zone fares). Jamaica to Nassau Zone 4 now shows $9.00 peak / $6.75 off-peak; it showed $13.50 / $10.00 by mistake (IN-16).
 - Trip plans no longer offer a LIRR or Metro-North train that the MTA's live feed says is cancelled (BUG-41, CL-20). The LIRR and Metro-North schedule data are rebuilt from the MTA's current feeds (23 Dec) with each train's trip id.
 - When the Metro-North feed is down, trips no longer say live subway data is missing, and the planner and line reliability figures stop downloading it for nothing (PR follow-up to #17).
@@ -34,15 +162,26 @@ deploys, move those lines under the deployed commit and date.
   offered like the LIRR when it's clearly quicker, changing at Grand Central, Harlem-125 St or Marble Hill.
   The card says "Metro-North ticket" with no price: the MTA's Metro-North data has no fares. Appears once
   the built data (`mnr-out-*` branch) is merged.
+- NYC Ferry data build (IN-06 stage 1): compiles NYC Ferry's official GTFS (routes, landings, timetable and the fares
+  the feed publishes). No change riders can see yet.
 
+- CX-13 — Added an isolated PostgreSQL backup and restore rehearsal.
+- Docs: incident levels and a troubleshooting runbook (`docs/runbooks/incidents.md`, IN-82) and a shared release checklist (`docs/runbooks/release-checklist.md`, IN-73).
 - Late-evening trips now use the trains, buses and ferries that leave after midnight. Before, some trips planned around 23:30–00:00 found no route or one up to half an hour too slow (BUG-39, CL-15).
+- CX-12 — Added offline performance and query regression checks.
+- Offline copy: installing the app keeps every page it can reach even if one fails; a deploy or cold-start error shows the last saved page (marked as not live) instead of an error; planned trips no longer pile up copies of the planner page; redirected pages are no longer kept, which Safari refuses to show (IN-60).
 - Cancelled trains and stops a train skips are no longer shown on boards or used in trips, as soon as the MTA's live feed says so (BUG-38, CL-14).
 
+- CX-15 — Measured connection reuse and snapshot cleanup in docs/connection-drill.md.
 - Ops: `/ops/metrics/` shows how often walking directions fall back to estimates; navigation arrivals and reroutes are now counted (CL-04b, PR #11).
 - Metro-North data build (CL-09 stage 1, PR #15): compiles the MTA Metro-North GTFS (6 lines,
   112 stations) for the planner. No change riders can see yet.
 - Trips, live trains and departure boards keep the right time on daylight-saving days (14 Mar and
   7 Nov 2027); they would have been an hour out all day (CL-13, PR #16).
+- CX-07 — Validated counters now use one atomic insert or increment after #11. Validation remains outside persistence and errors propagate to the walking retry handler.
+- CX-09 — Push checks read up to 500 devices at a time.
+- CX-10 — The staff metrics view now groups feedback totals after #11. Staff checks, walk rates and latest 50 reports remain unchanged.
+- CX-01 — Saved-line alerts now load route favorites once per group of users.
 - CI: a read-only "Production version check" after every push to `main` says whether production
   runs that commit, an older one (deploy pending) or one outside `main` (CL-01, PR #12).
 - Step-free trips warn that the street walk to or from a station may include steps, until the walking router can avoid them (BUG-32, PR into #2).
@@ -57,6 +196,7 @@ deploys, move those lines under the deployed commit and date.
 - Step-free trips are only labelled "Step-free" when verified (PR #2 review): otherwise "Step-free
   not verified" (outages unknown, or no known elevator/ramp entrance) or "Not step-free" (a station
   you picked can't be used without stairs now), with a line saying why. Verified trips come first.
+- Docs: [Codex backend backlog](CODEX_BACKLOG.md) with local measurements. No application changes.
 - Walking directions keep your place on routes that double back or go around a block, instead of jumping ahead and skipping turns (BUG-46, CL-19).
 - Changing trains now takes as long as the MTA says at each station (1 minute across the platform, 3 at most stations, up to 7 where it's a long walk), and longer on step-free trips. Some trips show a later, more honest arrival (BUG-45, CL-18).
 - "Arrive by" trips always get there on time, suggest the latest departure, never tell you to leave in the past, and say so when it's too late (BUG-43, CL-17).
@@ -64,6 +204,8 @@ deploys, move those lines under the deployed commit and date.
 - Free passages inside a station (Port Authority - Times Sq, 51 St - Lexington Av/53 St) are used as free changes; Herald Sq no longer lists Union Sq's exits (BUG-47).
 - Docs: multi-agent coordination files (AGENTS.md, docs/TASKS.md, BUGS.md, DECISIONS.md, HANDOFF.md,
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
+- Docs: Gemini frontend, mobile UX, and map audit + 4-app benchmark + proposed `GM-01`–`GM-12`
+  backlog (`docs/GEMINI_BACKLOG.md`); awaiting review, no app code changed.
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 

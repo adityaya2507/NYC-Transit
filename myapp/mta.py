@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone as dj_timezone
 
 from .models import ServiceAlert
+from .httpfetch import read_capped
 
 BULK_BATCH = 200  # rows per INSERT / UPDATE when saving alerts
 
@@ -39,7 +40,7 @@ def fetch_alerts_payload():
     url = getattr(settings, "MTA_ALERTS_URL", DEFAULT_ALERTS_URL)
     request = urllib.request.Request(url, headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=15) as response:
-        return json.load(response)
+        return json.loads(read_capped(response))
 
 
 def _text(block):

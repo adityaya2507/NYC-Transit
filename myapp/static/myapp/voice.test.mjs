@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createVoice, expectedMs, MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS } from './voice.js';
+
+// A fake speechSynthesis that behaves like the real one: cancel() stops the current utterance and
+// drops the ones waiting (firing no `end`, as Safari does), speak() queues.
+function rig({ voices = [], paused = false } = {}) {
+  let clock = 0;
+  const timers = new Map();
+  let nextId = 1;
+  const heard = []; // every utterance that finished being spoken, in order
+  const started = [];
+  const synth = {
+    speaking: false, pending: false, paused, resumed: 0, cancels: 0, queue: [],
+    getVoices: () => voices,
+    speak(u) { this.queue.push(u); if (!this.speaking) this._go(); },
+    _go() { const u = this.queue[0]; if (!u) { this.speaking = false; return; } this.speaking = true; started.push(u.text); },
+    cancel() { this.cancels++; this.queue = []; this.speaking = false; },
+    resume() { this.paused = false; this.resumed++; },
+    finish() { const u = this.queue.shift(); if (!u) return; heard.push(u.text); this.speaking = false; u.onend?.(); if (!this.speaking) this._go(); },
+  };
+  class Utterance { constructor(text) { this.text = text; } }
+  const opts = {
+    synth, Utterance, lang: () => 'es-US', muted: () => rig.muted,
+    now: () => clock,
+    setTimer: (fn, ms) => { const id = nextId++; timers.set(id, { fn, at: clock + ms }); return id; },
+    clearTimer: (id) => timers.delete(id),
+  };
+  const advance = (ms) => {
+    const end = clock + ms;
+    for (;;) {
+      const due = [...timers.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      clock = due[1].at; timers.delete(due[0]); due[1].fn();
+    }
+    clock = end;
+  };
+  rig.muted = false;
+  return { synth, voice: createVoice(opts), heard, started, advance };
+}
+
+test('a second cue waits for the first instead of cutting it off', () => {
+  // Reaching a station: "the entrance is on your left", then the boarding announcement.
+  const { synth, voice, heard, advance } = rig();
+  voice.say('The entrance is on your left');
+  voice.say('Take the F toward Jamaica');
+  assert.equal(synth.cancels, 0);
+  synth.finish();
+  advance(RESTART_DELAY_MS);
+  synth.finish();
+  assert.deepEqual(heard, ['The entrance is on your left', 'Take the F toward Jamaica']);
+});
+
+test('a turn now interrupts a less urgent cue, and old cues it overtakes are dropped', () => {
+  const { synth, voice, heard, started, advance } = rig();
+  voice.say('In 50 m, turn right onto West 44th Street');
+  voice.say('Rerouting', { priority: 'info' });
+  voice.say('Turn right onto West 44th Street', { priority: 'urgent' });
+  assert.equal(synth.cancels, 1);
+  assert.equal(started.length, 1, 'speak() is not called straight after cancel()');
+  advance(RESTART_DELAY_MS);
+  assert.equal(started.at(-1), 'Turn right onto West 44th Street');
+  synth.finish();
+  advance(STALE_AFTER_MS[2]);
+  assert.deepEqual(heard, ['Turn right onto West 44th Street']);
+  assert.deepEqual(voice.state(), { speaking: null, queued: [] });
+});
+
+test('rerouting never cuts off a turn; it is dropped if it would come too late', () => {
+  const { synth, voice, heard, advance } = rig();
+  voice.say('Turn left onto Broadway', { priority: 'urgent' });
+  voice.say('Rerouting', { priority: 'info' });
+  assert.equal(synth.cancels, 0);
+  advance(STALE_AFTER_MS[0] + 1);
+  synth.finish();
+  assert.deepEqual(heard, ['Turn left onto Broadway']);
+});
+
+test('the same sentence twice in a row is said once', () => {
+  const { synth, voice, heard, advance } = rig();
+  assert.equal(voice.say('You have arrived at Times Sq'), true);
+  assert.equal(voice.say('You have arrived at  Times Sq '), false);
+  synth.finish();
+  assert.equal(voice.say('You have arrived at Times Sq'), false);
+  advance(REPEAT_WINDOW_MS);
+  assert.equal(voice.say('You have arrived at Times Sq'), true);
+  synth.finish();
+  assert.equal(heard.length, 2);
+});
+
+test('urgent cues keep their order; the queue stays short', () => {
+  const { synth, voice, heard } = rig();
+  voice.say('Get off at the next stop', { priority: 'urgent' });
+  voice.say('Turn right', { priority: 'urgent' });
+  for (let i = 0; i < MAX_QUEUED + 3; i++) voice.say(`cue ${i}`);
+  assert.equal(voice.state().queued.length, MAX_QUEUED);
+  assert.equal(voice.state().queued[0], 'Turn right');
+  synth.finish(); synth.finish();
+  assert.deepEqual(heard, ['Get off at the next stop', 'Turn right']);
+});
+
+test('a stuck engine (no end event) does not silence every later cue', () => {
+  const { synth, voice, started, advance } = rig();
+  voice.say('Walk to 42 St');
+  voice.say('Take the 7 toward Flushing');
+  advance(expectedMs('Walk to 42 St') + 1); // `end` never came
+  assert.ok(synth.cancels >= 1);
+  advance(RESTART_DELAY_MS);
+  assert.equal(started.at(-1), 'Take the 7 toward Flushing');
+});
+
+test('speech left paused by the browser is resumed; the language and voice are set', () => {
+  const voices = [{ lang: 'en-US', name: 'Samantha' }, { lang: 'es-MX', name: 'Paulina' }];
+  const { synth, voice } = rig({ voices, paused: true });
+  voice.say('Bájate en la próxima parada');
+  assert.equal(synth.resumed, 1);
+  assert.equal(synth.queue[0].lang, 'es-US');
+  assert.equal(synth.queue[0].voice.name, 'Paulina');
+});
+
+test('the page reader speaking is cleared first; muting drops what is waiting', () => {
+  const { synth, voice, heard, started, advance } = rig();
+  synth.speaking = true; // "Read this page" was still talking
+  voice.say('Starting: walk to Bryant Park');
+  assert.equal(synth.cancels, 1);
+  advance(RESTART_DELAY_MS);
+  assert.equal(started.at(-1), 'Starting: walk to Bryant Park');
+  voice.say('Take the B');
+  rig.muted = true;
+  synth.finish();
+  advance(RESTART_DELAY_MS);
+  assert.deepEqual(heard, ['Starting: walk to Bryant Park']);
+  assert.equal(voice.say('Take the D'), false);
+  rig.muted = false;
+});
+
+test('no speech engine, or nothing to say: nothing happens', () => {
+  const voice = createVoice({});
+  assert.equal(voice.say('Turn left'), false);
+  const { voice: v2 } = rig();
+  assert.equal(v2.say('   '), false);
+  v2.cancel();
+});
+
+test('cancel() stops everything, and an old utterance ending late changes nothing', () => {
+  const { synth, voice, heard, advance } = rig();
+  voice.say('One');
+  const first = synth.queue[0];
+  voice.say('Two');
+  voice.cancel();
+  assert.deepEqual(voice.state(), { speaking: null, queued: [] });
+  first.onend();
+  advance(60000);
+  assert.deepEqual(heard, []);
+  assert.equal(synth.speaking, false);
+});
