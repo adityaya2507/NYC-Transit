@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Codex · CX-48
+
+b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.
+
 ## 2026-12-27 · Codex · CX-47
 
 baae79c · python docs/station-wire/check.py passed all five requests. A temporary copy using 8cd3d06 station code failed on the invalid 304 Content-Length as expected. [Measurements](station-wire/README.md). Isolated tooling only, no full suite rerun.

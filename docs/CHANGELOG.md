@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
+
 - CX-47 checks station catalog revalidation and connection reuse through local Gunicorn.
 
 - CX-46 adds an offline check for overlapping notification jobs. Delivery behavior is unchanged.
