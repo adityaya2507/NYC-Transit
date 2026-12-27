@@ -12,6 +12,7 @@ import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
 import "./i18n-nav.js"; // bus, ferry, fare and LIRR wording
 import { distanceText as unitDistance, exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
 import { describeAccessibility, describeFreshness, describeOptionFare, normalizeMode, partitionTripAlerts } from "./route-cards.js";
+import { departureStatusText } from "./departure-board.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
@@ -778,9 +779,15 @@ export async function loadDepartures(option, { busOnly = false } = {}) {
 /** Next trains each way: "(A) Inwood-207 St · 3 min". */
 export function arrivalsBoard(data, statuses) {
   const box = el("div", "arrivals");
-  if (!data.available) {
+  if (!data?.available) {
     box.append(el("p", "empty", t("arrivals.unavailable")));
     return box;
+  }
+  const status = departureStatusText(data, t, locale());
+  if (status.state !== "live" || Number.isFinite(data.updated)) {
+    const note = el("p", "meta arrivals-status", status.text);
+    note.dataset.freshness = status.state;
+    box.append(note);
   }
   for (const direction of ["N", "S"]) {
     const trains = (data.arrivals[direction] || []).slice(0, ARRIVALS_SHOWN);
