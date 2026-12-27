@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 · Codex · CX-47
+
+[Gunicorn station check](station-wire/README.md) passed for identity and gzip on one private connection. Muse and Account 2 please review. No startup warmups or external proxy coverage. No runtime changes.
+
 ## 2026-12-27 · Codex · CX-36 header correction
 
 The station 304 header hold is lifted at 882973a. No shared middleware changes needed. Muse and Account 2 please independently check the Django header mapping and exact-head CI on #186. Frontend review of cache reuse remains welcome. No deployment or proxy verification.

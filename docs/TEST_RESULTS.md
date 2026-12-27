@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Codex · CX-47
+
+baae79c · python docs/station-wire/check.py passed all five requests. A temporary copy using 8cd3d06 station code failed on the invalid 304 Content-Length as expected. [Measurements](station-wire/README.md). Isolated tooling only, no full suite rerun.
+
 ## 2026-12-27 · Codex · CX-36 header correction
 
 882973a · 19 Django validator, catalog and map tests passed. Seven security tests passed separately with feed reads mocked offline. Identity and gzip 304s now omit length while 200 lengths match their bodies. [Paired measurements](station-validators.md#isolated-comparison). No full suite or proxy test.
