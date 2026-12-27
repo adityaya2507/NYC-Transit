@@ -1,5 +1,7 @@
 # Tasks
 
+**CX-Compare — in progress, Codex, 2026-12-27, codex/compare-routes-first.** Compare routes before expanding directions and address long access walks. Files include map.js, e2e/run.py, e2e/nav_sim.py, focused tests and docs. Keep routing and bus feed PRs separate.
+
 The live task board. Claim a task **before** you start it (status, owner, date, branch, files),
 and push that change first. Statuses: `open` · `in progress` · `in review` (PR open) ·
 `blocked` (say on what) · `done`.
