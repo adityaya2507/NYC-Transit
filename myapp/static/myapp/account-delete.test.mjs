@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runAccountDeletion } from './account-delete.js';
+import { deleteConfirmedAccount, runAccountDeletion } from './account-delete.js';
 import { unsubscribeLocalPush } from './push.js';
 
 const rejected = (status) => Object.assign(new Error('no'), { status });
@@ -135,24 +135,68 @@ test('a sign-in change during deletion skips cleanup for the new account', async
   assert.equal(cleaned, 0); // user-b's subscription, data and sign-in stay untouched
 });
 
-test('a sign-in change during cleanup stops later stages and the final sign-out', async () => {
-  let identity = 'user-a';
-  const stages = [];
-  // Mirrors profile.js: every awaited cleanup stage re-checks
-  // stillConfirmed(), and the final sign-out is bound to the result flag.
-  const result = await runAccountDeletion({
+// The profile-level flow (deleteConfirmedAccount, as profile.js calls it)
+// with the Firebase SDK's normal post-success auth state modelled:
+// deleting the Firebase user signs it out, so the current identity
+// becomes null part-way through cleanup.
+const profileFlow = (overrides = {}) => {
+  const state = { identity: 'user-a', stages: [] };
+  const deps = {
     confirmedIdentity: 'user-a',
-    currentIdentity: () => identity,
-    deleteServerAccount: async () => { stages.push('server'); },
-    cleanup: async (stillConfirmed) => {
-      stages.push('firebase');
-      identity = 'user-b'; // a different account signs in mid-cleanup
-      if (await stillConfirmed()) stages.push('unsubscribe');
-      if (await stillConfirmed()) stages.push('clear-local-data');
-      return { firebaseDeleted: true };
+    currentIdentity: () => state.identity,
+    deleteServerAccount: async () => { state.stages.push('server'); },
+    deleteFirebaseUser: async (uid) => {
+      state.stages.push(`firebase:${uid}`);
+      state.identity = null; // the SDK signs the deleted user out
+      return true;
     },
-  });
+    unsubscribeLocalPush: async () => { state.stages.push('unsubscribe'); },
+    clearLocalData: async () => { state.stages.push('clear-local-data'); },
+    signOut: async () => { state.stages.push('sign-out'); },
+    ...overrides,
+  };
+  return { state, run: () => deleteConfirmedAccount(deps) };
+};
+
+test('ordinary successful deletion runs every cleanup stage and the final message', async () => {
+  const { state, run } = profileFlow();
+  const result = await run();
   assert.equal(result.outcome, 'deleted');
-  assert.equal(result.identityChanged, true); // profile.js must not sign user-b out
-  assert.deepEqual(stages, ['server', 'firebase']); // user-b's subscription and data stay
+  assert.equal(result.identityChanged, undefined); // signed out by the deletion itself
+  assert.equal(result.messageKey, 'profile.deleted');
+  // Firebase deletion signs user-a out; the subscription and on-device
+  // data stages must still run, and no extra sign-out is needed.
+  assert.deepEqual(state.stages, ['server', 'firebase:user-a', 'unsubscribe', 'clear-local-data']);
+});
+
+test('a different account signing in during cleanup keeps its data and sign-in', async () => {
+  const { state, run } = profileFlow({
+    deleteFirebaseUser: async () => { state.stages.push('firebase'); state.identity = 'user-b'; return true; },
+  });
+  const result = await run();
+  assert.equal(result.outcome, 'deleted');
+  assert.equal(result.identityChanged, true);
+  assert.deepEqual(state.stages, ['server', 'firebase']); // no unsubscribe, clear or sign-out for user-b
+});
+
+test('a rejected deletion at the profile boundary touches nothing', async () => {
+  const { state, run } = profileFlow({
+    deleteServerAccount: async () => { state.stages.push('server'); throw rejected(401); },
+  });
+  const result = await run();
+  assert.equal(result.outcome, 'needs-sign-in');
+  assert.equal(result.messageKey, null);
+  assert.deepEqual(state.stages, ['server']);
+  assert.equal(state.identity, 'user-a');
+});
+
+test('if the Firebase account cannot be removed, cleanup still runs and wording says so', async () => {
+  const { state, run } = profileFlow({
+    deleteFirebaseUser: async () => { state.stages.push('firebase'); return false; },
+  });
+  const result = await run();
+  assert.equal(result.outcome, 'deleted');
+  assert.equal(result.messageKey, 'profile.deletedSignInRemains');
+  assert.deepEqual(state.stages,
+    ['server', 'firebase', 'unsubscribe', 'clear-local-data', 'sign-out']);
 });

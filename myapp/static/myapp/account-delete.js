@@ -26,9 +26,18 @@ export const NEEDS_SIGN_IN_STATUS = 401;
  */
 export async function runAccountDeletion({ deleteServerAccount, cleanup, confirmedIdentity, currentIdentity }) {
   const identityBound = confirmedIdentity !== undefined && typeof currentIdentity === "function";
-  const identityChanged = async () => {
+  // Before the server delete the signed-in account must be exactly the
+  // confirmed one. Afterwards, being signed out is the expected state --
+  // deleting the Firebase user signs it out -- and there is no other
+  // account to protect, so only a different signed-in account counts as
+  // a change; otherwise cleanup would skip its own later stages.
+  const identityChanged = async (allowSignedOut = false) => {
     if (!identityBound) return false;
-    try { return (await currentIdentity()) !== confirmedIdentity; } catch (_) { return true; }
+    try {
+      const current = await currentIdentity();
+      if (allowSignedOut && (current === null || current === undefined)) return false;
+      return current !== confirmedIdentity;
+    } catch (_) { return true; }
   };
   if (await identityChanged()) return { outcome: "identity-changed", error: null };
   try {
@@ -36,20 +45,20 @@ export async function runAccountDeletion({ deleteServerAccount, cleanup, confirm
   } catch (error) {
     return { outcome: error && error.status === NEEDS_SIGN_IN_STATUS ? "needs-sign-in" : "failed", error };
   }
-  if (await identityChanged()) {
+  if (await identityChanged(true)) {
     // The confirmed account is deleted; the device now belongs to a
     // different sign-in, so its data and subscription are not ours to clear.
     return { outcome: "deleted", cleanup: null, identityChanged: true };
   }
   let cleanupResult = null;
   try {
-    cleanupResult = await cleanup(async () => !(await identityChanged()));
+    cleanupResult = await cleanup(async () => !(await identityChanged(true)));
   } catch (_) {
     cleanupResult = null; // the account is gone either way; the caller words the result
   }
   // The sign-in may have changed while cleanup was awaiting: say so, so the
   // caller's final sign-out step stays bound to the confirmed identity too.
-  if (await identityChanged()) return { outcome: "deleted", cleanup: cleanupResult, identityChanged: true };
+  if (await identityChanged(true)) return { outcome: "deleted", cleanup: cleanupResult, identityChanged: true };
   return { outcome: "deleted", cleanup: cleanupResult };
 }
 
@@ -91,4 +100,42 @@ export async function clearLocalData({ local, session, cacheStorage } = {}) {
     }
   } catch (_) {}
   return { removedKeys, cachesCleared };
+}
+
+/**
+ * The profile page's whole delete flow, with its dependencies injected so
+ * the integration boundary is testable without the DOM. Cleanup order:
+ * Firebase sign-in account, browser alert subscription, on-device data --
+ * each stage re-checks the confirmed identity, because a different
+ * account signing in mid-cleanup must keep its subscription and data.
+ * Deleting the Firebase user signs it out (current identity becomes
+ * null); that is success, not an identity change, and the later stages
+ * still run. The final sign-out only ever signs out the confirmed
+ * identity. Resolves the runAccountDeletion result plus `messageKey`,
+ * the i18n key for the outcome wording.
+ */
+export async function deleteConfirmedAccount({
+  confirmedIdentity, currentIdentity, deleteServerAccount,
+  deleteFirebaseUser, unsubscribeLocalPush, clearLocalData: clearDeviceData, signOut,
+}) {
+  const result = await runAccountDeletion({
+    confirmedIdentity,
+    currentIdentity,
+    deleteServerAccount,
+    cleanup: async (stillConfirmed) => {
+      // No authenticated call to our server from here on: it would
+      // recreate the record just deleted.
+      const firebaseDeleted = await deleteFirebaseUser(confirmedIdentity).catch(() => false);
+      if (await stillConfirmed()) await unsubscribeLocalPush().catch(() => {});
+      if (await stillConfirmed()) await clearDeviceData();
+      return { firebaseDeleted };
+    },
+  });
+  if (result.outcome !== "deleted") return { ...result, messageKey: null };
+  const messageKey = result.cleanup && result.cleanup.firebaseDeleted
+    ? "profile.deleted" : "profile.deletedSignInRemains";
+  if (!result.identityChanged && (await currentIdentity()) === confirmedIdentity) {
+    try { await signOut(); } catch (_) {}
+  }
+  return { ...result, messageKey };
 }

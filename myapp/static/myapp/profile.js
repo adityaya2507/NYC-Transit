@@ -11,7 +11,7 @@ import { clearCommute, loadCommute } from "./trip.js";
 import { favoriteRoutes, isPending, loadFavorites, onFavoritesChange, savedStations, stationPending, toggleFavorite, toggleStation } from "./favorites.js";
 import { currentUserId, deleteFirebaseUser, getIdToken, signIn, signOut } from "./auth.js";
 import { disablePush, enablePush, pushSupport, unsubscribeLocalPush } from "./push.js";
-import { clearLocalData, runAccountDeletion } from "./account-delete.js";
+import { clearLocalData, deleteConfirmedAccount } from "./account-delete.js";
 import "./i18n-nav.js"; // College and other newer wording
 import { openFeedback } from "./feedback.js";
 import {
@@ -372,28 +372,19 @@ $("data-delete").addEventListener("click", async () => {
   // and the toggle untouched, and cleanup makes no authenticated call that
   // could recreate the deleted record.
   const confirmedIdentity = currentUserId();
-  const result = await runAccountDeletion({
+  // The whole flow (cleanup stages, identity binding, final sign-out)
+  // lives in account-delete.js so it is tested at this boundary.
+  const result = await deleteConfirmedAccount({
     confirmedIdentity,
     currentIdentity: currentUserId,
     deleteServerAccount: () => accountRequest("DELETE"),
-    cleanup: async (stillConfirmed) => {
-      // No authenticated call to our server from here on: it would recreate
-      // the record just deleted. Firebase, the browser subscription and
-      // everything this app keeps on the device go instead. Each stage
-      // re-checks the confirmed identity first: if a different account
-      // signed in while an earlier stage was awaiting, its subscription
-      // and on-device data are not ours to clear.
-      const firebaseDeleted = await deleteFirebaseUser(confirmedIdentity).catch(() => false);
-      if (await stillConfirmed()) await unsubscribeLocalPush().catch(() => {});
-      if (await stillConfirmed()) await clearLocalData();
-      return { firebaseDeleted };
-    },
+    deleteFirebaseUser,
+    unsubscribeLocalPush,
+    clearLocalData,
+    signOut,
   });
   if (result.outcome === "deleted") {
-    toast(t(result.cleanup && result.cleanup.firebaseDeleted ? "profile.deleted" : "profile.deletedSignInRemains"));
-    // Sign out only the deleted identity, never a different account that
-    // signed in while deletion was running.
-    if (!result.identityChanged && currentUserId() === confirmedIdentity) { try { await signOut(); } catch (_) {} }
+    toast(t(result.messageKey));
     renderAll();
   } else if (result.outcome === "needs-sign-in") {
     renderPush();
