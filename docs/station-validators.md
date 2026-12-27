@@ -24,8 +24,28 @@ including its validator. An import of equal bytes preserves the tag.
 Changed bytes require a new 200. A request already holding the previous
 snapshot may finish with that revision. As before, other processes must
 reload their own snapshots when replacing the underlying catalog.
-The first response per revision incurs hashing work. Concurrent first
-requests may compute the same digest more than once.
+The first response per revision hashes the serialized bytes under the existing
+snapshot lock. The body and weak tag are published as one tuple. This holds
+the lock through one digest, so an import may wait for it. Warm reads do
+not acquire the lock.
+
+## Concurrent validator construction
+
+At 396de5a, compare e209b28 and the changed view on Python 3.12. Clear
+the snapshot and parse the catalog before each batch. Release eight threads
+together at a barrier to call the view directly. Count SHA-256 calls with a
+wrapper delegating to the real digest. Alternate version order over 21 pairs.
+
+| Per version | Prior draft | Shared validator |
+| --- | ---: | ---: |
+| Digest calls across 168 requests | 49 | 21 |
+| Median calls per batch | 2 | 1 |
+| Median batch process CPU, ms | 2.213 | 2.019 |
+
+All bodies (117,244 bytes) and tags matched. Scheduling affects the previous
+count and CPU timings. Only the one-digest invariant gates the regression.
+These figures exclude middleware, compression, parsing and network time.
+Revert 396de5a through review to restore the earlier lazy digest if needed.
 
 ## Isolated comparison
 

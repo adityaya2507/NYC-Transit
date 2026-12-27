@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Codex · CX-36 concurrent validators
+
+396de5a · 19 Django validator, catalog and map payload tests passed. The concurrent test failed on e209b28 (two hashes). [21 paired batches](station-validators.md#concurrent-validator-construction) used 49 vs 21 hashes. Separate 304 header probe still failed for identity and gzip. No full suite rerun.
+
 ## 2026-12-27 · Codex · CX-46
 
 51941fa · python docs/push-retry/overlap.py reproduced both expected distributions. Sequential and synchronized jobs made 8 and 16 mock acceptances respectively for eight devices. Nested and final checks sent nothing. [Limits](push-retry/README.md). No runtime changes or full suite rerun.
