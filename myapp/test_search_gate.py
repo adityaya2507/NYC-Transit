@@ -179,7 +179,10 @@ class CasesFileTests(SimpleTestCase):
     def test_cases_are_well_formed_and_unique(self):
         suite = json.loads(CASES_PATH.read_text())
         seen = set()
-        for query, key, lat, lon, group in suite["cases"]:
+        for case in suite["cases"]:
+            query, key, lat, lon, group = case[:5]
+            if len(case) > 5:  # per-case radius override, never wider than the suite's
+                self.assertTrue(0 < case[5] <= suite["radius_km"], query)
             self.assertNotIn(query.lower(), seen, query)
             seen.add(query.lower())
             if group == "negative":
@@ -191,4 +194,86 @@ class CasesFileTests(SimpleTestCase):
                 if lat is not None:
                     self.assertTrue(40.3 < lat < 41.1, query)
                     self.assertTrue(-74.4 < lon < -73.5, query)
-        self.assertGreaterEqual(len(suite["cases"]), 519)
+        self.assertGreaterEqual(len(suite["cases"]), 769)
+
+
+class MatcherFixtureTests(SimpleTestCase):
+    """Codex's #175 review: the matcher must not credit the wrong line's stop."""
+
+    def case(self, query):
+        suite = json.loads(CASES_PATH.read_text())
+        return suite, next(c for c in suite["cases"] if c[0] == query)
+
+    def test_wrong_line_stop_fails_and_right_stop_passes(self):
+        suite, case = self.case("96 St station Q")
+        # The 96 St stop on the 6, 362 m from the Q anchor: same key, wrong line.
+        self.assertFalse(search_suite.is_right(
+            "96 St", "6 train", "", 40.7857, -73.9511, case, suite["radius_km"]))
+        self.assertTrue(search_suite.is_right(
+            "96 St", "Q train", "", case[2], case[3], case, suite["radius_km"]))
+
+    # Each narrowed (per-case radius) fixture and the catalogue station it
+    # means, by name and lines in myapp/data/stations.json.
+    NARROWED_STATIONS = {
+        "34 St-Penn Station A C E": ("34 St-Penn Station", ["A", "C", "E"]),
+        "72 St station 1 2 3": ("72 St", ["1", "2", "3"]),
+        "116 St-Columbia University station": ("116 St-Columbia University", ["1"]),
+        "145 St station A B C D": ("145 St", ["A", "B", "C", "D"]),
+        "149 St-Grand Concourse station": ("149 St-Hostos", ["2", "5"]),
+        "74 St-Broadway station": ("74 St-Broadway", ["7"]),
+        "Penn Station 34 St 7 Av": ("34 St-Penn Station", ["1", "2", "3"]),
+        "14 St 8 Av station": ("14 St", ["A", "C", "E"]),
+        "86 St station B C": ("86 St", ["C", "B"]),
+        "96 St station Q": ("96 St", ["Q"]),
+        "137 St-City College station": ("137 St-City College", ["1"]),
+        "181 St station A": ("181 St", ["A"]),
+        "207 St station A": ("Inwood-207 St", ["A"]),
+        "138 St-Grand Concourse station": ("138 St-Grand Concourse", ["4", "5"]),
+        "30 Av station Astoria": ("30 Av", ["N", "W"]),
+        "82 St-Jackson Heights station": ("82 St-Jackson Hts", ["7"]),
+        "90 St-Elmhurst Av station": ("90 St-Elmhurst Av", ["7"]),
+        "Jamaica-179 St station": ("Jamaica-179 St", ["F"]),
+        "Rockaway Park-Beach 116 St station": ("Rockaway Park-Beach 116 St", ["A", "H"]),
+        "7 Av station Park Slope": ("7 Av", ["F", "G"]),
+        "86 St station Bay Ridge": ("86 St", ["R"]),
+        "77 St station Bay Ridge": ("77 St", ["R"]),
+        "59 St station Brooklyn N R": ("59 St", ["N", "R"]),
+        "36 St station Brooklyn": ("36 St", ["D", "N", "R"]),
+    }
+
+    def catalogue_station(self, name, lines):
+        path = Path(__file__).resolve().parent / "data" / "stations.json"
+        stations = json.loads(path.read_text())["stations"]
+        return next(s for s in stations if s["name"] == name and s["lines"] == lines)
+
+    def test_every_narrowed_case_accepts_its_catalogue_station(self):
+        # Codex's delta review: five narrowed anchors rejected the very
+        # station they meant. Assert against the catalogue's real
+        # coordinates, never the fixture as its own expected point.
+        suite = json.loads(CASES_PATH.read_text())
+        narrowed = {c[0]: c for c in suite["cases"] if len(c) > 5}
+        self.assertEqual(set(narrowed), set(self.NARROWED_STATIONS))
+        for query, (name, lines) in self.NARROWED_STATIONS.items():
+            station = self.catalogue_station(name, lines)
+            self.assertTrue(search_suite.is_right(
+                station["name"], " ".join(lines), "",
+                station["lat"], station["lon"],
+                narrowed[query], suite["radius_km"]), query)
+
+    def test_penn_station_cases_credit_only_the_named_lines(self):
+        suite, seventh = self.case("Penn Station 34 St 7 Av")
+        _suite, eighth = self.case("34 St-Penn Station A C E")
+        one_two_three = self.catalogue_station("34 St-Penn Station", ["1", "2", "3"])
+        ace = self.catalogue_station("34 St-Penn Station", ["A", "C", "E"])
+        for case, right, wrong in ((seventh, one_two_three, ace), (eighth, ace, one_two_three)):
+            self.assertTrue(search_suite.is_right(
+                right["name"], "", "", right["lat"], right["lon"], case, suite["radius_km"]), case[0])
+            self.assertFalse(search_suite.is_right(
+                wrong["name"], "", "", wrong["lat"], wrong["lon"], case, suite["radius_km"]), case[0])
+
+    def test_negative_cases_name_somewhere_outside_the_nyc_box(self):
+        suite = json.loads(CASES_PATH.read_text())
+        queries = [c[0] for c in suite["cases"] if c[4] == "negative"]
+        # Valley Stream (Green Acres) is inside NYC_BBOX's rectangle, so a
+        # correct suburban result there would count as an NYC false positive.
+        self.assertNotIn("Walmart Valley Stream", queries)

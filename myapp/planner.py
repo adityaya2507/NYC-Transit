@@ -609,6 +609,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             options.closed_stops = segments
         options.change = change
         options.passage_extra = tr.STEP_FREE_CHANGE_SECONDS if step_free else 0
+        # To a place: a street walk from a station to a stop near it, then the walk on, is one walk from the
+        # station, which is a goal itself (BUG-83). To a station: walking along the street to it still ends a trip.
+        options.goal_by_street_walk = end_label is None
         return router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
 
     base_options = router.Options(allowed=allowed(), boardable=boardable)
@@ -1173,9 +1176,14 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         legs.append(leg)
         prev_ride = (leg, arrive)
     if end_label is not None and j["final_walk"]:
-        walk = {"kind": "walk", "from": _place(j["goal"]), "to": end_label, "minutes": round(j["final_walk"] / 60, 1), "final": True}
-        if not _off_network(j["goal"]):
-            walk["exit"] = tr.door(j["goal"], end_label, entering=False, step_free=step_free)
+        # The search can end its walk at a bus stop or landing near the place (a street walk to it, then the
+        # final walk from it). Both are one walk from where the last ride left you, so show it from there and
+        # count all of it: the times add up and the exit is the station's (BUG-83, CL-59).
+        origin = pending_walks[0][1] if pending_walks else j["goal"]
+        seconds = sum(w[4] - w[3] for w in pending_walks) + j["final_walk"]
+        walk = {"kind": "walk", "from": _place(origin), "to": end_label, "minutes": round(seconds / 60, 1), "final": True}
+        if not _off_network(origin):
+            walk["exit"] = tr.door(origin, end_label, entering=False, step_free=step_free)
         legs.append(walk)
     elif prev_ride and j["goal"] != prev_ride[0]["to"].get("id") and pending_walks:
         w = pending_walks[-1]

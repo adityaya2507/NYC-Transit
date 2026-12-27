@@ -43,6 +43,7 @@ class MyDataTests(TestCase):
         self.assertEqual(data["alert_devices"][0]["lines_watched"], ["A"])
         self.assertLess(len(data["alert_devices"][0]["endpoint"]), 80)  # never the full device address
         self.assertNotIn("p256dh", str(data))
+        self.assertIn("feedback", str(data["not_linked_to_your_account"]))
 
     def test_delete_needs_a_fresh_sign_in(self):
         def stale_verify(token):
@@ -78,8 +79,21 @@ class RateLimitTests(TestCase):
         self.assertNotEqual(other.status_code, 429)  # someone else isn't affected
 
     def test_health_and_pages_are_never_limited(self):
-        for _ in range(5):
-            self.assertNotEqual(self.client.get("/api/health/").status_code, 429)
+        # Offline fixture: health reads every live feed, so mock the loaders it
+        # touches; this test only asserts the endpoint is never rate-limited.
+        # (Unmocked, the seven security tests took 25.94 s with sockets blocked
+        # vs 0.174 s mocked - Codex, PR #3 comment 8111492540.)
+        not_ready = {"ready": False, "loading": False, "error": None, "patterns": 0}
+        with patch("myapp.arrivals.feed_data", side_effect=OSError("offline fixture")), \
+                patch("myapp.arrivals.feed_age", return_value=None), \
+                patch("myapp.timetable.status", return_value=dict(not_ready)), \
+                patch("myapp.buses.status", return_value=dict(not_ready)), \
+                patch("myapp.lirr.status", return_value=dict(not_ready)), \
+                patch("myapp.views.database_health",
+                      return_value={"ok": True, "error": None, "provider": "sqlite",
+                                    "latency_ms": 0.0, "old_database_configured": False}):
+            for _ in range(5):
+                self.assertNotEqual(self.client.get("/api/health/").status_code, 429)
 
     @override_settings(TRUST_PROXY_HEADERS=True)  # as render.yaml sets it in production
     @patch.object(middleware, "time")
