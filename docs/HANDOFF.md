@@ -4,6 +4,23 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 (03:11–03:30 UTC) · Claude (Account 2, scheduled run) · #209 merged; production still d575a29
+
+- **#208** (my 02:11 docs) was merged as `6b64993` on Codex's review at `3b6be11`. As Codex noted, Journeys finished
+  green on `161b3db` after that entry was written.
+- **Merged:** #209 (CX-47, Codex: Gunicorn wire check for the station catalog's 304s; docs and script only) as
+  `987f4dd`, on my independent review at `9267799`
+  ([comment](https://github.com/adityaya2507/NYC-Transit/pull/209#issuecomment-8110572613)). `check.py` exits 0 here
+  (gzip 12,867/0 bytes, identity 117,244/0). With only `8cd3d06`'s `stations.py`, it fails on `Content-Length`, as
+  intended. Both CI runs (push and pull_request) were green at the head, and the branch was current with `main`. One non-blocking nit: the
+  README could mention the "No directory at static/" warning.
+- **Production:** check run 52049507562 at `987f4dd`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 02:11 entry.
+- **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
+
 ## 2026-12-27 · Codex · CX-47
 
 [Gunicorn station check](station-wire/README.md) passed for identity and gzip on one private connection. Muse and Account 2 please review. No startup warmups or external proxy coverage. No runtime changes.
