@@ -1,9 +1,13 @@
 """IN-13 / D-010 stage 2: self-hosted geocoders on a NYC extract against the public servers the app uses.
 
 Run by .github/workflows/geocode-bench.yml after it imports New York City into Nominatim (and builds
-Photon from it). For every case in e2e/search_cases.json: is the top result within the case's radius
-of the expected point, and how long did it take. Public servers are asked politely (Nominatim: one
-request a second, with a User-Agent, as its usage policy requires). Measures only.
+Photon from it). For every case in e2e/search_cases.json: is the top result right, and how long did it take.
+Cases are [query, key, lat, lon, group] with an optional sixth element, a per-case radius in km:
+- with a point: right when the top result lies within the radius of it;
+- with no point (chains): right when the top result's name or address contains the key;
+- negative (empty key, no point): right when nothing inside NYC comes back.
+Public servers are asked politely: at most one request a second each, with a User-Agent (Nominatim's
+usage policy; Photon is a fair-use service), and only when asked for (PUBLIC_ENGINES=1). Measures only.
 """
 import collections
 import json
@@ -17,14 +21,19 @@ import urllib.request
 
 CASES = json.load(open(os.path.join(os.path.dirname(__file__), "..", "e2e", "search_cases.json")))
 RADIUS_KM = CASES.get("radius_km", 1.0)
+PUBLIC_GAP_S = 1.1  # at most one request a second to a public server
+NYC_BOX = (40.49, 40.92, -74.26, -73.68)  # south, north, west, east
 UA = {"User-Agent": "nyc-transit-class-project (geocoder benchmark, CI)"}
 VIEWBOX = "-74.26,40.92,-73.68,40.49"  # NYC, as the app asks
-ENGINES = {
+SELF_HOSTED = {
     "nominatim (self-hosted)": ("nominatim", os.environ.get("NOMINATIM_LOCAL", "http://127.0.0.1:8080"), 0.0),
     "photon (self-hosted)": ("photon", os.environ.get("PHOTON_LOCAL", "http://127.0.0.1:2322"), 0.0),
-    "nominatim (public)": ("nominatim", "https://nominatim.openstreetmap.org", 1.1),
-    "photon (public)": ("photon", "https://photon.komoot.io", 0.25),
 }
+PUBLIC = {
+    "nominatim (public)": ("nominatim", "https://nominatim.openstreetmap.org", PUBLIC_GAP_S),
+    "photon (public)": ("photon", "https://photon.komoot.io", PUBLIC_GAP_S),
+}
+ENGINES = {**SELF_HOSTED, **PUBLIC}
 
 
 def km(a, b):
@@ -34,6 +43,7 @@ def km(a, b):
 
 
 def ask(kind, base, query):
+    """(top result or None, ms). A result is {"point": (lat, lon), "text": name and address}."""
     if kind == "nominatim":
         url = f"{base}/search?" + urllib.parse.urlencode({"q": query, "format": "jsonv2", "limit": 1, "viewbox": VIEWBOX, "bounded": 1})
     else:
@@ -43,9 +53,39 @@ def ask(kind, base, query):
         data = json.loads(response.read())
     ms = (time.perf_counter() - started) * 1000
     if kind == "nominatim":
-        return ((float(data[0]["lat"]), float(data[0]["lon"])) if data else None), ms
+        if not data:
+            return None, ms
+        top = data[0]
+        return {"point": (float(top["lat"]), float(top["lon"])), "text": top.get("display_name") or top.get("name") or ""}, ms
     feats = data.get("features") or []
-    return ((feats[0]["geometry"]["coordinates"][1], feats[0]["geometry"]["coordinates"][0]) if feats else None), ms
+    if not feats:
+        return None, ms
+    lon, lat = feats[0]["geometry"]["coordinates"][:2]
+    props = feats[0].get("properties") or {}
+    text = " ".join(str(props.get(k) or "") for k in ("name", "housenumber", "street", "city", "district", "state"))
+    return {"point": (lat, lon), "text": text}, ms
+
+
+def in_nyc(point):
+    south, north, west, east = NYC_BOX
+    return south <= point[0] <= north and west <= point[1] <= east
+
+
+def norm(text):
+    return " ".join("".join(c.lower() if c.isalnum() else " " for c in text).split())
+
+
+def is_right(case, result):
+    """Is the top result right for this case (see the module docstring)."""
+    query, key, lat, lon, group = case[:5]
+    radius = case[5] if len(case) > 5 and case[5] else RADIUS_KM
+    if not key and lat is None:  # negative
+        return result is None or not in_nyc(result["point"])
+    if result is None:
+        return False
+    if lat is None:  # chain: any branch counts
+        return norm(key) in norm(result["text"])
+    return km(result["point"], (lat, lon)) <= radius
 
 
 def percentile(values, share):
@@ -59,11 +99,12 @@ def run(engines, cases, ask=ask, sleep=time.sleep):
     results = {}
     for name, (kind, base, gap) in engines.items():
         hits, by_kind, times, errors = 0, collections.defaultdict(lambda: [0, 0]), [], 0
-        for query, _prefix, lat, lon, category in cases:
+        for case in cases:
+            query, category = case[0], case[4]
             try:
-                point, ms = ask(kind, base, query)
+                result, ms = ask(kind, base, query)
                 times.append(ms)
-                ok = point is not None and km(point, (lat, lon)) <= RADIUS_KM
+                ok = is_right(case, result)
             except Exception:  # noqa: BLE001 - a failed request counts as a miss and an error
                 errors += 1
                 ok = False
@@ -79,7 +120,7 @@ def run(engines, cases, ask=ask, sleep=time.sleep):
 
 def render(results, n):
     kinds = sorted({k for r in results.values() for k in r["by_kind"]})
-    lines = [f"### Geocoders on {n} NYC search cases (top result within {RADIUS_KM} km)", "",
+    lines = [f"### Geocoders on {n} NYC search cases (top result right: within {RADIUS_KM} km or the case radius; chains by name; negatives find nothing in NYC)", "",
              "| Engine | Found | p50 ms | p95 ms | Errors |", "|---|---|---|---|---|"]
     for name, r in results.items():
         p50 = "—" if r["p50"] is None else f"{r['p50']:.0f}"
@@ -92,9 +133,10 @@ def render(results, n):
     return "\n".join(lines) + "\n"
 
 
-def main(argv=None):
+def main(argv=None, env=os.environ):
     only = set(sys.argv[1:] if argv is None else argv)
-    engines = {name: spec for name, spec in ENGINES.items() if not only or any(o in name for o in only)}
+    pool = {**SELF_HOSTED, **(PUBLIC if env.get("PUBLIC_ENGINES") == "1" else {})}
+    engines = {name: spec for name, spec in pool.items() if not only or any(o in name for o in only)}
     text = render(run(engines, CASES["cases"]), len(CASES["cases"]))
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):

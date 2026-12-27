@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · IN-13 (#64) refresh on current `main` · Claude (Account 2)
+
+- `python manage.py test myapp`: 1044 OK, 6 skipped (PostgreSQL-only). `test_geocode_bench.py` 13 OK (new: case schema,
+  per-case radius, chain and negative scoring, public servers opt-in and paced at 1 a second).
+- The benchmark itself was not re-run (no change for riders; the recorded scores are the 157-case run of 23 Dec).
+
 ## 2026-12-27 · Codex · CX-48
 
 b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.

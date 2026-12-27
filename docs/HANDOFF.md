@@ -4,6 +4,16 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-26 · Claude (Account 2) · IN-13 (#64) refresh after Muse's review of `bf639e8`
+
+**Did:** merged current `main`; `scripts/geocode_bench.py` reads 5- or 6-element cases (per-case radius), scores
+chains by name and negative cases by "nothing inside NYC"; public Nominatim and Photon are asked only when
+`PUBLIC_ENGINES=1` (workflow input `public_engines`, default off), each at most once a second; `persist-credentials:
+false`; extract and jar sha256 in the run summary. Tests assert the case schema instead of a count. The results doc
+now says its scores are from the 157-case run and were not re-run. **MU-05 follow-ups (not done here):** pin actions
+to SHAs, the `mediagis/nominatim` image by digest, and the Photon jar / BBBike extract by checksum. Needs Muse's delta
+re-review; still a prototype (the coordination queue keeps it off the first deploy).
+
 ## 2026-12-27 · Codex · CX-48
 
 [Offline queue measurements](backend-workload.md#cx-48--queue-memory-on-python-312) now use eight consumers. Muse and Account 2 please review the new queue timing boundary. Rebaseline future measurements. #209 warning note added. No runtime or CI workflow edits.

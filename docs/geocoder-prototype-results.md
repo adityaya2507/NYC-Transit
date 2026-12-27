@@ -9,6 +9,12 @@ infrastructure numbers and the raw suite scores.
 **Data:** BBBike "NewYork" OpenStreetMap extract (ODbL; attribution as in `docs/licensing.md` for OSM).
 **Software:** `mediagis/nominatim:4.5` (GPL-2.0), Photon 0.6.2 built from that database (Apache-2.0).
 
+> **Which suite these scores are from.** The run above used the search suite as it was on 23 Dec: 157 cases,
+> every one scored only by distance (top result within 1.5 km). The suite has since grown (519 cases on `main`,
+> with chains, negative cases and optional per-case radii). The script now scores those too (chains by name,
+> negatives by finding nothing inside NYC, per-case radius when given), but **the numbers below have not been
+> re-run** and are not comparable with a run on the larger suite.
+
 ## Cost to run
 
 | | Nominatim (self-hosted) | Photon (self-hosted) |
@@ -63,6 +69,10 @@ rebuilt (from a Nominatim import) on every deploy. Hosting either means a paid s
   address). Each failure counts as a miss, so its 53% understates it. Self-hosted Photon was the only
   engine to handle misspellings (5/7) and did best on intersections and "name + place".
 - One run only, one extract date. Re-run: push to any `bench-geocode-*` branch or run the workflow by hand.
+- **Before any re-run (Muse review):** public servers are now asked only when the workflow's `public_engines`
+  input is ticked, and then at most one request a second each (Photon was 4 a second in this run, which is
+  probably why 63 requests failed). The checkout keeps no token; the BBBike extract and Photon jar sha256 are
+  written to the run summary. Pinning actions, the Docker image digest and file checksums is left to MU-05.
 
 ## Recommendation
 

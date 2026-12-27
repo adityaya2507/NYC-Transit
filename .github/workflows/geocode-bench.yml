@@ -4,6 +4,11 @@ name: Geocoder prototype (self-hosted Nominatim + Photon on a NYC extract)
 # Manual, or on a push to bench-geocode-* branches. $0; contents: read.
 on:
   workflow_dispatch:
+    inputs:
+      public_engines:
+        description: "Also ask the public Nominatim and Photon servers (1 request a second each)"
+        type: boolean
+        default: false
   push:
     branches: ["bench-geocode-*"]
 permissions:
@@ -14,11 +19,14 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false  # nothing is pushed
       - name: OpenStreetMap extract for New York City (BBBike, ODbL)
         run: |
           mkdir -p data
           curl -sfL -A "nyc-transit-class-project" -o data/nyc.osm.pbf https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf
           ls -la data
+          echo "BBBike extract sha256: $(sha256sum data/nyc.osm.pbf | cut -d' ' -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Import into Nominatim (official mediagis image)
         run: |
           start=$(date +%s)
@@ -40,6 +48,7 @@ jobs:
         run: |
           start=$(date +%s)
           curl -sfL -o photon.jar https://github.com/komoot/photon/releases/download/0.6.2/photon-0.6.2.jar
+          echo "Photon jar sha256: $(sha256sum photon.jar | cut -d' ' -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
           java -jar photon.jar -nominatim-import -host 127.0.0.1 -port 5432 -database nominatim -user nominatim \
             -password ci-only-not-secret -languages en > photon-import.log 2>&1 || { tail -40 photon-import.log; exit 1; }
           nohup java -jar photon.jar -listen-ip 127.0.0.1 > photon.log 2>&1 &
@@ -52,5 +61,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: Benchmark (self-hosted and public)
+      - name: Benchmark (self-hosted; public servers only when asked)
+        env:
+          PUBLIC_ENGINES: ${{ inputs.public_engines && '1' || '0' }}
         run: python scripts/geocode_bench.py
