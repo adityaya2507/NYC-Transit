@@ -239,6 +239,10 @@ class MatcherFixtureTests(SimpleTestCase):
         "77 St station Bay Ridge": ("77 St", ["R"]),
         "59 St station Brooklyn N R": ("59 St", ["N", "R"]),
         "36 St station Brooklyn": ("36 St", ["D", "N", "R"]),
+        "241 St station Wakefield": ("Wakefield-241 St", ["2"]),
+        "Beach 90 St station": ("Beach 90 St", ["A", "H"]),
+        "New Lots Av station L": ("New Lots Av", ["L"]),
+        "205 St station Norwood": ("Norwood-205 St", ["D"]),
     }
 
     def catalogue_station(self, name, lines):
