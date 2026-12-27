@@ -1,26 +1,31 @@
-# Public beta readiness (24 Dec 2026)
+# Public beta readiness (updated 27 Dec 2026, 17:00 UTC; first written 24 Dec)
 
 What stands between NYC Transit Hub and a public beta, the reliability targets to hold it to, and where each is
 measured. Owner: Claude (Account 2, release and integration). Release steps: `docs/runbooks/release-checklist.md`;
-incidents: `docs/runbooks/incidents.md`; deploys and rollback: `docs/runbooks/deploy.md`.
+incidents: `docs/runbooks/incidents.md`; deploys and rollback: `docs/runbooks/deploy.md`. Facts below are as of
+`main` `1e5f222`; each says where it was checked.
 
 ## Launch blockers (must be closed first)
 
-| # | Blocker | Status | Owner |
+| # | Blocker | Status (27 Dec) | Owner |
 |---|---|---|---|
-| B1 | **Production doesn't auto-deploy** (BUG-07). Production is `d575a29` (23 Dec); `main` has 40+ merged changes on top, including the bus warm start (#77), planned-work routing (#92, #99, #102) and the timetable fixes (#86). GitHub shows no failing check on `main` and no Render deployment records, so Render isn't receiving this repo's events. | blocked on the Render dashboard / GitHub-app check (AD-06) or a Manual Deploy | Aditya |
-| B2 | **Bus timetable ends 2 Jan 2027.** The MTA's feed also ends 2 Jan (checked 24 Dec 16:38 UTC). After it, bus legs use a stand-in week and say so. | watched daily (`bus-data.yml`); renewal steps in `docs/runbooks/bus-timetable-renewal.md` on PR #70 (not on `main` yet) | Account 2 |
-| B3 | **Security fixes MU-10** #80 (response size caps), #81 (fresh sign-in for deletion, verified email, DEBUG fail-closed) and #105 (push-run token) | #81 merged 24 Dec (`f938402`); #80 green, waiting on a review of one added hunk; #105 green, needs an independent review. All are Muse's, so Codex, Account 1 or Account 2 review | Muse, Codex |
-| B4 | **Privacy policy and terms** are drafts (`docs/privacy-policy-draft.md`, `docs/terms-of-use-draft.md`); no linked page yet | needs Muse's review and Aditya's sign-off | Muse, Aditya |
-| B5 | **Licences, attribution and provider policies** for every data source shown (MTA, NYC Ferry, Citi Bike/Lyft, OSM tiles, OpenFreeMap if MapLibre ships) recorded in `docs/licensing.md` and shown in the app; provider-policy items at beta scale: BUG-08 (duplicate Photon requests), BUG-09 (Nominatim autocomplete), BUG-10 (OSM tile usage) | partly done; Muse's MU-09 / MU-03 | Muse |
-| B6 | **Cold start** after 15 min idle: 20–40 s on Render free. The first trips after a wake use typical times until the timetable loads (now with planned work avoided, #102). | accepted for beta with the "typical times" label; keep-warm is AD-04 | Aditya |
+| B1 | **Production doesn't auto-deploy** (BUG-07, AD-06). Production is still `d575a29` (23 Dec): *Production version check* run 52138555616 at 16:35 UTC 27 Dec says "behind". `main` has the cold-start fix (#23, CL-07b), the bus warm start (#77), the NYC Ferry stack (#43, #53), account deletion (#115) and response caps (#80) on top. | Aditya approved #23's Render build command (`… && python manage.py build_timetable`) on 27 Dec. ChatGPT is authorized to change it and deploy, after the release gates. Account 2 verifies after the deploy (version check, health, smoke trips) and can roll back. | Aditya / ChatGPT (deploy), Account 2 (verify) |
+| B2 | **Bus timetable ends 2 Jan 2027.** The MTA's feeds also still end 2 Jan (`bus-data.yml` runs 52135928270 and 52137054387, 27 Dec). After it, health says `expired` and bus legs say "estimated" (stand-in week). | Watched daily. #222 fixes two stand-in gaps: Mon–Wed borrowing the 28–30 Dec recess week (BUG-87), and an after-midnight bus on 2 Jan not flagged (BUG-88); Account 3 approved it. #224 makes a broken rebuilt schedule fail instead of replacing the good one. Aditya is alerted on or after 30 Dec if no new feed appears. | Account 2 |
+| B3 | **Security fixes MU-10.** #80 (response caps) and #81 (fresh sign-in for deletion) merged 24–25 Dec; #115 (deleting an account deletes all of it) merged 27 Dec. Still open: #105 (push-run token: needs `PUSH_RUN_TOKEN` set on Render first) and #112 (public health split: sequenced after the first verified deploy, with #62). | #105 needs Aditya's configuration step; #112 waits on B1 | Muse, Aditya |
+| B4 | **Privacy policy and terms** are drafts (`docs/privacy-policy-draft.md`, `docs/terms-of-use-draft.md`); no linked page yet. #119 (MU-09) corrects facts in them. | #119 open; then Aditya's sign-off | Muse, Aditya |
+| B5 | **Licences, attribution and provider policies** for every data source shown (MTA, NYC Ferry, Citi Bike/Lyft, OSM tiles): the register is #119; provider-policy items at beta scale: BUG-08 (duplicate Photon requests), BUG-09 (Nominatim autocomplete), BUG-10 (OSM tile usage). The self-hosted geocoder (#64) stays isolated, not a switch (Aditya, 27 Dec). | partly done; MU-09 / MU-03 | Muse |
+| B6 | **Cold start** after 15 min idle: 20–40 s on Render free. With #23 deployed, the timetable is compiled during the build, so trips right after a wake use real times instead of typical ones. | #23 merged (`a4f9415`), not deployed (B1). Accepted for beta with the "typical times" label until then; keep-warm is AD-04 | Aditya |
 
 ## Should have before beta (not blocking)
 
-- NYC Ferry planning and map (#43, #53), Citi Bike docks and door to door (#28, #45), AirTrain guidance (#44 + #101).
+- Done since 24 Dec: NYC Ferry planning and map (#43, #53), AirTrain guidance (#44, #101). Still open: Citi Bike docks and
+  door to door (#28 → #45, with Copilot's #114/#117 findings), feed-health monitoring (#62, after the first verified deploy).
 - Post-deploy smoke test run after every deploy (*Post-deploy check* workflow, manual by design: #52, #79).
 - BUG-53 confirmed fixed in production (`timetable.phase` in health after the next deploy).
-- Browser tests: Firefox page-load flakes (BUG-40) tracked apart from regressions; the `Install` step timeout (BUG-54).
+- Browser tests: Firefox page-load flakes (BUG-40) tracked apart from regressions; the `Install` step timeout (BUG-54, #108;
+  browser cache #125), both waiting on Copilot's queue.
+- Independent journey comparison (Account 3, QA3-02: 100+ trips across the five boroughs) and the out-and-back routing
+  defect Account 3 widened on #172 (also on `main`'s timed planner).
 
 ## Reliability targets (service level objectives)
 
