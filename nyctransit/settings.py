@@ -25,18 +25,35 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get(
     'DJANGO_SECRET_KEY', 'django-insecure-gcp_9ke+uc684x3*kemlub=2drc5gwv#*yx!szz4c&q+8@6_=d'
 )
-# On Render (it sets RENDER=true) debug is off unless explicitly turned on, so a missing
-# variable can never expose debug pages in production.
-DEBUG = os.environ.get('DJANGO_DEBUG', '0' if os.environ.get('RENDER') else '1') == '1'
-if not DEBUG and SECRET_KEY.startswith('django-insecure-'):
+# Debug is off unless explicitly turned on (DJANGO_DEBUG=1 for local development), so a
+# missing variable can never expose debug pages in production.
+DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
+# The built-in development key must never serve real traffic. Enforce that where it
+# matters -- on Render, or whenever DJANGO_DEBUG is set explicitly (a deliberate
+# non-debug run) -- but not in CI/data-build workflows, which set neither variable
+# and never serve requests.
+if not DEBUG and SECRET_KEY.startswith('django-insecure-') and (
+        os.environ.get('RENDER') or 'DJANGO_DEBUG' in os.environ):
     from django.core.exceptions import ImproperlyConfigured
     raise ImproperlyConfigured('Set DJANGO_SECRET_KEY: the built-in development key must not be used with DEBUG off.')
 
 ALLOWED_HOSTS = [".elasticbeanstalk.com", ".onrender.com", "localhost", "127.0.0.1"]
 ALLOWED_HOSTS += [h for h in os.environ.get('EXTRA_ALLOWED_HOSTS', '').split(',') if h]
 CSRF_TRUSTED_ORIGINS = ["https://*.onrender.com"]
+# Only trust X-Forwarded-For / X-Forwarded-Proto when a known proxy in front of
+# the app appends/sets them. On Render (it sets RENDER=true, and its proxy
+# appends the address it saw) trust defaults on, so a service that was not
+# created from render.yaml still gets per-visitor rate limits instead of one
+# shared bucket for the proxy address; TRUST_PROXY_HEADERS=0/1 overrides the
+# default either way. Anywhere else the headers are ignored and REMOTE_ADDR /
+# the real scheme are used (see myapp.geocode.client_ip).
+def _trust_proxy_headers(env):
+    return env.get('TRUST_PROXY_HEADERS', '1' if env.get('RENDER') else '0') == '1'
+
+
+TRUST_PROXY_HEADERS = _trust_proxy_headers(os.environ)
 # Render terminates HTTPS in front of the app and says so in this header.
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if TRUST_PROXY_HEADERS else None
 # Send just our site's address (never the page path) with requests to other sites.
 # OpenStreetMap's tile servers refuse map tiles requested with no address at all.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"

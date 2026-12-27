@@ -29,11 +29,11 @@ plain link to the MTA fares page).
 | Service | Used for | Policy / limits | At higher traffic |
 |---|---|---|---|
 | OSM tile server `tile.openstreetmap.org` | raster map | Tile Usage Policy: light use, valid User-Agent/Referer, attribution, no bulk/offline download; may block heavy users | move to OpenFreeMap (free, no key) or self-hosted Protomaps PMTiles before real public traffic |
-| Photon `photon.komoot.io` (from the browser) | search suggestions | fair use, no SLA | self-host or a paid geocoder (needs approval) |
+| Photon `photon.komoot.io` (server-side; from the browser only as a fallback when the server's Photon is degraded, MU-03) | search suggestions | fair use, no SLA | self-host or a paid geocoder (needs approval) |
 | Nominatim `nominatim.openstreetmap.org` | full search on Enter | max 1 request/s, no autocomplete, identify the app | self-host; it's the first bottleneck at ~10k DAU |
 | NYC GeoSearch (NYC Planning Labs) | addresses | public service, no stated limit | fine; cache stays |
 | FOSSGIS OSRM `routing.openstreetmap.de` | walking routes | fair use (~1 request/s), shared donated servers | self-host OSRM/Valhalla (~$10–40/month) |
-| Overpass API (overpass-api.de + mirrors) | nearby places | < 10,000 queries/day, light queries | precompute POIs nightly or self-host |
+| Overpass API (`overpass-api.de`, hedged after 6 s to `overpass.private.coffee` and `maps.mail.ru` mirrors, from the browser) | nearby places | < 10,000 queries/day, light queries | precompute POIs nightly or self-host |
 | Google Firebase Authentication | sign-in | Spark (free) plan; Google terms; free tier limits on monthly active users **check** | stays free at these scales as far as we know **check** |
 | Google Fonts (Inter) | typeface | Inter: SIL Open Font License 1.1 | can self-host the font files to avoid Google requests |
 | Render | hosting | Render terms; free instance sleeps, 750 hours/month | paid instance (see performance-and-costs.md) |
@@ -65,3 +65,10 @@ plain link to the MTA fares page).
 2. Move map tiles off `tile.openstreetmap.org` before any promotion.
 3. Read and record the current MTA developer terms and Firebase free-tier limits (marked **check**).
 4. Have the privacy policy and terms drafts reviewed before publishing them.
+
+## NYC Ferry (added 2026-12-23, IN-06)
+
+| Source | Licence | What we use | Obligations |
+|---|---|---|---|
+| NYC Ferry static GTFS (`nycferry.connexionz.net/rtt/public/resource/gtfs.zip`, linked from ferry.nyc/developer-tools) | NYC Ferry Developer Terms: "non-exclusive, non-transferable, non-assignable, revocable" rights to use the developer tools to support our product, subject to the ferry.nyc Terms and Conditions. No attribution or caching rules are stated | Routes, landings, timetable, published fares. Built in CI, bundled | Stop if revoked. **Muse (MU-09): please read the linked ferry.nyc Terms and Conditions and confirm.** |
+

@@ -10,6 +10,7 @@ Two public datasets (no key needed), refreshed by the MTA every month:
 They're downloaded at most every REFRESH_SECONDS, in a background thread (a request never waits
 for data.ny.gov), kept in memory and in a file so a restart doesn't start from nothing.
 """
+from .httpfetch import read_capped
 import json
 import logging
 import tempfile
@@ -54,7 +55,7 @@ def _get(dataset, where):
     query = urllib.parse.urlencode({"$where": where, "$limit": ROW_LIMIT, "$order": "month"})
     request = urllib.request.Request(f"{BASE.format(id=dataset)}?{query}", headers={"User-Agent": "nyc-transit-class-project"})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        return json.loads(response.read())
+        return json.loads(read_capped(response))
 
 
 def _num(v):
