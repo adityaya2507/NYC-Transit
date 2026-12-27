@@ -280,13 +280,13 @@ def _load_from_disk(only_recent):
             continue
         try:
             table, identity = _read_revision(path)
-        except Exception as error:  # a half-written, corrupt or swapped file: try the next one
+            _install(table)  # a file that decodes but isn't a usable table (missing keys) fails here, not later
+        except Exception as error:  # a half-written, corrupt, swapped or malformed file: try the next one
             log.warning("timetable: could not read %s: %s", path, error)
             if len(unreadable) > 16:
                 unreadable.clear()
             unreadable.add(identity)
             continue
-        _install(table)
         _state["loaded_path"] = path
         _state["loaded_identity"] = identity
         _state["fresh_until"] = identity[3] / 1e9 + MAX_AGE_SECONDS

@@ -195,3 +195,37 @@ class DecodedRevisionFreshnessTests(SimpleTestCase):
         with mock.patch.object(timetable, "_with_file_lock", return_value=self.table(now)):
             timetable.ensure_loaded(background=False)
         self.assertTrue(timetable._loaded_is_fresh())
+
+    def test_cold_start_with_a_malformed_recent_file_falls_back_to_the_older_one(self):
+        """Codex at 1638ffa: valid gzip JSON that isn't a usable table (no `services`) must not escape."""
+        bundled = Path(self.tmp.name) / "bundled.json.gz"
+        timetable.save(self.table("A"), bundled)
+        self.age(bundled)
+        timetable.save({"built": "B", "patterns": []}, self.runtime)  # recent, decodes, no services
+        with mock.patch.object(timetable, "BUNDLED_PATH", bundled):
+            timetable.ensure_loaded()
+            self.assertEqual(timetable._state["table"].built, "A")
+            self.assertFalse(timetable._loaded_is_fresh())
+            self.assertEqual(self.thread.call_count, 1)
+            timetable._state["loading"] = False
+            with mock.patch.object(timetable, "_read", wraps=timetable._read) as read:
+                timetable.ensure_loaded()
+                read.assert_not_called()  # the rejected revision is skipped on a repeat
+            self.assertEqual(timetable._state["table"].built, "A")
+            self.assertEqual(self.thread.call_count, 2)
+
+    def test_warm_malformed_replacement_keeps_the_expired_table(self):
+        timetable.save(self.table("A"), self.runtime)
+        timetable.ensure_loaded()
+        timetable._state["fresh_until"] = time.time() - 1  # A expired in memory
+        self.replace({"built": "B", "patterns": []})
+        timetable.ensure_loaded()
+        self.assertEqual(timetable._state["table"].built, "A")
+        self.assertFalse(timetable._loaded_is_fresh())
+        self.assertEqual(self.thread.call_count, 1)
+        timetable._state["loading"] = False
+        with mock.patch.object(timetable, "_read", wraps=timetable._read) as read:
+            timetable.ensure_loaded()
+            read.assert_not_called()
+        self.assertEqual(timetable._state["table"].built, "A")
+        self.assertEqual(self.thread.call_count, 2)
