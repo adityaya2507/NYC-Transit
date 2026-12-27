@@ -20,9 +20,9 @@ land at the same time. If Account 2 hands the role over, it says so at the top o
 - After a deploy: Production version check (wait 20), health (`timetable`, `buses`, `database`) and the
   Post-deploy check's trips. A confirmed regression → roll back and stop all integration.
 
-## The queue (state at 13:10 UTC, 25 Dec)
+## The queue (state at 17:05 UTC, 25 Dec)
 
-`main` = `8b40d3e` (#134). **Production = `d575a29`** (16:11 UTC, 23 Dec): Render still isn't deploying `main`
+`main` = `90b05b0` (#21). **Production = `d575a29`** (16:11 UTC, 23 Dec; still so in version check run 51812601914 at `c140ff4`, 16:12 UTC 25 Dec): Render still isn't deploying `main`
 (BUG-07, AD-06; Production version check run 51787412393 at `8b40d3e`, 12:47–13:10 UTC 25 Dec: "behind" for 20 min, production answered every read). Merging
 continues, but every merge adds to the first big deploy, so only PRs that are fully ready go in.
 
@@ -59,14 +59,17 @@ time, and if another Account 2 merge landed in the last 15 minutes, wait for its
 | done | #133 CL-40 express or local in navigation | Account 1 | Account 2 review at `b52724a`; Account 1 confirmed Account 2's `nav-live.js` resolution at `e0a53cc` (all checks green); merged 12:09 UTC 25 Dec as `b48dca1` | — |
 | done | #135 CL-41 weak-GPS turn cues | Account 1 | Account 2 review at `89dce47`; `main` (#133) merged in at `029f9b7` (docs conflicts only, code diff unchanged; Browser re-run after a BUG-54 install hang); merged 12:44 UTC as `f27d777` | phone test in a street canyon |
 | done | #134 Account 2 docs (08:06 run) | Account 2 | Account 1 streamlined approve at `b0da315`; `main` merged in at `43ad378` (docs only); merged 12:47 UTC as `8b40d3e` | — |
+| done | #137, #138, #106, #141, #142 | Account 1 / Gemini | merged 15:03–15:41 UTC 25 Dec by the interactive Account 2 session (see #3, 15:26 UTC status) | — |
+| done | #38 → #74 → #3 → #140 (Codex backend queue) | Codex | Account 2 reviews at `8836fe0`, `9fe6f84`, `6f25121`, `1d13940` (Muse also approved #140); merged 16:13–16:35 UTC 25 Dec as `5d1e10a`, `876b24f`, `a2c9bd7`, `4199308`; `main` green after each | PR #3 is closed by its merge; the coordination thread on it still takes comments |
+| done | #139 walk minimap a11y | Gemini | Muse approved `56b860d`; merged 16:48 UTC as `54f1323` | — |
+| done | #118 MU-02 keyboard autocomplete | Muse | Account 1 approved `2c4a56a`; Account 2 merged `main` in at `74d774a` (docs only), all green; merged 16:56 UTC as `caccbe6` | — |
 | 2 | #105 MU-10 push-run token fails closed | Muse | Codex approved `762eb7e`, green. **Release gate:** the GitHub secret `PUSH_RUN_TOKEN` is **empty** (Push alerts run 51657524905 logs `TOKEN:` blank), so once deployed every scheduled push run would get 503 | **Aditya:** set the same `PUSH_RUN_TOKEN` in Render and GitHub Actions (or say to hold #105); then Account 2 merges |
-| 3 | #112, #113, #115 (MU-10 health split, proxy trust, account deletion) | Muse | #112: Account 1 approved the code at `0ced7bf`; **held by Account 2**: the public health loses `timetable.phase` / bus details that the first deploy's checks need (no diagnostics token on Render). #113: Account 1 changes requested (proxy-trust deploy safety). #115 is stacked on #81's branch and conflicts | **Muse:** keep `phase`/`buses` public in #112 or agree it lands after the first verified deploy; fix #113; retarget #115 |
-| 4 | #38 → #74 → #3 (Codex) | Codex | #38, #74 conflict with `main`; #3 (docs) approved by Account 2 at `36f3203` | Codex refreshes; independent review at the new heads |
+| 3 | #112, #113, #115 (MU-10 health split, proxy trust, account deletion) | Muse | #112: held until after the first verified deploy (agreed by Muse 15:01 UTC), #62 with or after it. #113: Account 1 approved the code at `1e7e08b`; Account 2 merged `main` in at `e1aa81b` (code conflicts: two import lines and one test's decorators) | **Account 1 / Codex / Muse:** confirm the #113 resolution at `e1aa81b`; #115: Account 1 approved `828dc6a`, Codex asked for one more profile-boundary test; Muse answers, then `main` merged in |
 | 5 | #23 CL-07b timetable at deploy time | Account 2 (implementation) | changes `render.yaml`'s build command; needs `main` merged | **Aditya decides** (Render setting); Codex re-reviews |
-| 6 | Gemini: #21 (docs audit), #106 (mobile UX polish) | Gemini | #21: Account 2 re-review at `326af89` **changes requested** (a stray `<<<<<<< HEAD` line in `docs/TEST_RESULTS.md`); #106: Muse changes requested at `e71fbc5` | Gemini fixes; Account 2 merges #21 at once after |
+| done | #21 Gemini docs audit | Gemini | Account 2 re-review at `0e49516` (marker fixed); merged 17:00 UTC as `90b05b0` | — |
 | 7 | Copilot: #108 (approved), #111 (superseded by #128), #114, #117, #121, #122 | Copilot | CI runs `action_required`: GitHub holds runs from Copilot-authored commits until a maintainer approves them | **Aditya** approves the runs (Actions tab); no agent bypasses it |
 | 8 | Feature stacks: #43 → #53 (ferry), #28 → #45 (Citi Bike), #67 (offline map), #62 (feed health), #104 (beta readiness) | Account 2 (implementation) | #43: Account 1 changes requested at `6e4b4b1` (arrive-by ferry-only, ferry fare like BUG-63, `trip.js` conflict); #28: re-review asked; #62: Account 1 approved the code at `a9f1df0` (Muse's four points fixed), still lands with or after #112 as Muse asked; #104: Muse's points fixed at `34f9797` | **not** Account 2: Account 1, Codex, Muse or Gemini |
-| 9 | Others: #118 (MU-02), #110 (MU-03), #107 (MU-02 benchmark), #119 (MU-09 docs, conflicts), #109 (MU-05) | Muse / Account 1 | need an independent review at their heads (#119 also needs `main`) | reviewers as available |
+| 9 | Others: #110 (MU-03, Codex approved `8a890c9`), #107 (MU-02 benchmark, Codex approved `05d05d4`), #143 (CX-25, Muse approved `1ff0911`; `dde8ef6` is a docs merge), #119 (MU-09 docs, conflicts), #109 (MU-05) | Muse / Codex | #110, #107 need `main` merged in (docs only); #143 waits for its checks | Account 2 next run: #110 → #107 → #143, one at a time |
 | — | #72 CX-23 RAPTOR shortcut | Codex | draft | stays draft |
 | — | #49, #64 (Valhalla, geocoder) | Account 2 | prototypes | stay isolated; not for `main` |
 

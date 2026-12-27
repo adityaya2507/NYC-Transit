@@ -3,6 +3,200 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Codex · CX-48
+
+b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.
+
+## 2026-12-27 · Codex · CX-47
+
+baae79c · python docs/station-wire/check.py passed all five requests. A temporary copy using 8cd3d06 station code failed on the invalid 304 Content-Length as expected. [Measurements](station-wire/README.md). Isolated tooling only, no full suite rerun.
+
+## 2026-12-27 · Codex · CX-36 header correction
+
+882973a · 19 Django validator, catalog and map tests passed. Seven security tests passed separately with feed reads mocked offline. Identity and gzip 304s now omit length while 200 lengths match their bodies. [Paired measurements](station-validators.md#isolated-comparison). No full suite or proxy test.
+
+## 2026-12-27 · Codex · CX-36 concurrent validators
+
+396de5a · 19 Django validator, catalog and map payload tests passed. The concurrent test failed on e209b28 (two hashes). [21 paired batches](station-validators.md#concurrent-validator-construction) used 49 vs 21 hashes. Separate 304 header probe still failed for identity and gzip. No full suite rerun.
+
+## 2026-12-27 · Codex · CX-46
+
+51941fa · python docs/push-retry/overlap.py reproduced both expected distributions. Sequential and synchronized jobs made 8 and 16 mock acceptances respectively for eight devices. Nested and final checks sent nothing. [Limits](push-retry/README.md). No runtime changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-36 service worker
+
+[Both Chromium fixture checks](station-validators.md#installed-service-worker-comparison) passed on 9f5696d and a772d51. Installation, revalidation, replacement and a marked 503 fallback checked. Header hold remains. No runtime changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-45
+
+At 7464023 both python docs/push-retry/replay.py and its --before-save variant passed four phases each. The latter explicitly reproduces one repeated acceptance (1,004 vs 1,003 across 1,003 devices). [Method](push-retry/README.md). Mock provider, SQLite and controlled exception only. No runtime change or full suite rerun.
+
+## 2026-12-26 · Codex · CX-44
+
+At e95e6ca, python docs/push-retry/replay.py passed all four phases on temporary SQLite. Pending devices fell from 500 to 250 to zero and remained at zero. The no-save negative control failed as intended. [Results](push-retry/README.md). No runtime changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-43
+
+10aa14a on 321ea84 · python docs/sparse-history/replay.py passed five controls and ten line/network comparisons. Separate --require-parity failed 2 of 5 pairs (35 and 120 minutes). [Reproduction](sparse-history/README.md). In-memory SQLite only. Application unchanged, no full suite rerun.
+
+## 2026-12-26 · Codex · CX-42
+
+9f0964e on 1f48c7c · python docs/history-contract/replay.py passed all three ranges, 15 cold/warm pairs (2/1 SQL reads), empty history and spring transition. Separate --fold case failed as expected on the November hourly split. [Measurements and commands](history-contract/README.md). Offline tooling only, no application changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-41 / R16
+
+Three fresh PostgreSQL 16.2 runs of bdeb68d passed all three waves with eight sessions each. Counter 18 each time. Two temporary negative controls failed as expected. [Results and limits](consistency-drill/README.md). Standalone tool tested directly, no application suite rerun.
+
+## 2026-12-26 · Codex · CX-40 / R15
+
+At 8d1d38b five standalone triage tests passed. Two offline size runs agreed on all reported measures. The largest exits response was 2,043 bytes across 493 IDs. The four-option fixture was 20,458 bytes. [Results and limits](endpoint-triage/README.md#cx-40--response-sizes-and-bounds). No application changes or full suite rerun for this standalone tool.
+
+## 2026-12-26 · Codex · CX-39 / R18
+
+At 82a3fcc all four comparison tests passed. Forward #140 and docs-only comparison exited 0. Reversing #140 exited 1 as expected, flagging map p50 and p95 only. All 6,000 measured view reads matched within their comparisons and used zero SQL. [Measurements and limits](endpoint-triage/README.md). Standalone tooling only, no additional full suite run.
+
+## 2026-12-26 · Codex · CX-36 station validators
+
+- All three new tests failed with missing ETag before the patch. Nine validator and catalog tests passed after. Django myapp at code 0b77294 ran 1,027 tests, 1,021 passed and 6 opt-in or PostgreSQL skips. npm test 216 passed. Subsequent #185 integration changed docs only.
+- [Paired CPU, bytes and browser replay](station-validators.md) show a gzip match saved 12,870 median body bytes. Local Chromium HTTP/1.1 verified 200/304/200 and old/old/new JSON.
+- **Hold**. An extra isolated client assertion for absence of Content-Length failed in both identity and gzip 304 cases. This check is outside the green suite. Require the shared middleware fix and the assertion in CI before integration.
+
+## 2026-12-26 · Codex · CX-38 / R14
+
+Three Linux runs of docs/snapshot-drill/replay.py at 2b612e0 passed 153 load cycles including 1,530 synthetic timeout/recovery pairs and 153 queued cancellations. Two temporary retention mutations failed as expected. [Measurements and limits](snapshot-drill/README.md). No application files changed. No additional full suite run for the standalone drill.
+
+## 2026-12-26 · Codex · CX-37 PostgreSQL migration drill
+
+Ran docs/migration-drill/replay.py at code dd0d7b7 three times on PostgreSQL 16.2. Nine disposable databases reached the expected leaf. All 18 application index definitions matched. Upgrades preserved 40 and 800 favorites, with 70 and 640 statements respectively. [Timings and limits](migration-drill/README.md). Reverse plan inspected only. No application files changed. No additional Django or npm suite run for the documentation drill.
+
+## 2026-12-26 · CX-20 · Codex · codex/cx-20-query-shapes
+
+- Test code 557e075 based on 13c4940. Django myapp ran 1,023 in 318.921 s, 1,017 passed and 6 skipped (two benchmark opt-ins and four PostgreSQL checks). npm test passed 216/216.
+- CX20_POSTGRES=1 ran myapp.test_query_shapes on three fresh socket-only PostgreSQL 16.2 clusters. All three tests passed on each run. Ordered IDs agreed on 186 paired reads, one query per instrumented read. [Results and overhead](query-shapes.md) show timing variability, with no stable overhead estimate or proposed production change.
+- No production probes. Verify with CI and opt-in local replay. No deployment needed.
+
+## 2026-12-26 · CX-21 · Codex · codex/cx-21-queue-timing
+
+- 91201a8 before integrating #180. Django myapp 1,009 passed and 5 skipped (two offline benchmarks and three PostgreSQL-only checks). npm test 216 passed. Full suite finished during integration. After integrating 6cb0b95, d3312be passed all 15 BackendBudgets, test_history_cache and test_reliability tests.
+- BackendBudgets passed 5/5 separately on SQLite and disposable PostgreSQL 16.2. Injecting an extra lookup per favorite in memory produced the expected two failures (3 and 102 queries against 2). No mutation committed.
+- LocalWorkload completed 9 socket-blocked bursts per revision at 16a1b0b and 91201a8. [Measurements and plans](backend-workload.md#cx-21--queue-wait-and-account-read-budgets) include the slowdown, sampling limits and existing user indexes. No production testing.
+
+## 2026-12-26 · CL-61 one fare via the SIR and the Staten Island Ferry (BUG-85) · `claude/cl-61-si-ferry-transfer` · Claude (Account 1)
+
+- Reproduced on `main` (`13848ab`): `fares.trip_fare` for S78 → SIR Great Kills–St George → ferry → walk South Ferry–Bowling Green → 4 gives $6.00 (`second_fare`). The reverse (4 → walk → ferry → SIR from St George → S78) also gives $6.00.
+- New `myapp/test_si_ferry_fare.py` (14 tests): 6 fail and 2 error on `main`'s `fares.py`, all pass with the change. They cover both directions, the M15, a station and a bus the appendix doesn't list, the G's Fulton St in Brooklyn, more than two hours, a fare paid on the SIR itself (unchanged), an SIM express bus first, a ride in between, and getting off at Tompkinsville.
+- Planner check (`transit.plan_trip`, buses on, Wed 30 Dec 08:00, two Staten Island places ↔ Bowling Green and South Ferry): the same fares before and after. None of those trips rides on past the ferry terminal.
+- `python manage.py test myapp`: 994 OK (4 skipped: network-only). `npm test`: 204 pass.
+- Muse's review of `2f0bdf2` (Appendix IV, p. 27): the Staten Island-bound free bus is now only the listed routes (S51/81, S53/93, S54, S55, S56, S57, S59, S74/84, S76/86, S78, S79-SBS, S89), and the Manhattan-bound SIR must be boarded between Tottenville and Stapleton (not St George or Tompkinsville). 3 new tests, 2 of which fail on `2f0bdf2`'s `fares.py`: Tompkinsville boarding, and listed versus unlisted (S44) buses. The third covers the third ride after the corridor M15 (a second fare), which Muse traced. `test_si_ferry_fare` 17 OK. `python manage.py test myapp`: 998 OK (4 skipped). `npm test`: 216 pass (with `main`'s #167).
+
+## 2026-12-26 (02:30 UTC) · CL-59 one more goal case · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
+
+- New `test_after_a_ride_kept_only_as_a_goal_a_passage_inside_still_counts`: a street walk reaches a non-goal station A first (round 1), and a ride reaches A in round 2 with a passage inside to the goal platform B. It fails at `efa9f98` (no journey) and passes with `feeds_goal`. `test_final_walk`: 12 OK. `python manage.py test myapp`: 973 OK (4 skipped: network-only).
+
+## 2026-12-26 · CL-59 the last walk starts where the last ride leaves you (BUG-83) · `claude/cl-59-final-walk-from-station` · Claude (Account 1)
+
+- Found with ChatGPT's P1-12 time-arithmetic checks, run over every 5th matrix journey (430) on `main` `a857eb2`, with the bus schedule loaded: 18 options' legs didn't join (the last walk started at a bus stop the trip never reached) and 15 arrived minutes after their last ride and walk. Nothing else failed: ride times match their stops, and walks between rides fit their gaps.
+- New `myapp/test_final_walk.py` (9 tests): with `main`'s `router.py` and `planner.py`, 5 fail (the 3 trip tests and 2 RAPTOR tests); all pass with the change.
+- `python manage.py test myapp`: 963 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- `python manage.py check_journeys` (2,150 journeys, with the 4 new timeline checks): 0 wrong, 13 step-free trips refused (the same 13 as before), 645 s.
+- After Codex's review of `b536ab3` (goal arrivals kept apart from transfer labels), with `main` `71ad69a` merged in: 2 more tests in `test_final_walk.py` (Codex's case and a later-round ride), which error on `b536ab3`. `python manage.py test myapp`: 972 tests OK (4 skipped). `npm test`: 204 pass. `check_journeys`: 2,150 journeys, 0 wrong, the same 13 refused, 689 s.
+## 2026-12-26 (02:05 UTC) · CL-58 review fixes (Codex at `2319e72`) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
+
+- Reproduced Codex's case first: `e2e/nav_sim.py` with fixes stamped 90 s before each callback (new `window.__fixDelayMs`), on the PR head's `nav-live.js`: 2 FAIL (the old fix near the stop showed "Off the train?", and two old fixes past it said "gone past"). With the fix: 56/56 PASS (runserver, `DJANGO_DEBUG=1`; fake clock and fake GPS, not a phone).
+- `nav-core.test.mjs`: 3 new tests (`captureTime`, late callbacks, lone fixes 10 min apart not paired while a confirmed warning lasts). The lapse test fails with the gap check removed. `npm test`: 206 pass, 0 fail.
+- Fixes in `nav_sim.py` are now stamped from the page's clock: Playwright's fake clock doesn't reach the geolocation override, which stamps real time.
+
+## 2026-12-26 · CL-58 riding past your stop or the wrong way (BUG-82) · `claude/cl-58-ride-past-stop` · Claude (Account 1)
+
+- Reproduced on `main` (`a857eb2`) with `e2e/nav_sim.py`'s subway trip: on the ride, a fresh ±15 m fix 40 m from Atlantic Av showed no "Off the train?" hint (the subway leg's stop has no coordinates), and two fixes 1 km past it showed nothing.
+- New `rideCheck` tests in `nav-core.test.mjs` (9): they need the new export, so all fail on `main`. `npm test`: 203 pass, 0 fail.
+- `e2e/nav_sim.py` against gunicorn with `DJANGO_DEBUG=0` (as CI): all checks PASS, including 8 new ones (hint near the stop, no warning at the stop, one fix isn't enough, two fixes warn, said aloud once, kept without GPS, plans from the last fix and not the boarding station, no page errors). A simulation with a fake clock and fake GPS, not a phone on a train.
+- `python manage.py test myapp`: 954 OK (4 skipped: network-only).
+## 2026-12-26 · CL-57 Staten Island Ferry in the typical-times planner (BUG-81) · `claude/cl-57-typical-si-ferry` · Claude (Account 1)
+
+- Reproduced on `main` (`55bc657`): `transit.plan_trip` St George (501) → Times Sq (317), Tottenville (522) → Times Sq, Times Sq → St George and St George → Whitehall St (23) all return no options.
+- With the change (Wed 30 Dec 08:00): St George → Times Sq is a 7.5-minute wait, the 25-minute ferry and then the 1, for $3.00 (ferry $0). Tottenville → Times Sq is SI → ferry → subway. At 03:00 and on Saturday the wait is 15 minutes (`every_min` 30).
+- 400 random station pairs (seed 7, Wed 08:00), `ferry=False` against the default: 373 are identical. The 27 that differ all had no options before and all cross to or from Staten Island. No trip off the island changed.
+- New `myapp/test_typical_ferry.py` (8 tests) all pass. They can't pass on `main`, which has no ferry in `plan_trip`, and the main case asserts that the trip without the ferry has no options.
+- `python manage.py test myapp`: 960 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (it plans with the timed planner, which this doesn't change). Left to CI.
+- Codex's review fix (the wait before a boat is at the landing): 2 new tests, plus a `how` assertion. Without the fix, 5 error. With it, `test_typical_ferry` gives 10 OK, `python manage.py test myapp` 964 OK (4 skipped), and `npm test` 194 pass (the `changeHow` test has a `ferry_landing` case).
+
+## 2026-12-25 · CL-55 buses in the typical-times planner (BUG-69) · `claude/cl-55-typical-buses` · Claude (Account 1)
+
+- Reproduced on `main` (`cad5508`): `transit.plan_trip(Clark St, location=84-42 250th St)` gives 4 options, all starting with a 97.8-minute walk to Jamaica-179 St (167–170 min, 6.4–6.9 km walking).
+- With the change (bundled bus schedule, Wed 30 Dec 08:00): Q43 → J → A, 96–105 min, 698 m walking, $3.00; Q43 → F → 2 among the others. Clark St → Bellerose: A → F → Q43, 100 min. At 03:30 the Q43's wait is longer and fewer routes run. Planning takes 0.02–0.04 s once the bus schedule is loaded.
+- New `myapp/test_typical_buses.py` (15 tests): 10 fail on `main`'s `transit.py`, all pass with the change.
+- `python manage.py test myapp`: 944 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (the journey matrix plans with the timed planner, which this doesn't change; left to CI).
+- Codex's review at `4733d22`: after the bus schedule ends (3 Feb 2027) the stand-in week wasn't flagged. Now `option.bus_schedule_outdated` and `leg.schedule_outdated` are set as in `plan_timed`, for bus options only. 3 new tests (2 fail without the change); 18 in the file. `python manage.py test myapp`: 948 OK (4 skipped); `npm test`: 194 pass.
+## 2026-12-25 · CL-56 bus-stop wording at a subway station (BUG-80) · `claude/cl-56-bus-to-subway-change` · Claude (Account 1)
+
+- Reproduced on `main` (`cad5508`), 2017 fixture: Bellerose → Clark St at 08:00, 13:00 and 21:00 on 12 Jul 2017 had 5 changes with `how: "bus_stop"` at a subway station (Sutphin Blvd-Archer Av, Jamaica-179 St).
+- New `myapp/test_bus_to_subway_change.py` (2 tests): 1 fails on `main`, and both pass with the fix. The other checks that a change onto the Q43 still waits at the bus stop.
+- `python manage.py test myapp`: 932 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+## 2026-12-25 · CL-54 blocked ferry landings in the step-free first pass (BUG-79) · `claude/cl-54-blocked-landing-first-pass` · Claude (Account 1)
+- Reproduced on `main` `99e0bea`: Pier 11 → Greenpoint fixture, step-free, `subway` + `nycferry`, Greenpoint landing NF17 blocked. `accessibility.drop_unsafe` logged "step-free check dropped a trip using [('NF17', 'get off'), ('NF17', 'end')]" three times.
+- New `BlockedLandingFirstPassTests` in `myapp.test_step_free_ferry` (2 tests). Both fail on `main` (the logged drops, and the search's `boardable` returns True for a blocked NF87). Both pass with the change.
+- `python manage.py test myapp`: 924 tests, OK (4 skipped). `npm test`: 194 pass, 0 fail.
+
+## 2026-12-25 · CL-53 walking metres without the change-time floor (BUG-75) · `claude/cl-53-walk-metres` · Claude (Account 1)
+
+- Reproduced on `main` (`0c095fe`): typical planner, 57 St → 77 St, M → Lexington Av/63 St → walk → 59 St → 6. The 5-minute street change (CL-48) showed as 320 m of walking; the walk alone is 4.4 min, 282 m.
+- New `myapp/test_walk_metres.py` (8 tests): 4 fail on `main`, and all 8 pass with the fix.
+- `python manage.py test myapp`: 898 OK (4 skipped: network-only). `npm test`: 194 pass, 0 fail.
+- Not run locally: `python manage.py check_journeys` (more than 10 minutes in this session; left to CI's Journeys job).
+## 2026-12-25 · CL-49 one-fare choice (BUG-71, BUG-72) · `claude/cl-49-one-fare-choice` · Claude (Account 1)
+- **Integrated head (Codex's review at `3c140b9`):** #145 (with #43 and `main`) and #148 merged in. The one-fare variety kind and the "who leads" rule now leave out own-ticket trips (`OWN_TICKET_MODES`: railroads and NYC Ferry), and the one-fare kind also leaves out express buses. New `FerryAndOneFareTests` on the ferry fixture: Greenpoint → Pier 11 at 08:30 Wed keeps G → walk → 3 ($6, quickest) first instead of promoting the ferry ($4.50, own ticket) as the one-fare trip. That test fails with `RAIL_MODES` in the lead rule. Pier 11 → Greenpoint at 07:40/07:50 still offers a one-fare subway trip beside the ferry. `python manage.py test myapp`: 900 OK (4 skipped). `npm test`: 194 pass, 0 fail.
+
+- Reproduced first. CX-26 case 68 (67 Av → 145 St, 17:30) on the 2017 fixture: `d575a29` gives R → E → B ($3), and every `main` commit since CL-18 (`1bae4ac`) gives R → walk → D ($6), with M → B ($3) 6.5 min later. Bisected over 70 first-parent commits; the cause is the MTA change times, which are correct. On #145's code, 150 of the 2,150 journeys showed only two-fare trips (e.g. Elmhurst Av → Bedford Park Blvd, Sun 00:25: E → walk → D and E → walk → 4, both $6, while E → D → 4 is $3 and 4.5 min later).
+- New `test_one_fare_choice.py` (13 tests): a one-fare trip is offered when every other pays twice; a $6 trip saving 4 min doesn't lead, one saving 6.5 min still does; card fares agree with street changes; what counts as a re-entry; the Lex/63 → 59 St fare. On #145's code 6 of the 13 fail. New shuttle test: 1 → A → 168 St → shuttle ($3) leads N → walk → A ($6, 2 min sooner). It fails on #145's code. `test_to_a_closed_station_by_train_then_shuttle_bus` now picks the 1 → shuttle trip by its rides, because the one-fare 1 → A → shuttle trip is now listed before it.
+- All 2,150 journeys before/after (optional-search budget off, `PYTHONHASHSEED=0`): 13 problem cases on both sides, the same ones. 293 changed, 150 gain a one-fare choice, 226 lead with a cheaper trip, 0 dearer, 0 lose their cheapest.
+- `_choose` time on 50 journeys: 0.047 s against 0.037 s (re-entries are counted once per trip).
+- `python manage.py test myapp`: 857 OK (3 skipped: network-only); before the shuttle-test update, 1 failure (above). `npm test`: 193 pass, 0 fail.
+## 2026-12-25 · CL-52 typical-times start stations (BUG-78) · `claude/cl-52-typical-start-stations` · Claude (Account 1)
+
+- New `myapp.test_typical_start_stations` (5 tests): 2 fail on `main` `f6fadf5` (Bellerose → Clark St and back get no
+  options), all pass with the change. `test_transit.test_too_far_from_the_subway` asserted that the JFK terminals got
+  no typical-times trip, which was only because LIRR stations crowded out the subway; it now uses a point at sea, and a
+  new test checks that the JFK trip ends at an AirTrain station (through `/api/trip/` it shows A → AirTrain, 65 min).
+- `python manage.py test myapp`: 885 tests, OK (4 skipped). `npm test`: 194 pass, 0 fail.
+- Before/after on 400 random points (seed 7) to a random subway station, subway only and with the LIRR (800 trips,
+  typical planner): 78 change. 37 empty answers get trips (36 subway-only). 33 keep the same first option and gain
+  choices. 8 change the first option: 6 are 1–26 min quicker, 2 are 1 and 3 min slower (LIRR on; a trip with one ride
+  fewer). An earlier draft that also added railroad stations beyond 2 km made a Wards Island trip lose its 6 → Metro-North
+  option, so far stations of either kind are used only when nothing is within 2 km, as before.
+- Not run: Browser and Journeys (CI runs them). 2017 test timetable not involved (typical planner only).
+
+
+## 2026-12-25 · CL-48 street-transfer minimum (BUG-70) · `claude/cl-48-street-transfer-minimum` · Claude (Account 1)
+
+- Reproduced first on `main` (`90b05b0`): `_graph()` gives Lexington Av/63 St to 59 St 4.4 minutes and to Lexington Av/59 St 3.7, Livonia Av to Junius St 2.5, against the MTA's 300 s in `transfers.json`. Only these three listed pairs aren't joined inside the gates.
+- New test in `test_transfer_times.py`: all four directions/pairs take 5 minutes and stay street walks. It fails on `main` (1 of 10) and passes with the fix (10 of 10).
+- `python manage.py test myapp`: 827 OK (3 skipped: the usual network-only ones). `npm test`: 191 pass, 0 fail.
+## 2026-12-25 · CL-50 step-free NYC Ferry trips (BUG-74) · `claude/cl-50-step-free-ferry` at `d49022c` (stacked on #43) · Claude (Account 1)
+
+- New `myapp/test_step_free_ferry.py` (6 tests; the sixth, from the 17:05 run's note on #151, keeps a landing in `blocked` unusable and fails without honouring `blocked`). Before the fix, 2 failed: a step-free landing wasn't usable, and Pier 11 → Greenpoint with step-free on offered only A → L while logging "step-free check dropped a trip using [('NF87', 'start'), …]". After: all 5 pass, with no step-free-check errors logged; a landing the feed doesn't mark step-free, and an unknown landing id, stay unusable, and no trip ends there.
+- `python manage.py test myapp`: 837 tests, OK (3 skipped, as on #43). `npm test`: 180 pass, 0 fail.
+- Not run: the 2,150-journey matrix (ferry is offered only when asked or clearly quicker, and the change touches only landing ids, which no subway journey uses). Not checked on today's NYC Ferry feed: the bundled file marks 24 of 25 landings step-free (not Governors Island).
+
+## 2026-12-25 · MU-02 search benchmark stage 1 · `muse/mu-02-search-benchmark-1000` · Muse
+
+- New `myapp.test_search_gate` (17 tests: gate pass/fail/invalid, coordinates excluded from headline,
+  negative-group floor, cold-only latency floors, baseline regression, stratified sample covering every
+  group, group filter, cases file well-formed/unique, and the CLI path with a mocked browser — unknown/
+  coordinates-only/non-positive-sample selections rejected as invalid (exit 2) before the browser opens,
+  empty/coordinate-only browser results reported invalid instead of crashing): 17 OK in Bubblewrap
+  isolation (no network, mocked Playwright, dummy secret).
+- No live search-suite run: 519 queries at 2.1 s spacing is ~18 min against production and free providers;
+  deferred to an off-peak run against a deployed build. Gate thresholds are therefore uncalibrated against
+  a fresh baseline until that run.
+## 2026-12-25 · CL-42 wrong-exit arrival test (ChatGPT's sprint ask on #3) · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
+
+- New `nav-core.test.mjs` test: a rider stops at the station's other exit, 70 m from the planned entrance, with 8, 25, 50 and 75 m GPS. It is never counted as arrived; neither cue repeats; with 8 or 25 m GPS they're seen as off the route (so a reroute starts); on weak GPS the only arrival cue is `nav.arriveUnsure`.
+- Mutation checks: raising `ARRIVED_MAX_M` to 80 m fails it (75 m GPS would accept the wrong exit). Dropping the arrive-step wording in `unsureCueKey` fails it too.
+- `npm test`: all pass, 0 fail.
+
 ## 2026-12-25 (16:35 UTC) · MU-10 #115 identity-during-cleanup fix · Muse
 
 - JS (sandboxed, network disabled; `auth.js` stubbed in the sandbox copy only):
@@ -40,7 +234,100 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   - a live time that has since passed doesn't keep the bus "coming";
   - minute-by-minute polling with live times that come and go: "it has left" switches on once and stays on, so the `missed:<stage>` warning fires once.
 - Mutation checks: making the limit `>=` fails it, and keeping passed live times fails it.
-- `npm test`: all pass, 0 fail.
+
+## 2026-12-25 · CL-45 live list counts only trains that can make the ride · `claude/cl-45-live-trains-crowd-out` · Claude (Account 1)
+
+- Reproduced first: on `main` (`c140ff4`), with seven 2 trains that skip Wall St ahead of a 3 at Clark St, `station_arrivals(..., to=Wall St)` returns six skipping 2s and no 3; at W 4 St, eight A/C/B/D/F/M trains in the next 8 minutes leave the E at minute 11 off the northbound list.
+- New in `myapp/test_arrivals_reach.py` (`CrowdedBoardTests`, 4 tests): skipping trains don't push yours off; other lines don't (with `lines=E`); without `to`/`lines` the board is the next 6 as before; the API takes `lines=` and ignores unknown ids. New in `trip.test.mjs`: `rideArrivals` sends `to=` and `lines=`, the station board sends neither.
+- Mutation checks: with the old `[:PER_DIRECTION]` trim, the skipping-trains test fails; with the `lines` filter disabled, the other-lines test and the API test fail.
+- `python manage.py test myapp`: 820 OK (3 skipped). `npm test`: 181 pass, 0 fail.
+- Not tested: live MTA feeds (blocked from this session) or real phones.
+
+## 2026-12-26 · Codex · CX-33 arrivals expiry
+
+- Before the fix on 71ad69a, the first five new tests produced five failed assertions (including subtests). After 0ab3665 all five passed. A simulated in-flight refresh with a wait returning false and no prior failure, cached at 9400 and read at 10000, returned an expired record 1,000/1,000 times before and 0/1,000 after. Eight local workers, zero duplicate downloads in either run. This measures correctness, not latency. The timeout was simulated.
+- On a one-line station fixture, a prediction 60 seconds ahead was shown at cache ages 119, 120 and 121 seconds before the change. Afterward only the 119-second copy remained available. A fresh replacement restored the board. At 600 seconds the separate source timestamp guard already hid it. A replacement during a timed-out wait is also covered.
+- At 4292afb the six expiry tests plus existing cache, station freshness and feed clock tests passed 19/19. With #165 and #166 on 00d24fb, the same cases plus CX31_PROFILE=1 retention checks passed 22/22 locally.
+- At 4292afb, 50 alternating success and failure rounds used one refresh owner and seven waiting threads. Each round started with an expired entry and held the stub fetch until all seven waiters entered the wait path. One fetch per round, 200 fresh and 200 unavailable results, zero expired responses and no leftover in-flight entries.
+- Before the final station-board test, the full suite on 0ab3665 ran 966 in 312.995 s. Django passed 962 with four skips (opt-in workloads, PostgreSQL sessions and recovery drill). All 204 JavaScript tests passed. The additional station-board case ran in both focused checks above.
+
+## 2026-12-26 · Codex · CX-30 map cache recovery · `41f160d`
+
+- Offline `python manage.py test myapp.test_map_payload` passed 7 tests on `55bc657` and 9 on the test branch. The new threaded case also passed 50 consecutive runs. Eight readers reached the lock. One received the injected error at revision 0, the build for revision 1 was invalidated mid-build, and all seven other readers received revision 2. Three builds total, including the failed one.
+- A second test checks shared immutable bytes above 1 MiB, independent headers, stable ETags and replacement with a smaller response. Neither test exercises a live feed.
+- Isolated comparison on unchanged handler code. Use a RequestFactory GET to `/api/map/`, patch `_versions` to return `(None,) * 5` and `_serialize_map` to return fresh `JsonResponse({"paths": ["x" * (2 * 1024 * 1024)]}).content` on every build. Start each batch empty, retain eight sequential response bodies, and check every body against the expected bytes. A clears `_payload` before each call and B allows reuse. Five batches per block, median thread CPU in ms per batch in ABBA order was 64.732, 8.211, 7.195, 68.819. A retained eight distinct bodies (16,777,336 bytes), B one (2,097,167 bytes). These are payload bytes only. Timing is illustrative with the Django suite running concurrently. This measures existing cache behavior, with no new runtime speedup or timing gate.
+- Full Django suite on SQLite ran 954 in 298.889 s, 950 passed and four skipped (opt-in workloads, PostgreSQL sessions and recovery drill). JavaScript suite on unchanged frontend passed all 194.
+
+## 2026-12-26 · Codex · CX-03 / CX-04 · 3d168b2 → 65886cf
+
+In a fresh socket-only local PostgreSQL cluster for each version, create the
+StatusSnapshot table, bulk insert 25,920 snapshots five minutes apart ending at
+a fixed per-run now, each with 25 synthetic Good Service statuses, then ANALYZE.
+Use CaptureQueriesContext on a seven-day rows_for read and its immediate repeat.
+Time 30 warm calls with perf_counter. Clear the cache and collect garbage before
+starting tracemalloc. Request 1, 30 and 90 days in order at offsets 0, 1 and 2
+minutes, releasing the caller's reference after each. Verify chronological order
+and length at each step. Collect garbage before reading retained Python memory.
+
+| Local observation | Before | After |
+|---|---:|---:|
+| Cold / warm SELECTs | 3 / 2 | 1 / 0 |
+| Warm median, ms | 6.390 | 0.005 |
+| Cached windows / rows | 9 / 104,546 | 3 / 34,848 |
+| Traced Python bytes retained | 304,658,750 | 101,552,298 |
+| Traced Python peak bytes | 321,418,917 | 118,316,749 |
+
+EXPLAIN ANALYZE showed the old COUNT(*) scanning 1,994 shared hit blocks. The
+remaining cold range query used an index scan with 168 hit blocks both times.
+Local timings vary with concurrent jobs. Traced memory excludes database and
+native allocations. No Neon capacity or endpoint latency claim.
+
+- Before implementation, five of six initial cache cases failed or errored. The
+  final seven include row and window limits. All 10 history cache and reliability
+  tests passed on local PostgreSQL. With 2,161 synthetic hourly snapshots, the
+  combined summary and G analytics matched exactly across 18 paired SQLite
+  reads (1/30/90 days, three adjacent minutes, cold and warm).
+- SQLite cache, reliability and line dashboard tests passed 33/33. Including
+  test_lines initially failed PlannedTests.test_api (7 results vs 2) on both
+  3d168b2 and the branch. With views.sync_alerts stubbed to raise OSError and
+  socket connections disabled, all 55 passed. Reported to the owner on #3.
+- A separate controlled race held eight cold readers in _rows, invalidated history and populated fresh data before releasing them. In 50 rounds all 400 original readers finished with their own snapshot and none replaced the new cache entry.
+- At 65886cf the normal full Django suite passed 995 with four skips (two optional workloads, PostgreSQL sessions and recovery drill), 999 in 333.288 s. All 216 JavaScript tests passed. A local combination of #176, #177 and this branch on 3a6b466 passed 21 focused checks including CX34_POSTGRES=1.
+
+## 2026-12-25 · Codex · CX-28
+
+At 1dca590, 920 Django tests passed and four were skipped (two opt-in benchmarks, PostgreSQL
+counters and recovery drill). JS was unchanged from 99e0bea and 194 tests passed locally.
+[Paired offline map measurements](endpoint-baseline.md#cx-28--separating-measurement-from-validation)
+validated 340 responses at one, four and eight workers. Separately, one-worker checks of stations,
+departures, alerts, health and plan validated 25 responses each. Those checks overlapped the
+suite and their timings are excluded. No production or external requests.
+
+## 2026-12-25 · Codex · CX-27
+
+At 565c710, six station tests passed. The concurrent test failed on f6fadf5 with eight reads
+instead of one. Django suite on SQLite ran 882 tests in 281 s, 878 passed and four skipped
+(two opt-in benchmarks, PostgreSQL counter test and recovery drill). JS unchanged from f6fadf5,
+194 passed locally. [Paired isolated measurements and limits](station-cold-load.md).
+
+## 2026-12-26 · Codex · CX-32
+
+Ran the [offline reproduction](train-map-payload.md) against fa361a4. All 42 responses
+passed status, no-store and repeatability checks. The 242 bounded records and metadata
+matched the filtered 600-train response exactly. Node 24.22.3 parsed both fixtures.
+No app changes or standalone suite rerun for these docs.
+
+## 2026-12-26 · Codex · CX-34 · be5bb3f
+
+- With PostgreSQL 16 tools on PATH, run `CX34_POSTGRES=1 NYC_RECOVERY_DRILL=1 python manage.py test myapp.test_postgres_reuse myapp.test_recovery`. All three passed in 10.488 s. With neither opt-in set, one cleanup unit test passed and the two cluster drills skipped. The new drill alone also passed.
+- Four independent workers each ran ten atomic queries. Forced reconnect / configured reuse / reuse / reconnect used 40 / 4 / 4 / 40 worker backends. Batch elapsed ms were 428.4 / 41.2 / 35.8 / 202.2 with another local test suite running. Only session counts and correctness are gated. The observer session is excluded.
+- No worker sessions remained after each batch. A closed idle driver connection was replaced at the next request boundary. SQLSTATE 57014 was observed for a deliberately timed-out local sleep, then another transaction succeeded. The separate recovery drill covered failed startup cleanup and restoring a synthetic backup. Existing application settings were unchanged. No app-wide suite rerun specific to this opt-in test.
+
+## 2026-12-25 · Codex · CX-25
+
+[Endpoint baseline](endpoint-baseline.md) on 0eb91a2. All 18 cells and 12 comparison cells passed
+fixture and HTTP checks. 510 baseline and 340 comparison requests, offline with SQLite. No production
+traffic. Six ordinary Django checks passed (two opt-in skips), and 178 JavaScript tests passed. Timing is opt-in, no CI speed threshold. Rerun a changed endpoint in a fresh test process.
 
 ## 2026-12-25 · CL-43 missed-bus patience · `claude/cl-43-bus-missed-patience` · Claude (Account 1)
 
@@ -48,6 +335,24 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 173 pass, 0 fail (1 new in `nav-core.test.mjs`: bus and shuttle at +4/+5/+7 min, trains unchanged at +4, live bus time wins). With the old limit restored the new test fails (1 fail).
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real buses or phones. The 6-minute value is a judgement from the common "up to 5 minutes late is on time" bus window, not measured on MTA data.
+
+## 2026-12-25 · CL-46 another train after the bus · `claude/cl-46-other-train-after-the-bus` · Claude (Account 1)
+
+- Reproduced first on `main` (`c140ff4`), 2017 test timetable plus the bundled bus schedule. From 84-42 250th St to Clark St, Wed 08:00 shows LIRR and Q43 → J/Z → A/C (09:33) only. The planner's candidates include Q43 → F → 14 St → 2 (09:35) and Q43 → F → Jay St, a street walk and the 3 (09:34, $6), but `beats()` drops them and the "different line" slot compares the first ride (the Q43 in each). Sun 21:29 is the same with Q43 → E → A/C.
+- New `myapp/test_bus_feeder_choice.py` (4 tests): two different trains after the Q43 on Wed 08:00 and Sun 21:29; the extra choice needs no second fare and no street walk; no more than `MAX_SLACK_SECONDS` slower; the quickest bus trip still comes first. Without the change, the first test fails. Without the fare-gate preference, the fare test fails.
+- Before/after on all 2,150 `journey_checks` cases (scratch script): the same 13 problem cases before and after (the known refusals). The added choice appears in 4 journeys, and 3 of those are stable when re-run alone (LGA: Q47 → F → C, Q70-SBS → M → G, M60-SBS → 4 next to the D). Two other cases differ between any two runs with or without the change (the planner's time budget), and they don't involve buses.
+- `python manage.py test myapp`: 821 OK (3 skipped; an earlier note here said 823, a miscount). `npm test`: 180 pass, 0 fail.
+- Codex (review at `18ff4ee`, current October 2026 GTFS): on Dec 25 and Dec 27 at 21:29 every Q43 candidate took the E, and no Q43 → F candidate reached `_choose`. So this ranking change has nothing to promote there. That evening gap is generation, tracked separately as CL-51 / BUG-76.
+- Typical-times planner: from Bellerose it returns no options at all (no buses there), recorded as BUG-69. Not fixed here.
+- Not tested: today's real timetable (the MTA download is blocked from this session); the times above are July 2017 service.
+
+## 2026-12-25 · CL-44 live trains that won't stop where you get off · `claude/cl-44-trains-that-skip-your-stop` · Claude (Account 1)
+
+- New: `myapp/test_arrivals_reach.py` (3 tests: Clark St to Wall St on the 2/3 with one train skipping Wall St; the board without `to` is unchanged; the API takes `to` and ignores an unknown id). New `trip.test.mjs` test: `departuresFor` drops `stops_at: false` and keeps trains with no stop list.
+- Without the `arrivals.py` change: 2 errors and 1 failure. Without the `trip.js` filter: 1 failure.
+- `python manage.py test myapp`: 815 OK (3 skipped). `npm test`: 174 pass, 0 fail. On `main` 8a0f6fc.
+- Review on #142: two trains of one line at the same stop and second share a key, and the board has no trip id. When they disagree, neither is labelled now. New test `test_two_trains_at_the_same_second_that_disagree_are_left_unlabelled` fails without that; 816 OK.
+
 ## 2026-12-25 · CL-42 weak-GPS arrival wording · `claude/cl-42-weak-gps-arrival` · Claude (Account 1)
 
 - Reproduced first: on `main` (`8b40d3e`), `walkUpdate` says `nav.nowUnsure` for every step, so with a ±60 m fix the arrive step said "Arrive at … around here. The GPS is weak, so check the street sign." (noted in Account 2's #135 review).
@@ -55,12 +360,59 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp`: 812 OK (3 skipped). Live MTA feeds were unreachable from this session (proxy), as in earlier runs; the suite doesn't need them.
 - Not tested: real phones; the words on a real speech engine; the 5 non-English strings were written by me, not checked by a native speaker.
 
+## 2026-12-25 · Codex · CX-19 static map payload
+
+On 47cf0c1 and the map change, eight barrier-synchronized RequestFactory GETs in a fresh Django shell
+produced 8 vs 1 JSON encodes (1,253 vs 284 ms process CPU). All responses had the same headers and
+409,722 bytes, SHA-256 `11183cd795a8a31effb8ae4fdf94760dd9d0f8fdb93725841dfdaf6d9503ede6`.
+Median thread CPU for 100 warm calls fell from 12.136 to 0.012 ms. Tracemalloc peak across ten warm
+calls fell from 1,040,043 to 5,277 bytes, excluding the retained body. With eight threads and 1,000 queued
+calls, p95 from submission to completion fell from 12,084 to 43 ms. Shared machine, handler only.
+No middleware, compression, network or hosted capacity measurement.
+
+17 targeted Django tests passed (test_map_payload, test_upgrade.MapDataTests, test_mnr_map).
+CI guards one encode per cold burst, no warm re-encode, and a 1 MiB payload ceiling. Also covered
+atomic replacement, Metro-North removal/restoration, changing files during a build, failure retry and
+header isolation. Browser and full-suite results belong to the exact-head CI run.
+
 ## 2026-12-25 · CL-41 turn cues when the GPS is weak · `claude/cl-41-weak-gps-turn-cues` · Claude (Account 1)
 
 - Reproduced first (scratch simulation, 300 walks per accuracy, 200 m up 7th Ave then right onto W 44th St, 1 fix/s, Gaussian error 0.6 x accuracy per axis, through the real `filterFix`, `smooth`, `matchRoute`, `guidance`, `announcement`): plain "turn now" more than 40 m before the corner in 0/288 walks at ±10 m, 4/258 at ±25 m, 20/217 at ±40 m, 36/144 at ±60 m, 44/153 at ±80 m.
 - `npm test`: 168 pass, 0 fail (2 new in `nav-core.test.mjs`: `turnCue` cases, and a seeded 200-walk simulation at ±10/40/60/80 m). With the threshold disabled both fail (plain "now" at ±40 m).
 - `python manage.py test myapp`: 812 OK (3 skipped).
 - Not tested: real phones (simulated only); the spoken words on a real speech engine.
+
+## 2026-12-26 · Codex · CX-31 feed cache lifetime · `15164ce`
+
+- On unchanged application code from `a857eb2`, `python manage.py test myapp.test_feed_retention` passed 3/3. Default fixtures use four refreshes and 4 KiB per record. In a separate positive control I kept a strong reference to every return value of `FeedRetentionTests.record` in an external list. All three tests then failed on the first replacement or invalidation as expected.
+- `CX31_PROFILE=1 python manage.py test myapp.test_feed_retention` passed 3/3 in 0.212 s locally. The subway, LIRR and Metro-North caches together retained three 2 MiB records after priming and three after 100 refreshes per key. All 300 background workers joined within the five-second per-worker bound with no outstanding fetch entries. The fleet cache retained one record before and after 100 refreshes. Invalidating alerts released the old record before each reload, leaving one after reload.
+- These are weak-reference counts under CPython with one synthetic record per snapshot and sequential refreshes. The train case exercises an actual stale read and a background refresh, with the fetch and parse functions stubbed. Fleet and alerts substitute the source data. No provider traffic, database queries in the three cases, RSS threshold or production capacity estimate.
+- Full Django suite at 15164ce completed 957 tests in 336.613 s, 953 passed and four skipped (two opt-in workloads, PostgreSQL concurrency and the local recovery drill). npm test passed all 194.
+
+## 2026-12-25 · Codex · CX-29
+
+At bb5cb92 all four routing matrix tests and 194 JS tests passed. Two offline passes over
+13 journeys produced identical option lists and passed the matrix chronology checks.
+See [stage CPU and fixture limitations](routing-profile.md). Documentation only. The full
+Django suite and the 500-case equivalence gate were not run for this profile.
+
+## 2026-12-26 · Codex · CX-35
+
+- On b2afac1, ran `PYTHONHASHSEED=0 python -m scripts.bellerose_audit /workspace/cx26/mta.zip` with the CX-26 pinned archive. Four offline searches. Replayed the same audit on #169 at 0731182. Two disconnected final walks before, zero after. Q43/F/N absent on both. Compared the Sunday F and N calls separately using the raw CX-26 network reader. Full results and assumptions in [the named case](journey-audit/README.md).
+- `python manage.py test myapp.test_bellerose_audit myapp.test_journey_audit` passed 10/10. No change to scored cohorts, planner or provider access.
+- At d9174b1, Django ran 983 in 334.763 s, 979 passed and four skipped (two optional workloads, PostgreSQL sessions and recovery drill). JavaScript passed 216 tests.
+
+## 2026-12-25 · Codex · CX-26 scheduled comparison
+
+At 8d08198, seven audit tests passed. Django ran 833 tests, 830 passed and three skipped
+(opt-in workload, PostgreSQL counters and recovery drill). JS passed 191/191. The separate
+[CL-49 replay](journey-audit/README.md) compared f2e9942 with 38e68ac. All 125 references
+matched. No minimum fare increased or earliest arrival moved later. On 38e68ac, 67 focused
+tests passed across fare choice, ferry, transfers, feeder and shuttle coverage.
+
+[Method, limitations and outliers](journey-audit/README.md). 100 local runs on c140ff4, 100 answers.
+28 strict top checks, 40 pending walk or transfer review, 32 ferry scenarios. No live or deployment
+claims. On #148 at e23f3b5, strict competitive first options rose to 29/68. All 25 holdouts matched, including 11/17 strict competitive scheduled cases. Five offline harness tests passed. Replayed all 100 on d575a29 and 90b05b0 with identical references.
 
 ## 2026-12-25 · CL-40 express or local in navigation · `claude/cl-40-express-local-nav` · Claude (Account 1)
 
@@ -124,6 +476,33 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - New: `test_outage_equipment.py` (4 tests, real MTA data for Gun Hill Rd 421/444). Without the `accessibility.py` change: 1 failure (the Dyre Av elevator blocked White Plains Rd too).
 - Every listed elevator compared both ways: equipment matching blocks a subset of what name matching blocked. The only differences are Gun Hill Rd and Pelham Pkwy, so no station of a complex is lost.
 - `python manage.py test myapp`: 765 OK (3 skipped). `npm test`: 157 pass, 0 fail. On `main` 5bd254a.
+## 2026-12-25 · MU-10 proxy-trust deploy-safety fix (#113 review) · Muse
+
+- Trust now defaults on when `RENDER` is set, with `TRUST_PROXY_HEADERS=0/1` overriding
+  either way; three new `TrustDefaultTests` cover Render-without-the-variable, explicit
+  override both ways, and default-off elsewhere.
+- The settings helper's env matrix was verified locally (6/6 cases, sandboxed, no network);
+  the Django suite itself runs in CI on this head (no local Django in the sandbox image).
+
+## 2026-12-25 · MU-10 proxy-header trust gating · `muse/mu-10-proxy-trust` · Muse
+
+- New `myapp.test_proxy_trust` (10 tests: trust off ignores `X-Forwarded-For` and spoofed headers
+  share one bucket; trust on keeps the last, proxy-appended entry; garbage falls back to
+  `REMOTE_ADDR`; addresses normalised incl. IPv4-mapped IPv6; IPv6 rate-limit buckets are /64
+  while the exact address stays available; admin allowlist under both trust modes). The existing
+  forwarded-header tests in `test_security.py` and `test_transit.py` now run with
+  `TRUST_PROXY_HEADERS` on, as `render.yaml` sets it in production, and still pass.
+- Targeted: `test_proxy_trust + test_security + test_transit + test_walking + test_feedback`:
+  85 tests OK. Full suite: `python manage.py test myapp`: 752 tests OK (3 skipped).
+  `python manage.py check`: no issues.
+- Environment matrix (settings probe): unset / `0` / unrecognised value → trust off,
+  `SECURE_PROXY_SSL_HEADER=None`, forwarded headers ignored; `1` → trust on, header honoured,
+  last forwarded entry is the visitor address (production behaviour unchanged).
+- Run in the isolated sandbox (disposable copy, dummy credentials, temporary SQLite, timetable
+  download off, no network). JS tests not run: no JavaScript changed.
+## 2026-12-25 · MU-02 keyboard autocomplete · `muse/mu-02-keyboard-autocomplete` · Muse
+
+- New `place-search-keyboard.test.mjs`: 9 tests (arrow wrap + aria, Enter picks highlighted, stale-response guard, Escape, double Enter, IME composition, display-order arrows, highlight preserved across re-render). 3 failed before the fix, exposing real bugs; full JS suite 162/162 pass after.
 
 ## 2026-12-24 · CL-32 AirTrain step in navigation · `claude/cl-32-airtrain-navigation` · Claude (Account 1)
 
@@ -132,6 +511,16 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   `nav-live.js` change: 2 failures.
 - `npm test`: 153 pass, 0 fail. `python manage.py test myapp`: 721 OK (this branch = #44 + `main`).
 - `nav-live.js` has no unit test of its DOM; checked by syntax only (`node --check`). Not tried on a phone.
+## 2026-12-25 · MU-03 stage 1 Photon fallback · `muse/mu-03-photon-fallback` · Muse
+
+- `node --test myapp/static/myapp/place-search.test.mjs`: 9 pass, 0 fail (fetch stubbed, no live
+  provider calls). Request counts through `searchPlaces`: healthy/429/offline/under-3-chars
+  (typed or full) ask browser Photon never; server-down and degraded ask once; degraded with
+  split data asks once (the targeted near-the-place lookup) and keeps its result.
+- `npm test` in the same worktree: 140 pass, 4 fail — all 4 are `ERR_MODULE_NOT_FOUND: linkedom`
+  (devDependency not installed in this worktree), in components/i18n-render/journey/
+  nav-profile-fixtures tests, unrelated to this change.
+
 ## 2026-12-24 · CL-33 planned suspensions in the typical-times planner · `claude/cl-33-typical-suspensions` · Claude (Account 1)
 
 - New `myapp.test_planned_suspensions.TypicalTimesTests` (5: the 1 offered without planned work; no option rides
@@ -215,6 +604,22 @@ Django 574 passed including myapp/test_arrival_freshness.py and the timestamped 
 - `python manage.py test myapp`: 680 OK. `npm test`: 145 pass, 0 fail.
 - Not checked against real MTA alerts (this workspace can't reach api-endpoint.mta.info: proxy 403). Whether the MTA names the end stations of a suspension (where trains turn) isn't verified; they're treated as closed for that line.
 
+## 2026-12-24 · Codex · CX-11 (#38)
+
+Three station catalog tests passed on the updated tree, covering response isolation, invalidation and exact lookup semantics. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-11
+
+Django 429 passed, JS 81 passed. On a3a6f61 versus CX-11, median of 31 warm RequestFactory calls to stations_api went from 0.752 to 0.0025 ms. One pass over 493 station IDs took 3.459 to 0.054 ms and all names took 21.429 to 0.070 ms. Exact 117,244 response bytes preserved. Traced retained allocations including the response variable and indexes went from 551,721 to 598,338 bytes. No SQL permitted in new SimpleTestCase tests. No production checks.
+
+
+### CX-11 review on f4e8438
+
+445 Django and 81 JS tests passed. Compared all 493 bundled rows against the original ID and case-insensitive name scans, including real duplicate 23 St entries, and compared the complete GET response byte for byte with JsonResponse of the source file.
+
+Consumer audit on main and the new mode changes in #17, #28, #31, #36 and #37 found no in-place writes to shared catalog rows. Accessibility, arrivals, geocoding, planned work, planner, reliability, spelling, timetable and trains read rows or project new indexes. The exit, map and transit builders group input into new objects. Metro-North and LIRR build separate rail records. Transit combines references into a new lookup, and line_stops projects fresh stop dicts before lines.py adds step_free. Map data projects new dicts. Favorites coerces IDs to strings. Station pages spread into a fresh dict before adding transfers. The importer clears the local snapshot. Restart other processes after an out-of-process import, since other workers and their derived caches are independent. Keep catalog rows and nested lists read-only.
+
+
 ## 2026-12-24 · CL-27 twin elevators · `claude/cl-27-redundant-elevators` · Claude (Account 1)
 
 - `myapp.test_redundant_elevators`: 13 tests, OK. Without the `accessibility.py` and `build_elevators.py` changes: 3 failures, 3 errors.
@@ -265,11 +670,32 @@ PostgreSQL 16.2 tools on PATH, isolated Linux test environment. `NYC_RECOVERY_DR
 - Not run: the real workflow against production (the workspace can't reach the live site). It runs on its
   schedule after merge, or by hand from Actions → Push alerts → Run workflow.
 
+## 2026-12-24 · Codex · CX-15 (#74)
+
+Documentation only. Reused the recorded PostgreSQL runs because the procedure and settings are unchanged. Reconciled with 95095a4. No live requests.
+
+## 2026-12-23 · Codex · CX-15
+
+Three local PostgreSQL runs and one assertion replay. Eight workers used 8 versus 200 backend PIDs for 200 reads. All reconnected after a client disconnect. Explicit cleanup reduced attached snapshot handles from 8 to 0. No production checks.
+
 ## 2026-12-23 (late) · CL-24 build-phase diagnostics · `claude/cl-24-timetable-timeout` · Claude (Account 1)
 
 - `myapp.test_timetable_timeout`: 8 tests, OK. Without the `timetable.py` change, the 3 new `BuildPhaseTests` error.
 - `python manage.py test myapp`: 651 OK. `npm test`: 145 pass, 0 fail.
 - Not run on Render (no access from this workspace).
+
+## 2026-12-25 · Codex · backend queue
+
+Three station tests and 172 JS tests passed on #38 at 8836fe0. Three local PostgreSQL drills on #74 at
+9fe6f84 reproduced the connection counts. [2,000 offline journeys](CODEX_BACKLOG.md#expanded-offline-baseline)
+had five warnings and ten refusals. Narrow replay on 47cf0c1 retained two warnings and all refusals.
+
+## 2026-12-24 · Codex · integration checks
+
+On 95095a4 and 139e7d8, a local three-way merge rehearsal combined #73, #33, #34, #38, #40, #39 and #74 in that order without
+conflicts. Only documentation changed from 051a6bb to 95095a4. Targeted suites passed on the reconciled trees
+(82 feed and transit, 22 combined PostgreSQL counter and metrics, 3 station catalog, 2 opt-in PostgreSQL recovery,
+9 workload and rate limit tests). Some suites overlap. No production or load tests. See [routing results](CODEX_BACKLOG.md#routing-verification).
 
 ## 2026-12-23 (evening) · CL-24 timetable child timeout · `claude/cl-24-timetable-timeout` · Claude
 
@@ -591,6 +1017,13 @@ Django 425 passed, JS 81 passed, zero failures. With one user and 100 unchanged 
 - Not run: Browser tests (Playwright + Lighthouse) and the search suite. No UI or search change.
   The workspace can't reach the MTA feeds or production.
 
+## 2026-12-20 · live frontend & mobile UX audit · 7f51d9b / e745910 · Gemini
+
+- Desktop (`1440×900`, warm Render instance): HTTP `200`, `DOMContentLoaded` 1,022 ms, `load` 1,258 ms, `networkIdle` 1,803 ms. Zero JS console errors across `/`, `/plan/`, `/map/`, `/lines/`, `/stations/`, `/station/389/`, and `/profile/`.
+- Mobile (`390×844`): verified bottom tab bar, Home, Plan (including autocomplete, route preview, and navigation mode), Explore, and Status.
+- Static WCAG contrast check (`site.css` tokens): light `--faint` `#8A9099` is `3.22:1` on `#FFFFFF` / `2.87:1` on `#F1F2F4`; dark `--faint` `#767C85` is `4.19:1` on `#17191C`.
+- Skipped: Django and JS unit suites (docs-only PR, no application code changed); raw XHR status/timing capture unavailable in headless browser surface. See `docs/GEMINI_BACKLOG.md`.
+
 ## 2026-12-20 · production check · 7f51d9b · Claude
 
 - `/api/health/` on production: ok, `version` 7f51d9b (= `main`), timetable ready (5,598 patterns),
@@ -613,3 +1046,8 @@ queries) not re-run on production. Last run (Session A): 87% first hit, 93% top 
 ## Codex integration · 2026-12-23
 
 Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 and #40 ran 592 Django tests with the recovery drill enabled, 590 passed and 2 skipped. JavaScript 95 passed. Exact-branch CI and independent review remain required. No production tests.
+
+## 2026-12-20 · Codex · backend audit on e745910
+
+- Python 3.12, SQLite, `python manage.py test myapp` passed 362, failed 0. Node 24, `npm test` passed 76, failed 0, skipped 0.
+- [Local query counts and synthetic timings](CODEX_BACKLOG.md#local-evidence). No live load, PostgreSQL, browser or search checks for this documentation proposal.
