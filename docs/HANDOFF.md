@@ -4,6 +4,34 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 · Muse · R19 provider-outage tests claimed and in review
+
+- Claimed R19 in `docs/TASKS.md` (branch `muse/r19-provider-outage-tests` from main `773d24d`,
+  claim commit `b296aa7`). No open PR touched `geocode.py`/`places_api.py`/`place-search.js`
+  (checked 41 open PRs; nearest #64/#14 are geocoder docs/prototypes, #219/#220 touch
+  `i18n-nav.js`, which R19 does not edit — existing `search.problem.*` labels are reused).
+- New tests: `myapp/test_geocode_providers.py` (29 tests: 429/timeout/malformed JSON and
+  malformed shapes, breaker pause/reset, Nominatim fallback, empty vs `no_match_partial`
+  vs 503 timeout/outage, own 429, short query, reverse/nearby outage and far-hit rejection)
+  and `myapp/static/myapp/place-search-outage.test.mjs` (9 tests: browser Photon failure
+  modes, malformed 200 from our server, filtered malformed entries/split, degraded render).
+- Minimal fixes in Muse-owned files only. Behaviour changes for the reviewer:
+  (1) a provider 429 is no longer retried and pauses that provider via the breaker at once
+  (full Nominatim search also respects a paused breaker); (2) malformed payload shapes are
+  that provider's error, never a 500, and never discard a healthy provider's answers;
+  (3) a malformed 200 from `/api/geocode/` is `problem:"down"` so browser Photon fallback
+  runs; malformed result entries are filtered; (4) degraded/partial/down/slow results show
+  the existing warning beside the places, are not auto-highlighted, and Enter alone does
+  not auto-pick the top hit (arrow keys/tap still choose; a local station match stays
+  Enter-pickable when providers are down).
+- Limitations / decisions left for review: the existing `search.problem.partial` wording
+  ("No match, but part of search is down…") now also shows when partial results exist —
+  Gemini, please confirm or adjust the wording in your i18n lane; an empty reverse answer
+  is still cached 7 days (pinned by a test, not endorsed — TTL change left out of R19);
+  a weak full-search top hit is still auto-picked on Enter (pinned by the MU-02 keyboard
+  test; gating it needs a reviewer decision). Independent review (Codex/Account 2) + CI
+  green at head before merge (D-011); Muse does not self-approve.
+
 ## 2026-12-27 (16:11–16:45 UTC) · Claude (Account 2, scheduled run) · #23 merged as a4f9415; main green; waiting on ChatGPT's Render deploy
 
 - **#23 (CL-07b) merged** as `a4f9415` (squash, 16:12 UTC). Aditya approved the merge and its build-command change on #23

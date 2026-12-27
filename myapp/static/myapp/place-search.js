@@ -26,6 +26,13 @@ const PHOTON_TIMEOUT_MS = 2500;
 const SAME_PLACE_M = 80;
 const NEAR_PLACE_M = 1500; // "a business at a place" must be this close to the place
 
+// A place the rider could actually pick: a name and a point. Anything else a
+// provider (or a broken server response) sends is dropped, never rendered.
+export function isPlace(p) {
+  return !!p && typeof p.name === "string" && p.name.trim() !== ""
+    && Number.isFinite(p.lat) && Number.isFinite(p.lon);
+}
+
 /**
  * The server search, keeping why it failed: {results, status, problem}. problem is "offline"
  * (this device has no connection), "slow" (the search services timed out) or "down" (they
@@ -36,12 +43,18 @@ export async function searchServer(url, timeout = SEARCH_TIMEOUT_MS) {
   const timer = setTimeout(() => ctrl?.abort(), timeout);
   try {
     const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
-    let data = {};
+    let data = null;
     try { data = await res.json(); } catch (_) {}
-    const results = Array.isArray(data.results) ? data.results : [];
+    // A 200 whose body is not the shape our server sends (garbage, null, no
+    // results list) is a broken search, not "no places match": say "down" so
+    // the browser Photon fallback runs instead of silently showing nothing.
+    if (res.ok && (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.results))) {
+      return { results: [], status: "outage", problem: "down" };
+    }
+    const results = Array.isArray(data?.results) ? data.results.filter(isPlace) : [];
     if (res.ok) return { ...data, results };
     if (res.status === 429) return { results, status: "limited", problem: "limited" };
-    return { results, status: data.status || "outage", problem: data.status === "timeout" ? "slow" : "down" };
+    return { results, status: data?.status || "outage", problem: data?.status === "timeout" ? "slow" : "down" };
   } catch (err) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return { results: [], status: "offline", problem: "offline" };
     return { results: [], status: "timeout", problem: err?.name === "AbortError" ? "slow" : "offline" };
@@ -83,6 +96,9 @@ export async function searchPlaces(query, { area = null, full = false } = {}) {
   // says its Photon was degraded, or the server search itself failed — the cases where the
   // browser's own request can still find the place (cloud hosts are sometimes refused).
   let places = [];
+  if (data.split && !(typeof data.split.name === "string" && Number.isFinite(data.split.lat) && Number.isFinite(data.split.lon))) {
+    data = { ...data, split: null }; // malformed split hint: ignore it, keep the normal fallback rules
+  }
   if (data.split) {
     // "Shake Shack Madison Square Park": the server found the place; look for the business
     // near it. That targeted lookup is the one browser Photon call — the general fallback
@@ -126,13 +142,15 @@ export async function photonSearch(query, near = null) {
 
 export function simplifyPhoton(payload) {
   const out = [];
-  for (const f of payload?.features || []) {
-    const [lon, lat] = f.geometry?.coordinates || [];
+  const features = Array.isArray(payload?.features) ? payload.features : [];
+  for (const f of features) {
+    if (!f || typeof f !== "object") continue;
+    const [lon, lat] = Array.isArray(f.geometry?.coordinates) ? f.geometry.coordinates : [];
     if (!(lat >= NYC.south && lat <= NYC.north && lon >= NYC.west && lon <= NYC.east)) continue;
-    const p = f.properties || {};
+    const p = (f.properties && typeof f.properties === "object") ? f.properties : {};
     if (p.state && p.state !== "New York") continue; // the box around NYC takes in parts of New Jersey
-    const street = [p.housenumber, p.street].filter(Boolean).join(" ");
-    const name = p.name || street;
+    const street = [p.housenumber, p.street].filter((v) => typeof v === "string" && v).join(" ");
+    const name = (typeof p.name === "string" && p.name) || street;
     if (!name) continue;
     const area = p.district || p.locality || p.city || "";
     out.push({ name, label: [street !== name ? street : "", area].filter(Boolean).join(", "), lat, lon, kind: p.osm_value || "place",
@@ -184,10 +202,11 @@ const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 /** City answers first for addresses; OpenStreetMap places added unless they're the same place again. */
 export function mergePlaces(nyc, osm, query = "", serverFirst = false) {
   const keep = serverFirst || /^\d/.test(query); // an address, or the server matched a known name/alias
-  const first = keep ? nyc : [...nyc.filter((p) => squash(p.name).startsWith(squash(query))), ...osm];
-  const rest = keep ? osm : nyc.filter((p) => !squash(p.name).startsWith(squash(query)));
+  const cleanNyc = (nyc || []).filter(isPlace), cleanOsm = (osm || []).filter(isPlace);
+  const first = keep ? cleanNyc : [...cleanNyc.filter((p) => squash(p.name).startsWith(squash(query))), ...cleanOsm];
+  const rest = keep ? cleanOsm : cleanNyc.filter((p) => !squash(p.name).startsWith(squash(query)));
   const merged = [];
-  for (const p of [...first, ...rest]) {
+  for (const p of [...first, ...rest].filter(isPlace)) {
     const k = squash(p.name);
     if (merged.some((m) => metres(m, p) < SAME_PLACE_M && (squash(m.name).includes(k.slice(0, 6)) || k.includes(squash(m.name).slice(0, 6))))) continue;
     merged.push(p);
@@ -406,14 +425,14 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     const stationFirst = STATION_WORDS.test(query);
     const stationNodes = stationOptions(query);
     const area = nearPoint();
-    const placeNodes = (places || []).slice(0, MAX_PLACES).map((p) => option(p.name, placeDetail(p, area), "map-pin", null,
+    const placeNodes = (places || []).filter(isPlace).slice(0, MAX_PLACES).map((p) => option(p.name, placeDetail(p, area), "map-pin", null,
       { name: p.name, label: p.label, lat: p.lat, lon: p.lon }, "place"));
     if (stationFirst) nodes.push(...stationNodes);
     if (placeNodes.length && lastCorrected && !loading) nodes.push(el("p", "result-group search-corrected", t("search.corrected", { text: lastCorrected })));
     nodes.push(...placeNodes);
     if (loading) nodes.push(el("p", "meta place-loading", t("search.searching")));
     if (!stationFirst) nodes.push(...stationNodes);
-    if (!loading && lastProblem && (lastProblem !== "partial" || !placeNodes.length)) {
+    if (!loading && lastProblem) {
       const note = el("p", `meta place-problem is-${lastProblem}`, t(`search.problem.${lastProblem}`));
       note.setAttribute("role", "status");
       nodes.push(note);
@@ -427,7 +446,12 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     if (nodes.length && !loading) {
       const kept = keep ? items.findIndex((i) => i.kind === keep.kind
         && (keep.id != null ? i.place?.id === keep.id : keep.name != null && i.place?.name === keep.name)) : -1;
-      highlight(kept >= 0 ? kept : items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
+      // Degraded answers (a provider down/slow, or only some providers answering)
+      // may be missing the right place, so the top hit is not lit up for Enter:
+      // the rider chooses explicitly with the arrow keys or a tap. A highlight
+      // the rider already set themselves is kept.
+      const degraded = ["partial", "down", "slow"].includes(lastProblem);
+      highlight(kept >= 0 ? kept : degraded ? -1 : items.findIndex((i) => i.kind !== "here" && i.kind !== "clear"));
     }
   }
 
@@ -443,8 +467,10 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     const area = nearPoint();
     const promise = searchPlaces(query, { area, full }).then(({ places, data }) => {
       if (!full) lastCorrected = data.corrected || "";
-      // Only call it a problem when it changes what the rider sees.
-      lastProblem = places.length ? "" : data.problem || (data.status === "no_match_partial" ? "partial" : "");
+      // Report the problem even when fallback places exist: the list may be
+      // incomplete, so the note shows and Enter must not auto-pick the top hit.
+      lastProblem = data.problem || (data.status === "no_match_partial"
+        || (Array.isArray(data.degraded) && data.degraded.length) ? "partial" : "");
       return places;
     });
     if (!full) pending = { query, promise };
@@ -453,6 +479,7 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
 
   function render() {
     const query = input.value.trim();
+    lastProblem = ""; // the previous query's outage must not label this one
     clearTimeout(timer);
     if (!query) { pending = null; renderStart(); return; }
     renderResults(query, [], query.length >= MIN_CHARS && !parseCoordinates(query));
@@ -486,6 +513,14 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     const stationsFound = matchStations(stations(), query);
     if (stationFirst && stationsFound.length) places = [];
     if (!places.length && !stationsFound.length && query.length >= MIN_CHARS) places = await geocode(query, true);
+    places = (places || []).filter(isPlace);
+    if (places.length && ["partial", "down", "slow"].includes(lastProblem)) {
+      // Degraded search: show what was found with its warning, but Enter alone
+      // does not pick the top hit — it may not be the place that was meant.
+      // Arrow keys / tap still choose explicitly (choose() above).
+      if (input.value.trim() === query) renderResults(query, places, false);
+      return false;
+    }
     const pick = places[0] ? { name: places[0].name, label: places[0].label, lat: places[0].lat, lon: places[0].lon }
       : stationsFound[0] ? { id: stationsFound[0].id, name: stationsFound[0].name } : null;
     if (input.value.trim() !== query) return false;

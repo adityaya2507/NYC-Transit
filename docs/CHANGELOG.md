@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- R19: place search now honours provider rate limits (a 429 is not retried and pauses that provider), malformed provider answers can no longer break search or hide a healthy provider's results, and when part of search is down the warning shows beside any results and Enter no longer auto-picks the top hit — arrow keys or a tap choose explicitly. New mocked provider-outage tests cover GeoSearch, Photon, Nominatim, Overpass and the browser fallback.
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
 

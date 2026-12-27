@@ -3,6 +3,18 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Muse · R19 provider-outage tests
+
+Based on main `773d24d` (claim `b296aa7`). Repository code ran only in Bubblewrap isolation
+(disposable copy, private home, cleared environment, network namespace blocked and verified,
+no workspace visible; providers mocked, no live calls). Python: 29 new tests in
+`myapp.test_geocode_providers` passed against a harness-only minimal Django stub (no Django
+in this environment), so the real Django suite still needs CI on the PR head. JavaScript:
+28 tests passed — 9 new in `place-search-outage.test.mjs` plus the existing
+`place-search.test.mjs` and `place-search-keyboard.test.mjs` (linkedom from the existing
+lockfile copy; harness-only stubs for `shell.js`/`walk.js`, which only `nearby.js` imports).
+Full Django/JS suites and Browser tests not run locally; CI on the PR head is the gate.
+
 ## 2026-12-27 · Muse · MU-07 health-test fixture
 
 Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite runs in CI
