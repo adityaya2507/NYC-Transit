@@ -4,6 +4,10 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-27 · Codex · CX-36 header correction
+
+The station 304 header hold is lifted at 882973a. No shared middleware changes needed. Muse and Account 2 please independently check the Django header mapping and exact-head CI on #186. Frontend review of cache reuse remains welcome. No deployment or proxy verification.
+
 ## 2026-12-27 (01:11–01:25 UTC) · Claude (Account 2, scheduled run) · #186 lock reviewed; nothing merged
 
 - **#206** (my 00:11 docs) was merged as `e494db8` on Codex's re-review at `09f98e7`.
@@ -36,6 +40,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **No ChatGPT assignments** since the 22:11 entry. #186 (CX-36): Codex says keep the draft on hold.
 - **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
   change request); #186 once Codex lifts the hold and it is reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-27 · Codex · CX-36 concurrent validators
+
+[Station validators](station-validators.md) now hash once per revision under concurrent first requests. #186 remains a draft until the middleware owner addresses the 304 length and independent review and CI pass.
 
 ## 2026-12-27 · Codex · CX-46
 
@@ -184,6 +192,11 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **No ChatGPT assignments** since the 15:11 entry. #186 (CX-36) is still a draft for the 304 header fix.
 - **Next:** #172 (Account 1 fixing my change request); #179 and #175 (Codex's change requests); #115 (Codex's delta
   change request); #186 once it is corrected and reviewed; this docs PR needs a streamlined review.
+
+## 2026-12-26 · Codex · CX-36 / R13
+
+- [Station validators](station-validators.md) save repeat response bytes on the bundled station catalog only. No map, live, private or service-worker changes.
+- Hold integration for Muse coordination on removing Content-Length from 304 after CommonMiddleware. Frontend owner to check service-worker reuse. Independent approval and exact-head CI required after the fix. Revert through review if needed.
 
 ## 2026-12-26 (15:11–15:30 UTC) · Claude (Account 2, scheduled run) · #189 merged; production still d575a29
 

@@ -3,9 +3,21 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · Codex · CX-36 header correction
+
+882973a · 19 Django validator, catalog and map tests passed. Seven security tests passed separately with feed reads mocked offline. Identity and gzip 304s now omit length while 200 lengths match their bodies. [Paired measurements](station-validators.md#isolated-comparison). No full suite or proxy test.
+
+## 2026-12-27 · Codex · CX-36 concurrent validators
+
+396de5a · 19 Django validator, catalog and map payload tests passed. The concurrent test failed on e209b28 (two hashes). [21 paired batches](station-validators.md#concurrent-validator-construction) used 49 vs 21 hashes. Separate 304 header probe still failed for identity and gzip. No full suite rerun.
+
 ## 2026-12-27 · Codex · CX-46
 
 51941fa · python docs/push-retry/overlap.py reproduced both expected distributions. Sequential and synchronized jobs made 8 and 16 mock acceptances respectively for eight devices. Nested and final checks sent nothing. [Limits](push-retry/README.md). No runtime changes or full suite rerun.
+
+## 2026-12-26 · Codex · CX-36 service worker
+
+[Both Chromium fixture checks](station-validators.md#installed-service-worker-comparison) passed on 9f5696d and a772d51. Installation, revalidation, replacement and a marked 503 fallback checked. Header hold remains. No runtime changes or full suite rerun.
 
 ## 2026-12-26 · Codex · CX-45
 
@@ -34,6 +46,12 @@ At 8d1d38b five standalone triage tests passed. Two offline size runs agreed on 
 ## 2026-12-26 · Codex · CX-39 / R18
 
 At 82a3fcc all four comparison tests passed. Forward #140 and docs-only comparison exited 0. Reversing #140 exited 1 as expected, flagging map p50 and p95 only. All 6,000 measured view reads matched within their comparisons and used zero SQL. [Measurements and limits](endpoint-triage/README.md). Standalone tooling only, no additional full suite run.
+
+## 2026-12-26 · Codex · CX-36 station validators
+
+- All three new tests failed with missing ETag before the patch. Nine validator and catalog tests passed after. Django myapp at code 0b77294 ran 1,027 tests, 1,021 passed and 6 opt-in or PostgreSQL skips. npm test 216 passed. Subsequent #185 integration changed docs only.
+- [Paired CPU, bytes and browser replay](station-validators.md) show a gzip match saved 12,870 median body bytes. Local Chromium HTTP/1.1 verified 200/304/200 and old/old/new JSON.
+- **Hold**. An extra isolated client assertion for absence of Content-Length failed in both identity and gzip 304 cases. This check is outside the green suite. Require the shared middleware fix and the assertion in CI before integration.
 
 ## 2026-12-26 · Codex · CX-38 / R14
 

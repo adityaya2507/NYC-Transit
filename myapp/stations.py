@@ -1,10 +1,13 @@
 """Bundled MTA station catalog. Treat the shared catalog and its rows as read-only."""
+import hashlib
 import json
 from functools import cached_property
 from pathlib import Path
 from threading import Lock
 
 from django.http import HttpResponse, JsonResponse
+from django.http.response import ResponseHeaders
+from django.utils.cache import get_conditional_response
 from django.views.decorators.http import require_GET
 
 CATALOG_PATH = Path(__file__).with_name("data") / "stations.json"
@@ -13,17 +16,18 @@ CATALOG_PATH = Path(__file__).with_name("data") / "stations.json"
 class _Snapshot:
     def __init__(self):
         self.data = json.loads(CATALOG_PATH.read_text())
-        self._payload = None
+        self._representation = None
 
     @property
-    def payload(self):
-        # Cache bytes only. Headers and cookies belong to individual responses.
-        # cached_property permits duplicate first evaluations on Python 3.12+.
-        if self._payload is None:
+    def representation(self):
+        # Publish the bytes and weak tag together. Concurrent first requests
+        # must not serialize or hash the same revision more than once.
+        if self._representation is None:
             with _load_lock:
-                if self._payload is None:
-                    self._payload = JsonResponse(self.data).content
-        return self._payload
+                if self._representation is None:
+                    body = JsonResponse(self.data).content
+                    self._representation = body, f'W/"{hashlib.sha256(body).hexdigest()}"'
+        return self._representation
 
     @cached_property
     def by_id(self):
@@ -42,6 +46,8 @@ class _Snapshot:
 
 
 _current = None
+# Non-reentrant. Protects snapshot publication and the first body/tag pair.
+# Do not call _snapshot() while holding it.
 _load_lock = Lock()
 
 
@@ -80,6 +86,25 @@ def resolve_name(name):
     return _snapshot().unique_names.get(name.casefold())
 
 
+class _NotModifiedHeaders(ResponseHeaders):
+    """Omit Content-Length only on catalog 304s (RFC 9110 section 8.6)."""
+
+    def __setitem__(self, key, value):
+        # CommonMiddleware measures the empty 304 body. The corresponding 200
+        # can have variable gzip padding, so we cannot supply its length.
+        if key.lower() != "content-length":
+            super().__setitem__(key, value)
+
+
 @require_GET
 def stations_api(request):
-    return HttpResponse(_snapshot().payload, content_type="application/json")
+    body, etag = _snapshot().representation
+    response = HttpResponse(body, content_type="application/json")
+    response["ETag"] = etag
+    response["Cache-Control"] = "no-cache"
+    # GZipMiddleware skips short responses, including a bodyless 304.
+    response["Vary"] = "Accept-Encoding"
+    response = get_conditional_response(request, etag=etag, response=response)
+    if response.status_code == 304:
+        response.headers = _NotModifiedHeaders(response.headers)
+    return response
