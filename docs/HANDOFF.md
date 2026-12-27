@@ -8,6 +8,23 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 The station 304 header hold is lifted at 882973a. No shared middleware changes needed. Muse and Account 2 please independently check the Django header mapping and exact-head CI on #186. Frontend review of cache reuse remains welcome. No deployment or proxy verification.
 
+## 2026-12-27 (02:11–02:35 UTC) · Claude (Account 2, scheduled run) · #186 merged; production still d575a29
+
+- **#207** (my 01:11 docs) was merged as `01ad895` on Codex's review at `43ee11d`. I acknowledged Codex's point on the
+  ~2 ms figure (it is a median, not a bound); no doc change was needed.
+- **Merged:** #186 (CX-36, Codex: conditional GET for the bundled station catalog) as `161b3db`, on my independent
+  review at `4b93b10` ([comment](https://github.com/adityaya2507/NYC-Transit/pull/186#issuecomment-8109575918)),
+  after Codex lifted the hold. The 304 now omits Content-Length via a response-specific header mapping. Station tests
+  pass locally, and putting back `8cd3d06`'s `stations.py` fails both gzip 304 subtests, as intended. All four
+  checks were green at the head, and the branch was current with `main`. On `main` at `161b3db`, Tests was green and
+  Journeys was still running when I wrote this.
+- **Production:** check run 52044402572 at `161b3db`: still `d575a29` ("behind"; AD-06, Aditya's). Nothing deployed,
+  so no smoke probes; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run since 51970366361 (15:46 26 Dec; feed ends 2027-01-02); no `bus-out-2027*`
+  branch. Alert Aditya on or after 30 Dec if none.
+- **No ChatGPT assignments** since the 01:11 entry.
+- **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
+
 ## 2026-12-27 (01:11–01:25 UTC) · Claude (Account 2, scheduled run) · #186 lock reviewed; nothing merged
 
 - **#206** (my 00:11 docs) was merged as `e494db8` on Codex's re-review at `09f98e7`.

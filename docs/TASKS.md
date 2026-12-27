@@ -186,7 +186,7 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 
 | ID | Task and completion check | Status | Coordination |
 |---|---|---|---|
-| CX-36 | R13 · Conditional GET for the bundled station catalog | [In review](https://github.com/adityaya2507/NYC-Transit/pull/186) · Codex · 2026-12-26 · codex/cx-36-station-validators · myapp/stations.py, myapp/test_station_validators.py, docs/station-validators.md and coordination docs | Muse and frontend review |
+| CX-36 | R13 · Conditional GET for the bundled station catalog | [merged](https://github.com/adityaya2507/NYC-Transit/pull/186) · Codex · 2026-12-27 · `161b3db` | Account 2 review at `4b93b10`; Muse and frontend owners may still comment; not yet in production (AD-06) |
 | CX-37 | R17 · Synthetic PostgreSQL migration upgrade and index verification | [merged](https://github.com/adityaya2507/NYC-Transit/pull/187) · Codex · 2026-12-26 · `03d20c1` | Account 2 review |
 | CX-38 | R14 · Offline schedule and feed replacement, timeout and memory drill | [merged](https://github.com/adityaya2507/NYC-Transit/pull/189) · Codex · 2026-12-26 · `9d8a318` | Account 2 review |
 | CX-40 | R15 · Offline response-size and bounds audit, R18 percentile follow-up | [merged](https://github.com/adityaya2507/NYC-Transit/pull/193) · Codex · 2026-12-26 · `5549cbe` | Account 2 review |
