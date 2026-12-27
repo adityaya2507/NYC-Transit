@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - After the bus schedule runs out on 2 Jan 2027, estimated bus times on Mondays to Wednesdays come from an ordinary school week, not the lighter holiday week of 28–30 Dec; and a bus after midnight late on 2 Jan is marked as an estimate (A2-02, BUG-87, BUG-88).
+- MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
 
 - Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,
