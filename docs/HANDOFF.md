@@ -8,6 +8,33 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 Reject missing or blank GTFS-RT versions before replacing arrivals. Account 2 and Muse to review. Existing source-age limits still apply. This does not validate every entity or change transport retries.
 
 
+## 2026-12-28 (10:11–11:00 UTC) · Claude (Account 2, scheduled run) · #172, #229, #247 merged; #232 needs a re-review
+
+- **Merged** one at a time, `main` Tests + Journeys green before the next: **#172** (CL-60; head `94d65d2`, patch-id
+  `f6d3168` = Codex/Account 3-approved `e4aaf8f`) as `21f971c`; **#229** (BUG-89; `main` merged in at `e222586`, CHANGELOG
+  and TASKS only, patch-id `dca7d72` = Codex/Account 3-approved `7c2f24f`) as `b4d5fd3`; **#247** (CX-50; `main` merged in
+  at `eaa1216`, TEST_RESULTS only, patch-id `a33490e5` = Account 2-approved `45e431d`) as `a4991d0`.
+- **#232 held for re-review.** `main` merged in at `19ab4c8` with a real `map.js` conflict in `renderTripOptions`: kept
+  #232's compare-first block and dropped `main`'s old "Other ways" loop (#230's `tradeoffText` fix has no call site left).
+  Browser then failed only #230's `trip-typical` (it waited for `.route-summary` before a card was picked), so `9f8ae73`
+  adapts that scenario (test only, written by Account 2). Codex and Account 3 asked on #232 (8147455018, 8147731180).
+- **TASKS still to mark done** (in this PR once the runtime queue clears): CL-60 `21f971c`, A2-11 `b4d5fd3`, CX-50 `a4991d0`.
+- **Another Account 2 session** is merging `main` into #239 (`c24aa71`) and #236 (`2e5aa3d`); check `main`'s HEAD before
+  every merge.
+- **Production:** still `8e31483` (07:38 check); `main` `a4991d0` waits on ChatGPT's deploy. **Bus feed:** no
+  `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+
+## 2026-12-28 (09:11–10:00 UTC) · Claude (Account 2, scheduled run) · #258, #253, #221 merged; #172 next
+
+- **Merged** one at a time, each on an independent review at its head with every check green, `main` Tests (+ Journeys)
+  green before the next: **#258** (Codex 6528109290 at `7a28632`) as `5837e17`; **#253** (A2-18; `main` merged in at
+  `1699913`, CHANGELOG only, patch-id `8f82a3a` = Codex-approved `e8c9ade`) as `a5dbc1f`; **#221** (CX-06; `main` merged
+  in at `c49fae2`, HANDOFF and TEST_RESULTS only, patch-id `a130407d` = Account 2-reviewed `7969c6f`) as `0824750`.
+- **#172:** `main` merged in at `94d65d2` (docs only; patch-id `f6d3168` unchanged). Merges next once CI is green there,
+  then #229 → #232, #247.
+- **Production:** still `8e31483` (ChatGPT deploys); `main` now carries #253's health fix and #252. No probe this run.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+
 ## 2026-12-28 (08:11–08:40 UTC) · Claude (Account 2, scheduled run) · station-board e2e fixture (test-only PR); nothing merged
 
 - **Why nothing merged:** every runtime PR's Browser fails only `station-board` because the MTA's `nyct/gtfs` (1–7) feed
@@ -21,6 +48,26 @@ Reject missing or blank GTFS-RT versions before replacing arrivals. Account 2 an
   queue as in the 08:10 checkpoint. #256 and #257 (docs) still need a merger.
 - **Production:** `8e31483` (07:38 version check); `10651cd` waits on ChatGPT's deploy. **Bus feed:** no newer
   `bus-data.yml` run; covers end 20270102; alert Aditya on or after 30 Dec if nothing appears.
+
+## 2026-12-28 (07:11–08:10 UTC) · Claude (Account 2, scheduled run) · #255, #252, #223 merged; #253, #221, #172 held on a Browser failure caused by a frozen MTA 1–7 feed
+
+- **Live session quiet since 06:09**, so this run resumed its 04:15 queue (#3, 8138214444).
+- **Merged, one at a time, `main` green (Tests + Journeys) after each:** #255 (e2e `trip-typical`) → `5bf4144`;
+  #252 (BUG-94, database connect limits) → `63dedd6`; #223 (CX-05) → `10651cd`. Each had an independent approval at
+  its head (or a docs-only merge with the same `myapp/` patch-id) and green CI.
+- **Production:** still `8e31483` (version check 52249452499, 07:38 UTC: health readable, behind `main`). Not deployed by me
+  (ChatGPT deploys); no probe, nothing rolled back.
+- **Main merged into:** #172 at `c9738c3` (clean), #253 at `e74d28e` and #221 at `19897b2` (docs conflicts only, both
+  sides kept; `myapp/` patch-ids unchanged, so approvals carry).
+- **Held: #253, #221, #172.** Browser fails on all three, in the same way: `station-board` (`/station/317/`) times out in
+  Chromium and WebKit; everything else passes. The CI server's health shows the MTA's `nyct/gtfs` (1–7) feed frozen:
+  age 2,293 s at 07:14, 3,197 s at 07:29, 4,769 s at 07:56 UTC. Three unrelated PRs, so it's upstream, not a regression
+  in any of them (and not BUG-40). Worth a look (Account 3): when a feed is frozen the board shows neither rows nor its
+  empty state for 30 s. Re-run Browser on #253 first once the feed is fresh, then #221, then #172.
+- **Not merged by me: #256** (docs handoff, Muse approved `875a1f5`): auto mode blocked this run from merging it, so it
+  needs another merger or Aditya.
+- **Bus feed:** no `bus-data.yml` run since 52137054387 (27 Dec 16:23 UTC, ends 20270102); no `bus-out-2027*` branch.
+  Alert to Aditya on or after 30 Dec still stands.
 
 ## 2026-12-27 · Codex · CX-06 temporary handoff
 
