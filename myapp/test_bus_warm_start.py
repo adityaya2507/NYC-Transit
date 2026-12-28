@@ -292,8 +292,11 @@ class ThreadStartFailsTests(SimpleTestCase):
         buses._state.clear()
         buses._state.update(self.saved)
 
-    def test_a_thread_that_never_started_is_retried(self):
+    def test_a_thread_that_cannot_start_is_recorded_then_retried_after_the_cooldown(self):
+        """Codex on #242: a start failure is recorded (safe error, failed_at), never raised, and retried only after
+        LOAD_RETRY_SECONDS, so health stays responsive and there's no tight retry loop."""
         import threading
+        import time
         from unittest import mock
         real_start, calls = threading.Thread.start, []
 
@@ -303,11 +306,82 @@ class ThreadStartFailsTests(SimpleTestCase):
                 raise RuntimeError("can't start new thread")
             return real_start(thread)
         with mock.patch.object(threading.Thread, "start", start):
-            with self.assertRaises(RuntimeError):
-                buses.current()
-            self.assertTrue(buses._state["loading"])  # the state production was left in
-            with self.assertLogs("myapp.buses", level="WARNING"):
-                buses.status()  # health alone notices the thread never started and starts the load again
+            with self.assertLogs("myapp.buses", level="ERROR") as logs:
+                self.assertIsNone(buses.current())
+            self.assertIn("can't start new thread", "\n".join(logs.output))  # the detail goes to the log
+            health = buses.status()
+            self.assertEqual(health["error"], buses.START_FAILED_ERROR)  # and not to the public answer
+            self.assertFalse(health["loading"])
+            buses.status()
+            buses.current()
+            self.assertEqual(len(calls), 1)  # inside the cooldown: no new attempt
+            buses._state["failed_at"] = time.time() - buses.LOAD_RETRY_SECONDS - 1
+            buses.status()  # health alone retries after the cooldown
             self.assertIsNotNone(buses.current(wait_seconds=60))
         self.assertEqual(len(calls), 2)
         self.assertTrue(buses.status()["ready"])
+
+    def test_health_survives_a_start_failure_on_an_idle_state(self):
+        """Codex's repro: idle past the warm-start window, Thread.start raises inside health itself."""
+        import threading
+        import time
+        from unittest import mock
+
+        def start(thread):
+            raise RuntimeError("can't start new thread")
+        buses._state.update(warm_start_at=time.time() - buses.WARM_START_MAX_WAIT_SECONDS - 5, stuck_restarts=0)
+        with mock.patch.object(threading.Thread, "start", start), self.assertLogs("myapp.buses", level="ERROR"):
+            first, second = buses.status(), buses.status()
+        for health in (first, second):
+            self.assertFalse(health["ready"])
+            self.assertFalse(health["loading"])
+            self.assertEqual(health["error"], buses.START_FAILED_ERROR)
+        self.assertIsNone(buses._state["loader"])
+
+
+class NeverStartedTests(SimpleTestCase):
+    """Account 3 on #3 (8128885085): production showed buses `ready: false, loading: false`, no error, 298 s after a
+    boot. Health alone now starts the load once the warm start's window is over."""
+
+    def setUp(self):
+        self.saved = dict(buses._state)
+
+    def tearDown(self):
+        buses._state.clear()
+        buses._state.update(self.saved)
+
+    def _idle(self, warm_start_at):
+        buses._state.update({"buses": None, "loading": False, "error": None, "loader": None, "pid": None,
+                             "failed_at": None, "loading_since": None, "stuck_restarts": 0,
+                             "warm_start_at": warm_start_at})
+
+    def test_health_starts_a_load_that_never_began(self):
+        import time
+        from unittest import mock
+        self._idle(time.time() - buses.WARM_START_MAX_WAIT_SECONDS - 5)
+        with mock.patch.object(buses, "load", return_value="loaded") as load:
+            buses.status()
+            buses._state["loader"].join(5)
+        self.assertEqual(load.call_count, 1)
+        self.assertEqual(buses._state["buses"], "loaded")
+
+    def test_health_waits_during_the_warm_start_window(self):
+        import time
+        from unittest import mock
+        self._idle(time.time())
+        with mock.patch.object(buses, "load", return_value="loaded") as load:
+            health = buses.status()
+        self.assertEqual(load.call_count, 0)
+        self.assertFalse(health["loading"])
+
+    def test_a_missing_schedule_is_logged_once(self):
+        import time
+        from unittest import mock
+        self._idle(time.time() - buses.WARM_START_MAX_WAIT_SECONDS - 5)
+        buses._state["missing_logged"] = False
+        with mock.patch.object(buses, "BUNDLED_PATH", buses.BUNDLED_PATH.with_name("nope.json.gz")), \
+                self.assertLogs("myapp.buses", level="ERROR") as logs:
+            buses.status()
+            buses.status()
+        self.assertEqual(len([line for line in logs.output if "no bus schedule" in line]), 1)
+        self.assertFalse(buses._state["loading"])
