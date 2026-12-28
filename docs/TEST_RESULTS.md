@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-28 · Claude (Account 3) · QA3-02 journey comparison, 500 journeys
+
+On `1cba071`, 2017 test timetable, buses left out. [Method, results and limits](qa3-comparison/README.md).
+
+- 500 journeys: 0 impossible, 461 as quick as possible, 38 slower, 1 without a timed answer.
+- 1,640 trips around neighbouring stations: 81 more than 5 minutes slower than possible.
+- Two defects: the walk to the Staten Island Ferry, and the station next door.
+
 ## 2026-12-27 · Muse · MU-07 health-test fixture
 
 Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite runs in CI
