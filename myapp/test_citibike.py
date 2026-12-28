@@ -233,3 +233,37 @@ class OutageTests(SimpleTestCase):
         self.assertEqual(body["error"], citibike.PUBLIC_ERROR)
         self.assertNotIn("10.0.0.7", str(body))
         self.assertEqual(citibike.status()["error"], citibike.PUBLIC_ERROR)
+
+    def test_a_station_without_an_id_hides_only_itself(self):
+        info = {"data": {"stations": [{"name": "No id", "lat": 40.7571, "lon": -73.9906}, "not a record",
+                                      *INFO["data"]["stations"]]}}
+        with mock.patch.object(citibike, "_get", fake_get(info=info)):
+            docks = {s["id"] for s in citibike.near(TIMES_SQ, 600, now=NOW)["stations"]}
+        self.assertIn("a", docks)
+        self.assertEqual(len(citibike._cache["info"]), len(INFO["data"]["stations"]))
+
+    def test_an_empty_station_list_is_a_failed_fetch_not_an_empty_map(self):
+        for info in ({"data": {"stations": []}}, {"data": {}}, {"data": {"stations": [{"station_id": "x"}]}}):
+            citibike.reset()
+            with mock.patch.object(citibike, "_get", fake_get(info=info)):
+                r = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]})
+            self.assertEqual(r.status_code, 503, info)
+            self.assertIsNone(citibike._cache["info"])  # nothing kept for six hours
+            self.assertGreater(citibike._cache["info_failed_at"], 0)
+
+    def test_an_empty_list_keeps_the_last_good_one(self):
+        with mock.patch.object(citibike, "_get", fake_get()):
+            citibike._stations()
+        citibike._cache["info_at"] -= citibike.INFO_CACHE_SECONDS + 1
+        with mock.patch.object(citibike, "_get", fake_get(info={"data": {"stations": []}})):
+            self.assertEqual(len(citibike._stations()), len(INFO["data"]["stations"]))
+
+    def test_a_negative_count_is_unknown_not_minus_three_bikes(self):
+        for field in ("num_bikes_available", "num_docks_available", "num_ebikes_available"):
+            citibike.reset()
+            status = {"data": {"stations": [dict(STATUS["data"]["stations"][0], **{field: -3}),
+                                            STATUS["data"]["stations"][1]]}}
+            with mock.patch.object(citibike, "_get", fake_get(status=status)):
+                docks = {s["id"]: s for s in citibike.near(TIMES_SQ, 600, now=NOW)["stations"]}
+            self.assertEqual((docks["a"]["known"], docks["a"]["reason"]), (False, "no_status"), field)
+            self.assertTrue(docks["b"]["known"])

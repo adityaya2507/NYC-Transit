@@ -66,11 +66,13 @@ def _parse_info(raw):
     stations = {}
     for s in raw.get("data", {}).get("stations", []):
         try:
-            lat, lon = float(s["lat"]), float(s["lon"])
+            sid, lat, lon = str(s["station_id"]), float(s["lat"]), float(s["lon"])
         except (KeyError, TypeError, ValueError):
-            continue  # one bad record never hides the rest
+            continue  # one bad record (no id, no position, not a record) never hides the rest
         if math.isfinite(lat) and math.isfinite(lon):
-            stations[str(s["station_id"])] = {"name": s.get("name", ""), "lat": lat, "lon": lon, "capacity": s.get("capacity")}
+            stations[sid] = {"name": s.get("name", ""), "lat": lat, "lon": lon, "capacity": s.get("capacity")}
+    if not stations:  # an empty list is a failed fetch, not "no docks in New York" for six hours (Account 3, #28)
+        raise ValueError("station_information has no usable stations")
     return stations
 
 
@@ -129,7 +131,15 @@ def metres(a, b):
 def _ebikes(status):
     """E-bikes available, only when the feed says so (num_ebikes_available); otherwise None, not a guess."""
     value = status.get("num_ebikes_available")
-    return int(value) if isinstance(value, (int, float)) else None
+    return _count(value) if isinstance(value, (int, float)) else None
+
+
+def _count(value):
+    """A bike or dock count; a negative one is malformed, so the dock shows without counts (Account 3, #28)."""
+    n = int(value or 0)
+    if n < 0:
+        raise ValueError("negative count")
+    return n
 
 
 def describe(station_id, info, status, now):
@@ -146,12 +156,12 @@ def describe(station_id, info, status, now):
         return {**out, "known": False, "reason": "not_installed"}
     if age is None or age > STALE_SECONDS:
         return {**out, "known": False, "reason": "stale", "age_seconds": age}
-    bikes = int(status.get("num_bikes_available") or 0)
+    bikes = _count(status.get("num_bikes_available"))
     ebikes = _ebikes(status)
     return {**out, "known": True, "age_seconds": age,
             "renting": bool(status.get("is_renting", 1)), "returning": bool(status.get("is_returning", 1)),
             "bikes": bikes, "ebikes": ebikes, "classic": None if ebikes is None else max(0, bikes - ebikes),
-            "docks": int(status.get("num_docks_available") or 0)}
+            "docks": _count(status.get("num_docks_available"))}
 
 
 def _describe_safely(station_id, info, status, now):
