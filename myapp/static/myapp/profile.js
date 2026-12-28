@@ -14,6 +14,8 @@ import { disablePush, enablePush, pushSupport, unsubscribeLocalPush } from "./pu
 import { clearLocalData, deleteConfirmedAccount } from "./account-delete.js";
 import "./i18n-nav.js"; // College and other newer wording
 import { openFeedback } from "./feedback.js";
+import { resetSettings } from "./a11y.js";
+import { navSettings, resetNavSettings, saveNavSettings } from "./nav-settings.js";
 import {
   PLACE_KINDS, clearHistory, frequentLines, getPlaces, getPrefs, planUrl, recentTrips, removePlace, setPlace, setPrefs,
 } from "./places.js";
@@ -304,7 +306,7 @@ async function togglePush() {
 }
 
 function renderPrefs() {
-  setSwitch($("pref-step-free"), getPrefs().stepFree);
+  setSwitch($("pref-step-free"), Boolean(getPrefs().stepFree || navSettings().stepFree));
 }
 
 // ---------- start ----------
@@ -328,7 +330,12 @@ $("place-form").addEventListener("submit", (event) => {
   if (first) first.click();
 });
 $("history-clear").addEventListener("click", () => { clearHistory(); renderHistory(); renderLines(); toast(t("profile.historyCleared")); });
-$("pref-step-free").addEventListener("click", () => { setPrefs({ stepFree: !getPrefs().stepFree }); renderPrefs(); });
+$("pref-step-free").addEventListener("click", () => {
+  const next = !(getPrefs().stepFree || navSettings().stepFree);
+  setPrefs({ stepFree: next });
+  saveNavSettings({ stepFree: next });
+  renderPrefs();
+});
 $("push-toggle").addEventListener("click", togglePush);
 $("profile-sign-in").addEventListener("click", () => signIn().catch((err) => toast(err.message)));
 $("profile-sign-out").addEventListener("click", async () => { if (notifyOn()) { await disablePush().catch(() => {}); setNotify(false); } signOut(); });
@@ -340,6 +347,8 @@ $("data-clear").addEventListener("click", () => {
   getPlaces().other.forEach(() => removePlace("other", 0));
   clearCommute();
   setPrefs({ stepFree: false });
+  resetNavSettings();
+  resetSettings();
   renderAll();
   toast(t("profile.cleared"));
 });

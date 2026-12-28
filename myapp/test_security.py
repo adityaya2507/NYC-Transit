@@ -85,6 +85,7 @@ class RateLimitTests(TestCase):
         # vs 0.174 s mocked - Codex, PR #3 comment 8111492540.)
         not_ready = {"ready": False, "loading": False, "error": None, "patterns": 0}
         with patch("myapp.arrivals.feed_data", side_effect=OSError("offline fixture")), \
+                patch("myapp.arrivals.refresh_in_background", return_value=False), \
                 patch("myapp.arrivals.feed_age", return_value=None), \
                 patch("myapp.timetable.status", return_value=dict(not_ready)), \
                 patch("myapp.buses.status", return_value=dict(not_ready)), \
