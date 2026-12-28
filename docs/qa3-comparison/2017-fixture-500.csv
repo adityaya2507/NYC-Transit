@@ -1,0 +1,501 @@
+from_borough,to_borough,when,from,to,planner_min,first_shown_min,reference_min,reference_one_fare_min,planner_route,planner_fare,options,nyc_ferry,railroad_was_quicker,reference_route
+Manhattan,Manhattan,Wed 08:15,Rector St [329],23 St [320],13.5,13.5,13.5,13.5,1,3.0,1,False,False,1 Rector St-23 St
+Manhattan,Manhattan,Wed 13:00,Bowling Green [414],14 St-Union Sq [15],11.0,11.0,11.0,11.0,5,3.0,1,False,False,5 Bowling Green-14 St-Union Sq
+Manhattan,Manhattan,Wed 23:40,Astor Pl [407],Canal St [410],11.0,11.0,11.0,11.0,6,3.0,1,False,False,6 Astor Pl-Canal St
+Manhattan,Manhattan,Sat 17:45,23 St-Baruch College [405],South Ferry [330],26.5,30.7,26.5,36.5,6 > R,6.0,2,False,False,R 23 St-Whitehall St-South Ferry
+Manhattan,Manhattan,Sun 02:30,72 St [160],50 St [162],10.5,10.5,10.5,10.5,A,3.0,1,False,False,A 72 St-50 St
+Manhattan,Brooklyn,Wed 08:15,Whitehall St-South Ferry [23],Avenue N [248],36.0,36.0,36.0,36.0,R > F,3.0,1,False,False,R Whitehall St-South Ferry-Jay St-MetroTech > F Jay St-MetroTech-Avenue N
+Manhattan,Brooklyn,Wed 13:00,Fulton St [332],Avenue I [246],39.0,39.0,39.0,39.0,C > F,3.0,2,False,False,C Fulton St-High St > F York St-Avenue I
+Manhattan,Brooklyn,Wed 23:40,3 Av [118],Alabama Av [91],40.3,40.3,40.3,42.5,L,3.0,1,False,False,L 3 Av-Broadway Junction
+Manhattan,Brooklyn,Sat 17:45,Times Sq-42 St [11],Nassau Av [284],27.0,27.0,27.0,27.0,7 > G,3.0,2,False,False,7 Times Sq-42 St-Court Sq > G Court Sq-Nassau Av
+Manhattan,Brooklyn,Sun 02:30,34 St-Penn Station [318],Avenue U [251],65.0,65.0,65.0,65.0,5 > F,3.0,1,False,False,N 34 St-Herald Sq-Times Sq-42 St > F 42 St-Bryant Pk-Avenue U
+Manhattan,Queens,Wed 08:15,Grand Central-42 St [465],Astoria Blvd [2],22.0,22.0,22.0,22.0,7 > N,3.0,2,False,False,5 Grand Central-42 St-59 St > N Lexington Av/59 St-Astoria Blvd
+Manhattan,Queens,Wed 13:00,Times Sq-42 St [11],Astoria Blvd [2],24.0,24.0,24.0,24.0,W,3.0,1,False,False,W Times Sq-42 St-Astoria Blvd
+Manhattan,Queens,Wed 23:40,155 St [220],Parsons Blvd [256],61.0,61.0,61.0,61.0,D > F,3.0,1,False,False,D 155 St-34 St-Herald Sq > F 34 St-Herald Sq-Parsons Blvd
+Manhattan,Queens,Sat 17:45,W 4 St-Wash Sq [167],65 St [268],33.5,33.5,33.5,33.5,D > R,3.0,2,False,False,D W 4 St-Wash Sq-34 St-Herald Sq > R 34 St-Herald Sq-65 St
+Manhattan,Queens,Sun 02:30,Broad St [107],Flushing-Main St [447],62.0,62.0,62.0,62.0,1 > 7,3.0,2,False,False,1 Rector St-Times Sq-42 St > 7 Times Sq-42 St-Flushing-Main St
+Manhattan,Bronx,Wed 08:15,34 St-Penn Station [164],161 St-Yankee Stadium [219],24.0,24.0,24.0,24.0,C > D,3.0,2,False,False,C 34 St-Penn Station-59 St-Columbus Circle > D 59 St-Columbus Circle-161 St-Yankee Stadium
+Manhattan,Bronx,Wed 13:00,34 St-Penn Station [164],182-183 Sts [214],37.0,37.0,37.0,37.0,A > D,3.0,2,False,False,A 34 St-Penn Station-59 St-Columbus Circle > D 59 St-Columbus Circle-182-183 Sts
+Manhattan,Bronx,Wed 23:40,81 St-Museum of Natural History [159],Castle Hill Av [365],55.0,55.0,55.0,65.0,A > 2 > 6,9.0,2,False,False,A 81 St-Museum of Natural History-72 St > 2 72 St-Simpson St > 6 Hunts Point Av-Castle Hill Av
+Manhattan,Bronx,Sat 17:45,155 St [150],E 143 St-St Mary's St [374],49.5,49.5,41.5,49.5,C > D > 4 > 6,3.0,2,False,False,D 155 St-167 St > 4 167 St-125 St > 6 125 St-E 143 St-St Mary's St
+Manhattan,Bronx,Sun 02:30,Grand Central-42 St [469],Elder Av [369],47.0,47.0,47.0,47.0,6,3.0,1,False,False,4 Grand Central-42 St-23 St-Baruch College > 6 23 St-Baruch College-Elder Av
+Manhattan,Staten Island,Wed 08:15,5 Av/53 St [276],Richmond Valley [519],118.0,118.0,118.0,118.0,M > W > SIF > SI,3.0,2,False,False,M 5 Av/53 St-Lexington Av/53 St > 6 51 St-Grand Central-42 St > 5 Grand Central-42 St-Bowling Green > SIF South Ferry-St George > SI St George-Richmond Valley
+Manhattan,Staten Island,Wed 13:00,3 Av [118],Grant City [509],83.0,83.0,83.0,83.0,W > SIF > SI,3.0,2,False,False,L 3 Av-14 St-Union Sq > 5 14 St-Union Sq-Bowling Green > SIF South Ferry-St George > SI St George-Grant City
+Manhattan,Staten Island,Wed 23:40,86 St [397],Grant City [509],103.0,103.0,103.0,103.0,4 > SIF > SI,3.0,1,False,False,4 86 St-Bowling Green > SIF South Ferry-St George > SI St George-Grant City
+Manhattan,Staten Island,Sat 17:45,23 St [165],St George [501],70.0,70.0,70.0,70.0,E > R > SIF,3.0,1,False,False,E 23 St-World Trade Center > 4 Fulton St-Bowling Green > SIF South Ferry-St George
+Manhattan,Staten Island,Sun 02:30,Delancey St-Essex St [233],Annadale [515],95.0,95.0,95.0,95.0,J > SIF > SI,3.0,1,False,False,J Delancey St-Essex St-Fulton St > N Cortlandt St-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Annadale
+Brooklyn,Manhattan,Wed 08:15,Flushing Av [287],51 St [401],28.3,28.3,28.3,28.3,G > E,3.0,1,False,False,G Flushing Av-Court Sq > E Court Sq-23 St-Lexington Av/53 St
+Brooklyn,Manhattan,Wed 13:00,Fort Hamilton Pkwy [242],Lexington Av/63 St [223],39.5,39.5,39.5,39.5,F,3.0,1,False,False,F Fort Hamilton Pkwy-Lexington Av/63 St
+Brooklyn,Manhattan,Wed 23:40,Broadway Junction [184],Marble Hill-225 St [296],80.0,80.0,80.0,80.0,L > 1,3.0,2,False,False,J Broadway Junction-Delancey St-Essex St > F Delancey St-Essex St-W 4 St-Wash Sq > 1 Christopher St-Stonewall-Marble Hill-225 St
+Brooklyn,Manhattan,Sat 17:45,Atlantic Av-Barclays Ctr [338],Chambers St [170],15.0,15.0,15.0,15.0,R > A,3.0,2,False,False,R Atlantic Av-Barclays Ctr-Jay St-MetroTech > A Jay St-MetroTech-Chambers St
+Brooklyn,Manhattan,Sun 02:30,18 Av [74],Delancey St-Essex St [233],65.5,65.5,60.5,65.5,N > D > F,3.0,2,False,False,N 20 Av-New Utrecht Av > D 62 St-Grand St
+Brooklyn,Brooklyn,Wed 08:15,Newkirk Av-Little Haiti [358],Avenue X [252],61.5,61.5,60.0,60.0,5 > N,3.0,2,False,False,2 Newkirk Av-Little Haiti-Grand Army Plaza > Q 7 Av-W 8 St-NY Aquarium > F W 8 St-NY Aquarium-Avenue X
+Brooklyn,Brooklyn,Wed 13:00,7 Av [240],7 Av [41],25.5,25.5,25.5,25.5,F > R > Q,3.0,3,False,False,G 7 Av-Hoyt-Schermerhorn Sts > Q DeKalb Av-7 Av
+Brooklyn,Brooklyn,Wed 23:40,Junius St [349],Broadway Junction [184],24.0,24.0,12.0,55.5,4 > L,6.0,1,False,False,L Livonia Av-Broadway Junction
+Brooklyn,Brooklyn,Sat 17:45,Sterling St [354],Fort Hamilton Pkwy [60],39.5,39.5,39.5,39.5,2 > D,3.0,1,False,False,2 Sterling St-Atlantic Av-Barclays Ctr > D Atlantic Av-Barclays Ctr-Fort Hamilton Pkwy
+Brooklyn,Brooklyn,Sun 02:30,62 St [63],Neptune Av [253],54.5,54.5,36.0,54.5,D > F,3.0,1,False,False,N New Utrecht Av-86 St > F Avenue X-Neptune Av
+Brooklyn,Queens,Wed 08:15,Euclid Av [188],Jackson Hts-Roosevelt Av [267],54.0,54.0,54.0,54.0,A > L > G > E,3.0,2,False,False,A Euclid Av-Broadway Junction > J Broadway Junction-Lorimer St > G Flushing Av-Court Sq > E Court Sq-23 St-Jackson Hts-Roosevelt Av
+Brooklyn,Queens,Wed 13:00,Sutter Av-Rutland Rd [346],Beach 25 St [208],73.0,73.0,73.0,92.5,3 > L > A,3.0,1,False,False,3 Sutter Av-Rutland Rd-Junius St > L Livonia Av-Broadway Junction > A Broadway Junction-Beach 25 St
+Brooklyn,Queens,Wed 23:40,Bedford Av [120],67 Av [262],50.0,50.0,50.0,50.0,L > E,3.0,1,False,False,L Bedford Av-8 Av > E 14 St-67 Av
+Brooklyn,Queens,Sat 17:45,Junius St [349],169 St [255],71.0,71.0,71.0,101.0,L > J > E > F,6.0,3,False,False,L Livonia Av-Bushwick Av-Aberdeen St > J Chauncey St-Sutphin Blvd-Archer Av-JFK Airport > E Sutphin Blvd-Archer Av-JFK Airport-Briarwood > F Briarwood-169 St
+Brooklyn,Queens,Sun 02:30,Jefferson St [126],21 St [282],47.0,47.0,47.0,47.0,L > G,3.0,1,False,False,L Jefferson St-Myrtle-Wyckoff Avs > L Myrtle-Wyckoff Avs-Lorimer St > G Metropolitan Av-Broadway > G Broadway-21 St
+Brooklyn,Bronx,Wed 08:15,Bergen St [339],Hunts Point Av [371],58.0,58.0,58.0,58.0,2 > 5 > 6,3.0,2,False,False,2 Bergen St-Nevins St > 5 Nevins St-125 St > 6 125 St-Hunts Point Av
+Brooklyn,Bronx,Wed 13:00,Crescent St [87],Mt Eden Av [386],72.5,72.5,72.5,72.5,J > 4,3.0,1,False,False,J Crescent St-Broadway Junction > A Broadway Junction-Fulton St > 4 Fulton St-Mt Eden Av
+Brooklyn,Bronx,Wed 23:40,Bergen St [236],Simpson St [430],61.0,61.0,61.0,61.0,F > 2,3.0,2,False,False,G Bergen St-Hoyt-Schermerhorn Sts > 2 Nevins St-Simpson St
+Brooklyn,Bronx,Sat 17:45,Avenue X [252],Pelham Pkwy [445],97.0,97.0,97.0,102.5,F > 5,6.0,2,False,False,F Avenue X-W 4 St-Wash Sq > 5 Christopher St-Stonewall-Pelham Pkwy
+Brooklyn,Bronx,Sun 02:30,Lorimer St [121],183 St [383],67.0,67.0,67.0,67.0,L > 4,3.0,1,False,False,L Lorimer St-3 Av > 4 Astor Pl-183 St
+Brooklyn,Staten Island,Wed 08:15,86 St [79],Old Town [506],123.0,123.0,123.0,123.0,N > R > SIF > SI,3.0,2,False,False,N 86 St-Atlantic Av-Barclays Ctr > R Atlantic Av-Barclays Ctr-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Old Town
+Brooklyn,Staten Island,Wed 13:00,Church Av [356],Oakwood Heights [511],117.0,117.0,117.0,117.0,5 > SIF > SI,3.0,1,False,False,5 Church Av-Bowling Green > SIF South Ferry-St George > SI St George-Oakwood Heights
+Brooklyn,Staten Island,Wed 23:40,Flatbush Av-Brooklyn College [359],Jefferson Av [508],102.0,102.0,102.0,102.0,2 > R > SIF > SI,3.0,1,False,False,2 Flatbush Av-Brooklyn College-Hoyt St > R Jay St-MetroTech-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Jefferson Av
+Brooklyn,Staten Island,Sat 17:45,25 St [31],Eltingville [514],108.0,108.0,108.0,108.0,R > SIF > SI,3.0,1,False,False,R 25 St-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Eltingville
+Brooklyn,Staten Island,Sun 02:30,Crown Hts-Utica Av [345],Eltingville [514],123.0,123.0,123.0,123.0,4 > SIF > SI,3.0,1,False,False,4 Crown Hts-Utica Av-Bowling Green > SIF South Ferry-St George > SI St George-Eltingville
+Queens,Manhattan,Wed 08:15,80 St [190],125 St [153],57.5,57.5,57.5,57.5,A,3.0,1,False,False,A 80 St-125 St
+Queens,Manhattan,Wed 13:00,85 St-Forest Pkwy [84],51 St [401],52.8,52.8,52.8,52.8,J > E,3.0,2,False,False,J 85 St-Forest Pkwy-Jamaica Center-Parsons/Archer > E Jamaica Center-Parsons/Archer-Lexington Av/53 St
+Queens,Manhattan,Wed 23:40,Beach 25 St [208],Broadway-Lafayette St [230],92.5,92.5,92.5,92.5,A > F,3.0,1,False,False,A Beach 25 St-W 4 St-Wash Sq > F W 4 St-Wash Sq-Broadway-Lafayette St
+Queens,Manhattan,Sat 17:45,46 St-Bliss St [458],Chambers St [105],32.5,32.5,32.5,32.5,7 > 4,3.0,2,False,False,7 46 St-Bliss St-Grand Central-42 St > 4 Grand Central-42 St-Brooklyn Bridge-City Hall
+Queens,Manhattan,Sun 02:30,Grand Av-Newtown [265],Harlem-148 St [436],59.0,59.0,59.0,59.0,E > 3,3.0,1,False,False,E Grand Av-Newtown-34 St-Penn Station > 3 34 St-Penn Station-Harlem-148 St
+Queens,Brooklyn,Wed 08:15,Beach 90 St [200],Junius St [349],63.5,63.5,63.5,93.0,H > A > L,3.0,1,False,False,H Beach 90 St-Broad Channel > A Broad Channel-Broadway Junction > L Broadway Junction-Livonia Av
+Queens,Brooklyn,Wed 13:00,67 Av [262],Church Av [44],62.0,62.0,62.0,62.0,M > B,3.0,2,False,False,M 67 Av-42 St-Bryant Pk > B 42 St-Bryant Pk-Church Av
+Queens,Brooklyn,Wed 23:40,36 St [272],25 Av [69],69.5,69.5,69.5,69.5,E > D,3.0,1,False,False,E 36 St-7 Av > D 7 Av-25 Av
+Queens,Brooklyn,Sat 17:45,Steinway St [271],Liberty Av [185],62.5,62.5,62.5,62.5,R > 2 > A > C,3.0,3,False,False,R Steinway St-Lexington Av/59 St > 2 59 St-Fulton St > A Fulton St-Broadway Junction > C Broadway Junction-Liberty Av
+Queens,Brooklyn,Sun 02:30,33 St-Rawson St [460],Halsey St [94],50.5,50.5,50.5,70.5,7 > G > J,6.0,1,False,False,7 33 St-Rawson St-Court Sq > G Court Sq-Broadway > J Hewes St-Halsey St
+Queens,Queens,Wed 08:15,Elmhurst Av [266],Fresh Pond Rd [109],62.0,62.0,62.0,62.0,M > G > L > M,3.0,2,False,False,M Elmhurst Av-Court Sq-23 St > G Court Sq-Metropolitan Av > L Lorimer St-Myrtle-Wyckoff Avs > M Myrtle-Wyckoff Avs-Fresh Pond Rd
+Queens,Queens,Wed 13:00,104 St [82],Beach 105 St [202],73.0,73.0,73.0,73.0,J > A > H,3.0,1,False,False,J 104 St-Broadway Junction > A Broadway Junction-Broad Channel > H Broad Channel-Beach 105 St
+Queens,Queens,Wed 23:40,Steinway St [271],Kew Gardens-Union Tpke [259],26.5,26.5,26.5,26.5,E > E,3.0,2,False,False,E Steinway St-Queens Plaza > E Queens Plaza-Kew Gardens-Union Tpke
+Queens,Queens,Sat 17:45,63 Dr-Rego Park [263],75 Av [260],9.5,9.5,9.5,9.5,R > E,3.0,1,False,False,R 63 Dr-Rego Park-Forest Hills-71 Av > E Forest Hills-71 Av-75 Av
+Queens,Queens,Sun 02:30,36 St [272],Briarwood [258],27.0,27.0,27.0,27.0,E,3.0,1,False,False,E 36 St-Briarwood
+Queens,Bronx,Wed 08:15,Astoria Blvd [2],238 St [294],63.5,63.5,63.5,66.5,N > 1,6.0,1,False,False,N Astoria Blvd-49 St > 1 50 St-238 St
+Queens,Bronx,Wed 13:00,85 St-Forest Pkwy [84],Hunts Point Av [371],84.5,84.5,84.5,84.5,J > E > 6,3.0,2,False,False,J 85 St-Forest Pkwy-Jamaica Center-Parsons/Archer > E Jamaica Center-Parsons/Archer-Lexington Av/53 St > 6 51 St-Hunts Point Av
+Queens,Bronx,Wed 23:40,Halsey St [129],Van Cortlandt Park-242 St [293],88.0,88.0,88.0,88.0,L > 1,3.0,1,False,False,L Halsey St-6 Av > 1 14 St-Van Cortlandt Park-242 St
+Queens,Bronx,Sat 17:45,75 Av [260],161 St-Yankee Stadium [389],48.0,48.0,48.0,56.0,F > 4,3.0,3,False,False,F 75 Av-Lexington Av/63 St > 4 59 St-161 St-Yankee Stadium
+Queens,Bronx,Sun 02:30,169 St [255],170 St [387],73.9,73.9,73.9,81.5,F > D,3.0,2,False,False,F 169 St-34 St-Herald Sq > D 34 St-Herald Sq-170 St
+Queens,Staten Island,Wed 08:15,75 St-Elderts Ln [85],Old Town [506],123.0,123.0,123.0,123.0,Z > SIF > SI,3.0,1,False,False,Z 75 St-Elderts Ln-Broadway Junction > A Broadway Junction-Jay St-MetroTech > 4 Borough Hall-Bowling Green > SIF South Ferry-St George > SI St George-Old Town
+Queens,Staten Island,Wed 13:00,90 St-Elmhurst Av [452],Clifton [504],103.0,103.0,103.0,103.0,7 > F > W > SIF > SI,3.0,1,False,False,7 90 St-Elmhurst Av-74 St-Broadway > F Jackson Hts-Roosevelt Av-Lexington Av/63 St > 5 59 St-Bowling Green > SIF South Ferry-St George > SI St George-Clifton
+Queens,Staten Island,Wed 23:40,82 St-Jackson Hts [453],Dongan Hills [507],130.0,130.0,130.0,130.0,7 > N > SIF > SI,3.0,1,False,False,7 82 St-Jackson Hts-Queensboro Plaza > N Queensboro Plaza-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Dongan Hills
+Queens,Staten Island,Sat 17:45,Woodhaven Blvd [264],Prince's Bay [517],144.0,144.0,144.0,144.0,R > SIF > SI,3.0,1,False,False,R Woodhaven Blvd-63 Dr-Rego Park > R 63 Dr-Rego Park-Lexington Av/59 St > 4 59 St-Bowling Green > SIF South Ferry-St George > SI St George-Prince's Bay
+Queens,Staten Island,Sun 02:30,Beach 36 St [207],Tompkinsville [502],129.0,129.0,129.0,129.0,A > N > SIF > SI,3.0,1,False,False,A Beach 36 St-Beach 25 St > A Beach 25 St-Jay St-MetroTech > N Jay St-MetroTech-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Tompkinsville
+Bronx,Manhattan,Wed 08:15,170 St [217],34 St-Herald Sq [12],39.0,39.0,37.5,37.5,B,3.0,1,False,False,D 170 St-Tremont Av > D Tremont Av-34 St-Herald Sq
+Bronx,Manhattan,Wed 13:00,Pelham Bay Park [360],155 St [220],51.5,51.5,51.5,51.5,6 > 4 > D,3.0,1,False,False,6 Pelham Bay Park-125 St > 4 125 St-161 St-Yankee Stadium > D 161 St-Yankee Stadium-155 St
+Bronx,Manhattan,Wed 23:40,Freeman St [429],W 4 St-Wash Sq [167],52.5,52.5,48.7,52.5,2 > E,3.0,3,False,False,2 Freeman St-Times Sq-42 St > 1 Times Sq-42 St-Christopher St-Stonewall
+Bronx,Manhattan,Sat 17:45,238 St [294],Rector St [22],55.0,55.0,52.5,62.5,1,3.0,1,False,False,1 238 St-168 St-Washington Hts > A 168 St-Chambers St > R City Hall-Rector St
+Bronx,Manhattan,Sun 02:30,149 St-Hostos [435],Fulton St [332],37.5,37.5,37.5,37.5,4,3.0,2,False,False,4 149 St-Hostos-Fulton St
+Bronx,Brooklyn,Wed 08:15,183 St [383],Greenpoint Av [283],54.5,54.5,54.5,62.5,4 > E > G,6.0,3,False,False,4 183 St-Burnside Av > D Tremont Av-7 Av > E 7 Av-Court Sq-23 St > G Court Sq-Greenpoint Av
+Bronx,Brooklyn,Wed 13:00,Morrison Av-Soundview [368],Park Pl [141],65.7,65.7,65.7,66.0,6 > 5,3.0,1,False,False,6 Morrison Av-Soundview-125 St > 5 125 St-Franklin Av-Medgar Evers College
+Bronx,Brooklyn,Wed 23:40,Burke Av [422],9 Av [59],98.5,98.5,98.5,98.5,2 > D,3.0,1,False,False,2 Burke Av-149 St-Hostos > 4 149 St-Hostos-161 St-Yankee Stadium > D 161 St-Yankee Stadium-9 Av
+Bronx,Brooklyn,Sat 17:45,Fordham Rd [382],Borough Hall [415],46.5,46.5,46.5,46.5,4,3.0,1,False,False,4 Fordham Rd-Borough Hall
+Bronx,Brooklyn,Sun 02:30,Pelham Pkwy [424],Franklin Av [178],77.5,77.5,77.5,77.5,2 > A,3.0,1,False,False,2 Pelham Pkwy-Grand Central-42 St > 7 Grand Central-42 St-Times Sq-42 St > A 42 St-Port Authority Bus Terminal-Franklin Av
+Bronx,Queens,Wed 08:15,Pelham Bay Park [360],Halsey St [129],80.0,80.0,80.0,80.0,6 > L,3.0,1,False,False,6 Pelham Bay Park-14 St-Union Sq > L 14 St-Union Sq-Halsey St
+Bronx,Queens,Wed 13:00,Elder Av [369],21 St-Queensbridge [221],44.0,44.0,44.0,59.0,6 > F,3.0,1,False,False,6 Elder Av-125 St > 5 125 St-59 St > F Lexington Av/63 St-21 St-Queensbridge
+Bronx,Queens,Wed 23:40,170 St [217],Broadway [4],60.5,60.5,60.5,60.5,D > N,3.0,1,False,False,D 170 St-174-175 Sts > D 174-175 Sts-34 St-Herald Sq > N 34 St-Herald Sq-Broadway
+Bronx,Queens,Sat 17:45,Norwood-205 St [210],Grand Av-Newtown [265],68.0,68.0,68.0,68.0,D > E > R,3.0,2,False,False,D Norwood-205 St-7 Av > E 7 Av-Jackson Hts-Roosevelt Av > R Jackson Hts-Roosevelt Av-Grand Av-Newtown
+Bronx,Queens,Sun 02:30,Longwood Av [372],74 St-Broadway [454],59.5,59.5,59.5,71.5,6 > F,3.0,2,False,False,6 Longwood Av-59 St > N Lexington Av/59 St-5 Av/59 St > F 57 St-Jackson Hts-Roosevelt Av
+Bronx,Bronx,Wed 08:15,231 St [295],Pelham Pkwy [424],58.5,58.5,58.5,58.5,1 > A > B > 4 > 2,3.0,2,False,False,1 231 St-168 St-Washington Hts > A 168 St-145 St > B 145 St-161 St-Yankee Stadium > 4 161 St-Yankee Stadium-149 St-Hostos > 2 149 St-Hostos-Pelham Pkwy
+Bronx,Bronx,Wed 13:00,Westchester Sq-E Tremont Av [363],182-183 Sts [214],53.3,53.3,53.3,57.0,6 > 4,3.0,1,False,False,6 Westchester Sq-E Tremont Av-125 St > 4 125 St-183 St
+Bronx,Bronx,Wed 23:40,Hunts Point Av [371],167 St [218],37.9,37.9,37.9,40.0,6 > 4,3.0,2,False,False,6 Hunts Point Av-Whitlock Av > 6 Whitlock Av-125 St > 4 125 St-167 St
+Bronx,Bronx,Sat 17:45,Bronx Park East [425],Morris Park [446],24.0,24.0,24.0,24.0,2 > 5,3.0,1,False,False,2 Bronx Park East-174 St > 5 174 St-Morris Park
+Bronx,Bronx,Sun 02:30,219 St [420],Kingsbridge Rd [381],69.0,69.0,69.0,69.0,2 > 4,3.0,1,False,False,2 225 St-149 St-Hostos > 4 149 St-Hostos-Kingsbridge Rd
+Bronx,Staten Island,Wed 08:15,Baychester Av [443],New Dorp [510],160.0,160.0,160.0,160.0,5 > SIF > SI,3.0,1,False,False,5 Baychester Av-Bowling Green > SIF South Ferry-St George > SI St George-New Dorp
+Bronx,Staten Island,Wed 13:00,Kingsbridge Rd [212],Jefferson Av [508],112.0,112.0,112.0,137.0,4 > SIF > SI,3.0,2,False,False,4 Kingsbridge Rd-Bowling Green > SIF South Ferry-St George > SI St George-Jefferson Av
+Bronx,Staten Island,Wed 23:40,Morrison Av-Soundview [368],Jefferson Av [508],132.0,132.0,132.0,132.0,6 > N > SIF > SI,3.0,1,False,False,6 Morrison Av-Soundview-3 Av-138 St > 4 138 St-Grand Concourse-Bowling Green > SIF South Ferry-St George > SI St George-Jefferson Av
+Bronx,Staten Island,Sat 17:45,Gun Hill Rd [421],Tompkinsville [502],114.0,114.0,114.0,114.0,2 > SIF > SI,3.0,1,False,False,2 Gun Hill Rd-Bowling Green > SIF South Ferry-St George > SI St George-Tompkinsville
+Bronx,Staten Island,Sun 02:30,Woodlawn [378],Great Kills [513],151.0,151.0,151.0,151.0,4 > SIF > SI,3.0,1,False,False,4 Woodlawn-Bowling Green > SIF South Ferry-St George > SI St George-Great Kills
+Staten Island,Manhattan,Wed 08:15,Pleasant Plains [518],Grand Central-42 St [469],91.0,91.0,91.0,96.5,SI > SIF > 5,6.0,1,False,False,SI Pleasant Plains-St George > SIF St George-South Ferry > 5 Bowling Green-Grand Central-42 St
+Staten Island,Manhattan,Wed 13:00,Bay Terrace [512],5 Av [466],108.0,108.0,108.0,115.5,SI > SIF > 5 > 7,6.0,2,False,False,SI Bay Terrace-St George > SIF St George-South Ferry > 5 Bowling Green-Grand Central-42 St > 7 Grand Central-42 St-5 Av
+Staten Island,Manhattan,Wed 23:40,Bay Terrace [512],World Trade Center [171],88.5,88.5,88.5,88.5,SI > SIF > N,3.0,1,False,False,SI Bay Terrace-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Cortlandt St
+Staten Island,Manhattan,Sat 17:45,Clifton [504],175 St [147],124.0,124.0,124.0,124.0,SI > SIF > R > A,3.0,1,False,False,SI Clifton-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Jay St-MetroTech > A Jay St-MetroTech-175 St
+Staten Island,Manhattan,Sun 02:30,Grant City [509],Bowling Green [414],89.7,89.7,89.7,120.0,SI > SIF,3.0,1,False,False,SI Grant City-St George > SIF St George-South Ferry
+Staten Island,Brooklyn,Wed 08:15,Grasmere [505],Borough Hall [335],68.5,68.5,68.5,68.5,SI > SIF > 4,6.0,1,False,False,SI Grasmere-St George > SIF St George-South Ferry > W Whitehall St-South Ferry-Court St
+Staten Island,Brooklyn,Wed 13:00,Huguenot [516],71 St [64],127.0,127.0,127.0,127.0,SI > SIF > R > D,3.0,1,False,False,SI Huguenot-St George > SIF St George-South Ferry > 4 Bowling Green-Atlantic Av-Barclays Ctr > D Atlantic Av-Barclays Ctr-71 St
+Staten Island,Brooklyn,Wed 23:40,Annadale [515],Bay Pkwy [247],121.5,121.5,121.5,121.5,SI > SIF > N > F,3.0,1,False,False,SI Annadale-St George > SIF St George-South Ferry > N Rector St-Jay St-MetroTech > F Jay St-MetroTech-Bay Pkwy
+Staten Island,Brooklyn,Sat 17:45,Prince's Bay [517],Lafayette Av [176],121.3,121.3,121.1,125.0,SI > SIF > 4,6.0,2,False,False,SI Prince's Bay-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Jay St-MetroTech > G Hoyt-Schermerhorn Sts-Fulton St
+Staten Island,Brooklyn,Sun 02:30,Dongan Hills [507],Pennsylvania Av [350],130.5,130.5,130.5,148.5,SI > SIF > 4,6.0,1,False,False,SI Dongan Hills-Grant City > SI Grant City-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Cortlandt St > 4 Fulton St-Pennsylvania Av
+Staten Island,Queens,Wed 08:15,Dongan Hills [507],Beach 105 St [202],116.5,116.5,116.5,116.5,SI > SIF > W > A > H,3.0,1,False,False,SI Dongan Hills-St George > SIF St George-South Ferry > W Whitehall St-South Ferry-Jay St-MetroTech > A Jay St-MetroTech-Broad Channel > H Broad Channel-Beach 105 St
+Staten Island,Queens,Wed 13:00,Prince's Bay [517],Junction Blvd [451],131.0,131.0,131.0,141.0,SI > SIF > 5 > 7,6.0,2,False,False,SI Prince's Bay-St George > SIF St George-South Ferry > 5 Bowling Green-Grand Central-42 St > 7 5 Av-Junction Blvd
+Staten Island,Queens,Wed 23:40,Pleasant Plains [518],Howard Beach-JFK Airport [198],155.5,155.5,155.5,155.5,SI > SIF > N > A,3.0,1,False,False,SI Pleasant Plains-Tottenville > SI Tottenville-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Jay St-MetroTech > A Jay St-MetroTech-Howard Beach-JFK Airport
+Staten Island,Queens,Sat 17:45,Eltingville [514],Beach 105 St [202],139.0,139.0,139.0,139.0,SI > SIF > R > A > H,3.0,1,False,False,SI Eltingville-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Court St > A High St-Broad Channel > H Broad Channel-Beach 105 St
+Staten Island,Queens,Sun 02:30,Richmond Valley [519],Northern Blvd [269],127.5,127.5,127.5,127.5,SI > SIF > N > E,3.0,1,False,False,SI Richmond Valley-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Cortlandt St > E World Trade Center-Northern Blvd
+Staten Island,Bronx,Wed 08:15,Bay Terrace [512],167 St [388],94.5,94.5,94.5,101.5,SI > SIF > 4,6.0,1,False,False,SI Bay Terrace-St George > SIF St George-South Ferry > 4 Bowling Green-167 St
+Staten Island,Bronx,Wed 13:00,Stapleton [503],Intervale Av [431],101.5,101.5,101.5,109.5,SI > SIF > 5,6.0,1,False,False,SI Stapleton-St George > SIF St George-South Ferry > 5 Bowling Green-Intervale Av
+Staten Island,Bronx,Wed 23:40,Bay Terrace [512],Norwood-205 St [210],153.5,153.5,153.5,153.5,SI > SIF > N > D,3.0,1,False,False,SI Bay Terrace-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Prince St > D Broadway-Lafayette St-Norwood-205 St
+Staten Island,Bronx,Sat 17:45,Eltingville [514],161 St-Yankee Stadium [219],111.5,111.5,111.5,117.5,SI > SIF > 4,6.0,1,False,False,SI Eltingville-St George > SIF St George-South Ferry > 4 Bowling Green-161 St-Yankee Stadium
+Staten Island,Bronx,Sun 02:30,Dongan Hills [507],Cypress Av [375],137.0,137.0,137.0,137.0,SI > SIF > N > 6,3.0,1,False,False,SI Dongan Hills-Grant City > SI Grant City-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-City Hall > 6 Brooklyn Bridge-City Hall-Cypress Av
+Staten Island,Staten Island,Wed 08:15,Grasmere [505],Prince's Bay [517],26.0,26.0,26.0,26.0,SI,0.0,1,False,False,SI Grasmere-Prince's Bay
+Staten Island,Staten Island,Wed 13:00,Dongan Hills [507],Pleasant Plains [518],41.0,41.0,41.0,41.0,SI,0.0,1,False,False,SI Dongan Hills-Pleasant Plains
+Staten Island,Staten Island,Wed 23:40,Great Kills [513],Tottenville [522],38.0,38.0,38.0,38.0,SI,0.0,1,False,False,SI Great Kills-Oakwood Heights > SI Oakwood Heights-Tottenville
+Staten Island,Staten Island,Sat 17:45,Tottenville [522],Bay Terrace [512],35.0,35.0,35.0,35.0,SI,0.0,1,False,False,SI Tottenville-Bay Terrace
+Staten Island,Staten Island,Sun 02:30,Great Kills [513],Tompkinsville [502],40.0,40.0,40.0,40.0,SI,3.0,1,False,False,SI Great Kills-Huguenot > SI Huguenot-Tompkinsville
+Manhattan,Manhattan,Wed 08:15,Wall St [333],79 St [312],21.5,21.5,21.5,21.5,2 > 1,3.0,1,False,False,2 Wall St-72 St > 1 72 St-79 St
+Manhattan,Manhattan,Wed 13:00,34 St-Herald Sq [12],Chambers St [105],15.0,15.0,15.0,15.0,Q > J,3.0,3,False,False,D 34 St-Herald Sq-Grand St > J Bowery-Chambers St
+Manhattan,Manhattan,Wed 23:40,190 St [145],72 St [160],28.5,28.5,28.5,28.5,A,3.0,1,False,False,A 190 St-72 St
+Manhattan,Manhattan,Sat 17:45,145 St [151],Houston St [324],29.0,29.0,29.0,29.0,D > 1,3.0,2,False,False,D 145 St-59 St-Columbus Circle > 1 59 St-Columbus Circle-Houston St
+Manhattan,Manhattan,Sun 02:30,Harlem-148 St [436],23 St [228],49.9,49.9,49.9,57.0,3 > N,3.0,2,False,False,3 Harlem-148 St-Times Sq-42 St > N Times Sq-42 St-23 St
+Manhattan,Brooklyn,Wed 08:15,175 St [147],Junius St [349],72.0,73.5,70.0,70.0,A > 2,6.0,2,False,False,A 175 St-Jay St-MetroTech > 4 Borough Hall-Crown Hts-Utica Av > 3 Crown Hts-Utica Av-Junius St
+Manhattan,Brooklyn,Wed 13:00,Times Sq-42 St [467],Jefferson St [126],24.5,24.5,24.5,24.5,R > L,3.0,2,False,False,R Times Sq-42 St-14 St-Union Sq > L 14 St-Union Sq-Jefferson St
+Manhattan,Brooklyn,Wed 23:40,City Hall [20],Prospect Park [42],33.0,33.0,33.0,33.0,6 > Q,3.0,2,False,False,N City Hall-8 St-NYU > Q 8 St-NYU-Prospect Park
+Manhattan,Brooklyn,Sat 17:45,Fulton St [106],Grand Army Plaza [340],15.5,15.5,15.5,15.5,2,3.0,2,False,False,2 Fulton St-Grand Army Plaza
+Manhattan,Brooklyn,Sun 02:30,23 St-Baruch College [405],Hoyt-Schermerhorn Sts [175],32.5,32.5,30.0,32.5,4,3.0,1,False,False,N 23 St-Jay St-MetroTech
+Manhattan,Queens,Wed 08:15,116 St [154],Forest Hills-71 Av [261],42.0,42.0,42.0,42.0,B > E,3.0,2,False,False,B 116 St-7 Av > E 7 Av-Forest Hills-71 Av
+Manhattan,Queens,Wed 13:00,5 Av/59 St [8],36 St [272],13.5,13.5,13.5,13.5,R,3.0,2,False,False,R 5 Av/59 St-36 St
+Manhattan,Queens,Wed 23:40,WTC Cortlandt [328],Middle Village-Metropolitan Av [108],56.0,56.0,56.0,56.0,1 > L > M,3.0,2,False,False,1 WTC Cortlandt-Chambers St > A Chambers St-Broadway Junction > L Broadway Junction-Myrtle-Wyckoff Avs > M Myrtle-Wyckoff Avs-Middle Village-Metropolitan Av
+Manhattan,Queens,Sat 17:45,168 St-Washington Hts [302],Court Sq [281],42.1,43.5,35.5,35.5,1 > E,6.0,3,False,False,A 168 St-42 St-Port Authority Bus Terminal > 7 Times Sq-42 St-Court Sq
+Manhattan,Queens,Sun 02:30,14 St [166],39 Av-Dutch Kills [6],28.0,28.0,28.0,46.0,E,3.0,1,False,False,E 14 St-36 St
+Manhattan,Bronx,Wed 08:15,28 St [404],161 St-Yankee Stadium [389],24.5,24.5,24.5,24.5,6 > 4,3.0,1,False,False,6 28 St-Grand Central-42 St > 4 Grand Central-42 St-161 St-Yankee Stadium
+Manhattan,Bronx,Wed 13:00,59 St-Columbus Circle [161],Freeman St [429],35.5,35.5,35.5,35.5,1 > 2,3.0,2,False,False,1 59 St-Columbus Circle-72 St > 2 72 St-Freeman St
+Manhattan,Bronx,Wed 23:40,18 St [321],183 St [383],54.3,54.3,54.3,62.5,1 > D,6.0,2,False,False,1 18 St-23 St > 1 23 St-Christopher St-Stonewall > D W 4 St-Wash Sq-182-183 Sts
+Manhattan,Bronx,Sat 17:45,81 St-Museum of Natural History [159],233 St [418],67.0,67.0,67.0,67.0,C > 7 > 2,3.0,2,False,False,C 81 St-Museum of Natural History-42 St-Port Authority Bus Terminal > 7 Times Sq-42 St-Grand Central-42 St > 2 Grand Central-42 St-233 St
+Manhattan,Bronx,Sun 02:30,125 St [439],176 St [385],24.0,24.0,24.0,24.0,5 > 4,3.0,1,False,False,5 125 St-149 St-Hostos > 4 149 St-Hostos-176 St
+Manhattan,Staten Island,Wed 08:15,Dyckman St [144],Richmond Valley [519],148.0,148.0,148.0,148.0,A > R > SIF > SI,3.0,1,False,False,A Dyckman St-Chambers St > W City Hall-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Richmond Valley
+Manhattan,Staten Island,Wed 13:00,116 St [154],Huguenot [516],127.0,127.0,127.0,127.0,B > R > SIF > SI,3.0,2,False,False,B 116 St-42 St-Bryant Pk > 7 5 Av-Grand Central-42 St > 5 Grand Central-42 St-Bowling Green > SIF South Ferry-St George > SI St George-Huguenot
+Manhattan,Staten Island,Wed 23:40,South Ferry [330],Arthur Kill [523],95.0,95.0,95.0,95.0,SIF > SI,3.0,1,False,False,SIF South Ferry-St George > SI St George-Arthur Kill
+Manhattan,Staten Island,Sat 17:45,23 St [165],Grasmere [505],91.0,91.0,91.0,91.0,E > R > SIF > SI,3.0,1,False,False,E 23 St-World Trade Center > 4 Fulton St-Bowling Green > SIF South Ferry-St George > SI St George-Grasmere
+Manhattan,Staten Island,Sun 02:30,125 St [439],Grasmere [505],106.0,106.0,106.0,106.0,3 > N > SIF > SI,3.0,2,False,False,5 125 St-3 Av-149 St > 2 3 Av-149 St-Bowling Green > SIF South Ferry-St George > SI St George-Grasmere
+Brooklyn,Manhattan,Wed 08:15,Church Av [356],Canal St [18],33.5,33.5,33.5,33.5,5 > N,3.0,1,False,False,5 Church Av-Atlantic Av-Barclays Ctr > N Atlantic Av-Barclays Ctr-Canal St
+Brooklyn,Manhattan,Wed 13:00,Crescent St [87],33 St [403],45.5,45.5,45.5,49.5,J > 6,6.0,1,False,False,J Crescent St-Bowery > 6 Spring St-33 St
+Brooklyn,Manhattan,Wed 23:40,Atlantic Av-Barclays Ctr [338],6 Av [116],24.1,24.1,24.1,24.1,2,3.0,2,False,False,2 Atlantic Av-Barclays Ctr-14 St
+Brooklyn,Manhattan,Sat 17:45,Kings Hwy [77],5 Av/53 St [276],59.5,59.5,58.4,59.5,N > E,3.0,2,False,False,N Kings Hwy-36 St > D 36 St-47-50 Sts-Rockefeller Ctr
+Brooklyn,Manhattan,Sun 02:30,Bushwick Av-Aberdeen St [131],Canal St [19],39.5,39.5,37.5,45.5,A > N,3.0,3,False,False,A Broadway Junction-Canal St
+Brooklyn,Brooklyn,Wed 08:15,Bay Ridge-95 St [39],Sutter Av-Rutland Rd [346],44.5,44.5,44.5,44.5,R > 3,3.0,1,False,False,R Bay Ridge-95 St-59 St > N 59 St-Atlantic Av-Barclays Ctr > 3 Atlantic Av-Barclays Ctr-Sutter Av-Rutland Rd
+Brooklyn,Brooklyn,Wed 13:00,Fulton St [292],Church Av [243],20.5,20.5,20.5,20.5,G,3.0,1,False,False,G Fulton St-Church Av
+Brooklyn,Brooklyn,Wed 23:40,Prospect Av [30],Neck Rd [53],38.5,38.5,38.5,38.5,R > Q,3.0,2,False,False,R Prospect Av-DeKalb Av > Q DeKalb Av-Neck Rd
+Brooklyn,Brooklyn,Sat 17:45,25 Av [69],Newkirk Av-Little Haiti [358],57.5,57.5,57.5,57.5,D > 2,3.0,1,False,False,D 25 Av-Atlantic Av-Barclays Ctr > 2 Atlantic Av-Barclays Ctr-Newkirk Av-Little Haiti
+Brooklyn,Brooklyn,Sun 02:30,Junius St [349],Classon Av [290],32.5,32.5,32.5,52.5,4 > G,6.0,1,False,False,4 Junius St-Atlantic Av-Barclays Ctr > G Fulton St-Classon Av
+Brooklyn,Queens,Wed 08:15,Wilson Av [130],Beach 67 St [204],39.5,39.5,39.5,39.5,L > A,3.0,1,False,False,L Wilson Av-Broadway Junction > A Broadway Junction-Beach 67 St
+Brooklyn,Queens,Wed 13:00,Crown Hts-Utica Av [345],169 St [255],84.5,84.5,84.5,84.5,4 > Q > F,3.0,3,False,False,4 Crown Hts-Utica Av-Borough Hall > F Jay St-MetroTech-169 St
+Brooklyn,Queens,Wed 23:40,20 Av [67],63 Dr-Rego Park [263],84.0,84.0,84.0,84.0,D > E,3.0,1,False,False,D 20 Av-W 4 St-Wash Sq > E W 4 St-Wash Sq-63 Dr-Rego Park
+Brooklyn,Queens,Sat 17:45,Cleveland St [89],Beach 67 St [204],42.0,42.0,42.0,42.0,J > A,3.0,1,False,False,J Cleveland St-Broadway Junction > A Broadway Junction-Beach 67 St
+Brooklyn,Queens,Sun 02:30,Hoyt-Schermerhorn Sts [175],Beach 44 St [206],67.0,67.0,67.0,67.0,A,3.0,1,False,False,A Jay St-MetroTech-Beach 44 St
+Brooklyn,Bronx,Wed 08:15,Newkirk Plaza [47],Zerega Av [364],76.0,76.0,76.0,76.0,Q > 6,3.0,2,False,False,Q Newkirk Plaza-14 St-Union Sq > 6 14 St-Union Sq-Zerega Av
+Brooklyn,Bronx,Wed 13:00,4 Av-9 St [239],Brook Av [376],50.0,50.0,50.0,50.0,F > 6 > 5 > 6,3.0,2,False,False,F 4 Av-9 St-Jay St-MetroTech > 5 Borough Hall-125 St > 6 125 St-Brook Av
+Brooklyn,Bronx,Wed 23:40,15 St-Prospect Park [241],E 149 St [373],71.5,71.5,71.5,71.5,F > 6,3.0,2,False,False,G 15 St-Prospect Park-Fort Hamilton Pkwy > F Fort Hamilton Pkwy-Broadway-Lafayette St > 6 Bleecker St-E 149 St
+Brooklyn,Bronx,Sat 17:45,Jay St-MetroTech [25],183 St [383],49.0,49.0,49.0,49.0,C > 4,3.0,2,False,False,4 Borough Hall-183 St
+Brooklyn,Bronx,Sun 02:30,Pennsylvania Av [350],Bronx Park East [425],90.0,90.0,90.0,90.0,4 > 2,3.0,1,False,False,4 Pennsylvania Av-Eastern Pkwy-Brooklyn Museum > 2 Eastern Pkwy-Brooklyn Museum-Sterling St > 2 Sterling St-Bronx Park East
+Brooklyn,Staten Island,Wed 08:15,Wilson Av [130],Huguenot [516],112.0,112.0,112.0,112.0,L > A > R > SIF > SI,3.0,1,False,False,L Wilson Av-Broadway Junction > A Broadway Junction-Jay St-MetroTech > 4 Borough Hall-Bowling Green > SIF South Ferry-St George > SI St George-Huguenot
+Brooklyn,Staten Island,Wed 13:00,15 St-Prospect Park [241],Stapleton [503],101.0,101.0,101.0,101.0,G > R > SIF > SI,3.0,1,False,False,G 15 St-Prospect Park-Hoyt-Schermerhorn Sts > 5 Nevins St-Bowling Green > SIF South Ferry-St George > SI St George-Stapleton
+Brooklyn,Staten Island,Wed 23:40,Beverly Rd [357],Huguenot [516],117.0,117.0,117.0,117.0,2 > R > SIF > SI,3.0,1,False,False,2 Beverly Rd-Hoyt St > R Jay St-MetroTech-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Huguenot
+Brooklyn,Staten Island,Sat 17:45,Park Pl [141],Old Town [506],93.0,93.0,93.0,93.0,2 > SIF > SI,3.0,2,False,False,2 Franklin Av-Medgar Evers College-Bowling Green > SIF South Ferry-St George > SI St George-Old Town
+Brooklyn,Staten Island,Sun 02:30,Chauncey St [93],Grant City [509],113.0,113.0,113.0,113.0,J > SIF > SI,3.0,1,False,False,A Rockaway Av-Jay St-MetroTech > N Jay St-MetroTech-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Grant City
+Queens,Manhattan,Wed 08:15,33 St-Rawson St [460],1 Av [119],31.0,31.0,31.0,31.0,7 > 5 > L,3.0,1,False,False,7 33 St-Rawson St-Grand Central-42 St > 5 Grand Central-42 St-14 St-Union Sq > L 14 St-Union Sq-1 Av
+Queens,Manhattan,Wed 13:00,Beach 98 St [201],Grand Central-42 St [465],74.5,74.5,74.5,74.5,H > A > 4,3.0,1,False,False,H Beach 98 St-Broad Channel > A Broad Channel-Fulton St > 4 Fulton St-Grand Central-42 St
+Queens,Manhattan,Wed 23:40,Queens Plaza [273],86 St [158],27.5,27.5,27.5,27.5,E > A,3.0,1,False,False,E Queens Plaza-7 Av > A 50 St-86 St
+Queens,Manhattan,Sat 17:45,Jamaica Center-Parsons/Archer [278],23 St [14],51.8,51.8,51.8,54.0,E > 6,3.0,2,False,True,E Jamaica Center-Parsons/Archer-Lexington Av/53 St > 6 51 St-23 St-Baruch College
+Queens,Manhattan,Sun 02:30,85 St-Forest Pkwy [84],14 St [322],56.0,56.0,56.0,56.0,J > F,3.0,1,False,False,J 85 St-Forest Pkwy-Delancey St-Essex St > F Delancey St-Essex St-14 St
+Queens,Brooklyn,Wed 08:15,Broad Channel [199],Court St [24],45.5,45.5,45.5,45.5,A > R,3.0,2,False,False,A Broad Channel-Jay St-MetroTech > R Jay St-MetroTech-Court St
+Queens,Brooklyn,Wed 13:00,Fresh Pond Rd [109],Beverly Rd [357],63.5,63.5,55.5,71.5,M > L > 3 > 5,3.0,2,False,False,M Fresh Pond Rd-Myrtle-Wyckoff Avs > L Myrtle-Wyckoff Avs-Livonia Av > 3 Junius St-Nostrand Av > 5 President St-Medgar Evers College-Beverly Rd
+Queens,Brooklyn,Wed 23:40,Kew Gardens-Union Tpke [259],4 Av-9 St [239],60.5,60.5,60.5,60.5,F,3.0,1,False,False,F Kew Gardens-Union Tpke-4 Av-9 St
+Queens,Brooklyn,Sat 17:45,65 St [268],Knickerbocker Av [113],62.0,62.0,62.0,,R > L,3.0,1,False,False,R 65 St-Lexington Av/59 St > 2 59 St-14 St-Union Sq > L 14 St-Union Sq-DeKalb Av
+Queens,Brooklyn,Sun 02:30,Fresh Pond Rd [109],Park Pl [141],72.0,72.0,72.0,72.0,M > L > A > FS,3.0,2,False,False,M Fresh Pond Rd-Middle Village-Metropolitan Av > M Middle Village-Metropolitan Av-Myrtle-Wyckoff Avs > L Myrtle-Wyckoff Avs-Atlantic Av > A Liberty Av-Franklin Av > FS Franklin Av-Park Pl
+Queens,Queens,Wed 08:15,Beach 60 St [205],21 St-Queensbridge [221],87.5,87.5,84.6,87.5,A > F,3.0,1,False,False,A Beach 60 St-Hoyt-Schermerhorn Sts > G Hoyt-Schermerhorn Sts-Court Sq > 7 Court Sq-Queensboro Plaza
+Queens,Queens,Wed 13:00,52 St [457],Broad Channel [199],73.5,73.5,73.5,73.5,7 > G > A,3.0,2,False,False,7 52 St-Court Sq > G Court Sq-Hoyt-Schermerhorn Sts > A Hoyt-Schermerhorn Sts-Broad Channel
+Queens,Queens,Wed 23:40,52 St [457],Far Rockaway-Mott Av [209],101.5,101.5,101.5,101.5,7 > G > A,3.0,1,False,False,7 52 St-Court Sq > G Court Sq-Hoyt-Schermerhorn Sts > A Hoyt-Schermerhorn Sts-Far Rockaway-Mott Av
+Queens,Queens,Sat 17:45,52 St [457],Sutphin Blvd [257],32.0,32.0,32.0,32.0,7 > F,3.0,1,False,False,7 52 St-74 St-Broadway > F Jackson Hts-Roosevelt Av-Sutphin Blvd
+Queens,Queens,Sun 02:30,104 St [82],Jamaica-Van Wyck [280],27.5,27.5,27.5,27.5,J > E,3.0,1,False,False,J 104 St-Jamaica Center-Parsons/Archer > E Jamaica Center-Parsons/Archer-Jamaica-Van Wyck
+Queens,Bronx,Wed 08:15,36 Av [5],161 St-Yankee Stadium [389],36.0,36.0,36.0,36.0,W > 4,3.0,1,False,False,W 36 Av-Lexington Av/59 St > 4 59 St-161 St-Yankee Stadium
+Queens,Bronx,Wed 13:00,Jackson Hts-Roosevelt Av [267],Castle Hill Av [365],54.0,54.0,54.0,54.0,E > 6,3.0,2,False,False,E Jackson Hts-Roosevelt Av-Lexington Av/53 St > 6 51 St-Castle Hill Av
+Queens,Bronx,Wed 23:40,Halsey St [129],Jackson Av [433],69.5,69.5,69.5,69.5,L > 2,3.0,1,False,False,L Halsey St-6 Av > 2 14 St-Jackson Av
+Queens,Bronx,Sat 17:45,Far Rockaway-Mott Av [209],170 St [217],104.0,104.0,104.0,104.0,A > D,3.0,1,False,False,A Far Rockaway-Mott Av-W 4 St-Wash Sq > D W 4 St-Wash Sq-170 St
+Queens,Bronx,Sun 02:30,Beach 60 St [205],Longwood Av [372],122.0,122.0,122.0,122.0,A > N > 6,3.0,2,False,False,A Beach 60 St-Beach 25 St > A Beach 25 St-Fulton St > 6 Brooklyn Bridge-City Hall-Longwood Av
+Queens,Staten Island,Wed 08:15,Forest Av [110],Stapleton [503],116.0,116.0,116.0,116.0,M > L > R > SIF > SI,3.0,1,False,False,M Forest Av-Myrtle-Wyckoff Avs > L Myrtle-Wyckoff Avs-14 St-Union Sq > 4 14 St-Union Sq-Bowling Green > SIF South Ferry-St George > SI St George-Stapleton
+Queens,Staten Island,Wed 13:00,61 St-Woodside [456],Stapleton [503],101.0,101.0,101.0,101.0,7 > W > SIF > SI,3.0,1,False,False,7 61 St-Woodside-74 St-Broadway > F Jackson Hts-Roosevelt Av-Lexington Av/63 St > 5 59 St-Bowling Green > SIF South Ferry-St George > SI St George-Stapleton
+Queens,Staten Island,Wed 23:40,111 St [194],Tottenville [522],158.0,158.0,158.0,158.0,A > R > SIF > SI,3.0,1,False,False,A Ozone Park-Lefferts Blvd-Lafayette Av > 4 Atlantic Av-Barclays Ctr-Bowling Green > SIF South Ferry-St George > SI St George-Tottenville
+Queens,Staten Island,Sat 17:45,Beach 36 St [207],Grasmere [505],121.0,121.0,121.0,121.0,A > R > SIF > SI,3.0,1,False,False,A Beach 36 St-Fulton St > 4 Fulton St-Bowling Green > SIF South Ferry-St George > SI St George-Grasmere
+Queens,Staten Island,Sun 02:30,Jamaica-179 St [254],Stapleton [503],131.0,131.0,131.0,131.0,F > N > SIF > SI,3.0,1,False,False,F Jamaica-179 St-Lexington Av/63 St > N Lexington Av/59 St-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Stapleton
+Bronx,Manhattan,Wed 08:15,Nereid Av [417],135 St [438],41.5,41.5,41.5,41.5,2,3.0,1,False,False,2 Nereid Av-135 St
+Bronx,Manhattan,Wed 13:00,149 St-Hostos [390],Chambers St [105],28.5,28.5,28.5,28.5,5,3.0,2,False,False,5 149 St-Hostos-Brooklyn Bridge-City Hall
+Bronx,Manhattan,Wed 23:40,174-175 Sts [216],8 St-NYU [16],51.5,51.5,51.5,51.5,D > Q,3.0,2,False,False,D 174-175 Sts-7 Av > Q 57 St-7 Av-8 St-NYU
+Bronx,Manhattan,Sat 17:45,Pelham Bay Park [360],157 St [303],71.0,71.0,71.0,77.5,6 > 5 > 1,6.0,2,False,False,6 Pelham Bay Park-Hunts Point Av > 5 Simpson St-72 St > 1 72 St-157 St
+Bronx,Manhattan,Sun 02:30,St Lawrence Av [367],Marble Hill-225 St [296],73.0,73.0,73.0,93.0,6 > 5 > 1,6.0,1,False,False,6 St Lawrence Av-Hunts Point Av > 5 Simpson St-59 St-Columbus Circle > 1 59 St-Columbus Circle-Marble Hill-225 St
+Bronx,Brooklyn,Wed 08:15,Pelham Pkwy [424],50 St [61],90.5,90.5,90.5,90.5,5 > D,3.0,1,False,False,2 Pelham Pkwy-72 St > 1 72 St-59 St-Columbus Circle > D 59 St-Columbus Circle-50 St
+Bronx,Brooklyn,Wed 13:00,Norwood-205 St [210],Greenpoint Av [283],60.0,60.0,60.0,60.0,D > E > G,3.0,1,False,False,D Norwood-205 St-7 Av > E 7 Av-Court Sq-23 St > G Court Sq-Greenpoint Av
+Bronx,Brooklyn,Wed 23:40,Bronx Park East [425],Nassau Av [284],58.5,58.5,58.5,76.5,2 > 7 > G,6.0,1,False,False,2 Bronx Park East-Times Sq-42 St > 7 Times Sq-42 St-Hunters Point Av > G 21 St-Nassau Av
+Bronx,Brooklyn,Sat 17:45,Tremont Av [215],86 St [38],85.5,85.5,85.5,85.5,D > R,3.0,2,False,False,4 Burnside Av-Fulton St > R Cortlandt St-86 St
+Bronx,Brooklyn,Sun 02:30,E 149 St [373],Hoyt St [336],60.0,60.0,60.0,1368.0,6 > 2,6.0,2,False,False,6 E 149 St-Hunts Point Av > 2 Simpson St-Borough Hall
+Bronx,Queens,Wed 08:15,Bronx Park East [425],75 Av [260],65.0,65.0,65.0,69.0,5 > F,3.0,1,False,False,5 Bronx Park East-59 St > F Lexington Av/63 St-75 Av
+Bronx,Queens,Wed 13:00,Nereid Av [417],169 St [255],107.0,107.0,99.5,107.0,2 > Q > F,3.0,2,False,False,2 Nereid Av-E 180 St > 5 E 180 St-59 St > F Lexington Av/63 St-169 St
+Bronx,Queens,Wed 23:40,231 St [295],Court Sq-23 St [274],55.0,55.0,55.0,55.0,1 > E,3.0,1,False,False,1 231 St-96 St > 2 96 St-34 St-Penn Station > E 34 St-Penn Station-Court Sq-23 St
+Bronx,Queens,Sat 17:45,170 St [387],30 Av [3],37.0,37.0,37.0,37.0,4 > N,3.0,1,False,False,4 170 St-59 St > N Lexington Av/59 St-30 Av
+Bronx,Queens,Sun 02:30,3 Av-149 St [434],21 St-Queensbridge [221],50.5,50.5,50.5,70.5,2 > F,3.0,1,False,False,2 3 Av-149 St-59 St > F Lexington Av/63 St-21 St-Queensbridge
+Bronx,Bronx,Wed 08:15,Van Cortlandt Park-242 St [293],E 180 St [426],61.5,61.5,61.5,61.5,1 > A > B > 4 > 5,3.0,3,False,False,1 Van Cortlandt Park-242 St-145 St > B 145 St-161 St-Yankee Stadium > 4 161 St-Yankee Stadium-149 St-Hostos > 5 149 St-Hostos-E 180 St
+Bronx,Bronx,Wed 13:00,Morrison Av-Soundview [368],Mt Eden Av [386],32.5,32.5,32.5,32.5,6 > 4,3.0,1,False,False,6 Morrison Av-Soundview-125 St > 4 125 St-Mt Eden Av
+Bronx,Bronx,Wed 23:40,170 St [387],Wakefield-241 St [416],55.5,55.5,55.5,55.5,4 > 2,3.0,1,False,False,4 170 St-149 St-Hostos > 2 149 St-Hostos-Wakefield-241 St
+Bronx,Bronx,Sat 17:45,238 St [294],Cypress Av [375],55.5,55.5,55.5,55.5,1 > D > 4 > 6,6.0,1,False,True,1 238 St-145 St > D 145 St-161 St-Yankee Stadium > 4 161 St-Yankee Stadium-125 St > 6 125 St-Cypress Av
+Bronx,Bronx,Sun 02:30,183 St [383],219 St [420],58.0,58.0,58.0,58.0,4 > 2,3.0,1,False,False,4 Fordham Rd-138 St-Grand Concourse > 2 138 St-Grand Concourse-219 St
+Bronx,Staten Island,Wed 08:15,Eastchester-Dyre Av [442],Stapleton [503],146.0,146.0,146.0,146.0,5 > SIF > SI,3.0,1,False,False,5 Eastchester-Dyre Av-Bowling Green > SIF South Ferry-St George > SI St George-Stapleton
+Bronx,Staten Island,Wed 13:00,Kingsbridge Rd [381],Bay Terrace [512],119.0,119.0,119.0,144.0,4 > SIF > SI,3.0,1,False,False,4 Kingsbridge Rd-Bowling Green > SIF South Ferry-St George > SI St George-Bay Terrace
+Bronx,Staten Island,Wed 23:40,Mosholu Pkwy [379],Clifton [504],123.0,123.0,123.0,123.0,4 > SIF > SI,3.0,1,False,False,4 Mosholu Pkwy-Bowling Green > SIF South Ferry-St George > SI St George-Clifton
+Bronx,Staten Island,Sat 17:45,Longwood Av [372],Grasmere [505],121.0,121.0,91.0,121.0,6 > R > SIF > SI,3.0,1,False,False,6 Longwood Av-125 St > 2 125 St-Bowling Green > SIF South Ferry-St George > SI St George-Grasmere
+Bronx,Staten Island,Sun 02:30,Longwood Av [372],Richmond Valley [519],133.0,133.0,133.0,133.0,6 > N > SIF > SI,3.0,1,False,False,6 Longwood Av-Hunts Point Av > 2 Simpson St-Bowling Green > SIF South Ferry-St George > SI St George-Richmond Valley
+Staten Island,Manhattan,Wed 08:15,Pleasant Plains [518],59 St-Columbus Circle [315],98.5,102.3,98.5,100.5,SI > SIF > R > 1,6.0,2,False,False,SI Pleasant Plains-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Rector St > 1 Rector St-59 St-Columbus Circle
+Staten Island,Manhattan,Wed 13:00,Arthur Kill [523],42 St-Bryant Pk [226],112.5,112.5,111.0,114.0,SI > SIF > R,3.0,1,False,False,SI Arthur Kill-St George > SIF St George-South Ferry > 5 Bowling Green-14 St-Union Sq > N 14 St-Union Sq-Times Sq-42 St
+Staten Island,Manhattan,Wed 23:40,Stapleton [503],Cathedral Pkwy (110 St) [308],126.0,126.0,126.0,126.0,SI > SIF > N > 1,3.0,1,False,False,SI Stapleton-Grant City > SI Grant City-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Rector St > 1 Rector St-Cathedral Pkwy (110 St)
+Staten Island,Manhattan,Sat 17:45,Tompkinsville [502],103 St [156],121.0,121.0,121.0,121.0,SI > SIF > R > C,3.0,1,False,False,SI Tompkinsville-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Jay St-MetroTech > C Hoyt-Schermerhorn Sts-103 St
+Staten Island,Manhattan,Sun 02:30,Eltingville [514],81 St-Museum of Natural History [159],129.0,129.0,129.0,129.0,SI > SIF > N > A,3.0,1,False,False,SI Eltingville-Huguenot > SI Huguenot-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Cortlandt St > A Fulton St-81 St-Museum of Natural History
+Staten Island,Brooklyn,Wed 08:15,Huguenot [516],Atlantic Av-Barclays Ctr [338],87.0,87.0,86.0,86.0,SI > SIF > R,3.0,1,False,False,SI Huguenot-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Court St > 2 Borough Hall-Atlantic Av-Barclays Ctr
+Staten Island,Brooklyn,Wed 13:00,Richmond Valley [519],71 St [64],127.0,127.0,127.0,127.0,SI > SIF > R > D,3.0,1,False,False,SI Richmond Valley-St George > SIF St George-South Ferry > 4 Bowling Green-Atlantic Av-Barclays Ctr > D Atlantic Av-Barclays Ctr-71 St
+Staten Island,Brooklyn,Wed 23:40,Jefferson Av [508],8 Av [71],118.0,118.0,118.0,118.0,SI > SIF > N,3.0,1,False,False,SI Jefferson Av-Grant City > SI Grant City-St George > SIF St George-South Ferry > N Rector St-8 Av
+Staten Island,Brooklyn,Sat 17:45,St George [501],Beverley Rd [45],73.0,73.0,73.0,73.0,SIF > R > Q,3.0,1,False,False,SIF St George-South Ferry > R Whitehall St-South Ferry-Jay St-MetroTech > Q DeKalb Av-Beverley Rd
+Staten Island,Brooklyn,Sun 02:30,Clifton [504],Ditmas Av [244],86.5,86.5,86.5,86.5,SI > SIF > N > F,3.0,1,False,False,SI Clifton-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Jay St-MetroTech > F Jay St-MetroTech-Ditmas Av
+Staten Island,Queens,Wed 08:15,Old Town [506],Forest Hills-71 Av [261],100.5,100.5,100.5,106.5,SI > SIF > 4 > F,6.0,2,False,False,SI Old Town-St George > SIF St George-South Ferry > 4 Bowling Green-59 St > F Lexington Av/63 St-Forest Hills-71 Av
+Staten Island,Queens,Wed 13:00,Tompkinsville [502],Northern Blvd [269],99.0,99.0,96.0,99.0,SI > SIF > R,3.0,1,False,False,SI Tompkinsville-St George > SIF St George-South Ferry > 4 Bowling Green-Grand Central-42 St > 6 Grand Central-42 St-51 St > M Lexington Av/53 St-Northern Blvd
+Staten Island,Queens,Wed 23:40,St George [501],21 St [282],83.0,83.0,83.0,100.0,SIF > 4 > 7,3.0,1,False,False,SIF St George-South Ferry > 4 Bowling Green-Grand Central-42 St > 7 Grand Central-42 St-Hunters Point Av
+Staten Island,Queens,Sat 17:45,Arthur Kill [523],Woodhaven Blvd [264],150.0,150.0,150.0,160.0,SI > SIF > 4 > R,6.0,2,False,False,SI Arthur Kill-Tottenville > SI Tottenville-St George > SIF St George-South Ferry > 4 Bowling Green-59 St > R Lexington Av/59 St-Woodhaven Blvd
+Staten Island,Queens,Sun 02:30,Jefferson Av [508],30 Av [3],130.5,130.5,130.5,130.5,SI > SIF > N,3.0,1,False,False,SI Jefferson Av-Grant City > SI Grant City-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-30 Av
+Staten Island,Bronx,Wed 08:15,Old Town [506],149 St-Hostos [390],91.5,91.5,91.5,97.5,SI > SIF > 4,6.0,1,False,False,SI Old Town-St George > SIF St George-South Ferry > 4 Bowling Green-149 St-Hostos
+Staten Island,Bronx,Wed 13:00,Eltingville [514],Whitlock Av [370],133.0,133.0,133.0,141.0,SI > SIF > 5 > 6,6.0,1,False,False,SI Eltingville-Huguenot > SI Huguenot-St George > SIF St George-South Ferry > 5 Bowling Green-125 St > 6 125 St-Whitlock Av
+Staten Island,Bronx,Wed 23:40,St George [501],149 St-Hostos [390],82.0,82.0,82.0,99.0,SIF > 4,3.0,1,False,False,SIF St George-South Ferry > 4 Bowling Green-149 St-Hostos
+Staten Island,Bronx,Sat 17:45,Arthur Kill [523],Allerton Av [423],156.0,156.0,156.0,167.0,SI > SIF > 2,6.0,1,False,False,SI Arthur Kill-Tottenville > SI Tottenville-St George > SIF St George-South Ferry > 2 Bowling Green-Allerton Av
+Staten Island,Bronx,Sun 02:30,Oakwood Heights [511],Allerton Av [423],154.0,154.0,154.0,154.0,SI > SIF > 2,6.0,1,False,False,SI Oakwood Heights-St George > SIF St George-South Ferry > 2 Bowling Green-Allerton Av
+Staten Island,Staten Island,Wed 08:15,Tottenville [522],Clifton [504],51.0,51.0,51.0,51.0,SI,0.0,1,False,False,SI Tottenville-Clifton
+Staten Island,Staten Island,Wed 13:00,Richmond Valley [519],Tompkinsville [502],40.0,40.0,40.0,40.0,SI,3.0,1,False,False,SI Richmond Valley-Tompkinsville
+Staten Island,Staten Island,Wed 23:40,Grasmere [505],Arthur Kill [523],35.0,35.0,35.0,35.0,SI,0.0,1,False,False,SI Grasmere-Arthur Kill
+Staten Island,Staten Island,Sat 17:45,St George [501],Great Kills [513],46.0,46.0,46.0,46.0,SI,3.0,1,False,False,SI St George-Great Kills
+Staten Island,Staten Island,Sun 02:30,Great Kills [513],Dongan Hills [507],29.0,29.0,29.0,29.0,SI,0.0,1,False,False,SI Great Kills-Huguenot > SI Huguenot-Dongan Hills
+Manhattan,Manhattan,Wed 08:15,28 St [319],Wall St [333],19.5,19.5,19.5,19.5,1 > 3,3.0,2,False,False,1 28 St-14 St > 3 14 St-Wall St
+Manhattan,Manhattan,Wed 13:00,Grand Central-42 St [465],Brooklyn Bridge-City Hall [411],9.5,9.5,9.5,9.5,5,3.0,2,False,False,5 Grand Central-42 St-Brooklyn Bridge-City Hall
+Manhattan,Manhattan,Wed 23:40,125 St [153],Rector St [22],43.5,43.5,43.5,49.5,A,3.0,1,False,False,A 125 St-Fulton St
+Manhattan,Manhattan,Sat 17:45,181 St [146],5 Av/53 St [276],41.5,41.5,41.5,41.5,A > E,3.0,2,False,False,A 181 St-34 St-Penn Station > E 34 St-Penn Station-5 Av/53 St
+Manhattan,Manhattan,Sun 02:30,Canal St [19],14 St [166],17.7,17.7,17.7,17.7,6 > L,3.0,1,False,False,6 Canal St-14 St-Union Sq > L 14 St-Union Sq-8 Av
+Manhattan,Brooklyn,Wed 08:15,Canal St [104],55 St [62],38.0,38.0,38.0,38.0,6 > D,3.0,2,False,False,6 Canal St-Bleecker St > D Broadway-Lafayette St-55 St
+Manhattan,Brooklyn,Wed 13:00,Canal St [104],Halsey St [94],28.0,28.0,28.0,28.0,J,3.0,1,False,False,J Canal St-Halsey St
+Manhattan,Brooklyn,Wed 23:40,Grand Central-42 St [465],Broadway [286],26.0,26.0,26.0,26.0,7 > G,3.0,1,False,False,7 Grand Central-42 St-Court Sq > G Court Sq-Broadway
+Manhattan,Brooklyn,Sat 17:45,Broadway-Lafayette St [230],Metropolitan Av [285],23.0,23.0,23.0,23.0,F > L,3.0,1,False,False,F Broadway-Lafayette St-14 St > L 6 Av-Lorimer St
+Manhattan,Brooklyn,Sun 02:30,Brooklyn Bridge-City Hall [411],Atlantic Av-Barclays Ctr [40],15.5,15.5,15.5,15.5,2,3.0,1,False,False,2 Brooklyn Bridge-City Hall-Atlantic Av-Barclays Ctr
+Manhattan,Queens,Wed 08:15,57 St [224],Elmhurst Av [266],22.0,22.0,22.0,22.0,F > R,3.0,2,False,False,F 57 St-Jackson Hts-Roosevelt Av > R Jackson Hts-Roosevelt Av-Elmhurst Av
+Manhattan,Queens,Wed 13:00,155 St [150],85 St-Forest Pkwy [84],75.5,75.5,75.5,75.5,C > A > J,3.0,2,False,False,C 155 St-125 St > A 125 St-Broadway Junction > J Broadway Junction-85 St-Forest Pkwy
+Manhattan,Queens,Wed 23:40,137 St-City College [305],Beach 98 St [201],131.5,131.5,131.5,131.5,1 > A > H,3.0,1,False,False,1 137 St-City College-181 St > A 181 St-Broad Channel > H Broad Channel-Beach 98 St
+Manhattan,Queens,Sat 17:45,Bleecker St [408],Briarwood [258],43.0,43.0,40.5,40.5,6 > E,3.0,2,False,False,F Broadway-Lafayette St-Briarwood
+Manhattan,Queens,Sun 02:30,125 St [392],111 St [194],85.0,85.0,85.0,85.0,2 > A > A,3.0,2,False,False,2 125 St-Grand Central-42 St > 7 Grand Central-42 St-Times Sq-42 St > A 42 St-Port Authority Bus Terminal-Euclid Av > A Euclid Av-111 St
+Manhattan,Bronx,Wed 08:15,City Hall [20],Freeman St [429],45.0,45.0,39.0,45.0,W > 5,3.0,1,False,False,5 Brooklyn Bridge-City Hall-Freeman St
+Manhattan,Bronx,Wed 13:00,145 St [437],Nereid Av [417],52.5,52.5,52.5,52.5,3 > 2,3.0,1,False,False,3 145 St-125 St > 2 125 St-Nereid Av
+Manhattan,Bronx,Wed 23:40,Cathedral Pkwy (110 St) [155],Fordham Rd [213],38.0,38.0,38.0,38.0,A > D,3.0,1,False,False,A Cathedral Pkwy (110 St)-125 St > D 125 St-Fordham Rd
+Manhattan,Bronx,Sat 17:45,86 St [311],Mosholu Pkwy [379],46.5,46.5,46.5,46.5,1 > 5 > 4,3.0,1,False,False,1 86 St-96 St > 5 96 St-149 St-Hostos > 4 149 St-Hostos-138 St-Grand Concourse > 4 138 St-Grand Concourse-Mosholu Pkwy
+Manhattan,Bronx,Sun 02:30,57 St-7 Av [9],Van Cortlandt Park-242 St [293],60.5,60.5,60.5,60.5,Q > 1,3.0,1,False,False,Q 57 St-7 Av-28 St > 1 28 St-Van Cortlandt Park-242 St
+Manhattan,Staten Island,Wed 08:15,Wall St [333],Old Town [506],63.0,63.0,63.0,93.0,W > SIF > SI,3.0,2,False,False,4 Wall St-Bowling Green > SIF South Ferry-St George > SI St George-Old Town
+Manhattan,Staten Island,Wed 13:00,14 St [229],Tottenville [522],108.0,108.0,108.0,108.0,3 > R > SIF > SI,3.0,2,False,False,1 14 St-Rector St > W Rector St-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Tottenville
+Manhattan,Staten Island,Wed 23:40,145 St [304],Clifton [504],123.0,123.0,123.0,123.0,1 > N > SIF > SI,3.0,1,False,False,1 145 St-59 St-Columbus Circle > N 57 St-7 Av-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Clifton
+Manhattan,Staten Island,Sat 17:45,59 St-Columbus Circle [315],Bay Terrace [512],104.0,104.0,104.0,104.0,A > R > SIF > SI,3.0,3,False,False,A 59 St-Columbus Circle-Chambers St > R City Hall-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Bay Terrace
+Manhattan,Staten Island,Sun 02:30,181 St [146],St George [501],85.0,85.0,85.0,85.0,A > N > SIF,3.0,2,False,False,A 181 St-145 St > D 145 St-7 Av > N 57 St-7 Av-Whitehall St-South Ferry > SIF South Ferry-St George
+Brooklyn,Manhattan,Wed 08:15,Carroll St [237],Cathedral Pkwy (110 St) [308],43.5,43.5,43.5,43.5,F > 3 > 1,3.0,3,False,False,F Carroll St-Broadway-Lafayette St > B Broadway-Lafayette St-34 St-Herald Sq > 1 34 St-Penn Station-Cathedral Pkwy (110 St)
+Brooklyn,Manhattan,Wed 13:00,Lafayette Av [176],Broad St [107],18.8,18.8,17.5,17.5,C,3.0,1,False,False,C Lafayette Av-Fulton St > J Fulton St-Broad St
+Brooklyn,Manhattan,Wed 23:40,Avenue H [48],Rector St [329],32.0,32.0,32.0,55.5,Q > 4,3.0,1,False,False,Q Avenue H-Atlantic Av-Barclays Ctr > 4 Atlantic Av-Barclays Ctr-Wall St
+Brooklyn,Manhattan,Sat 17:45,Bedford-Nostrand Avs [289],157 St [303],63.0,63.0,61.5,61.5,G > L > 1,3.0,2,False,False,G Bedford-Nostrand Avs-Metropolitan Av > L Lorimer St-8 Av > A 14 St-168 St > 1 168 St-Washington Hts-157 St
+Brooklyn,Manhattan,Sun 02:30,Canarsie-Rockaway Pkwy [138],8 St-NYU [16],61.2,61.2,61.2,62.5,L,3.0,1,False,False,L Canarsie-Rockaway Pkwy-14 St-Union Sq
+Brooklyn,Brooklyn,Wed 08:15,Avenue U [52],New Lots Av [352],53.0,53.0,45.5,53.0,Q > 3,3.0,1,False,False,Q Avenue U-Kings Hwy > B Kings Hwy-7 Av > 3 Grand Army Plaza-New Lots Av
+Brooklyn,Brooklyn,Wed 13:00,Bergen St [236],Lorimer St [121],25.0,25.0,25.0,25.0,G,3.0,1,False,False,G Bergen St-Metropolitan Av
+Brooklyn,Brooklyn,Wed 23:40,Prospect Park [42],Kings Hwy [250],50.0,50.0,50.0,50.0,Q > F,3.0,1,False,False,Q Prospect Park-Coney Island-Stillwell Av > F Coney Island-Stillwell Av-Kings Hwy
+Brooklyn,Brooklyn,Sat 17:45,Hoyt-Schermerhorn Sts [175],Jefferson St [126],25.0,25.0,25.0,25.0,A > L,3.0,2,False,False,A Hoyt-Schermerhorn Sts-Broadway Junction > L Broadway Junction-Jefferson St
+Brooklyn,Brooklyn,Sun 02:30,Fort Hamilton Pkwy [60],Myrtle Av [97],66.0,66.0,66.0,66.0,D > 6 > J,3.0,2,False,False,D Fort Hamilton Pkwy-Grand St > J Canal St-Myrtle Av
+Brooklyn,Queens,Wed 08:15,East 105 St [137],82 St-Jackson Hts [453],58.0,58.0,58.0,58.0,L > G > 7,3.0,1,False,False,L East 105 St-Lorimer St > G Metropolitan Av-Court Sq > 7 Court Sq-82 St-Jackson Hts
+Brooklyn,Queens,Wed 13:00,Prospect Av [30],Briarwood [258],62.5,62.5,62.5,62.5,R > F,3.0,1,False,False,R Prospect Av-4 Av-9 St > F 4 Av-9 St-Briarwood
+Brooklyn,Queens,Wed 23:40,Cortelyou Rd [46],82 St-Jackson Hts [453],65.5,65.5,65.5,65.5,Q > 7,3.0,1,False,False,Q Cortelyou Rd-Times Sq-42 St > 7 Times Sq-42 St-82 St-Jackson Hts
+Brooklyn,Queens,Sat 17:45,Shepherd Av [187],21 St [282],47.0,47.0,37.0,47.0,C > G,3.0,1,False,False,C Shepherd Av-Broadway Junction > J Broadway Junction-Hewes St > G Broadway-21 St
+Brooklyn,Queens,Sun 02:30,71 St [64],40 St-Lowery St [459],64.5,64.5,64.5,64.5,D > 7,3.0,1,False,False,D 71 St-42 St-Bryant Pk > 7 Times Sq-42 St-40 St-Lowery St
+Brooklyn,Bronx,Wed 08:15,Bay Pkwy [247],149 St-Hostos [390],66.5,66.5,66.5,66.5,F > A > 4,3.0,3,False,False,F Bay Pkwy-Jay St-MetroTech > 4 Borough Hall-149 St-Hostos
+Brooklyn,Bronx,Wed 13:00,Sheepshead Bay [54],219 St [420],92.5,92.5,92.5,92.5,B > 2,3.0,1,False,False,B Sheepshead Bay-Atlantic Av-Barclays Ctr > 2 Atlantic Av-Barclays Ctr-219 St
+Brooklyn,Bronx,Wed 23:40,Atlantic Av [133],St Lawrence Av [367],83.0,83.0,83.0,83.0,L > 6,3.0,2,False,False,L Atlantic Av-3 Av > 6 Astor Pl-St Lawrence Av
+Brooklyn,Bronx,Sat 17:45,18 Av [245],Gun Hill Rd [421],87.0,87.0,87.0,99.0,F > 2,6.0,2,False,False,F 18 Av-Jay St-MetroTech > 2 Borough Hall-Gun Hill Rd
+Brooklyn,Bronx,Sun 02:30,New Lots Av [352],Fordham Rd [213],113.1,113.1,113.1,117.5,4,3.0,1,False,False,4 New Lots Av-Fordham Rd
+Brooklyn,Staten Island,Wed 08:15,Fort Hamilton Pkwy [60],Tottenville [522],123.0,123.0,123.0,123.0,D > R > SIF > SI,3.0,1,False,False,D Fort Hamilton Pkwy-Atlantic Av-Barclays Ctr > 4 Atlantic Av-Barclays Ctr-Bowling Green > SIF South Ferry-St George > SI St George-Tottenville
+Brooklyn,Staten Island,Wed 13:00,Atlantic Av-Barclays Ctr [27],Grasmere [505],76.0,76.0,76.0,76.0,5 > SIF > SI,3.0,2,False,False,5 Atlantic Av-Barclays Ctr-Bowling Green > SIF South Ferry-St George > SI St George-Grasmere
+Brooklyn,Staten Island,Wed 23:40,50 St [61],Grasmere [505],96.0,96.0,96.0,96.0,D > N > SIF > SI,3.0,1,False,False,D 55 St-36 St > N 36 St-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Grasmere
+Brooklyn,Staten Island,Sat 17:45,Van Siclen Av [186],St George [501],70.0,70.0,70.0,70.0,C > R > SIF,3.0,1,False,False,C Van Siclen Av-Jay St-MetroTech > R Jay St-MetroTech-Whitehall St-South Ferry > SIF South Ferry-St George
+Brooklyn,Staten Island,Sun 02:30,Montrose Av [124],Grasmere [505],106.0,106.0,106.0,106.0,L > N > SIF > SI,3.0,1,False,False,L Morgan Av-3 Av > 2 14 St-Union Sq-Bowling Green > SIF South Ferry-St George > SI St George-Grasmere
+Queens,Manhattan,Wed 08:15,61 St-Woodside [456],Fulton St [172],35.0,35.0,35.0,35.0,7 > 4,3.0,1,False,False,7 61 St-Woodside-Grand Central-42 St > 4 Grand Central-42 St-Fulton St
+Queens,Manhattan,Wed 13:00,21 St-Queensbridge [221],14 St-Union Sq [117],21.0,21.0,21.0,25.5,F > 5,3.0,3,False,False,F 21 St-Queensbridge-Lexington Av/63 St > 5 59 St-14 St-Union Sq
+Queens,Manhattan,Wed 23:40,Middle Village-Metropolitan Av [108],34 St-Penn Station [164],57.0,57.0,57.0,57.0,M > L > E,3.0,1,False,False,M Middle Village-Metropolitan Av-Myrtle-Wyckoff Avs > L Myrtle-Wyckoff Avs-8 Av > E 14 St-34 St-Penn Station
+Queens,Manhattan,Sat 17:45,Kew Gardens-Union Tpke [259],34 St-Herald Sq [12],31.0,31.0,31.0,31.0,F,3.0,2,False,False,F Kew Gardens-Union Tpke-34 St-Herald Sq
+Queens,Manhattan,Sun 02:30,103 St-Corona Plaza [450],215 St [297],91.5,91.5,85.5,91.5,7 > 1,3.0,1,False,False,7 103 St-Corona Plaza-74 St-Broadway > E Jackson Hts-Roosevelt Av-7 Av > D 7 Av-125 St > A 125 St-Inwood-207 St
+Queens,Brooklyn,Wed 08:15,Parsons Blvd [256],Atlantic Av [133],56.5,56.5,56.5,63.0,F > E > J,3.0,1,False,True,F Parsons Blvd-Kew Gardens-Union Tpke > E Kew Gardens-Union Tpke-Jamaica Center-Parsons/Archer > J Jamaica Center-Parsons/Archer-Alabama Av
+Queens,Brooklyn,Wed 13:00,Broadway [4],Bay Pkwy [247],69.0,69.0,69.0,69.0,W > F,3.0,1,False,False,W Broadway-Queensboro Plaza > F 21 St-Queensbridge-Bay Pkwy
+Queens,Brooklyn,Wed 23:40,104 St [193],Junius St [349],31.5,31.5,31.5,71.5,A > L,3.0,1,False,False,A 104 St-Broadway Junction > L Broadway Junction-Livonia Av
+Queens,Brooklyn,Sat 17:45,Northern Blvd [269],York St [235],46.0,46.0,46.0,46.0,R > F,3.0,2,False,False,R Northern Blvd-Jackson Hts-Roosevelt Av > F Jackson Hts-Roosevelt Av-York St
+Queens,Brooklyn,Sun 02:30,104 St [193],Newkirk Plaza [47],59.5,59.5,59.5,79.5,A > A > Q,6.0,1,False,False,A Rockaway Blvd-Lafayette Av > Q Atlantic Av-Barclays Ctr-Newkirk Plaza
+Queens,Queens,Wed 08:15,Beach 67 St [204],Beach 44 St [206],12.0,12.0,12.0,12.0,A,3.0,1,False,False,A Beach 67 St-Beach 44 St
+Queens,Queens,Wed 13:00,88 St [191],21 St [282],49.0,49.0,49.0,49.0,A > G,3.0,1,False,False,A 88 St-Hoyt-Schermerhorn Sts > G Hoyt-Schermerhorn Sts-21 St
+Queens,Queens,Wed 23:40,75 Av [260],169 St [255],20.5,20.5,20.5,20.5,F,3.0,1,False,False,F 75 Av-169 St
+Queens,Queens,Sat 17:45,88 St [191],Middle Village-Metropolitan Av [108],34.0,34.0,34.0,34.0,A > L > M,3.0,1,False,False,A 88 St-Broadway Junction > L Broadway Junction-Myrtle-Wyckoff Avs > M Myrtle-Wyckoff Avs-Middle Village-Metropolitan Av
+Queens,Queens,Sun 02:30,Broadway [4],69 St [455],30.0,30.0,30.0,30.0,N > 7,3.0,1,False,False,N Broadway-Queensboro Plaza > 7 Court Sq-69 St
+Queens,Bronx,Wed 08:15,65 St [268],Woodlawn [378],56.5,56.5,56.5,56.5,R > 4,3.0,2,False,False,R 65 St-Lexington Av/59 St > 4 59 St-Woodlawn
+Queens,Bronx,Wed 13:00,65 St [268],Cypress Av [375],43.0,43.0,43.0,43.0,M > 6,3.0,2,False,False,M 65 St-Lexington Av/53 St > 6 51 St-Cypress Av
+Queens,Bronx,Wed 23:40,111 St [449],Nereid Av [417],89.0,89.0,89.0,89.0,7 > 2,3.0,1,False,False,7 111 St-Times Sq-42 St > 2 Times Sq-42 St-Nereid Av
+Queens,Bronx,Sat 17:45,65 St [268],167 St [218],46.9,46.9,46.9,52.0,R > 4,3.0,2,False,False,R 65 St-Lexington Av/59 St > 4 59 St-167 St
+Queens,Bronx,Sun 02:30,Forest Av [110],219 St [420],118.0,118.0,118.0,118.0,M > L > 2,3.0,1,False,False,M Forest Av-Middle Village-Metropolitan Av > M Middle Village-Metropolitan Av-Myrtle-Wyckoff Avs > L Myrtle-Wyckoff Avs-3 Av > 2 14 St-Union Sq-Fulton St > 2 Fulton St-219 St
+Queens,Staten Island,Wed 08:15,Woodhaven Blvd [83],Tompkinsville [502],114.0,114.0,114.0,114.0,Z > SIF > SI,3.0,1,False,False,Z Woodhaven Blvd-Broadway Junction > A Broadway Junction-Jay St-MetroTech > 4 Borough Hall-Bowling Green > SIF South Ferry-St George > SI St George-Tompkinsville
+Queens,Staten Island,Wed 13:00,74 St-Broadway [454],Oakwood Heights [511],117.0,117.0,117.0,117.0,7 > W > SIF > SI,3.0,1,False,False,F Jackson Hts-Roosevelt Av-Lexington Av/63 St > 5 59 St-Bowling Green > SIF South Ferry-St George > SI St George-Oakwood Heights
+Queens,Staten Island,Wed 23:40,39 Av-Dutch Kills [6],St George [501],75.0,75.0,75.0,75.0,N > SIF,3.0,1,False,False,N 39 Av-Dutch Kills-Whitehall St-South Ferry > SIF South Ferry-St George
+Queens,Staten Island,Sat 17:45,Ozone Park-Lefferts Blvd [195],Tompkinsville [502],114.0,114.0,114.0,114.0,A > R > SIF > SI,3.0,1,False,False,A Ozone Park-Lefferts Blvd-Fulton St > 4 Fulton St-Bowling Green > SIF South Ferry-St George > SI St George-Tompkinsville
+Queens,Staten Island,Sun 02:30,111 St [81],Jefferson Av [508],112.0,112.0,112.0,112.0,J > A > N > SIF > SI,3.0,2,False,False,J 111 St-Alabama Av > A Liberty Av-Jay St-MetroTech > N Jay St-MetroTech-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Jefferson Av
+Bronx,Manhattan,Wed 08:15,176 St [385],181 St [301],36.4,36.4,36.4,40.0,4 > B > A,3.0,2,False,False,B 174-175 Sts-135 St > A 135 St-181 St
+Bronx,Manhattan,Wed 13:00,Gun Hill Rd [444],6 Av [116],53.5,53.5,53.5,53.5,5 > L,3.0,1,False,False,5 Gun Hill Rd-14 St-Union Sq > L 14 St-Union Sq-6 Av
+Bronx,Manhattan,Wed 23:40,Norwood-205 St [210],116 St [393],57.5,57.5,57.5,57.5,D > 4 > 6,3.0,2,False,False,D Norwood-205 St-Bedford Park Blvd > 4 Bedford Park Blvd-Lehman College-Mosholu Pkwy > 4 Mosholu Pkwy-125 St > 6 125 St-116 St
+Bronx,Manhattan,Sat 17:45,Wakefield-241 St [416],163 St-Amsterdam Av [149],77.0,77.0,66.0,77.0,2 > 5 > C,6.0,1,False,True,2 Wakefield-241 St-138 St-Grand Concourse > 4 138 St-Grand Concourse-167 St > D 167 St-155 St > C 155 St-163 St-Amsterdam Av
+Bronx,Manhattan,Sun 02:30,Allerton Av [423],181 St [146],90.5,90.5,90.5,90.5,2 > 4 > D > A,3.0,1,False,False,2 Allerton Av-Burke Av > 2 Burke Av-149 St-Hostos > 4 149 St-Hostos-170 St > D 170 St-145 St > A 145 St-181 St
+Bronx,Brooklyn,Wed 08:15,183 St [383],Bay 50 St [70],85.5,85.5,85.5,97.5,4 > D,6.0,2,False,False,4 183 St-Burnside Av > D Tremont Av-Bay 50 St
+Bronx,Brooklyn,Wed 13:00,Van Cortlandt Park-242 St [293],Jay St-MetroTech [25],59.0,59.0,59.0,59.0,1 > A,3.0,1,False,False,1 Van Cortlandt Park-242 St-215 St > A Inwood-207 St-Jay St-MetroTech
+Bronx,Brooklyn,Wed 23:40,Fordham Rd [213],86 St [38],86.0,86.0,86.0,86.0,D > R,3.0,2,False,False,D Fordham Rd-Broadway-Lafayette St > F Broadway-Lafayette St-Jay St-MetroTech > R Jay St-MetroTech-86 St
+Bronx,Brooklyn,Sat 17:45,161 St-Yankee Stadium [219],Myrtle-Wyckoff Avs [128],46.5,46.5,46.5,46.5,4 > L,3.0,1,False,False,4 161 St-Yankee Stadium-14 St-Union Sq > L 14 St-Union Sq-Myrtle-Wyckoff Avs
+Bronx,Brooklyn,Sun 02:30,Burnside Av [384],Franklin Av-Medgar Evers College [342],73.5,73.5,73.5,73.5,4,3.0,1,False,False,4 Burnside Av-183 St > 4 183 St-Franklin Av-Medgar Evers College
+Bronx,Queens,Wed 08:15,Parkchester [366],Forest Hills-71 Av [261],61.0,61.0,61.0,61.0,6 > E,3.0,1,False,False,6 Parkchester-51 St > E Lexington Av/53 St-Forest Hills-71 Av
+Bronx,Queens,Wed 13:00,Woodlawn [378],40 St-Lowery St [459],54.5,54.5,54.5,54.5,4 > 7,3.0,1,False,False,4 Woodlawn-Grand Central-42 St > 7 Grand Central-42 St-40 St-Lowery St
+Bronx,Queens,Wed 23:40,219 St [420],33 St-Rawson St [460],75.0,75.0,75.0,75.0,2 > 7,3.0,1,False,False,2 219 St-Times Sq-42 St > 7 Times Sq-42 St-33 St-Rawson St
+Bronx,Queens,Sat 17:45,167 St [218],Briarwood [258],58.0,58.0,58.0,58.0,D > E,3.0,2,False,False,D 167 St-7 Av > E 7 Av-Briarwood
+Bronx,Queens,Sun 02:30,Middletown Rd [362],Rockaway Blvd [192],119.5,119.5,119.5,119.5,6 > E > A,3.0,2,False,False,6 Buhre Av-Hunts Point Av > 5 Simpson St-116 St > A 116 St-Rockaway Blvd
+Bronx,Bronx,Wed 08:15,Castle Hill Av [365],Buhre Av [361],10.0,10.0,10.0,10.0,6,3.0,1,False,False,6 Castle Hill Av-Buhre Av
+Bronx,Bronx,Wed 13:00,Pelham Bay Park [360],Kingsbridge Rd [212],63.1,63.1,63.1,70.0,6 > 4,3.0,1,False,False,6 Pelham Bay Park-125 St > 4 125 St-Kingsbridge Rd
+Bronx,Bronx,Wed 23:40,Nereid Av [417],225 St [419],5.0,5.0,5.0,5.0,2,3.0,1,False,False,2 Nereid Av-225 St
+Bronx,Bronx,Sat 17:45,170 St [387],Pelham Bay Park [360],46.0,46.0,46.0,46.0,4 > 6,3.0,1,False,False,4 170 St-125 St > 6 125 St-Pelham Bay Park
+Bronx,Bronx,Sun 02:30,St Lawrence Av [367],Burke Av [422],35.0,35.0,35.0,55.0,6 > 2,6.0,1,False,False,6 St Lawrence Av-Longwood Av > 2 Prospect Av-Burke Av
+Bronx,Staten Island,Wed 08:15,St Lawrence Av [367],Tottenville [522],153.0,153.0,153.0,153.0,6 > R > SIF > SI,3.0,1,False,False,6 St Lawrence Av-125 St > 4 125 St-Bowling Green > SIF South Ferry-St George > SI St George-Tottenville
+Bronx,Staten Island,Wed 13:00,Van Cortlandt Park-242 St [293],Jefferson Av [508],137.0,137.0,137.0,137.0,1 > R > SIF > SI,3.0,1,False,False,1 Van Cortlandt Park-242 St-72 St > 2 72 St-Park Place > 4 Fulton St-Bowling Green > SIF South Ferry-St George > SI St George-Jefferson Av
+Bronx,Staten Island,Wed 23:40,Brook Av [376],Great Kills [513],141.0,141.0,141.0,141.0,6 > N > SIF > SI,3.0,1,False,False,6 Brook Av-59 St > N Lexington Av/59 St-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Great Kills
+Bronx,Staten Island,Sat 17:45,Whitlock Av [370],St George [501],100.0,100.0,100.0,100.0,6 > R > SIF,3.0,1,False,False,6 Whitlock Av-3 Av-138 St > 4 138 St-Grand Concourse-Bowling Green > SIF South Ferry-St George
+Bronx,Staten Island,Sun 02:30,Fordham Rd [382],Jefferson Av [508],142.0,142.0,142.0,142.0,4 > SIF > SI,3.0,1,False,False,4 Fordham Rd-Bowling Green > SIF South Ferry-St George > SI St George-Jefferson Av
+Staten Island,Manhattan,Wed 08:15,Old Town [506],Canal St [169],72.0,72.0,72.0,72.0,SI > SIF > R,3.0,1,False,False,SI Old Town-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Canal St
+Staten Island,Manhattan,Wed 13:00,Stapleton [503],Fulton St [172],64.5,64.5,64.5,73.5,SI > SIF > 4,6.0,1,False,False,SI Stapleton-St George > SIF St George-South Ferry > 4 Bowling Green-Fulton St
+Staten Island,Manhattan,Wed 23:40,Oakwood Heights [511],Lexington Av/63 St [223],109.0,109.0,109.0,116.0,SI > SIF > 4,6.0,2,False,False,SI Oakwood Heights-St George > SIF St George-South Ferry > 4 Bowling Green-59 St
+Staten Island,Manhattan,Sat 17:45,Eltingville [514],86 St [311],113.0,113.0,113.0,121.0,SI > SIF > R > 1,6.0,1,False,False,SI Eltingville-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Rector St > 1 Rector St-86 St
+Staten Island,Manhattan,Sun 02:30,Grant City [509],28 St [404],113.0,113.0,112.8,113.0,SI > SIF > N > 6,3.0,2,False,False,SI Grant City-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-23 St
+Staten Island,Brooklyn,Wed 08:15,Great Kills [513],7 Av [240],83.5,83.5,83.5,83.5,SI > SIF > W > F,3.0,1,False,False,SI Great Kills-St George > SIF St George-South Ferry > W Whitehall St-South Ferry-Jay St-MetroTech > F Jay St-MetroTech-7 Av
+Staten Island,Brooklyn,Wed 13:00,Tompkinsville [502],Flushing Av [287],89.5,89.5,89.5,89.5,SI > SIF > R > F > G,3.0,3,False,False,SI Tompkinsville-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Jay St-MetroTech > F Jay St-MetroTech-Bergen St > G Bergen St-Flushing Av
+Staten Island,Brooklyn,Wed 23:40,Great Kills [513],Church Av [243],115.5,115.5,115.5,115.5,SI > SIF > N > F,3.0,1,False,False,SI Great Kills-St George > SIF St George-South Ferry > N Rector St-Jay St-MetroTech > F Jay St-MetroTech-Church Av
+Staten Island,Brooklyn,Sat 17:45,Jefferson Av [508],Crown Hts-Utica Av [345],100.0,100.0,100.0,100.0,SI > SIF > 4,6.0,1,False,False,SI Jefferson Av-Grant City > SI Grant City-St George > SIF St George-South Ferry > 4 Bowling Green-Crown Hts-Utica Av
+Staten Island,Brooklyn,Sun 02:30,Stapleton [503],Avenue I [246],89.5,89.5,89.5,89.5,SI > SIF > N > F,3.0,1,False,False,SI Stapleton-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Jay St-MetroTech > F Jay St-MetroTech-Avenue I
+Staten Island,Queens,Wed 08:15,Richmond Valley [519],Court Sq [462],102.5,102.5,102.5,106.0,SI > SIF > 5 > 7,6.0,3,False,False,SI Richmond Valley-St George > SIF St George-South Ferry > 5 Bowling Green-Grand Central-42 St > 7 Grand Central-42 St-Court Sq
+Staten Island,Queens,Wed 13:00,Dongan Hills [507],Jamaica Center-Parsons/Archer [278],146.0,147.5,146.0,147.5,SI > SIF > 5 > E,9.0,3,False,False,SI Dongan Hills-Grant City > SI Grant City-St George > SIF St George-South Ferry > 5 Bowling Green-Fulton St > E World Trade Center-Jamaica Center-Parsons/Archer
+Staten Island,Queens,Wed 23:40,Huguenot [516],Broad Channel [199],142.0,142.0,142.0,142.0,SI > SIF > N > A,3.0,1,False,False,SI Huguenot-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-City Hall > A Chambers St-Broad Channel
+Staten Island,Queens,Sat 17:45,Grant City [509],Seneca Av [111],121.8,121.8,113.3,121.5,SI > SIF > 4 > L,6.0,1,False,False,SI Grant City-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Jay St-MetroTech > A Jay St-MetroTech-Broadway Junction > L Broadway Junction-Myrtle-Wyckoff Avs
+Staten Island,Queens,Sun 02:30,Arthur Kill [523],Beach 105 St [202],162.5,162.5,162.5,162.5,SI > SIF > N > A > H,3.0,1,False,False,SI Arthur Kill-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Rector St > 5 Rector St-Franklin St > A Canal St-Broad Channel > H Broad Channel-Beach 105 St
+Staten Island,Bronx,Wed 08:15,Tottenville [522],E 143 St-St Mary's St [374],113.5,113.5,113.5,119.0,SI > SIF > 5 > 6,6.0,1,False,False,SI Tottenville-St George > SIF St George-South Ferry > 5 Bowling Green-125 St > 6 125 St-E 143 St-St Mary's St
+Staten Island,Bronx,Wed 13:00,New Dorp [510],Nereid Av [417],158.5,158.5,158.5,164.0,SI > SIF > 5 > 2,6.0,1,False,False,SI New Dorp-St George > SIF St George-South Ferry > 5 Bowling Green-149 St-Hostos > 2 149 St-Hostos-Nereid Av
+Staten Island,Bronx,Wed 23:40,Oakwood Heights [511],Bedford Park Blvd-Lehman College [380],141.5,141.5,141.5,141.5,SI > SIF > 4,6.0,1,False,False,SI Oakwood Heights-St George > SIF St George-South Ferry > 4 Bowling Green-Bedford Park Blvd-Lehman College
+Staten Island,Bronx,Sat 17:45,Bay Terrace [512],Bronx Park East [425],128.5,128.5,128.5,139.0,SI > SIF > 2,6.0,1,False,False,SI Bay Terrace-St George > SIF St George-South Ferry > 2 Bowling Green-Bronx Park East
+Staten Island,Bronx,Sun 02:30,Tompkinsville [502],182-183 Sts [214],132.8,132.8,132.8,136.0,SI > SIF > 4,6.0,1,False,False,SI Tompkinsville-St George > SIF St George-South Ferry > 4 Bowling Green-183 St
+Staten Island,Staten Island,Wed 08:15,Arthur Kill [523],Great Kills [513],17.0,17.0,17.0,17.0,SI,0.0,1,False,False,SI Arthur Kill-Great Kills
+Staten Island,Staten Island,Wed 13:00,Stapleton [503],Arthur Kill [523],45.0,45.0,45.0,45.0,SI,0.0,1,False,False,SI Stapleton-Arthur Kill
+Staten Island,Staten Island,Wed 23:40,Bay Terrace [512],Oakwood Heights [511],12.0,12.0,12.0,12.0,SI,0.0,1,False,False,SI Bay Terrace-Oakwood Heights
+Staten Island,Staten Island,Sat 17:45,Dongan Hills [507],Tompkinsville [502],25.0,25.0,25.0,25.0,SI,3.0,1,False,False,SI Dongan Hills-Grant City > SI Grant City-Tompkinsville
+Staten Island,Staten Island,Sun 02:30,Great Kills [513],Oakwood Heights [511],22.0,22.0,22.0,22.0,SI,0.0,1,False,False,SI Great Kills-Huguenot > SI Huguenot-Oakwood Heights
+Manhattan,Manhattan,Wed 08:15,181 St [301],145 St [437],36.5,36.5,36.5,36.5,1 > 3,3.0,1,False,False,1 181 St-96 St > 3 96 St-145 St
+Manhattan,Manhattan,Wed 13:00,Canal St [104],Chambers St [105],5.5,5.5,5.5,5.5,J,3.0,2,False,False,J Canal St-Chambers St
+Manhattan,Manhattan,Wed 23:40,51 St [401],5 Av/59 St [8],14.5,14.5,14.5,21.0,6,3.0,1,False,False,6 51 St-59 St
+Manhattan,Manhattan,Sat 17:45,Fulton St [106],145 St [304],45.2,45.2,45.0,45.0,A,3.0,1,False,False,2 Fulton St-Wall St > 1 Rector St-145 St
+Manhattan,Manhattan,Sun 02:30,34 St-Herald Sq [12],18 St [321],18.0,18.0,8.0,18.0,N > 1,3.0,2,False,False,5 34 St-Penn Station-18 St
+Manhattan,Brooklyn,Wed 08:15,Delancey St-Essex St [233],Court St [24],12.7,12.7,12.7,15.5,F,3.0,1,False,False,F Delancey St-Essex St-Jay St-MetroTech
+Manhattan,Brooklyn,Wed 13:00,50 St [162],Lorimer St [99],37.0,37.0,31.4,37.0,C > M,3.0,1,False,False,E 50 St-Court Sq-23 St > G Court Sq-Broadway
+Manhattan,Brooklyn,Wed 23:40,42 St-Port Authority Bus Terminal [163],4 Av-9 St [239],37.0,37.0,37.0,37.0,A > F,3.0,1,False,False,E 42 St-Port Authority Bus Terminal-7 Av > F 57 St-4 Av-9 St
+Manhattan,Brooklyn,Sat 17:45,168 St [148],Livonia Av [135],57.0,57.0,57.0,57.0,A > L,3.0,1,False,False,A 168 St-Broadway Junction > L Broadway Junction-Livonia Av
+Manhattan,Brooklyn,Sun 02:30,47-50 Sts-Rockefeller Ctr [225],Myrtle-Wyckoff Avs [128],46.0,46.0,46.0,46.0,F > L,3.0,1,False,False,D 47-50 Sts-Rockefeller Ctr-59 St-Columbus Circle > A 59 St-Columbus Circle-14 St > L 8 Av-Myrtle-Wyckoff Avs
+Manhattan,Queens,Wed 08:15,14 St [322],36 St [272],20.0,20.0,20.0,20.0,M,3.0,1,False,False,M 14 St-36 St
+Manhattan,Queens,Wed 13:00,59 St-Columbus Circle [315],104 St [193],60.0,60.0,60.0,60.0,A,3.0,1,False,False,A 59 St-Columbus Circle-Rockaway Blvd
+Manhattan,Queens,Wed 23:40,207 St [298],85 St-Forest Pkwy [84],98.0,98.0,98.0,98.0,A > J,3.0,2,False,False,1 207 St-96 St > 2 96 St-Wall St > J Broad St-85 St-Forest Pkwy
+Manhattan,Queens,Sat 17:45,South Ferry [330],Grand Av-Newtown [265],,,48.0,58.0,-,,0,False,False,4 Bowling Green-59 St > R Lexington Av/59 St-Grand Av-Newtown
+Manhattan,Queens,Sun 02:30,Grand St [231],111 St [81],53.0,53.0,53.0,73.0,J,3.0,3,False,False,J Canal St-111 St
+Manhattan,Bronx,Wed 08:15,8 Av [115],E 180 St [426],46.5,46.5,46.5,46.5,L > 5,3.0,2,False,False,L 8 Av-14 St-Union Sq > 5 14 St-Union Sq-E 180 St
+Manhattan,Bronx,Wed 13:00,Wall St [333],231 St [295],50.0,50.0,50.0,50.0,2 > 1,3.0,2,False,False,2 Wall St-72 St > 1 72 St-231 St
+Manhattan,Bronx,Wed 23:40,Cathedral Pkwy (110 St) [308],183 St [383],42.3,42.3,42.3,62.5,1 > D,6.0,1,False,False,1 Cathedral Pkwy (110 St)-145 St > D 145 St-182-183 Sts
+Manhattan,Bronx,Sat 17:45,14 St-Union Sq [117],Burnside Av [384],31.5,31.5,31.5,31.5,4,3.0,1,False,False,4 14 St-Union Sq-Burnside Av
+Manhattan,Bronx,Sun 02:30,207 St [298],138 St-Grand Concourse [391],62.0,62.0,62.0,62.0,1 > 5 > 2,3.0,2,False,False,1 207 St-59 St-Columbus Circle > 5 59 St-Columbus Circle-3 Av-149 St > 2 3 Av-149 St-138 St-Grand Concourse
+Manhattan,Staten Island,Wed 08:15,42 St-Port Authority Bus Terminal [163],Great Kills [513],106.0,106.0,106.0,106.0,E > W > SIF > SI,3.0,2,False,False,E 42 St-Port Authority Bus Terminal-World Trade Center > W Cortlandt St-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Great Kills
+Manhattan,Staten Island,Wed 13:00,59 St-Columbus Circle [161],Jefferson Av [508],112.0,112.0,112.0,112.0,1 > R > SIF > SI,3.0,2,False,False,1 59 St-Columbus Circle-Times Sq-42 St > 2 Times Sq-42 St-Park Place > 4 Fulton St-Bowling Green > SIF South Ferry-St George > SI St George-Jefferson Av
+Manhattan,Staten Island,Wed 23:40,215 St [297],Pleasant Plains [518],151.0,151.0,151.0,151.0,1 > N > SIF > SI,3.0,2,False,False,1 215 St-Marble Hill-225 St > 1 Marble Hill-225 St-96 St > 2 96 St-Park Place > J Chambers St-Broad St > SIF South Ferry-St George > SI St George-Pleasant Plains
+Manhattan,Staten Island,Sat 17:45,103 St [395],New Dorp [510],130.0,130.0,100.0,130.0,6 > R > SIF > SI,3.0,1,False,False,6 103 St-86 St > 4 86 St-Bowling Green > SIF South Ferry-St George > SI St George-New Dorp
+Manhattan,Staten Island,Sun 02:30,51 St [401],Oakwood Heights [511],87.0,87.0,87.0,117.0,4 > SIF > SI,3.0,1,False,False,4 51 St-Bowling Green > SIF South Ferry-St George > SI St George-Oakwood Heights
+Brooklyn,Manhattan,Wed 08:15,Bay 50 St [70],14 St [166],55.5,55.5,55.5,55.5,D > A,3.0,1,False,False,D Bay 50 St-W 4 St-Wash Sq > E W 4 St-Wash Sq-14 St
+Brooklyn,Manhattan,Wed 13:00,Atlantic Av-Barclays Ctr [27],World Trade Center [171],16.5,16.5,16.3,16.5,2,3.0,1,False,False,5 Atlantic Av-Barclays Ctr-Fulton St
+Brooklyn,Manhattan,Wed 23:40,Prospect Av [30],Fulton St [106],18.5,18.5,18.5,18.5,R > A,3.0,1,False,False,R Prospect Av-Jay St-MetroTech > A Jay St-MetroTech-Fulton St
+Brooklyn,Manhattan,Sat 17:45,Van Siclen Av [90],18 St [321],50.5,50.5,48.6,50.5,J > L > 1,3.0,2,False,False,J Van Siclen Av-Broadway Junction > L Broadway Junction-6 Av
+Brooklyn,Manhattan,Sun 02:30,York St [235],City Hall [20],26.0,26.0,26.0,33.0,F > A,3.0,2,False,False,F York St-W 4 St-Wash Sq > A W 4 St-Wash Sq-Chambers St
+Brooklyn,Brooklyn,Wed 08:15,8 Av [71],Montrose Av [124],46.0,46.0,46.0,46.0,N > L,3.0,1,False,False,N 8 Av-14 St-Union Sq > L 14 St-Union Sq-Montrose Av
+Brooklyn,Brooklyn,Wed 13:00,Court St [24],Franklin Av [178],19.5,19.5,13.5,19.5,R > A > C,3.0,3,False,False,C Jay St-MetroTech-Franklin Av
+Brooklyn,Brooklyn,Wed 23:40,Jefferson St [126],Sheepshead Bay [54],76.0,76.0,76.0,76.0,L > Q,3.0,1,False,False,L Jefferson St-14 St-Union Sq > N 14 St-Union Sq-34 St-Herald Sq > Q 34 St-Herald Sq-Sheepshead Bay
+Brooklyn,Brooklyn,Sat 17:45,Myrtle-Wyckoff Avs [128],New Lots Av [352],24.5,24.5,24.5,56.5,L > 4,3.0,1,False,False,L Myrtle-Wyckoff Avs-Livonia Av > 4 Junius St-New Lots Av
+Brooklyn,Brooklyn,Sun 02:30,Sutter Av [134],Coney Island-Stillwell Av [58],89.0,89.0,80.5,99.0,L > A > N,6.0,2,False,False,L Sutter Av-Atlantic Av > A Broadway Junction-Lafayette Av > Q Atlantic Av-Barclays Ctr-Coney Island-Stillwell Av
+Brooklyn,Queens,Wed 08:15,Bushwick Av-Aberdeen St [131],Beach 60 St [205],42.0,42.0,42.0,42.0,A,3.0,2,False,False,L Bushwick Av-Aberdeen St-Broadway Junction > A Broadway Junction-Beach 60 St
+Brooklyn,Queens,Wed 13:00,79 St [65],121 St [80],82.5,82.5,82.5,82.5,D > J,6.0,2,False,True,D 79 St-Grand St > J Bowery-121 St
+Brooklyn,Queens,Wed 23:40,Flushing Av [287],Beach 90 St [200],64.5,64.5,64.5,113.5,J > A > H,3.0,2,False,False,J Lorimer St-Broadway Junction > A Broadway Junction-Broad Channel > H Broad Channel-Beach 90 St
+Brooklyn,Queens,Sat 17:45,25 St [31],111 St [194],54.5,54.5,54.5,54.5,R > A,3.0,1,False,False,R 25 St-Jay St-MetroTech > A Jay St-MetroTech-111 St
+Brooklyn,Queens,Sun 02:30,Cypress Hills [86],Grand Av-Newtown [265],40.0,40.0,40.0,40.0,J > E,3.0,1,False,False,J Cypress Hills-Jamaica Center-Parsons/Archer > E Jamaica Center-Parsons/Archer-Grand Av-Newtown
+Brooklyn,Bronx,Wed 08:15,8 Av [71],Hunts Point Av [371],70.0,70.0,70.0,70.0,N > 6,3.0,1,False,False,N 8 Av-14 St-Union Sq > 6 14 St-Union Sq-Hunts Point Av
+Brooklyn,Bronx,Wed 13:00,Beverley Rd [45],167 St [388],62.0,62.0,62.0,62.0,Q > 4,3.0,1,False,False,Q Beverley Rd-Atlantic Av-Barclays Ctr > 4 Atlantic Av-Barclays Ctr-167 St
+Brooklyn,Bronx,Wed 23:40,9 Av [59],Bedford Park Blvd [211],81.5,81.5,81.5,81.5,D,3.0,1,False,False,D 9 Av-50 St > D 50 St-Bedford Park Blvd
+Brooklyn,Bronx,Sat 17:45,Bay Pkwy [76],Bedford Park Blvd [211],85.5,85.5,85.5,85.5,N > D,3.0,1,False,False,N Bay Pkwy-36 St > D 36 St-Bedford Park Blvd
+Brooklyn,Bronx,Sun 02:30,77 St [37],3 Av-149 St [434],96.0,96.0,94.0,94.0,R > 2,3.0,1,False,False,R 77 St-Atlantic Av-Barclays Ctr > 4 Atlantic Av-Barclays Ctr-Wall St > 5 Rector St-3 Av-149 St
+Brooklyn,Staten Island,Wed 08:15,Broadway Junction [92],Grant City [509],98.0,98.0,98.0,98.0,J > SIF > SI,3.0,1,False,False,A Broadway Junction-Jay St-MetroTech > R Jay St-MetroTech-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Grant City
+Brooklyn,Staten Island,Wed 13:00,Rockaway Av [183],Great Kills [513],121.0,121.0,121.0,121.0,C > R > SIF > SI,3.0,1,False,False,C Rockaway Av-Jay St-MetroTech > 5 Borough Hall-Bowling Green > SIF South Ferry-St George > SI St George-Great Kills
+Brooklyn,Staten Island,Wed 23:40,Cortelyou Rd [46],Stapleton [503],91.0,91.0,91.0,91.0,Q > R > SIF > SI,3.0,1,False,False,Q Cortelyou Rd-Atlantic Av-Barclays Ctr > 4 Atlantic Av-Barclays Ctr-Bowling Green > SIF South Ferry-St George > SI St George-Stapleton
+Brooklyn,Staten Island,Sat 17:45,Broadway Junction [132],Prince's Bay [517],114.0,114.0,114.0,114.0,A > R > SIF > SI,3.0,1,False,False,A Broadway Junction-Jay St-MetroTech > 4 Borough Hall-Bowling Green > SIF South Ferry-St George > SI St George-Prince's Bay
+Brooklyn,Staten Island,Sun 02:30,Van Siclen Av [351],Bay Terrace [512],119.0,119.0,119.0,119.0,4 > SIF > SI,3.0,1,False,False,4 Van Siclen Av-Bowling Green > SIF South Ferry-St George > SI St George-Bay Terrace
+Queens,Manhattan,Wed 08:15,Far Rockaway-Mott Av [209],110 St [394],97.5,97.5,97.5,97.5,A > 5 > 6,3.0,2,False,False,A Far Rockaway-Mott Av-Fulton St > 5 Fulton St-86 St > 6 86 St-110 St
+Queens,Manhattan,Wed 13:00,21 St [282],Canal St [410],29.5,29.5,29.5,35.0,7 > Q,3.0,3,False,False,7 Hunters Point Av-Times Sq-42 St > Q Times Sq-42 St-Canal St
+Queens,Manhattan,Wed 23:40,36 St [272],155 St [220],36.0,36.0,36.0,36.0,E > D,3.0,1,False,False,E 36 St-7 Av > D 7 Av-155 St
+Queens,Manhattan,Sat 17:45,169 St [255],59 St-Columbus Circle [161],45.8,45.8,45.8,53.5,F,3.0,1,False,False,F 169 St-57 St
+Queens,Manhattan,Sun 02:30,Jackson Hts-Roosevelt Av [267],215 St [297],71.5,71.5,65.5,71.5,E > 1,3.0,2,False,False,E Jackson Hts-Roosevelt Av-7 Av > D 7 Av-125 St > A 125 St-Inwood-207 St
+Queens,Brooklyn,Wed 08:15,Jamaica-179 St [254],Atlantic Av-Barclays Ctr [338],65.0,65.0,65.0,65.0,F > B,3.0,1,False,False,F Jamaica-179 St-42 St-Bryant Pk > B 42 St-Bryant Pk-Atlantic Av-Barclays Ctr
+Queens,Brooklyn,Wed 13:00,Woodhaven Blvd [83],Borough Hall [415],47.0,47.0,43.3,47.0,J > A > R,3.0,4,False,False,J Woodhaven Blvd-Broadway Junction > A Broadway Junction-Jay St-MetroTech
+Queens,Brooklyn,Wed 23:40,111 St [449],Bay Pkwy [68],83.0,83.0,83.0,83.0,7 > D,3.0,1,False,False,7 111 St-5 Av > D 42 St-Bryant Pk-Bay Pkwy
+Queens,Brooklyn,Sat 17:45,36 Av [5],Newkirk Av-Little Haiti [358],68.5,68.5,68.5,68.5,N > 2,3.0,1,False,False,N 36 Av-Lexington Av/59 St > 2 59 St-Newkirk Av-Little Haiti
+Queens,Brooklyn,Sun 02:30,Seneca Av [111],Broadway Junction [92],36.0,36.0,36.0,36.0,L,3.0,2,False,False,L Myrtle-Wyckoff Avs-DeKalb Av > L Jefferson St-Broadway Junction
+Queens,Queens,Wed 08:15,39 Av-Dutch Kills [6],Parsons Blvd [256],33.5,33.5,33.5,39.0,N > F,6.0,3,False,False,N 39 Av-Dutch Kills-Queensboro Plaza > F 21 St-Queensbridge-Parsons Blvd
+Queens,Queens,Wed 13:00,Beach 98 St [201],Northern Blvd [269],96.0,96.0,96.0,96.0,H > A > M,3.0,2,False,False,H Beach 98 St-Broad Channel > A Broad Channel-Broadway Junction > M Broadway Junction-Northern Blvd
+Queens,Queens,Wed 23:40,Jamaica Center-Parsons/Archer [278],65 St [268],24.5,24.5,24.5,24.5,E,3.0,1,False,False,E Jamaica Center-Parsons/Archer-65 St
+Queens,Queens,Sat 17:45,Ozone Park-Lefferts Blvd [195],104 St [193],20.0,20.0,20.0,20.0,A,3.0,1,False,False,A Ozone Park-Lefferts Blvd-104 St
+Queens,Queens,Sun 02:30,Jackson Hts-Roosevelt Av [267],Elmhurst Av [266],11.5,11.5,11.5,11.5,E,3.0,1,False,False,E Jackson Hts-Roosevelt Av-65 St > E 65 St-Elmhurst Av
+Queens,Bronx,Wed 08:15,21 St-Queensbridge [221],Mt Eden Av [386],40.0,40.0,40.0,44.0,F > 4,3.0,2,False,False,F 21 St-Queensbridge-Lexington Av/63 St > 4 59 St-Mt Eden Av
+Queens,Bronx,Wed 13:00,Rockaway Blvd [192],225 St [419],93.5,93.5,93.5,93.5,A > 2,3.0,1,False,False,A Rockaway Blvd-Hoyt-Schermerhorn Sts > 2 Hoyt St-225 St
+Queens,Bronx,Wed 23:40,36 Av [5],Castle Hill Av [365],55.0,55.0,55.0,55.0,N > 6,3.0,1,False,False,N 36 Av-Lexington Av/59 St > 6 59 St-Castle Hill Av
+Queens,Bronx,Sat 17:45,40 St-Lowery St [459],174 St [428],51.0,51.0,51.0,51.0,7 > 2,3.0,1,False,False,7 40 St-Lowery St-Grand Central-42 St > 2 Grand Central-42 St-174 St
+Queens,Bronx,Sun 02:30,Woodhaven Blvd [83],225 St [419],119.5,119.5,119.5,119.5,J > 2,3.0,1,False,False,J Woodhaven Blvd-Alabama Av > A Liberty Av-Lafayette Av > Q Atlantic Av-Barclays Ctr-7 Av > 2 Grand Army Plaza-225 St
+Queens,Staten Island,Wed 08:15,Steinway St [271],Huguenot [516],112.0,112.0,112.0,112.0,M > W > SIF > SI,3.0,1,False,False,M Steinway St-Lexington Av/53 St > 6 51 St-Grand Central-42 St > 4 Grand Central-42 St-Bowling Green > SIF South Ferry-St George > SI St George-Huguenot
+Queens,Staten Island,Wed 13:00,65 St [268],Old Town [506],108.0,108.0,108.0,108.0,R > SIF > SI,3.0,1,False,False,M 65 St-Lexington Av/53 St > 4 59 St-Bowling Green > SIF South Ferry-St George > SI St George-Old Town
+Queens,Staten Island,Wed 23:40,Seneca Av [111],Dongan Hills [507],130.0,130.0,130.0,130.0,L > N > SIF > SI,3.0,2,False,False,L Myrtle-Wyckoff Avs-14 St-Union Sq > N 14 St-Union Sq-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Dongan Hills
+Queens,Staten Island,Sat 17:45,121 St [80],Tottenville [522],153.0,153.0,153.0,153.0,J > SIF > SI,3.0,1,False,False,J 121 St-Sutphin Blvd-Archer Av-JFK Airport > E Sutphin Blvd-Archer Av-JFK Airport-Lexington Av/53 St > 6 51 St-Grand Central-42 St > 4 Grand Central-42 St-Bowling Green > SIF South Ferry-St George > SI St George-Tottenville
+Queens,Staten Island,Sun 02:30,Court Sq [462],Grant City [509],113.0,113.0,113.0,113.0,7 > N > SIF > SI,3.0,2,False,False,N Queensboro Plaza-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Grant City
+Bronx,Manhattan,Wed 08:15,St Lawrence Av [367],Delancey St-Essex St [233],58.0,58.0,58.0,58.0,6 > F,3.0,1,False,False,6 St Lawrence Av-Bleecker St > F Broadway-Lafayette St-Delancey St-Essex St
+Bronx,Manhattan,Wed 13:00,Cypress Av [375],50 St [316],31.7,31.7,31.7,34.5,6 > R,3.0,1,False,False,6 Cypress Av-125 St > 4 125 St-59 St > R Lexington Av/59 St-49 St
+Bronx,Manhattan,Wed 23:40,Pelham Pkwy [424],Harlem-148 St [436],42.5,42.5,42.5,42.5,2 > 3,3.0,1,False,False,2 Pelham Pkwy-116 St > 3 116 St-Harlem-148 St
+Bronx,Manhattan,Sat 17:45,Wakefield-241 St [416],Grand Central-42 St [465],51.0,51.0,51.0,51.0,2,3.0,1,False,False,2 Wakefield-241 St-Grand Central-42 St
+Bronx,Manhattan,Sun 02:30,219 St [420],Canal St [325],76.4,76.4,76.4,84.0,2 > A,3.0,2,False,False,2 225 St-Fulton St > A Fulton St-Canal St
+Bronx,Brooklyn,Wed 08:15,Fordham Rd [382],Newkirk Plaza [47],66.5,66.5,66.5,76.0,D > B,3.0,3,False,False,D Fordham Rd-59 St-Columbus Circle > B 59 St-Columbus Circle-Newkirk Plaza
+Bronx,Brooklyn,Wed 13:00,Allerton Av [423],Knickerbocker Av [113],85.0,85.0,85.0,,2 > L,6.0,1,False,False,2 Allerton Av-14 St > L 8 Av-DeKalb Av
+Bronx,Brooklyn,Wed 23:40,Simpson St [430],Avenue N [248],89.5,89.5,89.5,89.5,2 > F,3.0,1,False,False,6 Hunts Point Av-59 St > F Lexington Av/63 St-Avenue N
+Bronx,Brooklyn,Sat 17:45,Gun Hill Rd [421],Canarsie-Rockaway Pkwy [138],82.0,82.0,82.0,82.0,2 > L,3.0,1,False,False,2 Gun Hill Rd-14 St-Union Sq > L 14 St-Union Sq-Canarsie-Rockaway Pkwy
+Bronx,Brooklyn,Sun 02:30,219 St [420],Pennsylvania Av [350],107.1,107.1,107.1,112.5,2 > L,3.0,2,False,False,2 225 St-14 St-Union Sq > L 14 St-Union Sq-Livonia Av
+Bronx,Queens,Wed 08:15,231 St [295],Mets-Willets Point [448],69.0,69.0,69.0,69.0,1 > A > E > 7,3.0,4,False,False,1 231 St-168 St-Washington Hts > A 168 St-42 St-Port Authority Bus Terminal > E 42 St-Port Authority Bus Terminal-Jackson Hts-Roosevelt Av > 7 74 St-Broadway-Mets-Willets Point
+Bronx,Queens,Wed 13:00,219 St [420],30 Av [3],67.5,67.5,67.5,67.5,2 > 5 > N,3.0,2,False,False,2 219 St-E 180 St > 5 E 180 St-59 St > N Lexington Av/59 St-30 Av
+Bronx,Queens,Wed 23:40,Morrison Av-Soundview [368],30 Av [3],47.0,47.0,47.0,47.0,6 > N,3.0,1,False,False,6 Morrison Av-Soundview-59 St > N Lexington Av/59 St-30 Av
+Bronx,Queens,Sat 17:45,170 St [217],21 St [282],41.0,41.0,41.0,52.5,4 > 7,3.0,3,False,False,4 170 St-Grand Central-42 St > 7 Grand Central-42 St-Hunters Point Av
+Bronx,Queens,Sun 02:30,Hunts Point Av [371],Aqueduct-N Conduit Av [197],103.5,103.5,103.5,103.5,6 > E > A,3.0,3,False,False,5 Simpson St-116 St > A 116 St-Aqueduct-N Conduit Av
+Bronx,Bronx,Wed 08:15,Wakefield-241 St [416],Buhre Av [361],57.0,57.0,57.0,80.0,2 > 6,6.0,1,False,False,2 Wakefield-241 St-Prospect Av > 6 Longwood Av-Buhre Av
+Bronx,Bronx,Wed 13:00,Kingsbridge Rd [381],Cypress Av [375],35.0,35.0,35.0,35.0,4 > 6,3.0,1,False,False,4 Kingsbridge Rd-125 St > 6 125 St-Cypress Av
+Bronx,Bronx,Wed 23:40,Simpson St [430],Allerton Av [423],15.0,15.0,15.0,15.0,2,3.0,1,False,False,2 Simpson St-Allerton Av
+Bronx,Bronx,Sat 17:45,Longwood Av [372],170 St [217],33.4,33.4,33.4,34.0,6 > 4,3.0,1,False,False,6 Longwood Av-125 St > 4 125 St-170 St
+Bronx,Bronx,Sun 02:30,Baychester Av [443],174-175 Sts [216],69.0,69.0,69.0,70.0,5 > 4,3.0,1,False,False,5 Baychester Av-149 St-Hostos > 4 149 St-Hostos-176 St
+Bronx,Staten Island,Wed 08:15,Morrison Av-Soundview [368],Annadale [515],140.0,140.0,140.0,140.0,6 > R > SIF > SI,3.0,1,False,False,6 Morrison Av-Soundview-125 St > 4 125 St-Bowling Green > SIF South Ferry-St George > SI St George-Annadale
+Bronx,Staten Island,Wed 13:00,167 St [388],Bay Terrace [512],119.0,119.0,119.0,119.0,4 > SIF > SI,3.0,1,False,False,4 167 St-Bowling Green > SIF South Ferry-St George > SI St George-Bay Terrace
+Bronx,Staten Island,Wed 23:40,E 180 St [426],Clifton [504],123.0,123.0,123.0,123.0,2 > N > SIF > SI,3.0,1,False,False,2 E 180 St-149 St-Hostos > 4 149 St-Hostos-Bowling Green > SIF South Ferry-St George > SI St George-Clifton
+Bronx,Staten Island,Sat 17:45,182-183 Sts [214],St George [501],100.0,100.0,100.0,100.0,4 > SIF,3.0,2,False,False,D 182-183 Sts-Kingsbridge Rd > 4 Kingsbridge Rd-Bowling Green > SIF South Ferry-St George
+Bronx,Staten Island,Sun 02:30,176 St [385],Stapleton [503],101.0,101.0,101.0,131.0,D > N > SIF > SI,6.0,2,False,False,D 174-175 Sts-7 Av > N 57 St-7 Av-Whitehall St-South Ferry > SIF South Ferry-St George > SI St George-Stapleton
+Staten Island,Manhattan,Wed 08:15,Stapleton [503],86 St [397],81.5,81.5,81.5,87.5,SI > SIF > 4,6.0,1,False,False,SI Stapleton-St George > SIF St George-South Ferry > 4 Bowling Green-86 St
+Staten Island,Manhattan,Wed 13:00,New Dorp [510],Wall St [333],95.4,95.4,95.4,106.0,SI > SIF > 5,6.0,2,False,False,SI New Dorp-St George > SIF St George-South Ferry > 5 Bowling Green-Wall St
+Staten Island,Manhattan,Wed 23:40,Grasmere [505],14 St-Union Sq [15],94.0,94.0,94.0,94.0,SI > SIF > N,3.0,1,False,False,SI Grasmere-Grant City > SI Grant City-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-14 St-Union Sq
+Staten Island,Manhattan,Sat 17:45,Grasmere [505],Cathedral Pkwy (110 St) [155],122.0,122.0,122.0,122.0,SI > SIF > R > C,3.0,1,False,False,SI Grasmere-Grant City > SI Grant City-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Jay St-MetroTech > C Hoyt-Schermerhorn Sts-Cathedral Pkwy (110 St)
+Staten Island,Manhattan,Sun 02:30,St George [501],Roosevelt Island [222],68.5,68.5,68.5,68.5,SIF > N > F,3.0,1,False,False,SIF St George-South Ferry > N Whitehall St-South Ferry-Prince St > F Broadway-Lafayette St-Roosevelt Island
+Staten Island,Brooklyn,Wed 08:15,Bay Terrace [512],Bay Pkwy [247],95.0,95.0,95.0,95.0,SI > SIF > W > F,3.0,1,False,False,SI Bay Terrace-St George > SIF St George-South Ferry > W Whitehall St-South Ferry-Jay St-MetroTech > F Jay St-MetroTech-Bay Pkwy
+Staten Island,Brooklyn,Wed 13:00,Grasmere [505],Bedford Av [120],81.0,81.0,81.0,86.0,SI > SIF > 4 > L,6.0,2,False,False,SI Grasmere-St George > SIF St George-South Ferry > 4 Bowling Green-14 St-Union Sq > L 14 St-Union Sq-Bedford Av
+Staten Island,Brooklyn,Wed 23:40,Arthur Kill [523],Shepherd Av [187],142.0,142.0,142.0,142.0,SI > SIF > N > A,3.0,1,False,False,SI Arthur Kill-Tottenville > SI Tottenville-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Jay St-MetroTech > A Jay St-MetroTech-Shepherd Av
+Staten Island,Brooklyn,Sat 17:45,Stapleton [503],Avenue J [49],109.0,109.0,109.0,109.0,SI > SIF > R > Q,3.0,1,False,False,SI Stapleton-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-Jay St-MetroTech > Q DeKalb Av-Avenue J
+Staten Island,Brooklyn,Sun 02:30,Old Town [506],Union St [28],73.5,73.5,73.5,73.5,SI > SIF > N,3.0,1,False,False,SI Old Town-St George > SIF St George-South Ferry > N Whitehall St-South Ferry-Union St
+Staten Island,Queens,Wed 08:15,Great Kills [513],Ozone Park-Lefferts Blvd [195],105.0,105.0,105.0,105.0,SI > SIF > W > A,3.0,1,False,False,SI Great Kills-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-City Hall > A Chambers St-Ozone Park-Lefferts Blvd
+Staten Island,Queens,Wed 13:00,Eltingville [514],Jackson Hts-Roosevelt Av [267],123.5,123.5,123.5,133.0,SI > SIF > 5 > F,6.0,2,False,False,SI Eltingville-Huguenot > SI Huguenot-St George > SIF St George-South Ferry > 5 Bowling Green-59 St > F Lexington Av/63 St-Jackson Hts-Roosevelt Av
+Staten Island,Queens,Wed 23:40,Richmond Valley [519],75 St-Elderts Ln [85],156.5,156.5,156.5,156.5,SI > SIF > J,6.0,1,False,False,SI Richmond Valley-Tottenville > SI Tottenville-St George > SIF St George-South Ferry > J Broad St-75 St-Elderts Ln
+Staten Island,Queens,Sat 17:45,Eltingville [514],Northern Blvd [269],112.5,112.5,112.5,122.5,SI > SIF > 4 > R,6.0,2,False,False,SI Eltingville-St George > SIF St George-South Ferry > 4 Bowling Green-59 St > R Lexington Av/59 St-Northern Blvd
+Staten Island,Queens,Sun 02:30,Old Town [506],Jackson Hts-Roosevelt Av [267],96.5,96.5,96.5,110.0,SI > SIF > 2 > F,6.0,2,False,False,SI Old Town-St George > SIF St George-South Ferry > 2 Bowling Green-59 St > F Lexington Av/63 St-Jackson Hts-Roosevelt Av
+Staten Island,Bronx,Wed 08:15,Great Kills [513],231 St [295],119.0,119.0,112.0,119.0,SI > SIF > R > 1,3.0,1,False,False,SI Great Kills-St George > SIF St George-South Ferry > R Whitehall St-South Ferry-City Hall > 3 Park Place-72 St > 1 72 St-231 St
+Staten Island,Bronx,Wed 13:00,Oakwood Heights [511],Buhre Av [361],145.0,145.0,145.0,153.0,SI > SIF > 5 > 6,6.0,1,False,False,SI Oakwood Heights-St George > SIF St George-South Ferry > 5 Bowling Green-Grand Central-42 St > 6 Grand Central-42 St-Buhre Av
+Staten Island,Bronx,Wed 23:40,Annadale [515],Baychester Av [443],152.5,152.5,152.5,152.5,SI > SIF > 4 > 2 > 5,6.0,1,False,False,SI Annadale-St George > SIF St George-South Ferry > 4 Bowling Green-149 St-Hostos > 2 149 St-Hostos-E 180 St > 5 E 180 St-Baychester Av
+Staten Island,Bronx,Sat 17:45,St George [501],Freeman St [429],85.0,85.0,85.0,97.0,SIF > 2,3.0,1,False,False,SIF St George-South Ferry > 2 Bowling Green-Freeman St
+Staten Island,Bronx,Sun 02:30,Tompkinsville [502],Castle Hill Av [365],132.0,132.0,132.0,132.0,SI > SIF > 2 > 6,6.0,1,False,False,SI Tompkinsville-St George > SIF St George-South Ferry > J Broad St-Chambers St > 6 Brooklyn Bridge-City Hall-Castle Hill Av
+Staten Island,Staten Island,Wed 08:15,Jefferson Av [508],Dongan Hills [507],2.0,2.0,2.0,2.0,SI,0.0,1,False,False,SI Jefferson Av-Dongan Hills
+Staten Island,Staten Island,Wed 13:00,Stapleton [503],Oakwood Heights [511],27.0,27.0,27.0,27.0,SI,0.0,1,False,False,SI Stapleton-Oakwood Heights
+Staten Island,Staten Island,Wed 23:40,Arthur Kill [523],Pleasant Plains [518],28.0,28.0,28.0,28.0,SI,0.0,1,False,False,SI Arthur Kill-Tottenville > SI Tottenville-Pleasant Plains
+Staten Island,Staten Island,Sat 17:45,Prince's Bay [517],Annadale [515],29.0,29.0,29.0,29.0,SI,0.0,1,False,False,SI Prince's Bay-Annadale
+Staten Island,Staten Island,Sun 02:30,Annadale [515],Dongan Hills [507],29.0,29.0,29.0,29.0,SI,0.0,1,False,False,SI Annadale-Huguenot > SI Huguenot-Dongan Hills
