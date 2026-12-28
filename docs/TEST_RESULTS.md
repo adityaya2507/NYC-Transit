@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-28 · CX-50 · Codex
+
+At 8e31483 the three new tests produced four failures including subtests. With the guard, 98 passed across test_arrival_refresh, test_arrival_freshness, test_arrivals_reach, test_live_cancelled, test_rail_cancelled and test_transit. No skips. Local fixtures only.
+
 ## 2026-12-27 · Muse · MU-07 health-test fixture
 
 Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite runs in CI
