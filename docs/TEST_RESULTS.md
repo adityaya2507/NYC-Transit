@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-28 · CX-51 · 3d85fd9 against 51b14fd
+
+Both new regression tests errored before the fix and passed after it. All 9 tests in test_feed_start_failure, test_arrival_refresh and test_arrival_freshness passed. During a blocked mock download 32 reads across 8 workers returned the old snapshot before release. Only one download ran. npm test passed 235/235.
+
+Django myapp suite on SQLite with network connections blocked ran 1,192 tests in 266.49 s, 8 skipped by suite guards (including PostgreSQL-only checks), no reported failures. The existing phase2 FeedCacheTests empty-byte fixture logged six worker exceptions despite passing its call-count assertion, also reproduced on unmodified 51b14fd. Outside the handed-off files.
+
+Offline comparison with DNS and socket connects blocked (zero attempts). For 100 distinct feed keys, seed a snapshot at t=100, force Thread.start to raise RuntimeError at t=131, then allow one normal retry at t=132 with mocked fetch and parse. Before the fix, zero recovered and 100 reservations remained. Afterward all 100 recovered with one fetch each and no reservations left. Local retry p50/p95 was 0.16/0.48 ms including thread scheduling, excluding network and parsing. No successful baseline latency exists.
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.

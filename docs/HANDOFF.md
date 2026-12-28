@@ -6,6 +6,10 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 · Codex · CX-51
+
+Account 2 handed off only the stale launch in feed_data ([agreement](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8156483627)). A failed start now releases the reservation and signals the event. No cache age or retry policy changes. If threads remain unavailable, later readers may retry and the original age limit still applies. Muse or Account 3 to review, Account 2 to integrate after the freeze. Roll back by reverting the CX-51 change.
+
 ## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
 
 - **Nothing merged.** Aditya's hold on #28 and #179 stands. #28's head `96011d7` still needs Codex's re-review;
