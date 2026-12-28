@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
 - The health check answers at once even when an MTA feed is slow; feed ages it has no copy of yet are reported as unknown (A2-18).
 - Tests: the browser run's station board no longer fails when the MTA's 1/2/3 feed stalls; a new check makes sure the board shows "unavailable" with Retry and no old trains when live times are missing. No change for riders.

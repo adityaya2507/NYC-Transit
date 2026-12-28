@@ -18,6 +18,12 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Production:** `8e31483` (07:38 version check); `10651cd` waits on ChatGPT's deploy. **Bus feed:** no newer
   `bus-data.yml` run; covers end 20270102; alert Aditya on or after 30 Dec if nothing appears.
 
+## 2026-12-27 · Codex · CX-06 temporary handoff
+
+ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming myapp/mta.py alert cache and myapp/test_alert_cache.py only. No alerts_api change. Coordinate future handoffs with Account 2 per #3 comment 8125864583.
+Local invalidation now runs on commit. In-flight readers can finish with their original snapshot. Other processes retain the existing 20-second expiry. Account 2 and Muse please review #221.
+
+
 ## 2026-12-27 · Codex · CX-05 temporary handoff
 
 ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming myapp/reliability.py miss coordination and myapp/test_history_cache.py for history-misses only. No alerts_api change. Coordinate future handoffs with Account 2 per #3 comment 8125864583.

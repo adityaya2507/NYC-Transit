@@ -12,6 +12,15 @@ Try again", one Retry button, no rows). WebKit isn't installed here; CI's Browse
 Before the fix, CI Browser failed `station-board` in both engines on #253, #221, #172 and #247 while `nyct%2Fgtfs` was
 2,293–5,305 s old (runs 52246709201, 52251817676, 52245931663, 52253071633).
 
+## 2026-12-27 · CX-06 · a4f9415 base
+
+On 1e5f222, all six disposable PostgreSQL 16.2 checks passed, including inner savepoint rollback and successful outer commit. SQLite passed four with two PostgreSQL skips. Two separate processes shared a private cluster. After the writer committed, the reader with controlled monotonic time still returned the initial rows at cache ages 0, 19.999 and 20 seconds, then fetched the new rows at 20.001 seconds. This measures local cache eligibility, not a wall-clock guarantee or cross-worker invalidation.
+
+Five PostgreSQL checks now pass including overlapping writer transactions committing in reverse start order, fresh DB comparison and rollback. Writes themselves are serialized in this fixture.
+
+Disposable PostgreSQL 16.2 went from one of four to four of four alert consistency checks passing. Warm repeat used zero queries. SQLite focused checks passed 19 with two skips. JS unchanged, 226 passed on base. Full suite left to CI.
+
+
 ## 2026-12-27 · CX-05 · a4f9415 base
 
 On 1e5f222, 15 focused tests passed. A new generation read completed independently while the old read was blocked. All 80 distinct failed windows released their entries. Summary and analytics preserved the shared list. Summary still makes one separate oldest-snapshot query.
