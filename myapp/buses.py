@@ -22,6 +22,7 @@ import json
 import logging
 import math
 import os
+import tempfile
 import threading
 import time
 from collections import Counter, defaultdict
@@ -180,7 +181,9 @@ def compile_feeds(feeds):
                 runs[-1] = ([_median([t[2][i] for t in merged]) for i in range(len(seq))], merged)
             else:
                 runs.append((profile, list(bucket)))
-        headsign = signs[gkey].most_common(1)[0][0]
+        # the most common headsign; a tie goes to the first alphabetically, so the same feed always builds the
+        # same file whatever order its rows come in (A2-08, batch B A2-4)
+        headsign = min(signs[gkey].items(), key=lambda kv: (-kv[1], kv[0]))[0]
         for profile, members in runs:
             for i in range(1, len(profile)):
                 profile[i] = max(profile[i], profile[i - 1])
@@ -220,9 +223,19 @@ def _unpack(text):
 
 
 def save(table, path=BUNDLED_PATH):
+    """Write the table to a temporary file beside `path` and swap it in only once it's complete, so a failed
+    write (disk full, an error mid-dump) leaves the last good schedule as it was (Codex on #224)."""
     path = Path(path)
-    with gzip.open(path, "wt", encoding="utf-8", compresslevel=9) as f:
-        json.dump(table, f, separators=(",", ":"))
+    # A temporary file of this call's own (two writers at once never share one, Codex on #224), in the same
+    # folder so the final replace is atomic; closed before it replaces the target.
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as raw, gzip.open(raw, "wt", encoding="utf-8", compresslevel=9) as f:
+            json.dump(table, f, separators=(",", ":"))
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 # ---------- using it ----------
