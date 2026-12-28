@@ -588,7 +588,10 @@ class TripApiTests(TestCase):
         self.assertEqual(data["basis"], "typical")
 
     def test_health(self):
-        with mock.patch("myapp.arrivals.feed_data", side_effect=OSError("down")):
+        # Health reads only the cache now (A2-18): an empty cache and no background download, so nothing goes online
+        with mock.patch("myapp.arrivals.feed_data", side_effect=OSError("down")), \
+                mock.patch("myapp.arrivals._cache", {}), \
+                mock.patch("myapp.arrivals.refresh_in_background", return_value=False):
             response = self.client.get("/api/health/")
         data = response.json()
         self.assertEqual(response.status_code, 200)

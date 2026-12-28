@@ -1,0 +1,126 @@
+{
+ "files": {
+  "bus.json.gz": {
+   "built": "2026-12-23T16:36:54",
+   "bytes": 1303536,
+   "covers": [
+    "20261008",
+    "20270102"
+   ],
+   "licence": "Data: MTA static GTFS (buses by borough + MTA Bus Co)",
+   "rebuild": "python manage.py build_bus_data",
+   "sha256": "0e81aed2af40dca38478562379e3d9bd3f39262f17470321c1aa773d43d60bc1",
+   "source": [
+    "b",
+    "busco",
+    "bx",
+    "m",
+    "q",
+    "si"
+   ]
+  },
+  "complexes.json": {
+   "built": null,
+   "bytes": 1334,
+   "covers": null,
+   "licence": "Data: data.ny.gov subway stations",
+   "rebuild": "no build command: extracted from data.ny.gov 39hk-dx4f (complex_id) in CL-17, #51",
+   "sha256": "168ecdb2fe57474e9bd81d3ccc6323cbd8673383024b021aa66f1dc396671c90",
+   "source": "https://data.ny.gov/d/39hk-dx4f (MTA Subway Stations: station_id, complex_id), checked 2026-12-23"
+  },
+  "elevators.json": {
+   "built": null,
+   "bytes": 30114,
+   "covers": null,
+   "licence": "Data: MTA elevator/escalator equipment list",
+   "rebuild": "python manage.py build_elevators",
+   "sha256": "6d397a5109a822db8af311506297c2fe203d641768f0e1ef6d9cba57c067e52e",
+   "source": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_equipments.json"
+  },
+  "exits.json": {
+   "built": null,
+   "bytes": 239758,
+   "covers": null,
+   "licence": "Data: data.ny.gov subway stations, entrances and exits",
+   "rebuild": "python manage.py build_exits",
+   "sha256": "4b524196ddd47b303ac607df7cdccf96055a40890a986574d2cf96f8abc9d557",
+   "source": [
+    "https://data.ny.gov/d/i9wp-a4ja",
+    "NYC Transit Subway Entrance and Exit Data (older data.ny.gov release, for street corners)"
+   ]
+  },
+  "lirr.json.gz": {
+   "built": "2026-12-23T04:58:21-05:00",
+   "bytes": 25944,
+   "covers": [
+    "20261222",
+    "20270228"
+   ],
+   "licence": "Data: MTA static GTFS (LIRR)",
+   "rebuild": "python manage.py build_lirr_data",
+   "sha256": "4383ebcf28595739a912439b3b837b3f0f6f0e5f2425fdbb7771c72b39be92b6",
+   "source": "https://rrgtfsfeeds.s3.amazonaws.com/gtfslirr.zip"
+  },
+  "mnr.json.gz": {
+   "built": "2026-12-23T07:33:11-05:00",
+   "bytes": 186435,
+   "covers": [
+    "20261217",
+    "20270523"
+   ],
+   "licence": "Data: MTA Metro-North static GTFS (D-012)",
+   "rebuild": "python manage.py build_mnr_data",
+   "sha256": "92290f198695d12f8410a7ebf737feb454528305bc0fd52b18e2bfa3fed45fca",
+   "source": "https://rrgtfsfeeds.s3.amazonaws.com/gtfsmnr.zip"
+  },
+  "nycferry.json.gz": {
+   "built": "2026-12-23T01:46:54-05:00",
+   "bytes": 5261,
+   "covers": [
+    "20261127",
+    "20271231"
+   ],
+   "licence": "NYC Ferry static GTFS (IN-06)",
+   "rebuild": "python manage.py build_nycferry_data",
+   "sha256": "33b3a466de38a401c11ddcfd59a9f8725d3bf15400c23c7225a7fc8a19d14a37",
+   "source": "http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip"
+  },
+  "route_paths.json": {
+   "built": null,
+   "bytes": 5639,
+   "covers": null,
+   "licence": "Data: MTA static GTFS (subway shapes)",
+   "rebuild": "python manage.py build_map_data",
+   "sha256": "512ec4c39d12d40089cc064d714df3beb1b5d237e25ab78b188e8159bbf77612",
+   "source": null
+  },
+  "stations.json": {
+   "built": "2026-11-22",
+   "bytes": 177649,
+   "covers": null,
+   "licence": "Data: data.ny.gov subway stations",
+   "rebuild": "python manage.py import_stations",
+   "sha256": "5c16dbe730185052768d4dcd428016b7b9d871d9ce7541944bb6e2ff92cbf3dd",
+   "source": "https://data.ny.gov/resource/39hk-dx4f.json?$limit=1000"
+  },
+  "transfers.json": {
+   "built": null,
+   "bytes": 5545,
+   "covers": null,
+   "licence": "Data: MTA static GTFS (subway transfers.txt)",
+   "rebuild": "python manage.py build_transfers",
+   "sha256": "a29ef30a1c3aaa1d1cdb8febbb6908014f61a55c84991eac7f1f58579a3b48c7",
+   "source": "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip (transfers.txt)"
+  },
+  "transit.json": {
+   "built": null,
+   "bytes": 185524,
+   "covers": null,
+   "licence": "Data: MTA static GTFS (subway)",
+   "rebuild": "python manage.py build_transit_data",
+   "sha256": "1aa88951b0b205ce390db94ebccfa05268655c28105bb812a9420aabd34d5b85",
+   "source": "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip"
+  }
+ },
+ "note": "Written by `python manage.py data_manifest --write`. Do not edit by hand."
+}
