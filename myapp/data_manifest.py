@@ -99,6 +99,10 @@ def problems(recorded=None):
             found.append(f"{name}: in MANIFEST.json but no longer bundled")
         elif now[name]["sha256"] != old[name]["sha256"]:
             found.append(f"{name}: changed (sha256 {old[name]['sha256'][:12]} -> {now[name]['sha256'][:12]})")
+        else:  # same bytes, but a recorded field (licence, rebuild, ...) no longer matches (Codex, #254)
+            for field in sorted(set(now[name]) | set(old[name])):
+                if now[name].get(field) != old[name].get(field):
+                    found.append(f"{name}: {field} differs from MANIFEST.json ({old[name].get(field)!r} -> {now[name].get(field)!r})")
     return found
 
 

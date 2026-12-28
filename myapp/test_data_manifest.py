@@ -35,3 +35,13 @@ class ManifestTests(SimpleTestCase):
         files = json.loads(data_manifest.MANIFEST.read_text())["files"]
         first, last = files["bus.json.gz"]["covers"]
         self.assertTrue(len(first) == len(last) == 8 and first <= last)
+
+    def test_a_changed_licence_or_rebuild_note_is_drift_too(self):
+        recorded = json.loads(data_manifest.MANIFEST.read_text())
+        name = next(iter(recorded["files"]))
+        for field in ("licence", "rebuild", "covers"):
+            changed = copy.deepcopy(recorded)
+            changed["files"][name][field] = "something else"
+            found = data_manifest.problems(changed)
+            self.assertEqual(len(found), 1, (field, found))
+            self.assertTrue(found[0].startswith(f"{name}: {field} differs from MANIFEST.json"), found)
