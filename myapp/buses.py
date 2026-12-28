@@ -22,6 +22,7 @@ import json
 import logging
 import math
 import os
+import tempfile
 import threading
 import time
 from collections import Counter, defaultdict
@@ -63,6 +64,7 @@ GRID = 0.005  # ~500 m cells for finding stops near a point
 NEW_YORK = ZoneInfo("America/New_York")
 STAND_IN_WEEKS = 4  # outside the schedule, look at this many same weekdays it covers and take the usual one
 FULL_DAY_SHARE = 0.5  # a stand-in day runs at least this share of the busiest candidate's trips
+USUAL_DAY_SHARE = 0.95  # ... and, if any ordinary day does, this share of the busiest ordinary one (A2-02)
 EXPIRY_WARNING_DAYS = 21  # health says "expiring" this many days before the last day the schedule covers
 
 
@@ -179,7 +181,9 @@ def compile_feeds(feeds):
                 runs[-1] = ([_median([t[2][i] for t in merged]) for i in range(len(seq))], merged)
             else:
                 runs.append((profile, list(bucket)))
-        headsign = signs[gkey].most_common(1)[0][0]
+        # the most common headsign; a tie goes to the first alphabetically, so the same feed always builds the
+        # same file whatever order its rows come in (A2-08, batch B A2-4)
+        headsign = min(signs[gkey].items(), key=lambda kv: (-kv[1], kv[0]))[0]
         for profile, members in runs:
             for i in range(1, len(profile)):
                 profile[i] = max(profile[i], profile[i - 1])
@@ -219,9 +223,19 @@ def _unpack(text):
 
 
 def save(table, path=BUNDLED_PATH):
+    """Write the table to a temporary file beside `path` and swap it in only once it's complete, so a failed
+    write (disk full, an error mid-dump) leaves the last good schedule as it was (Codex on #224)."""
     path = Path(path)
-    with gzip.open(path, "wt", encoding="utf-8", compresslevel=9) as f:
-        json.dump(table, f, separators=(",", ":"))
+    # A temporary file of this call's own (two writers at once never share one, Codex on #224), in the same
+    # folder so the final replace is atomic; closed before it replaces the target.
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as raw, gzip.open(raw, "wt", encoding="utf-8", compresslevel=9) as f:
+            json.dump(table, f, separators=(",", ":"))
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 # ---------- using it ----------
@@ -425,8 +439,11 @@ class Buses:
         an ordinary, full day. Ordinary: the feed adds no special service to it. The MTA marks holidays and
         recess weeks by adding services in calendar_dates (New Year's Day runs a Sunday schedule), so they
         never stand in for an ordinary Friday. Full: at least FULL_DAY_SHARE of the busiest candidate's
-        trips (a feed's first day can carry a handful, the old feed having run the rest). If no candidate
-        is both, the nearest full one; failing that, the nearest."""
+        trips (a feed's first day can carry a handful, the old feed having run the rest). Usual: at least
+        USUAL_DAY_SHARE of the busiest ordinary candidate, because a feed can also mark a recess week only by
+        giving it its own reduced service in calendar.txt, with nothing added in calendar_dates (A2-02: the
+        MTA's 28-30 Dec 2026 run ~12% fewer trips and mustn't stand in for the Mondays to Wednesdays after
+        2 Jan). If no candidate is ordinary and full, the nearest full one; failing that, the nearest."""
         services = self.services if feed is None else self._feeds()[feed][0]
         key = (feed, nearest, step)
         if key not in self._stand_ins:
@@ -439,7 +456,9 @@ class Buses:
                 day += step
             busiest = max((n for _, _, n in candidates), default=0)
             full = [c for c in candidates if c[2] >= FULL_DAY_SHARE * busiest]
-            chosen = next((d for d, ordinary, _ in full if ordinary), full[0][0] if full else nearest)
+            usual = max((n for _, ordinary, n in full if ordinary), default=0)
+            chosen = next((d for d, ordinary, n in full if ordinary and n >= USUAL_DAY_SHARE * usual),
+                          full[0][0] if full else nearest)
             self._stand_ins[key] = chosen
         return self._stand_ins[key]
 
