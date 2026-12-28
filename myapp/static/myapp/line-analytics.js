@@ -256,7 +256,7 @@ export function createAnalytics({ route, mount, periodGroup }) {
   function draw(data) {
     const line = data.line;
     const blocks = [];
-    const since = data.collecting_since ? new Date(data.collecting_since).toLocaleString(locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+    const since = data.collecting_since ? nyDateTimeText(data.collecting_since, locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
     const tiles = el("div", "la-tiles");
     if (!data.enough || !line) {
       tiles.append(tile("–", t("lx.an.collectingTitle"), since ? t("lx.an.collecting", { n: data.snapshots, since, need: data.thresholds.snapshots }) : t("lx.an.none"), "wide"));
