@@ -366,3 +366,43 @@ class StationInfoIdTests(SimpleTestCase):
                 r = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]})
             self.assertEqual(r.status_code, 503, sid)
             self.assertIsNone(citibike._cache["info"])
+
+
+class NonFiniteCapacityTests(SimpleTestCase):
+    """A capacity of NaN or ±Infinity (json.load accepts them) is unknown, so /api/citibike/ stays valid JSON
+    and the other docks keep their counts (Account 3, #28 at 4a846f9)."""
+    def setUp(self):
+        citibike.reset()
+
+    def test_a_non_finite_or_unusable_capacity_is_unknown_and_the_answer_is_valid_json(self):
+        import json
+        for bad in (float("nan"), float("inf"), float("-inf"), -5, 2.5, True, "39", [39]):
+            citibike.reset()
+            stations = [dict(s) for s in INFO["data"]["stations"]]
+            stations[1]["capacity"] = bad  # dock "b"
+            with mock.patch.object(citibike, "_get", fake_get(info={"data": {"stations": stations}})), \
+                    mock.patch("time.time", return_value=NOW):
+                r = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]})
+            self.assertEqual(r.status_code, 200, bad)
+            body = json.loads(r.content, parse_constant=lambda c: self.fail(f"{c} in the answer for {bad!r}"))
+            docks = {s["id"]: s for s in body["stations"]}
+            self.assertIsNone(docks["b"]["capacity"], bad)
+            self.assertEqual((docks["b"]["known"], docks["b"]["bikes"], docks["b"]["docks"]), (True, 0, 31), bad)
+            self.assertEqual((docks["a"]["capacity"], docks["a"]["bikes"]), (39, 5), bad)
+            self.assertEqual((docks["d"]["known"], docks["d"]["reason"]), (False, "stale"), bad)  # stale stays stale
+
+    def test_a_whole_number_capacity_is_kept(self):
+        for good, want in ((0, 0), (39, 39), (39.0, 39)):
+            citibike.reset()
+            stations = [dict(INFO["data"]["stations"][0], capacity=good)]
+            with mock.patch.object(citibike, "_get", fake_get(info={"data": {"stations": stations}})):
+                self.assertEqual(citibike._stations()["a"]["capacity"], want, good)
+
+    def test_a_name_that_is_not_text_is_blank_not_nan(self):
+        import json
+        stations = [dict(INFO["data"]["stations"][0], name=float("nan"))]
+        with mock.patch.object(citibike, "_get", fake_get(info={"data": {"stations": stations}})), \
+                mock.patch("time.time", return_value=NOW):
+            r = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]})
+        body = json.loads(r.content, parse_constant=lambda c: self.fail(f"{c} in the answer"))
+        self.assertEqual(body["stations"][0]["name"], "")

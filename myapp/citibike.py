@@ -71,6 +71,17 @@ def _station_id(value):
     return sid if sid.strip() else None
 
 
+def _capacity(value):
+    """A dock's capacity as a whole number, or None (unknown) when it isn't one: NaN or ±Infinity (json.load
+    accepts both, and they would make the answer invalid JSON), a negative or fractional number, True, a
+    string or a list (Account 3, #28 at 4a846f9)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not (math.isfinite(value) and value.is_integer()):
+        return None
+    return int(value) if value >= 0 else None
+
+
 def _parse_info(raw):
     stations = {}
     for s in raw.get("data", {}).get("stations", []):
@@ -79,7 +90,8 @@ def _parse_info(raw):
         except (KeyError, TypeError, ValueError):
             continue  # one bad record (no id, no position, not a record) never hides the rest
         if sid is not None and math.isfinite(lat) and math.isfinite(lon):
-            stations[sid] = {"name": s.get("name", ""), "lat": lat, "lon": lon, "capacity": s.get("capacity")}
+            name = s.get("name")
+            stations[sid] = {"name": name if isinstance(name, str) else "", "lat": lat, "lon": lon, "capacity": _capacity(s.get("capacity"))}
     if not stations:  # an empty list is a failed fetch, not "no docks in New York" for six hours (Account 3, #28)
         raise ValueError("station_information has no usable stations")
     return stations
