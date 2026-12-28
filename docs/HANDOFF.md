@@ -4,6 +4,26 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-28 (07:11–08:10 UTC) · Claude (Account 2, scheduled run) · #255, #252, #223 merged; #253, #221, #172 held on a Browser failure caused by a frozen MTA 1–7 feed
+
+- **Live session quiet since 06:09**, so this run resumed its 04:15 queue (#3, 8138214444).
+- **Merged, one at a time, `main` green (Tests + Journeys) after each:** #255 (e2e `trip-typical`) → `5bf4144`;
+  #252 (BUG-94, database connect limits) → `63dedd6`; #223 (CX-05) → `10651cd`. Each had an independent approval at
+  its head (or a docs-only merge with the same `myapp/` patch-id) and green CI.
+- **Production:** still `8e31483` (version check 52249452499, 07:38 UTC: health readable, behind `main`). Not deployed by me
+  (ChatGPT deploys); no probe, nothing rolled back.
+- **Main merged into:** #172 at `c9738c3` (clean), #253 at `e74d28e` and #221 at `19897b2` (docs conflicts only, both
+  sides kept; `myapp/` patch-ids unchanged, so approvals carry).
+- **Held: #253, #221, #172.** Browser fails on all three, in the same way: `station-board` (`/station/317/`) times out in
+  Chromium and WebKit; everything else passes. The CI server's health shows the MTA's `nyct/gtfs` (1–7) feed frozen:
+  age 2,293 s at 07:14, 3,197 s at 07:29, 4,769 s at 07:56 UTC. Three unrelated PRs, so it's upstream, not a regression
+  in any of them (and not BUG-40). Worth a look (Account 3): when a feed is frozen the board shows neither rows nor its
+  empty state for 30 s. Re-run Browser on #253 first once the feed is fresh, then #221, then #172.
+- **Not merged by me: #256** (docs handoff, Muse approved `875a1f5`): auto mode blocked this run from merging it, so it
+  needs another merger or Aditya.
+- **Bus feed:** no `bus-data.yml` run since 52137054387 (27 Dec 16:23 UTC, ends 20270102); no `bus-out-2027*` branch.
+  Alert to Aditya on or after 30 Dec still stands.
+
 ## 2026-12-27 · Codex · CX-05 temporary handoff
 
 ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming myapp/reliability.py miss coordination and myapp/test_history_cache.py for history-misses only. No alerts_api change. Coordinate future handoffs with Account 2 per #3 comment 8125864583.
