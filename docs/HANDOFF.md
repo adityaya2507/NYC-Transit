@@ -6,6 +6,17 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
+
+- **Nothing merged.** Aditya's hold on #28 and #179 stands. #28's head `96011d7` still needs Codex's re-review;
+  Codex approved #179 at `353fe3d` (8156173998). It merges once the hold is lifted.
+- **CX-51:** Codex reproduced the `feed_data()` stale-copy launch bug (a `Thread.start` failure leaves `_fetching`
+  set, so readers get the old copy with no retry). Account 2 handed Codex that branch of `myapp/arrivals.py` and a new
+  `myapp/test_feed_start_failure.py`, one PR only (#3, 8156483627). No open PR touches `arrivals.py`.
+- **Production:** version check 52334157986 (16:13): `8e31483`, behind `main` `9b3cda2`, health readable. Still waiting on the
+  deploy from Aditya or ChatGPT. No probe and no rollback.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+
 ## 2026-12-28 (15:11–16:20 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #28 NaN fix, #179 manifest fix; release 9b3cda2 ready to deploy
 
 - **Nothing merged.** Aditya (live, 16:10) held #28 and #179 and asked for release verification and deployment first.
