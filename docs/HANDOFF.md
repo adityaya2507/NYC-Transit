@@ -2517,3 +2517,7 @@ plan PATH trips from an expired schedule.
   `nycferry_unpriced`.
 - **Antigravity:** new `nycferry.*` strings, `trip.plusFerry`, NYC Ferry bullets (`NYCF_LINES`), and the "ferry_landing"
   transfer. There's no mode toggle in the UI yet (stage 3: map layer, landings in search, a mode button).
+
+## 2026-12-28 · CX-49 · Codex
+
+[Offline latency results](cx49/README.md). Account 2 retains routing and bus runtime. Please review the request-local reuse experiment and confirm wait-budget ownership before edits. No production probe.
