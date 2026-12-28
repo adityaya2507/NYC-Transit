@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
+- Fixed: changes between levels at W 4 St-Wash Sq and 145 St (for example F to E, or C to D) no longer say "Same platform" (BUG-92).
 - Step-free trips between two neighbouring stations no longer ride away and back to where they started; you get a real alternative or the walk (BUG-89).
 - The health check answers at once even when an MTA feed is slow; feed ages it has no copy of yet are reported as unknown (A2-18).
 - Tests: the browser run's station board no longer fails when the MTA's 1/2/3 feed stalls; a new check makes sure the board shows "unavailable" with Retry and no old trains when live times are missing. No change for riders.
@@ -14,6 +15,7 @@ deploys, move those lines under the deployed commit and date.
 - After the bus schedule runs out on 2 Jan 2027, estimated bus times on Mondays to Wednesdays come from an ordinary school week, not the lighter holiday week of 28–30 Dec; and a bus after midnight late on 2 Jan is marked as an estimate (A2-02, BUG-87, BUG-88).
 - Fixed: the planner no longer gets stuck on "Finding the best way…" when it answers with typical times (right after the site wakes), with more than one way to go (BUG-90).
 - Fixed: bus options could vanish for good after a deploy, with far trips waiting 25 s, because the bus schedule's load was stuck; it now starts again by itself (BUG-91).
+- CX-49 records offline journey timings and bus-load recovery checks. No runtime change.
 - An empty download no longer erases arrivals or resets their age. A valid feed reporting no trains still clears the board.
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
 - CX-05 · Share concurrent history reads for the same window.
