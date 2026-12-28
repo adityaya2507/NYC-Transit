@@ -3,6 +3,55 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · CX-Compare on 9bc05aa
+
+228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
+## 2026-12-28 · Account 2 · e2e station-board fixture (base `10651cd`)
+
+Local gunicorn (DJANGO_DEBUG=0) with no route to the MTA's feeds at all (the sandbox refuses `api-endpoint.mta.info`), so the
+live board would have been "unavailable". Only the two board scenarios ran, Chromium: `station-board` passed (6 rows,
+"1 Van Cortlandt Park-242 St 2 min"), `station-board-unavailable` passed ("Live train times aren't available right now.
+Try again", one Retry button, no rows). WebKit isn't installed here; CI's Browser job runs both engines on the PR head.
+Before the fix, CI Browser failed `station-board` in both engines on #253, #221, #172 and #247 while `nyct%2Fgtfs` was
+2,293–5,305 s old (runs 52246709201, 52251817676, 52245931663, 52253071633).
+
+## 2026-12-27 · CX-06 · a4f9415 base
+
+On 1e5f222, all six disposable PostgreSQL 16.2 checks passed, including inner savepoint rollback and successful outer commit. SQLite passed four with two PostgreSQL skips. Two separate processes shared a private cluster. After the writer committed, the reader with controlled monotonic time still returned the initial rows at cache ages 0, 19.999 and 20 seconds, then fetched the new rows at 20.001 seconds. This measures local cache eligibility, not a wall-clock guarantee or cross-worker invalidation.
+
+Five PostgreSQL checks now pass including overlapping writer transactions committing in reverse start order, fresh DB comparison and rollback. Writes themselves are serialized in this fixture.
+
+Disposable PostgreSQL 16.2 went from one of four to four of four alert consistency checks passing. Warm repeat used zero queries. SQLite focused checks passed 19 with two skips. JS unchanged, 226 passed on base. Full suite left to CI.
+
+
+## 2026-12-27 · CX-05 · a4f9415 base
+
+On 1e5f222, 15 focused tests passed. A new generation read completed independently while the old read was blocked. All 80 distinct failed windows released their entries. Summary and analytics preserved the shared list. Summary still makes one separate oldest-snapshot query.
+
+Failed leader case counted four loader calls including the other window, waiter fallback and successful retry. Repeat hit made no call. Timeout recovery also verified with one SQL read then zero.
+
+Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes went from eight SELECTs and eight lists to one SELECT and one list in all three cold bursts. Warm bursts retained zero SELECTs. All results agreed. Twelve focused SQLite tests passed including error release, independent windows and timeout fallback. Coordination is process-local and generation-specific. Waiters add at most two seconds of waiting before independent SQL, which can duplicate work on slow or failed loads. Existing transaction bypass and cache bounds remain.
+
+## 2026-12-28 · CX-50 · Codex
+
+At 8e31483 the three new tests produced four failures including subtests. With the guard, 98 passed across test_arrival_refresh, test_arrival_freshness, test_arrivals_reach, test_live_cancelled, test_rail_cancelled and test_transit. No skips. Local fixtures only.
+## 2026-12-26 (04:05 UTC) · CL-60 disruption and backtracking rules for typical times · `claude/cl-60-typical-journeys` · Claude (Account 1)
+
+- Added the timed matrix's rules that `typical_journey_checks` lacked: a suspended line or planned work when another option avoids it (and, when every option rides through the work, plan again without those lines), shuttle buses only where the alert says and across the closed stretch, and no station ridden through twice (one-way stops exempt, and on step-free trips a station that isn't step-free or whose elevator is out).
+- Before adding them, ran each over all 2,150 typical answers: suspended line 0, mixed planned work 0, misplaced shuttle 0. 18 journeys ride through planned work in every option; re-planned without the closed line, none has another way (the ends are on that line only), so they're right as shown with the alert. 5 options ride through a station twice, all step-free trips coming back through a station that isn't step-free or is blocked (Jay St → 7 Av on the F, then the G back through Bergen St), so not backtracking.
+- `python manage.py check_journeys --typical`: **2,150 journeys, 0 wrong**, 3 step-free refusals as before, 40 s.
+- `myapp/test_typical_journeys.py`: 8 new tests (14 in all); with the old `typical_journey_checks.py` 5 fail and 3 error, all pass with the rules.
+- `python manage.py test myapp`: 994 OK (4 skipped: network-only). `npm test`: 216 pass, 0 fail.
+
+## 2026-12-26 · CL-60 typical-times planner on the journey matrix (BUG-84) · `claude/cl-60-typical-journeys` · Claude (Account 1)
+
+- New `myapp/typical_journey_checks.py` runs the 2,150 journeys of `journey_checks` through `transit.plan_trip`. On `main` (`13848ab`): **4 wrong**, all a zero-stop ride (Jay St → DeKalb Av step-free; LGA → 74 St; two Woodhaven address pairs). 3 step-free refusals (Staten Island stations with no step-free way).
+- With the `_search` fix: `python manage.py check_journeys --typical` **2,150 journeys, 0 wrong**, same 3 refusals, 39 s locally.
+- Before/after over all 2,150: 11 journeys' options differ. 3 lose the zero-stop option (one replaces it with a real 20-min M ride). The other 8 are equal-time ties (board one stop along the same line, change at another station of the same trip). The fastest time is the same in all 11.
+- Cost: `plan_trip` 15.0 → 18.1 ms median per trip (430 journeys × 3 runs). Real rides need real searching; queuing the new "board" state instead of expanding it inline cost 20.2 ms.
+- New `myapp/test_typical_journeys.py` (6 tests): 3 fail on `main`'s `transit.py`, all pass with the fix.
+- `python manage.py test myapp`: 986 OK (4 skipped: network-only). `npm test`: 204 pass. `check_journeys --every 8 --timed`: 269 journeys, 0 wrong.
+
 ## 2026-12-26 (05:05 UTC run) · CL-62 Bryant Park ↔ Times Sq passage (BUG-86) · `claude/cl-62-bryant-park-times-sq` · Claude (Account 1)
 
 - Reproduced on `main` with the 2017 fixture: Jamaica-179 St → 66 St-Lincoln Center, Wed 10:00, shows F → walk the street → 1 for $6 at 42 St-Bryant Pk.
@@ -1077,3 +1126,7 @@ Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 an
 
 - Python 3.12, SQLite, `python manage.py test myapp` passed 362, failed 0. Node 24, `npm test` passed 76, failed 0, skipped 0.
 - [Local query counts and synthetic timings](CODEX_BACKLOG.md#local-evidence). No live load, PostgreSQL, browser or search checks for this documentation proposal.
+
+## 2026-12-28 · CX-49 · Codex
+
+At 8e31483, [500 local journeys](cx49/README.md) had zero checker errors, two permitted refusals. All 12 paired outputs matched. Four blocked callers shared one loader in both trials.

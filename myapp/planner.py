@@ -778,7 +778,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         running = [j for j in candidates if not closed & set(routes_of(j)) and not _rides_through(j, segments)]
         candidates = running or candidates
     if target is not None:  # every search above keeps to the deadline; this makes sure a new one can't forget
-        candidates = [j for j in candidates if j["arrive"] <= target] or candidates
+        candidates, late = _on_time(candidates, target)
+        missed = missed or late
     if step_free:  # last line of defence: never show a step-free trip through an unusable station
         candidates = accessibility.drop_unsafe(candidates, blocked, ends)
     options = _choose(candidates, ctx, start_label, end_label, problems, step_free, prefer, arrive_by if target is not None else None)
@@ -887,10 +888,29 @@ def _rides_through(journey, segments):
     return False
 
 
+def _on_time(candidates, target):
+    """(the trips that arrive by `target`, or all of them if none does; whether none does). When only a fallback
+    search found a way (a suspended line, NYC Ferry), every trip can be late: they're still shown, but the answer
+    must then say the deadline is missed rather than look on time (A2-14, Batch B A1-6)."""
+    on_time = [j for j in candidates if j["arrive"] <= target]
+    return (on_time, False) if on_time or not candidates else (candidates, True)
+
+
+def _out_and_back(journey):
+    """True if the journey's last ride ends at the station where its first ride began (BUG-89, Account 3 on #172:
+    13 of 1,698 adjacent-station step-free trips, e.g. Kings Hwy -> Avenue U on the F: F to Church Av and back).
+    The rider would be back where they started; a trip like that only wins because a trip must ride before it
+    ends, and the page offers the walk when nothing else is left (map.js shownOptions)."""
+    rides = [p for p in journey["parts"] if p[0] == "ride"]
+    return bool(rides) and rides[0][1].stops[rides[0][3]] == rides[-1][1].stops[rides[-1][4]]
+
+
 def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, arrive_by):
     """Dedupe, drop pointless or much slower options, build legs, label and sort."""
     unique = {}
     for j in journeys:
+        if _out_and_back(j):  # BUG-89: rides away and back to the station it boarded at; walking is the honest answer
+            continue
         key = tuple((p[1].route, p[1].stops[p[3]], p[1].stops[p[4]]) for p in j["parts"] if p[0] == "ride")
         if key not in unique or (j["arrive"], -_leave(j)) < (unique[key]["arrive"], -_leave(unique[key])):
             unique[key] = j
@@ -1009,11 +1029,20 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if option["bus"]:
             schedule = bus.current()
             exact = schedule.reference_day(ctx.day)[1] if schedule else True
-            if not exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
-                option["bus_schedule_outdated"] = True
-                for leg in rides:
-                    if leg.get("mode") == "bus":
-                        leg["schedule_outdated"] = True
+            # A bus after midnight can be one of the next day's trips (Buses.starts adds them), so it's only
+            # exact if that day is covered too (A2-02: late on 2 Jan, the 00:20 bus is a 3 Jan stand-in).
+            tomorrow_exact = None
+            for leg in rides:
+                if leg.get("mode") != "bus":
+                    continue
+                leg_exact = exact
+                if leg_exact and schedule and leg.get("depart", 0) >= timetable.midnight_epoch(ctx.day + timedelta(days=1)):
+                    if tomorrow_exact is None:
+                        tomorrow_exact = schedule.reference_day(ctx.day + timedelta(days=1))[1]
+                    leg_exact = tomorrow_exact
+                if not leg_exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
+                    option["bus_schedule_outdated"] = True
+                    leg["schedule_outdated"] = True
         options.append(option)
     if not options:
         return []
@@ -1204,7 +1233,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
             elif r.mode == "bus":
                 how = "bus_stop"
             else:
-                how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM
+                how = (tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board
+                       and tr.same_level(board, prev_ride[0].get("route"), r.route) else tr.OTHER_PLATFORM)
             at = _place(board) if _off_network(board) else {"id": board, "name": tr.station_name(board)}
             spare = max(0, depart - ready)
             if passage is not None:
