@@ -70,7 +70,7 @@ export async function getJSON(url, { timeout = DEFAULT_TIMEOUT_MS, retries = 1 }
     } catch (err) {
       const timedOut = err?.name === "AbortError";
       const retriable = timedOut || err instanceof TypeError || (err?.status >= 500);
-      if (attempt < retries && retriable) { await sleep(RETRY_DELAY_MS * (attempt + 1)); continue; }
+      if (attempt < retries && retriable && (typeof navigator === "undefined" || navigator.onLine !== false)) { await sleep(RETRY_DELAY_MS * (attempt + 1)); continue; }
       if (timedOut) { const e = new Error(t("net.timeout")); e.timeout = true; throw e; }
       if (err instanceof TypeError && !navigator.onLine) throw new Error(t("net.offline"));
       throw err;

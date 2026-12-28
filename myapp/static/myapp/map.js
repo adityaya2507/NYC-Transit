@@ -15,7 +15,7 @@ import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
-  notOnlyTrains, routeSummary, tradeoffText, bestAtLabels, routingPrefs, savePlan, savedPlan,
+  notOnlyTrains, routeSummary, tradeoffText, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlans,
   stepFreeNotes,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
@@ -344,6 +344,7 @@ function updateTrainStatus() {
 }
 
 function redraw() {
+  if (!map) return;
   setMapMode();
   trainLayer?.refresh();
   updateTrainStatus();
@@ -1038,7 +1039,8 @@ function renderQuickPicks() {
     const button = el("button", "station-result recent-trip");
     button.type = "button";
     const text = el("span");
-    text.append(el("strong", null, trip.to.name), el("span", "meta", t("places.fromPlace", { place: trip.from ? trip.from.name : t("trip.myLocation") })));
+    const offlineHint = savedPlan(trip.from, trip.to) ? ` · ${t("offline.savedShort")}` : "";
+    text.append(el("strong", null, trip.to.name), el("span", "meta", `${t("places.fromPlace", { place: trip.from ? trip.from.name : t("trip.myLocation") })}${offlineHint}`));
     button.append(icon("history"), text);
     button.addEventListener("click", () => {
       if (trip.from) { tripFrom = trip.from; $("trip-from").value = placeName(trip.from); setTripTo(trip.to); }
@@ -1199,7 +1201,34 @@ async function maybePlan() {
       const box = el("div", "card-error");
       box.setAttribute("role", "alert");
       box.append(icon("cloud-off"), el("p", null, t("trip.failed", { error: err.message })), retry);
-      $("trip-results").replaceChildren(box);
+      const nodes = [box];
+      const backups = savedPlans().filter((p) => p.from && p.to);
+      if (backups.length) {
+        const list = el("div", "quick-recent offline-backups");
+        list.append(el("p", "result-group", t("offline.savedList")));
+        backups.forEach((p) => {
+          const btn = el("button", "station-result recent-trip");
+          btn.type = "button";
+          const txt = el("span");
+          txt.append(
+            el("strong", null, `${placeName(p.from)} → ${placeName(p.to)}`),
+            el("span", "meta", `${clockText(new Date(p.at))} · ${t("offline.savedShort")}`),
+          );
+          btn.append(icon("history"), txt);
+          btn.addEventListener("click", () => {
+            tripFrom = p.from; tripTo = p.to; tripOption = null;
+            $("trip-from").value = placeName(p.from);
+            $("trip-to").value = placeName(p.to);
+            updateTripUrl();
+            tripResult = { ...p.result, saved_at: p.at };
+            renderQuickPicks();
+            renderTripOptions();
+          });
+          list.append(btn);
+        });
+        nodes.push(list);
+      }
+      $("trip-results").replaceChildren(...nodes);
     }
     return;
   }
@@ -2143,9 +2172,15 @@ $("show-trains").addEventListener("change", (event) => setTrains(event.target.ch
 $("trip-commute").addEventListener("click", toggleCommute);
 initShell({ onLanguage: () => {
   renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); renderExcludeChips(); renderRoutingPrefs(); redraw();
-  if (tripResult && !tripOption) renderTripOptions();
+  if (tripResult) renderTripOptions();
   if (tripFrom?.here) $("trip-from").value = t("trip.myLocation");
   renderQuickPicks();
   setPanel(!$("map-panel").classList.contains("collapsed"));
 } });
+window.addEventListener("online", () => {
+  if (tripFrom && tripTo && (!tripResult || tripResult.saved_at) && !navigation) {
+    lastPlan = { key: "", at: 0 };
+    maybePlan();
+  }
+});
 start();

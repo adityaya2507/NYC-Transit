@@ -5,7 +5,7 @@
 //   /api/arrivals/?station= next trains each way (see arrivals.py)
 
 import { bullet, el, icon, isLirr, isMnr, isRail, routeText } from "./components.js";
-import { severity } from "./geo.js";
+import { distanceKm, severity } from "./geo.js";
 import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
@@ -41,23 +41,44 @@ export function planTrip({ from, to, lat, lon, prefer, stepFree, modes }) {
 const PLANS_KEY = "nyc-transit-saved-plans";
 export const SAVED_PLAN_MAX_AGE_MS = 12 * 3600 * 1000; // older plans' times are no use
 const SAVED_PLANS = 5;
+const SAVED_NEAR_KM = 0.15;
 const planKey = (from, to) => JSON.stringify([from?.id || [from?.lat, from?.lon], to?.id || [to?.lat, to?.lon]]);
+const briefPlace = (p) => (p ? {
+  ...(p.id ? { id: p.id } : {}),
+  ...(p.name ? { name: p.name } : {}),
+  ...(Number.isFinite(p.lat) && Number.isFinite(p.lon) ? { lat: p.lat, lon: p.lon } : {}),
+} : null);
+const sameEnd = (a, b) => {
+  if (!a || !b) return false;
+  if (a.id || b.id) return Boolean(a.id && a.id === b.id);
+  return Number.isFinite(a.lat) && Number.isFinite(a.lon) && Number.isFinite(b.lat) && Number.isFinite(b.lon) && distanceKm(a, b) <= SAVED_NEAR_KM;
+};
 
 /** Keep a successful plan (the newest few, on this device only). */
 export function savePlan(from, to, result, now = Date.now(), store = globalThis.localStorage) {
   try {
     const key = planKey(from, to);
     const plans = JSON.parse(store.getItem(PLANS_KEY) || "[]").filter((p) => p.key !== key && now - p.at < SAVED_PLAN_MAX_AGE_MS);
-    plans.unshift({ key, at: now, result });
+    plans.unshift({ key, at: now, from: briefPlace(from), to: briefPlace(to), result });
     store.setItem(PLANS_KEY, JSON.stringify(plans.slice(0, SAVED_PLANS)));
   } catch (_) { /* storage full or blocked: nothing to keep */ }
+}
+
+/** Valid cached plans saved on this device, newest first. */
+export function savedPlans(now = Date.now(), store = globalThis.localStorage) {
+  try {
+    return JSON.parse(store.getItem(PLANS_KEY) || "[]")
+      .filter((p) => p && now - p.at < SAVED_PLAN_MAX_AGE_MS && p.result?.options?.length);
+  } catch (_) { return []; }
 }
 
 /** The plan kept for this trip, marked with when it was made (`saved_at`), or null. */
 export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage) {
   try {
-    const hit = JSON.parse(store.getItem(PLANS_KEY) || "[]").find((p) => p.key === planKey(from, to));
-    if (!hit || now - hit.at >= SAVED_PLAN_MAX_AGE_MS || !hit.result?.options?.length) return null;
+    const list = savedPlans(now, store);
+    const key = planKey(from, to);
+    const hit = list.find((p) => p.key === key) || list.find((p) => sameEnd(from, p.from) && sameEnd(to, p.to));
+    if (!hit) return null;
     return { ...hit.result, saved_at: hit.at };
   } catch (_) { return null; }
 }
