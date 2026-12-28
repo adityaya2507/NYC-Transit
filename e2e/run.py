@@ -17,6 +17,7 @@ large text, reduced motion) and measures API latency. Everything goes into repor
 summary.md. --strict makes the run fail on page errors, stuck loaders or serious axe issues.
 """
 import argparse
+import copy
 import json
 import os
 import statistics
@@ -45,6 +46,7 @@ VIEWPORTS = {
 APIS = ["/api/health/", "/api/status/", "/api/map/", "/api/stations/", "/api/arrivals/?station=317",
         "/api/trains/", "/api/trip/?from=317&to=338", "/api/trip/?from=11&to=40&step_free=1"]
 READY_TIMEOUT_MS = 25_000
+BOARD_FIXTURE_MINUTES = (2, 7, 13)  # minutes until each fixture train on the station-board scenarios
 LOADING_WORDS = ("Loading", "Checking the subway", "Finding")
 # The site clips stray sideways overflow on phones as a safety net; measure without it.
 UNCLIPPED_OVERFLOW = """() => {
@@ -197,7 +199,13 @@ def scenarios(browser, base, out):
 
         def typical(route):
             data = route.fetch().json()
-            for option in data.get("options") or []:
+            options = data.get("options") or []
+            if len(options) == 1:  # late at night the real answer can have one way only: give the page a second
+                second = copy.deepcopy(options[0])  # (the scenario tests the comparison path, not the planner)
+                second["minutes"] = (second.get("minutes") or 0) + 7
+                options.append(second)
+                data["options"] = options
+            for option in options:
                 option.pop("leave_at", None)
                 option.pop("arrive_at", None)
                 option["departures"] = [2, 9, 16]
@@ -233,11 +241,38 @@ def scenarios(browser, base, out):
         assert not bad, f"step-free trip uses non-accessible stations {bad}"
         return f"{len(data['options'])} step-free options, all boarding/alighting stations accessible"
 
+    def arrivals_fixture(available):
+        """A fresh /api/arrivals/ answer for Times Sq-42 St, so the board scenarios don't depend on the MTA's
+        live 1/2/3 feed (on 28 Dec it froze for over an hour and the honest "unavailable" card failed the run)."""
+        now = int(time.time())
+        trains = {
+            "N": [{"route": "1", "toward": "Van Cortlandt Park-242 St", "minutes": m, "at": now + m * 60}
+                  for m in BOARD_FIXTURE_MINUTES],
+            "S": [{"route": "2", "toward": "Flatbush Av-Brooklyn College", "minutes": m, "at": now + m * 60}
+                  for m in BOARD_FIXTURE_MINUTES],
+        }
+        return {"arrivals": trains if available else {"N": [], "S": []}, "updated": now,
+                "complete": available, "available": available,
+                "station": {"id": "317", "name": "Times Sq-42 St"}}
+
     def board(page):
+        page.route("**/api/arrivals/**", lambda route: route.fulfill(json=arrivals_fixture(True)))
         page.goto(base + "/station/317/", wait_until="load")
-        board = ".board-row, .board-dir .empty, .arrivals-dir li, .departure"
-        page.wait_for_selector(board, timeout=30_000)
-        return " ".join(page.locator(board).first.inner_text().split())[:120]
+        page.wait_for_selector("#arrivals .board-row", timeout=30_000)
+        rows = page.locator("#arrivals .board-row").count()
+        assert rows == 2 * len(BOARD_FIXTURE_MINUTES), f"{rows} board rows"
+        assert page.locator("#arrivals .card-error").count() == 0, "unavailable card shown with live trains"
+        return " ".join(page.locator("#arrivals .board-row").first.inner_text().split())[:120]
+
+    def board_unavailable(page):
+        # The live feed answered but is too old to use (available: false): the board says so and offers Retry,
+        # and shows no trains rather than stale ones.
+        page.route("**/api/arrivals/**", lambda route: route.fulfill(json=arrivals_fixture(False)))
+        page.goto(base + "/station/317/", wait_until="load")
+        page.wait_for_selector("#arrivals .card-error", timeout=30_000)
+        assert page.locator("#arrivals .card-error button").count() == 1, "no Retry button on the unavailable card"
+        assert page.locator("#arrivals .board-row").count() == 0, "board rows shown while arrivals are unavailable"
+        return " ".join(page.locator("#arrivals .card-error").inner_text().split())[:120]
 
     def offline(page):
         page.goto(base + "/", wait_until="load")
@@ -314,6 +349,7 @@ def scenarios(browser, base, out):
     scenario("map-layers", map_layers)
     scenario("step-free", step_free)
     scenario("station-board", board)
+    scenario("station-board-unavailable", board_unavailable)
     scenario("offline", offline)
     scenario("large-text", large_text)
     if browser.browser_type.name == "chromium":
