@@ -181,13 +181,23 @@ def scenarios(browser, base, out):
 
     def trip(page):
         page.goto(base + "/plan/?from=317&to=338", wait_until="load")
+        cards = page.locator("#trip-results .trip-option-open")
+        cards.first.wait_for(timeout=30_000)
+        assert not page.locator(".trip-steps, .route-summary").count()
+        others = cards.count() - 1
+        cards.first.click()
         page.wait_for_selector(".route-summary", timeout=30_000)
         first = page.locator(".route-summary").first.inner_text()
         assert "min" in first, first
         assert page.locator(".route-summary #trip-start").is_visible(), "Start navigation is not on the route summary"
         steps = page.locator(".trip-steps > .trip-step").count()
         assert steps >= 2, f"journey timeline has {steps} steps"
-        others = page.locator(".alt-option").count()
+        page.locator("#trip-results > button").first.click()
+        assert cards.count() == others + 1
+        assert not page.locator(".trip-steps").count()
+        if others:
+            cards.nth(1).click()
+            assert page.locator(".route-summary #trip-start").is_visible()
         return f"chosen + {others} other ways; {steps} steps; summary: {' '.join(first.split())[:120]}"
 
     def trip_typical(page):
@@ -213,15 +223,20 @@ def scenarios(browser, base, out):
             route.fulfill(json=data)
         page.route("**/api/trip/**", typical)
         page.goto(base + "/plan/?from=317&to=338", wait_until="load")
-        page.wait_for_selector(".route-summary", timeout=30_000)
-        others = page.locator(".alt-option").count()
+        # Compare first (#232): the options come as cards side by side; directions open when one is picked.
+        cards = page.locator("#trip-results .trip-option-open")
+        cards.first.wait_for(timeout=30_000)
+        others = cards.count() - 1
         assert others >= 1, "only one option, so the comparison path wasn't exercised"
-        assert page.locator(".trip-tradeoff").count() >= 1, "no comparison shown for the other ways"
         page.wait_for_timeout(500)
         assert not errors, errors
         finding = page.locator("text=Finding the best way").count()
         assert finding == 0 or not page.locator("text=Finding the best way").first.is_visible(), "still finding"
-        return f"typical times: chosen + {others} other ways, compared, no page errors"
+        cards.nth(1).click()
+        page.wait_for_selector(".route-summary", timeout=30_000)
+        page.wait_for_timeout(300)
+        assert not errors, errors
+        return f"typical times: {others + 1} options compared, one opened, no page errors"
 
     def step_free(page):
         r = page.request.get(base + "/api/trip/?from=11&to=40&step_free=1")

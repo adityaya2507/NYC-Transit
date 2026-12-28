@@ -1397,6 +1397,25 @@ def trip_api(request):
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
         exclude=exclude, problems=problems,
     )
+    def respond(answer):
+        if "bus" not in avoid and (location is not None or goal_point is not None):
+            from . import buses
+            def long_access(option):
+                legs = option.get("legs") or []
+                if not legs:
+                    return False
+                # A long transfer inside the trip does not imply a missing feeder.
+                return any(point is not None and leg.get("kind") == "walk"
+                           and leg.get("minutes", 0) >= 15
+                           for point, leg in ((location, legs[0]), (goal_point, legs[-1])))
+
+            options = answer.get("options", [])
+            has_bus = any(o.get("bus") or any(leg.get("mode") == "bus" for leg in o.get("legs", []))
+                          for o in options)
+            if not has_bus and any(map(long_access, options)) and not buses.status()["ready"]:
+                answer["bus_pending"] = True
+        return JsonResponse(planned_work.annotate_trip(answer))
+
     result = None
     from . import lirr as lirr_timetable
     if LIRR not in modes or lirr_timetable.current() is not None:  # LIRR trips need its timetable
@@ -1423,7 +1442,7 @@ def trip_api(request):
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
         _airtrain_note(result, location, goal_point)
-        return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
+        return respond(mark_walk_limit(result, max_walk_m))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
     result = plan_trip(
@@ -1449,7 +1468,7 @@ def trip_api(request):
     result["fare"] = FARE_DOLLARS
     result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
     result["timed"] = False
-    return JsonResponse(planned_work.annotate_trip(result))
+    return respond(result)
 
 
 def _airtrain_note(result, location, goal_point):
