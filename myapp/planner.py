@@ -427,6 +427,34 @@ def _combine(*extras):
     return routes, starts, goals, walks
 
 
+def _with_passages(walks, passages):
+    """walks plus the free passages the MTA's files don't list (tr.extra_passages, CL-62), inside the fare gates.
+    A passage replaces the street walk between the same two stations. The shared lists are never changed."""
+    if not passages:
+        return walks
+    walks = dict(walks)
+    for p in passages:
+        walks[p.a] = [w for w in walks.get(p.a, ()) if w[0] != p.b] + [(p.b, p.minutes, True)]
+    return walks
+
+
+def _through_passage(journey, passages, closed_only=False):
+    """True if the journey walks along one of these passages (closed_only: while it's closed, at either end of the
+    walk: a rider who goes in at 23:52 and would come out at 00:00:30 meets a locked gate, Account 3 on #179).
+    Coming out exactly at closing time counts as closed (open_at(24:00) is False), the safe side."""
+    hours = {(p.a, p.b): p for p in passages}
+
+    def closed(part):
+        p = hours[(part[1], part[2])]
+        return not (p.open_at(part[3]) and p.open_at(part[4]))
+    return any(part[0] == "walk" and (part[1], part[2]) in hours and (not closed_only or closed(part))
+               for part in journey["parts"])
+
+
+def _through_closed_passage(journey, passages):
+    return _through_passage(journey, passages, closed_only=True)
+
+
 def _merge_network(ctx, extras):
     """The day's subway network plus this trip's buses and ferries (the shared parts are never changed)."""
     if not extras:
@@ -602,6 +630,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     def change(sid, same_direction):
         return _change_seconds(sid, same_direction, step_free)
 
+    passages = [p for p in tr.extra_passages() if p.step_free or not step_free]  # step-free: only step-free ones
+    walks_open = _with_passages(walks_all, passages)
+
     def run(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
             options.boardable = boardable
@@ -612,7 +643,16 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         # To a place: a street walk from a station to a stop near it, then the walk on, is one walk from the
         # station, which is a goal itself (BUG-83). To a station: walking along the street to it still ends a trip.
         options.goal_by_street_walk = end_label is None
-        return router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
+        found = router.raptor(routes_all, serving_all, walks_open, starts_, goals, at_seconds, options)
+        if walks_open is walks_all:
+            return found
+        # When a trip found takes a passage the MTA's files don't list (CL-62), the search is run again without
+        # it, as before: a passage is a walk, and the ride it beat by a minute (the R straight to Times Sq, no
+        # walking) is still worth a look. It's only open some hours, so a trip reaching it closed is dropped.
+        if not any(_through_passage(j, passages) for j in found):
+            return found
+        usable = [j for j in found if not _through_closed_passage(j, passages)]
+        return usable + router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
 
     base_options = router.Options(allowed=allowed(), boardable=boardable)
     target, earliest, missed = None, None, False
@@ -865,6 +905,22 @@ def _out_and_back(journey):
     return bool(rides) and rides[0][1].stops[rides[0][3]] == rides[-1][1].stops[rides[-1][4]]
 
 
+def _regular_fare_limit(trips, cost, premium, best, limit):
+    """How slow a regular-fare trip may be and still be offered as the one-fare choice. Counted from the quickest
+    regular-fare trip, with the same allowance as `limit`, when the quickest of all is premium (the LIRR's own
+    ticket or an express bus): a $3 Q43 -> F -> 2 a minute past the LIRR's cutoff must still show beside the $6
+    Q43 -> F -> 3 that made it (Codex's #177 replay on #179). Never tighter than `limit`."""
+    regular = [cost(j) for j in trips if not premium(j)]
+    return max(limit, min(regular) + (limit - best)) if regular else limit
+
+
+def _variety_order(j, cost, walking):
+    """Which of several trips of one kind to add: the best in time, then fewer rides, then the one you can set
+    off on later (shorter time travelling: the Q43 at 10:29 over the Q36 at 10:23 when both arrive at 12:05),
+    then less walking. Explicit, so the choice never depends on the order the search found them in (#179)."""
+    return cost(j), j["rides"], -_leave(j), walking(j)
+
+
 def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, arrive_by):
     """Dedupe, drop pointless or much slower options, build legs, label and sort."""
     unique = {}
@@ -930,15 +986,17 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     reach = best + VARIETY_SLACK_SECONDS
     # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower; one that
     # stays inside the gates (one fare) beside trips that all pay twice, within the usual slowness limit.
+    # The one-fare limit is counted from the quickest regular-fare trip when the quickest is premium (#179).
     kinds = [(lambda j: not modes(j) & set(OWN_TICKET_MODES), reach), (lambda j: modes(j) <= {"subway"}, reach),
-             (lambda j: "bus" in modes(j), reach), (lambda j: not reentries(j) and not premium(j), limit),
+             (lambda j: "bus" in modes(j), reach),
+             (lambda j: not reentries(j) and not premium(j), _regular_fare_limit(sensible, cost, premium, best, limit)),
              (lambda j: not express(j), best + EXPRESS_VARIETY_SLACK_SECONDS)]
     for kind, kind_limit in kinds:
         if any(kind(j) for j in kept):
             continue
         pool = [j for j in sensible if kind(j) and cost(j) <= kind_limit]
         if pool:
-            kept.append(min(pool, key=lambda j: (cost(j), j["rides"])))
+            kept.append(min(pool, key=lambda j: _variety_order(j, cost, walking)))
     # A different line from the start: when every trip kept boards the same line (or one making the
     # same ride: the 2 or 3), add the best one boarding another (the A from High St), even when it's a
     # little slower. It's the one to take when that line is delayed. Within the usual slowness limit.
@@ -969,7 +1027,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)
         rides = [leg for leg in legs if leg["kind"] == "ride"]
-        key = tuple(frozenset([leg["route"], *leg["also"]]) for leg in rides)
+        # The same lines once paying twice (out along the street) and once inside the gates are two choices:
+        # F -> walk -> 1 for $6, or 5 minutes later through the passage for $3 (BUG-86)
+        key = (tuple(frozenset([leg["route"], *leg["also"]]) for leg in rides), reentries(j) > 0)
         if key in by_routes:
             continue
         by_routes.add(key)

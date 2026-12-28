@@ -85,6 +85,15 @@
    "sha256": "33b3a466de38a401c11ddcfd59a9f8725d3bf15400c23c7225a7fc8a19d14a37",
    "source": "http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip"
   },
+  "passages.json": {
+   "built": null,
+   "bytes": 1553,
+   "covers": null,
+   "licence": "Data: hand-kept passages (CL-62)",
+   "rebuild": "no build command: hand-kept from the sources listed in the file (CL-62, #179)",
+   "sha256": "1d7f6d33824da5b8b410784557809f317863a43fe92805ba8d7d66579b36f620",
+   "source": null
+  },
   "route_paths.json": {
    "built": null,
    "bytes": 5639,

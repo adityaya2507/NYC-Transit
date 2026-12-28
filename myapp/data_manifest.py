@@ -26,6 +26,7 @@ KNOWN = {
     "lirr.json.gz": ("Data: MTA static GTFS (LIRR)", "python manage.py build_lirr_data"),
     "mnr.json.gz": ("Data: MTA Metro-North static GTFS (D-012)", "python manage.py build_mnr_data"),
     "nycferry.json.gz": ("NYC Ferry static GTFS (IN-06)", "python manage.py build_nycferry_data"),
+    "passages.json": ("Data: hand-kept passages (CL-62)", "no build command: hand-kept from the sources listed in the file (CL-62, #179)"),
     "route_paths.json": ("Data: MTA static GTFS (subway shapes)", "python manage.py build_map_data"),
     "stations.json": ("Data: data.ny.gov subway stations", "python manage.py import_stations"),
     "transfers.json": ("Data: MTA static GTFS (subway transfers.txt)", "python manage.py build_transfers"),

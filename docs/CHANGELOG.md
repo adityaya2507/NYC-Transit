@@ -18,6 +18,7 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: bus options could vanish for good after a deploy, with far trips waiting 25 s, because the bus schedule's load was stuck; it now starts again by itself (BUG-91).
 - CX-49 records offline journey timings and bus-load recovery checks. No runtime change.
 - An empty download no longer erases arrivals or resets their age. A valid feed reporting no trains still clears the board.
+- Changing from the F, B, D or M at 42 St-Bryant Pk to a Times Sq line (1/2/3, N/Q/R/W, the shuttle, or the A/C/E at Port Authority) now uses the free passage inside the station between 6 am and midnight, for one fare, instead of a walk along the street and a second fare. It counts about 8 minutes for the passage and the change. Late at night, and on step-free trips (the passage has no elevator), trips go along the street as before. A one-fare trip on the same lines as a quicker one that pays twice is now shown too (BUG-86, CL-62).
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
 - CX-05 · Share concurrent history reads for the same window.
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
