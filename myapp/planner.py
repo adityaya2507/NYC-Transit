@@ -738,7 +738,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         running = [j for j in candidates if not closed & set(routes_of(j)) and not _rides_through(j, segments)]
         candidates = running or candidates
     if target is not None:  # every search above keeps to the deadline; this makes sure a new one can't forget
-        candidates = [j for j in candidates if j["arrive"] <= target] or candidates
+        candidates, late = _on_time(candidates, target)
+        missed = missed or late
     if step_free:  # last line of defence: never show a step-free trip through an unusable station
         candidates = accessibility.drop_unsafe(candidates, blocked, ends)
     options = _choose(candidates, ctx, start_label, end_label, problems, step_free, prefer, arrive_by if target is not None else None)
@@ -845,6 +846,14 @@ def _rides_through(journey, segments):
             if shut and any(sid in shut for sid in p[1].stops[p[3]:p[4] + 1]):
                 return True
     return False
+
+
+def _on_time(candidates, target):
+    """(the trips that arrive by `target`, or all of them if none does; whether none does). When only a fallback
+    search found a way (a suspended line, NYC Ferry), every trip can be late: they're still shown, but the answer
+    must then say the deadline is missed rather than look on time (A2-14, Batch B A1-6)."""
+    on_time = [j for j in candidates if j["arrive"] <= target]
+    return (on_time, False) if on_time or not candidates else (candidates, True)
 
 
 def _out_and_back(journey):
@@ -1182,7 +1191,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
             elif r.mode == "bus":
                 how = "bus_stop"
             else:
-                how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM
+                how = (tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board
+                       and tr.same_level(board, prev_ride[0].get("route"), r.route) else tr.OTHER_PLATFORM)
             at = _place(board) if _off_network(board) else {"id": board, "name": tr.station_name(board)}
             spare = max(0, depart - ready)
             if passage is not None:

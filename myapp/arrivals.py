@@ -110,6 +110,10 @@ def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
     """
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(raw)
+    # Protobuf can decode zero bytes as a default message. A valid empty service
+    # update still has a versioned header and must clear obsolete predictions.
+    if not message.header.gtfs_realtime_version.strip():
+        raise ValueError("missing GTFS-RT feed version")
     index, trips, vehicles, cancelled, rail_cancelled = {}, [], {}, [], []
     for entity in message.entity:
         if entity.HasField("vehicle"):
