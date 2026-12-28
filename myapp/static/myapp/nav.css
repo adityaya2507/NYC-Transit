@@ -189,9 +189,9 @@ dialog.nav-settings::backdrop { background: rgb(0 0 0 / .45); }
 .set-location { display: grid; gap: 4px; }
 
 /* ---------- route arrows, dark look ---------- */
-.nav-route-arrow { display: block; width: 14px; height: 14px; }
-.nav-route-arrow::before { content: ""; display: block; margin: 2px auto 0; width: 0; height: 0;
-  border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid #fff; opacity: .95; }
+.nav-route-arrow { display: grid; place-items: center; width: 18px; height: 18px; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); }
+.nav-route-arrow::before { content: ""; display: block; width: 7px; height: 7px; margin-top: 2px;
+  border-top: 2.5px solid #fff; border-right: 2.5px solid #fff; border-radius: 1px; transform: rotate(-45deg); }
 #map.nav-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) !important; }
 .nearby-pin { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
   background: #1a73e8; border: 2px solid #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
@@ -254,3 +254,53 @@ body.navigating .nearby-pin, body.navigating .entrance-pin { opacity: .35; }
 .nav-coming li { display: flex; justify-content: space-between; gap: 8px; }
 .nav-coming li.yours { font-weight: 600; }
 .nav-coming li.gap { color: var(--muted, #6b7280); line-height: 1; }
+
+/* ---------- heading-up label counter-rotation & live stage progress fill ---------- */
+#map.nav-rotated .line-label > *,
+#map.nav-rotated .bus-marker,
+#map.nav-rotated .bus-cluster,
+#map.nav-rotated .entrance-pin,
+#map.nav-rotated .ferry-pin,
+#map.nav-rotated .nav-door,
+#map.nav-rotated .train-marker:not(.express) span b {
+  transform: rotate(var(--nav-map-rot, 0deg));
+}
+#map.nav-rotated .bus-dir {
+  transform-origin: 50% 20px;
+  rotate: calc(-1 * var(--nav-map-rot, 0deg));
+}
+#map.nav-rotated .train-marker:not(.express) span b { display: inline-block; }
+#map.nav-rotated .train-marker.express span b {
+  display: inline-block;
+  transform: rotate(calc(-45deg + var(--nav-map-rot, 0deg)));
+}
+#map.nav-rotated .route-label {
+  transform: translate(-50%, -50%) rotate(var(--nav-map-rot, 0deg));
+}
+#map.nav-rotated .nearby-pin .icon {
+  transform: rotate(calc(45deg + var(--nav-map-rot, 0deg)));
+}
+#map.nav-rotated .leaflet-tooltip {
+  rotate: var(--nav-map-rot, 0deg);
+}
+#map.nav-rotated .leaflet-popup {
+  transform-origin: 50% 100%;
+  rotate: var(--nav-map-rot, 0deg);
+}
+
+.nav-progress-seg.current.has-pct {
+  background: var(--rule-strong);
+  overflow: hidden;
+  position: relative;
+  animation: none;
+}
+.nav-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width .25s var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress-fill { transition: none; }
+}

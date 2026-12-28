@@ -27,7 +27,7 @@ const MAX_AGE_MS = 4 * 60 * 60 * 1000;
 const FOLLOW_ZOOM = 18;
 const ROUTE_BLUE = "#1a73e8";
 const ROUTE_CASING = "#0b4bb3";
-const ARROW_EVERY_M = 70; // direction arrows along the walking route
+const ARROW_EVERY_M = 40; // direction arrows along the walking route
 const LOOK_AHEAD_M = 25; // the camera looks a little ahead of you on the route
 const NEAR_STATION_M = 150; // above ground this close to your stop: "Off the train?"
 const HEADING_MIN_MOVE_M = 4; // compute a heading from two fixes at least this far apart
@@ -227,12 +227,14 @@ export function startNavigation(opts) {
       L.polyline(route.geometry, { color: ROUTE_BLUE, weight: 7, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round", ...(route.estimated ? { dashArray: "2 12" } : {}) }),
     ];
     routeLayer = L.layerGroup([doneLine, ...restLines]).addTo(layer);
-    // Little arrows along the way, so the direction is clear at a glance.
+    // Clear directional chevrons along the remaining blue walking route.
     arrowMarks = [];
-    for (let d = ARROW_EVERY_M / 2; d < routeCum[routeCum.length - 1] - 10; d += ARROW_EVERY_M) {
+    const totalM = routeCum[routeCum.length - 1];
+    const stepStart = Math.min(ARROW_EVERY_M / 2, Math.max(12, totalM * 0.25));
+    for (let d = stepStart; d < totalM - 8; d += ARROW_EVERY_M) {
       const at = pointAlong(route.geometry, d, routeCum);
       const deg = routeBearing(route.geometry, d, routeCum);
-      const marker = L.marker(at, { icon: L.divIcon({ className: "", html: `<span class="nav-route-arrow" style="transform:rotate(${deg}deg)"></span>`, iconSize: [14, 14] }),
+      const marker = L.marker(at, { icon: L.divIcon({ className: "", html: `<span class="nav-route-arrow" style="transform:rotate(${deg}deg)"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
         interactive: false, keyboard: false }).addTo(routeLayer);
       arrowMarks.push({ d, marker });
     }
@@ -250,7 +252,7 @@ export function startNavigation(opts) {
     done.push(split);
     doneLine.setLatLngs(done.length > 1 ? done : []);
     restLines.forEach((l) => l.setLatLngs(rest.length > 1 ? rest : []));
-    arrowMarks.forEach(({ d, marker }) => marker.setOpacity(d < along + 8 ? 0 : 1));
+    arrowMarks.forEach(({ d, marker }) => marker.setOpacity(d < along + 6 ? 0 : d <= along + 120 ? 1 : 0.72));
   }
 
   function overview() {
@@ -288,6 +290,7 @@ export function startNavigation(opts) {
       recenterBtn.hidden = true;
     } else {
       Object.assign(box.style, { width: "", height: "", left: "", top: "", transform: "" });
+      box.style.removeProperty("--nav-map-rot");
       map.dragging.enable();
     }
     map.invalidateSize({ pan: false });
@@ -296,7 +299,13 @@ export function startNavigation(opts) {
   }
   function rotate() {
     const deg = headingUp && Number.isFinite(heading) ? heading : 0;
-    if (headingUp) map.getContainer().style.transform = `rotate(${-deg}deg)`;
+    const box = map.getContainer();
+    if (headingUp) {
+      box.style.transform = `rotate(${-deg}deg)`;
+      box.style.setProperty("--nav-map-rot", `${deg}deg`);
+    } else {
+      box.style.removeProperty("--nav-map-rot");
+    }
     compassBtn.querySelector(".icon").style.transform = `rotate(${-deg - 45}deg)`; // the needle in this icon points NE; turn it to north
     const cone = dot.getElement()?.querySelector(".nav-dot-cone");
     if (cone) { cone.hidden = !Number.isFinite(heading); cone.style.transform = `rotate(${(heading || 0) - deg}deg)`; }
@@ -748,15 +757,36 @@ export function startNavigation(opts) {
     banner.replaceChildren(stageEyebrow, head, sub);
 
     // bottom sheet: progress bar, time left, distance, arrival
+    let stagePct = 100;
+    if (s.kind === "walk") {
+      const totalWalk = routeCum?.[routeCum.length - 1] || route?.distance_m || s.leg?.distance_m || 0;
+      const walkedM = Number.isFinite(progressAt) && progressAt > 0 ? progressAt : (!fix ? manualAlong() : 0);
+      stagePct = totalWalk > 0 ? Math.min(100, Math.max(8, Math.round((walkedM / totalWalk) * 100))) : 25;
+    } else if (s.kind === "ride") {
+      const totalStops = Math.max(1, (s.leg?.stops?.length || 2) - 1);
+      const { left } = rideProgress(s.leg, Date.now() / 1000 - shift);
+      stagePct = Math.min(100, Math.max(8, Math.round(((totalStops - left) / totalStops) * 100)));
+    } else if (s.kind === "board" || s.kind === "change") {
+      stagePct = 35;
+    }
     const progress = el("div", "nav-progress");
     progress.setAttribute("role", "progressbar");
     progress.setAttribute("aria-label", t("nav.progressLabel", { n: index + 1, total: stages.length }));
     progress.setAttribute("aria-valuemin", "1");
     progress.setAttribute("aria-valuemax", String(stages.length));
     progress.setAttribute("aria-valuenow", String(index + 1));
+    progress.setAttribute("aria-valuetext", `${t("nav.progressLabel", { n: index + 1, total: stages.length })} (${stagePct}%)`);
     stages.forEach((_, i) => {
-      const cls = i < index ? "done" : i === index ? "current" : "";
-      progress.append(el("span", `nav-progress-seg ${cls}`.trim()));
+      if (i < index) progress.append(el("span", "nav-progress-seg done"));
+      else if (i === index) {
+        const seg = el("span", "nav-progress-seg current has-pct");
+        const fill = el("span", "nav-progress-fill");
+        fill.style.width = `${stagePct}%`;
+        seg.append(fill);
+        progress.append(seg);
+      } else {
+        progress.append(el("span", "nav-progress-seg"));
+      }
     });
 
     const eta = ahead.arrive;
