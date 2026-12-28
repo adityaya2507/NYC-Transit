@@ -138,10 +138,18 @@ def _match_rank(name, query):
     return 2 if all(any(w.startswith(x) for w in n) for x in q) else 3
 
 
+# Matching-only expansions: catalog names abbreviate ("Jackson Hts-Roosevelt Av",
+# "Astoria-Ditmars Blvd") while riders type the long form, and vice versa.
+KEY_ABBREVIATIONS = {"hts": "heights", "av": "avenue", "ave": "avenue", "blvd": "boulevard",
+                     "st": "street", "str": "street", "rd": "road", "sq": "square", "pl": "place",
+                     "dr": "drive", "ln": "lane", "ct": "court", "ter": "terrace", "pkwy": "parkway",
+                     "hwy": "highway", "jct": "junction", "ft": "fort", "mt": "mount", "pk": "park"}
+
+
 def _key_words(text):
     text = (text or "").lower().replace("'", "").replace("\u2019", "")  # "junior's" = "juniors"
     words = "".join(c if c.isalnum() else " " for c in text).split()
-    return [ABBREVIATIONS.get(w, w).lower() for w in words]
+    return [KEY_ABBREVIATIONS.get(w, w) for w in words]
 
 
 def simplify_geosearch(payload, query=""):
@@ -538,6 +546,144 @@ def good_match(results, query):
     return any(_match_rank(p["name"], query) <= 2 for p in results[:MAX_RESULTS])
 
 
+# Queens addresses are hyphenated ("37-10 Ditmars Blvd": cross street, then house).
+# Riders type the hyphen as a space, a dash variant, or not at all; the address
+# services only know the hyphenated form, so search that form alongside the typed
+# text (the typed text still wins when it matches at least as well).
+_QUEENS_SPACED = re.compile(r"^(\d{1,3})\s*[-\u2010-\u2015/]\s*(\d{2})\s+(\S.*)$")
+_QUEENS_SPACE = re.compile(r"^(\d{1,3})\s(\d{2})\s+([A-Za-z]\S.*)$")
+_QUEENS_JOINED = re.compile(r"^(\d{2})(\d{2})\s+([A-Za-z]\S.*)$")
+
+
+def queens_hyphen_variant(query):
+    """'37 10 Ditmars Blvd' / '37\u201310 Ditmars Blvd' / '3710 Ditmars Blvd' -> '37-10 Ditmars Blvd'.
+
+    None when the text is already hyphenated or does not look like a Queens address.
+    A following street-type word alone ('12 34 Street') is not treated as Queens, and
+    the joined form is only an alternate search: a real four-digit house number
+    ('3710 Broadway') still wins through the typed-first check in geocode_api.
+    """
+    text = " ".join((query or "").split())
+    match = _QUEENS_SPACED.match(text)
+    if match and "-" not in text.split()[0]:
+        return f"{match.group(1)}-{match.group(2)} {match.group(3)}"
+    for pattern in (_QUEENS_SPACE, _QUEENS_JOINED):
+        match = pattern.match(text)
+        if match and match.group(3).split()[0].lower().strip(".,") not in STREET_TYPES:
+            return f"{match.group(1)}-{match.group(2)} {match.group(3)}"
+    return None
+
+
+# ---------- local station search (no provider needed) ----------
+
+# The bundled catalog is the subway. A query naming another mode must not be
+# answered with a subway station of a similar name ("Fordham Metro-North" is not
+# Fordham Rd, "Murray Hill LIRR" has no subway namesake): those need their own
+# catalogs, so return nothing local rather than a wrong station.
+_OTHER_MODE = (("lirr",), ("metro", "north"), ("metronorth",), ("sir",),
+               ("staten", "island", "railway"), ("path",), ("airtrain",),
+               ("amtrak",), ("ferry",), ("nj", "transit"))
+_STATION_FILLER = {"station", "subway", "stop", "train", "mta", "nyc"}
+
+
+def _station_rows():
+    try:
+        from .stations import catalog
+        return [row for row in catalog().get("stations", []) if row.get("lat") is not None]
+    except Exception:  # noqa: BLE001 - local search is a fallback, never fatal
+        return []
+
+
+def _contains_phrase(words, phrase):
+    return any(words[i:i + len(phrase)] == list(phrase) for i in range(len(words) - len(phrase) + 1))
+
+
+def local_station_search(query, near=None, limit=3):
+    """Subway stations from the bundled catalog matching the typed text.
+
+    Strong matches only: the cleaned query (filler like 'station' removed) is the
+    station name, a prefix of it, or every typed word prefix-matches a station
+    word (partial typing, 'Broadway Junc'), or the station name is contained in
+    the query ('Broadway Junction Brooklyn'). A single short/common word
+    ('Astoria', '23') is not enough on its own unless it is the whole name.
+    Returns place dicts in the provider shape, best first.
+    """
+    words = _key_words(query)
+    if any(_contains_phrase(words, phrase) for phrase in _OTHER_MODE):
+        return []
+    cleaned = [w for w in words if w not in _STATION_FILLER]
+    if not cleaned:
+        return []
+    scored = []
+    for row in _station_rows():
+        name_words = _key_words(row.get("name"))
+        if not name_words:
+            continue
+        if cleaned == name_words:
+            score = 0
+        elif name_words[:len(cleaned)] == cleaned and (len(cleaned) >= 2 or len(cleaned[0]) >= 5):
+            score = 1
+        elif all(any(nw.startswith(w) for nw in name_words) for w in cleaned) and \
+                (len(cleaned) >= 2 or len(cleaned[0]) >= 5):
+            score = 2
+        elif len(name_words) >= 2 and _contains_phrase(cleaned, name_words):
+            score = 2
+        else:
+            continue
+        place = {"name": f"{row['name']} station",
+                 "label": "Subway" + (f" \u00b7 {' '.join(row.get('lines', [])[:6])}" if row.get("lines") else ""),
+                 "address": "", "area": "", "category": "station", "kind": "station",
+                 "lat": round(float(row["lat"]), 6), "lon": round(float(row["lon"]), 6),
+                 "station_id": row.get("id")}
+        distance = _distance_km(place, near) if near else 0.0
+        if near:
+            place["km"] = round(distance, 2)
+        scored.append((score, distance, row["name"], place))
+    scored.sort(key=lambda item: item[:3])
+    return [place for _, _, _, place in scored[:limit]]
+
+
+def _station_intent(query):
+    return bool(set(_key_words(query)) & {"station", "subway", "stop"})
+
+
+# Words that describe a kind of place rather than a business name. When only
+# these are missing from an area/park answer ('Central Park Zoo' -> Central
+# Park) the area is a reasonable destination; when a business name is missing
+# ('Trader Joe's Cobble Hill' -> Cobble Hill Park) it is the wrong place.
+GENERIC_PLACE_WORDS = {
+    "park", "zoo", "museum", "library", "school", "hospital", "station", "center",
+    "centre", "market", "mall", "plaza", "square", "garden", "gardens", "field",
+    "playground", "terminal", "airport", "university", "college", "campus",
+    "theater", "theatre", "stadium", "arena", "cemetery", "beach", "pier",
+    "wholesale", "club", "store", "shop", "restaurant", "cafe", "coffee",
+    "pharmacy", "bank", "hotel", "church", "synagogue", "mosque", "temple",
+}
+_AREA_KINDS = {"neighbourhood", "neighborhood", "locality", "district", "borough",
+               "city", "county", "park", "suburb"}
+
+
+def _is_area_suffix_match(place, query):
+    """True when an area/park answer matches only the area part of a longer
+    'business + area' query, i.e. presenting it as the answer sends the rider
+    to the neighbourhood instead of the business they named."""
+    if place.get("category") not in ("area", "park") and place.get("kind") not in _AREA_KINDS:
+        return False
+    query_words = _key_words(query)
+    name_words = [w for w in _key_words(place.get("name")) if w not in GENERIC_PLACE_WORDS]
+    if len(query_words) < 3 or not name_words:
+        return False
+    if not all(w in query_words for w in name_words):
+        return False
+    missing = [w for w in query_words if w not in _key_words(place.get("name"))
+               and w not in GENERIC_PLACE_WORDS and len(w) >= 2]
+    return bool(missing)
+
+
+def _drop_area_suffix_matches(results, query):
+    return [place for place in results if not _is_area_suffix_match(place, query)]
+
+
 def split_name_and_place(query):
     """'Shake Shack Madison Square Park' -> ('Shake Shack', 'Madison Square Park'),
     'MTA headquarters 2 Broadway' -> ('MTA headquarters', '2 Broadway'),
@@ -576,7 +722,18 @@ def split_name_and_place(query):
 def search_name_near_place(query, near=None, report=None):
     """For 'business + place' text that found nothing as a whole: find the place, then the
     business close to it. If only the place is found, offer the place (an address the rider
-    typed is a fine destination). Returns [] when no reading of the text works."""
+    typed is a fine destination). Returns [] when no reading of the text works.
+
+    A place-only answer is only offered when the place part is an address
+    ('MTA headquarters 2 Broadway'): for 'Trader Joe's Cobble Hill' the park or
+    neighbourhood alone is the wrong destination, so other readings are tried
+    and, failing a business match, nothing is promoted. The business is also
+    searched without the near bias (a degraded provider may only answer the
+    plain name) and accepted within a wider radius when the place part is a
+    whole neighbourhood/borough rather than a point.
+    """
+    place_fallback = None
+    places_tried = 0
     for name, place_text in split_name_and_place(query):
         try:
             places = search(place_text, near=near, report=report)
@@ -585,19 +742,40 @@ def search_name_near_place(query, near=None, report=None):
         place = next((p for p in places if _match_rank(p["name"], place_text) <= 1), None)
         if not place:
             continue
+        places_tried += 1
         spot = (place["lat"], place["lon"])
-        try:
-            found = search(name, near=spot, report=report)
-        except (OSError, ValueError, KeyError):
-            found = []
-        close = [dict(p) for p in found if _distance_km(p, spot) <= NEAR_PLACE_KM and _match_rank(p["name"], name) <= 2]
+        radius = NEAR_PLACE_KM
+        if place.get("category") == "area" or place.get("kind") in _AREA_KINDS:
+            radius = 8.0  # 'Trader Joe's Staten Island': the place point is a borough centre
+        elif place.get("category") == "park":
+            radius = 5.0  # a park named for the neighbourhood ('College Point Field') is not its centre
+        found, seen = [], set()
+        for bias in (spot, None):
+            try:
+                rows = search(name, near=bias, report=report)
+            except (OSError, ValueError, KeyError):
+                rows = []
+            for row in rows:
+                key = (_key(row["name"]), round(row["lat"], 4), round(row["lon"], 4))
+                if key not in seen:
+                    seen.add(key)
+                    found.append(row)
+            if any(_distance_km(row, spot) <= radius and _match_rank(row["name"], name) <= 2
+                   and not _is_area_suffix_match(row, query) for row in found):
+                break  # the biased search already found it; no second provider call
+        close = [dict(p) for p in found if _distance_km(p, spot) <= radius
+                 and _match_rank(p["name"], name) <= 2 and not _is_area_suffix_match(p, query)]
         close.sort(key=lambda p: _distance_km(p, spot))
         for p in close:
             p["near"] = place["name"]
         split = {"name": name, "place": place["name"], "lat": place["lat"], "lon": place["lon"]}
-        return close + [dict(place, matched="place", split=split)]
-    return []
-
+        if close:
+            return close + [dict(place, matched="place", split=split)]
+        if place_fallback is None and place_text[:1].isdigit():
+            place_fallback = [dict(place, matched="place", split=split)]
+        if places_tried >= 2:
+            break  # bound extra provider calls when providers are degraded
+    return place_fallback or []
 
 def fetch_postal(code):
     """A ZIP code's centre (Nominatim's structured search; one request a second, server-wide)."""
@@ -673,7 +851,7 @@ def geocode_api(request):
     full = request.GET.get("full") == "1"
     near = _near(request)
     alias = ALIASES.get(" ".join(_key_words(query)))
-    corrected = alias or spelling.correct(query)
+    corrected = alias or queens_hyphen_variant(query) or spelling.correct(query)
     results, failed, report = [], 0, {}
     # A misspelt word ("Fort Tyron") finds nothing at the address services: search the corrected
     # text too, and put its answers first.
@@ -703,12 +881,31 @@ def geocode_api(request):
         typed = sorted(typed, key=lambda p: _match_rank(p["name"], query))
         results = merge(typed, found_for.get(corrected) or [])
         corrected = None
-    if not full and not (corrected and results) and not good_match(results, query) and len(query.split()) >= 2:
+    # Local subway stations need no provider: they lead when the rider asked for
+    # a station (or typed a station name exactly), and otherwise fill in when
+    # providers are empty/degraded or matched nothing well. This also answers
+    # station searches during a provider outage instead of a 503.
+    local = local_station_search(query, near)
+    if not local and corrected and not alias:
+        local = local_station_search(corrected, near)
+    cleaned = [w for w in _key_words(query) if w not in _STATION_FILLER]
+    exact_local = bool(local) and [w for w in _key_words(local[0]["name"]) if w != "station"] == cleaned
+    if local and not alias and (_station_intent(query) or exact_local):
+        # An alias ('penn station' -> Pennsylvania Station) names a terminal,
+        # not the subway station of a similar name, so it keeps priority.
+        results = merge(local, results)
+    elif local and (not results or not good_match(results, query)):
+        results = merge(results, local)
+    # An area/park matching only the area part of "business + area" text is the
+    # wrong destination, never the top answer.
+    results = _drop_area_suffix_matches(results, query)
+    if not full and not (corrected and results) and not good_match(results, query) and len(query.split()) >= 2 \
+            and not (_station_intent(query) and local):
         # "Shake Shack Madison Square Park", "MTA headquarters 2 Broadway", "pizza near Union Sq":
         # find the place, then the business near it.
         split = search_name_near_place(query, near=near, report=report)
         if split:
-            results = merge(split, results)
+            results = merge(split, _drop_area_suffix_matches(results, query))
             corrected = None
     if not results and failed == (2 if corrected else 1):
         # Every provider failed: say whether they timed out or are down, never "no places".

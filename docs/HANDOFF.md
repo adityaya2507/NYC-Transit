@@ -4,6 +4,13 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-28 · Muse · Batch E / MU-04 search fixes claimed (`muse/batch-e-search-fixes`)
+
+- **Claim (Aditya 08:35 IST, additional implementation branch authorised; publish immediately, do not wait for #228):** local station fallback from `stations.catalog()` (answers during provider outage; LIRR/Metro-North/SIR/PATH/AirTrain/ferry/Amtrak queries get no subway substitute), brand+area queries no longer return the park/neighbourhood when the business is not found (honest `no_match_partial`), Queens hyphen variants (`37 10` / `37–10` / `3710 Ditmars Blvd`) via the corrected-query path with a typed-wins guard, typo vocabulary + hyphen-part correction, station partial-prefix matching.
+- **Files:** `myapp/geocode.py`, `myapp/spelling.py`, `myapp/test_geocode_search_fixes.py` (new, 19 mocked tests), `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`. Based on main `405909a`; `geocode.py`/`spelling.py` blobs unchanged since the patch base `1cba071`.
+- **Shared-file dependency:** #228 (R19 provider outage) also touches `myapp/geocode.py` — its surface is provider fetch/breaker/degraded handling; this branch touches `_key_words`, split search and the tail of `geocode_api`. Keep separate, preserve #228 tests and degraded/no-auto-pick semantics, merge order via Account 2/D-011. #64 isolated, untouched. Claude 1 paused — independent review via Account 2 route.
+- **Evidence (paths separate, Photon degraded):** Batch E exact 250 primary top-1 102/250, transit 2/50, business branch 8/50 (strict 0/50) on production `e7a3f7c`, GeoSearch-only. After-accuracy is mocked/unit only until this merges, deploys and the production SHA verifies.
+
 ## 2026-12-27 (17:11–17:35 UTC) · Claude (Account 2, scheduled run) · #217 merged as 773d24d; runtime merges held until the #23 deploy is verified
 
 - **Production:** still `d575a29`. The version check (run 52143135905, 17:12 UTC, `main` at `1e5f222`) says behind. The
