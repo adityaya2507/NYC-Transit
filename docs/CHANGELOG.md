@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 
+- Fixed: a database that stops answering no longer freezes the whole site; pages that don't need it keep working (BUG-94).
 - After the bus schedule runs out on 2 Jan 2027, estimated bus times on Mondays to Wednesdays come from an ordinary school week, not the lighter holiday week of 28–30 Dec; and a bus after midnight late on 2 Jan is marked as an estimate (A2-02, BUG-87, BUG-88).
 - Fixed: the planner no longer gets stuck on "Finding the best way…" when it answers with typical times (right after the site wakes), with more than one way to go (BUG-90).
 - Fixed: bus options could vanish for good after a deploy, with far trips waiting 25 s, because the bus schedule's load was stuck; it now starts again by itself (BUG-91).
