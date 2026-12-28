@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
 - Fixed: changes between levels at W 4 St-Wash Sq and 145 St (for example F to E, or C to D) no longer say "Same platform" (BUG-92).

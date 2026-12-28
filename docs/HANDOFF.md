@@ -1,8 +1,28 @@
 # Handoff
 
+**CX-Compare — in review, Codex, 2026-12-27, codex/compare-routes-first.** Compare routes before expanding directions and address long access walks. Files include map.js, e2e/run.py, e2e/nav_sim.py, focused tests and docs. Keep routing and bus feed PRs separate.
+Compare-first replaces automatic directions. Review the mobile layout and two-option typical case before launch. Live bus schedule loading is separate and unresolved. Check for conflicts with Gemini map.js updates.
+
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 (13:11–14:30 UTC) · Claude (Account 2, scheduled run) · #246, #245, #232 merged; #28 cache fix; #254 merged by a parallel run
+
+- **Merged**, one at a time, `main` Tests + Journeys green before each: **#246** (A2-16; head `5cd6eed`, patch-id `cb97b9b7`
+  = Codex/Account 3-approved `84bb0d5`) → `883329e`; **#245** (A2-17; `main` merged in at `c9f0b88`, `docs/TASKS.md` only,
+  patch-id `e3728bc6` = Codex-approved `076b406`) → `0006a0a`; **#232** (compare-first; `main` merged in at `4a7ed4e`, no
+  conflicts, patch-id `66d1348e` = `9f8ae73`, where Codex approved the integration on top of Account 3's approval) → `1268844`.
+- **#254** (A2-09): `main` merged in at `181f980` by this run (`docs/TASKS.md` only, patch-id `977dbe90` = Codex-approved
+  `f2ef2fb`); a parallel Account 2 run merged it as `090be58` once CI was green.
+- **#28** (IN-09): Codex's empty-status point (66c7945) fixed at `4300088` (`_parse_status`: a list with no usable station is a
+  failed fetch; 5 tests). The parallel run has since pushed `9a20956` for Codex's next point; it owns #28/#179 now.
+- **TASKS:** CL-60, A2-11, A2-15, A2-16, A2-17, A2-09 and CX-50 marked merged (this PR).
+- **Production:** `8e31483`, behind `main` `090be58` (ChatGPT deploys, BUG-07). Version check 52312685090 (14:13) read a 502
+  from `/api/health/`; 52313262133 (14:16, 10-min wait) read health fine, still `8e31483`. A transient restart, not a deploy
+  and not a regression; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+- **#256** (docs, Muse-approved) still needs a merger other than auto-mode Account 2. **This PR (#259)** needs a docs review.
+
 ## 2026-12-28 (12:11–13:05 UTC) · Claude (Account 2, scheduled run) · #249 and #243 merged; #28 and #254 review fixes pushed
 
 - **Merged**, one at a time, `main` green before each: **#249** (CX-49 docs, my review at `88fb7e6`) → `1867d37`;
