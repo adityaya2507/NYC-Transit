@@ -8,6 +8,7 @@ import { duration, locale, t } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-nav.js";
 import { navSettings } from "./nav-settings.js";
+import { nyClockText } from "./ny-time.js";
 
 const FT_PER_M = 3.28084;
 const M_PER_MI = 1609.344;
@@ -224,7 +225,7 @@ export function miniMap(walk, leg, onOpen = () => showOnMap({ route: walk.geomet
 
 // ---------- walking-only trips ----------
 
-const clock = (date) => date.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+const clock = (date) => nyClockText(date, locale());
 const plainPoint = (p) => ({ id: null, name: p.name || "", lat: p.lat, lon: p.lon });
 
 /** A trip option that is just a walk, in the same shape the planner's options have. */

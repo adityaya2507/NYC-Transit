@@ -4,7 +4,8 @@
 
 import { nycFerryPopup } from "./nycferry-text.js";
 import { el } from "./components.js";
-import { t } from "./i18n.js";
+import { locale, t } from "./i18n.js";
+import { nyClockText } from "./ny-time.js";
 import { getJSON } from "./shell.js";
 import "./i18n-nav.js";
 
@@ -32,7 +33,7 @@ const bbox = (map, pad = PAD) => {
   return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((x) => x.toFixed(4)).join(",");
 };
 const ago = (s) => (s < 60 ? t("buses.secAgo", { n: Math.round(s) }) : t("buses.minAgo", { n: Math.round(s / 60) }));
-const clock = (epoch) => new Date(epoch * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const clock = (epoch) => nyClockText(new Date(epoch * 1000), locale());
 
 /** Live buses: reported positions, gliding between reports, clustered when zoomed out. */
 export function createBusLayer(map, { onStatus, route = null } = {}) {

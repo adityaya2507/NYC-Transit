@@ -4,6 +4,7 @@
 import { signIn, signOut, startAuth } from "./auth.js";
 import { applyStaticText, getLang, setLang, t } from "./i18n.js";
 import { registerServiceWorker } from "./push.js";
+import { nyDateTimeText } from "./ny-time.js";
 
 const TOAST_MS = 5000;
 let toastTimer = null;
@@ -87,7 +88,7 @@ export function markReady() {
 
 export function when(iso, locale, withWeekday = true) {
   if (!iso) return null;
-  return new Date(iso).toLocaleString(locale, {
+  return nyDateTimeText(iso, locale, {
     ...(withWeekday ? { weekday: "short" } : {}), month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
 }
