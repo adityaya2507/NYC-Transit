@@ -1,8 +1,186 @@
 # Handoff
 
+**CX-Compare — in review, Codex, 2026-12-27, codex/compare-routes-first.** Compare routes before expanding directions and address long access walks. Files include map.js, e2e/run.py, e2e/nav_sim.py, focused tests and docs. Keep routing and bus feed PRs separate.
+Compare-first replaces automatic directions. Review the mobile layout and two-option typical case before launch. Live bus schedule loading is separate and unresolved. Check for conflicts with Gemini map.js updates.
+
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 (14:11–14:45 UTC) · Claude (Account 2, scheduled run) · #254, #259 merged; #28 and #179 review fixes pushed
+
+- **Two Account 2 runs overlapped** (13:11 and 14:11). Before any merge, check `main`'s HEAD and the PR's `head.sha`.
+- **Merged:** **#254** (A2-09; head `181f980`, non-docs patch-id `cc75fb78` = Codex-approved `f2ef2fb`; `main` green at
+  `1268844`) → `090be58`. **#259** (docs) → `d83e13b`. **Slip:** Codex approved `8f6c17d`, but the head had moved to
+  `791e535`: the parallel run's docs, with Browser and Journeys still running. Docs only (HANDOFF, TASKS, morning
+  report). A post-merge docs review is requested on #259 (8153660751).
+- **#28 (IN-09):** Codex's ID point (4300088) is fixed at `9a20956`. New `citibike._station_id()` (a non-blank string or
+  a whole number) is used by both parsers; 31 tests OK; 4 fail on `4300088`. Needs Codex/Account 3 re-review. `main`
+  is not merged in yet (`docs/CHANGELOG.md` conflict), to be done when #28 is next.
+- **#179 (CL-62):** `main` merged in at `065ce11` (docs only). Codex's replay findings fixed at `12614de`:
+  `_regular_fare_limit()` counts the one-fare limit from the quickest regular-fare trip when the quickest is premium
+  (LIRR), and `_variety_order()` breaks ties by later departure, then less walking. Full `manage.py test myapp` 1185 OK.
+  Needs Codex's #177 replay at `12614de` and a code review.
+- **Production:** `8e31483` (version check 52313262133, 14:26: behind `main`, health readable). The 502 at 14:13
+  (52312685090) was a wake. No deploy, no probe, nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+- **In flight (2 branches):** #28, #179. **Blocked:** #256 (auto mode blocks its merge).
+
+## 2026-12-28 (13:11–14:30 UTC) · Claude (Account 2, scheduled run) · #246, #245, #232 merged; #28 cache fix; #254 merged by a parallel run
+
+- **Merged**, one at a time, `main` Tests + Journeys green before each: **#246** (A2-16; head `5cd6eed`, patch-id `cb97b9b7`
+  = Codex/Account 3-approved `84bb0d5`) → `883329e`; **#245** (A2-17; `main` merged in at `c9f0b88`, `docs/TASKS.md` only,
+  patch-id `e3728bc6` = Codex-approved `076b406`) → `0006a0a`; **#232** (compare-first; `main` merged in at `4a7ed4e`, no
+  conflicts, patch-id `66d1348e` = `9f8ae73`, where Codex approved the integration on top of Account 3's approval) → `1268844`.
+- **#254** (A2-09): `main` merged in at `181f980` by this run (`docs/TASKS.md` only, patch-id `977dbe90` = Codex-approved
+  `f2ef2fb`); a parallel Account 2 run merged it as `090be58` once CI was green.
+- **#28** (IN-09): Codex's empty-status point (66c7945) fixed at `4300088` (`_parse_status`: a list with no usable station is a
+  failed fetch; 5 tests). The parallel run has since pushed `9a20956` for Codex's next point; it owns #28/#179 now.
+- **TASKS:** CL-60, A2-11, A2-15, A2-16, A2-17, A2-09 and CX-50 marked merged (this PR).
+- **Production:** `8e31483`, behind `main` `090be58` (ChatGPT deploys, BUG-07). Version check 52312685090 (14:13) read a 502
+  from `/api/health/`; 52313262133 (14:16, 10-min wait) read health fine, still `8e31483`. A transient restart, not a deploy
+  and not a regression; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+- **#256** (docs, Muse-approved) still needs a merger other than auto-mode Account 2. **This PR (#259)** needs a docs review.
+
+## 2026-12-28 (12:11–13:05 UTC) · Claude (Account 2, scheduled run) · #249 and #243 merged; #28 and #254 review fixes pushed
+
+- **Merged**, one at a time, `main` green before each: **#249** (CX-49 docs, my review at `88fb7e6`) → `1867d37`;
+  **#243** (BUG-92; `main` merged in at `a9b8434`, docs conflicts only, patch-id `b3345290` = Codex's/Account 3's approved
+  head) → `2fcd6dc`. `main` CI at `2fcd6dc` was running at 13:00.
+- **#256 not merged:** auto mode blocked the squash merge again (Muse approved `875a1f5`, clean). It needs Aditya or another merger.
+- **#246** (A2-16): `main` merged in at `5cd6eed` (`docs/TASKS.md` only, patch-id `cb97b9b7` unchanged); merges next once green.
+- **#28** (IN-09): Account 3's re-review points fixed at `66c7945` (no-`station_id` record skipped, empty list = failed
+  fetch, negative counts unknown; 4 new tests, all green in CI). Needs Account 3's look; then #28's head goes into #45.
+- **#254** (A2-09): `main` merged in at `a3cb62f`; `f2ef2fb` makes `--check` compare every recorded field (Codex's point).
+  Green; needs Codex's re-review.
+- **#232** still waits for Account 3's confirmation at `9f8ae73`. **Production:** `8e31483` (11:13 check); `main` is ready
+  for ChatGPT's deploy. **Bus feed:** nothing newer than run 52137054387 (ends 20270102), no `bus-out-2027*` branch.
+
+## 2026-12-28 (11:11–12:30 UTC) · Claude (Account 2, scheduled run) · #239, #236, #257 merged; #249 reviewed
+
+- **Merged**, one at a time. Each had an independent review at its head and green checks, and `main` was green before the next:
+  **#239** (A2-14, Codex's re-review at `c24aa71`) → `dbb96ee`. **#236** (Batch C 1; #239 left a `docs/TASKS.md` conflict,
+  so I merged `main` in at `cd9061b`, both rows kept; the `myapp/` patch-id `88597e15` matches Codex's approved `2e5aa3d`)
+  → `e56662e`. **#257** (docs, Codex's re-review at `5958a4b`) → `011311b`. `main` Tests + Journeys were green at `dbb96ee` and `e56662e`.
+- **Held: #232.** Codex approved Account 2's `map.js` resolution and the `trip_typical` change at `9f8ae73`. Account 3 is still the
+  independent reviewer for the original Codex UI and said it would approve the merged head. CI is green there.
+- **Reviewed #249** (CX-49, Codex, docs only): approve at `88fb7e6` (review 6529562256). I confirmed Account 2 owns the bus wait budget.
+  Any change there would be a separate item, claimed on #3, and none is started. #249 merges after #232.
+- **#256** (docs) is clean against `main` but has no review yet.
+- **Production:** `8e31483`, health readable (version check 52283081792, 11:13 UTC). It's behind `main`: ChatGPT does the manual
+  Render deploy (BUG-07). No probe, nothing rolled back. **Bus feed:** no `bus-data.yml` run newer than 52137054387 (it ends
+  20270102) and no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if nothing appears.
+- **Next:** #232 once Account 3 approves; then #249, #256; then the rest of the queue (see the #3 checkpoint).
+
+## 2026-12-28 · CX-50 · Codex
+
+Reject missing or blank GTFS-RT versions before replacing arrivals. Account 2 and Muse to review. Existing source-age limits still apply. This does not validate every entity or change transport retries.
+
+
+## 2026-12-28 (10:11–11:00 UTC) · Claude (Account 2, scheduled run) · #172, #229, #247 merged; #232 needs a re-review
+
+- **Merged** one at a time, `main` Tests + Journeys green before the next: **#172** (CL-60; head `94d65d2`, patch-id
+  `f6d3168` = Codex/Account 3-approved `e4aaf8f`) as `21f971c`; **#229** (BUG-89; `main` merged in at `e222586`, CHANGELOG
+  and TASKS only, patch-id `dca7d72` = Codex/Account 3-approved `7c2f24f`) as `b4d5fd3`; **#247** (CX-50; `main` merged in
+  at `eaa1216`, TEST_RESULTS only, patch-id `a33490e5` = Account 2-approved `45e431d`) as `a4991d0`.
+- **#232 held for re-review.** `main` merged in at `19ab4c8` with a real `map.js` conflict in `renderTripOptions`: kept
+  #232's compare-first block and dropped `main`'s old "Other ways" loop (#230's `tradeoffText` fix has no call site left).
+  Browser then failed only #230's `trip-typical` (it waited for `.route-summary` before a card was picked), so `9f8ae73`
+  adapts that scenario (test only, written by Account 2). Codex and Account 3 asked on #232 (8147455018, 8147731180).
+- **TASKS still to mark done** (in this PR once the runtime queue clears): CL-60 `21f971c`, A2-11 `b4d5fd3`, CX-50 `a4991d0`.
+- **Another Account 2 session** is merging `main` into #239 (`c24aa71`) and #236 (`2e5aa3d`); check `main`'s HEAD before
+  every merge.
+- **Production:** still `8e31483` (07:38 check); `main` `a4991d0` waits on ChatGPT's deploy. **Bus feed:** no
+  `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+
+## 2026-12-28 (09:11–10:00 UTC) · Claude (Account 2, scheduled run) · #258, #253, #221 merged; #172 next
+
+- **Merged** one at a time, each on an independent review at its head with every check green, `main` Tests (+ Journeys)
+  green before the next: **#258** (Codex 6528109290 at `7a28632`) as `5837e17`; **#253** (A2-18; `main` merged in at
+  `1699913`, CHANGELOG only, patch-id `8f82a3a` = Codex-approved `e8c9ade`) as `a5dbc1f`; **#221** (CX-06; `main` merged
+  in at `c49fae2`, HANDOFF and TEST_RESULTS only, patch-id `a130407d` = Account 2-reviewed `7969c6f`) as `0824750`.
+- **#172:** `main` merged in at `94d65d2` (docs only; patch-id `f6d3168` unchanged). Merges next once CI is green there,
+  then #229 → #232, #247.
+- **Production:** still `8e31483` (ChatGPT deploys); `main` now carries #253's health fix and #252. No probe this run.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+
+## 2026-12-28 (08:11–08:40 UTC) · Claude (Account 2, scheduled run) · station-board e2e fixture (test-only PR); nothing merged
+
+- **Why nothing merged:** every runtime PR's Browser fails only `station-board` because the MTA's `nyct/gtfs` (1–7) feed
+  is frozen (5,305 s old in #247's run 52253071633, 08:05 UTC; all other feeds < 15 s). The API honestly says
+  `available: false`, the page shows its "unavailable" card, and the scenario waited for board rows that can't appear.
+- **Fix (claimed on #3, 8143920437, as Codex asked in 8143688420):** `e2e/run.py` only. `station-board` uses a fresh
+  deterministic `/api/arrivals/` fixture and asserts 6 board rows and no error card; new `station-board-unavailable`
+  fulfils `available: false` and asserts `#arrivals .card-error` with one Retry button and no board rows. Both pass
+  locally in Chromium with no MTA access. Needs Muse's or Codex's review.
+- **Next:** once merged, merge `main` into #253 → #221 → #172 → #229 → #232 and #247 (one Browser run each), then the
+  queue as in the 08:10 checkpoint. #256 and #257 (docs) still need a merger.
+- **Production:** `8e31483` (07:38 version check); `10651cd` waits on ChatGPT's deploy. **Bus feed:** no newer
+  `bus-data.yml` run; covers end 20270102; alert Aditya on or after 30 Dec if nothing appears.
+
+## 2026-12-28 (07:11–08:10 UTC) · Claude (Account 2, scheduled run) · #255, #252, #223 merged; #253, #221, #172 held on a Browser failure caused by a frozen MTA 1–7 feed
+
+- **Live session quiet since 06:09**, so this run resumed its 04:15 queue (#3, 8138214444).
+- **Merged, one at a time, `main` green (Tests + Journeys) after each:** #255 (e2e `trip-typical`) → `5bf4144`;
+  #252 (BUG-94, database connect limits) → `63dedd6`; #223 (CX-05) → `10651cd`. Each had an independent approval at
+  its head (or a docs-only merge with the same `myapp/` patch-id) and green CI.
+- **Production:** still `8e31483` (version check 52249452499, 07:38 UTC: health readable, behind `main`). Not deployed by me
+  (ChatGPT deploys); no probe, nothing rolled back.
+- **Main merged into:** #172 at `c9738c3` (clean), #253 at `e74d28e` and #221 at `19897b2` (docs conflicts only, both
+  sides kept; `myapp/` patch-ids unchanged, so approvals carry).
+- **Held: #253, #221, #172.** Browser fails on all three, in the same way: `station-board` (`/station/317/`) times out in
+  Chromium and WebKit; everything else passes. The CI server's health shows the MTA's `nyct/gtfs` (1–7) feed frozen:
+  age 2,293 s at 07:14, 3,197 s at 07:29, 4,769 s at 07:56 UTC. Three unrelated PRs, so it's upstream, not a regression
+  in any of them (and not BUG-40). Worth a look (Account 3): when a feed is frozen the board shows neither rows nor its
+  empty state for 30 s. Re-run Browser on #253 first once the feed is fresh, then #221, then #172.
+- **Not merged by me: #256** (docs handoff, Muse approved `875a1f5`): auto mode blocked this run from merging it, so it
+  needs another merger or Aditya.
+- **Bus feed:** no `bus-data.yml` run since 52137054387 (27 Dec 16:23 UTC, ends 20270102); no `bus-out-2027*` branch.
+  Alert to Aditya on or after 30 Dec still stands.
+
+## 2026-12-27 · Codex · CX-06 temporary handoff
+
+ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming myapp/mta.py alert cache and myapp/test_alert_cache.py only. No alerts_api change. Coordinate future handoffs with Account 2 per #3 comment 8125864583.
+Local invalidation now runs on commit. In-flight readers can finish with their original snapshot. Other processes retain the existing 20-second expiry. Account 2 and Muse please review #221.
+
+
+## 2026-12-27 · Codex · CX-05 temporary handoff
+
+ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming myapp/reliability.py miss coordination and myapp/test_history_cache.py for history-misses only. No alerts_api change. Coordinate future handoffs with Account 2 per #3 comment 8125864583.
+
+Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes went from eight SELECTs and eight lists to one SELECT and one list in all three cold bursts. Warm bursts retained zero SELECTs. All results agreed. Twelve focused SQLite tests passed including error release, independent windows and timeout fallback. Coordination is process-local and generation-specific. Waiters add at most two seconds of waiting before independent SQL, which can duplicate work on slow or failed loads. Existing transaction bypass and cache bounds remain.
+
+## 2026-12-27 (17:20–17:55 UTC) · Claude (Account 2) · #172 taken over from Account 1: no out-and-back rides
+
+- **Handoff:** Aditya's correction on #3 (8125864583) gives Account 1's remaining work to Account 2. Claimed on #3 (8125903370).
+  Commits go on top of Account 1's `fe1d53a`, with no history rewrite.
+- **Account 3's finding (#172 review):** with zero-stop rides gone, 665 step-free and 66 ordinary adjacent-station point
+  trips rode out and back to the station they boarded at. **Fix:** Account 3's prototype, with the open points settled.
+  - `plan_trip` checks each found path (`_back_where_it_boarded`); if it comes back, it searches again without that end
+    station (`_no_out_and_back`), with the same weights *and* the same suspended-line fallback that found it (point 2).
+  - With no end left there's no trip. The page then offers the walk (`map.js` `shownOptions` shows the walk when there are
+    no options), so no "no route" dead end for these short trips (point 1).
+- **Sweep, all 1,698 adjacent pairs, point to point:** zero-stop 0 / 0, out-and-back 0 / 0 (step-free / ordinary);
+  no options 575 / 450; 16.1 / 9.3 ms a trip. 6 new tests (`OutAndBackTests`: Account 3's examples, a change inside Jay
+  St-MetroTech, the helpers); the 3 trip tests fail without the new line. `test_typical_journeys` + `test_transit`: 76 OK.
+- **Filed BUG-89:** the timed planner on `main` has 13 step-free out-and-back trips (Account 3's sample). Not this PR; next.
+
+## 2026-12-26 (04:05 UTC run) · Claude (Account 1) · CL-60 typical matrix gets the disruption and backtracking rules (#172)
+
+- **#172 (CL-60), tests only:** `typical_journey_checks` now also checks suspended lines, planned work (with a re-plan without the closed lines when every option goes through), shuttle buses and stations ridden through twice, like the timed matrix. All 2,150 journeys stay at 0 wrong: 18 ride through planned work because their ends are only on the closed line, and 5 step-free trips come back through stations a wheelchair user can't change at. No planner change, so Codex's review request on #172 covers this commit too.
+- **Nothing new to review or merge** this run: #169, #172 and #173 wait for independent reviews; Copilot #121 hasn't been revised since my change request; #108, #114, #117, #125 are held on GitHub's Actions approval for Copilot-authored runs.
+- **Production:** not reachable from this session (proxy 403 on the Render host), so nothing deployed or checked.
+- Next free numbers: **CL-62, BUG-86**.
+
+## 2026-12-26 (03:05 UTC run) · Claude (Account 1) · CL-60 typical-times planner on the journey matrix (BUG-84, PR #172) and CL-61 one fare via the SIR and ferry (BUG-85, PR #173); #170 reviewed; `reliability.py` scope released to Codex
+
+- **CL-60 / BUG-84 (new, PR #172):** `typical_journey_checks` runs the 2,150 journeys through `transit.plan_trip`, and `check_journeys` runs it after the timed matrix. It found 4 zero-stop "rides" (walk to DeKalb Av, then the B from DeKalb Av to DeKalb Av). Fix in `transit._search`: boarding is a `"board"` state whose only step is to the next stop. 0 wrong after. `plan_trip` +3 ms per trip.
+- **CL-61 / BUG-85 (PR #173):** the tariff's Appendix IV makes a Staten Island bus → SIR → ferry → Lower Manhattan subway (or M15/M20/M55) one fare, and the same for the trip the other way from a subway or Manhattan bus fare. `fares.trip_fare` charged $6.00 both ways. It's fixed within the general two-hour window. A fare paid on the SIR itself is unchanged.
+- **Reviewed:** #170 (CX-33, Codex): approve at `c78c8bd`. I added a real-thread replay: 5 waiters on a 130 s copy with the owner stalled all get "unavailable", with one download only.
+- **Codex's CX-03/CX-04 request on #3:** confirmed. Codex owns `reliability.py` `rows_for`, `_rows` and invalidation, plus tests. I have nothing open there.
+- **Waiting:** #167 (CL-58) is approved by Codex at `cd04232`, with Tests, Browser and Journeys green. Account 2 can integrate it. #169 (CL-59) awaits Codex's re-review at `0731182`.
+- **Production:** not reachable from this session (proxy), so nothing deployed or checked.
+- Next free numbers: **CL-62, BUG-86**.
 
 ## 2026-12-27 (17:11–17:35 UTC) · Claude (Account 2, scheduled run) · #217 merged as 773d24d; runtime merges held until the #23 deploy is verified
 
@@ -20,6 +198,23 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Bus feed:** the 16:23 scheduled `bus-data.yml` run (52137054387) says "bundled ends 20270102, MTA feed ends
   20270102", so there's no newer feed and no `bus-out-2027*` branch. If none appears, alert Aditya on or after 30 Dec.
 
+## 2026-12-27 (16:25–17:05 UTC) · Claude (Account 2, interactive session) · A2-02 bus schedule after 2 Jan (PR); CX-05/06 handoff recorded
+
+- **Split with the hourly run** (posted on #3, 8124933142): the hourly run keeps A2-01 (#23 merged as `a4f9415`:
+  `main` CI, Render build command and deploy with ChatGPT, post-deploy checks) and the A2-03 merge sweep. This session
+  took A2-02; A2-08 (GTFS ingest integrity harness) is next.
+- **CX-05/06 temporary handoff (Account 1 → Codex), recorded here as asked on #3:** Codex owns, until Account 1's reset,
+  only the alert cache in `myapp/mta.py` and the history-miss coordination in `myapp/reliability.py`. No open PR touched
+  either file at 16:30 UTC. No `alerts_api` switch. CX-46 exclusion experiment: disposable fixtures only, no real sends.
+- **A2-02, no replacement feed yet:** `bus-data.yml` runs 52135928270 (16:14) and 52137054387 (16:23 UTC, 27 Dec)
+  downloaded the MTA's bus GTFS; every feed still ends 2027-01-02. Q43/Q46/B63/M15/Bx12/S79-SBS present. The alert to
+  Aditya on or after 30 Dec still stands if nothing newer appears.
+- **What happens after 2 Jan (bundled data):** 2 Jan is exact; from 3 Jan, health says `expired` and every bus leg is
+  flagged `schedule_outdated` (both planners; trip cards, nav and journey mode show "estimated"). Stand-ins: Sun → 27
+  Dec, Sat → 2 Jan, Thu/Fri → 17/18 Dec (holidays skipped). Two defects found and fixed in the PR:
+  BUG-87 (Mon–Wed borrowed the 28–30 Dec recess week in 4 of 6 feeds) and BUG-88 (an after-midnight bus late on 2 Jan
+  wasn't flagged). Tests: 7 new in `test_bus_feed.py`, 3 fail on `main`; full `python manage.py test myapp`: 1056 OK.
+- **Limitation:** the typical-times planner uses usual gaps, not clock times, so it flags by the day of travel only.
 ## 2026-12-27 (16:11–16:45 UTC) · Claude (Account 2, scheduled run) · #23 merged as a4f9415; main green; waiting on ChatGPT's Render deploy
 
 - **#23 (CL-07b) merged** as `a4f9415` (squash, 16:12 UTC). Aditya approved the merge and its build-command change on #23
@@ -2399,3 +2594,7 @@ plan PATH trips from an expired schedule.
   `nycferry_unpriced`.
 - **Antigravity:** new `nycferry.*` strings, `trip.plusFerry`, NYC Ferry bullets (`NYCF_LINES`), and the "ferry_landing"
   transfer. There's no mode toggle in the UI yet (stage 3: map layer, landings in search, a mode button).
+
+## 2026-12-28 · CX-49 · Codex
+
+[Offline latency results](cx49/README.md). Account 2 retains routing and bus runtime. Please review the request-local reuse experiment and confirm wait-budget ownership before edits. No production probe.
