@@ -270,7 +270,7 @@ body.line-dark-text .ld-train:not(.sister) { color: #111; }
 .cmp-pick { border: 2px solid transparent; background: none; padding: 2px; border-radius: 50%; cursor: pointer; opacity: .45; transition: opacity var(--fast), transform var(--fast), border-color var(--fast); }
 .cmp-pick[aria-pressed="true"] { opacity: 1; border-color: var(--ink); }
 .cmp-pick:hover { opacity: 1; transform: translateY(-1px); }
-.cmp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.cmp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
 .cmp-table-wrap { overflow-x: auto; }
 .cmp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
 .cmp-table th, .cmp-table td { padding: 10px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -297,6 +297,10 @@ body.line-dark-text .ld-train:not(.sister) { color: #111; }
     box-shadow: 0 -10px 40px -10px rgb(0 0 0 / .5); animation: tp-up var(--slow) var(--ease);
   }
 }
+@media (max-width: 760px) {
+  .lh .lp-actions .btn, .ld-band.field, .line-page .seg button, .lp-tabs a { min-height: 44px; }
+  .lp-tabs a { display: inline-flex; align-items: center; }
+}
 @media (max-width: 640px) {
   .lh-stats, .la-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lb-cols { grid-template-columns: minmax(0, 1fr); }
@@ -321,8 +325,10 @@ body.line-dark-text .ld-train:not(.sister) { color: #111; }
 .ld-controls .seg::-webkit-scrollbar, .lb-dir::-webkit-scrollbar { display: none; }
 .lh-ends, .lh-title { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
-  .lh .lp-actions { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
-  .lh .lp-actions .btn { flex: none; }
+  .lh .lp-actions { flex-wrap: wrap; overflow-x: visible; max-width: 100%; width: 100%; }
+  .lh .lp-actions .btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: 44px; }
+  .lp-tabs { position: static; flex-wrap: wrap; overflow-x: visible; width: 100%; gap: 4px; }
+  .lp-tabs a { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 10px; }
   .lh-bullet .bullet.huge { transform: scale(.8); transform-origin: left center; }
 }
 /* One line per station row: long names shorten (full name in the tooltip and on the station page). */

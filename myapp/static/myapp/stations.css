@@ -208,7 +208,7 @@
 .directory-group > summary:hover { background: var(--surface-2); }
 .directory-group > summary .meta { margin: 0; font-weight: 500; }
 @media (max-width: 760px) {
-  .stations-filter .field, .stations-stepfree { min-height: 44px; }
+  .stations-filter .field, .stations-stepfree, .board-chip { min-height: 44px; }
 }
 @media (max-width: 600px) {
   .stations-grid { grid-template-columns: minmax(0, 1fr); }

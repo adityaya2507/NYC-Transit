@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed mobile overflow and clipping on the Accessibility menu, `/map/` bottom sheet, `/plan/` options, and `/lines/` pages (`320px`/`390px`), enlarged mobile tap targets to `44px` (including Nav Settings close), and removed duplicate `Live times` pills on route comparison cards.
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 

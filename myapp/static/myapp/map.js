@@ -1295,7 +1295,7 @@ function comparisonCard(option, when, faster, chosen) {
     const facts = [option.transfers ? tn("trip.transfers", option.transfers) : t("preview.noTransfers")];
     if (option.walk_m) facts.unshift(t("trip.walkDistance", { distance: distanceText(option.walk_m) }));
     const badge = open.querySelector(".freshness-badge");
-    if (badge && (!isTimed(option) || badge.dataset.freshness === "scheduled")) badge.remove();
+    if (badge && (!isTimed(option) || badge.dataset.freshness === "scheduled" || badge.dataset.freshness === "live")) badge.remove();
     const eta = open.querySelector(".trip-eta");
     if (eta) eta.textContent = t("preview.leaveArrive", { leave: clockText(times.leave), arrive: clockText(times.arrive) });
     open.append(el("span", "meta", facts.join(" · ")));
