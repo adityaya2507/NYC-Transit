@@ -646,7 +646,8 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
             bus_net=None, ferry_net=None):
     """Dijkstra over (station, line, direction) states.
 
-    Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train, and END.
+    Nodes: ("at", station, fresh) on foot, ("board", station, route, dir) just boarded, ("ride", station, route, dir)
+    on a train after at least one stop, and END.
     `fresh` means no train yet: the first boarding is free, later ones cost a transfer.
     `starts` is [(station, walk minutes from the start)]; `goals` is {station: walk minutes to the end}.
     Edge weights are minutes adjusted by `weights`; the real minutes are tracked alongside.
@@ -675,6 +676,15 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
     # Step-free: you can only board, change or walk to platforms with elevators (or your own start/end).
     usable = lambda sid: is_bus_stop(sid) or (is_step_free(sid) and sid not in blocked)
     reachable = (lambda sid: sid in start_ids or sid in goals or usable(sid)) if step_free else (lambda sid: True)
+    def hop_from(node, cost):  # on to the next stop (a "ride" node: off allowed there)
+        _, station, route, direction = node
+        key = (route, direction, station)
+        for other, minutes in hops.get(key) or shuttle_hops.get(key) or bus_hops.get(key) or ferry_hops.get(key, []):
+            nxt = ("ride", other, route, direction)
+            if not shut(route, other, direction) and cost + minutes < best.get(nxt, INF):
+                best[nxt], parent[nxt] = cost + minutes, (node, minutes)
+                heapq.heappush(queue, (cost + minutes, nxt))
+
     for station, minutes in starts:
         node = ("at", station, True)
         cost = minutes * weights.walk_factor
@@ -705,7 +715,12 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
                 else:
                     wait = (0.0 if fresh else TRANSFER_MIN) + (TYPICAL_WAIT_MIN if is_shuttle_direction(direction) else 0.0)
                 penalty = 0.0 if fresh else weights.change_penalty
-                steps.append((("ride", station, route, direction), wait, wait + penalty + weights.board_extra(route)))
+                # "board": on the train but not moved yet, so getting off here isn't a ride (BUG-84). Its only
+                # way on is to the next stop, so it's expanded here rather than queued (it'd cost ~35% more).
+                board, board_cost = ("board", station, route, direction), cost + wait + penalty + weights.board_extra(route)
+                if board_cost < best.get(board, INF):
+                    best[board], parent[board] = board_cost, (node, wait)
+                    hop_from(board, board_cost)
             for other, minutes, inside in walks.get(station, []) + bus_walks.get(station, []):
                 if not reachable(other):
                     continue
@@ -718,10 +733,7 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
             # Step-free trips only get off (or change) where there are elevators, or at the end.
             if (not step_free or station in goals or usable(station)) and (direction, station) not in no_dropoff:
                 steps.append((("at", station, False), 0.0, 0.0))
-            key = (route, direction, station)
-            for other, minutes in hops.get(key) or shuttle_hops.get(key) or bus_hops.get(key) or ferry_hops.get(key, []):
-                if not shut(route, other, direction):
-                    steps.append((("ride", other, route, direction), minutes, minutes))
+            hop_from(node, cost)
         for nxt, minutes, weight in steps:
             new_cost = cost + weight
             if new_cost < best.get(nxt, INF):
@@ -849,9 +861,9 @@ def _legs(path, start_label, end_label=None, step_free=False, bus_waits=None, fe
                     walk["exit"] = door(previous_station, end_label, entering=False, step_free=step_free)
                 legs.append(walk)
             continue
-        if node[0] == "ride":
+        if node[0] in ("board", "ride"):
             _, station, route, direction = node
-            if ride and ride[0] == route and ride[1] == direction:
+            if node[0] == "ride" and ride and ride[0] == route and ride[1] == direction:
                 ride[2].append((station, ride[2][-1][1] + minutes))
             else:
                 ride = (route, direction, [(station, 0.0)])
@@ -1184,10 +1196,15 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
 
     options, by_key = [], {}
     for name, weights in strategies:
-        path = _search(starts, goals, weights, step_free, blocked, segments, shuttle_net, bus_net, ferry_net)
+        def search(ends, weights=weights):
+            return _search(starts, ends, weights, step_free, blocked, segments, shuttle_net, bus_net, ferry_net)
+        path = search(goals)
         if path is None and (closed or segments) and name == FASTEST:  # only a suspended line gets you there
-            path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked,
-                           bus_net=bus_net, ferry_net=ferry_net)
+            def search(ends):  # noqa: F811 - the out-and-back check below searches the same way again
+                return _search(starts, ends, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked,
+                               bus_net=bus_net, ferry_net=ferry_net)
+            path = search(goals)
+        path = _no_out_and_back(path, goals, search)
         if step_free and path is not None and not accessibility.drop_unsafe([path], blocked, ends, accessibility.path_problems):
             path = None  # last line of defence (see accessibility.drop_unsafe)
         if path is None:
@@ -1243,6 +1260,26 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         result["step_free_status"] = accessibility.grade_options(result["options"], blocked, elevators_known)
         result["not_step_free"] = accessibility.not_step_free(result["options"], [sid for sid in (goal, start) if sid], blocked)
     return result
+
+
+def _back_where_it_boarded(path):
+    """The goal station of a trip whose last ride ends at the station where its first ride began, else None.
+    Such a trip rides out and back (BUG-84, Account 3 on #172): it can only win because a trip must ride before
+    it ends, when the stop nearest both ends is the same one, and getting off where you boarded isn't a ride."""
+    boarded = next((node[1] for node, _ in path if node[0] == "board"), None)
+    left = next((node[1] for node, _ in reversed(path) if node[0] == "ride"), None)
+    return path[-2][0][1] if boarded is not None and boarded == left and len(path) >= 2 else None
+
+
+def _no_out_and_back(path, goals, search):
+    """`path`, or if it rides out and back, the best trip that doesn't: searched again (with `search(goals)`,
+    the same weights and fallback) without the goal station it came back to, until none is left. None when
+    there's no other way: then the page offers the walk (map.js shows it when there are no options)."""
+    left = dict(goals)
+    while path is not None and (back_at := _back_where_it_boarded(path)) is not None:
+        left.pop(back_at, None)
+        path = search(left) if left else None
+    return path
 
 
 def _walk_group(stop):
