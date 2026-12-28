@@ -39,7 +39,7 @@ import {
 import { distanceM, navStages } from "./nav-core.js";
 import { kindIcon, nearbyPicker, reverseGeocode, walkText } from "./nearby.js";
 import { attachPlaceSearch } from "./place-search.js";
-import { navSettings, openNavSettings, saveNavSettings } from "./nav-settings.js";
+import { buildShareUrl, isStepFreeLinkOverride, navSettings, openNavSettings, resolveInitialStepFree, saveNavSettings } from "./nav-settings.js";
 import "./i18n-nav.js";
 import { addRecentTrip, getPlaces, getPrefs, planUrl, recentTrips, recordLines } from "./places.js";
 import { parseRequest } from "./assistant.js";
@@ -1078,7 +1078,7 @@ function useMyLocation() {
 }
 
 // The trip lives in the address bar, so a link to it can be shared (except "my location").
-const URL_KEYS = ["from", "to", "from_lat", "from_lon", "from_name", "to_lat", "to_lon", "to_name", "travel"];
+const URL_KEYS = ["from", "to", "from_lat", "from_lon", "from_name", "to_lat", "to_lon", "to_name", "travel", "step_free"];
 
 function updateTripUrl() {
   const url = new URL(window.location.href);
@@ -1092,6 +1092,10 @@ function updateTripUrl() {
     }
   }
   if (travelMode === "walk") url.searchParams.set("travel", "walk");
+  const stepFreeChecked = Boolean($("trip-step-free")?.checked);
+  const defaultStepFree = Boolean(getPrefs().stepFree || navSettings().stepFree);
+  if (stepFreeChecked) url.searchParams.set("step_free", "1");
+  else if (defaultStepFree) url.searchParams.set("step_free", "0");
   window.history.replaceState(null, "", url);
 }
 
@@ -1136,7 +1140,7 @@ function renderExcludeChips() {
 
 async function shareTrip() {
   updateTripUrl();
-  const url = window.location.href;
+  const url = buildShareUrl(window.location.href);
   const title = t("trip.to", { place: placeName(tripTo) });
   try {
     if (navigator.share) { await navigator.share({ title, url }); return; }
@@ -1310,10 +1314,17 @@ function renderTripOptions() {
   const chosen = tripOption;
   tripPreview = chosen;
   const when = tripWhen();
-  const deps = (o) => (o === chosen ? { ...o.departures, ...tripDepartures } : o.departures);
   const named = new Set(chosen.accessibility?.stations?.station_not_step_free || []); // said below, by stepFreeNotes
   const warnings = (tripResult.not_step_free || []).filter((name) => !named.has(name))
     .map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
+  if (isStepFreeLinkOverride(new URLSearchParams(window.location.search), $("trip-step-free")?.checked, getPrefs().stepFree || navSettings().stepFree)) {
+    const notice = el("div", "trip-advisory step-free-override");
+    const restore = el("button", "btn small", t("trip.turnStepFreeOn"));
+    restore.type = "button";
+    restore.addEventListener("click", () => { $("trip-step-free").checked = true; maybePlan(); });
+    notice.append(el("span", null, t("trip.stepFreeLinkOff")), restore);
+    warnings.unshift(notice);
+  }
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
@@ -1343,7 +1354,10 @@ function renderTripOptions() {
         ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
         : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen: () => chooseOption(option) });
       card.classList.add("alt-option");
-      const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
+      // minutes until the first ride's trains: the chosen one's live list when loaded (P0, Account 3 on #3: this
+      // used to pass an object of every leg's departures, which threw in firstWait and hung typical-time plans)
+      const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: option.departures,
+        baseDepartures: chosen.walk_only ? undefined : firstLeaving(chosen), when });
       if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
       const preview = () => { if (tripPreview !== option) { tripPreview = option; drawTrip(); } };
       const back = () => { if (tripPreview !== chosen) { tripPreview = chosen; drawTrip(); } };
@@ -2010,7 +2024,7 @@ async function start() {
   const from = placeFromUrl(params, "from");
   const to = placeFromUrl(params, "to");
   renderExcludeChips();
-  if (params.get("step_free") === "1" || (MODE === "plan" && getPrefs().stepFree)) $("trip-step-free").checked = true;
+  $("trip-step-free").checked = resolveInitialStepFree(params, getPrefs().stepFree, navSettings().stepFree);
   setTripping(Boolean(from || to));
   renderQuickPicks();
   if (params.get("travel") === "walk") setTravel("walk", false);
