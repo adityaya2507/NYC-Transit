@@ -80,6 +80,7 @@ jobs:
           git config user.name adityaya2507
           git config user.email ab.mahajan25@gmail.com
           git checkout -b "$OUT_BRANCH"
-          git add -f myapp/data/bus.json.gz myapp/data/lirr.json.gz
+          python manage.py data_manifest --write  # A2-09: the provenance manifest follows the data
+          git add -f myapp/data/bus.json.gz myapp/data/lirr.json.gz myapp/data/MANIFEST.json
           git commit -m "Rebuild bus.json.gz and lirr.json.gz from the MTA GTFS feeds"
           git push -q origin "$OUT_BRANCH"
