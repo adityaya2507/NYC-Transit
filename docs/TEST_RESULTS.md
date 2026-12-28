@@ -1070,3 +1070,7 @@ Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 an
 
 - Python 3.12, SQLite, `python manage.py test myapp` passed 362, failed 0. Node 24, `npm test` passed 76, failed 0, skipped 0.
 - [Local query counts and synthetic timings](CODEX_BACKLOG.md#local-evidence). No live load, PostgreSQL, browser or search checks for this documentation proposal.
+
+## 2026-12-28 · CX-49 · Codex
+
+At 8e31483, [500 local journeys](cx49/README.md) had zero checker errors, two permitted refusals. All 12 paired outputs matched. Four blocked callers shared one loader in both trials.
