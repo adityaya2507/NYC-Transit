@@ -13,6 +13,7 @@ import csv
 import os
 import random
 import sys
+import time
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +29,7 @@ from myapp import transit as tr  # noqa: E402
 
 NY = timetable.NEW_YORK
 SEED = 20261228
+ROUNDS = 4  # 500 journeys
 TIMES = [("Wed 08:15", datetime(2017, 7, 12, 8, 15, tzinfo=NY)), ("Wed 13:00", datetime(2017, 7, 12, 13, 0, tzinfo=NY)),
          ("Wed 23:40", datetime(2017, 7, 12, 23, 40, tzinfo=NY)), ("Sat 17:45", datetime(2017, 7, 15, 17, 45, tzinfo=NY)),
          ("Sun 02:30", datetime(2017, 7, 16, 2, 30, tzinfo=NY))]
@@ -100,31 +102,40 @@ class Reference:
         return None if best[1] is None else best
 
 
-def sample():
+def sample(rounds=ROUNDS):
+    """`rounds` x 125 journeys: one per borough pair and time each round. Round 1 is always the same 125."""
     r = random.Random(SEED)
     by = defaultdict(list)
     for s in sorted(tr.catalog()["stations"], key=lambda s: str(s["id"])):
         by[s["borough"]].append(s["id"])
     cases = []
-    for a in BOROUGHS:
-        for b in BOROUGHS:
-            for label, moment in TIMES:
-                x, y = r.choice(by[a]), r.choice(by[b])
-                while y in tr._siblings(x):
-                    y = r.choice(by[b])
-                cases.append((a, b, label, moment, x, y))
+    for _ in range(rounds):
+        for a in BOROUGHS:
+            for b in BOROUGHS:
+                for label, moment in TIMES:
+                    x, y = r.choice(by[a]), r.choice(by[b])
+                    while y in tr._siblings(x):
+                        y = r.choice(by[b])
+                    cases.append((a, b, label, moment, x, y))
     return cases
 
 
 def main(out):
     table = timetable.Timetable(timetable._read(Path("myapp/testdata/timetable_2017.json.gz")))
     ref = Reference(table)
-    rows = []
+    rows, took = [], []
     for a, b, label, moment, x, y in sample():
+        began = time.perf_counter()
         with patch("myapp.timetable.current", return_value=table), patch.object(timetable, "downloads_allowed", return_value=False):
             answer = planner.plan_timed(start=x, goal=y, depart=moment, live=False, table=table, avoid=("bus",)) or {"options": []}
+        took.append((time.perf_counter() - began, a, b, label, tr.station_name(x), tr.station_name(y)))
         midnight = timetable.midnight_epoch(timetable.service_day(moment)[0])
         options = answer["options"]
+        best = min(options, key=lambda o: o["arrive_at"]) if options else None
+        # The reference has no railroads (LIRR, Metro-North), so only trips without them are compared
+        by_rail = lambda o: any(l["kind"] == "ride" and tr.is_rail(l["route"]) for l in o["legs"])
+        rail_quicker = bool(best and by_rail(best))
+        options = [o for o in options if not by_rail(o)]
         best = min(options, key=lambda o: o["arrive_at"]) if options else None
         found, free = ref.earliest(x, y, moment), ref.earliest(x, y, moment, inside_only=True)
         words = lambda legs: " > ".join(legs) or "-"
@@ -136,13 +147,15 @@ def main(out):
             "reference_min": round((midnight + found[0] - moment.timestamp()) / 60, 1) if found else "",
             "reference_one_fare_min": round((midnight + free[0] - moment.timestamp()) / 60, 1) if free else "",
             "planner_route": words([l["route"] for l in best["legs"] if l["kind"] == "ride"]) if best else "-",
-            "planner_fare": best["fare"]["total"] if best else "", "options": len(options), "nyc_ferry": nycferry,
+            "planner_fare": best["fare"]["total"] if best else "", "options": len(options), "nyc_ferry": nycferry, "railroad_was_quicker": rail_quicker,
             "reference_route": words([f"{r} {tr.station_name(f)}-{tr.station_name(t)}" for r, f, t in found[1]]) if found else "-",
         })
     with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, rows[0].keys())
         w.writeheader()
         w.writerows(rows)
+    took.sort(reverse=True)
+    print(f"planner seconds: median {took[len(took) // 2][0]:.2f}, 95th percentile {took[len(took) // 20][0]:.2f}, slowest {[(round(t[0], 2), *t[1:]) for t in took[:5]]}")
     return rows
 
 
