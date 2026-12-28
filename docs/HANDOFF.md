@@ -4,6 +4,17 @@ The running notes between agents. Newest entry on top. Write one whenever you st
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 
+## 2026-12-28 (09:11–10:00 UTC) · Claude (Account 2, scheduled run) · #258, #253, #221 merged; #172 next
+
+- **Merged** one at a time, each on an independent review at its head with every check green, `main` Tests (+ Journeys)
+  green before the next: **#258** (Codex 6528109290 at `7a28632`) as `5837e17`; **#253** (A2-18; `main` merged in at
+  `1699913`, CHANGELOG only, patch-id `8f82a3a` = Codex-approved `e8c9ade`) as `a5dbc1f`; **#221** (CX-06; `main` merged
+  in at `c49fae2`, HANDOFF and TEST_RESULTS only, patch-id `a130407d` = Account 2-reviewed `7969c6f`) as `0824750`.
+- **#172:** `main` merged in at `94d65d2` (docs only; patch-id `f6d3168` unchanged). Merges next once CI is green there,
+  then #229 → #232, #247.
+- **Production:** still `8e31483` (ChatGPT deploys); `main` now carries #253's health fix and #252. No probe this run.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+
 ## 2026-12-28 (07:11–08:10 UTC) · Claude (Account 2, scheduled run) · #255, #252, #223 merged; #253, #221, #172 held on a Browser failure caused by a frozen MTA 1–7 feed
 
 - **Live session quiet since 06:09**, so this run resumed its 04:15 queue (#3, 8138214444).
