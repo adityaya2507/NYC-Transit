@@ -3,6 +3,24 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-28 · Account 2 · e2e station-board fixture (base `10651cd`)
+
+Local gunicorn (DJANGO_DEBUG=0) with no route to the MTA's feeds at all (the sandbox refuses `api-endpoint.mta.info`), so the
+live board would have been "unavailable". Only the two board scenarios ran, Chromium: `station-board` passed (6 rows,
+"1 Van Cortlandt Park-242 St 2 min"), `station-board-unavailable` passed ("Live train times aren't available right now.
+Try again", one Retry button, no rows). WebKit isn't installed here; CI's Browser job runs both engines on the PR head.
+Before the fix, CI Browser failed `station-board` in both engines on #253, #221, #172 and #247 while `nyct%2Fgtfs` was
+2,293–5,305 s old (runs 52246709201, 52251817676, 52245931663, 52253071633).
+
+## 2026-12-27 · CX-05 · a4f9415 base
+
+On 1e5f222, 15 focused tests passed. A new generation read completed independently while the old read was blocked. All 80 distinct failed windows released their entries. Summary and analytics preserved the shared list. Summary still makes one separate oldest-snapshot query.
+
+Failed leader case counted four loader calls including the other window, waiter fallback and successful retry. Repeat hit made no call. Timeout recovery also verified with one SQL read then zero.
+
+Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes went from eight SELECTs and eight lists to one SELECT and one list in all three cold bursts. Warm bursts retained zero SELECTs. All results agreed. Twelve focused SQLite tests passed including error release, independent windows and timeout fallback. Coordination is process-local and generation-specific. Waiters add at most two seconds of waiting before independent SQL, which can duplicate work on slow or failed loads. Existing transaction bypass and cache bounds remain.
+
+
 ## 2026-12-27 · Muse · MU-07 health-test fixture
 
 Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite runs in CI
