@@ -13,6 +13,7 @@ import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { commuteDirection, departuresFor, firstRide, lineBadge, loadCommute, optionCard, planTrip, rideArrivals } from "./trip.js";
 import { loadFavorites, onFavoritesChange, savedStations } from "./favorites.js";
 import { getPlaces, getPrefs, planUrl, recentTrips } from "./places.js";
+import { navSettings } from "./nav-settings.js";
 import { friendlyError } from "./errors.js";
 import "./i18n-nav.js";
 import { attachPlaceSearch } from "./place-search.js";
@@ -474,7 +475,7 @@ $("hub-swap").addEventListener("click", () => {
   $("hub-to").value = to ? to.name : "";
 });
 $("hub-form").addEventListener("submit", submit);
-$("hub-step-free").checked = getPrefs().stepFree;
+$("hub-step-free").checked = Boolean(getPrefs().stepFree || navSettings().stepFree);
 window.addEventListener("places-change", () => { renderShortcuts(); renderRecent(); });
 onFavoritesChange(renderSaved);
 
