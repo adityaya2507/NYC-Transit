@@ -46,6 +46,7 @@ class CoverageTests(SimpleTestCase):
     def test_health_shows_the_bus_expiry(self):
         buses.current(wait_seconds=60)
         with patch("myapp.arrivals.feed_data", side_effect=OSError("no network in tests")), \
+                patch("myapp.arrivals.refresh_in_background", return_value=False), \
                 patch("myapp.views.database_health", return_value={"ok": True}):
             body = self.client.get("/api/health/").json()
         self.assertIn("days_left", body["buses"])

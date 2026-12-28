@@ -6,6 +6,8 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
+- The health check answers at once even when an MTA feed is slow; feed ages it has no copy of yet are reported as unknown (A2-18).
+- Tests: the browser run's station board no longer fails when the MTA's 1/2/3 feed stalls; a new check makes sure the board shows "unavailable" with Retry and no old trains when live times are missing. No change for riders.
 - Fixed: a database that stops answering no longer freezes the whole site; pages that don't need it keep working (BUG-94).
 - After the bus schedule runs out on 2 Jan 2027, estimated bus times on Mondays to Wednesdays come from an ordinary school week, not the lighter holiday week of 28–30 Dec; and a bus after midnight late on 2 Jan is marked as an estimate (A2-02, BUG-87, BUG-88).
 - Fixed: the planner no longer gets stuck on "Finding the best way…" when it answers with typical times (right after the site wakes), with more than one way to go (BUG-90).
