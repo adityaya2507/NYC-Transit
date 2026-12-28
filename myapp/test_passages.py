@@ -127,3 +127,46 @@ class PassageTripTests(SimpleTestCase):
                 patch.object(planner, "_with_passages", wraps=planner._with_passages) as merged:
             self.plan(10, step_free=True)
         self.assertEqual(merged.call_args.args[1], [])
+
+
+class OneFareChoiceTests(SimpleTestCase):
+    """Codex's #177 replay on #179 (Jamaica-179 St to Times Sq, 2026 archive): the $3 one-fare Q43 -> F -> 2 was
+    cut because the limit was counted from a $13 LIRR trip, and a tie between Q36 and Q43 went by input order."""
+
+    @staticmethod
+    def trip(name, leave, arrive, rides=3, walk_m=600, premium=False):
+        from types import SimpleNamespace
+        route = SimpleNamespace(starts=[leave], offsets=[0])
+        return {"name": name, "parts": [("start", "x", 0, leave), ("ride", route, 0, 0, 0)], "arrive": arrive,
+                "rides": rides, "walk_m": walk_m, "premium": premium}
+
+    def test_the_one_fare_limit_counts_from_the_quickest_regular_trip(self):
+        cost, premium = (lambda j: j["arrive"]), (lambda j: j["premium"])
+        lirr = self.trip("LIRR-4/2", 37920, 42540, rides=2, premium=True)
+        six = self.trip("Q43/F/3", 37740, 43200)
+        three = self.trip("Q43/F/2", 37740, 43500)
+        limit = 42540 + 900  # Codex's trace: best 42540, limit 43440, so the $3 trip missed it by 60 s
+        regular = planner._regular_fare_limit([lirr, six, three], cost, premium, 42540, limit)
+        self.assertEqual(regular, 43200 + 900)
+        self.assertLessEqual(cost(three), regular)
+
+    def test_never_tighter_than_the_usual_limit(self):
+        cost, premium = (lambda j: j["arrive"]), (lambda j: j["premium"])
+        quick = self.trip("F/2", 37800, 43000)
+        self.assertEqual(planner._regular_fare_limit([quick], cost, premium, 43000, 43900), 43900)
+        lirr = self.trip("LIRR", 37800, 42000, premium=True)
+        self.assertEqual(planner._regular_fare_limit([lirr], cost, premium, 42000, 42900), 42900)  # nothing regular
+
+    def test_a_tie_goes_to_the_later_departure_whatever_the_order(self):
+        cost, walking = (lambda j: j["arrive"]), (lambda j: j["walk_m"])
+        q36 = self.trip("Q36/F/2", 37380, 43500, walk_m=621)
+        q43 = self.trip("Q43/F/2", 37740, 43500, walk_m=653)
+        for pool in ([q36, q43], [q43, q36]):
+            self.assertEqual(min(pool, key=lambda j: planner._variety_order(j, cost, walking))["name"], "Q43/F/2")
+
+    def test_then_less_walking(self):
+        cost, walking = (lambda j: j["arrive"]), (lambda j: j["walk_m"])
+        near = self.trip("near", 37740, 43500, walk_m=300)
+        far = self.trip("far", 37740, 43500, walk_m=900)
+        for pool in ([near, far], [far, near]):
+            self.assertEqual(min(pool, key=lambda j: planner._variety_order(j, cost, walking))["name"], "near")

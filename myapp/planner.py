@@ -905,6 +905,22 @@ def _out_and_back(journey):
     return bool(rides) and rides[0][1].stops[rides[0][3]] == rides[-1][1].stops[rides[-1][4]]
 
 
+def _regular_fare_limit(trips, cost, premium, best, limit):
+    """How slow a regular-fare trip may be and still be offered as the one-fare choice. Counted from the quickest
+    regular-fare trip, with the same allowance as `limit`, when the quickest of all is premium (the LIRR's own
+    ticket or an express bus): a $3 Q43 -> F -> 2 a minute past the LIRR's cutoff must still show beside the $6
+    Q43 -> F -> 3 that made it (Codex's #177 replay on #179). Never tighter than `limit`."""
+    regular = [cost(j) for j in trips if not premium(j)]
+    return max(limit, min(regular) + (limit - best)) if regular else limit
+
+
+def _variety_order(j, cost, walking):
+    """Which of several trips of one kind to add: the best in time, then fewer rides, then the one you can set
+    off on later (shorter time travelling: the Q43 at 10:29 over the Q36 at 10:23 when both arrive at 12:05),
+    then less walking. Explicit, so the choice never depends on the order the search found them in (#179)."""
+    return cost(j), j["rides"], -_leave(j), walking(j)
+
+
 def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, arrive_by):
     """Dedupe, drop pointless or much slower options, build legs, label and sort."""
     unique = {}
@@ -970,15 +986,17 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     reach = best + VARIETY_SLACK_SECONDS
     # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower; one that
     # stays inside the gates (one fare) beside trips that all pay twice, within the usual slowness limit.
+    # The one-fare limit is counted from the quickest regular-fare trip when the quickest is premium (#179).
     kinds = [(lambda j: not modes(j) & set(OWN_TICKET_MODES), reach), (lambda j: modes(j) <= {"subway"}, reach),
-             (lambda j: "bus" in modes(j), reach), (lambda j: not reentries(j) and not premium(j), limit),
+             (lambda j: "bus" in modes(j), reach),
+             (lambda j: not reentries(j) and not premium(j), _regular_fare_limit(sensible, cost, premium, best, limit)),
              (lambda j: not express(j), best + EXPRESS_VARIETY_SLACK_SECONDS)]
     for kind, kind_limit in kinds:
         if any(kind(j) for j in kept):
             continue
         pool = [j for j in sensible if kind(j) and cost(j) <= kind_limit]
         if pool:
-            kept.append(min(pool, key=lambda j: (cost(j), j["rides"])))
+            kept.append(min(pool, key=lambda j: _variety_order(j, cost, walking)))
     # A different line from the start: when every trip kept boards the same line (or one making the
     # same ride: the 2 or 3), add the best one boarding another (the A from High St), even when it's a
     # little slower. It's the one to take when that line is delayed. Within the usual slowness limit.
