@@ -34,3 +34,16 @@ test("no trip, no card", { skip: !bikeLines }, () => {
   assert.equal(bikeLines({ ok: false, reason: "no_bikes_near_start" }, tr), null);
   assert.equal(bikeLines(null, tr), null);
 });
+
+test("only e-bikes left: no classic price, the e-bike line instead (Account 3 on #45)", { skip: !bikeLines }, () => {
+  const lines = bikeLines({ ...TRIP, start_dock: { ...TRIP.start_dock, bikes: 3, ebikes: 3, classic: 0 },
+    price: { ...TRIP.price, ebike_only: true, ebikes_here: true, over_minutes: 5 } }, tr);
+  assert.ok(lines.includes("bike.ebikeOnly:{}"));
+  assert.ok(!lines.some((l) => l.startsWith("bike.price") || l.startsWith("bike.over")));
+});
+
+test("classic bikes and e-bikes: the classic price, and a note that e-bikes cost more", { skip: !bikeLines }, () => {
+  const lines = bikeLines({ ...TRIP, price: { ...TRIP.price, ebike_only: false, ebikes_here: true } }, tr);
+  assert.ok(lines.some((l) => l.startsWith("bike.price")));
+  assert.ok(lines.includes("bike.ebikeNote:{}"));
+});

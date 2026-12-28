@@ -17,9 +17,14 @@ export function bikeLines(trip, tr = t) {
       : tr("bike.startDock", { bikes: start.bikes, dock: start.name }),
     tr("bike.endDock", { docks: end.docks, dock: end.name }),
     tr("bike.updated", { minutes: Math.max(1, Math.round(Math.max(start.age_seconds, end.age_seconds) / 60)) }),
-    tr("bike.price", { fare: `$${trip.price.single_ride.toFixed(2)}`, minutes: trip.price.includes_minutes }),
   ];
-  if (trip.price.over_minutes > 0) {
+  // Only e-bikes left: the classic single-ride price would be wrong, so don't show it (Account 3 on #45).
+  if (trip.price.ebike_only) lines.push(tr("bike.ebikeOnly"));
+  else {
+    lines.push(tr("bike.price", { fare: `$${trip.price.single_ride.toFixed(2)}`, minutes: trip.price.includes_minutes }));
+    if (trip.price.ebikes_here) lines.push(tr("bike.ebikeNote"));
+  }
+  if (!trip.price.ebike_only && trip.price.over_minutes > 0) {
     lines.push(tr("bike.over", { minutes: trip.price.over_minutes, rate: `$${trip.price.overage_per_min.toFixed(2)}` }));
   }
   lines.push(tr("bike.estimate"));
