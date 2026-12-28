@@ -199,6 +199,8 @@ MAX_HISTORY_ROWS = (1 + 30 + SNAPSHOT_DAYS) * (timedelta(days=1) // SNAPSHOT_EVE
 MAX_HISTORY_WINDOWS = 8
 _cache = {}  # days -> chronological rows, shared read-only
 _history_lock = threading.Lock()
+_history_pending = {}
+_HISTORY_WAIT_SECONDS = 2
 _history_minute = None
 _history_generation = 0
 
@@ -232,17 +234,35 @@ def rows_for(days, now=None):
         if days in _cache:
             return _cache[days]
         generation = _history_generation
+        key = (generation, days)
+        pending = _history_pending.get(key)
+        if pending is None:
+            _history_pending[key] = ready = threading.Event()
 
-    rows = _rows(since)  # no lock across database I/O
-    with _history_lock:
-        # A commit or rollover may have raced the query. Never repopulate
-        # the cache with its old result, or overwrite a concurrent winner.
-        if generation == _history_generation and days not in _cache and len(rows) <= MAX_HISTORY_ROWS:
-            while _cache and (len(_cache) >= MAX_HISTORY_WINDOWS or
-                              sum(map(len, _cache.values())) + len(rows) > MAX_HISTORY_ROWS):
-                _cache.pop(next(iter(_cache)))
-            _cache[days] = rows
-    return rows
+    if pending is not None:
+        # Bound added latency. Never reuse a result from an invalidated generation.
+        if pending.wait(_HISTORY_WAIT_SECONDS):
+            with _history_lock:
+                if generation == _history_generation and days in _cache:
+                    return _cache[days]
+        # Timeout, error, oversized result, eviction or invalidation.
+        return _rows(since)
+
+    try:
+        rows = _rows(since)  # no lock across database I/O
+        with _history_lock:
+            # A commit or rollover may have raced the query. Never repopulate
+            # the cache with its old result, or overwrite a concurrent winner.
+            if generation == _history_generation and days not in _cache and len(rows) <= MAX_HISTORY_ROWS:
+                while _cache and (len(_cache) >= MAX_HISTORY_WINDOWS or
+                                  sum(map(len, _cache.values())) + len(rows) > MAX_HISTORY_ROWS):
+                    _cache.pop(next(iter(_cache)))
+                _cache[days] = rows
+        return rows
+    finally:
+        with _history_lock:
+            del _history_pending[key]
+            ready.set()
 
 
 def _episodes(rows, route):

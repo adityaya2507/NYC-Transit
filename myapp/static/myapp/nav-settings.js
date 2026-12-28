@@ -10,14 +10,19 @@ const KEY = "nyc-transit-nav-settings";
 const MUTE_KEY = "nyc-transit-nav-muted"; // shared with nav-live.js
 export const WALK_SPEEDS = { slow: 0.8, normal: 1, fast: 1.2 }; // x the router's walking pace
 
-const defaults = () => ({
-  units: /^en-US|^es-US/.test(navigator.language || "en-US") || !navigator.language ? "imperial" : "metric",
-  speed: "normal",
-  orientation: "north", // or "heading"
-  reroute: true,
-  stepFree: false,
-  look: "street", // or "dark"
-});
+const PREFS_KEY = "nyc-transit-prefs";
+
+const defaults = () => {
+  const lang = typeof navigator !== "undefined" ? (navigator.language || "en-US") : "en-US";
+  return {
+    units: /^en-US|^es-US/.test(lang) ? "imperial" : "metric",
+    speed: "normal",
+    orientation: "north", // or "heading"
+    reroute: true,
+    stepFree: false,
+    look: "street", // or "dark"
+  };
+};
 
 export function navSettings() {
   let saved = {};
@@ -33,9 +38,48 @@ export function saveNavSettings(changes) {
     const { voice, ...rest } = next;
     localStorage.setItem(KEY, JSON.stringify(rest));
     localStorage.setItem(MUTE_KEY, voice ? "0" : "1");
+    if ("stepFree" in changes) {
+      const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+      prefs.stepFree = Boolean(next.stepFree);
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    }
   } catch (_) {}
-  window.dispatchEvent(new CustomEvent("nyc:nav-settings", { detail: next }));
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("nyc:nav-settings", { detail: next }));
   return next;
+}
+
+/** Reset navigation settings (units, speed, orientation, reroute, stepFree, look, voice) to defaults. */
+export function resetNavSettings() {
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.setItem(MUTE_KEY, "0");
+    const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+    prefs.stepFree = false;
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch (_) {}
+  const next = navSettings();
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("nyc:nav-settings", { detail: next }));
+  return next;
+}
+
+/** Resolve initial planner/map step-free state: explicit URL override wins over unified legacy/current prefs. */
+export function resolveInitialStepFree(params, prefsStepFree, navStepFree) {
+  const raw = params?.get?.("step_free");
+  if (raw === "1") return true;
+  if (raw === "0") return false;
+  return Boolean(prefsStepFree || navStepFree);
+}
+
+/** Share URL keeps step_free=1 but drops step_free=0 so a link never lowers a recipient's saved need. */
+export function buildShareUrl(href) {
+  const url = new URL(href);
+  if (url.searchParams.get("step_free") === "0") url.searchParams.delete("step_free");
+  return url.toString();
+}
+
+/** True when an address-bar link's step_free=0 is overriding a rider's saved step-free default. */
+export function isStepFreeLinkOverride(params, checked, defaultStepFree) {
+  return params?.get?.("step_free") === "0" && !checked && Boolean(defaultStepFree);
 }
 
 /** Seconds on foot, adjusted for the rider's own pace. */
@@ -109,7 +153,15 @@ export function openNavSettings() {
   const state = el("p", "meta", "…");
   loc.append(state, el("p", "meta", t("set.locHow")));
   permissionText().then((text) => { state.textContent = text; });
-  form.append(loc, el("p", "meta set-limits", t("set.limits")));
+  const reset = el("button", "text-btn nav-settings-reset", t("a11y.reset"));
+  reset.type = "button";
+  reset.addEventListener("click", () => {
+    resetNavSettings();
+    dialog.close();
+    const reopened = openNavSettings();
+    reopened?.querySelector?.(".nav-settings-reset")?.focus();
+  });
+  form.append(loc, el("p", "meta set-limits", t("set.limits")), reset);
   dialog.append(head, form);
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);

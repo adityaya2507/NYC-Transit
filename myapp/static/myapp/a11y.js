@@ -7,7 +7,7 @@ import { locale, t } from "./i18n.js";
 const SETTINGS_KEY = "nyc-transit-a11y";
 export const TEXT_SIZES = ["normal", "large", "larger"];
 export const THEMES = ["auto", "light", "dark"];
-const darkQuery = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+const darkQuery = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 const MAX_SPOKEN_CHARS = 4000; // long pages: read the start, not everything
 
 function load() {
@@ -93,24 +93,46 @@ export function spokenText(node) {
 
 // ---------- the menu in the header ----------
 
-function initMenu() {
-  const menu = document.getElementById("a11y-menu");
+function syncMenuControls(menu, settings) {
   if (!menu) return;
-  const settings = load();
   menu.querySelectorAll("input[name=a11y-text]").forEach((input) => {
     input.checked = (settings.text || "normal") === input.value;
-    input.addEventListener("change", () => { settings.text = input.value; save(settings); applySettings(settings); });
   });
   menu.querySelectorAll("input[name=theme]").forEach((input) => {
     input.checked = (settings.theme || "auto") === input.value;
+  });
+  const contrast = menu.querySelector("#a11y-contrast") || document.getElementById("a11y-contrast");
+  if (contrast) contrast.checked = Boolean(settings.contrast);
+}
+
+/** Reset display & accessibility settings (text size, theme, contrast) to defaults. */
+export function resetSettings(menu = typeof document !== "undefined" ? document.getElementById("a11y-menu") : null) {
+  try { localStorage.removeItem(SETTINGS_KEY); } catch (_) {}
+  const fresh = {};
+  applySettings(fresh);
+  syncMenuControls(menu, fresh);
+  if (typeof document !== "undefined") document.dispatchEvent(new Event("themechange"));
+  return fresh;
+}
+
+function initMenu() {
+  const menu = document.getElementById("a11y-menu");
+  if (!menu) return;
+  let settings = load();
+  syncMenuControls(menu, settings);
+  menu.querySelectorAll("input[name=a11y-text]").forEach((input) => {
+    input.addEventListener("change", () => { settings.text = input.value; save(settings); applySettings(settings); });
+  });
+  menu.querySelectorAll("input[name=theme]").forEach((input) => {
     input.addEventListener("change", () => {
       settings.theme = input.value; save(settings); applySettings(settings);
       document.dispatchEvent(new Event("themechange"));
     });
   });
   const contrast = document.getElementById("a11y-contrast");
-  contrast.checked = Boolean(settings.contrast);
   contrast.addEventListener("change", () => { settings.contrast = contrast.checked; save(settings); applySettings(settings); });
+  const reset = document.getElementById("a11y-reset");
+  if (reset) reset.addEventListener("click", () => { settings = resetSettings(menu); });
   const read = document.getElementById("a11y-read-page");
   read.hidden = !canSpeak();
   read.addEventListener("click", () => speak(spokenText(document.getElementById("main"))));
@@ -119,6 +141,8 @@ function initMenu() {
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") menu.open = false; });
 }
 
-applySettings();
-initMenu();
-window.addEventListener("pagehide", () => { if (canSpeak()) window.speechSynthesis.cancel(); });
+if (typeof document !== "undefined") {
+  applySettings();
+  initMenu();
+  if (typeof window !== "undefined") window.addEventListener("pagehide", () => { if (canSpeak()) window.speechSynthesis.cancel(); });
+}

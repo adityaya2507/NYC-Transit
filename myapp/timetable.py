@@ -185,8 +185,15 @@ def download_and_compile(path=RUNTIME_PATH):
 
 _state = {"table": None, "loading": False, "error": None, "loaded_at": None, "loaded_path": None,
           "loaded_identity": None, "fresh_until": None, "unreadable": set(),
-          "loading_since": None, "phase": None, "phase_since": None}
+          "loading_since": None, "phase": None, "phase_since": None, "loader": None, "pid": None}
 _lock = threading.Lock()
+
+
+def _orphaned_load():
+    """True when a background load is marked under way but no thread of this process is doing it (it began in
+    gunicorn's parent before the fork, or the thread died): the cause of `loading: true` for good (BUG-53)."""
+    loader = _state.get("loader")
+    return bool(_state["loading"]) and loader is not None and (_state.get("pid") != os.getpid() or not loader.is_alive())
 
 # CL-24 diagnostics: where a background build is, so health shows why `loading` stays true. In the child process
 # these only change the child's own copy; the web process sees `child` until the child exits.
@@ -305,6 +312,10 @@ def ensure_loaded(background=True):
     built here), never to whatever file sits at that path now: another writer can replace it (review of #23).
     When the table in use goes stale, a newer recent file on disk is picked up before any download."""
     with _lock:
+        if _orphaned_load():
+            log.warning("timetable: a load was marked under way with no thread doing it; starting it again")
+            _state["loading"] = False
+            _state["loading_since"] = None
         if _state["table"] is None:
             _state["loaded_identity"] = None
             _state["fresh_until"] = None
@@ -337,7 +348,10 @@ def ensure_loaded(background=True):
             _set_phase(None)
 
     if background:
-        threading.Thread(target=work, name="timetable", daemon=True).start()
+        with _lock:
+            _state["loader"] = threading.Thread(target=work, name="timetable", daemon=True)
+            _state["pid"] = os.getpid()
+        _state["loader"].start()
     else:
         work()
     return _state["table"]
