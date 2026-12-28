@@ -46,6 +46,7 @@ class CoverageTests(SimpleTestCase):
     def test_health_shows_the_bus_expiry(self):
         buses.current(wait_seconds=60)
         with patch("myapp.arrivals.feed_data", side_effect=OSError("no network in tests")), \
+                patch("myapp.arrivals.refresh_in_background", return_value=False), \
                 patch("myapp.views.database_health", return_value={"ok": True}):
             body = self.client.get("/api/health/").json()
         self.assertIn("days_left", body["buses"])
@@ -171,3 +172,96 @@ class StandInDayTests(SimpleTestCase):
         self.assertEqual(ref.weekday(), 4)
         stamp = ref.strftime("%Y%m%d")
         self.assertFalse(any(stamp in s["add"] for s in schedule.services.values()), ref)
+
+
+class AfterTheScheduleEndsTests(SimpleTestCase):
+    """A2-02: the bundled schedule ends on Sat 2 Jan 2027 and no newer MTA feed is out yet (27 Dec)."""
+
+    def recess_schedule(self):
+        # A Monday service and, for 28-30 Dec only, its own reduced recess service: the way the MTA's Bronx,
+        # Brooklyn, Manhattan and Queens feeds mark that week (calendar.txt, nothing in calendar_dates).
+        b = buses.Buses.__new__(buses.Buses)
+        b.services = {"m:SCHOOL": {"days": "1111100", "start": "20261008", "end": "20261223", "add": [], "remove": []},
+                      "m:RECESS": {"days": "1111100", "start": "20261228", "end": "20261231", "add": [], "remove": []},
+                      "m:SAT": {"days": "0000010", "start": "20261008", "end": "20270102", "add": [], "remove": []}}
+        b.first, b.last, b._stand_ins = "20261008", "20270102", {}
+        b.patterns = [mock.Mock(trips={"m:SCHOOL": [1] * 100, "m:RECESS": [1] * 88, "m:SAT": [1] * 70})]
+        return b
+
+    def test_a_monday_after_the_end_borrows_a_school_week_not_the_recess_week(self):
+        ref, exact = self.recess_schedule().reference_day(date(2027, 1, 4))
+        self.assertFalse(exact)
+        self.assertEqual(ref, date(2026, 12, 21))  # not 28 Dec
+
+    def test_a_day_inside_the_recess_week_is_still_itself(self):
+        self.assertEqual(self.recess_schedule().reference_day(date(2026, 12, 28)), (date(2026, 12, 28), True))
+
+    def test_small_differences_keep_the_nearest_day(self):
+        b = self.recess_schedule()
+        b.patterns = [mock.Mock(trips={"m:SCHOOL": [1] * 100, "m:RECESS": [1] * 99, "m:SAT": [1] * 70})]
+        self.assertEqual(b.reference_day(date(2027, 1, 4))[0], date(2026, 12, 28))
+
+    def test_the_bundled_schedule_gives_january_weekdays_a_school_week(self):
+        schedule = buses.current(wait_seconds=60)
+        self.assertIsNotNone(schedule)
+        for day in (date(2027, 1, d) for d in (4, 5, 6)):  # Mon-Wed after the end
+            if schedule.reference_day(day)[1]:
+                self.skipTest("the bundled bus schedule already covers January 2027")
+            for name in schedule._feeds():
+                used = schedule._feed_day(name, day)[0]
+                self.assertNotIn(used, (date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)), (name, day))
+
+    def test_the_last_covered_day_is_exact_and_the_next_is_flagged(self):
+        schedule = buses.current(wait_seconds=60)
+        if schedule.last != "20270102":
+            self.skipTest("the bundled bus schedule has been renewed")
+        self.assertEqual(schedule.reference_day(date(2027, 1, 2)), (date(2027, 1, 2), True))
+        self.assertEqual(schedule.reference_day(date(2027, 1, 3)), (date(2026, 12, 27), False))  # a Sunday
+        self.assertFalse(buses.status(today=date(2027, 1, 2))["expired"])
+        self.assertTrue(buses.status(today=date(2027, 1, 3))["expired"])
+
+
+class LateBusAfterTheLastDayTests(SimpleTestCase):
+    """A2-02: late on the last covered day, a bus after midnight is one of the next day's (stand-in) trips."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(Path(__file__).parent / "testdata" / "timetable_2017.json.gz"))
+        cls.schedule = buses.current(wait_seconds=60)
+
+    def plan(self, when, covered):
+        """Plan Clark St -> Bellerose at `when`, with the bus schedule covering only the days in `covered`."""
+        real = buses.Buses.reference_day
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(buses.Buses, "reference_day", lambda self, day: (real(self, day)[0], day in covered)):
+            answer = planner.plan_timed(start=CLARK_ST, goal_point=BELLEROSE_ADDRESS, goal_name="84-42 250 Street",
+                                        depart=when, live=False)
+        return [o for o in answer["options"] if o.get("bus")]
+
+    def bus_legs(self, options):
+        return [leg for o in options for leg in o["legs"] if leg.get("mode") == "bus"]
+
+    def test_a_bus_after_midnight_is_flagged_when_the_next_day_is_not_covered(self):
+        when = datetime(2017, 7, 12, 23, 30, tzinfo=lines.NEW_YORK)
+        options = self.plan(when, covered={date(2017, 7, 12)})
+        midnight = timetable.midnight_epoch(date(2017, 7, 13))
+        late = [leg for leg in self.bus_legs(options) if leg["depart"] >= midnight]
+        if not late:
+            self.skipTest("no bus after midnight on this trip")
+        for leg in late:
+            self.assertTrue(leg.get("schedule_outdated"), leg["route"])
+        for option in options:
+            if any(leg in late for leg in option["legs"]):
+                self.assertTrue(option.get("bus_schedule_outdated"))
+        for leg in self.bus_legs(options):
+            if leg["depart"] < midnight:
+                self.assertNotIn("schedule_outdated", leg)  # the evening's buses are the real schedule
+
+    def test_nothing_is_flagged_when_both_days_are_covered(self):
+        when = datetime(2017, 7, 12, 23, 30, tzinfo=lines.NEW_YORK)
+        options = self.plan(when, covered={date(2017, 7, 12), date(2017, 7, 13)})
+        self.assertTrue(options)
+        for option in options:
+            self.assertNotIn("bus_schedule_outdated", option)
+            self.assertFalse(any(leg.get("schedule_outdated") for leg in option["legs"]))
