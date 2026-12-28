@@ -273,7 +273,11 @@ class EmptyStatusTests(SimpleTestCase):
     """Codex's re-review of #28 at 66c7945: a status feed with no usable station is a failed fetch. It keeps the
     last counts with their original time (so they still go stale on schedule) and pauses retries."""
 
-    EMPTY = ({"data": {"stations": []}}, {}, {"data": {"stations": [{}]}}, {"data": {"stations": ["x", None]}})
+    EMPTY = ({"data": {"stations": []}}, {}, {"data": {"stations": [{}]}}, {"data": {"stations": ["x", None]}},
+             # no usable id: blank, whitespace or not a scalar (Codex, #28 re-review at 4300088)
+             {"data": {"stations": [{"station_id": ""}]}}, {"data": {"stations": [{"station_id": "  "}]}},
+             {"data": {"stations": [{"station_id": []}]}}, {"data": {"stations": [{"station_id": {"id": "a"}}]}},
+             {"data": {"stations": [{"station_id": True}, {"station_id": 1.5}]}})
 
     def setUp(self):
         citibike.reset()
@@ -330,3 +334,35 @@ class EmptyStatusTests(SimpleTestCase):
         self.assertTrue(r["ok"])
         docks = {s["id"]: s for s in r["stations"]}
         self.assertEqual((docks["a"]["known"], docks["a"]["bikes"]), (True, 0))
+
+    def test_a_mixed_list_keeps_the_valid_docks_including_zero_bikes(self):
+        good = [dict(s, num_bikes_available=0, num_ebikes_available=0) for s in STATUS["data"]["stations"][:2]]
+        status = {"data": {"stations": [{"station_id": "", "num_bikes_available": 7}, {"station_id": []},
+                                        {"station_id": "   "}, *good]}}
+        with mock.patch.object(citibike, "_get", fake_get(status=status)):
+            r = citibike.near(TIMES_SQ, 600, now=NOW)
+        self.assertTrue(r["ok"])
+        self.assertEqual(set(citibike._cache["status"]), {"a", "b"})  # nothing kept under an unusable key
+        docks = {s["id"]: s for s in r["stations"]}
+        self.assertEqual((docks["a"]["known"], docks["a"]["bikes"]), (True, 0))
+
+    def test_a_numeric_id_still_matches_its_dock(self):
+        info = {"data": {"stations": [dict(INFO["data"]["stations"][0], station_id=72)]}}
+        status = {"data": {"stations": [dict(STATUS["data"]["stations"][0], station_id=72)]}}
+        with mock.patch.object(citibike, "_get", fake_get(info=info, status=status)):
+            docks = {s["id"]: s for s in citibike.near(TIMES_SQ, 600, now=NOW)["stations"]}
+        self.assertTrue(docks["72"]["known"])
+
+
+class StationInfoIdTests(SimpleTestCase):
+    def setUp(self):
+        citibike.reset()
+
+    def test_a_station_list_with_only_unusable_ids_is_a_failed_fetch(self):
+        for sid in ("", "  ", [], {"x": 1}, True, None):
+            citibike.reset()
+            info = {"data": {"stations": [dict(INFO["data"]["stations"][0], station_id=sid)]}}
+            with mock.patch.object(citibike, "_get", fake_get(info=info)):
+                r = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]})
+            self.assertEqual(r.status_code, 503, sid)
+            self.assertIsNone(citibike._cache["info"])

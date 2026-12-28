@@ -62,14 +62,23 @@ def _get(url):
         return json.load(response)
 
 
+def _station_id(value):
+    """The station's id as a string, or None when it can't be one: blank or whitespace, or not a string or a
+    whole number (a list, a dict, True, a float). Both feeds use this, so they agree (Codex, #28 at 4300088)."""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    sid = str(value)
+    return sid if sid.strip() else None
+
+
 def _parse_info(raw):
     stations = {}
     for s in raw.get("data", {}).get("stations", []):
         try:
-            sid, lat, lon = str(s["station_id"]), float(s["lat"]), float(s["lon"])
+            sid, lat, lon = _station_id(s["station_id"]), float(s["lat"]), float(s["lon"])
         except (KeyError, TypeError, ValueError):
             continue  # one bad record (no id, no position, not a record) never hides the rest
-        if math.isfinite(lat) and math.isfinite(lon):
+        if sid is not None and math.isfinite(lat) and math.isfinite(lon):
             stations[sid] = {"name": s.get("name", ""), "lat": lat, "lon": lon, "capacity": s.get("capacity")}
     if not stations:  # an empty list is a failed fetch, not "no docks in New York" for six hours (Account 3, #28)
         raise ValueError("station_information has no usable stations")
@@ -106,8 +115,9 @@ def _parse_status(raw):
     wipe the last counts or look fresh (Codex, #28 re-review at 66c7945). A station reporting zero bikes is fine."""
     statuses = {}
     for s in raw.get("data", {}).get("stations", []):
-        if isinstance(s, dict) and s.get("station_id") is not None:
-            statuses[str(s["station_id"])] = s
+        sid = _station_id(s.get("station_id")) if isinstance(s, dict) else None
+        if sid is not None:
+            statuses[sid] = s
     if not statuses:
         raise ValueError("station_status has no usable stations")
     return statuses
