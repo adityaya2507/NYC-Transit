@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
+- Fixed: changes between levels at W 4 St-Wash Sq and 145 St (for example F to E, or C to D) no longer say "Same platform" (BUG-92).
 - Step-free trips between two neighbouring stations no longer ride away and back to where they started; you get a real alternative or the walk (BUG-89).
 - The health check answers at once even when an MTA feed is slow; feed ages it has no copy of yet are reported as unknown (A2-18).
 - Tests: the browser run's station board no longer fails when the MTA's 1/2/3 feed stalls; a new check makes sure the board shows "unavailable" with Retry and no old trains when live times are missing. No change for riders.
