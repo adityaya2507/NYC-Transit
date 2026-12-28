@@ -101,15 +101,26 @@ def _stations():
     return _cache["info"]
 
 
+def _parse_status(raw):
+    """{station_id: status} from station_status. A list with no usable station is a failed fetch: it must not
+    wipe the last counts or look fresh (Codex, #28 re-review at 66c7945). A station reporting zero bikes is fine."""
+    statuses = {}
+    for s in raw.get("data", {}).get("stations", []):
+        if isinstance(s, dict) and s.get("station_id") is not None:
+            statuses[str(s["station_id"])] = s
+    if not statuses:
+        raise ValueError("station_status has no usable stations")
+    return statuses
+
+
 def _status():
     """({station_id: status}, error or None) from station_status (cached briefly)."""
     now = time.time()
     due = _cache["status"] is None or now - _cache["status_at"] > STATUS_CACHE_SECONDS
     if due and now - _cache["status_failed_at"] >= RETRY_AFTER_FAILURE_SECONDS and _status_lock.acquire(blocking=False):
         try:  # another request already fetching, or a recent failure: use what we have
-            raw = _get(getattr(settings, "CITIBIKE_STATUS_URL", STATUS_URL))
-            _cache["status"] = {str(s["station_id"]): s for s in raw.get("data", {}).get("stations", [])
-                                if isinstance(s, dict) and "station_id" in s}
+            fresh = _parse_status(_get(getattr(settings, "CITIBIKE_STATUS_URL", STATUS_URL)))
+            _cache["status"] = fresh  # only a usable list replaces the last one
             _cache["status_at"], _cache["status_error"], _cache["status_failed_at"] = time.time(), None, 0.0
         except Exception as error:  # noqa: BLE001
             log.warning("Citi Bike station_status fetch failed: %s", error)

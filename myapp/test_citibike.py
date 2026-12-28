@@ -267,3 +267,66 @@ class OutageTests(SimpleTestCase):
                 docks = {s["id"]: s for s in citibike.near(TIMES_SQ, 600, now=NOW)["stations"]}
             self.assertEqual((docks["a"]["known"], docks["a"]["reason"]), (False, "no_status"), field)
             self.assertTrue(docks["b"]["known"])
+
+
+class EmptyStatusTests(SimpleTestCase):
+    """Codex's re-review of #28 at 66c7945: a status feed with no usable station is a failed fetch. It keeps the
+    last counts with their original time (so they still go stale on schedule) and pauses retries."""
+
+    EMPTY = ({"data": {"stations": []}}, {}, {"data": {"stations": [{}]}}, {"data": {"stations": ["x", None]}})
+
+    def setUp(self):
+        citibike.reset()
+
+    def test_warm_an_empty_refresh_keeps_the_last_counts_and_their_age(self):
+        for empty in self.EMPTY:
+            citibike.reset()
+            with mock.patch.object(citibike, "_get", fake_get()), mock.patch("time.time", return_value=NOW):
+                citibike._status()
+            with mock.patch.object(citibike, "_get", fake_get(status=empty)), \
+                    mock.patch("time.time", return_value=NOW + 61):
+                statuses, error = citibike._status()
+            self.assertEqual(len(statuses), len(STATUS["data"]["stations"]), empty)
+            self.assertEqual(citibike._cache["status_at"], NOW, empty)  # not made to look fresh
+            self.assertEqual(error, citibike.PUBLIC_ERROR, empty)
+            self.assertEqual(citibike._cache["status_failed_at"], NOW + 61, empty)
+
+    def test_cold_an_empty_feed_is_reported_as_down(self):
+        for empty in self.EMPTY:
+            citibike.reset()
+            with mock.patch.object(citibike, "_get", fake_get(status=empty)):
+                r = citibike.near(TIMES_SQ, 600, now=NOW)
+            self.assertFalse(r["ok"], empty)
+            self.assertEqual(r["error"], citibike.PUBLIC_ERROR)
+            self.assertTrue(all(not s["known"] for s in r["stations"]))
+            self.assertIsNone(citibike._cache["status"])
+
+    def test_an_empty_refresh_is_not_retried_for_a_minute(self):
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            return fake_get(status={"data": {"stations": []}})(url)
+        with mock.patch.object(citibike, "_get", get), mock.patch("time.time", return_value=NOW):
+            for _ in range(5):
+                citibike._status()
+        self.assertEqual(sum(u.endswith("station_status.json") for u in calls), 1)
+
+    def test_kept_counts_still_go_stale_on_their_original_time(self):
+        with mock.patch.object(citibike, "_get", fake_get()), mock.patch("time.time", return_value=NOW):
+            citibike._status()
+        later = NOW + citibike.STALE_SECONDS + 1
+        with mock.patch.object(citibike, "_get", fake_get(status={"data": {"stations": []}})), \
+                mock.patch("time.time", return_value=later):
+            statuses, error = citibike._status()
+        self.assertEqual(statuses, {})
+        self.assertEqual(error, citibike.PUBLIC_ERROR)
+
+    def test_a_feed_with_zero_bikes_everywhere_is_valid(self):
+        status = {"data": {"stations": [dict(s, num_bikes_available=0, num_ebikes_available=0)
+                                        for s in STATUS["data"]["stations"]]}}
+        with mock.patch.object(citibike, "_get", fake_get(status=status)):
+            r = citibike.near(TIMES_SQ, 600, now=NOW)
+        self.assertTrue(r["ok"])
+        docks = {s["id"]: s for s in r["stations"]}
+        self.assertEqual((docks["a"]["known"], docks["a"]["bikes"]), (True, 0))
