@@ -153,3 +153,83 @@ class MapViewTests(SimpleTestCase):
     def test_the_limit_is_capped(self):
         self.assertEqual(len(self.get(limit=10_000)), 30)
         self.assertEqual(len(self.get(limit="junk")), citibike.MAX_RESULTS)
+
+
+class OutageTests(SimpleTestCase):
+    """Account 3's review of #28: an outage must not tie up the site, one bad record must not hide every
+    dock, and the raw error never reaches the page."""
+
+    def setUp(self):
+        citibike.reset()
+
+    def counting(self, status):
+        calls = {"info": 0, "status": 0}
+        inner = fake_get(status=status)
+
+        def get(url):
+            calls["info" if url.endswith("station_information.json") else "status"] += 1
+            return inner(url)
+        return get, calls
+
+    def test_a_failed_status_fetch_is_not_retried_for_a_minute(self):
+        get, calls = self.counting(OSError("timed out"))
+        with mock.patch.object(citibike, "_get", get):
+            for _ in range(10):
+                citibike.near(TIMES_SQ, 600, now=NOW)
+            self.assertEqual(calls["status"], 1)
+            citibike._cache["status_failed_at"] -= citibike.RETRY_AFTER_FAILURE_SECONDS + 1
+            citibike.near(TIMES_SQ, 600, now=NOW)
+        self.assertEqual(calls["status"], 2)
+
+    def test_a_failed_station_list_is_not_retried_for_a_minute(self):
+        calls = []
+
+        def down(url):
+            calls.append(url)
+            raise OSError("down")
+        with mock.patch.object(citibike, "_get", down):
+            for _ in range(10):
+                r = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]})
+                self.assertEqual(r.status_code, 503)
+        self.assertEqual(len(calls), 1)
+
+    def test_only_one_request_fetches_status_at_a_time(self):
+        import threading
+        started, release, calls = threading.Event(), threading.Event(), []
+
+        def slow(url):
+            if url.endswith("station_information.json"):
+                return INFO
+            calls.append(url)
+            started.set()
+            release.wait(5)
+            return STATUS
+        with mock.patch.object(citibike, "_get", slow):
+            citibike._stations()
+            first = threading.Thread(target=citibike.near, args=(TIMES_SQ, 600), kwargs={"now": NOW})
+            first.start()
+            self.assertTrue(started.wait(5))
+            t0 = time.monotonic()
+            others = [citibike.near(TIMES_SQ, 600, now=NOW) for _ in range(5)]  # while the first is still waiting
+            self.assertLess(time.monotonic() - t0, 1)
+            release.set()
+            first.join(5)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(all(not s["known"] for o in others for s in o["stations"]))  # no counts yet, none guessed
+
+    def test_one_bad_record_hides_only_that_dock(self):
+        status = {"data": {"stations": [dict(STATUS["data"]["stations"][0], num_bikes_available="lots"),
+                                        STATUS["data"]["stations"][1]]}}
+        with mock.patch.object(citibike, "_get", fake_get(status=status)):
+            docks = {s["id"]: s for s in citibike.near(TIMES_SQ, 600, now=NOW)["stations"]}
+        self.assertEqual((docks["a"]["known"], docks["a"]["reason"]), (False, "no_status"))
+        self.assertNotIn("bikes", docks["a"])
+        self.assertTrue(docks["b"]["known"])
+
+    def test_the_raw_error_never_reaches_the_answer(self):
+        with mock.patch.object(citibike, "_get", fake_get(status=OSError("timed out at 10.0.0.7:443"))), \
+                mock.patch("time.time", return_value=NOW):
+            body = self.client.get("/api/citibike/", {"lat": TIMES_SQ[0], "lon": TIMES_SQ[1]}).json()
+        self.assertEqual(body["error"], citibike.PUBLIC_ERROR)
+        self.assertNotIn("10.0.0.7", str(body))
+        self.assertEqual(citibike.status()["error"], citibike.PUBLIC_ERROR)

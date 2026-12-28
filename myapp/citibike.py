@@ -15,7 +15,9 @@ We never guess availability. A station whose own report is older than STALE_SECO
 and lists docks without counts, never as if they had bikes.
 """
 import json
+import logging
 import math
+import threading
 import time
 import urllib.request
 
@@ -39,8 +41,19 @@ MAX_RADIUS_M = 2000
 MAX_RESULTS = 10  # the nearest docks (trip planning, IN-09 stage 2)
 MAP_MAX_RESULTS = 250  # the map layer asks for every dock in its view (Midtown at zoom 15 holds several dozen)
 EARTH_M = 6_371_000
+RETRY_AFTER_FAILURE_SECONDS = 60  # after a failed fetch, don't try that feed again for this long (Account 3, #28)
+PUBLIC_ERROR = "Citi Bike data is unavailable right now."  # the detail goes to the log, never to the page
 
-_cache = {"info": None, "info_at": 0.0, "status": None, "status_at": 0.0, "status_error": None}
+log = logging.getLogger(__name__)
+_cache = {"info": None, "info_at": 0.0, "info_failed_at": 0.0,
+          "status": None, "status_at": 0.0, "status_error": None, "status_failed_at": 0.0}
+# One fetch per feed at a time: with 8 threads in production, an outage must not tie them all up waiting.
+_info_lock = threading.Lock()
+_status_lock = threading.Lock()
+
+
+class Unavailable(Exception):
+    """No station list, and none can be fetched right now."""
 
 
 def _get(url):
@@ -49,37 +62,61 @@ def _get(url):
         return json.load(response)
 
 
-def _stations():
-    """{station_id: {name, lat, lon, capacity}} from station_information (cached)."""
-    now = time.time()
-    if _cache["info"] is None or now - _cache["info_at"] > INFO_CACHE_SECONDS:
+def _parse_info(raw):
+    stations = {}
+    for s in raw.get("data", {}).get("stations", []):
         try:
-            raw = _get(getattr(settings, "CITIBIKE_INFO_URL", INFO_URL))
-            _cache["info"] = {
-                str(s["station_id"]): {"name": s.get("name", ""), "lat": float(s["lat"]), "lon": float(s["lon"]),
-                                       "capacity": s.get("capacity")}
-                for s in raw.get("data", {}).get("stations", []) if "lat" in s and "lon" in s
-            }
-            _cache["info_at"] = now
-        except Exception:  # noqa: BLE001 - keep the last list if we have one
-            if _cache["info"] is None:
-                raise
+            lat, lon = float(s["lat"]), float(s["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue  # one bad record never hides the rest
+        if math.isfinite(lat) and math.isfinite(lon):
+            stations[str(s["station_id"])] = {"name": s.get("name", ""), "lat": lat, "lon": lon, "capacity": s.get("capacity")}
+    return stations
+
+
+def _stations():
+    """{station_id: {name, lat, lon, capacity}} from station_information (cached). Raises Unavailable when there
+    is no list and fetching one failed, recently failed, or is under way in another request."""
+    now = time.time()
+    if _cache["info"] is not None and now - _cache["info_at"] <= INFO_CACHE_SECONDS:
+        return _cache["info"]
+    if now - _cache["info_failed_at"] < RETRY_AFTER_FAILURE_SECONDS or not _info_lock.acquire(blocking=False):
+        if _cache["info"] is None:
+            raise Unavailable()
+        return _cache["info"]  # keep the last list
+    try:
+        if _cache["info"] is None or time.time() - _cache["info_at"] > INFO_CACHE_SECONDS:
+            try:
+                _cache["info"] = _parse_info(_get(getattr(settings, "CITIBIKE_INFO_URL", INFO_URL)))
+                _cache["info_at"], _cache["info_failed_at"] = time.time(), 0.0
+            except Exception as error:  # noqa: BLE001 - keep the last list if we have one
+                _cache["info_failed_at"] = time.time()
+                log.warning("Citi Bike station_information fetch failed: %s", error)
+                if _cache["info"] is None:
+                    raise Unavailable() from error
+    finally:
+        _info_lock.release()
     return _cache["info"]
 
 
 def _status():
     """({station_id: status}, error or None) from station_status (cached briefly)."""
     now = time.time()
-    if _cache["status"] is None or now - _cache["status_at"] > STATUS_CACHE_SECONDS:
-        try:
+    due = _cache["status"] is None or now - _cache["status_at"] > STATUS_CACHE_SECONDS
+    if due and now - _cache["status_failed_at"] >= RETRY_AFTER_FAILURE_SECONDS and _status_lock.acquire(blocking=False):
+        try:  # another request already fetching, or a recent failure: use what we have
             raw = _get(getattr(settings, "CITIBIKE_STATUS_URL", STATUS_URL))
-            _cache["status"] = {str(s["station_id"]): s for s in raw.get("data", {}).get("stations", [])}
-            _cache["status_at"], _cache["status_error"] = now, None
+            _cache["status"] = {str(s["station_id"]): s for s in raw.get("data", {}).get("stations", [])
+                                if isinstance(s, dict) and "station_id" in s}
+            _cache["status_at"], _cache["status_error"], _cache["status_failed_at"] = time.time(), None, 0.0
         except Exception as error:  # noqa: BLE001
-            _cache["status_error"] = str(error)
-            # Old counts are worse than none: drop them once they're past the stale limit.
-            if _cache["status"] is not None and now - _cache["status_at"] > STALE_SECONDS:
-                _cache["status"] = None
+            log.warning("Citi Bike station_status fetch failed: %s", error)
+            _cache["status_error"], _cache["status_failed_at"] = PUBLIC_ERROR, time.time()
+        finally:
+            _status_lock.release()
+    # Old counts are worse than none: drop them once they're past the stale limit.
+    if _cache["status"] is not None and time.time() - _cache["status_at"] > STALE_SECONDS:
+        _cache["status"] = None
     return _cache["status"] or {}, _cache["status_error"]
 
 
@@ -117,6 +154,17 @@ def describe(station_id, info, status, now):
             "docks": int(status.get("num_docks_available") or 0)}
 
 
+def _describe_safely(station_id, info, status, now):
+    """describe(), but a malformed status record (say a non-numeric bike count) shows that dock without counts
+    instead of failing the whole answer (Account 3, #28)."""
+    try:
+        return describe(station_id, info, status, now)
+    except (TypeError, ValueError, OverflowError):
+        log.warning("Citi Bike: malformed status for station %s", station_id)
+        out = {"id": station_id, "name": info["name"], "lat": info["lat"], "lon": info["lon"], "capacity": info.get("capacity")}
+        return {**out, "known": False, "reason": "no_status"}
+
+
 def near(point, radius_m=DEFAULT_RADIUS_M, limit=MAX_RESULTS, now=None):
     """Docks within radius_m of point, nearest first, with live counts where they're trustworthy."""
     now = now or time.time()
@@ -128,7 +176,7 @@ def near(point, radius_m=DEFAULT_RADIUS_M, limit=MAX_RESULTS, now=None):
         if d <= radius_m:
             found.append((d, sid, info))
     found.sort(key=lambda x: x[0])
-    docks = [{**describe(sid, info, statuses.get(sid), now), "metres": round(d)} for d, sid, info in found[:limit]]
+    docks = [{**_describe_safely(sid, info, statuses.get(sid), now), "metres": round(d)} for d, sid, info in found[:limit]]
     return {"ok": error is None and bool(statuses), "error": error, "stations": docks,
             "attribution": ATTRIBUTION, "license_url": LICENSE_URL}
 
@@ -140,7 +188,8 @@ def status():
 
 
 def reset():
-    _cache.update(info=None, info_at=0.0, status=None, status_at=0.0, status_error=None)
+    _cache.update(info=None, info_at=0.0, info_failed_at=0.0, status=None, status_at=0.0, status_error=None,
+                  status_failed_at=0.0)
 
 
 def _float(value):
@@ -166,8 +215,10 @@ def citibike_api(request):
     limit = int(max(1, min(MAP_MAX_RESULTS, _float(request.GET.get("limit")) or MAX_RESULTS)))
     try:
         result = near((lat, lon), radius, limit=limit)
-    except Exception:  # noqa: BLE001 - station list unreachable and none cached
-        return JsonResponse({"ok": False, "error": "Citi Bike data is unavailable right now.", "stations": [],
+    except Exception as error:  # noqa: BLE001 - station list unreachable and none cached
+        if not isinstance(error, Unavailable):
+            log.exception("Citi Bike answer failed")
+        return JsonResponse({"ok": False, "error": PUBLIC_ERROR, "stations": [],
                              "attribution": ATTRIBUTION, "license_url": LICENSE_URL}, status=503)
     response = JsonResponse(result)
     response["Cache-Control"] = f"public, max-age={STATUS_CACHE_SECONDS}"
