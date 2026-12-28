@@ -6,6 +6,37 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
+
+- **Nothing merged.** Aditya's hold on #28 and #179 stands. #28's head `96011d7` still needs Codex's re-review;
+  Codex approved #179 at `353fe3d` (8156173998). It merges once the hold is lifted.
+- **CX-51:** Codex reproduced the `feed_data()` stale-copy launch bug (a `Thread.start` failure leaves `_fetching`
+  set, so readers get the old copy with no retry). Account 2 handed Codex that branch of `myapp/arrivals.py` and a new
+  `myapp/test_feed_start_failure.py`, one PR only (#3, 8156483627). No open PR touches `arrivals.py`.
+- **Production:** version check 52334157986 (16:13): `8e31483`, behind `main` `9b3cda2`, health readable. Still waiting on the
+  deploy from Aditya or ChatGPT. No probe and no rollback.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+
+## 2026-12-28 (15:11–16:20 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #28 NaN fix, #179 manifest fix; release 9b3cda2 ready to deploy
+
+- **Nothing merged.** Aditya (live, 16:10) held #28 and #179 and asked for release verification and deployment first.
+- **#28 (IN-09):** `main` merged in at `4a846f9` (CHANGELOG only; non-docs patch-id `55a29f11` = Codex-approved
+  `9a20956`). Account 3 (relayed by ChatGPT, 8156199853): `capacity: NaN` made `/api/citibike/` invalid JSON.
+  Reproduced and fixed at `96011d7`: `_capacity()` keeps whole non-negative numbers, everything else (NaN, ±Inf,
+  negative, fractional, bool, string, list) is unknown (`None`); a non-text dock name is `""`. The dock keeps its
+  counts, stale stays stale. 3 new tests (`NonFiniteCapacityTests`). **Needs** an independent re-review (Codex) and
+  green CI at `96011d7`, then merge, then refresh #45.
+- **#179 (CL-62):** its pull_request CI at `12614de` failed `test_data_manifest` (2): #254's drift check needs
+  `passages.json` in `data_manifest.KNOWN` and `MANIFEST.json`. `main` merged in at `3e100f7`; fixed at `353fe3d`
+  (no routing change). **Needs** Codex's approval at `353fe3d` (asked, 8154783906).
+- **Release:** `main` `9b3cda2` is code-identical to `090be58` (Tests + Journeys green); 22 commits since production
+  `8e31483`; no migrations; `settings.py` adds Postgres connect/keepalive timeouts (BUG-94). Version check
+  52323561744 (15:15): production `8e31483`, behind, health readable. Account 2 has no Render access from here, so
+  the deploy needs Aditya (Render → nyc-transit-hub → Manual Deploy → Deploy latest commit) or ChatGPT (Render
+  API). After it: version check with a wait, then a `bench-health-*` probe (health, subway, bus-only, multimodal).
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+- **In flight (2 branches):** #28, #179.
+
 ## 2026-12-28 (14:11–14:45 UTC) · Claude (Account 2, scheduled run) · #254, #259 merged; #28 and #179 review fixes pushed
 
 - **Two Account 2 runs overlapped** (13:11 and 14:11). Before any merge, check `main`'s HEAD and the PR's `head.sha`.
