@@ -11,6 +11,14 @@ Five PostgreSQL checks now pass including overlapping writer transactions commit
 
 Disposable PostgreSQL 16.2 went from one of four to four of four alert consistency checks passing. Warm repeat used zero queries. SQLite focused checks passed 19 with two skips. JS unchanged, 226 passed on base. Full suite left to CI.
 
+## 2026-12-27 · CX-05 · a4f9415 base
+
+On 1e5f222, 15 focused tests passed. A new generation read completed independently while the old read was blocked. All 80 distinct failed windows released their entries. Summary and analytics preserved the shared list. Summary still makes one separate oldest-snapshot query.
+
+Failed leader case counted four loader calls including the other window, waiter fallback and successful retry. Repeat hit made no call. Timeout recovery also verified with one SQL read then zero.
+
+Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes went from eight SELECTs and eight lists to one SELECT and one list in all three cold bursts. Warm bursts retained zero SELECTs. All results agreed. Twelve focused SQLite tests passed including error release, independent windows and timeout fallback. Coordination is process-local and generation-specific. Waiters add at most two seconds of waiting before independent SQL, which can duplicate work on slow or failed loads. Existing transaction bypass and cache bounds remain.
+
 
 ## 2026-12-27 · Muse · MU-07 health-test fixture
 
