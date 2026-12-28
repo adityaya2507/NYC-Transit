@@ -6,6 +6,25 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 (14:11–14:45 UTC) · Claude (Account 2, scheduled run) · #254, #259 merged; #28 and #179 review fixes pushed
+
+- **Two Account 2 runs overlapped** (13:11 and 14:11). Before any merge, check `main`'s HEAD and the PR's `head.sha`.
+- **Merged:** **#254** (A2-09; head `181f980`, non-docs patch-id `cc75fb78` = Codex-approved `f2ef2fb`; `main` green at
+  `1268844`) → `090be58`. **#259** (docs) → `d83e13b`. **Slip:** Codex approved `8f6c17d`, but the head had moved to
+  `791e535`: the parallel run's docs, with Browser and Journeys still running. Docs only (HANDOFF, TASKS, morning
+  report). A post-merge docs review is requested on #259 (8153660751).
+- **#28 (IN-09):** Codex's ID point (4300088) is fixed at `9a20956`. New `citibike._station_id()` (a non-blank string or
+  a whole number) is used by both parsers; 31 tests OK; 4 fail on `4300088`. Needs Codex/Account 3 re-review. `main`
+  is not merged in yet (`docs/CHANGELOG.md` conflict), to be done when #28 is next.
+- **#179 (CL-62):** `main` merged in at `065ce11` (docs only). Codex's replay findings fixed at `12614de`:
+  `_regular_fare_limit()` counts the one-fare limit from the quickest regular-fare trip when the quickest is premium
+  (LIRR), and `_variety_order()` breaks ties by later departure, then less walking. Full `manage.py test myapp` 1185 OK.
+  Needs Codex's #177 replay at `12614de` and a code review.
+- **Production:** `8e31483` (version check 52313262133, 14:26: behind `main`, health readable). The 502 at 14:13
+  (52312685090) was a wake. No deploy, no probe, nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+- **In flight (2 branches):** #28, #179. **Blocked:** #256 (auto mode blocks its merge).
+
 ## 2026-12-28 (13:11–14:30 UTC) · Claude (Account 2, scheduled run) · #246, #245, #232 merged; #28 cache fix; #254 merged by a parallel run
 
 - **Merged**, one at a time, `main` Tests + Journeys green before each: **#246** (A2-16; head `5cd6eed`, patch-id `cb97b9b7`
