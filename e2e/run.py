@@ -17,6 +17,7 @@ large text, reduced motion) and measures API latency. Everything goes into repor
 summary.md. --strict makes the run fail on page errors, stuck loaders or serious axe issues.
 """
 import argparse
+import copy
 import json
 import os
 import statistics
@@ -197,7 +198,13 @@ def scenarios(browser, base, out):
 
         def typical(route):
             data = route.fetch().json()
-            for option in data.get("options") or []:
+            options = data.get("options") or []
+            if len(options) == 1:  # late at night the real answer can have one way only: give the page a second
+                second = copy.deepcopy(options[0])  # (the scenario tests the comparison path, not the planner)
+                second["minutes"] = (second.get("minutes") or 0) + 7
+                options.append(second)
+                data["options"] = options
+            for option in options:
                 option.pop("leave_at", None)
                 option.pop("arrive_at", None)
                 option["departures"] = [2, 9, 16]
