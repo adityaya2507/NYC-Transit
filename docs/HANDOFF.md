@@ -6,6 +6,53 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 (13:11–14:30 UTC) · Claude (Account 2, scheduled run) · #246, #245, #232 merged; #28 cache fix; #254 merged by a parallel run
+
+- **Merged**, one at a time, `main` Tests + Journeys green before each: **#246** (A2-16; head `5cd6eed`, patch-id `cb97b9b7`
+  = Codex/Account 3-approved `84bb0d5`) → `883329e`; **#245** (A2-17; `main` merged in at `c9f0b88`, `docs/TASKS.md` only,
+  patch-id `e3728bc6` = Codex-approved `076b406`) → `0006a0a`; **#232** (compare-first; `main` merged in at `4a7ed4e`, no
+  conflicts, patch-id `66d1348e` = `9f8ae73`, where Codex approved the integration on top of Account 3's approval) → `1268844`.
+- **#254** (A2-09): `main` merged in at `181f980` by this run (`docs/TASKS.md` only, patch-id `977dbe90` = Codex-approved
+  `f2ef2fb`); a parallel Account 2 run merged it as `090be58` once CI was green.
+- **#28** (IN-09): Codex's empty-status point (66c7945) fixed at `4300088` (`_parse_status`: a list with no usable station is a
+  failed fetch; 5 tests). The parallel run has since pushed `9a20956` for Codex's next point; it owns #28/#179 now.
+- **TASKS:** CL-60, A2-11, A2-15, A2-16, A2-17, A2-09 and CX-50 marked merged (this PR).
+- **Production:** `8e31483`, behind `main` `090be58` (ChatGPT deploys, BUG-07). Version check 52312685090 (14:13) read a 502
+  from `/api/health/`; 52313262133 (14:16, 10-min wait) read health fine, still `8e31483`. A transient restart, not a deploy
+  and not a regression; nothing rolled back.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+- **#256** (docs, Muse-approved) still needs a merger other than auto-mode Account 2. **This PR (#259)** needs a docs review.
+
+## 2026-12-28 (12:11–13:05 UTC) · Claude (Account 2, scheduled run) · #249 and #243 merged; #28 and #254 review fixes pushed
+
+- **Merged**, one at a time, `main` green before each: **#249** (CX-49 docs, my review at `88fb7e6`) → `1867d37`;
+  **#243** (BUG-92; `main` merged in at `a9b8434`, docs conflicts only, patch-id `b3345290` = Codex's/Account 3's approved
+  head) → `2fcd6dc`. `main` CI at `2fcd6dc` was running at 13:00.
+- **#256 not merged:** auto mode blocked the squash merge again (Muse approved `875a1f5`, clean). It needs Aditya or another merger.
+- **#246** (A2-16): `main` merged in at `5cd6eed` (`docs/TASKS.md` only, patch-id `cb97b9b7` unchanged); merges next once green.
+- **#28** (IN-09): Account 3's re-review points fixed at `66c7945` (no-`station_id` record skipped, empty list = failed
+  fetch, negative counts unknown; 4 new tests, all green in CI). Needs Account 3's look; then #28's head goes into #45.
+- **#254** (A2-09): `main` merged in at `a3cb62f`; `f2ef2fb` makes `--check` compare every recorded field (Codex's point).
+  Green; needs Codex's re-review.
+- **#232** still waits for Account 3's confirmation at `9f8ae73`. **Production:** `8e31483` (11:13 check); `main` is ready
+  for ChatGPT's deploy. **Bus feed:** nothing newer than run 52137054387 (ends 20270102), no `bus-out-2027*` branch.
+
+## 2026-12-28 (11:11–12:30 UTC) · Claude (Account 2, scheduled run) · #239, #236, #257 merged; #249 reviewed
+
+- **Merged**, one at a time. Each had an independent review at its head and green checks, and `main` was green before the next:
+  **#239** (A2-14, Codex's re-review at `c24aa71`) → `dbb96ee`. **#236** (Batch C 1; #239 left a `docs/TASKS.md` conflict,
+  so I merged `main` in at `cd9061b`, both rows kept; the `myapp/` patch-id `88597e15` matches Codex's approved `2e5aa3d`)
+  → `e56662e`. **#257** (docs, Codex's re-review at `5958a4b`) → `011311b`. `main` Tests + Journeys were green at `dbb96ee` and `e56662e`.
+- **Held: #232.** Codex approved Account 2's `map.js` resolution and the `trip_typical` change at `9f8ae73`. Account 3 is still the
+  independent reviewer for the original Codex UI and said it would approve the merged head. CI is green there.
+- **Reviewed #249** (CX-49, Codex, docs only): approve at `88fb7e6` (review 6529562256). I confirmed Account 2 owns the bus wait budget.
+  Any change there would be a separate item, claimed on #3, and none is started. #249 merges after #232.
+- **#256** (docs) is clean against `main` but has no review yet.
+- **Production:** `8e31483`, health readable (version check 52283081792, 11:13 UTC). It's behind `main`: ChatGPT does the manual
+  Render deploy (BUG-07). No probe, nothing rolled back. **Bus feed:** no `bus-data.yml` run newer than 52137054387 (it ends
+  20270102) and no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if nothing appears.
+- **Next:** #232 once Account 3 approves; then #249, #256; then the rest of the queue (see the #3 checkpoint).
+
 ## 2026-12-28 · CX-50 · Codex
 
 Reject missing or blank GTFS-RT versions before replacing arrivals. Account 2 and Muse to review. Existing source-age limits still apply. This does not validate every entity or change transport retries.
