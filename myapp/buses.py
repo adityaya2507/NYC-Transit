@@ -64,6 +64,7 @@ GRID = 0.005  # ~500 m cells for finding stops near a point
 NEW_YORK = ZoneInfo("America/New_York")
 STAND_IN_WEEKS = 4  # outside the schedule, look at this many same weekdays it covers and take the usual one
 FULL_DAY_SHARE = 0.5  # a stand-in day runs at least this share of the busiest candidate's trips
+USUAL_DAY_SHARE = 0.95  # ... and, if any ordinary day does, this share of the busiest ordinary one (A2-02)
 EXPIRY_WARNING_DAYS = 21  # health says "expiring" this many days before the last day the schedule covers
 
 
@@ -438,8 +439,11 @@ class Buses:
         an ordinary, full day. Ordinary: the feed adds no special service to it. The MTA marks holidays and
         recess weeks by adding services in calendar_dates (New Year's Day runs a Sunday schedule), so they
         never stand in for an ordinary Friday. Full: at least FULL_DAY_SHARE of the busiest candidate's
-        trips (a feed's first day can carry a handful, the old feed having run the rest). If no candidate
-        is both, the nearest full one; failing that, the nearest."""
+        trips (a feed's first day can carry a handful, the old feed having run the rest). Usual: at least
+        USUAL_DAY_SHARE of the busiest ordinary candidate, because a feed can also mark a recess week only by
+        giving it its own reduced service in calendar.txt, with nothing added in calendar_dates (A2-02: the
+        MTA's 28-30 Dec 2026 run ~12% fewer trips and mustn't stand in for the Mondays to Wednesdays after
+        2 Jan). If no candidate is ordinary and full, the nearest full one; failing that, the nearest."""
         services = self.services if feed is None else self._feeds()[feed][0]
         key = (feed, nearest, step)
         if key not in self._stand_ins:
@@ -452,7 +456,9 @@ class Buses:
                 day += step
             busiest = max((n for _, _, n in candidates), default=0)
             full = [c for c in candidates if c[2] >= FULL_DAY_SHARE * busiest]
-            chosen = next((d for d, ordinary, _ in full if ordinary), full[0][0] if full else nearest)
+            usual = max((n for _, ordinary, n in full if ordinary), default=0)
+            chosen = next((d for d, ordinary, n in full if ordinary and n >= USUAL_DAY_SHARE * usual),
+                          full[0][0] if full else nearest)
             self._stand_ins[key] = chosen
         return self._stand_ins[key]
 
@@ -496,6 +502,7 @@ _state = {"buses": None, "loading": False, "error": None, "loader": None, "pid":
           "loading_since": None, "stuck_restarts": 0}
 LOAD_RETRY_SECONDS = 60  # after a failed load (a read error, say), try again on the next use this much later
 LOAD_STUCK_SECONDS = 600  # a load still running after this long counts as failed (production sat at loading for 38 min)
+START_FAILED_ERROR = "could not start loading"  # public health text when the load thread can't start
 STUCK_RESTART_LIMIT = 2  # fresh loads started over stuck ones; after that, report an error instead of adding a third load
 _lock = threading.Lock()
 
@@ -557,6 +564,10 @@ def current(wait_seconds=0.0):
                               failed_at=time.time() - LOAD_RETRY_SECONDS)
         if _retry_due(_state):  # a failed load isn't final: a passing read error mustn't hide buses for good (#235)
             _state["error"] = None
+        if _state["buses"] is None and not _state["loading"] and _state["error"] is None and not BUNDLED_PATH.exists():
+            if not _state.get("missing_logged"):
+                _state["missing_logged"] = True
+                log.error("buses: no bus schedule at %s; bus trips are off", BUNDLED_PATH)
         if _state["buses"] is None and not _state["loading"] and _state["error"] is None and BUNDLED_PATH.exists():
             _state["loading"] = True
 
@@ -582,7 +593,11 @@ def current(wait_seconds=0.0):
             _state["loading_since"] = time.time()
             _state["loader"] = threading.Thread(target=work, name="buses", daemon=True)
             _state["pid"] = os.getpid()
-            _state["loader"].start()
+            try:
+                _state["loader"].start()
+            except Exception:  # noqa: BLE001 - e.g. "can't start new thread": health and trips must still answer
+                log.exception("buses: could not start the load thread")  # detail to the log only (Codex on #242)
+                _state.update(loading=False, loader=None, error=START_FAILED_ERROR, failed_at=time.time())
     deadline = time.time() + wait_seconds
     while _state["buses"] is None and _state["loading"] and time.time() < deadline:
         time.sleep(0.1)
@@ -610,9 +625,21 @@ def warm_start(busy=lambda: False):
             time.sleep(WARM_START_POLL_SECONDS)
         current()
 
+    _state["warm_start_at"] = time.time()
     thread = threading.Thread(target=work, name="buses-warm-start", daemon=True)
     thread.start()
     return thread
+
+
+def _never_started(state, now=None):
+    """Nothing loaded, loading or failed, and the start-up wait is over: production 9bc05aa sat at `ready: false,
+    loading: false`, no error, 298 s after a boot (Account 3 on #3, 8128885085), so the warm start's load never
+    began. Health then starts it, as a trip that needs a bus would. Inside the start-up window it waits, so the
+    bus load still doesn't peak in memory with the timetable's."""
+    if state.get("buses") is not None or state.get("loading") or state.get("error") is not None:
+        return False
+    since = state.get("warm_start_at")
+    return since is None or (now or time.time()) - since > WARM_START_MAX_WAIT_SECONDS
 
 
 def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
@@ -628,8 +655,8 @@ def coverage(last, today=None, warning_days=EXPIRY_WARNING_DAYS):
 
 def status(today=None):
     b = _state["buses"]
-    if _orphaned(_state) or _retry_due(_state) or _stuck(_state):  # start again: a stuck flag or an old failure mustn't hide buses for good
-        current()
+    if _orphaned(_state) or _retry_due(_state) or _stuck(_state) or _never_started(_state):
+        current()  # start (again): a stuck flag, an old failure or a load that never began mustn't hide buses for good
     since = _state.get("loading_since") if _state["loading"] else None
     loader = _state.get("loader")
     return {"ready": b is not None, "loading": _state["loading"], "error": _state["error"],

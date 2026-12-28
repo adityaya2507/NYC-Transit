@@ -188,6 +188,33 @@ def scenarios(browser, base, out):
         others = page.locator(".alt-option").count()
         return f"chosen + {others} other ways; {steps} steps; summary: {' '.join(first.split())[:120]}"
 
+    def trip_typical(page):
+        # P0 (Account 3, #3 8126209493): with typical times (timed: false, before the timetable loads after a
+        # wake) and 2+ options, /plan/ threw in tradeoffText and hung on "Finding the best way...". The real
+        # answer is turned into a typical-times one: no clock times, a list of minutes until the next trains.
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+
+        def typical(route):
+            data = route.fetch().json()
+            for option in data.get("options") or []:
+                option.pop("leave_at", None)
+                option.pop("arrive_at", None)
+                option["departures"] = [2, 9, 16]
+            data["timed"] = False
+            route.fulfill(json=data)
+        page.route("**/api/trip/**", typical)
+        page.goto(base + "/plan/?from=317&to=338", wait_until="load")
+        page.wait_for_selector(".route-summary", timeout=30_000)
+        others = page.locator(".alt-option").count()
+        assert others >= 1, "only one option, so the comparison path wasn't exercised"
+        assert page.locator(".trip-tradeoff").count() >= 1, "no comparison shown for the other ways"
+        page.wait_for_timeout(500)
+        assert not errors, errors
+        finding = page.locator("text=Finding the best way").count()
+        assert finding == 0 or not page.locator("text=Finding the best way").first.is_visible(), "still finding"
+        return f"typical times: chosen + {others} other ways, compared, no page errors"
+
     def step_free(page):
         r = page.request.get(base + "/api/trip/?from=11&to=40&step_free=1")
         data = r.json()
@@ -282,6 +309,7 @@ def scenarios(browser, base, out):
         return " ".join(text.split())
 
     scenario("trip", trip)
+    scenario("trip-typical", trip_typical)
     scenario("update-notice", update_notice)
     scenario("map-layers", map_layers)
     scenario("step-free", step_free)
