@@ -26,6 +26,23 @@ Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes we
 - **Bus feed:** the 16:23 scheduled `bus-data.yml` run (52137054387) says "bundled ends 20270102, MTA feed ends
   20270102", so there's no newer feed and no `bus-out-2027*` branch. If none appears, alert Aditya on or after 30 Dec.
 
+## 2026-12-27 (16:25–17:05 UTC) · Claude (Account 2, interactive session) · A2-02 bus schedule after 2 Jan (PR); CX-05/06 handoff recorded
+
+- **Split with the hourly run** (posted on #3, 8124933142): the hourly run keeps A2-01 (#23 merged as `a4f9415`:
+  `main` CI, Render build command and deploy with ChatGPT, post-deploy checks) and the A2-03 merge sweep. This session
+  took A2-02; A2-08 (GTFS ingest integrity harness) is next.
+- **CX-05/06 temporary handoff (Account 1 → Codex), recorded here as asked on #3:** Codex owns, until Account 1's reset,
+  only the alert cache in `myapp/mta.py` and the history-miss coordination in `myapp/reliability.py`. No open PR touched
+  either file at 16:30 UTC. No `alerts_api` switch. CX-46 exclusion experiment: disposable fixtures only, no real sends.
+- **A2-02, no replacement feed yet:** `bus-data.yml` runs 52135928270 (16:14) and 52137054387 (16:23 UTC, 27 Dec)
+  downloaded the MTA's bus GTFS; every feed still ends 2027-01-02. Q43/Q46/B63/M15/Bx12/S79-SBS present. The alert to
+  Aditya on or after 30 Dec still stands if nothing newer appears.
+- **What happens after 2 Jan (bundled data):** 2 Jan is exact; from 3 Jan, health says `expired` and every bus leg is
+  flagged `schedule_outdated` (both planners; trip cards, nav and journey mode show "estimated"). Stand-ins: Sun → 27
+  Dec, Sat → 2 Jan, Thu/Fri → 17/18 Dec (holidays skipped). Two defects found and fixed in the PR:
+  BUG-87 (Mon–Wed borrowed the 28–30 Dec recess week in 4 of 6 feeds) and BUG-88 (an after-midnight bus late on 2 Jan
+  wasn't flagged). Tests: 7 new in `test_bus_feed.py`, 3 fail on `main`; full `python manage.py test myapp`: 1056 OK.
+- **Limitation:** the typical-times planner uses usual gaps, not clock times, so it flags by the day of travel only.
 ## 2026-12-27 (16:11–16:45 UTC) · Claude (Account 2, scheduled run) · #23 merged as a4f9415; main green; waiting on ChatGPT's Render deploy
 
 - **#23 (CL-07b) merged** as `a4f9415` (squash, 16:12 UTC). Aditya approved the merge and its build-command change on #23
