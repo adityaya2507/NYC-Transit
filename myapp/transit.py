@@ -239,6 +239,35 @@ def _subway_ids():
     return frozenset(s["id"] for s in catalog()["stations"])
 
 
+# Stations where one id covers two levels (BUG-92). The MTA's station list joins two GTFS stops under one id,
+# each on its own level: W 4 St-Wash Sq `167` is A32 (8 Av: A, C, E, upper level) and D20 (6 Av: B, D, F, M,
+# lower); 145 St `151` is A12 (8 Av: A, C, upper) and D13 (Concourse: B, D, lower). Each level has two island
+# platforms with cross-platform changes between its own local and express trains, so going the same way is
+# "same platform" only within one level. Source: stations.json `gtfs_stop_ids`, and the station layouts on
+# Wikipedia ("The A and C are on the upper level and the B and D are on the lower level"; W 4 St: "Both levels
+# use identical platform arrangements ... cross-platform interchanges between local and express trains in each
+# direction"). Queensboro Plaza (718 + R09) is left alone: the 7 and N/W do share platforms there.
+PLATFORM_LEVELS = {
+    "167": (frozenset("ACE"), frozenset("BDFM")),
+    "151": (frozenset("AC"), frozenset("BD")),
+}
+
+
+def _line(route):
+    route = str(route or "")
+    return route[:-1] if len(route) > 1 and route.endswith("X") else route  # the FX, 6X and 7X stop where the F, 6, 7 do
+
+
+def same_level(station_id, route_a, route_b):
+    """True unless the two lines stop on different levels of one station id (BUG-92). A line this table doesn't
+    place is treated as another level, so we never promise a change across the platform without evidence."""
+    levels = PLATFORM_LEVELS.get(str(station_id))
+    if not levels:
+        return True
+    a, b = _line(route_a), _line(route_b)
+    return any(a in level and b in level for level in levels)
+
+
 def change_seconds(station_id, same_direction=False):
     """How long to allow for changing trains within one station, by the MTA's own numbers. Its 0 means
     the other train is across the platform, which is only true going the same way."""
@@ -847,7 +876,8 @@ def _legs(path, start_label, end_label=None, step_free=False, bus_waits=None, fe
                            else FERRY_LANDING if typical_ferry.is_ferry_direction(direction)  # wait at the terminal (Codex, #163)
                            else shuttles.SHUTTLE_STOP if shuttles.is_shuttle_direction(direction)
                            else shuttles.FROM_SHUTTLE if previous.get("mode") == shuttles.SHUTTLE_MODE
-                           else SAME_PLATFORM if previous.get("direction") == direction else OTHER_PLATFORM)
+                           else SAME_PLATFORM if previous.get("direction") == direction
+                           and same_level(station, previous.get("route"), route) else OTHER_PLATFORM)
                     legs.append({"kind": "transfer", "at": named(station), "minutes": round(minutes, 1), "how": how})
             continue
         _, station, _fresh = node
@@ -1367,6 +1397,25 @@ def trip_api(request):
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
         exclude=exclude, problems=problems,
     )
+    def respond(answer):
+        if "bus" not in avoid and (location is not None or goal_point is not None):
+            from . import buses
+            def long_access(option):
+                legs = option.get("legs") or []
+                if not legs:
+                    return False
+                # A long transfer inside the trip does not imply a missing feeder.
+                return any(point is not None and leg.get("kind") == "walk"
+                           and leg.get("minutes", 0) >= 15
+                           for point, leg in ((location, legs[0]), (goal_point, legs[-1])))
+
+            options = answer.get("options", [])
+            has_bus = any(o.get("bus") or any(leg.get("mode") == "bus" for leg in o.get("legs", []))
+                          for o in options)
+            if not has_bus and any(map(long_access, options)) and not buses.status()["ready"]:
+                answer["bus_pending"] = True
+        return JsonResponse(planned_work.annotate_trip(answer))
+
     result = None
     from . import lirr as lirr_timetable
     if LIRR not in modes or lirr_timetable.current() is not None:  # LIRR trips need its timetable
@@ -1393,7 +1442,7 @@ def trip_api(request):
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
         _airtrain_note(result, location, goal_point)
-        return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
+        return respond(mark_walk_limit(result, max_walk_m))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
     result = plan_trip(
@@ -1419,7 +1468,7 @@ def trip_api(request):
     result["fare"] = FARE_DOLLARS
     result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
     result["timed"] = False
-    return JsonResponse(planned_work.annotate_trip(result))
+    return respond(result)
 
 
 def _airtrain_note(result, location, goal_point):

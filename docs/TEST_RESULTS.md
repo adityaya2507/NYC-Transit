@@ -3,6 +3,9 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-27 · CX-Compare on 9bc05aa
+
+228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
 ## 2026-12-28 · Account 2 · e2e station-board fixture (base `10651cd`)
 
 Local gunicorn (DJANGO_DEBUG=0) with no route to the MTA's feeds at all (the sandbox refuses `api-endpoint.mta.info`), so the
@@ -1116,3 +1119,7 @@ Reconciled with main d9afc73. Combined local tree for #26, #33, #34, #38, #39 an
 
 - Python 3.12, SQLite, `python manage.py test myapp` passed 362, failed 0. Node 24, `npm test` passed 76, failed 0, skipped 0.
 - [Local query counts and synthetic timings](CODEX_BACKLOG.md#local-evidence). No live load, PostgreSQL, browser or search checks for this documentation proposal.
+
+## 2026-12-28 · CX-49 · Codex
+
+At 8e31483, [500 local journeys](cx49/README.md) had zero checker errors, two permitted refusals. All 12 paired outputs matched. Four blocked callers shared one loader in both trials.

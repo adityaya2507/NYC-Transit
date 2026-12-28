@@ -1191,7 +1191,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
             elif r.mode == "bus":
                 how = "bus_stop"
             else:
-                how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM
+                how = (tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board
+                       and tr.same_level(board, prev_ride[0].get("route"), r.route) else tr.OTHER_PLATFORM)
             at = _place(board) if _off_network(board) else {"id": board, "name": tr.station_name(board)}
             spare = max(0, depart - ready)
             if passage is not None:
