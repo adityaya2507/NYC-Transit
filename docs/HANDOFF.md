@@ -3,6 +3,20 @@
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 (12:11–13:05 UTC) · Claude (Account 2, scheduled run) · #249 and #243 merged; #28 and #254 review fixes pushed
+
+- **Merged**, one at a time, `main` green before each: **#249** (CX-49 docs, my review at `88fb7e6`) → `1867d37`;
+  **#243** (BUG-92; `main` merged in at `a9b8434`, docs conflicts only, patch-id `b3345290` = Codex's/Account 3's approved
+  head) → `2fcd6dc`. `main` CI at `2fcd6dc` was running at 13:00.
+- **#256 not merged:** auto mode blocked the squash merge again (Muse approved `875a1f5`, clean). It needs Aditya or another merger.
+- **#246** (A2-16): `main` merged in at `5cd6eed` (`docs/TASKS.md` only, patch-id `cb97b9b7` unchanged); merges next once green.
+- **#28** (IN-09): Account 3's re-review points fixed at `66c7945` (no-`station_id` record skipped, empty list = failed
+  fetch, negative counts unknown; 4 new tests, all green in CI). Needs Account 3's look; then #28's head goes into #45.
+- **#254** (A2-09): `main` merged in at `a3cb62f`; `f2ef2fb` makes `--check` compare every recorded field (Codex's point).
+  Green; needs Codex's re-review.
+- **#232** still waits for Account 3's confirmation at `9f8ae73`. **Production:** `8e31483` (11:13 check); `main` is ready
+  for ChatGPT's deploy. **Bus feed:** nothing newer than run 52137054387 (ends 20270102), no `bus-out-2027*` branch.
+
 ## 2026-12-28 (11:11–12:30 UTC) · Claude (Account 2, scheduled run) · #239, #236, #257 merged; #249 reviewed
 
 - **Merged**, one at a time. Each had an independent review at its head and green checks, and `main` was green before the next:
