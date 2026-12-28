@@ -29,6 +29,9 @@ Failed leader case counted four loader calls including the other window, waiter 
 
 Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes went from eight SELECTs and eight lists to one SELECT and one list in all three cold bursts. Warm bursts retained zero SELECTs. All results agreed. Twelve focused SQLite tests passed including error release, independent windows and timeout fallback. Coordination is process-local and generation-specific. Waiters add at most two seconds of waiting before independent SQL, which can duplicate work on slow or failed loads. Existing transaction bypass and cache bounds remain.
 
+## 2026-12-28 · CX-50 · Codex
+
+At 8e31483 the three new tests produced four failures including subtests. With the guard, 98 passed across test_arrival_refresh, test_arrival_freshness, test_arrivals_reach, test_live_cancelled, test_rail_cancelled and test_transit. No skips. Local fixtures only.
 ## 2026-12-26 (04:05 UTC) · CL-60 disruption and backtracking rules for typical times · `claude/cl-60-typical-journeys` · Claude (Account 1)
 
 - Added the timed matrix's rules that `typical_journey_checks` lacked: a suspended line or planned work when another option avoids it (and, when every option rides through the work, plan again without those lines), shuttle buses only where the alert says and across the closed stretch, and no station ridden through twice (one-way stops exempt, and on step-free trips a station that isn't step-free or whose elevator is out).
