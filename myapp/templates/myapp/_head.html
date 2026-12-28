@@ -9,8 +9,21 @@
   <link rel="icon" href="{% static 'myapp/brand/favicon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'myapp/icons/favicon-64.png' %}" sizes="64x64">
   <link rel="apple-touch-icon" href="{% static 'myapp/icons/apple-touch-icon.png' %}">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Transit Hub">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="NYC Transit Hub">
+  <meta property="og:title" content="NYC Transit Hub">
+  <meta property="og:description" content="Plan subway trips on the real MTA timetable with live trains, see where every train is, and check service, stations and elevators across New York City.">
+  <meta property="og:image" content="{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{% static 'myapp/icons/icon-512.png' %}">
+  {% if request %}<meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+  <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">{% endif %}
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="NYC Transit Hub">
+  <meta name="twitter:description" content="Plan subway trips on the real MTA timetable with live trains, see where every train is, and check service, stations and elevators across New York City.">
+  <meta name="twitter:image" content="{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{% static 'myapp/icons/icon-512.png' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&display=swap" media="print" onload="this.media='all'">
