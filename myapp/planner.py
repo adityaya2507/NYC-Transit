@@ -976,11 +976,20 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if option["bus"]:
             schedule = bus.current()
             exact = schedule.reference_day(ctx.day)[1] if schedule else True
-            if not exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
-                option["bus_schedule_outdated"] = True
-                for leg in rides:
-                    if leg.get("mode") == "bus":
-                        leg["schedule_outdated"] = True
+            # A bus after midnight can be one of the next day's trips (Buses.starts adds them), so it's only
+            # exact if that day is covered too (A2-02: late on 2 Jan, the 00:20 bus is a 3 Jan stand-in).
+            tomorrow_exact = None
+            for leg in rides:
+                if leg.get("mode") != "bus":
+                    continue
+                leg_exact = exact
+                if leg_exact and schedule and leg.get("depart", 0) >= timetable.midnight_epoch(ctx.day + timedelta(days=1)):
+                    if tomorrow_exact is None:
+                        tomorrow_exact = schedule.reference_day(ctx.day + timedelta(days=1))[1]
+                    leg_exact = tomorrow_exact
+                if not leg_exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
+                    option["bus_schedule_outdated"] = True
+                    leg["schedule_outdated"] = True
         options.append(option)
     if not options:
         return []
