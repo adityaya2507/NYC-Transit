@@ -130,7 +130,8 @@ export const busScheduleOutdated = (option) =>
 
 export function firstWait(option, departures) {
   const reach = minutesToFirstRide(option);
-  const catchable = (departures || []).filter((m) => m >= reach);
+  // a list of minutes; anything else counts as no departures known (it used to throw and hang /plan/)
+  const catchable = (Array.isArray(departures) ? departures : []).filter((m) => Number.isFinite(m) && m >= reach);
   return catchable.length ? Math.max(0, Math.round(catchable[0] - reach)) : 0;
 }
 

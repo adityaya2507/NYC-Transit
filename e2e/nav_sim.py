@@ -27,7 +27,7 @@ def fake_walk(route):
                                   {"type": "arrive", "modifier": "", "name": "", "distance_m": 0, "duration_s": 0, "at": ta}]})
 
 
-def fake_trip(route, mode="subway"):
+def fake_trip(route, mode="subway", typical=False):
     t0 = int(time.time()) + 240
     def opt(line, mins, label):
         ride = {"kind": "ride", "route": line, "mode": mode, "also": [], "direction": "S", "toward": ["Jamaica" if mode == "bus" else "Flatbush Av"],
@@ -40,7 +40,12 @@ def fake_trip(route, mode="subway"):
                          ride,
                          {"kind": "walk", "from": {"id": B["id"], "name": B["name"], "lat": B["lat"], "lon": B["lon"]}, "to": {"id": None, "name": "Barclays Center", "lat": B["lat"] - 0.0015, "lon": B["lon"] + 0.001}, "minutes": 3, "final": True}]}
     line = "Q43" if mode == "bus" else "2"
-    route.fulfill(json={"options": [opt(line, 24, "fastest"), opt(line, 27, "fewest_transfers")], "timed": True, "basis": "timetable", "fare": 3.0,
+    options = [opt(line, 24, "fastest"), opt(line, 27, "fewest_transfers")]
+    if typical:
+        for option in options:
+            option.pop("leave_at")
+            option.pop("arrive_at")
+    route.fulfill(json={"options": options, "timed": not typical, "basis": "typical" if typical else "timetable", "fare": 3.0,
                         "live_feeds": 8, "live_missing": 0, "from": {"id": A["id"], "name": A["name"]}, "to": {"id": B["id"], "name": B["name"]}})
 
 
@@ -113,7 +118,7 @@ def state(pg):
 
 def start_walk(pg):
     pg.goto(WALK); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(1500)
-    pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800)
+    pg.locator("#trip-results .trip-option-open").first.click(); pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800)
     pg.locator("#trip-start").click(); pg.wait_for_timeout(1500)
 
 
@@ -141,6 +146,25 @@ with sync_playwright() as p:
                           geolocation={"latitude": at[0], "longitude": at[1], "accuracy": 8}, permissions=["geolocation"] if perm else [])
         c.add_init_script(FIX_TIMES_JS)
         return c
+
+    # Without the timetable, two routes used to leave the planner stuck on placeholders.
+    ctx = new_ctx()
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.route("**/api/trip/**", lambda route: fake_trip(route, typical=True))
+    pg.route("**/api/arrivals/**", fake_arrivals)
+    pg.route("**/api/walk/**", fake_walk)
+    pg.goto(base + "/plan/?from=317&to=338")
+    cards = pg.locator("#trip-results .trip-option-open")
+    cards.nth(1).wait_for(timeout=15000)
+    check("typical routes are comparable before selecting", not pg.locator("#trip-results .skeleton, .trip-steps").count())
+    cards.nth(1).click()
+    pg.locator(".route-summary #trip-start").wait_for(timeout=15000)
+    pg.locator("#trip-results > button").first.click()
+    check("all options restores typical routes", cards.count() >= 2 and not pg.locator(".trip-steps").count())
+    check("no errors comparing typical routes", not errs, "; ".join(errs[:2]))
+    ctx.close()
 
     # 1. Wrong turn while the walking router is down: keep the checked route, say so, never a straight line.
     ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -186,7 +210,7 @@ with sync_playwright() as p:
     mock(pg); pg.unroute("**/api/walk/**"); pg.route("**/api/walk/**", lambda r: r.fulfill(json=est))
     pg.goto(WALK); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(1500)
     pg.evaluate("localStorage.removeItem('nyc-transit-nav')")
-    pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800); pg.locator("#trip-start").click(); pg.wait_for_timeout(2000)
+    pg.locator("#trip-results .trip-option-open").first.click(); pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800); pg.locator("#trip-start").click(); pg.wait_for_timeout(2000)
     st = state(pg)
     check("cold start with router down: straight-line guide", st and st["estimated"])
     check("straight-line guide labelled as not a checked route", "not a checked walking route" in banner(pg), banner(pg)[:160])
@@ -195,10 +219,10 @@ with sync_playwright() as p:
     # 4b. Connection gone: the plan kept from earlier is shown, marked with its time (never as live).
     ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     mock(pg)
-    pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector(".route-summary", timeout=15000)
+    pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector("#trip-results .trip-option-open", timeout=15000)
     pg.unroute("**/api/trip/**"); pg.route("**/api/trip/**", lambda r: r.abort())
     pg.reload(); pg.wait_for_selector("body[data-ready]", timeout=15000)
-    pg.wait_for_selector(".route-summary", timeout=15000)
+    pg.wait_for_selector("#trip-results .trip-option-open", timeout=15000)
     note = pg.locator(".saved-plan").inner_text() if pg.locator(".saved-plan").count() else ""
     check("offline: the last plan for this trip is shown, marked with its time", "No connection" in note, note[:120])
     check("no page errors (saved plan)", not errs, "; ".join(errs[:2]))
@@ -211,7 +235,7 @@ with sync_playwright() as p:
     pg.goto(base + "/plan/"); pg.wait_for_selector("body[data-ready]", timeout=15000)
     pg.evaluate("() => localStorage.setItem('nyc-transit-places', JSON.stringify({home: {id: '338', name: 'Atlantic Av-Barclays Ctr'}}))")
     pg.goto(base + "/plan/?from=317&ask=" + "take%20me%20home%20without%20buses%20before%206pm")
-    pg.wait_for_selector(".route-summary", timeout=15000); pg.wait_for_timeout(500)
+    pg.wait_for_selector("#trip-results .trip-option-open", timeout=15000); pg.wait_for_timeout(500)
     note = pg.locator("#ask-note").inner_text() if pg.locator("#ask-note").count() else ""
     last = asked[-1] if asked else ""
     check("assistant: 'take me home without buses before 6pm' plans home, no buses, arrive by", "to=338" in last and "avoid=bus" in last and "arrive_by=" in last
@@ -231,7 +255,8 @@ with sync_playwright() as p:
     ctx = new_ctx(); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     mock(pg); sent = []
     pg.route("**/api/feedback/", lambda r: (sent.append(r.request.post_data_json), r.fulfill(status=201, json={"ok": True})))
-    pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector(".route-summary", timeout=15000)
+    pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector("#trip-results .trip-option-open", timeout=15000)
+    pg.locator("#trip-results .trip-option-open").first.click()
     pg.evaluate("() => document.getElementById('trip-report').click()")
     pg.select_option("#fb-kind", "entrance"); pg.fill("#fb-message", "That entrance is closed")
     pg.locator(".feedback-form button[type=submit]").click(); pg.wait_for_timeout(500)
@@ -252,7 +277,7 @@ with sync_playwright() as p:
         if trip:
             pg.route("**/api/trip/**", trip)
         pg.goto(base + "/plan/?from=317&to=338"); pg.wait_for_selector("body[data-ready]", timeout=15000); pg.wait_for_timeout(2500)
-        pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800)
+        pg.locator("#trip-results .trip-option-open").first.click(); pg.wait_for_selector(".route-summary #trip-start", timeout=15000); pg.wait_for_timeout(800)
         pg.locator("#trip-start").click(); pg.wait_for_timeout(1500)
         return ctx, pg, errs
 

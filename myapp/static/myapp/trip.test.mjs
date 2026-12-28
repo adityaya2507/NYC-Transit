@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
 import { setLang } from './i18n.js';
 import { nyDate } from './ny-time.js';
 
@@ -44,6 +44,17 @@ test('the wait counts the walk to the platform', () => {
   const walkFirst = option([{ kind: 'walk', minutes: 4 }, ride]);
   assert.equal(firstWait(walkFirst, [2, 6, 11]), 2); // the 2-min train leaves before you get there
   assert.equal(firstWait(walkFirst, []), 0);
+});
+
+test('typical-time comparisons never throw on a wrong departures shape (P0 /plan/ hang)', () => {
+  // map.js once passed an object of every leg's departures here; firstWait threw and /plan/ hung
+  const a = { ...option([ride]), minutes: 20, departures: [2, 9] };
+  const b = { ...option([ride]), minutes: 25, departures: [4] };
+  assert.equal(firstWait(a, { 0: [2, 9] }), 0);
+  assert.equal(firstWait(a, [null, 'x', 3]), 3);
+  assert.doesNotThrow(() => tradeoffText(b, a, { departures: b.departures, baseDepartures: { 1: [2] } }));
+  setLang('en');
+  assert.match(tradeoffText(b, a, { departures: [4], baseDepartures: [2] }), /slower/);
 });
 
 test('"departs in" text', () => {
