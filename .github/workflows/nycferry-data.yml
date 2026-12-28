@@ -45,6 +45,7 @@ jobs:
           git config user.name adityaya2507
           git config user.email ab.mahajan25@gmail.com
           git checkout -b "nycferry-out-${{ github.run_number }}"
-          git add -f myapp/data/nycferry.json.gz
+          python manage.py data_manifest --write  # A2-09: the provenance manifest follows the data
+          git add -f myapp/data/nycferry.json.gz myapp/data/MANIFEST.json
           git commit -m "Build nycferry.json.gz from NYC Ferry's GTFS"
           git push -q origin "nycferry-out-${{ github.run_number }}"
