@@ -178,3 +178,27 @@ class BuildPhaseTests(SimpleTestCase):
         self.assertFalse(status["loading"])
         self.assertIsNone(status["phase"])
         self.assertIsNone(status["loading_since"])
+
+
+class OrphanedTimetableLoadTests(SimpleTestCase):
+    """BUG-53 / production 9bc05aa: a load begun in gunicorn's parent left `loading: true` in the worker for good."""
+
+    def test_a_load_with_no_thread_in_this_process_is_cleared(self):
+        import os
+        import threading
+        from unittest import mock
+        saved = dict(timetable._state)
+        dead = threading.Thread(target=lambda: None)
+        dead.start()
+        dead.join()
+        try:
+            for loader, pid in ((dead, os.getpid()), (threading.current_thread(), os.getpid() + 1)):
+                timetable._state.update(loading=True, loading_since=1.0, loader=loader, pid=pid)
+                with mock.patch.object(timetable, "downloads_allowed", return_value=False), \
+                        self.assertLogs("myapp.timetable", level="WARNING"):
+                    timetable.ensure_loaded()
+                self.assertFalse(timetable._state["loading"])
+                self.assertIsNone(timetable._state["loading_since"])
+        finally:
+            timetable._state.clear()
+            timetable._state.update(saved)
