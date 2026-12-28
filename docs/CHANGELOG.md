@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 
 - Fixed: the planner no longer gets stuck on "Finding the best way…" when it answers with typical times (right after the site wakes), with more than one way to go (BUG-90).
+- Fixed: bus options could vanish for good after a deploy, with far trips waiting 25 s, because the bus schedule's load was stuck; it now starts again by itself (BUG-91).
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
 
