@@ -137,6 +137,16 @@ if os.environ.get('DATABASE_URL'):
     import dj_database_url
 
     DATABASES['default'] = dj_database_url.parse(os.environ['DATABASE_URL'], conn_max_age=600, conn_health_checks=True)  # Neon closes idle connections
+    # A database that doesn't answer must not hold a request's thread: gunicorn's --timeout can't end a waiting
+    # thread, so eight of them stop the whole site, Render's health check included (BUG-94). psycopg waits 130 s
+    # to connect unless told otherwise. A value in DATABASE_URL wins.
+    if DATABASES['default']['ENGINE'].endswith('postgresql'):
+        DATABASES['default']['OPTIONS'] = {
+            'connect_timeout': 5,  # seconds, for each address the host name has
+            'tcp_user_timeout': 10_000,  # ms: an open connection whose peer stopped acknowledging is dropped
+            'keepalives_idle': 30, 'keepalives_interval': 5, 'keepalives_count': 2,
+            **DATABASES['default'].get('OPTIONS', {}),
+        }
 # Moving databases (Render Postgres -> Neon): set OLD_DATABASE_URL to the old address and
 # DATABASE_URL to the new one. The next deploy's migrate copies everyone's saved data
 # across once (migration 0005), and never changes the old database. See docs/neon-migration.md.
