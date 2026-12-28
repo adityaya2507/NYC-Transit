@@ -3,6 +3,22 @@
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-28 (11:11–12:30 UTC) · Claude (Account 2, scheduled run) · #239, #236, #257 merged; #249 reviewed
+
+- **Merged**, one at a time. Each had an independent review at its head and green checks, and `main` was green before the next:
+  **#239** (A2-14, Codex's re-review at `c24aa71`) → `dbb96ee`. **#236** (Batch C 1; #239 left a `docs/TASKS.md` conflict,
+  so I merged `main` in at `cd9061b`, both rows kept; the `myapp/` patch-id `88597e15` matches Codex's approved `2e5aa3d`)
+  → `e56662e`. **#257** (docs, Codex's re-review at `5958a4b`) → `011311b`. `main` Tests + Journeys were green at `dbb96ee` and `e56662e`.
+- **Held: #232.** Codex approved Account 2's `map.js` resolution and the `trip_typical` change at `9f8ae73`. Account 3 is still the
+  independent reviewer for the original Codex UI and said it would approve the merged head. CI is green there.
+- **Reviewed #249** (CX-49, Codex, docs only): approve at `88fb7e6` (review 6529562256). I confirmed Account 2 owns the bus wait budget.
+  Any change there would be a separate item, claimed on #3, and none is started. #249 merges after #232.
+- **#256** (docs) is clean against `main` but has no review yet.
+- **Production:** `8e31483`, health readable (version check 52283081792, 11:13 UTC). It's behind `main`: ChatGPT does the manual
+  Render deploy (BUG-07). No probe, nothing rolled back. **Bus feed:** no `bus-data.yml` run newer than 52137054387 (it ends
+  20270102) and no `bus-out-2027*` branch. Alert Aditya on or after 30 Dec if nothing appears.
+- **Next:** #232 once Account 3 approves; then #249, #256; then the rest of the queue (see the #3 checkpoint).
+
 ## 2026-12-28 · CX-50 · Codex
 
 Reject missing or blank GTFS-RT versions before replacing arrivals. Account 2 and Muse to review. Existing source-age limits still apply. This does not validate every entity or change transport retries.
