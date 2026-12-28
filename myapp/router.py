@@ -108,6 +108,9 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     allowed = options.allowed or (lambda route: True)
     boardable = options.boardable or (lambda station: True)
     change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
+    # The search asks for the same change times over and over (1.7 million calls for one arrive-by trip from
+    # Pelham Bay Park to South Ferry, ~1,200 distinct answers), so remember them for this search (A2-16).
+    change_memo = {}
     closed_stops = options.closed_stops or {}
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
@@ -183,7 +186,14 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 label = previous.get(sid)
                 if label is not None and boardable(sid) and i not in r.no_pickup:
                     came = label[1]
-                    ready = label[0] + (change(sid, routes[came[1]].direction == r.direction) if came[0] == "ride" else 0)
+                    if came[0] == "ride":
+                        key = (sid, routes[came[1]].direction == r.direction)
+                        seconds = change_memo.get(key)
+                        if seconds is None:
+                            seconds = change_memo[key] = change(*key)
+                        ready = label[0] + seconds
+                    else:
+                        ready = label[0]
                     if trip is None or ready <= starts_[trip] + offsets[i]:
                         j = bisect_left(starts_, ready - offsets[i])
                         if j < len(starts_) and (trip is None or j < trip):
