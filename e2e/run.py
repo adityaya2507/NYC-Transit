@@ -223,15 +223,20 @@ def scenarios(browser, base, out):
             route.fulfill(json=data)
         page.route("**/api/trip/**", typical)
         page.goto(base + "/plan/?from=317&to=338", wait_until="load")
-        page.wait_for_selector(".route-summary", timeout=30_000)
-        others = page.locator(".alt-option").count()
+        # Compare first (#232): the options come as cards side by side; directions open when one is picked.
+        cards = page.locator("#trip-results .trip-option-open")
+        cards.first.wait_for(timeout=30_000)
+        others = cards.count() - 1
         assert others >= 1, "only one option, so the comparison path wasn't exercised"
-        assert page.locator(".trip-tradeoff").count() >= 1, "no comparison shown for the other ways"
         page.wait_for_timeout(500)
         assert not errors, errors
         finding = page.locator("text=Finding the best way").count()
         assert finding == 0 or not page.locator("text=Finding the best way").first.is_visible(), "still finding"
-        return f"typical times: chosen + {others} other ways, compared, no page errors"
+        cards.nth(1).click()
+        page.wait_for_selector(".route-summary", timeout=30_000)
+        page.wait_for_timeout(300)
+        assert not errors, errors
+        return f"typical times: {others + 1} options compared, one opened, no page errors"
 
     def step_free(page):
         r = page.request.get(base + "/api/trip/?from=11&to=40&step_free=1")
