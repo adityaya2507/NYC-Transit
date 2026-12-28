@@ -114,23 +114,17 @@ def database_health():
 def health_api(request):
     """GET /api/health/ -> timetable, live feeds, database and version (for checking a deploy).
 
-    Feed ages are read through the same cache the trip planner and train map use (a fresh
-    fetch at most every 30 s), so they're accurate whichever worker answers.
+    Feed ages come from the same cache the trip planner and train map use. Health never waits for the MTA: it
+    reports the copy it has (`null` when it has none yet) and starts a refresh in the background when one is due,
+    so a slow feed can't hold up a deploy check or Render's health check (A2-18, Codex on #3).
     """
-    from concurrent.futures import ThreadPoolExecutor
-
     from . import arrivals, timetable
 
-    def age(feed):
-        try:
-            arrivals.feed_data(feed)
-        except Exception:  # noqa: BLE001 - an unreachable feed just has no age
-            return feed, None
+    feeds = {}
+    for feed in arrivals.FEEDS:
+        arrivals.refresh_in_background(feed)
         value = arrivals.feed_age(feed)
-        return feed, None if value is None else int(value)
-
-    with ThreadPoolExecutor(max_workers=len(arrivals.FEEDS)) as pool:
-        feeds = dict(pool.map(age, arrivals.FEEDS))
+        feeds[feed] = None if value is None else int(value)
     database = database_health()
     table = timetable.status()
     ok = database["ok"] and table["ready"]

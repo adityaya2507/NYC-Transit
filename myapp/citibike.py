@@ -62,15 +62,38 @@ def _get(url):
         return json.load(response)
 
 
+def _station_id(value):
+    """The station's id as a string, or None when it can't be one: blank or whitespace, or not a string or a
+    whole number (a list, a dict, True, a float). Both feeds use this, so they agree (Codex, #28 at 4300088)."""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    sid = str(value)
+    return sid if sid.strip() else None
+
+
+def _capacity(value):
+    """A dock's capacity as a whole number, or None (unknown) when it isn't one: NaN or ±Infinity (json.load
+    accepts both, and they would make the answer invalid JSON), a negative or fractional number, True, a
+    string or a list (Account 3, #28 at 4a846f9)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not (math.isfinite(value) and value.is_integer()):
+        return None
+    return int(value) if value >= 0 else None
+
+
 def _parse_info(raw):
     stations = {}
     for s in raw.get("data", {}).get("stations", []):
         try:
-            lat, lon = float(s["lat"]), float(s["lon"])
+            sid, lat, lon = _station_id(s["station_id"]), float(s["lat"]), float(s["lon"])
         except (KeyError, TypeError, ValueError):
-            continue  # one bad record never hides the rest
-        if math.isfinite(lat) and math.isfinite(lon):
-            stations[str(s["station_id"])] = {"name": s.get("name", ""), "lat": lat, "lon": lon, "capacity": s.get("capacity")}
+            continue  # one bad record (no id, no position, not a record) never hides the rest
+        if sid is not None and math.isfinite(lat) and math.isfinite(lon):
+            name = s.get("name")
+            stations[sid] = {"name": name if isinstance(name, str) else "", "lat": lat, "lon": lon, "capacity": _capacity(s.get("capacity"))}
+    if not stations:  # an empty list is a failed fetch, not "no docks in New York" for six hours (Account 3, #28)
+        raise ValueError("station_information has no usable stations")
     return stations
 
 
@@ -99,15 +122,27 @@ def _stations():
     return _cache["info"]
 
 
+def _parse_status(raw):
+    """{station_id: status} from station_status. A list with no usable station is a failed fetch: it must not
+    wipe the last counts or look fresh (Codex, #28 re-review at 66c7945). A station reporting zero bikes is fine."""
+    statuses = {}
+    for s in raw.get("data", {}).get("stations", []):
+        sid = _station_id(s.get("station_id")) if isinstance(s, dict) else None
+        if sid is not None:
+            statuses[sid] = s
+    if not statuses:
+        raise ValueError("station_status has no usable stations")
+    return statuses
+
+
 def _status():
     """({station_id: status}, error or None) from station_status (cached briefly)."""
     now = time.time()
     due = _cache["status"] is None or now - _cache["status_at"] > STATUS_CACHE_SECONDS
     if due and now - _cache["status_failed_at"] >= RETRY_AFTER_FAILURE_SECONDS and _status_lock.acquire(blocking=False):
         try:  # another request already fetching, or a recent failure: use what we have
-            raw = _get(getattr(settings, "CITIBIKE_STATUS_URL", STATUS_URL))
-            _cache["status"] = {str(s["station_id"]): s for s in raw.get("data", {}).get("stations", [])
-                                if isinstance(s, dict) and "station_id" in s}
+            fresh = _parse_status(_get(getattr(settings, "CITIBIKE_STATUS_URL", STATUS_URL)))
+            _cache["status"] = fresh  # only a usable list replaces the last one
             _cache["status_at"], _cache["status_error"], _cache["status_failed_at"] = time.time(), None, 0.0
         except Exception as error:  # noqa: BLE001
             log.warning("Citi Bike station_status fetch failed: %s", error)
@@ -129,7 +164,15 @@ def metres(a, b):
 def _ebikes(status):
     """E-bikes available, only when the feed says so (num_ebikes_available); otherwise None, not a guess."""
     value = status.get("num_ebikes_available")
-    return int(value) if isinstance(value, (int, float)) else None
+    return _count(value) if isinstance(value, (int, float)) else None
+
+
+def _count(value):
+    """A bike or dock count; a negative one is malformed, so the dock shows without counts (Account 3, #28)."""
+    n = int(value or 0)
+    if n < 0:
+        raise ValueError("negative count")
+    return n
 
 
 def describe(station_id, info, status, now):
@@ -146,12 +189,12 @@ def describe(station_id, info, status, now):
         return {**out, "known": False, "reason": "not_installed"}
     if age is None or age > STALE_SECONDS:
         return {**out, "known": False, "reason": "stale", "age_seconds": age}
-    bikes = int(status.get("num_bikes_available") or 0)
+    bikes = _count(status.get("num_bikes_available"))
     ebikes = _ebikes(status)
     return {**out, "known": True, "age_seconds": age,
             "renting": bool(status.get("is_renting", 1)), "returning": bool(status.get("is_returning", 1)),
             "bikes": bikes, "ebikes": ebikes, "classic": None if ebikes is None else max(0, bikes - ebikes),
-            "docks": int(status.get("num_docks_available") or 0)}
+            "docks": _count(status.get("num_docks_available"))}
 
 
 def _describe_safely(station_id, info, status, now):

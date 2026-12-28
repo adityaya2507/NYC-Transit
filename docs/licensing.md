@@ -17,6 +17,7 @@ the current terms.
 | MTA Bus Time (SIRI, GTFS-rt) | live buses (only with a key) | free key, MTA Bus Time terms, rate limits per key **check** | "MTA Bus Time" on bus popups | key needed (manual sign-up) |
 | data.ny.gov: subway stations, entrances and exits | stations, entrances | NY Open Data terms (open, attribution appreciated) | data source noted in docs | allowed |
 | NYC DOT Staten Island Ferry schedule | ferry times (published pattern, labelled not live) | public schedule | "NYC DOT" | fine |
+| Hand-kept passages `myapp/data/passages.json` (CL-62): the MTA's 42 St Connection project page and press release (mta.info), hours and step-free status from Wikipedia's *Times Square station* article | one free passage inside the gates (42 St-Bryant Pk to the Times Sq shuttle) that the MTA's station list and transfers.txt don't have yet | facts only (an opening date, hours, a yes/no): nothing copied; the sources are listed in the file | none shown (the station names are the MTA's) | fine; re-check when `complexes.json` or `transfers.json` is rebuilt, and remove the entry once the MTA lists it |
 | OpenStreetMap data (via tiles, Photon, Nominatim, OSRM, Overpass) | street map, search, walking routes, nearby places | ODbL 1.0 | "© OpenStreetMap contributors" visible on the map and navigation | allowed with attribution; share-alike only if we publish a derived database |
 
 Every MTA feed above (subway, buses, LIRR, Metro-North; static and realtime) is fetched by our

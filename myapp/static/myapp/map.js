@@ -8,6 +8,7 @@
 
 import { BUS_COLOR, iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, MNR_LINES, accessibilityText, bullet, el, icon, isLirr, isMnr, isRail, longName, railLineHidden, railSwitchFor, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
+import { compareOrder } from "./compare-routes.js";
 import { duration, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
@@ -15,7 +16,7 @@ import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
-  notOnlyTrains, routeSummary, tradeoffText, bestAtLabels, routingPrefs, savePlan, savedPlan,
+  notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan,
   stepFreeNotes,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
@@ -1281,11 +1282,6 @@ function shownOptions() {
   return options;
 }
 
-/**
- * Route preview: the chosen way summed up with a Start button, its full step-by-step journey
- * (hover or tap a step to see it on the map), then the other ways as compact cards that say
- * what they trade (time, fare, walking, changes). Tapping one makes it the chosen way.
- */
 /** Citi Bike beside the transit options (IN-09): only for trips leaving now, from live dock counts. */
 let bikeSeq = 0;
 async function addBikeCard(box, before) {
@@ -1298,6 +1294,35 @@ async function addBikeCard(box, before) {
   if (card) box.insertBefore(card, before && before.parentNode === box ? before : null);
 }
 
+// Keep the map preview independent of the explicit choice that opens directions.
+function comparisonCard(option, when, faster, chosen) {
+  const onOpen = () => chooseOption(option);
+  const card = option.walk_only
+    ? walkCard(option, { faster, onOpen })
+    : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen });
+  card.classList.add("alt-option");
+  card.__option = option;
+  const open = card.querySelector(".trip-option-open");
+  if (!option.walk_only) {
+    const times = tripTimes(option, option.departures, when);
+    const facts = [option.transfers ? tn("trip.transfers", option.transfers) : t("preview.noTransfers")];
+    if (option.walk_m) facts.unshift(t("trip.walkDistance", { distance: distanceText(option.walk_m) }));
+    const badge = open.querySelector(".freshness-badge");
+    if (badge && (!isTimed(option) || badge.dataset.freshness === "scheduled")) badge.remove();
+    const eta = open.querySelector(".trip-eta");
+    if (eta) eta.textContent = t("preview.leaveArrive", { leave: clockText(times.leave), arrive: clockText(times.arrive) });
+    open.append(el("span", "meta", facts.join(" · ")));
+  }
+  const preview = (target) => {
+    if (tripPreview !== target) { tripPreview = target; drawTrip(); }
+  };
+  card.addEventListener("mouseenter", () => preview(option));
+  card.addEventListener("mouseleave", () => preview(chosen));
+  open.addEventListener("focus", () => preview(option));
+  open.addEventListener("blur", () => preview(chosen));
+  return card;
+}
+
 function renderTripOptions() {
   const box = $("trip-results");
   const walk = tripResult?.walk;
@@ -1306,7 +1331,8 @@ function renderTripOptions() {
     const kept = tripResult.options.filter((o) => arrivalOf(o, isTimed(o) ? 0 : firstWait(o, o.departures)) <= walk.arrive_at + WALK_MUCH_FASTER_S);
     if (kept.length !== tripResult.options.length) tripResult = { ...tripResult, options: kept, hidden_slower: tripResult.options.length - kept.length };
   }
-  const options = shownOptions();
+  const options = compareOrder(shownOptions(), tripWhen().mode === "now" &&
+    !$("trip-prefer").value && !$("trip-step-free").checked && !tripResult?.avoid?.includes("bus"));
   if (!options.length) {
     tripOption = null;
     tripPreview = null;
@@ -1323,11 +1349,14 @@ function renderTripOptions() {
     else toast(t("ask.noSuch"));
     askPick = null;
   }
-  if (!options.includes(tripOption)) tripOption = options[0];
-  const chosen = tripOption;
+  if (!options.includes(tripOption)) {
+    tripOption = null;
+    tripDepartures = {};
+  }
+  const chosen = tripOption || options[0];
   tripPreview = chosen;
   const when = tripWhen();
-  const deps = (o) => (o === chosen ? { ...o.departures, ...tripDepartures } : o.departures);
+
   const named = new Set(chosen.accessibility?.stations?.station_not_step_free || []); // said below, by stepFreeNotes
   const warnings = (tripResult.not_step_free || []).filter((name) => !named.has(name))
     .map((name) => el("p", "trip-advisory", `${name}: ${t("trip.notStepFree")}`));
@@ -1351,47 +1380,53 @@ function renderTripOptions() {
   stepFreeNotes(tripResult, chosen).forEach((note) => warnings.push(el("p", "trip-advisory step-free-note", note.text)));
   if (tripResult.elevator_outages_considered === false) warnings.push(el("p", "trip-advisory", t("a11y.outagesUnknown")));
   if ("elevator_outages_considered" in tripResult) warnings.push(el("p", "meta a11y-limits", t("a11y.stepFreeLimits")));
-  // The summary carries the main action; the Start and Share buttons move in from the template.
-  const summary = routeSummary(chosen, {
-    statuses, alerts, fare: tripResult.fare, when, departures: chosen.walk_only ? undefined : firstLeaving(chosen),
-    actions: [START_BTN, SHARE_BTN],
-  });
-  const journeyTitle = el("h3", "rs-section", t("preview.journey"));
-  const steps = optionSteps(chosen, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare, when });
-  wireSteps(steps);
-  const nodes = [...warnings, summary, journeyTitle, steps];
-  const others = options.filter((o) => o !== chosen);
-  if (others.length) {
-    nodes.push(el("h3", "rs-section", t("preview.otherWays")));
-    for (const option of others) {
-      const card = option.walk_only
-        ? walkCard(option, { faster: option === walk && faster, onOpen: () => chooseOption(option) })
-        : optionCard(option, { statuses, alerts, departures: option.departures, fare: tripResult.fare, when, result: tripResult, onOpen: () => chooseOption(option) });
-      card.classList.add("alt-option");
-      const trade = tradeoffText(option, chosen, { fare: tripResult.fare, departures: deps(option), baseDepartures: deps(chosen), when });
-      if (trade) card.querySelector(".trip-option-open")?.append(el("p", "trip-tradeoff", trade));
-      const preview = () => { if (tripPreview !== option) { tripPreview = option; drawTrip(); } };
-      const back = () => { if (tripPreview !== chosen) { tripPreview = chosen; drawTrip(); } };
-      card.addEventListener("mouseenter", preview);
-      card.addEventListener("mouseleave", back);
-      card.__option = option;
-      nodes.push(card);
-    }
-  }
-  nodes.push(el("p", "meta trip-basis", t(chosen.walk_only ? "walk.basis" : !tripResult.timed ? "trip.basisTypical"
-    : chosen.live ? "trip.basisLive" : notOnlyTrains(chosen) ? "trip.basisPublished" : "trip.basisScheduled")));
-  if (!chosen.walk_only && tripFrom?.id && tripTo?.id) nodes.push(COMMUTE_BTN);
-  box.replaceChildren(...nodes);
-  addBikeCard(box, nodes.at(-1)?.classList?.contains("trip-basis") ? nodes.at(-1) : null);
   const status = $("trip-status");
-  if (status) status.textContent = `${t("preview.summary")}: ${summary.querySelector(".rs-minutes")?.textContent || ""}, ${summary.querySelector(".rs-times")?.textContent || ""}`;
-  renderCommuteButton();
+  if (tripResult.bus_pending && !tripResult.saved_at) {
+    const note = el("div", "trip-advisory", t("trip.busPending"));
+    const retry = el("button", "btn small", t("home.retry"));
+    retry.type = "button";
+    retry.addEventListener("click", () => { lastPlan = { key: "", at: 0 }; maybePlan(); });
+    note.append(" ", retry);
+    warnings.unshift(note);
+  }
+  if (!tripOption) {
+    const cards = options.map((o) => comparisonCard(o, when, o === walk && faster, chosen));
+    if (!tripResult.timed && !tripResult.walk_only) warnings.push(el("p", "meta", t("trip.basisTypical")));
+    const focused = document.activeElement?.closest(".alt-option")?.__option;
+    box.replaceChildren(...warnings, ...cards);
+    addBikeCard(box, null); // compare-first (#232): the bike card sits with the other ways, after the transit cards
+    if (focused) cards.find((c) => c.__option === focused)?.querySelector(".trip-option-open")?.focus({ preventScroll: true });
+    if (status) status.textContent = t("trip.back") + " (" + cards.length + ")";
+  } else {
+    const back = el("button", "btn small", t("trip.back"));
+    back.type = "button";
+    back.prepend(icon("arrow-left"));
+    back.addEventListener("click", () => {
+      closeTripDetail();
+      const card = [...box.querySelectorAll(".alt-option")].find((node) => node.__option === chosen);
+      card?.querySelector(".trip-option-open")?.focus();
+    });
+    const summary = routeSummary(chosen, {
+      statuses, alerts, fare: tripResult.fare, when, departures: chosen.walk_only ? undefined : firstLeaving(chosen),
+      actions: [START_BTN, SHARE_BTN],
+    });
+    const steps = optionSteps(chosen, { statuses, alerts, departures: tripDepartures, fare: tripResult.fare, when });
+    wireSteps(steps);
+    const nodes = [back, ...warnings, summary, el("h3", "rs-section", t("preview.journey")), steps];
+    nodes.push(el("p", "meta trip-basis", t(chosen.walk_only ? "walk.basis" : !tripResult.timed ? "trip.basisTypical"
+      : chosen.live ? "trip.basisLive" : notOnlyTrains(chosen) ? "trip.basisPublished" : "trip.basisScheduled")));
+    if (!chosen.walk_only && tripFrom?.id && tripTo?.id) nodes.push(COMMUTE_BTN);
+    bikeSeq++; // a comparison's bike fetch still under way must not add its card to the directions
+    box.replaceChildren(...nodes);
+    if (status) status.textContent = summary.querySelector(".rs-times")?.textContent || "";
+    renderCommuteButton();
+  }
   const where = JSON.stringify([pointOf(tripFrom), pointOf(tripTo)]);
   if (fittedFor !== where) { // a new trip only, not refreshes
     fittedFor = where;
     if (isPhone()) {
-      showSheetForPreview();
-      summary.scrollIntoView({ block: "nearest" });
+      setSheet($("map-panel").parentElement.clientHeight * SHEET_STOPS[1]);
+      box.firstElementChild?.scrollIntoView({ block: "start" });
     }
     fitTrip(chosen);
   }
@@ -1429,7 +1464,9 @@ function chooseOption(option) {
   tripDepartures = {};
   renderTripOptions();
   fitTrip(option, true);
-  $("map-panel-body").scrollTop = 0;
+  const back = $("trip-results").firstElementChild;
+  back?.focus({ preventScroll: true });
+  back?.scrollIntoView({ block: "start" });
   openTripDetail(option, { quiet: true });
 }
 
@@ -1717,12 +1754,6 @@ function setSheet(px) {
   $("panel-toggle").textContent = t(open ? "map.hide" : "map.show");
 }
 
-/** Phones: when a journey appears, show its summary and Start button over the bottom of the map. */
-const SHEET_PREVIEW_PX = 300;
-function showSheetForPreview() {
-  const max = $("map-panel").parentElement.clientHeight;
-  setSheet(Math.min(SHEET_PREVIEW_PX, max * SHEET_STOPS[0]));
-}
 
 function snapSheet(px, velocityY = 0) {
   setSheet(chooseSnapStop(px, sheetStops(), velocityY));
