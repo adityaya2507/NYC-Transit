@@ -847,10 +847,21 @@ def _rides_through(journey, segments):
     return False
 
 
+def _out_and_back(journey):
+    """True if the journey's last ride ends at the station where its first ride began (BUG-89, Account 3 on #172:
+    13 of 1,698 adjacent-station step-free trips, e.g. Kings Hwy -> Avenue U on the F: F to Church Av and back).
+    The rider would be back where they started; a trip like that only wins because a trip must ride before it
+    ends, and the page offers the walk when nothing else is left (map.js shownOptions)."""
+    rides = [p for p in journey["parts"] if p[0] == "ride"]
+    return bool(rides) and rides[0][1].stops[rides[0][3]] == rides[-1][1].stops[rides[-1][4]]
+
+
 def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, arrive_by):
     """Dedupe, drop pointless or much slower options, build legs, label and sort."""
     unique = {}
     for j in journeys:
+        if _out_and_back(j):  # BUG-89: rides away and back to the station it boarded at; walking is the honest answer
+            continue
         key = tuple((p[1].route, p[1].stops[p[3]], p[1].stops[p[4]]) for p in j["parts"] if p[0] == "ride")
         if key not in unique or (j["arrive"], -_leave(j)) < (unique[key]["arrive"], -_leave(unique[key])):
             unique[key] = j
@@ -967,11 +978,20 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if option["bus"]:
             schedule = bus.current()
             exact = schedule.reference_day(ctx.day)[1] if schedule else True
-            if not exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
-                option["bus_schedule_outdated"] = True
-                for leg in rides:
-                    if leg.get("mode") == "bus":
-                        leg["schedule_outdated"] = True
+            # A bus after midnight can be one of the next day's trips (Buses.starts adds them), so it's only
+            # exact if that day is covered too (A2-02: late on 2 Jan, the 00:20 bus is a 3 Jan stand-in).
+            tomorrow_exact = None
+            for leg in rides:
+                if leg.get("mode") != "bus":
+                    continue
+                leg_exact = exact
+                if leg_exact and schedule and leg.get("depart", 0) >= timetable.midnight_epoch(ctx.day + timedelta(days=1)):
+                    if tomorrow_exact is None:
+                        tomorrow_exact = schedule.reference_day(ctx.day + timedelta(days=1))[1]
+                    leg_exact = tomorrow_exact
+                if not leg_exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
+                    option["bus_schedule_outdated"] = True
+                    leg["schedule_outdated"] = True
         options.append(option)
     if not options:
         return []
