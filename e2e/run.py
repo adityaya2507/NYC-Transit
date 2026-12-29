@@ -281,7 +281,22 @@ def scenarios(browser, base, out):
         page.locator(".saved-plan").first.wait_for(timeout=30_000)
         notes = " ".join(page.locator(".saved-plan").all_inner_texts())
         assert "levator" in notes, f"no elevator note on a saved step-free plan: {notes}"
-        return "ordinary saved plan refused for step-free; step-free saved plan shown with the elevator note"
+        # Last (it leaves the page in Spanish): a redraw, here a language switch and also the 60 s status refresh,
+        # mustn't bring back the ordinary answer the failed step-free search replaced (Account 1 on #277).
+        page.unroute("**/api/trip/**")
+        page.goto(base + "/plan/?from=317&to=338&step_free=0", wait_until="load")
+        cards.first.wait_for(timeout=30_000)
+        page.route("**/api/trip/**", lambda route: route.abort())
+        page.evaluate("() => localStorage.removeItem('nyc-transit-saved-plans')")  # no saved plan at all now
+        step_free(True)
+        page.locator("#trip-results .card-error").wait_for(timeout=30_000)
+        page.evaluate("() => { const pick = document.getElementById('lang'); pick.value = 'es';"
+                      " pick.dispatchEvent(new Event('change', { bubbles: true })); }")
+        page.wait_for_timeout(500)
+        assert cards.count() == 0, f"{cards.count()} ordinary options redrawn under a step-free search"
+        assert page.locator("#trip-results .card-error").count() == 1, "the error box went after a redraw"
+        return ("ordinary saved plan refused for step-free; step-free saved plan shown with the elevator note; "
+                "no ordinary answer redrawn after a failed step-free search")
 
     def arrivals_fixture(available):
         """A fresh /api/arrivals/ answer for Times Sq-42 St, so the board scenarios don't depend on the MTA's

@@ -1195,6 +1195,10 @@ async function maybePlan() {
       return;
     }
     if (seq === planSeq) {
+      // Nothing that suits this search: forget the earlier answer too, or the next redraw (the 60 s status refresh,
+      // a language switch) would show it again, as if it answered this one (Account 1 on #277).
+      tripResult = null;
+      tripOption = null;
       track("trip_error");
       const retry = el("button", "btn small", t("home.retry"));
       retry.type = "button";
