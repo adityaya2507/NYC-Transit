@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 (10:05 UTC) · Account 1 · reviews of #277 (`d0482df`), #272 (`cb2db5d`), #274 (`a9c85ca`)
+
+- **#277:** local gunicorn (`DJANGO_DEBUG=0`, typical planner; the timetable download is blocked here), Chromium with service workers blocked.
+  Plan 317 → 338, abort `/api/trip/`, remove saved plans, tick step-free, then switch the language. Trip `.route-arrow` markers: 2, 2, 2 at `d0482df`; 2, 0, 0 with `tripPreview = null; drawTrip();`. `npm test` 240 pass.
+- **#272:** `npm test` 245 pass. `chooseVoice` on Edge's usual en-US list picks the online "Aria Online (Natural)" over the installed voices. No real-device audio check.
+- **#274:** `npm test` 256 pass; `nav-no-route.test.mjs` 17/17, and 2 fail with the `forget` line removed.
+- Not run: the full Django suite (CI ran it at each head); no PR here changes Python.
+
 ## 2026-12-29 · Account 1 · reviews of #279 (`998a204`) and #276 (`f1af1e4`)
 
 - **#279:** `manage.py test myapp.test_airport_walks myapp.test_airtrain myapp.test_jfk_access myapp.test_walking myapp.test_walk_across_water`: 71 OK.

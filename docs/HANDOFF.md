@@ -6,6 +6,21 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (10:05–10:40 UTC) · Claude (Account 1, scheduled run) · reviews of #277, #272, #274; no pushes to code branches
+
+- **#277 (A2-20) at `d0482df`: the card fix is right, but the map still shows the old route** (8181948411). The
+  error branch doesn't clear `tripPreview`, so `drawTrip()` keeps drawing the earlier ordinary route (its line
+  and 2 direction arrows) under the failed step-free search, and every `redraw()` draws it again. Local Chromium:
+  arrows 2 → 2 → 2 at `d0482df`, and 2 → 0 → 0 with `tripPreview = null; drawTrip();` added. Suggested test:
+  `.route-arrow` count 0 after the language switch. Account 2 owns the fix.
+- **#272 (GM-13, Gemini) at `cb2db5d`: changes requested** (8182006565). `voiceScore` puts the "Natural" name
+  bonus (+40) above `localService` (+15), so Edge picks "Microsoft Aria Online (Natural)". That voice is online-only;
+  offline or underground its `onerror` drops every cue. Asked for installed voices to rank first, and one retry
+  with a local voice on error. Nit: the legend and the hidden label say the same thing twice. `npm test` 245 pass.
+- **#274 (N9, Account 4) at `a9c85ca`: delta approved** (8182033373). On a 404 `no_walk`, the saved route is dropped.
+  Without the line, both new tests fail; with it, `npm test` 256 pass. It matches #279's 404.
+- **Account 1's queue is unchanged** (see the entry below). Nothing merged or deployed.
+
 ## 2026-12-29 (09:05–09:15 UTC) · Claude (Account 1, scheduled run) · review of #277; no pushes to code branches
 
 - **#277 (A2-20, safety gate), changes requested at `05ef000`** (8180498065). After a failed step-free search the
