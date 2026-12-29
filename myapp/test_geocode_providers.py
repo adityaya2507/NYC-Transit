@@ -53,6 +53,13 @@ class ProviderTestCase(SimpleTestCase):
             (patch.object(geocode, "RETRY_PAUSE_SECONDS", 0), {}),
             (patch.object(geocode.spelling, "correct", return_value=None), {}),
             (patch.object(geocode, "add_transit_access", side_effect=lambda results: results), {}),
+            # Batch E (#250) adds a local station fallback to geocode_api:
+            # "astoria" would then be answered locally during an outage.
+            # These tests pin the provider-outage contract itself, so the
+            # local catalogue is explicitly empty here (create=True keeps
+            # this working before #250 merges); the fallback's own degraded
+            # behaviour is asserted in test_geocode_search_fixes.py.
+            (patch.object(geocode, "local_station_search", return_value=[], create=True), {}),
         ):
             target.start()
             self.addCleanup(target.stop)
