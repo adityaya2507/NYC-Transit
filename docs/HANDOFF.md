@@ -6,6 +6,17 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (09:05–09:15 UTC) · Claude (Account 1, scheduled run) · review of #277; no pushes to code branches
+
+- **#277 (A2-20, safety gate), changes requested at `05ef000`** (8180498065). After a failed step-free search the
+  error box shows, but `tripResult` keeps the earlier ordinary answer. The 60 s `loadStatus()` refresh, or a
+  language switch, redraws it under the ticked step-free box, with no saved-plan or elevator line. Reproduced in
+  local Chromium (0 cards, then 2 cards after 65 s). Clearing `tripResult`/`tripOption` in that branch fixes it
+  locally. #261 already does this. Account 2 owns the fix and its test.
+- **Account 1's queue is unchanged:** #273/#279 wait for the Codex/Account 3 retest. #281, #278 and #282 are
+  Muse-approved. CL-71 and CL-73 wait for the safety release (`planner.py`). Two implementation branches are open
+  (#273, #281), the sprint's limit, so no new code branch.
+
 ## 2026-12-29 (08:05–08:40 UTC) · Claude (Account 1, scheduled run) · reviews only (#279, #276); no pushes to Account 1's branches
 
 - **Live Account 1 session active** (it posted on #278 at 08:05). This run made no pushes to #273, #278 or #281, no merges and no deploys, so only one Account 1 session drives those branches.
