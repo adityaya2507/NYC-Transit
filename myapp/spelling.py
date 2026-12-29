@@ -30,6 +30,8 @@ liberty lincoln line macys madison manhattan marine market meadows memorial metr
 modern morningside mount museum natural new newtown oculus park parkway pelham penn piers plaza
 port pratt prospect queens radio randalls red riverbank riverside rockaway rockefeller roosevelt
 sinai square stadium staten station stock stuyvesant sunset tandon terminal theater tompkins
+junction heights boulevard wholesale supermarket pharmacy roastery heritage
+weeksville eltingville moynihan maimonides ditmars north south east west metro
 tower trade tryon union university upper urban van village wagner wall wards washington
 williamsburg wollman world yankee yards york zoo
 """.split()
@@ -95,9 +97,20 @@ def correct(query):
     changed = False
     out = []
     for token in re.split(r"(\s+)", query):
-        fix = correct_word(token) if token.strip() else None
-        if fix:
-            changed = True
-            token = fix.capitalize() if token[:1].isupper() else fix
+        if token.strip() and "-" in token and not token[:1].isdigit():
+            # "Metro-North", "Astoria-Ditmars": correct each part, keep the hyphen.
+            parts = []
+            for part in token.split("-"):
+                fix = correct_word(part)
+                if fix:
+                    changed = True
+                    part = fix.capitalize() if part[:1].isupper() else fix
+                parts.append(part)
+            token = "-".join(parts)
+        else:
+            fix = correct_word(token) if token.strip() else None
+            if fix:
+                changed = True
+                token = fix.capitalize() if token[:1].isupper() else fix
         out.append(token)
     return "".join(out) if changed else None

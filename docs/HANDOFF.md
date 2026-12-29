@@ -290,6 +290,29 @@ Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes we
   and #179 go to Account 3 (QA3-04/05, read-only unless formally handed over), and #217 to Codex. #64 stays isolated, per
   Aditya.
 
+## 2026-12-29 · Muse · Batch E / MU-04 PR #250 reconciled against main `6651878`
+
+- **Resolution:** `myapp/geocode.py` (blob `7469759e`) and `myapp/spelling.py` (blob `de4c6004`) are
+  unchanged on main since this branch's base `405909a`, so the search code and its 19 mocked tests
+  needed no change. The only conflicts were `docs/CHANGELOG.md`, `docs/HANDOFF.md` and
+  `docs/TASKS.md`; all three now contain main `6651878` (#267 merged since `1457264`) plus this
+  branch's Batch E entries, placed at stable anchors so the three-way merge is clean (both sides
+  kept, nothing from main dropped; verified locally with `git merge-tree`). No binary files were
+  touched on main since `405909a`; this push is text-only docs. Account 2 may move the entries to
+  the top at merge time if preferred.
+- **Next:** Codex independent review at the resulting clean head once CI is green there;
+  Account 2 (D-011) coordinates the merge. Muse does not self-approve. #228 also touches
+  `myapp/geocode.py` (provider fetch/breaker/degraded surface): preserve its tests/semantics;
+  merge order via Account 2. #64 isolated, Claude 1 paused, $0.
+
+## 2026-12-28 · Muse · Batch E / MU-04 search fixes claimed (`muse/batch-e-search-fixes`)
+
+- **Claim (Aditya 08:35 IST, additional implementation branch authorised; publish immediately, do not wait for #228):** local station fallback from `stations.catalog()` (answers during provider outage; LIRR/Metro-North/SIR/PATH/AirTrain/ferry/Amtrak queries get no subway substitute), brand+area queries no longer return the park/neighbourhood when the business is not found (honest `no_match_partial`), Queens hyphen variants (`37 10` / `37–10` / `3710 Ditmars Blvd`) via the corrected-query path with a typed-wins guard, typo vocabulary + hyphen-part correction, station partial-prefix matching.
+- **Files:** `myapp/geocode.py`, `myapp/spelling.py`, `myapp/test_geocode_search_fixes.py` (new, 19 mocked tests), `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`. Based on main `405909a`; `geocode.py`/`spelling.py` blobs unchanged since the patch base `1cba071`.
+- **Shared-file dependency:** #228 (R19 provider outage) also touches `myapp/geocode.py` — its surface is provider fetch/breaker/degraded handling; this branch touches `_key_words`, split search and the tail of `geocode_api`. Keep separate, preserve #228 tests and degraded/no-auto-pick semantics, merge order via Account 2/D-011. #64 isolated, untouched. Claude 1 paused — independent review via Account 2 route.
+- **Evidence (paths separate, Photon degraded):** Batch E exact 250 primary top-1 102/250, transit 2/50, business branch 8/50 (strict 0/50) on production `e7a3f7c`, GeoSearch-only. After-accuracy is mocked/unit only until this merges, deploys and the production SHA verifies.
+
+
 ## 2026-12-27 · Muse · MU-07 health-test fixture claimed
 
 - Claimed the `test_health_and_pages_are_never_limited` fixture Codex asked Muse to own or

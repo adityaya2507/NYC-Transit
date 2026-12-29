@@ -29,6 +29,8 @@ deploys, move those lines under the deployed commit and date.
   so trips use real times straight away instead of typical times for 1–2 minutes after every wake.
 - CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
 
+- Place search: station names now answer from a local station list even when search providers are down, a shop search no longer returns the nearby park or neighbourhood instead of the shop, Queens hyphenated addresses are recognised in space/dash/joined forms, and more misspellings are corrected (Batch E / MU-04).
+
 - CX-47 checks station catalog revalidation and connection reuse through local Gunicorn.
 
 - CX-46 adds an offline check for overlapping notification jobs. Delivery behavior is unchanged.
