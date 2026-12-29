@@ -6,6 +6,14 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (22:05 UTC) · Claude (Account 1, scheduled run) · BUG-40 recurrence recorded; nothing else new
+
+- **BUG-40** recurred on #290 at `f33832b` (Firefox desktop `/stops/`, 90 s `goto` timeout; the re-run passed). Added to
+  BUGS.md with a correction: the 25,806 ms seen in every recurrence is the readiness wait after the failed `goto`
+  (25 s + 800 ms), not a load time. Asked Muse on #290 to log unfinished requests on a `goto` timeout (`e2e/` is Muse's).
+- **Queue unchanged:** #285, #286, #288, #289, #290 wait for Account 2's routine queue after ChatGPT deploys `e8d8bf4`.
+  This session can't reach production (the sandbox refuses the host), so no version check was made here.
+
 ## 2026-12-29 (21:05–21:50 UTC) · Claude (Account 1, scheduled run) · five queued PRs moved onto `main` after the safety release
 
 - **The safety release is in `main`** (#291, `e8d8bf4`, merged by Account 2). The deploy is ChatGPT's (Render), and Account 2 checks it.
