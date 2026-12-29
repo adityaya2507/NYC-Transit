@@ -19,7 +19,7 @@ Sources (each row below cites one; recorded with their dates in docs/fare-rules.
 - [NYCF] NYC Ferry: its own ticket, $5.00 one way (its GTFS fare), changes within 120 minutes free.
 - [LIRR] LIRR CityTicket inside the city: $5.25 off-peak (fares.LIRR_CITY_OFF_PEAK; test_lirr_zone_fares).
 
-BUG-98 (found on #273): after an SIR fare paid at St George and the ferry, the R at Whitehall St was free (by
+BUG-102 (found on #273): after an SIR fare paid at St George and the ferry, the R at Whitehall St was free (by
 accident, as "a change inside the subway") but the 4 at Bowling Green cost $3 more. [TARIFF] VI makes both free.
 """
 from datetime import datetime
@@ -138,7 +138,7 @@ CASES = [
     ("SIR to Tompkinsville", [sir(NEW_DORP, TOMPKINSVILLE, 0)], 3.00, "SIR"),
     ("SIR -> ferry -> R at Whitehall", [sir(GREAT_KILLS, ST_GEORGE, 0), ferry(False, 30),
                                        subway("R", WHITEHALL, TIMES_SQ, 60, 20)], 3.00, "TARIFF VI"),
-    ("SIR -> ferry -> 4 at Bowling Green (BUG-98)", [sir(NEW_DORP, ST_GEORGE, 0), ferry(False, 30),
+    ("SIR -> ferry -> 4 at Bowling Green (BUG-102)", [sir(NEW_DORP, ST_GEORGE, 0), ferry(False, 30),
                                                     walk(WHITEHALL_LANDING, BOWLING_GREEN),
                                                     subway("4", BOWLING_GREEN, GRAND_CENTRAL, 62, 12)], 3.00, "TARIFF VI"),
     ("SIR -> ferry -> 1 at South Ferry", [sir(GREAT_KILLS, ST_GEORGE, 0), ferry(False, 30),
@@ -232,7 +232,7 @@ class FareTableTests(SimpleTestCase):
 
 
 class SirTransferTests(SimpleTestCase):
-    """BUG-98: the SIR -> subway transfer is the rider's one free transfer, wherever they board in Lower Manhattan."""
+    """BUG-102: the SIR -> subway transfer is the rider's one free transfer, wherever they board in Lower Manhattan."""
 
     def test_the_subway_after_the_sir_is_a_free_transfer_and_uses_it(self):
         legs = [sir(NEW_DORP, ST_GEORGE, 0), ferry(False, 30), walk(WHITEHALL_LANDING, BOWLING_GREEN),

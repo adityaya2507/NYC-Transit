@@ -26,7 +26,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   documents 195636 and 195641). Section VI: "SIR to and from Subway: Free transfer within two hours of SIR or subway
   fare payment". `fares.py` treated the SIR as part of the subway, so the R at Whitehall was free by accident ("a change
   inside") and the 4 at Bowling Green cost $3 more. Now an SIR ↔ subway switch is the one free transfer
-  (`sir_switch`). BUG-98 is filed on #273's branch; mark it fixed when both merge.
+  (`sir_switch`). BUG-102 (first numbered BUG-98, renumbered because #274 uses BUG-98) is filed on #273's branch; mark it fixed when both merge.
 - **New:** `docs/fare-rules.md` (every rule, value, source and effective date) and `test_fare_audit.py` (67 rows).
 - **For Muse (review):** the table and the one changed CL-61 expectation in `test_si_ferry_fare.py`.
 - **Not changed:** `planner.py`, `transit.py`. CL-71 and CL-73 still wait for the safety release. #273 waits on

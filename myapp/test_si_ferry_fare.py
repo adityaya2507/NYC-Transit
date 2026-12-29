@@ -93,7 +93,7 @@ class SiFerryCorridorTests(SimpleTestCase):
     def test_a_fare_paid_on_the_sir_itself_carries_the_subway(self):
         """Appendix IV covers a fare paid on a Staten Island bus. A ride that starts on the SIR was left at $6 here;
         the Passenger Tariff's Section VI ("SIR to and from Subway: Free transfer within two hours of SIR or subway
-        fare payment", effective 4 Jan 2026) makes it $3 (CL-74, BUG-98)."""
+        fare payment", effective 4 Jan 2026) makes it $3 (CL-74, BUG-102)."""
         legs = to_manhattan([walk(SOUTH_FERRY, BOWLING_GREEN), ride("4", BOWLING_GREEN, "383", 80 * MIN, 118 * MIN)], first=[])
         self.assertEqual(fares.trip_fare(legs)["total"], 3.0)
 
