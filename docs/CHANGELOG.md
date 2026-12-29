@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 - Trips from or to a place served by buses look at more bus stops: the nearest stop of every route within 900 m, not just the nearest 12 within 650 m. In a check of 110 such trips, 14 got there sooner (median 7 min, up to 31 min on Staten Island) and none later (CL-73).
+- Fixed: a walking route that hides a ferry ride, or starts or ends far from where you asked (Governors Island to the Battery), is no longer shown as a walk. Across water the app says it couldn't plan the walk; on land it shows a labelled estimate (A2-23).
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
 - JFK Airport: trips to and from the terminals take the AirTrain to Howard Beach, Sutphin Blvd-Archer Av or Jamaica instead of walking the airport's roads to the cargo area or to Laurelton. A trip that is only the AirTrain (between terminals, or to Jamaica or Howard Beach) is shown as just that (CL-70, BUG-48).
 - Fixed: when walking directions are unavailable, navigation no longer draws a straight line that could cross the water beside a bridge (City Island, Fort Lee). It says so, keeps the destination and entrance, and lets you try again (BUG-98).
