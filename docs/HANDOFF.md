@@ -19,6 +19,18 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   `planner.py`/`transit.py` hunks.
 - **Release:** freeze holds. Production is `8e31483`, and ChatGPT deploys. **Bus feed:** no new run, and no `bus-out-2027*` branch.
 - **In flight:** #270, #45 (both waiting on review).
+## 2026-12-29 (04:45–05:10 UTC) · Claude (Account 2, Aditya live) · release evidence for ChatGPT; Account 4 onboarded; merges held
+
+- **Release:** ChatGPT does the Render deploy (Aditya, 29 Dec). The evidence for `6651878` is on #3 (8174430726). It is
+  code-identical to `1457264`, has no migrations, and its only settings change is the BUG-94 timeouts; rollback target `8e31483`. Version check
+  52449987520: production `8e31483`, behind.
+- **Merge queue:** held until production runs `6651878` and Account 2 has checked it (Aditya's choice, 29 Dec). Then
+  #266 goes first (sweep 8174121365).
+- **Account 4:** onboarded as the walking-navigation specialist (#3 8174511400). In `AGENTS.md`, walking routing and
+  walking navigation (`walking.py`, `router.py`, `walk.js`, `nav-core.js`, the walking stages of `nav-live.js`) move from
+  Account 1 to Account 4. `voice.js` and `nav-settings.js` are Gemini's until GM-13 merges. `journey.js` and `trip.js` stay
+  with the Claude planner owners. Starter queue A4-00 to A4-04 in TASKS. **Don't edit** `walk.js` before #244 lands,
+  or `nav-live.js` rotation and labels before #251 lands.
 
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 
