@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Claude (Account 1) · CL-74 fare audit (base `main` `f6e69a6`)
+
+- `python manage.py test myapp`: **1229 OK**, 8 skipped (local, no network).
+- New `test_fare_audit.py`: 67 table rows (57 OMNY, 10 own-ticket) plus 2 BUG-98 tests. Each row cites its official rule (`docs/fare-rules.md`). Without the `fares.py` change, 4 rows and both tests fail: the SIR at St George → ferry → the 4 at Bowling Green, the 1 at South Ferry, the 2 at Wall St, and from Tompkinsville.
+- `test_si_ferry_fare.test_a_fare_paid_on_the_sir_itself…`: the expectation changes from $6 to $3. It had pinned the old behaviour as "left as it was", not as a rule. Tariff Section VI gives $3.
+- `check_journeys --every 10`: timed 215, 0 wrong; typical 215, 0 wrong.
+- Replay, 2017 test timetable, Wed 10:00: New Dorp → Midtown East on SIR + ferry + 4 is now $3, was $6. The S76 option was already $3.
+- Not run: Browser tests (CI runs them).
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
