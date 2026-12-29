@@ -1,6 +1,6 @@
 # Readiness, outage and replay scripts (Account 2, 29 Dec 2026)
 
-Local and offline. They send nothing to production and cost $0.
+Local only, $0, and nothing goes to production. The replay and bus scripts block sockets. `drill.py` runs the app as it is, so the app may try its own outbound feed calls (the MTA): run it without network, or expect those to fail. Results go to `$DRILL_RESULTS` (default `drill-results.json`).
 
 | Script | What it does | How to run |
 |---|---|---|

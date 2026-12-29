@@ -1,6 +1,7 @@
 """Local readiness/recovery drill (A2 sprint item 5): 20 cycles of a gunicorn start like Render's
-(1 worker, 8 threads, --timeout 60), alternating a working database (SQLite) and an unreachable Postgres
-(TEST-NET-1 address, so connects time out). Measures time to first /api/health/ answer, health status and
+(1 worker, 8 threads, --timeout 60), alternating a working database (SQLite) and a Postgres that accepts the
+connection and never answers (silent.py on 127.0.0.1:5433, BUG-94's failure; an unroutable address is refused at
+once in some sandboxes and proves nothing). The URL below has no real credentials and points only at localhost. Measures time to first /api/health/ answer, health status and
 latency, buses readiness, and whether 8 concurrent health calls during the DB outage all finish."""
 import json, os, subprocess, sys, time, urllib.request, concurrent.futures as cf
 MODE = sys.argv[3] if len(sys.argv) > 3 else "alt"
@@ -50,4 +51,4 @@ for n in range(CYCLES):
                  "plan_page": page[0], "buses_ready_s": round(bt, 1) if bt else None})
     print(json.dumps(rows[-1]), flush=True)
     p.terminate(); p.wait(timeout=30)
-json.dump(rows, open("/tmp/claude-0/drill/results.json", "w"), indent=1)
+json.dump(rows, open(os.environ.get("DRILL_RESULTS", "drill-results.json"), "w"), indent=1)

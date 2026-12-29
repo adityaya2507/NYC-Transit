@@ -19,5 +19,5 @@ with mock.patch("myapp.buses.current", return_value=B), mock.patch("myapp.timeta
         r = planner.plan_timed(location=start, goal_point=goals[k], depart=datetime(2017, 7, 12, 9, 0, tzinfo=timetable.NEW_YORK), table=table, live=False)
         opts = (r or {}).get("options", [])
         bus_opts = [o for o in opts if o.get("bus")]
-        print(name, len(opts), "options;", len(bus_opts), "with buses; all bus options flagged outdated:", all(o.get("bus_schedule_outdated") for o in bus_opts),
+        print(name, len(opts), "options;", len(bus_opts), "with buses; all bus options flagged outdated:", bool(bus_opts) and all(o.get("bus_schedule_outdated") for o in bus_opts),
               [[l.get("route") for l in o["legs"] if l["kind"] == "ride"] for o in opts[:2]])
