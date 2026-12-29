@@ -3,6 +3,44 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 (21:05 UTC) · Account 1 · #285, #286, #288, #289 and #290 after merging `main` (`e8d8bf4`)
+
+- `python manage.py test myapp --parallel 4` on each head: #285 `5aebe11` 1,293 OK; #286 `785a337` 1,306 OK; #288 `a562164` 1,301 OK;
+  #289 `b276b9d` 1,302 OK; #290 `f33832b` 1,297 OK. 8 skipped on each, as on `main` (PostgreSQL-only tests under SQLite, the opt-in benchmark, and bus-schedule checks for dates the bundled schedule covers).
+- `npm test` on each head: 262 pass, 0 fail.
+- All five merged together on `e8d8bf4` (local only): 1,335 tests OK (8 skipped). `check_journeys --every 5`: timed 430 journeys, 0 wrong,
+  0 step-free refused, 182 s. Typical times: 430, 0 wrong.
+- The MTA live endpoints were unreachable from this sandbox (proxy 403). The tests that use them are mocked, so nothing was skipped because of it.
+
+## 2026-12-29 (12:05 UTC) · Account 1 · Gemini's 100 journeys and the journey matrix: dearer twins (BUG-100)
+
+- `probe.py` (C08, C10, C15, E10) on `9b3cda2`, `f6e69a6` and `863ceb6`, offline, 2017 timetable. This reproduces
+  Codex's counts: C10 1 → 2 options, C15 2 → 3. C08 and E10 change as described in `docs/a1-gemini100-quality/README.md`.
+- `twins.py` (Gemini's 100): 1 journey with a dearer twin on `f6e69a6` (195 options) and on `863ceb6` (191 options).
+- `twins_matrix.py` (2,150 cases, timed planner, `863ceb6`): 46 journeys with a dearer twin, all $3 against $6.
+  It ran in about 14 min. No failures and no network.
+- Not run: the full test suites. This is a docs-only change.
+
+## 2026-12-29 (11:05 UTC) · Account 1 · delta review of #277 (`72b35e4`)
+
+- `npm test` at `72b35e4`: 240 tests, 240 pass. CI at that head: Tests ×2 success, Browser success, Deploy skipped.
+- Not run: the Browser scenario locally (CI ran it green) and the Django suite (the delta changes no Python).
+
+## 2026-12-29 (10:05 UTC) · Account 1 · reviews of #277 (`d0482df`), #272 (`cb2db5d`), #274 (`a9c85ca`)
+
+- **#277:** local gunicorn (`DJANGO_DEBUG=0`, typical planner; the timetable download is blocked here), Chromium with service workers blocked.
+  Plan 317 → 338, abort `/api/trip/`, remove saved plans, tick step-free, then switch the language. Trip `.route-arrow` markers: 2, 2, 2 at `d0482df`; 2, 0, 0 with `tripPreview = null; drawTrip();`. `npm test` 240 pass.
+- **#272:** `npm test` 245 pass. `chooseVoice` on Edge's usual en-US list picks the online "Aria Online (Natural)" over the installed voices. No real-device audio check.
+- **#274:** `npm test` 256 pass; `nav-no-route.test.mjs` 17/17, and 2 fail with the `forget` line removed.
+- Not run: the full Django suite (CI ran it at each head); no PR here changes Python.
+
+## 2026-12-29 · Account 1 · reviews of #279 (`998a204`) and #276 (`f1af1e4`)
+
+- **#279:** `manage.py test myapp.test_airport_walks myapp.test_airtrain myapp.test_jfk_access myapp.test_walking myapp.test_walk_across_water`: 71 OK.
+  With `walking.py` from `6080cfb`: `test_airport_walks` 4 fail, 2 pass (the controls). A `no_walk` probe of 7 edge points, both ways: see 8178987222.
+- **#276:** `docs/cx52/test_replay.py` 6 OK. The full `replay.py` → `report.py` gives 900 rows, valid. RAPTOR calls are 2,066 per pass and 6,190 warm, the same as Codex's.
+  0 changed digests, 0 SQL, refusals at fixtures 336 and 368 every pass. Warm p50 342.5 ms, p95 1,229.7 ms, max 1,871.2 ms (this CPU is about 0.63× Codex's times).
+  Not run: the full Django suite (CI ran it at both heads), `npm test` (no JS in either PR) and the browser checks.
 ## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
 
 - `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).
