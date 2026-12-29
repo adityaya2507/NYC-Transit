@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Claude (Account 1) · CL-71 and CL-73 baselines (read-only, `main` `f6e69a6`)
+
+- `docs/cl71-linked-complexes/check.py`: 121 seeded pairs from the 17 complexes with differently-named members, 116 compared. **19 arrive over 2 min later** than through the passage (15 over 5 min, worst 11.5). 0 zero-stop rides.
+- `docs/cl73-bus-stops/check.py`: 110 seeded journeys at real bus-served places. The 12-stop cap binds at 96 ends. A 900 m / 36-stop / 280-pattern variant: 12 journeys earlier (median 7.4, max 23.8 min), 0 later. Median plan time 0.95 s against 0.92 s today.
+- No runtime code changed, so no Django or JS suite run for this PR. CI runs Tests.
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
