@@ -65,6 +65,10 @@ def plan(start, goal, now=None):
     there = citibike.near(goal, DOCK_RADIUS_M, limit=citibike.MAP_MAX_RESULTS, now=now)
     if not there["ok"]:
         return {"ok": False, "reason": "live_status_unavailable"}
+    # Every nearby dock's report is too old or missing: that's no live status, not "no bikes" or "full" (Codex on #45).
+    for area in (here, there):
+        if area["stations"] and not any(d.get("known") for d in area["stations"]):
+            return {"ok": False, "reason": "live_status_unavailable", "checked": len(area["stations"])}
     take = _pick(here["stations"], lambda d: d.get("renting") and d.get("bikes", 0) > 0, start)
     if take is None:
         return {"ok": False, "reason": "no_bikes_near_start", "checked": len(here["stations"])}

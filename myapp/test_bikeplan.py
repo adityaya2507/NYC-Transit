@@ -63,7 +63,20 @@ class BikePlanTests(SimpleTestCase):
         with feeds(dock("a", "Stale", 40.7572, -73.9903, reported=NOW - citibike.STALE_SECONDS - 1),
                    dock("z", "End", 40.7402, -73.9902)):
             trip = bikeplan.plan(START, GOAL, now=NOW)
-        self.assertEqual(trip, {"ok": False, "reason": "no_bikes_near_start", "checked": 1})
+        self.assertEqual(trip, {"ok": False, "reason": "live_status_unavailable", "checked": 1})
+
+    def test_all_stale_at_the_end_is_no_live_status_not_full(self):
+        with feeds(dock("a", "Start", 40.7572, -73.9903),
+                   dock("z", "Stale end", 40.7402, -73.9902, reported=NOW - citibike.STALE_SECONDS - 1)):
+            trip = bikeplan.plan(START, GOAL, now=NOW)
+        self.assertEqual(trip, {"ok": False, "reason": "live_status_unavailable", "checked": 1})
+
+    def test_one_fresh_empty_dock_beside_stale_ones_is_still_no_bikes(self):
+        with feeds(dock("a", "Stale", 40.7572, -73.9903, reported=NOW - citibike.STALE_SECONDS - 1),
+                   dock("b", "Fresh but empty", 40.7575, -73.9906, bikes=0, ebikes=0),
+                   dock("z", "End", 40.7402, -73.9902)):
+            trip = bikeplan.plan(START, GOAL, now=NOW)
+        self.assertEqual(trip, {"ok": False, "reason": "no_bikes_near_start", "checked": 2})
 
     def test_not_renting_or_not_returning_docks_are_skipped(self):
         with feeds(dock("a", "Not renting", 40.7572, -73.9903, renting=0),

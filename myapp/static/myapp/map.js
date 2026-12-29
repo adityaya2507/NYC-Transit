@@ -103,6 +103,7 @@ let tripFrom = null; // {id, name} or {here: {lat, lon}}
 let tripTo = null;
 let tripResult = null;
 let tripOption = null; // the option being shown step by step
+let bikeSeq = 0; // the latest Citi Bike card request (IN-09); older answers are dropped
 let tripPreview = null;
 let fittedFor = null;
 const shownTrip = () => tripOption || tripPreview; // what the map highlights (other lines dimmed) // with the list showing: the option drawn on the map (top one, or the one hovered)
@@ -1152,6 +1153,7 @@ async function shareTrip() {
 }
 
 async function maybePlan() {
+  bikeSeq++; // a replan or a cleared trip drops any bike answer still on its way
   updateTripUrl();
   renderQuickPicks();
   closeTripDetail();
@@ -1283,13 +1285,15 @@ function shownOptions() {
 }
 
 /** Citi Bike beside the transit options (IN-09): only for trips leaving now, from live dock counts. */
-let bikeSeq = 0;
 async function addBikeCard(box, before) {
   const seq = ++bikeSeq;
   if (tripWhen().mode !== "now") return;
+  const shown = tripResult;
   const point = (p) => (p && Number.isFinite(p.lat) ? p : p?.id ? byId.get(p.id) : null);
   const trip = await fetchBikeTrip(point(tripFrom), point(tripTo));
-  if (seq !== bikeSeq || !trip?.ok) return;
+  // A late answer lands only on the comparison it was asked for: not after a replan, a cleared trip,
+  // opened directions or a return to Explore (Gemini on #45).
+  if (seq !== bikeSeq || !trip?.ok || tripResult !== shown || tripOption || !tripFrom || !tripTo || !box.isConnected) return;
   const card = bikeCard(trip);
   if (card) box.insertBefore(card, before && before.parentNode === box ? before : null);
 }
