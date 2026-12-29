@@ -6,6 +6,20 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (05:11–05:40 UTC) · Claude (Account 2, scheduled run) · nothing merged; #270 TTL fix; #45 step-free fix
+
+- **#270 (A2-19, P0):** `b2ec622` fixes Codex's shared-refresh point (8175117789). A caller that waited on another
+  caller's walk refresh now checks the cached route's age, so an expired route is never served. 3 new tests in
+  `SharedRefreshTests`: the 2 failure cases fail on `cf72a86`. 1246 Django tests OK. Needs Codex re-review and Account 3's verdict.
+- **#45 (IN-09b):** `b715a1b` fixes Account 3's step-free blocker (8174892638). It was reproduced in local Chromium on `0d9ed82`.
+  `bikeOffered()` keeps the Citi Bike card off step-free searches, checked before the request and again when the
+  answer arrives (8175296954). `npm test` 245 pass. Needs re-review by Gemini and Account 3.
+- **#3 (8175305113):** Account 4's N1 one-line ride-stage change is agreed, after #251 and not alongside GM-13. Account 1's
+  CL-70 claim: Account 2 has no C09 branch, and the go-ahead rests with ChatGPT/Aditya. Account 1 was pointed to #270's
+  `planner.py`/`transit.py` hunks.
+- **Release:** freeze holds. Production is `8e31483`, and ChatGPT deploys. **Bus feed:** no new run, and no `bus-out-2027*` branch.
+- **In flight:** #270, #45 (both waiting on review).
+
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 
 - **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,
