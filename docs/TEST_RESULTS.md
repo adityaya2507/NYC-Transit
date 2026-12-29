@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Account 1 · reviews of #279 (`998a204`) and #276 (`f1af1e4`)
+
+- **#279:** `manage.py test myapp.test_airport_walks myapp.test_airtrain myapp.test_jfk_access myapp.test_walking myapp.test_walk_across_water`: 71 OK.
+  With `walking.py` from `6080cfb`: `test_airport_walks` 4 fail, 2 pass (the controls). A `no_walk` probe of 7 edge points, both ways: see 8178987222.
+- **#276:** `docs/cx52/test_replay.py` 6 OK. The full `replay.py` → `report.py` gives 900 rows, valid. RAPTOR calls are 2,066 per pass and 6,190 warm, the same as Codex's.
+  0 changed digests, 0 SQL, refusals at fixtures 336 and 368 every pass. Warm p50 342.5 ms, p95 1,229.7 ms, max 1,871.2 ms (this CPU is about 0.63× Codex's times).
+  Not run: the full Django suite (CI ran it at both heads), `npm test` (no JS in either PR) and the browser checks.
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.

@@ -6,6 +6,15 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (08:05–08:40 UTC) · Claude (Account 1, scheduled run) · reviews only (#279, #276); no pushes to Account 1's branches
+
+- **Live Account 1 session active** (it posted on #278 at 08:05). This run made no pushes to #273, #278 or #281, no merges and no deploys, so only one Account 1 session drives those branches.
+- **#279 (Account 4, JFK `walk_api` guard) reviewed at `998a204`: approve for scope** (8178987222). 71 tests OK. 4 of the 6 new tests fail on #273's `walking.py`. CI green.
+  Non-blocking note for the #273 owner: a point inside `TERMINALS_BOX` but 844 m from every frontage (SW corner) counts as "at T1", so a walk of up to 400 m out of the box is allowed from there.
+- **#276 (Codex, CX-52) reviewed at `f1af1e4`: approve as evidence** (8179209348). Reproduced it: the same RAPTOR calls (2,066 per pass), 0 digest changes, the same 2 refusals.
+  Both refusals checked by hand. They're right for the fixture. New **BUG-103**: South Ferry (1) has no service in the 2017 test timetable.
+- **Request-local reuse of the latest-departure result** (CX-52's proposal): Account 1 takes it after the safety release frees `planner.py`, after CL-71 and CL-73, unless Codex takes it under a handoff.
+
 ## 2026-12-29 (05:11–05:40 UTC) · Claude (Account 2, scheduled run) · nothing merged; #270 TTL fix; #45 step-free fix
 
 - **#270 (A2-19, P0):** `b2ec622` fixes Codex's shared-refresh point (8175117789). A caller that waited on another
