@@ -644,7 +644,25 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     passages = [p for p in tr.extra_passages() if p.step_free or not step_free]  # step-free: only step-free ones
     walks_open = _with_passages(walks_all, passages)
 
+    # CL-78: the base search below asks again for the departure the deadline search settled on. Within this
+    # request, same departure, same options object and same starts: the answer is the one already found.
+    reuse = {}
+
     def run(at_seconds, options, starts_=starts):
+        key = (at_seconds, id(options), id(starts_))
+        if key in reuse:
+            return list(reuse[key][2])
+        found = _run(at_seconds, options, starts_)
+        if target is not None:  # only arrive-by searches repeat one; options and starts kept so ids stay unique
+            reuse[key] = (options, starts_, found)
+        return found
+
+    def proven_until(journey):
+        """How late you could set off and still catch this trip: its own departure. Not for a trip through a
+        passage that keeps hours (CL-62): an earlier start can reach it closed and change what the search keeps."""
+        return None if _through_passage(journey, passages) else _leave(journey)
+
+    def _run(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
             options.boardable = boardable
         if options.closed_stops is None:  # every search keeps off suspended stations unless told otherwise
@@ -673,12 +691,12 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         now = int(time.time()) - ctx.midnight
         if earliest < now < target:  # you can't leave before now
             earliest = now
-        depart_seconds = _latest_departure(run, target, earliest, base_options)
+        depart_seconds = _latest_departure(run, target, earliest, base_options, proven_until)
         if depart_seconds is None and ferry_ready and not ferry_requested:
             # Only the ferry gets there in time (Governors Island, say): base_options leaves NYC Ferry out unless it
             # was asked for, so try again with it and plan the rest of the trip from there (review of #43).
             ferry_options = router.Options(allowed=allowed(with_ferry=True), boardable=boardable)
-            depart_seconds = _latest_departure(run, target, earliest, ferry_options)
+            depart_seconds = _latest_departure(run, target, earliest, ferry_options, proven_until)
             if depart_seconds is not None:
                 base_options = ferry_options
         if depart_seconds is None and earliest == now:
@@ -875,15 +893,28 @@ def _lateness(deadline):
     return (lambda j: -_leave(j)) if deadline else (lambda j: j["arrive"])
 
 
-def _latest_departure(run, target, earliest, options):
-    """Latest departure (seconds) from `earliest` on that still arrives by `target`, by binary search."""
+def _latest_departure(run, target, earliest, options, proven_until=None):
+    """Latest departure (seconds) from `earliest` on that still arrives by `target`, by binary search.
+
+    CL-78: an on-time trip found from `mid` that sets off at L shows every departure up to L makes the deadline
+    (it's still there to catch), so a later probe at or before L needs no search: the steps, and the answer, are
+    the ones a search would give. `proven_until(trip)` gives L, or None for a trip that proves nothing."""
     low, high = earliest, target
     ok = None
+    proven = None  # every departure up to this second is known to make the deadline
     for _ in range(ARRIVE_BY_STEPS):
         mid = (low + high) // 2
-        found = run(mid, options)
-        if found and min(j["arrive"] for j in found) <= target:
+        if proven is not None and mid <= proven:
             ok, low = mid, mid
+            continue
+        found = run(mid, options)
+        on_time = [j for j in found or () if j["arrive"] <= target]
+        if on_time:
+            ok, low = mid, mid
+            if proven_until is not None:
+                leaves = [t for t in map(proven_until, on_time) if t is not None and t >= mid]
+                if leaves:
+                    proven = max(max(leaves), proven if proven is not None else mid)
         else:
             high = mid
     return ok

@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-78 arrive-by search reuse up for review
+
+- **What:** CX-52's proposal (#276). `_latest_departure` skips a probe that an earlier on-time trip already answers (the trip sets off at or after the probe, so it's still catchable); trips through an hour-limited passage (CL-62) prove nothing. `run` in `plan_timed` remembers results for arrive-by requests only, keyed by departure second and the identity of the options and starts objects (kept alive so ids can't be reused), so the base search at the chosen departure reuses that probe. Nothing crosses requests.
+- **Same answers:** the bisection grid is unchanged, so the chosen departure is the same second; 155 matrix arrive-by answers byte-identical. 15% fewer RAPTOR calls, 25% less time.
+- **Not done (would change answers, needs its own review):** setting off at the latest proven departure instead of the 20 s grid point; galloping instead of bisecting from the middle of a 3 h window.
+- **Stacked on `release/safety-candidate`** like #288 and #289, `planner.py` only; routine queue after the release. Conflicts expected only in docs with #288/#289 (both mine).
+
 ## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
 
 - **Resumed** (ChatGPT 8174940641). No ownership taken back: walking navigation stays Account 4's (#268), voice is

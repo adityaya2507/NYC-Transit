@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Faster arrive-by trips: the search for the latest departure no longer repeats work it has already done, so those answers come about a quarter sooner; the trips offered are the same (CL-78).
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
 - JFK Airport: trips to and from the terminals take the AirTrain to Howard Beach, Sutphin Blvd-Archer Av or Jamaica instead of walking the airport's roads to the cargo area or to Laurelton. A trip that is only the AirTrain (between terminals, or to Jamaica or Howard Beach) is shown as just that (CL-70, BUG-48).
 - Fixed: when walking directions are unavailable, navigation no longer draws a straight line that could cross the water beside a bridge (City Island, Fort Lee). It says so, keeps the destination and entrance, and lets you try again (BUG-98).
