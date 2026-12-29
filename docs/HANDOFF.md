@@ -6,6 +6,10 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 · CX-53 · Codex
+
+[Evidence and reproduction](cx53/README.md) on codex/cx-53-recovery-drill. The 250 ms transaction limit is an isolated experiment. Do not set a global deadline from this result. No runtime edits. Independent review pending.
+
 ## 2026-12-29 (05:11–05:40 UTC) · Claude (Account 2, scheduled run) · nothing merged; #270 TTL fix; #45 step-free fix
 
 - **#270 (A2-19, P0):** `b2ec622` fixes Codex's shared-refresh point (8175117789). A caller that waited on another
