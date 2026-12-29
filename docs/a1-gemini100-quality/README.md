@@ -53,21 +53,28 @@ outright) would have dropped real trade-offs. Codex's cases 1579 and 1652 show i
 (282 m against 576 m), and the next option walks further and arrives 4-5 min later. So the twin isn't always noise.
 
 `twins_classify.py` re-runs the listed cases and sorts each dearer twin into one of three groups. Result on the
-safety candidate `e0cc6f4` (`twins-classified-e0cc6f4.jsonl`), 45 pairs:
+safety candidate `e0cc6f4` with `PYTHONHASHSEED=0` (`twins-classified-e0cc6f4.jsonl`), 45 pairs:
 
 | Group | Pairs | Meaning | Fix |
 |---|---|---|---|
 | **dominated** | 22 | The $6 twin walks no less (`walk_m`) than the $3 one. Case 280: 0 m against 166 m | Drop it |
-| **covered** | 4 | The twin walks less, but another option kept is no dearer, arrives no later and walks no more | Drop it |
-| **trade-off** | 19 | The only option with that shorter walk at that time: 32-294 m less walking for a second fare. Cases 1579, 1652 | Keep it, and say why ("$3 more, 5 min less walking") |
+| **covered** | 0 | The twin walks less, but **one** other option is no dearer, leaves no earlier, arrives no later, changes no more and walks no more, and is strictly better on one of those | Drop it |
+| **trade-off** | 23 | No single option gives that shorter walk without a cost elsewhere: 32-294 m less walking for a second fare. Cases 1579, 1652, 763, 1339, 1439, 1519 | Keep it, and say why ("$3 more, 5 min less walking") |
 
-Case 1247 is missing from the 45. On the same code it shows a twin under some Python hash seeds and not others,
+**Revised again after Codex's delta review (8191655872).** The first "covered" rule compared the other option's
+fare, arrival and walk only, so 4 pairs (763, 1339, 1519, 1439) were marked droppable while the replacement changed
+more often (763, 1339, 1519) or left 2 min earlier (1439). With departure and changes in the comparison, all four
+are trade-offs: 22/4/19 becomes 22/0/23. Under `PYTHONHASHSEED=1` case 1247 also shows a pair ($3/128 m against
+$6/192 m), dominated, so 46 pairs, 23/0/23; the other 45 lines are identical. The runtime rule in #286 (`c333062`,
+Codex-approved) uses the same single-replacement test.
+
+Case 1247 is in the 46 only under some Python hash seeds,
 which is a separate bug: **BUG-104**, raptor breaks ties in set order (see #3 and its PR).
 
-So the rule for `beats()`: a dearer option that also walks no less (or whose shorter walk another kept option
-already gives) loses to the cheaper one when it leaves no earlier, arrives no later and has no more rides. A dearer
+So the rule for `beats()`: a dearer option that also walks no less (or whose shorter walk one kept option gives
+with no later departure, no later arrival, no more changes and no higher fare) loses to the cheaper one when it leaves no earlier, arrives no later and has no more rides. A dearer
 option that walks less stays. Regression checks, as Codex asked: 280 shows only the $3 trip (dominated). 1579 and
-1652 keep both, in the order $3 then $6. Re-run `twins_classify.py`: 0 dominated, 0 covered, and the 19 trade-offs
+1652 keep both, in the order $3 then $6. Re-run `twins_classify.py`: 0 dominated, 0 covered, and the 23 trade-offs
 unchanged. Then the full `check_journeys`.
 
 ## Limitations
