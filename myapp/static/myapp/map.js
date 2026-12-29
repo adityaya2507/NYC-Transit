@@ -23,6 +23,7 @@ import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBikeLayer, createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers, createNycFerryLayer } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
+import { bikeCard, bikeOffered, fetchBikeTrip } from "./bike-trip.js";
 import { savedNav, startNavigation } from "./nav-live.js";
 import {
   SHEET_PEEK_PX,
@@ -102,6 +103,7 @@ let tripFrom = null; // {id, name} or {here: {lat, lon}}
 let tripTo = null;
 let tripResult = null;
 let tripOption = null; // the option being shown step by step
+let bikeSeq = 0; // the latest Citi Bike card request (IN-09); older answers are dropped
 let tripPreview = null;
 let fittedFor = null;
 const shownTrip = () => tripOption || tripPreview; // what the map highlights (other lines dimmed) // with the list showing: the option drawn on the map (top one, or the one hovered)
@@ -1151,6 +1153,7 @@ async function shareTrip() {
 }
 
 async function maybePlan() {
+  bikeSeq++; // a replan or a cleared trip drops any bike answer still on its way
   updateTripUrl();
   renderQuickPicks();
   closeTripDetail();
@@ -1281,6 +1284,21 @@ function shownOptions() {
   return options;
 }
 
+/** Citi Bike beside the transit options (IN-09): only for trips leaving now, from live dock counts. */
+async function addBikeCard(box, before) {
+  const seq = ++bikeSeq;
+  const offered = () => bikeOffered({ when: tripWhen().mode, stepFree: Boolean($("trip-step-free")?.checked) });
+  if (!offered()) return;
+  const shown = tripResult;
+  const point = (p) => (p && Number.isFinite(p.lat) ? p : p?.id ? byId.get(p.id) : null);
+  const trip = await fetchBikeTrip(point(tripFrom), point(tripTo));
+  // A late answer lands only on the comparison it was asked for: not after a replan, a cleared trip,
+  // opened directions or a return to Explore (Gemini on #45).
+  if (seq !== bikeSeq || !offered() || !trip?.ok || tripResult !== shown || tripOption || !tripFrom || !tripTo || !box.isConnected) return;
+  const card = bikeCard(trip);
+  if (card) box.insertBefore(card, before && before.parentNode === box ? before : null);
+}
+
 // Keep the map preview independent of the explicit choice that opens directions.
 function comparisonCard(option, when, faster, chosen) {
   const onOpen = () => chooseOption(option);
@@ -1381,6 +1399,7 @@ function renderTripOptions() {
     if (!tripResult.timed && !tripResult.walk_only) warnings.push(el("p", "meta", t("trip.basisTypical")));
     const focused = document.activeElement?.closest(".alt-option")?.__option;
     box.replaceChildren(...warnings, ...cards);
+    addBikeCard(box, null); // compare-first (#232): the bike card sits with the other ways, after the transit cards
     if (focused) cards.find((c) => c.__option === focused)?.querySelector(".trip-option-open")?.focus({ preventScroll: true });
     if (status) status.textContent = t("trip.back") + " (" + cards.length + ")";
   } else {
@@ -1402,6 +1421,7 @@ function renderTripOptions() {
     nodes.push(el("p", "meta trip-basis", t(chosen.walk_only ? "walk.basis" : !tripResult.timed ? "trip.basisTypical"
       : chosen.live ? "trip.basisLive" : notOnlyTrains(chosen) ? "trip.basisPublished" : "trip.basisScheduled")));
     if (!chosen.walk_only && tripFrom?.id && tripTo?.id) nodes.push(COMMUTE_BTN);
+    bikeSeq++; // a comparison's bike fetch still under way must not add its card to the directions
     box.replaceChildren(...nodes);
     if (status) status.textContent = summary.querySelector(".rs-times")?.textContent || "";
     renderCommuteButton();

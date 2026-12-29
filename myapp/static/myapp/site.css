@@ -1792,6 +1792,8 @@ body[data-ready] .defer-until-ready { animation: fade-in .25s var(--ease); }
 .alt-option .trip-option-open { padding-block: 10px; }
 .alt-option .trip-minutes { font-size: var(--fs-headline); }
 .alt-option .trip-flags { padding-top: 0; padding-bottom: 8px; }
+/* Citi Bike card (IN-09): its credit link sits inside the card like .trip-flags, with a full touch target (Gemini on #45) */
+.bike-option .source-credit { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px 6px 14px; }
 .trip-tradeoff { margin: 4px 0 0; font-size: var(--fs-footnote); color: var(--ink); font-weight: var(--fw-medium); }
 .trip-results > .btn#trip-commute { margin-top: 12px; }
 
