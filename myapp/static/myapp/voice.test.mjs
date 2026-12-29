@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   chooseVoice, createVoice, expectedMs, normalizeSpeech, voicesForLang,
   MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS,
-  VOICE_KEY, VOICE_PITCH, VOICE_RATE,
+  VOICE_KEY, VOICE_LANGS, VOICE_PITCH, VOICE_RATE,
 } from './voice.js';
 
 // A fake speechSynthesis that behaves like the real one: cancel() stops the current utterance and
@@ -168,12 +168,37 @@ test('chooseVoice prefers natural voices, avoids cross-language fallback, and no
   assert.equal(chooseVoice(voices, 'en-US').voiceURI, 'samantha');
   assert.equal(chooseVoice([{ lang: 'en-US', name: 'Samantha', voiceURI: 'samantha' }], 'bn-IN'), null);
   assert.equal(chooseVoice([{ lang: 'en-US', name: 'Samantha', voiceURI: 'samantha' }], 'zh-CN'), null);
+  assert.equal(chooseVoice([{ lang: 'fr-FR', name: 'Thomas', voiceURI: 'thomas' }], VOICE_LANGS.ht), null);
+  assert.equal(VOICE_LANGS.ht, 'ht-HT');
   assert.equal(voicesForLang(voices, 'es-US').length, 0);
   assert.equal(normalizeSpeech('Take the JFK AirTrain at NYC'), 'Take the J F K Air Train at New York');
   assert.equal(normalizeSpeech('Take  LIRR  then MNR'), 'Take L I R R then M N R');
 });
 
-test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, language safety, and expanded watchdog timing', () => {
+test('chooseVoice ranks exact region ahead of quality bonuses in another region and honors default voices', () => {
+  assert.equal(chooseVoice([
+    { lang: 'zh-HK', name: 'Sinji Enhanced', localService: true, voiceURI: 'sinji' },
+    { lang: 'zh-CN', name: 'Google 普通话', localService: false, voiceURI: 'google-zh' },
+  ], 'zh-CN').voiceURI, 'google-zh');
+  assert.equal(chooseVoice([
+    { lang: 'en-GB', name: 'Daniel Enhanced', localService: true, voiceURI: 'daniel' },
+    { lang: 'en-US', name: 'Google US English', localService: false, voiceURI: 'google-us' },
+  ], 'en-US').voiceURI, 'google-us');
+  assert.equal(chooseVoice([
+    { lang: 'en-IN', name: 'Isha Premium', localService: true, voiceURI: 'isha' },
+    { lang: 'en-US', name: 'Samantha Compact', localService: true, voiceURI: 'sam-compact' },
+  ], 'en-US').voiceURI, 'sam-compact');
+  assert.equal(chooseVoice([
+    { lang: 'es-ES', name: 'Mónica Enhanced', localService: true, voiceURI: 'monica-es' },
+    { lang: 'es-US', name: 'Google es-US', localService: false, voiceURI: 'google-es' },
+  ], 'es-US').voiceURI, 'google-es');
+  assert.equal(chooseVoice([
+    { lang: 'en-US', name: 'Albert', localService: true, voiceURI: 'albert' },
+    { lang: 'en-US', name: 'Samantha', localService: true, default: true, voiceURI: 'samantha-def' },
+  ], 'en-US').voiceURI, 'samantha-def');
+});
+
+test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, language safety, and preview queuing', () => {
   const voices = [
     { lang: 'es-US', name: 'Monica', voiceURI: 'monica' },
     { lang: 'es-MX', name: 'Paulina Enhanced', voiceURI: 'paulina' },
@@ -198,19 +223,36 @@ test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, langua
   chosen = 'paulina';
   voice.say('Next stop');
   assert.equal(spoken[1].voice.voiceURI, 'paulina');
-  // Switching to Bengali ignores saved Spanish voice and falls back to null (browser default for lang)
+  // When browser voices are populated and none match Bengali, never let the OS speak in Spanish/English
   lang = 'bn-IN';
   voice.say('পরের স্টপ');
-  assert.equal(spoken[2].voice, undefined);
+  assert.equal(spoken.length, 2);
   assert.equal(expectedMs(normalizeSpeech('Take LIRR')), expectedMs('Take L I R R'));
 });
 
-test('GM-13 voice i18n keys exist in all six languages and settings UI handles toggle, picker, voiceschanged, preview, and reset', async () => {
+test('preview queued during navigation never interrupts an active turn, and an urgent turn preempts preview', () => {
+  const { synth, voice, heard, advance } = rig();
+  voice.say('Turn left onto 8 Av', { priority: 'urgent' });
+  // Trigger preview while turn is still being spoken
+  voice.say('In 200 feet, turn right toward Times Sq.', { priority: 'info', repeat: true });
+  assert.equal(synth.cancels, 0, 'preview must not cancel the active turn');
+  synth.finish();
+  advance(RESTART_DELAY_MS);
+  assert.equal(voice.state().speaking, 'In 200 feet, turn right toward Times Sq.');
+  // Urgent cue arriving during preview cuts preview short
+  voice.say('Get off at the next stop', { priority: 'urgent' });
+  assert.equal(synth.cancels, 1, 'urgent turn preempts preview');
+  advance(RESTART_DELAY_MS);
+  synth.finish();
+  assert.deepEqual(heard, ['Turn left onto 8 Av', 'Get off at the next stop']);
+});
+
+test('GM-13 voice i18n keys exist in all six languages and settings UI handles toggle, picker, voiceschanged, unavailable language, preview, and reset', async () => {
   const { parseHTML } = await import('linkedom');
   const { LANGUAGES } = await import('./i18n.js');
   const { NAV_STRINGS } = await import('./i18n-nav.js');
   for (const code of Object.keys(LANGUAGES)) {
-    for (const key of ['set.voice', 'set.voiceHint', 'set.voicePick', 'set.voiceAuto', 'set.voicePreview', 'set.voiceSample']) {
+    for (const key of ['set.voice', 'set.voiceHint', 'set.voicePick', 'set.voiceAuto', 'set.voicePreview', 'set.voiceSample', 'set.voiceNoLang']) {
       assert.ok(NAV_STRINGS[code][key], `${code} has ${key}`);
     }
   }
@@ -238,12 +280,12 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
   });
   Object.defineProperty(win, 'speechSynthesis', {
     value: {
-      paused: false,
+      paused: false, speaking: false, pending: false,
       getVoices: () => list,
       addEventListener: (ev, fn) => listeners.set(ev, fn),
       removeEventListener: (ev, fn) => { if (listeners.get(ev) === fn) listeners.delete(ev); },
       cancel() {}, resume() {},
-      speak(u) { previewSpoken.push(u); },
+      speak(u) { previewSpoken.push(u); u.onend?.(); },
     },
     configurable: true,
   });
@@ -263,23 +305,37 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
     const toggleInput = dialog.querySelector('.set-toggle input[type="checkbox"]');
     assert.ok(toggleInput, 'voice on/off toggle kept');
     const select = dialog.querySelector('#set-voice-select');
+    const previewBtn = dialog.querySelector('.set-voice-row .btn');
+    const statusNote = dialog.querySelector('.set-voice-status');
     assert.ok(select, 'voice select exists');
     assert.ok(dialog.querySelector('label[for="set-voice-select"]'), 'select has explicit label');
     assert.equal(select.options[0].value, '');
     assert.equal(select.options[0].textContent, NAV_STRINGS.en['set.voiceAuto']);
     assert.equal(select.options.length, 1, 'starts with Automatic when getVoices() is []');
+    assert.equal(statusNote.hidden, true, 'no missing-language error while voices still empty');
 
-    // Async voiceschanged populates matching voices and restores saved selection
+    // Non-empty voice list with zero matching English voices -> honest unavailable notice
+    list = [{ lang: 'bn-IN', name: 'Tanisha', voiceURI: 'v3' }];
+    listeners.get('voiceschanged')?.();
+    assert.equal(select.disabled, true);
+    assert.equal(previewBtn.disabled, true);
+    assert.equal(statusNote.hidden, false);
+    assert.equal(statusNote.textContent, NAV_STRINGS.en['set.voiceNoLang']);
+
+    // Async voiceschanged populates matching voices, clears unavailable note, and restores saved selection
     list = [
       { lang: 'en-US', name: 'Fred', voiceURI: 'v1' },
       { lang: 'en-US', name: 'Ava Natural', voiceURI: 'v2', localService: true },
       { lang: 'bn-IN', name: 'Tanisha', voiceURI: 'v3' },
     ];
     listeners.get('voiceschanged')?.();
+    assert.equal(select.disabled, false);
+    assert.equal(previewBtn.disabled, false);
+    assert.equal(statusNote.hidden, true);
     assert.equal(select.options.length, 3, 'filtered to English voices + Automatic');
     assert.equal(select.value, 'v2', 'restored saved voiceURI');
 
-    dialog.querySelector('.set-voice-row .btn').click();
+    previewBtn.click();
     assert.equal(previewSpoken.length, 1);
     assert.equal(previewSpoken[0].rate, VOICE_RATE);
     assert.equal(previewSpoken[0].pitch, VOICE_PITCH);

@@ -185,7 +185,7 @@ dialog.nav-settings::backdrop { background: rgb(0 0 0 / .45); }
 .set-toggle { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; cursor: pointer; }
 .set-toggle input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
 .set-toggle span { display: grid; gap: 2px; }
-.set-toggle .meta, .set-location .meta, .set-limits { margin: 0; font-size: var(--fs-footnote); }
+.set-toggle .meta, .set-location .meta, .set-limits, .set-voice-status { margin: 0; font-size: var(--fs-footnote); }
 .set-voice-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; min-width: 0; }
 .set-voice-select { flex: 1 1 150px; min-width: 0; max-width: 100%; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-sm);
   border: 1px solid var(--rule); background: var(--surface-2); color: var(--ink); font-size: var(--fs-subhead); text-overflow: ellipsis; }

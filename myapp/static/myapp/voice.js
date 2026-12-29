@@ -25,7 +25,7 @@ export const RESTART_DELAY_MS = 60; // after cancel(), Chrome can drop an immedi
 export const VOICE_KEY = "nyc-transit-nav-voice";
 export const VOICE_RATE = 0.92;
 export const VOICE_PITCH = 1;
-export const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "fr-HT", ru: "ru-RU" };
+export const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "ht-HT", ru: "ru-RU" };
 
 /** Make NYC transit abbreviations and names natural for speech synthesis without changing display text. */
 export function normalizeSpeech(text) {
@@ -48,12 +48,16 @@ export function voiceScore(voice, code) {
   const want = normLang(code || "en-US");
   const have = normLang(voice?.lang);
   if (!want || !have) return 0;
-  let score = have === want ? 100 : have.split("-")[0] === want.split("-")[0] ? 50 : 0;
-  if (!score) return 0;
+  const exact = have === want;
+  const sameLang = have.split("-")[0] === want.split("-")[0];
+  if (!exact && !sameLang) return 0;
+  // Exact region tier (1000) outweighs another-region tier (100) plus all quality bonuses (<= 65).
+  let score = exact ? 1000 : 100;
   const name = String(voice?.name || "").toLowerCase();
   if (/natural|enhanced|premium|neural|wavenet|siri/.test(name)) score += 40;
   if (/compact|novelty|boing|bad news|good news|whisper/.test(name)) score -= 30;
   if (voice?.localService) score += 15;
+  if (voice?.default) score += 10;
   return Math.max(1, score);
 }
 
@@ -75,7 +79,7 @@ export const expectedMs = (text) => Math.round((text.length / CHARS_PER_SECOND) 
 
 /**
  * opts: {synth, Utterance, lang(), muted(), preferredVoice?(), now(), setTimer(fn, ms), clearTimer(id)}.
- * Returns {say(text, {priority}), cancel(), resume(), state()}.
+ * Returns {say(text, {priority, repeat}), cancel(), resume(), state()}.
  */
 export function createVoice(opts = {}) {
   const synth = opts.synth;
@@ -95,18 +99,17 @@ export function createVoice(opts = {}) {
 
   const available = () => !!(synth && Utterance);
 
-  function voiceFor(code) {
-    try {
-      const voices = synth.getVoices?.() || [];
-      const wanted = preferredVoice();
-      if (wanted) {
-        const chosen = voices.find((v) => v.voiceURI === wanted || v.name === wanted);
-        if (chosen && voiceScore(chosen, code) > 0) return chosen;
-      }
-      return chooseVoice(voices, code);
-    } catch (_) {
-      return null;
+  function readVoices() {
+    try { return synth.getVoices?.() || []; } catch (_) { return []; }
+  }
+
+  function voiceFor(voices, code) {
+    const wanted = preferredVoice();
+    if (wanted) {
+      const chosen = voices.find((v) => v.voiceURI === wanted || v.name === wanted);
+      if (chosen && voiceScore(chosen, code) > 0) return chosen;
     }
+    return chooseVoice(voices, code);
   }
 
   function finish(entry) {
@@ -118,6 +121,11 @@ export function createVoice(opts = {}) {
 
   function start(item) {
     const code = lang();
+    const voices = readVoices();
+    const voice = voiceFor(voices, code);
+    // When the browser has reported its installed voices and none match this language,
+    // skip speaking rather than letting the OS default read in the wrong language.
+    if (voices.length > 0 && !voice) return next();
     const spoken = normalizeSpeech(item.text);
     let u;
     try {
@@ -125,7 +133,6 @@ export function createVoice(opts = {}) {
       u.lang = code;
       u.rate = VOICE_RATE;
       u.pitch = VOICE_PITCH;
-      const voice = voiceFor(code);
       if (voice) u.voice = voice;
     } catch (_) {
       return next();
@@ -173,13 +180,15 @@ export function createVoice(opts = {}) {
     restart = setTimer(() => { restart = null; next(); }, RESTART_DELAY_MS);
   }
 
-  function say(text, { priority = "normal" } = {}) {
+  function say(text, { priority = "normal", repeat = false } = {}) {
     const words = String(text || "").replace(/\s+/g, " ").trim();
     if (!words || !available() || muted()) return false;
     const level = PRIORITY[priority] ?? PRIORITY.normal;
     const t = now();
-    if (current?.text === words || queue.some((q) => q.text === words)) return false;
-    if (t - (said.get(words) ?? -Infinity) < REPEAT_WINDOW_MS) return false;
+    if (!repeat) {
+      if (current?.text === words || queue.some((q) => q.text === words)) return false;
+      if (t - (said.get(words) ?? -Infinity) < REPEAT_WINDOW_MS) return false;
+    }
     const item = { text: words, priority: level, at: t };
     if (level === PRIORITY.urgent && current && current.priority < level) {
       queue = queue.filter((q) => q.priority >= level); // what it would have said before the turn is old news now

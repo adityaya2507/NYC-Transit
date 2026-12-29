@@ -168,7 +168,9 @@ export function startNavigation(opts) {
     muteBtn.setAttribute("aria-pressed", String(now));
   });
   muteBtn.setAttribute("aria-pressed", String(muted()));
-  control("settings", t("nav.settings"), () => openNavSettings());
+  control("settings", t("nav.settings"), () => openNavSettings({
+    preview: (sample) => voice.say(sample, { priority: "info", repeat: true }),
+  }));
   const onSettings = () => {
     settings = navSettings();
     muteBtn.replaceChildren(icon(muted() ? "volume-x" : "volume-2"));
