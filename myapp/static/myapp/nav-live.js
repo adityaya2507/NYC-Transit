@@ -24,6 +24,7 @@ import "./i18n-nav.js";
 const STORE_KEY = "nyc-transit-nav";
 const MUTE_KEY = "nyc-transit-nav-muted";
 const MAX_AGE_MS = 4 * 60 * 60 * 1000;
+const NO_WALK_STATUS = 404; // /api/walk/: there's no walking path here at all (JFK's terminals), so no saved copy counts
 const FOLLOW_ZOOM = 18;
 const ROUTE_BLUE = "#1a73e8";
 const ROUTE_CASING = "#0b4bb3";
@@ -335,6 +336,12 @@ export function startNavigation(opts) {
     persist();
   }
 
+  /** Drop this stage's saved route: the server says there's no walking path there at all. */
+  function forget(stage) {
+    delete goodRoutes[stage];
+    persist();
+  }
+
   /** A routing answer we can't use: say why, from the device's point of view. */
   const problemOf = () => (typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "down");
 
@@ -358,8 +365,9 @@ export function startNavigation(opts) {
       route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
       routeProblem = "";
       remember(walk);
-    } catch (_) {
+    } catch (err) {
       if (forIndex !== index) return;
+      if (err?.status === NO_WALK_STATUS) forget(forIndex);
       // The last checked route for this walk if we have one (saved before a refresh or a lost connection). Otherwise
       // a straight-line guide, always labelled as such, but only on the server's word that it stays on land. With no
       // answer, or a refusal, there's no line at all: it could cross the river beside the bridge (N9).

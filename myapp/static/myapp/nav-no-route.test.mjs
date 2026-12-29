@@ -199,6 +199,21 @@ test("a checked route saved earlier is still used when the server refuses", asyn
   assert.match(body.textContent, /last checked route/);
 });
 
+// JFK: the server says no walking path exists (404), which isn't an outage: a copy saved before that rule doesn't count.
+const noPath = () => ({ status: 404, body: { error: "no walking path", no_walk: true } });
+const JFK = { "Terminal 4 to Howard Beach": () => ({ from: at(40.6441, -73.7822, "Terminal 4"), to: at(40.6605, -73.8302, "Howard Beach", "198") }),
+  "Howard Beach to Terminal 4": () => ({ from: at(40.6605, -73.8302, "Howard Beach", "198"), to: at(40.6441, -73.7822, "Terminal 4") }) };
+for (const [name, points] of Object.entries(JFK)) {
+  test(`${name}, no walking path: a route saved earlier is dropped, on screen and in storage`, async () => {
+    const walk = points();
+    answer = noPath;
+    await navigate(walk, { 0: routed(walk)().body });
+    assertHonest(walk);
+    assert.equal(asked, 1, "a final answer isn't asked for twice");
+    assert.ok([...saved.values()].every((v) => !v.includes('"geometry"')), "no saved geometry left");
+  });
+}
+
 const MIDTOWN = () => ({ from: at(40.7527, -73.9772, "Grand Central"), to: at(40.7560, -73.9860, "Times Sq") });
 test("same land: the server's own estimate is still a labelled straight guide", async () => {
   answer = estimate;
