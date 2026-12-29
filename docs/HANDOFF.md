@@ -6,6 +6,18 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 out of draft
+
+- **Bellerose regression fixed** (Codex 8196610538). Cause: the $3 A → Z → Q43 starts at High St, so it only competes
+  for `_choose`'s "different line from the start" slot, which took the quickest; at 900 m that became a $6 5-ride trip.
+  The slot now takes the cheapest first (by `fares.trip_fare`), like the CL-46 slot after a bus. Options are again
+  those at 650 m. `OneFareBackupLineTests` fail without it.
+- **Selector vs radius** (`compare.py`, new `route_aware_650` variant and fare/ride columns): route-aware at 650 m gets
+  7 of the 14 earlier trips; 900 m the rest. No variant makes the earliest $3 trip later or lose it.
+- **BUG-105 (new):** a $6 trip by its second bus-subway transfer leads over a $3 one 2-3 min later (3 of 110); the
+  5-min second-fare lead rule counts only street re-entries. A product rule for ChatGPT/Codex; not changed here.
+- Django 1291 OK, `npm test` 262, `check_journeys --every 5`: 430 timed / 430 typical, 0 wrong.
+
 ## 2026-12-29 (18:30–19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 route-aware bus stops
 
 - **CL-73 draft PR #289** (`claude/cl-73-route-aware-bus-stops`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes

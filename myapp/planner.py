@@ -1036,8 +1036,11 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if all(first_ride(j) is None or first_ride(j)[1].route in same_start for j in kept):
             pool = [j for j in no_pointless_changes if not rail(j) and cost(j) <= limit
                     and first_ride(j) is not None and first_ride(j)[1].route not in same_start]
-            if pool:
-                kept.append(min(pool, key=lambda j: (cost(j), j["rides"], walking(j))))
+            if pool:  # the cheapest first: a backup line isn't worth a second fare (Codex on #289: A -> Z -> Q110
+                # -> E -> Q43, $6 by its second bus-subway transfer, had taken this slot from A -> Z -> Q43 for $3)
+                fare = lambda j: (fares.trip_fare(_legs(j, ctx, start_label, end_label, step_free)).get("total") or 0) \
+                    if len(pool) > 1 else 0
+                kept.append(min(pool, key=lambda j: (fare(j), cost(j), j["rides"], walking(j))))
     # Another train after the bus (CL-46): a trip that starts on a local bus (the Q43 from Bellerose) has that
     # bus as its first ride in every option, so the rule above never offers another subway line after it.
     # When every bus-led trip kept takes the same train after its bus (the J or Z at Sutphin Blvd), add the

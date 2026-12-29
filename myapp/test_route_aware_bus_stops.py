@@ -94,3 +94,36 @@ class EndStopsTripTests(SimpleTestCase):
         self.assertLessEqual(best["arrive_at"], int(datetime(2017, 7, 12, 9, 35, tzinfo=NY).timestamp()),
                              [o["routes"] for o in options])
         self.assertTrue(any(leg.get("mode") == "bus" for leg in best["legs"]), best["routes"])
+
+
+class OneFareBackupLineTests(SimpleTestCase):
+    """Codex on #289 (8196610538): with stops 900 m out, a Q110 stop is near Bellerose, and the one slot for "a
+    different line from the start" (from High St, a short walk from Clark St) went to A -> Z -> Q110 one stop -> E
+    two stops -> Q43 for $6 at 18:26, over A -> Z -> Q43 for $3 at 18:31. The $3 trip vanished. The slot now keeps
+    you inside the fare gates first, like the "another train after the bus" slot (CL-46)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+
+    def options(self):
+        from myapp.test_nav import BELLEROSE_ADDRESS, CLARK_ST
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False):
+            return planner.plan_timed(start=CLARK_ST, goal_point=BELLEROSE_ADDRESS, goal_name="84-42 250 Street",
+                                      depart=datetime(2017, 7, 12, 17, 0, tzinfo=NY), live=False)["options"]
+
+    def test_the_one_fare_a_z_q43_trip_is_still_offered(self):
+        options = self.options()
+        one_fare = [o for o in options if o["fare"]["total"] <= 3]
+        self.assertTrue(one_fare, [(o["routes"], o["fare"]["total"]) for o in options])
+        soonest = min(o["arrive_at"] for o in one_fare)
+        self.assertLess(soonest, int(datetime(2017, 7, 12, 18, 32, tzinfo=NY).timestamp()),
+                             [(o["routes"], o["fare"]["total"]) for o in options])
+
+    def test_the_backup_line_slot_prefers_one_fare(self):
+        rides = lambda o: [leg["route"] for leg in o["legs"] if leg["kind"] == "ride"]
+        for option in self.options():
+            if option["fare"]["total"] > 3:
+                self.assertNotIn("Q110", rides(option))  # the 5-ride, 2-fare backup isn't chosen over a $3 one

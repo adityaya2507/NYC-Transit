@@ -4,6 +4,8 @@ from a real bus stop over 10 min on foot from the subway, and a random subway st
   before:      the nearest 12 within 650 m (the code before CL-73)
   nearest_36:  the nearest 36 within 900 m (#282's best variant)
   route_aware: planner._end_stops, every route and direction's nearest within 900 m, then the nearest, 36 in all
+  route_aware_650: the same rule within 650 m (Codex on #289: separates the selector from the wider radius)
+Besides earliest arrival: the lead option's fare and rides, and the earliest one-fare ($2.90/$3) arrival.
 Earliest arrival and seconds per plan. 2017 test timetable, bundled bus schedule, live=False.
 Run from the repo root: python docs/cl73-bus-stops/compare.py"""
 import os, sys, json, time, random, django
@@ -25,7 +27,11 @@ VARIANTS = {
     "before": (650, 12, lambda sch, found: found[:12]),
     "nearest_36": (900, 36, lambda sch, found: found[:36]),
     "route_aware": (900, 36, route_aware),
+    "route_aware_650": (650, 36, route_aware),
 }
+
+
+ONE_FARE = 3.0  # a single subway/local bus fare, with its free transfers
 
 
 def far(p):
@@ -55,8 +61,12 @@ with mock.patch("myapp.timetable.current", return_value=table), mock.patch.objec
                 t = time.time()
                 r = planner.plan_timed(live=False, table=table, **ask)
                 row[name + "_s"] = round(time.time() - t, 2)
-            arr = [o["arrive_at"] for o in (r or {}).get("options", []) if o.get("arrive_at")]
-            row[name] = min(arr) if arr else None
+            opts = [o for o in (r or {}).get("options", []) if o.get("arrive_at")]
+            row[name] = min((o["arrive_at"] for o in opts), default=None)
+            fare = lambda o: (o.get("fare") or {}).get("total") or 0
+            row[name + "_one_fare"] = min((o["arrive_at"] for o in opts if fare(o) <= ONE_FARE), default=None)
+            lead = opts[0] if opts else None
+            row[name + "_lead"] = lead and (fare(lead), sum(1 for l in lead["legs"] if l["kind"] == "ride"))
         rows.append(row)
 summary = {"journeys": len(rows)}
 for name in VARIANTS:
@@ -69,6 +79,10 @@ for name in VARIANTS:
     summary[name].update({"earlier_by_over_1_min": len(better), "median_min_saved": better[len(better) // 2] if better else 0,
                           "max_min_saved": round(max(better, default=0), 1), "later_by_over_1_min": len(worse),
                           "max_min_lost": round(max(worse, default=0), 1),
-                          "lost_its_only_option": sum(1 for r in rows if r["before"] and not r[name])})
+                          "lost_its_only_option": sum(1 for r in rows if r["before"] and not r[name]),
+                          "lead_dearer": sum(1 for r in rows if r["before_lead"] and r[name + "_lead"] and r[name + "_lead"][0] > r["before_lead"][0]),
+                          "lead_more_rides": sum(1 for r in rows if r["before_lead"] and r[name + "_lead"] and r[name + "_lead"][1] > r["before_lead"][1]),
+                          "one_fare_later_over_1_min": sum(1 for r in rows if r["before_one_fare"] and (not r[name + "_one_fare"] or r[name + "_one_fare"] > r["before_one_fare"] + 60)),
+                          "one_fare_lost": sum(1 for r in rows if r["before_one_fare"] and not r[name + "_one_fare"])})
 print(json.dumps(summary, indent=1))
 json.dump(rows, sys.stderr, indent=1)

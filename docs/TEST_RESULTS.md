@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 (19:05 UTC) · Claude (Account 1) · CL-73 second pass (base `release/safety-candidate` `e0cc6f4`)
+
+- `python manage.py test myapp`: **1291 run, OK** (8 skipped). The Bellerose failure below is fixed.
+- New `OneFareBackupLineTests`: 2 tests, both fail without the `_choose` slot change.
+- `npm test`: **262 pass**.
+- `check_journeys --every 5`: timed 430 journeys, 0 wrong; typical 430, 0 wrong.
+- `compare.py` (110 journeys, 4 variants): table in `docs/cl73-bus-stops/AFTER.md`. Earliest $3 trip later or lost: 0 in every variant.
+- Not run: Browser tests (CI), any phone, production.
+
 ## 2026-12-29 · Claude (Account 1) · CL-73 route-aware bus stops (base `release/safety-candidate` `e0cc6f4`)
 
 - New `test_route_aware_bus_stops.py`: 9 tests, all 9 fail on the base (7 errors: no `_end_stops`; 2 trip failures).
