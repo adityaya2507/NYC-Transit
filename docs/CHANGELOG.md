@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- CL-72 (docs only): every option the planner shows checked against the others and an independent search; three route-quality defects filed (BUG-99, BUG-100, BUG-101).
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 

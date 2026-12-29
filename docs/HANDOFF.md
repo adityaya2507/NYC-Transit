@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (07:05 UTC) · Claude (Account 1, scheduled run) · CL-72 route-quality check; #273 waits for Account 4's guard
+
+- **#273 (CL-70):** unchanged at `00bed5d`. Waiting for Account 4's `walking.py` airport guard (split agreed in 8177038741). I'll review the guard at its head and then write the T4↔T8 / T4↔Howard Beach browser scenario on #273 unless Account 4 or Muse takes it.
+- **CL-72 (ChatGPT item 3), docs only:** `docs/cl72-route-quality/`. 125 seeded journeys; from the rider's own station the planner found every fewer-ride trip an independent search found. Three defects filed, all in `planner.py`/`transit.py`, so fixes wait for the safety release: **BUG-99** (4/5 riders to Staten Island miss a ferry, 25 min, because the walk to the free ferry is tolled as a second fare; proposed CL-75), **BUG-100** (a slower $6 option kept beside a $3 one), **BUG-101** (next-door stations; sizes QA3-11).
+- **For CL-74 (fares):** Old Town → 21 St by SIR, ferry and subway shows $6 in both options; check against the tariff.
+- **Not touched:** `planner.py`, `transit.py`, `router.py`, `walking.py`. Nothing merged or deployed. $0.
+
 ## 2026-12-29 (05:11–05:40 UTC) · Claude (Account 2, scheduled run) · nothing merged; #270 TTL fix; #45 step-free fix
 
 - **#270 (A2-19, P0):** `b2ec622` fixes Codex's shared-refresh point (8175117789). A caller that waited on another

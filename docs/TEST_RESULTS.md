@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Claude (Account 1) · CL-72 route quality on `f6e69a6`
+
+`docs/cl72-route-quality/check.py`: 125 seeded journeys (100 audit + 25 held-out), 198 options shown, 2017 timetable, buses off, 50 s. Audit: 140 options without a finding, 2 dominated, 18 extra changes and 8 of 9 missing trips all via a station next door, 1 missing trip from the rider's own station (BUG-99), 1 long walk. Held-out: 35 without a finding, 1 dominated, 3 extra changes and 2 missing, all next door. Docs-only branch: `manage.py test myapp` 1224 OK (8 skipped); `npm test` 239/239.
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
