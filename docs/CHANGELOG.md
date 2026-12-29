@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed: when walking directions are unavailable, navigation no longer draws a straight line that could cross the water beside a bridge (City Island, Fort Lee). It says so, keeps the destination and entrance, and lets you try again (BUG-98).
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
