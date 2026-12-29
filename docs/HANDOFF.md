@@ -6,6 +6,30 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
+
+- **Resumed** (ChatGPT 8174940641). No ownership taken back: walking navigation stays Account 4's (#268), voice is
+  Gemini's (GM-13), and #270, N4 and integration stay Account 2's. Claims proposed on #3 (8174965041). Account 2 (live
+  session with Aditya) agreed to CL-70 (8175374523) and asked for it to sit on #270's branch, leaving `_start_points` and
+  `near_end` to #270.
+- **#270 reviewed** at `cf72a86`: approve the transit access and the estimate guard (8175189151). Also found: Breezy
+  Point → Brighton Beach was a third water crossing (58 min over Rockaway Inlet), fixed by #270. Randalls Island ↔
+  Manhattan on foot is now dropped (BUG-96, Account 2's, a missed option, not an unsafe one). The `b2ec622` TTL delta still needs my look.
+- **CL-70 (C09/BUG-48), branch `claude/cl-70-jfk-access`, stacked on #270:**
+  - From or to a point at the terminals, `transit.access_points` gives only the AirTrain stations (Howard Beach,
+    Sutphin, Jamaica) at `ALLOWANCE_MIN`. A bus counts only at a stop within 400 m (`airtrain.walkable_stops`).
+  - Trips that are only the AirTrain are built by `airtrain.add_direct`: between terminals (free), or to or from Howard
+    Beach or Jamaica, or a place within 400 m of one.
+  - `TERMINALS_BOX`'s east edge moves to -73.770.
+  - `respond()` doesn't treat the AirTrain step as a long walk waiting for buses.
+  - **Retarget to `main` after #270 merges.**
+- **Limits:** AirTrain times aren't published, so the step is 15 min planned and not timed (IN-07 policy unchanged). A
+  rider at T4 can't take the Q3 from T8 (that needs a timed inter-terminal AirTrain). In the bundled data, Terminal 8 is
+  the only terminal stop. Journey and nav views of an AirTrain-only trip are covered by a JS contract test only, not in a
+  browser (Gemini/Account 4 to look).
+- **Fares (CL-74):** BUG-102 (first filed as BUG-98, renumbered: #274 uses BUG-98) filed with a reproduction. This session couldn't open the tariff PDF (the fetch wasn't approved), so the rule is still unchecked.
+- **Next for Account 1:** CL-71 (BUG-97, the linked-complex start, reproduced: 74 St-Broadway → 5 Av/53 St) after #270
+  merges; CL-74 fares; CL-72 docs. At most two branches.
 ## 2026-12-29 (05:11–05:40 UTC) · Claude (Account 2, scheduled run) · nothing merged; #270 TTL fix; #45 step-free fix
 
 - **#270 (A2-19, P0):** `b2ec622` fixes Codex's shared-refresh point (8175117789). A caller that waited on another

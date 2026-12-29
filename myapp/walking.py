@@ -15,6 +15,14 @@ If the router can't be reached in time, the answer is an *estimate* (straight li
 detour factor, no steps) and says so: `"estimated": true, "source": "estimate"`. It never
 pretends an estimate is a routed walk.
 
+Two walks are refused instead of answered: one the router can't confirm that would cross water (503,
+`across_water`, may work later), and one that would leave a JFK terminal on foot (404, `no_walk`, never works).
+
+A routed answer isn't trusted blindly either (A2-23, Account 4's A4-03 audit, Codex on the safety candidate): a route
+with a step that isn't on foot (a ferry, a train), or one whose line starts or ends more than MAX_SNAP_M from the asked
+point, is refused, alternatives included. A refused best route is treated like a router failure: a same-land estimate,
+or `across_water` across water. A refused route is never cached.
+
 Every answer is counted for /ops/metrics/ (walk_routed, walk_estimated, walk_busy): in memory,
 written to the daily counters at most every COUNT_FLUSH_SECONDS, off the request thread.
 """
@@ -29,6 +37,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from . import airtrain, landmass
 from .geocode import NYC_BBOX, client_ip_bucket
 from .httpfetch import read_capped
 
@@ -120,7 +129,15 @@ def parse_point(text):
     return round(lat, KEY_DECIMALS), round(lon, KEY_DECIMALS)
 
 
+class AcrossWater(Exception):
+    """No routed walk, and the straight line we'd estimate crosses water (A2-19, Codex on #270)."""
+
+
 def estimate(a, b):
+    """A straight-line guess, only between points on one piece of land: Jersey City -> WTC or Governors Island
+    -> Whitehall is no walk at all, and a bridge's footpath is nowhere near the straight line (AcrossWater)."""
+    if landmass.reach(a, b) != landmass.SAME:
+        raise AcrossWater
     km = km_between(a, b) * DETOUR
     return {
         "estimated": True, "source": "estimate",
@@ -164,15 +181,46 @@ def fetch(a, b):
 
 MAX_ALTERNATIVES = 2
 ALTERNATIVE_MAX_EXTRA = 1.3  # other ways at most 30% longer than the best are worth showing
+WALKING_MODE = "walking"  # OSRM's mode for a step on foot; the foot profile also has "ferry" (and "train")
+MAX_SNAP_M = 250  # a route whose line starts or ends further than this from the asked point isn't that walk (A4-03)
 
 
-def simplify_route(data):
+class RouteRejected(ValueError):
+    """The router answered, but not with a walk between the asked points (A2-23). Handled like a router failure."""
+
+
+def route_problem(route, a=None, b=None):
+    """Why this OSRM route isn't a walk from a to b, or None if it is. A step with no mode is taken as on foot (the
+    public router always names it); a step with any other mode is refused. a/b None skips the ends check."""
+    for leg in route.get("legs", []):
+        for step in leg.get("steps", []):
+            mode = step.get("mode", WALKING_MODE)
+            if mode != WALKING_MODE:
+                return f"not on foot: {mode}"
+    coords = route.get("geometry", {}).get("coordinates", [])
+    if not coords:
+        return "no line"
+    for asked, (lon, lat) in ((a, coords[0]), (b, coords[-1])):
+        if asked is not None and km_between(asked, (lat, lon)) * 1000 > MAX_SNAP_M:
+            return "end moved too far"
+        # some channels are narrower than MAX_SNAP_M (the East River beside Roosevelt Island, ~130 m): the end must also
+        # be on the asked point's own shore (Account 2 and Codex on #287)
+        if asked is not None and landmass.reach(asked, (lat, lon)) != landmass.SAME:
+            return "end moved across water"
+    return None
+
+
+def simplify_route(data, a=None, b=None):
     """OSRM response -> what the app needs: distance, time, the line to draw, and the steps,
-    plus up to two reasonable other ways ("alternatives") from the same answer."""
+    plus up to two reasonable other ways ("alternatives") from the same answer. Every route is checked first
+    (route_problem): a refused best route raises RouteRejected; a refused alternative is dropped."""
     if data.get("code") != "Ok" or not data.get("routes"):
         raise ValueError(data.get("code") or "no route")
+    problem = route_problem(data["routes"][0], a, b)
+    if problem:
+        raise RouteRejected(problem)
     best = _one_route(data["routes"][0])
-    others = [_one_route(r) for r in data["routes"][1:1 + MAX_ALTERNATIVES]]
+    others = [_one_route(r) for r in data["routes"][1:1 + MAX_ALTERNATIVES] if not route_problem(r, a, b)]
     best["alternatives"] = [o for o in others if o["duration_s"] <= best["duration_s"] * ALTERNATIVE_MAX_EXTRA]
     return best
 
@@ -202,6 +250,10 @@ def _one_route(route):
 
 def walk(a, b):
     """A walking route from a to b ((lat, lon) each): routed if we can, otherwise an estimate."""
+    if landmass.reach(a, b) is None:
+        # open water and no footpath bridge: no walk exists, so neither a cached nor a fresh routed answer is one, however
+        # clean it looks (Governors Island -> the Battery; Account 2 and Codex on #287). Footpath bridges stay open.
+        raise AcrossWater
     key = (a, b)
     now = time.time()
     with _cache_lock:
@@ -216,15 +268,17 @@ def walk(a, b):
         waiting.wait(MAX_WAIT_SECONDS + TIMEOUT_SECONDS)
         with _cache_lock:
             hit = _answers.get(key)
+            if hit and time.time() - hit[0] >= CACHE_SECONDS:
+                hit = None  # the first caller's refresh failed: an expired route is no answer (Codex, #270)
         note("walk_routed" if hit else "walk_estimated")
         return hit[1] if hit else estimate(a, b)
     try:
         try:
-            result = simplify_route(fetch(a, b))
+            result = simplify_route(fetch(a, b), a, b)
         except RouterBusy:
             note("walk_busy")
             return estimate(a, b)
-        except (OSError, ValueError, KeyError, TimeoutError):
+        except (OSError, ValueError, KeyError, TimeoutError):  # RouteRejected is a ValueError: never cached either
             note("walk_estimated")
             return estimate(a, b)  # not cached: try the router again next time
         note("walk_routed")
@@ -253,12 +307,26 @@ def walk_api(request):
         return JsonResponse({"error": "from and to must be lat,lon in New York City."}, status=400)
     if km_between(a, b) > MAX_WALK_KM:
         return JsonResponse({"error": "That's too far to walk."}, status=400)
-    if _over_limit(request):
-        note("walk_busy")
-        result = estimate(a, b)
-        result["warning"] = "Too many walking routes asked for; showing an estimate."
-    else:
-        result = walk(a, b)
+    if airtrain.no_walk(a, b):
+        # Before the cache, the router and the estimate: none of them knows that the airport's roads aren't for walking
+        # (CL-70). 404, not 503: this isn't an outage, so there's nothing to retry and no saved copy to fall back on.
+        response = JsonResponse({"error": "There's no walking path here: the JFK terminals are reached by the AirTrain.",
+                                 "no_walk": True}, status=404)
+        response["Cache-Control"] = "no-store"
+        return response
+    try:
+        if _over_limit(request):
+            note("walk_busy")
+            result = estimate(a, b)
+            result["warning"] = "Too many walking routes asked for; showing an estimate."
+        else:
+            result = walk(a, b)
+    except AcrossWater:
+        # Nothing to show rather than a line across the river: the page says it couldn't plan the walk. Not cached.
+        response = JsonResponse({"error": "No walking route right now, and this one can't be estimated: it crosses water.",
+                                 "across_water": True}, status=503)
+        response["Cache-Control"] = "no-store"
+        return response
     result["attribution"] = ATTRIBUTION
     result["fix_the_map"] = FIX_THE_MAP
     response = JsonResponse(result)
