@@ -15,6 +15,9 @@ If the router can't be reached in time, the answer is an *estimate* (straight li
 detour factor, no steps) and says so: `"estimated": true, "source": "estimate"`. It never
 pretends an estimate is a routed walk.
 
+Two walks are refused instead of answered: one the router can't confirm that would cross water (503,
+`across_water`, may work later), and one that would leave a JFK terminal on foot (404, `no_walk`, never works).
+
 Every answer is counted for /ops/metrics/ (walk_routed, walk_estimated, walk_busy): in memory,
 written to the daily counters at most every COUNT_FLUSH_SECONDS, off the request thread.
 """
@@ -29,7 +32,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
-from . import landmass
+from . import airtrain, landmass
 from .geocode import NYC_BBOX, client_ip_bucket
 from .httpfetch import read_capped
 
@@ -264,6 +267,13 @@ def walk_api(request):
         return JsonResponse({"error": "from and to must be lat,lon in New York City."}, status=400)
     if km_between(a, b) > MAX_WALK_KM:
         return JsonResponse({"error": "That's too far to walk."}, status=400)
+    if airtrain.no_walk(a, b):
+        # Before the cache, the router and the estimate: none of them knows that the airport's roads aren't for walking
+        # (CL-70). 404, not 503: this isn't an outage, so there's nothing to retry and no saved copy to fall back on.
+        response = JsonResponse({"error": "There's no walking path here: the JFK terminals are reached by the AirTrain.",
+                                 "no_walk": True}, status=404)
+        response["Cache-Control"] = "no-store"
+        return response
     try:
         if _over_limit(request):
             note("walk_busy")

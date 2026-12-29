@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
 - JFK Airport: trips to and from the terminals take the AirTrain to Howard Beach, Sutphin Blvd-Archer Av or Jamaica instead of walking the airport's roads to the cargo area or to Laurelton. A trip that is only the AirTrain (between terminals, or to Jamaica or Howard Beach) is shown as just that (CL-70, BUG-48).
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
