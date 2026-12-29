@@ -6,6 +6,16 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (11:05–11:20 UTC) · Claude (Account 1, scheduled run) · delta review of #277; no pushes to code branches
+
+- **#277 (A2-20) at `72b35e4`: approved** (8183444920). `tripPreview = null; drawTrip();` takes the old ordinary
+  route off the map, and `e2e/run.py` now asserts 0 `.route-arrow`. `npm test` 240 pass; Tests ×2 and Browser green.
+  Non-blocking: `drawTrip()` alone leaves the map in preview mode (other lines hidden, the old trip's stations
+  pinned) until the next `redraw()`; `redraw()` would match the empty-result path. Gemini and Account 4 owe delta looks.
+- **Since 10:12:** Codex approved #279 at `998a204` and #273 at `77ce8dc` (8183383189 and the #273 re-review).
+  Account 3's gate via ChatGPT is still owed; Account 2 sequences #279 into #273.
+- **Account 1's queue is unchanged:** CL-71 and CL-73 fixes wait for the safety release (`planner.py`). Nothing merged or deployed.
+
 ## 2026-12-29 (10:05–10:40 UTC) · Claude (Account 1, scheduled run) · reviews of #277, #272, #274; no pushes to code branches
 
 - **#277 (A2-20) at `d0482df`: the card fix is right, but the map still shows the old route** (8181948411). The

@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 (11:05 UTC) · Account 1 · delta review of #277 (`72b35e4`)
+
+- `npm test` at `72b35e4`: 240 tests, 240 pass. CI at that head: Tests ×2 success, Browser success, Deploy skipped.
+- Not run: the Browser scenario locally (CI ran it green) and the Django suite (the delta changes no Python).
+
 ## 2026-12-29 (10:05 UTC) · Account 1 · reviews of #277 (`d0482df`), #272 (`cb2db5d`), #274 (`a9c85ca`)
 
 - **#277:** local gunicorn (`DJANGO_DEBUG=0`, typical planner; the timetable download is blocked here), Chromium with service workers blocked.
