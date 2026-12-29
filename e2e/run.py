@@ -390,7 +390,7 @@ def scenarios(browser, base, out):
     scenario("update-notice", update_notice)
     scenario("map-layers", map_layers)
     scenario("step-free", step_free)
-    scenario("offline-step-free", offline_step_free)
+    scenario("offline-step-free", offline_step_free, service_workers="block")  # page.route must see every /api/trip/ request
     scenario("station-board", board)
     scenario("station-board-unavailable", board_unavailable)
     scenario("offline", offline)
