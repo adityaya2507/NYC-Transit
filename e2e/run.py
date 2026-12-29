@@ -295,6 +295,8 @@ def scenarios(browser, base, out):
         page.wait_for_timeout(500)
         assert cards.count() == 0, f"{cards.count()} ordinary options redrawn under a step-free search"
         assert page.locator("#trip-results .card-error").count() == 1, "the error box went after a redraw"
+        arrows = page.locator(".route-arrow").count()
+        assert arrows == 0, f"the ordinary route is still drawn on the map ({arrows} direction arrows)"
         return ("ordinary saved plan refused for step-free; step-free saved plan shown with the elevator note; "
                 "no ordinary answer redrawn after a failed step-free search")
 

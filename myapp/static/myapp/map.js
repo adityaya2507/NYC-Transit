@@ -1199,6 +1199,8 @@ async function maybePlan() {
       // a language switch) would show it again, as if it answered this one (Account 1 on #277).
       tripResult = null;
       tripOption = null;
+      tripPreview = null; // ...and take its route off the map, or every redraw puts it back (Account 1 on #277)
+      drawTrip();
       track("trip_error");
       const retry = el("button", "btn small", t("home.retry"));
       retry.type = "button";
