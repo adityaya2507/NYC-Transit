@@ -1,6 +1,6 @@
 """CL-72: are the options the timed planner shows worth showing?
 
-    python docs/cl72-route-quality/check.py [out.csv]      (from the repository root; offline, about 4 minutes)
+    python docs/cl72-route-quality/check.py [out.csv]      (from the repository root; offline, about 50 seconds)
 
 Every option of every journey is checked two ways:
 

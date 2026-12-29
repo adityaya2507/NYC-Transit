@@ -10,7 +10,7 @@ python docs/cl72-route-quality/check.py docs/cl72-route-quality/route-quality.cs
 ## Method
 
 - **Sample, seeded:** 100 audit journeys (each of the 25 ordered borough pairs at Wed 08:15, Wed 13:00, Wed 23:40 and
-  Sat 17:45, random stations) and 25 held-out journeys with their own seed (one per borough pair, random time).
+  Sat 17:45, random stations) and 25 held-out journeys with their own seed (one per borough pair, at one of the same four times, picked by that seed).
   2017 test timetable, buses left out (`avoid=("bus",)`; buses are CL-73). Same CSV on every run.
 - **Every option shown** by `planner.plan_timed` is checked two ways:
   1. **Against the other options shown:** *dominated* if another option leaves no earlier, arrives at least a minute
@@ -38,12 +38,15 @@ python docs/cl72-route-quality/check.py docs/cl72-route-quality/route-quality.cs
 | Missing quicker trip | 9: 8 next door, **1 not** | 2, both next door |
 | Long walk (> 1 km) | 1 | 0 |
 | Back-tracking | 0 | 0 |
-| Journeys touched by a next-door finding | 15 | 2 |
+| Journeys touched by a next-door finding | 16 | 3 |
 
-From the rider's own station, the planner found every fewer-ride trip the search found: no extra change and no missing
-trip that doesn't involve another station. The real defects are three, in order of rider cost:
+From the rider's own station, the planner never added an extra change, and missed a quicker trip only once: Bronx
+Park East → Stapleton, which is BUG-99 below. The real defects are three, in order of rider cost:
 
 ### 1. A street walk to the Staten Island Ferry is charged as a second fare (BUG-99)
+
+In the sample this is one journey (Bronx Park East → Stapleton). The other rows below were picked by hand to show
+the pattern; how many trips it affects hasn't been measured.
 
 `router.raptor` adds `STREET_WALK_TOLL_SECONDS` (20 min) to every street walk between rides, because walking out and in
 again means paying again. The ferry has no fare, so walking from Bowling Green to Whitehall Terminal costs nothing,
@@ -85,7 +88,7 @@ differs by under a minute not count; in the different-line rule, sort by re-entr
 
 ### 3. A station next door is quicker (QA3-11, BUG-101)
 
-15 of the 100 audit journeys and 2 of the 25 held-out ones have a quicker or simpler trip from or to a station a short
+16 of the 100 audit journeys and 3 of the 25 held-out ones have a quicker or simpler trip from or to a station a short
 walk away, e.g. 34 St-Penn Station → Parkside Av, Sat 17:45: 46 min with a change, against 30 min by the Q from
 34 St-Herald Sq (4.4 min walk); WTC → 33 St: the 6 from Brooklyn Bridge in one ride. QA3-11 (#241) has the failing
 tests and the likely cause. This check sizes it: it is the biggest single source of poorer options, though most
