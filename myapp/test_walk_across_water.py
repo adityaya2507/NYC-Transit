@@ -1,0 +1,116 @@
+"""A2-19 (Gemini's C12/C14 on #3): a walk to or from a stop never goes straight across open water.
+
+Jersey City -> WTC used to walk 42 minutes across the Hudson to Rector St (or 29 to a Battery Park City bus), and
+Governors Island -> Times Sq 22 minutes across the harbour to South Ferry, on main and in production alike.
+"""
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
+from django.test import SimpleTestCase
+
+from myapp import buses, landmass, planner, timetable, transit as tr
+
+FIXTURE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
+WEDNESDAY_10AM = datetime(2017, 7, 12, 10, 0, tzinfo=timetable.NEW_YORK)
+
+JERSEY_CITY = (40.7178, -74.0431)
+HOBOKEN = (40.7440, -74.0320)
+FORT_LEE = (40.8510, -73.9660)
+GOVERNORS_ISLAND = (40.6895, -74.0168)
+LIBERTY_ISLAND = (40.6892, -74.0445)
+WTC = (40.7127, -74.0119)
+CITY_ISLAND = (40.8468, -73.7868)
+YONKERS = (40.9050, -73.8960)
+ELMONT = (40.7009, -73.7129)
+HUNTERS_POINT = (40.7425, -73.9580)
+ROOSEVELT_ISLAND = (40.7616, -73.9493)
+CHELSEA_PIERS = (40.7465, -74.0105)
+
+
+def starts(point):
+    stations = tr._stations()
+    return [stations[sid] for sid, _ in tr._start_points(None, point)]
+
+
+class ReachTests(SimpleTestCase):
+    def test_open_water_is_not_a_walk(self):
+        for a, b in ((JERSEY_CITY, WTC), (HOBOKEN, WTC), (GOVERNORS_ISLAND, WTC), (LIBERTY_ISLAND, WTC)):
+            self.assertIsNone(landmass.reach(a, b), (a, b))
+            self.assertIsNone(landmass.reach(b, a), (b, a))
+
+    def test_the_city_edge_on_land_is_a_walk(self):
+        self.assertEqual(landmass.reach(YONKERS, (40.8890, -73.8990)), landmass.SAME)  # to the Bronx
+        self.assertEqual(landmass.reach(ELMONT, (40.7180, -73.7350)), landmass.SAME)  # to Queens
+
+    def test_a_footpath_bridge_is_a_walk_of_its_own_kind(self):
+        self.assertEqual(landmass.reach(CITY_ISLAND, (40.8526, -73.8282)), landmass.BRIDGED)  # Pelham Bay Park
+        self.assertEqual(landmass.reach(FORT_LEE, (40.8472, -73.9398)), landmass.BRIDGED)  # the GWB footpath
+        self.assertIsNone(landmass.reach(JERSEY_CITY, (40.8472, -73.9398)))  # south of the GWB: no bridge to walk
+
+    def test_a_pier_is_its_shore(self):
+        self.assertEqual(landmass.reach(CHELSEA_PIERS, (40.7466, -73.9970)), landmass.SAME)
+
+
+class StartPointTests(SimpleTestCase):
+    def test_no_station_across_the_hudson_or_the_harbour(self):
+        for place in (JERSEY_CITY, HOBOKEN, GOVERNORS_ISLAND, LIBERTY_ISLAND):
+            self.assertEqual(starts(place), [], place)
+
+    def test_same_land_comes_first(self):
+        # Long Island City: Manhattan is "close" only as the crow flies, so only Queens stations
+        self.assertTrue(starts(HUNTERS_POINT))
+        self.assertTrue(all(landmass.reach(HUNTERS_POINT, (s["lat"], s["lon"])) == landmass.SAME for s in starts(HUNTERS_POINT)))
+        self.assertEqual([s["name"] for s in starts(ROOSEVELT_ISLAND)], ["Roosevelt Island"])
+
+    def test_a_bridge_when_the_land_has_no_station(self):
+        self.assertIn("Pelham Bay Park", [s["name"] for s in starts(CITY_ISLAND)])
+        self.assertIn("175 St", [s["name"] for s in starts(FORT_LEE)])
+
+    def test_the_city_line_on_land_still_works(self):
+        self.assertIn("Riverdale", [s["name"] for s in starts(YONKERS)])
+        self.assertTrue(starts(ELMONT))
+
+
+class PlannerTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+
+    def timed(self, **ask):
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False):
+            return planner.plan_timed(depart=WEDNESDAY_10AM, live=False, table=self.table, **ask)
+
+    def walks(self, answer):
+        return [leg for o in answer["options"] for leg in o["legs"] if leg.get("kind") == "walk"]
+
+    def test_jersey_city_to_wtc_is_no_route_not_a_swim(self):
+        self.assertEqual(self.timed(location=JERSEY_CITY, goal_point=WTC)["options"], [])
+        self.assertEqual(tr.plan_trip(location=JERSEY_CITY, goal_point=WTC)["options"], [])
+
+    def test_governors_island_to_times_sq_is_no_route(self):
+        self.assertEqual(self.timed(location=GOVERNORS_ISLAND, goal="317")["options"], [])
+        self.assertEqual(tr.plan_trip(location=GOVERNORS_ISLAND, goal="317")["options"], [])
+
+    def test_ending_across_the_water_is_no_route_too(self):
+        self.assertEqual(self.timed(start="317", goal_point=JERSEY_CITY)["options"], [])
+
+    def test_an_ordinary_trip_still_plans(self):
+        answer = self.timed(location=(40.7527, -73.9772), goal_point=(40.6782, -73.9442))  # Grand Central -> Crown Heights
+        self.assertTrue(answer["options"])
+
+
+class BusEndTests(SimpleTestCase):
+    def test_no_bus_stop_across_the_hudson(self):
+        # The M20's Vesey St/North End Av stop was a 29 minute walk "from" Jersey City.
+        class Schedule:
+            stops = {"bpc": ("Vesey St/North End Av", 40.7148, -74.0158), "jc": ("Made-up Jersey City stop", 40.7180, -74.0420)}
+
+            def near(self, point, metres, limit=None):
+                return sorted((buses._metres(point, s[1:3]), sid) for sid, s in self.stops.items())
+
+        schedule = Schedule()
+        kept = landmass.nearest_shore(JERSEY_CITY, schedule.near(JERSEY_CITY, 3000), lambda f: schedule.stops[f[1]][1:3])
+        self.assertEqual([sid for _, sid in kept], ["jc"])

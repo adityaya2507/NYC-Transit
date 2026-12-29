@@ -17,6 +17,7 @@ from . import fares
 from . import lirr as lirr_timetable
 from . import mnr as mnr_timetable
 from . import ferry
+from . import landmass
 from . import nycferry
 from . import shuttles as shuttle_buses
 from . import router, timetable
@@ -272,7 +273,7 @@ def _stations_near(point, metres):
         for dj in (-1, 0, 1):
             for s in _station_grid.get((ci + di, cj + dj), ()):
                 d = bus._metres(point, (s["lat"], s["lon"]))
-                if d <= metres:
+                if d <= metres and landmass.walkable(point, (s["lat"], s["lon"])):
                     out.append((s["id"], d))
     return out
 
@@ -291,10 +292,13 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
         return None
     def near_end(point):
         # No stop within a short walk (the far end of the Rockaways, say): look further out.
+        # Only stops on the same land: no walk across the Hudson to a Battery Park City bus (A2-19).
         if point is None:
             return []
-        return schedule.near(point, bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or \
-            schedule.near(point, BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
+
+        def on_land(metres, limit):
+            return landmass.nearest_shore(point, schedule.near(point, metres), lambda f: schedule.stops[f[1]][1:3])[:limit]
+        return on_land(bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or on_land(BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
 
     near_start = near_end(location)
     near_goal = near_end(goal_point)
@@ -404,7 +408,8 @@ def _ferry_extras(ctx, location, goal_point):
     def near(point):
         if point is None:
             return []
-        out = [(bus._metres(point, (l["lat"], l["lon"])), sid) for sid, l in landings.items()]
+        out = [(bus._metres(point, (l["lat"], l["lon"])), sid) for sid, l in landings.items()
+               if landmass.walkable(point, (l["lat"], l["lon"]))]  # A2-19
         return sorted((d, sid) for d, sid in out if d <= FERRY_NEAR_END_METRES)
 
     starts = [(sid, _walk_minutes_m(d) * 60) for d, sid in near(location)]

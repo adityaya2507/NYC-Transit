@@ -34,7 +34,7 @@ class Command(BaseCommand):
             for case, problems in wrong:
                 self.stdout.write(f"WRONG ({label}) {case}: {'; '.join(problems)}")
             for case in refused:
-                self.stdout.write(f"no step-free way with those elevators out ({label}): {case}")
+                self.stdout.write(f"no route accepted ({label}; a step-free trip with elevators out, or an end in open water): {case}")
             self.stdout.write(f"{label}: {checked} journeys, {len(wrong)} wrong, {len(refused)} step-free trips refused, "
                               f"{time.monotonic() - began:.0f} s")
             any_wrong = any_wrong or bool(wrong)
