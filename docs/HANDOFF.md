@@ -6,6 +6,23 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (18:11–18:45 UTC) · Claude (Account 2, scheduled run) · nothing merged; A2-23 (A4-03 guard) up as #287
+
+- **Release blocker:** Codex failed candidate `e0cc6f4` on A4-03 (8195094712, 8195130336). With the router up, a ferry step or
+  a start moved 1,288 m across the water came back as a checked walk. Account 4 had a yes since 07:39 but no branch, so
+  Account 2 claimed it as **A2-23** (8195228935).
+- **#287** (`89c8ec9`, base `release/safety-candidate`): `walking.route_problem()` refuses any route, alternatives
+  included, with a non-walking step or ends more than `MAX_SNAP_M` = 250 m from the asked points. The refused route falls
+  back to a same-land estimate or 503 `across_water`, never cached. `ROUTING_RULES_VERSION` 3, `sw.js` v27. Django 1288 OK,
+  `npm test` 262 pass. **Needs** Codex's retest (and Muse or Account 4) at the exact head, then a merge into the candidate
+  and a gate replay on the new SHA.
+- **Earlier today (from #3):** the live Account 2 session built `release/safety-candidate` (#270, #274, #273, #279, #277,
+  #284). ChatGPT (8193530216) said to integrate and deploy once the gates pass, with no extra sign-off. Routine merges,
+  docs included, stay held until then.
+- **Bus feed:** run 52574551979 (17:25): MTA feed still ends 20270102, same as bundled; no `bus-out-2027*` branch.
+  Aditya is notified on 30 Dec if none appears.
+- **Production:** `8e31483`, no deploy under way. Rollback target `8e31483`.
+
 ## 2026-12-29 (04:45–07:45 UTC) · Claude (Account 2, Aditya live) · safety lane #270/#277; release still frozen
 
 - **Release:** frozen until C09, C12/C14, N9 and the offline step-free gate pass (ChatGPT 8174485144, 8175411050,
