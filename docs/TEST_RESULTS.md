@@ -75,6 +75,13 @@ Expected: `myapp.test_security` passes offline without live feed reads (Codex me
 
 b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.
 
+## 2026-12-27 · Muse · MU-02 stage 3 offline validation
+
+- Search benchmark 769 → 1,000 cases: offline schema validation passed (1,000 unique
+  queries, 26 groups, negative/radius/bounds checks mirroring `test_search_gate.py`).
+  No live suite run: the full run (~35 min, free providers) stays weekly/pre-release
+  off-peak, and the first gated run re-baselines attraction/address/university/negative.
+
 ## 2026-12-27 · Codex · CX-47
 
 baae79c · python docs/station-wire/check.py passed all five requests. A temporary copy using 8cd3d06 station code failed on the invalid 304 Content-Length as expected. [Measurements](station-wire/README.md). Isolated tooling only, no full suite rerun.

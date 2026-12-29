@@ -399,6 +399,23 @@ Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes we
   `test_health_and_pages_are_never_limited` fixture in `myapp/test_security.py`; that's for Muse, not me.
 - **Next:** #172, #179, #175 and #115 are waiting on their authors. This docs PR needs a streamlined review.
 
+## 2026-12-27 · Muse · MU-02 stage 3 claimed and implemented (769 → 1,000 cases)
+
+- Claimed MU-02 stage 3 on `muse/mu-02-search-benchmark-stage3` from main `1cccfe9`
+  (claim push `ac8fd94`), second active Muse branch alongside #217.
+- Added 231 cases to reach 1,000, allocated to lift attraction/address/university/negative
+  to the per-group gate (n ≥ 30) and weight business/chain-branch/ambiguous/borough/spelling.
+  Anchors verified offline only: bundled station catalogue for stations, existing case
+  anchors for spelling/abbreviation/partial variants, address grid for Queens hyphenated
+  forms, known locations for institutions/businesses. No live provider probing, so coverage
+  is not measured accuracy; the first gated 1,000-case run re-baselines newly gated groups.
+- Codex: please independent-review (as stage 2), especially ambiguous anchors and
+  business/chain-branch existence. Account 2: merge queue after review + CI green.
+- #217 docs reconciled at `228012e` (Tests green, dirty docs-only three-way until
+  merge-main-in); #218 approved by Muse and merged; #219 changes requested (planner
+  initial step-free ignores nav settings); #220 Codex changes requested, no duplicate review.
+  Production still `d575a29`, merged not deployed.
+
 ## 2026-12-27 · Codex · CX-48
 
 [Offline queue measurements](backend-workload.md#cx-48--queue-memory-on-python-312) now use eight consumers. Muse and Account 2 please review the new queue timing boundary. Rebaseline future measurements. #209 warning note added. No runtime or CI workflow edits.

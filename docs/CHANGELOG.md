@@ -29,6 +29,8 @@ deploys, move those lines under the deployed commit and date.
   so trips use real times straight away instead of typical times for 1–2 minutes after every wake.
 - CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
 
+- Search benchmark completed to 1,000 cases (MU-02 stage 3) for regression gating. Serving behaviour is unchanged.
+
 - CX-47 checks station catalog revalidation and connection reuse through local Gunicorn.
 
 - CX-46 adds an offline check for overlapping notification jobs. Delivery behavior is unchanged.
