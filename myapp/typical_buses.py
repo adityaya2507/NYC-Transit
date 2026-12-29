@@ -20,6 +20,7 @@ direction ("N"/"S") and the ride leg knows which pattern it rode. Nothing here c
 """
 import statistics
 
+from . import airtrain
 from . import buses as bus
 from . import transit as tr
 
@@ -90,7 +91,8 @@ def network(far_points, day, at_seconds, schedule=None, stations_near=None):
         return None
     if stations_near is None:
         from .planner import _stations_near as stations_near
-    near_by_end = [schedule.near(p, NEAR_END_METRES, NEAR_END_STOPS) for p in far_points]
+    # At the JFK terminals, only a stop along that terminal's frontage (CL-70, airtrain.walkable_stops)
+    near_by_end = [airtrain.walkable_stops(p, schedule.near(p, NEAR_END_METRES, NEAR_END_STOPS)) for p in far_points]
 
     def gap(pi):
         p = schedule.patterns[pi]

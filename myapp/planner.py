@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from . import accessibility
+from . import airtrain
 from . import buses as bus
 from . import fares
 from . import lirr as lirr_timetable
@@ -300,8 +301,9 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
             return landmass.nearest_shore(point, schedule.near(point, metres), lambda f: schedule.stops[f[1]][1:3])[:limit]
         return on_land(bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or on_land(BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
 
-    near_start = near_end(location)
-    near_goal = near_end(goal_point)
+    # At the JFK terminals, only a stop along that terminal's own frontage, never the cargo area's (CL-70)
+    near_start = airtrain.walkable_stops(location, near_end(location))
+    near_goal = airtrain.walkable_stops(goal_point, near_end(goal_point))
     # A route is split into many patterns by time of day, so keep only patterns with a trip around
     # the time of travel, and give the start and the end a fair share each (a busy hub at one end
     # mustn't crowd out the only buses at the other).
@@ -563,9 +565,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     subway_only = set(tr._stations()) - set(lirr)
 
     def near(station_id, point):
-        found = tr._start_points(station_id, point, step_free, skip=lirr, blocked=blocked)
+        found = tr.access_points(station_id, point, step_free, skip=lirr, blocked=blocked)  # CL-70: JFK by AirTrain
         if station_id is None and lirr_ready:
-            found += tr._start_points(None, point, step_free, skip=subway_only, blocked=blocked)
+            found += tr.access_points(None, point, step_free, skip=subway_only, blocked=blocked)
         return found
 
     starts = [(sid, m * 60) for sid, m in near(start, location) if start is not None or lirr_ready or sid not in lirr]
