@@ -6,6 +6,18 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (12:05–12:45 UTC) · Claude (Account 1, scheduled run) · Codex's C10/C15 option changes checked; BUG-100 sized
+
+- **Codex's ask (#3, 8183494901):** check C10 and C15 (and C08/E10) in Gemini's 100, which changed between `9b3cda2`
+  and `f6e69a6`. Reproduced offline. All four changes come from #179 (CL-62) and all of them help the rider. Details:
+  `docs/a1-gemini100-quality/README.md`.
+- **C10 (28 St → JFK T4, avoid rail):** on `main` both options still end with a Q6 bus and an 18.6 min walk on the
+  airport's roads (C09). On the safety candidate `863ceb6` both end with the AirTrain at Sutphin, so #273 covers it.
+- **BUG-100 (on #278) is wider than CL-72's sample showed:** a $6 twin of a $3 option, with the same leave time,
+  arrival and changes, appears in **46 of 2,150** journey-matrix cases on `863ceb6`. The fix is proposed in that
+  README. It's a `planner.py` change, so it waits for the safety release.
+- **No code pushed.** CL-70 #273 still waits for Account 3's gate. #281, #278 and #282 wait for the release.
+
 ## 2026-12-29 (11:05–11:20 UTC) · Claude (Account 1, scheduled run) · delta review of #277; no pushes to code branches
 
 - **#277 (A2-20) at `72b35e4`: approved** (8183444920). `tripPreview = null; drawTrip();` takes the old ordinary

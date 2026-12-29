@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 (12:05 UTC) · Account 1 · Gemini's 100 journeys and the journey matrix: dearer twins (BUG-100)
+
+- `probe.py` (C08, C10, C15, E10) on `9b3cda2`, `f6e69a6` and `863ceb6`, offline, 2017 timetable. This reproduces
+  Codex's counts: C10 1 → 2 options, C15 2 → 3. C08 and E10 change as described in `docs/a1-gemini100-quality/README.md`.
+- `twins.py` (Gemini's 100): 1 journey with a dearer twin on `f6e69a6` (195 options) and on `863ceb6` (191 options).
+- `twins_matrix.py` (2,150 cases, timed planner, `863ceb6`): 46 journeys with a dearer twin, all $3 against $6.
+  It ran in about 14 min. No failures and no network.
+- Not run: the full test suites. This is a docs-only change.
+
 ## 2026-12-29 (11:05 UTC) · Account 1 · delta review of #277 (`72b35e4`)
 
 - `npm test` at `72b35e4`: 240 tests, 240 pass. CI at that head: Tests ×2 success, Browser success, Deploy skipped.
