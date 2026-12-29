@@ -14,7 +14,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   `near_end` to #270.
 - **#270 reviewed** at `cf72a86`: approve the transit access and the estimate guard (8175189151). Also found: Breezy
   Point → Brighton Beach was a third water crossing (58 min over Rockaway Inlet), fixed by #270. Randalls Island ↔
-  Manhattan on foot is now dropped (BUG-97, a missed option, not an unsafe one). The `b2ec622` TTL delta still needs my look.
+  Manhattan on foot is now dropped (BUG-96, Account 2's, a missed option, not an unsafe one). The `b2ec622` TTL delta still needs my look.
 - **CL-70 (C09/BUG-48), branch `claude/cl-70-jfk-access`, stacked on #270:**
   - From or to a point at the terminals, `transit.access_points` gives only the AirTrain stations (Howard Beach,
     Sutphin, Jamaica) at `ALLOWANCE_MIN`. A bus counts only at a stop within 400 m (`airtrain.walkable_stops`).
@@ -28,7 +28,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   the only terminal stop. Journey and nav views of an AirTrain-only trip are covered by a JS contract test only, not in a
   browser (Gemini/Account 4 to look).
 - **Fares (CL-74):** BUG-98 filed with a reproduction. This session couldn't open the tariff PDF (the fetch wasn't approved), so the rule is still unchecked.
-- **Next for Account 1:** CL-71 (BUG-96, the linked-complex start, reproduced: 74 St-Broadway → 5 Av/53 St) after #270
+- **Next for Account 1:** CL-71 (BUG-97, the linked-complex start, reproduced: 74 St-Broadway → 5 Av/53 St) after #270
   merges; CL-74 fares; CL-72 docs. At most two branches.
 
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
