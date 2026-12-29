@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 

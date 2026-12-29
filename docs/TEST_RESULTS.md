@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
+
+- `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
+- New `myapp/test_raptor_tie_order.py` (2 tests, each runs a 4-route network in 12 fresh interpreters, one per hash seed):
+  both **fail without the fix** (2 answers each); without only the walk-order line, the walk test fails.
+- Journey-matrix fingerprints (first 252 of 2,150 cases, timed planner, offline, 2017 test timetable): on the safety
+  candidate `e0cc6f4` without the fix, seeds 0 and 1 answer **2 cases differently** (3 and 65). With the fix on `main`,
+  **0 differ**. Case 1247 under 8 seeds: 2 distinct answers before, 1 after.
+- Speed: 120 matrix cases, seed 0, one run each, same machine: 41.3 s with the fix, 40.6 s without (within noise).
+- Not run here: the full 2,150-case `check_journeys` (CI's Journeys job runs it on the PR).
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
