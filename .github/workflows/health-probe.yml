@@ -2,7 +2,7 @@ name: Production health probe
 
 # Temporary, read-only: production version, full health (timetable phase, buses, LIRR, database), main pages and a
 # few real journeys (subway, bus-only, multimodal, LIRR, one timed for tomorrow 08:30 ET). GET requests only, a
-# handful in total (not a load test). Pushes nothing. Post-deploy check of 8e31483, 28 Dec 2026 (Account 2).
+# handful in total (not a load test). Pushes nothing. Outage check: health unreadable 03:11-03:24 UTC 29 Dec (Account 2).
 on:
   push:
     branches: ["bench-health-*"]
@@ -18,7 +18,7 @@ jobs:
       - name: Health, pages, journeys
         run: |
           B=https://nyc-transit-hub-bwtw.onrender.com
-          curl -s -m 90 -o /dev/null -w "wake: %{http_code} %{time_total}s\n" $B/api/push/key/
+          for i in 1 2 3; do curl -s -m 120 -o /dev/null -w "wake $i: %{http_code} %{time_total}s\n" $B/api/push/key/; done; curl -s -m 30 -o /dev/null -w "robots: %{http_code} %{time_total}s\n" $B/robots.txt
           curl -s -m 90 $B/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); d.pop('feed_ages',None); d.pop('csp_reports',None); print(json.dumps(d, indent=1))"
           for p in / /plan/ /map/ /lines/ /stations/ /status/; do curl -s -m 60 -o /dev/null -w "page $p %{http_code} %{time_total}s\n" $B$p; done
           trip() { curl -s -m 90 "$B/api/trip/?$2" | python3 -c "import json,sys
