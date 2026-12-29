@@ -83,6 +83,19 @@ class TerminalAreaTests(SimpleTestCase):
         self.assertFalse(airtrain.at_terminals((40.65118, -73.766303)))  # Eastern Rd/Building 77
 
 
+class NoWalkTests(SimpleTestCase):
+    """For /api/walk/ (Codex on #273): T4 <-> T8 got an 803 m estimate and T4 <-> Howard Beach a 69 min one."""
+
+    def test_no_walk_off_the_terminal_frontage(self):
+        howard_beach = (40.6605, -73.8302)
+        for a, b in ((TERMINALS["T4"], TERMINALS["T8"]), (TERMINALS["T4"], howard_beach)):
+            self.assertTrue(airtrain.no_walk(a, b) and airtrain.no_walk(b, a), (a, b))
+
+    def test_a_walk_along_one_terminal_or_elsewhere_is_left_alone(self):
+        self.assertFalse(airtrain.no_walk(TERMINALS["T8"], (40.646928, -73.788956)))  # to the Q3's Terminal 8 stop
+        self.assertFalse(airtrain.no_walk((40.7580, -73.9855), (40.7527, -73.9772)))
+
+
 class BusStopTests(SimpleTestCase):
     def test_only_stops_a_short_walk_from_the_terminal(self):
         near = [(150.0, "t8"), (600.0, "t8-from-t4"), (1500.0, "building-77")]
@@ -166,7 +179,8 @@ class AirTrainOnlyTests(SimpleTestCase):
         self.assertTrue(data["options"], data)
         first = data["options"][0]
         self.assertTrue(first.get("airtrain_only"), [_summary(o) for o in data["options"]])
-        self.assertEqual(first["fare"]["total"], 0.0)
+        self.assertEqual(first["fare"]["omny_total"], 0.0)  # never an OMNY tap
+        self.assertNotIn("airtrain", first)  # no "not included in the fare shown" note beside the card (Codex on #273)
         steps = [leg for leg in first["legs"] if leg.get("how") == "airtrain"]
         self.assertEqual(len(steps), 1)
         self.assertEqual(first["minutes"], round(sum(leg["minutes"] for leg in first["legs"])))
@@ -176,18 +190,21 @@ class AirTrainOnlyTests(SimpleTestCase):
     def test_between_terminals_is_the_free_airtrain(self):
         t4, t8 = TERMINALS["T4"], TERMINALS["T8"]
         first = self.only(self.api(f"lat={t4[0]}&lon={t4[1]}&to_lat={t8[0]}&to_lon={t8[1]}"))
-        self.assertNotIn("airtrain", first)  # no $8.75 note: free between terminals
         self.assertEqual(len(first["legs"]), 1)
+        # free between terminals: the card, the step and the fare notes all say so (Codex on #273: the step said 8.75)
+        self.assertEqual((first["fare"]["total"], first["legs"][0]["airtrain"]["fare"], first["fare"]["notes"]), (0.0, 0.0, []))
 
     def test_to_and_from_the_airtrain_stations(self):
         t4 = TERMINALS["T4"]
-        for query, direction, station in (
-                (f"lat={t4[0]}&lon={t4[1]}&to={JAMAICA_LIRR}", "from_airport", "Jamaica"),
-                (f"lat={t4[0]}&lon={t4[1]}&to={HOWARD_BEACH}", "from_airport", "Howard Beach-JFK Airport"),
-                (f"from={SUTPHIN}&to_lat={t4[0]}&to_lon={t4[1]}", "to_airport", "Sutphin Blvd-Archer Av-JFK Airport")):
+        for query, station in (
+                (f"lat={t4[0]}&lon={t4[1]}&to={JAMAICA_LIRR}", "Jamaica"),
+                (f"lat={t4[0]}&lon={t4[1]}&to={HOWARD_BEACH}", "Howard Beach-JFK Airport"),
+                (f"from={SUTPHIN}&to_lat={t4[0]}&to_lon={t4[1]}", "Sutphin Blvd-Archer Av-JFK Airport")):
             first = self.only(self.api(query))
-            self.assertEqual(first["airtrain"]["direction"], direction, query)
-            self.assertEqual(first["airtrain"]["fare"], airtrain.FARE)
+            # the AirTrain is the whole trip, so the card's fare is its $8.75 (not "free"), outside OMNY
+            self.assertEqual((first["fare"]["total"], first["fare"]["airtrain"]), (airtrain.FARE, airtrain.FARE), query)
+            self.assertEqual(first["fare"]["notes"], [airtrain.AIRTRAIN_FARE_NOTE], query)
+            self.assertEqual([leg["airtrain"]["fare"] for leg in first["legs"] if leg.get("how") == "airtrain"], [airtrain.FARE])
             names = {(leg.get(end) or {}).get("name") for leg in first["legs"] for end in ("from", "to")}
             self.assertIn(station, names, query)
 

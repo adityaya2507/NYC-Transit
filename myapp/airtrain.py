@@ -33,6 +33,8 @@ TRANSFER_STATIONS = frozenset(STATIONS) | {"Jamaica"}
 # isn't published, so the step and every time after it are marked as not timed.
 ALLOWANCE_MIN = FREQUENCY_MIN[1]
 SECONDS_PER_MIN = 60
+FREE_BETWEEN_TERMINALS = 0.0
+AIRTRAIN_FARE_NOTE = "airtrain_fare"  # fare.notes: the total is the AirTrain's fare, paid at Jamaica or Howard Beach
 # CL-70 (Gemini's C09 on #3): no verified pedestrian path joins the terminals to the streets around the
 # airport (Howard Beach, Jamaica, the cargo area's bus stops) or the terminals to each other; the AirTrain
 # does those trips. So from or to a point at the terminals, the subway and the railroads are reached only by
@@ -57,6 +59,17 @@ def start_points(stations, skip=(), usable=None):
             if s.get("name") in TRANSFER_STATIONS and s["id"] not in skip and (usable is None or usable(s["id"]))]
 
 
+def no_walk(a, b):
+    """True when a walk from a to b ((lat, lon) each) has an end at the terminals and the other end further than
+    TERMINAL_WALK_M away: there's no verified pedestrian path off the terminal frontage (CL-70, Codex on #273), so
+    neither a routed walk along the airport's roads nor a straight-line estimate should be offered as walking."""
+    from .map_data import distance_km
+
+    if not (at_terminals(a) or at_terminals(b)):
+        return False
+    return distance_km(a, b) * 1000 > TERMINAL_WALK_M
+
+
 def walkable_stops(point, near):
     """`near` ([(metres, stop)], nearest first) without the stops no one walks to from a point at the
     terminals: only those along its own frontage (TERMINAL_WALK_M) are kept. Elsewhere, all of them."""
@@ -65,10 +78,11 @@ def walkable_stops(point, near):
     return [found for found in near if found[0] <= TERMINAL_WALK_M]
 
 
-def _step(start, end):
-    """The AirTrain step between two ends ({"id", "name", "lat", "lon"}), as annotate() makes it."""
+def _step(start, end, fare=FARE):
+    """The AirTrain step between two ends ({"id", "name", "lat", "lon"}), as annotate() makes it. `fare`: what this
+    ride costs (FARE, or 0 between terminals, where the AirTrain is free)."""
     return {"kind": "walk", "from": start, "to": end, "minutes": ALLOWANCE_MIN, "how": "airtrain", "transfer": True,
-            "airtrain": {"fare": FARE, "every_min": list(FREQUENCY_MIN), "timed": False}}
+            "airtrain": {"fare": fare, "every_min": list(FREQUENCY_MIN), "timed": False}}
 
 
 def _hub_of(end, stations):
@@ -98,9 +112,9 @@ def direct_option(start, goal, stations, walk_minutes, leave_at=None, arrive_at=
     start_point = _point(start) if start.get("id") is None else None
     goal_point = _point(goal) if goal.get("id") is None else None
     from_airport, to_airport = at_terminals(start_point), at_terminals(goal_point)
-    note = None
+    fare = FREE_BETWEEN_TERMINALS
     if from_airport and to_airport:
-        legs = [_step(start, goal)]  # between terminals: free
+        legs = [_step(start, goal, FREE_BETWEEN_TERMINALS)]  # between terminals: free
     elif from_airport or to_airport:
         hub, metres = _hub_of(goal if from_airport else start, stations)
         if hub is None:
@@ -110,18 +124,18 @@ def direct_option(start, goal, stations, walk_minutes, leave_at=None, arrive_at=
             legs = [_step(start, hub)] + ([{**walk, "from": hub, "to": goal, "final": True}] if walk else [])
         else:
             legs = ([{**walk, "from": start, "to": hub}] if walk else []) + [_step(hub, goal)]
-        note = {"fare": FARE, "in_total": False, "every_min": list(FREQUENCY_MIN), "pay_at": list(STATIONS),
-                "direction": "from_airport" if from_airport else "to_airport", "step_free": True,
-                "sources": SOURCES, "checked": CHECKED, "timed": False}
+        fare = FARE
     else:
         return None
     minutes = sum(leg["minutes"] for leg in legs)
     option = {"legs": legs, "minutes": max(1, round(minutes)), "transfers": 0, "routes": [],
               "walk_m": sum(leg.get("metres", 0) for leg in legs), "stops": 0, "labels": [], "disrupted": [],
               "exits": [], "airtrain_only": True, "times_estimated": True,
-              "fare": {"total": 0.0, "omny_total": 0.0, "rides_paid": 0, "notes": []}}
-    if note:
-        option["airtrain"] = note
+              # The AirTrain is the whole trip, so its fare is the trip's total (Codex on #273: a "free" card beside
+              # an $8.75 note). Like a railroad ticket in fares.py: in `total`, never in `omny_total`. No option-level
+              # note: its "not included in the fare shown" would contradict the card. The step carries the fare.
+              "fare": {"total": fare, "omny_total": 0.0, "rides_paid": 0, "airtrain": fare,
+                       "notes": [AIRTRAIN_FARE_NOTE] if fare else []}}
     if leave_at is not None:
         option.update(leave_at=round(leave_at), arrive_at=round(leave_at + minutes * SECONDS_PER_MIN))
     elif arrive_at is not None:

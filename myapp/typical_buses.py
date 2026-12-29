@@ -95,7 +95,7 @@ def network(far_points, day, at_seconds, schedule=None, stations_near=None):
     # only stops on the same land as the end, as in the timed planner (A2-19): never a bus across the water;
     # and at the JFK terminals, only a stop along that terminal's frontage (CL-70, airtrain.walkable_stops)
     near_by_end = [airtrain.walkable_stops(p, landmass.nearest_shore(p, schedule.near(p, NEAR_END_METRES),
-                                                                     lambda f: schedule.stops[f[1]][1:3])[:NEAR_END_STOPS])
+                                                                     lambda f: schedule.stops[f[1]][1:3]))[:NEAR_END_STOPS]
                    for p in far_points]
 
     def gap(pi):
