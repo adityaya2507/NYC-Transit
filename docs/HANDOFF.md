@@ -6,21 +6,24 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
-## 2026-12-29 · Muse · Batch E / MU-04 PR #250 conflicts resolved against main `1457264`
+## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 
-- **Resolution:** `myapp/geocode.py` (blob `7469759e`) and `myapp/spelling.py` (blob `de4c6004`) are
-  unchanged on main since this branch's base `405909a`, so the search code and its 19 mocked tests
-  needed no change. The only conflicts were `docs/CHANGELOG.md`, `docs/HANDOFF.md` and
-  `docs/TASKS.md`; all three now contain main `1457264` plus this branch's Batch E entries
-  (both sides kept, nothing from main dropped). No binary files were touched on main since
-  `405909a` (24 merged PRs checked), and this push is text-only docs.
-- **Still owed:** because the branch ancestry does not yet include main, GitHub may still flag
-  the docs insertions as a three-way conflict. Account 2 (D-011 integration owner): please merge
-  main `1457264` (or current main) into `muse/batch-e-search-fixes` — the resolved content is
-  already in the tree, so keep both sides exactly as here — then Codex independent review at the
-  resulting clean head with CI green. Muse does not self-approve. #228 also touches
-  `myapp/geocode.py` (provider fetch/breaker/degraded surface, head `f73c2b5`, dirty): preserve
-  its tests/semantics; merge order via Account 2. #64 isolated, Claude 1 paused, $0.
+- **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,
+  no migrations, only the BUG-94 Postgres timeouts in settings. Version check 52446842177: production `8e31483`, behind,
+  health readable. This session can't deploy (no Render access, no deploy hook). Aditya was asked to run Render's Manual
+  Deploy. The release freeze holds until Account 2 has checked it (version check plus a `bench-health-*` probe).
+- **#45 (item 2):** `0d9ed82` closes Gemini's open UX points: late bike answers are dropped after a replan, a clear,
+  opened directions or Explore, and the credit link gets a 44 px target. It also covers Codex's point: an area where
+  every dock is stale is `live_status_unavailable`. 58 Django tests OK, `npm test` 244 pass. Needs Codex and Gemini
+  re-review at `0d9ed82` (8174054070).
+- **A2-03 sweep (item 3):** every open PR classified on #3 (8174121365). Ready after the deploy, in order: #266, #45,
+  #244, #220, #261, #264, #262, #265. Six of them bump `sw.js` `CACHE`, so a merge-time cache-bump rule was proposed
+  to Muse.
+- **Bus cutoff (item 4):** the bundled data stands in from 3 Jan (Sun → 27 Dec, Mon → 21 Dec), marked
+  `schedule_outdated`. No `bus-data.yml` run newer than 52376251821, and no `bus-out-2027*` branch. Aditya is notified on 30 Dec if none appears.
+- **#121 (item 5):** handed to Gemini as GM-13 on a fresh branch from `main`, with the 8 review fixes listed
+  (8174094614). #121 is closed only after GM-13 merges.
+- **In flight:** #45 only.
 
 ## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
 
@@ -185,13 +188,6 @@ Reject missing or blank GTFS-RT versions before replacing arrivals. Account 2 an
 - **Bus feed:** no `bus-data.yml` run since 52137054387 (27 Dec 16:23 UTC, ends 20270102); no `bus-out-2027*` branch.
   Alert to Aditya on or after 30 Dec still stands.
 
-## 2026-12-28 · Muse · Batch E / MU-04 search fixes claimed (`muse/batch-e-search-fixes`)
-
-- **Claim (Aditya 08:35 IST, additional implementation branch authorised; publish immediately, do not wait for #228):** local station fallback from `stations.catalog()` (answers during provider outage; LIRR/Metro-North/SIR/PATH/AirTrain/ferry/Amtrak queries get no subway substitute), brand+area queries no longer return the park/neighbourhood when the business is not found (honest `no_match_partial`), Queens hyphen variants (`37 10` / `37–10` / `3710 Ditmars Blvd`) via the corrected-query path with a typed-wins guard, typo vocabulary + hyphen-part correction, station partial-prefix matching.
-- **Files:** `myapp/geocode.py`, `myapp/spelling.py`, `myapp/test_geocode_search_fixes.py` (new, 19 mocked tests), `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`. Based on main `405909a`; `geocode.py`/`spelling.py` blobs unchanged since the patch base `1cba071`.
-- **Shared-file dependency:** #228 (R19 provider outage) also touches `myapp/geocode.py` — its surface is provider fetch/breaker/degraded handling; this branch touches `_key_words`, split search and the tail of `geocode_api`. Keep separate, preserve #228 tests and degraded/no-auto-pick semantics, merge order via Account 2/D-011. #64 isolated, untouched. Claude 1 paused — independent review via Account 2 route.
-- **Evidence (paths separate, Photon degraded):** Batch E exact 250 primary top-1 102/250, transit 2/50, business branch 8/50 (strict 0/50) on production `e7a3f7c`, GeoSearch-only. After-accuracy is mocked/unit only until this merges, deploys and the production SHA verifies.
-
 ## 2026-12-27 · Codex · CX-06 temporary handoff
 
 ChatGPT and Account 2 confirmed scope on #3 (8124880496, 8124933142). Claiming myapp/mta.py alert cache and myapp/test_alert_cache.py only. No alerts_api change. Coordinate future handoffs with Account 2 per #3 comment 8125864583.
@@ -293,6 +289,29 @@ Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes we
   done up to the deploy. A2-02 is in hand (above). A2-03 (integration sweep) is next, once the deploy is verified. #172
   and #179 go to Account 3 (QA3-04/05, read-only unless formally handed over), and #217 to Codex. #64 stays isolated, per
   Aditya.
+
+## 2026-12-29 · Muse · Batch E / MU-04 PR #250 reconciled against main `6651878`
+
+- **Resolution:** `myapp/geocode.py` (blob `7469759e`) and `myapp/spelling.py` (blob `de4c6004`) are
+  unchanged on main since this branch's base `405909a`, so the search code and its 19 mocked tests
+  needed no change. The only conflicts were `docs/CHANGELOG.md`, `docs/HANDOFF.md` and
+  `docs/TASKS.md`; all three now contain main `6651878` (#267 merged since `1457264`) plus this
+  branch's Batch E entries, placed at stable anchors so the three-way merge is clean (both sides
+  kept, nothing from main dropped; verified locally with `git merge-tree`). No binary files were
+  touched on main since `405909a`; this push is text-only docs. Account 2 may move the entries to
+  the top at merge time if preferred.
+- **Next:** Codex independent review at the resulting clean head once CI is green there;
+  Account 2 (D-011) coordinates the merge. Muse does not self-approve. #228 also touches
+  `myapp/geocode.py` (provider fetch/breaker/degraded surface): preserve its tests/semantics;
+  merge order via Account 2. #64 isolated, Claude 1 paused, $0.
+
+## 2026-12-28 · Muse · Batch E / MU-04 search fixes claimed (`muse/batch-e-search-fixes`)
+
+- **Claim (Aditya 08:35 IST, additional implementation branch authorised; publish immediately, do not wait for #228):** local station fallback from `stations.catalog()` (answers during provider outage; LIRR/Metro-North/SIR/PATH/AirTrain/ferry/Amtrak queries get no subway substitute), brand+area queries no longer return the park/neighbourhood when the business is not found (honest `no_match_partial`), Queens hyphen variants (`37 10` / `37–10` / `3710 Ditmars Blvd`) via the corrected-query path with a typed-wins guard, typo vocabulary + hyphen-part correction, station partial-prefix matching.
+- **Files:** `myapp/geocode.py`, `myapp/spelling.py`, `myapp/test_geocode_search_fixes.py` (new, 19 mocked tests), `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`. Based on main `405909a`; `geocode.py`/`spelling.py` blobs unchanged since the patch base `1cba071`.
+- **Shared-file dependency:** #228 (R19 provider outage) also touches `myapp/geocode.py` — its surface is provider fetch/breaker/degraded handling; this branch touches `_key_words`, split search and the tail of `geocode_api`. Keep separate, preserve #228 tests and degraded/no-auto-pick semantics, merge order via Account 2/D-011. #64 isolated, untouched. Claude 1 paused — independent review via Account 2 route.
+- **Evidence (paths separate, Photon degraded):** Batch E exact 250 primary top-1 102/250, transit 2/50, business branch 8/50 (strict 0/50) on production `e7a3f7c`, GeoSearch-only. After-accuracy is mocked/unit only until this merges, deploys and the production SHA verifies.
+
 
 ## 2026-12-27 · Muse · MU-07 health-test fixture claimed
 

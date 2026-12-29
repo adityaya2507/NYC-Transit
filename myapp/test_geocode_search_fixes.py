@@ -82,6 +82,19 @@ class LocalStationTests(unittest.TestCase):
         _, payload = run_api("Astoria", answers)
         self.assertEqual(names(payload), ["Astoria"])
 
+    def test_degraded_neighbourhood_query_offers_stations_marked_degraded(self):
+        # Codex integration finding (#250 review at 2c89433): with providers
+        # down/empty, a neighbourhood query is answered by the local station
+        # fallback. That is intentional, but it must stay visibly degraded
+        # and the results must be stations, never a silent wrong-area pick
+        # presented as the neighbourhood itself.
+        status, payload = run_api("Astoria", {}, degraded=True)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["status"], "ok")
+        self.assertIn("photon", payload["degraded"])
+        self.assertEqual(names(payload), ["Astoria-Ditmars Blvd station"])
+        self.assertEqual([r["category"] for r in payload["results"]], ["station"])
+
     def test_typo_station_via_correction(self):
         _, payload = run_api("Broadway Juntion station", {})
         self.assertEqual(names(payload)[0], "Broadway Junction station")

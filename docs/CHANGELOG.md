@@ -4,7 +4,6 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
-- Place search: station names now answer from a local station list even when search providers are down, a shop search no longer returns the nearby park or neighbourhood instead of the shop, Queens hyphenated addresses are recognised in space/dash/joined forms, and more misspellings are corrected (Batch E / MU-04).
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
@@ -29,6 +28,8 @@ deploys, move those lines under the deployed commit and date.
 - Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,
   so trips use real times straight away instead of typical times for 1–2 minutes after every wake.
 - CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
+
+- Place search: station names now answer from a local station list even when search providers are down, a shop search no longer returns the nearby park or neighbourhood instead of the shop, Queens hyphenated addresses are recognised in space/dash/joined forms, and more misspellings are corrected (Batch E / MU-04).
 
 - CX-47 checks station catalog revalidation and connection reuse through local Gunicorn.
 
