@@ -18,7 +18,8 @@ import {
   tripAhead, turnCue, turnList, unsureCueKey, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
-import { createVoice } from "./voice.js";
+import { createVoice, VOICE_KEY, VOICE_LANGS } from "./voice.js";
+export { VOICE_LANGS };
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-nav";
@@ -38,7 +39,6 @@ const WEAK_ACCURACY_M = 50; // worse than this: say the GPS is weak (and don't r
 const STALE_FIX_MS = 20000; // no fix for this long: grey dot, "last known position"
 const PROGRESS_STEP_M = 3; // redraw the walked/remaining split after moving this far
 const ROUTE_DONE = "#9aa3ad";
-const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "fr-HT", ru: "ru-RU" };
 const ARROWS = {
   left: "corner-up-left", right: "corner-up-right", "slight left": "arrow-up-left", "slight right": "arrow-up-right",
   "sharp left": "corner-up-left", "sharp right": "corner-up-right", uturn: "undo-2", straight: "arrow-up",
@@ -89,11 +89,13 @@ export function startNavigation(opts) {
   let headingUp = false;
   let watchId = null;
   let wakeLock = null;
+  const preferredVoice = () => { try { return localStorage.getItem(VOICE_KEY) || null; } catch (_) { return null; } };
   const voice = createVoice({
     synth: window.speechSynthesis,
     Utterance: window.SpeechSynthesisUtterance,
     lang: () => VOICE_LANGS[getLang()] || "en-US",
     muted,
+    preferredVoice,
   });
   let departures = null; // minutes until each live one, as of departuresAt
   let departuresAt = 0;

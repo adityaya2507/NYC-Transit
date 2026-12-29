@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVoice, expectedMs, MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS } from './voice.js';
+import {
+  chooseVoice, createVoice, expectedMs, normalizeSpeech, voicesForLang,
+  MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS,
+  VOICE_KEY, VOICE_PITCH, VOICE_RATE,
+} from './voice.js';
 
 // A fake speechSynthesis that behaves like the real one: cancel() stops the current utterance and
 // drops the ones waiting (firing no `end`, as Safari does), speak() queues.
@@ -153,4 +157,141 @@ test('cancel() stops everything, and an old utterance ending late changes nothin
   advance(60000);
   assert.deepEqual(heard, []);
   assert.equal(synth.speaking, false);
+});
+
+test('chooseVoice prefers natural voices, avoids cross-language fallback, and normalizeSpeech spells out transit names', () => {
+  const voices = [
+    { lang: 'en-US', name: 'Alex', localService: true, voiceURI: 'alex' },
+    { lang: 'en-US', name: 'Samantha Natural', localService: true, voiceURI: 'samantha' },
+    { lang: 'en-GB', name: 'Daniel Enhanced', localService: true, voiceURI: 'daniel' },
+  ];
+  assert.equal(chooseVoice(voices, 'en-US').voiceURI, 'samantha');
+  assert.equal(chooseVoice([{ lang: 'en-US', name: 'Samantha', voiceURI: 'samantha' }], 'bn-IN'), null);
+  assert.equal(chooseVoice([{ lang: 'en-US', name: 'Samantha', voiceURI: 'samantha' }], 'zh-CN'), null);
+  assert.equal(voicesForLang(voices, 'es-US').length, 0);
+  assert.equal(normalizeSpeech('Take the JFK AirTrain at NYC'), 'Take the J F K Air Train at New York');
+  assert.equal(normalizeSpeech('Take  LIRR  then MNR'), 'Take L I R R then M N R');
+});
+
+test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, language safety, and expanded watchdog timing', () => {
+  const voices = [
+    { lang: 'es-US', name: 'Monica', voiceURI: 'monica' },
+    { lang: 'es-MX', name: 'Paulina Enhanced', voiceURI: 'paulina' },
+    { lang: 'en-US', name: 'Samantha Natural', voiceURI: 'samantha' },
+  ];
+  let lang = 'es-US';
+  let chosen = 'monica';
+  const spoken = [];
+  const synth = {
+    speaking: false, pending: false, paused: false,
+    getVoices: () => voices,
+    speak(u) { spoken.push(u); u.onend?.(); },
+    cancel() {}, resume() {},
+  };
+  class Utterance { constructor(text) { this.text = text; } }
+  const voice = createVoice({ synth, Utterance, lang: () => lang, preferredVoice: () => chosen });
+  voice.say('Take LIRR');
+  assert.equal(spoken[0].text, 'Take L I R R');
+  assert.equal(spoken[0].rate, VOICE_RATE);
+  assert.equal(spoken[0].pitch, VOICE_PITCH);
+  assert.equal(spoken[0].voice.voiceURI, 'monica');
+  chosen = 'paulina';
+  voice.say('Next stop');
+  assert.equal(spoken[1].voice.voiceURI, 'paulina');
+  // Switching to Bengali ignores saved Spanish voice and falls back to null (browser default for lang)
+  lang = 'bn-IN';
+  voice.say('পরের স্টপ');
+  assert.equal(spoken[2].voice, undefined);
+  assert.equal(expectedMs(normalizeSpeech('Take LIRR')), expectedMs('Take L I R R'));
+});
+
+test('GM-13 voice i18n keys exist in all six languages and settings UI handles toggle, picker, voiceschanged, preview, and reset', async () => {
+  const { parseHTML } = await import('linkedom');
+  const { LANGUAGES } = await import('./i18n.js');
+  const { NAV_STRINGS } = await import('./i18n-nav.js');
+  for (const code of Object.keys(LANGUAGES)) {
+    for (const key of ['set.voice', 'set.voiceHint', 'set.voicePick', 'set.voiceAuto', 'set.voicePreview', 'set.voiceSample']) {
+      assert.ok(NAV_STRINGS[code][key], `${code} has ${key}`);
+    }
+  }
+
+  const { document, window: win } = parseHTML('<!doctype html><html><body></body></html>');
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevStorage = globalThis.localStorage;
+  const store = new Map([[VOICE_KEY, 'v2']]);
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  let list = [];
+  const listeners = new Map();
+  const previewSpoken = [];
+  class Utterance { constructor(text) { this.text = text; } }
+  Object.defineProperty(win, 'SpeechSynthesisUtterance', { value: Utterance, configurable: true });
+  Object.defineProperty(win, 'CustomEvent', {
+    value: class CustomEvent extends win.Event {
+      constructor(type, init = {}) { super(type, init); this.detail = init.detail; }
+    },
+    configurable: true,
+  });
+  Object.defineProperty(win, 'speechSynthesis', {
+    value: {
+      paused: false,
+      getVoices: () => list,
+      addEventListener: (ev, fn) => listeners.set(ev, fn),
+      removeEventListener: (ev, fn) => { if (listeners.get(ev) === fn) listeners.delete(ev); },
+      cancel() {}, resume() {},
+      speak(u) { previewSpoken.push(u); },
+    },
+    configurable: true,
+  });
+  // linkedom <dialog> needs showModal() and close() stubs
+  win.HTMLElement.prototype.showModal = function showModal() { this.setAttribute('open', ''); };
+  win.HTMLElement.prototype.close = function close() {
+    this.removeAttribute('open');
+    this.dispatchEvent(new win.Event('close'));
+  };
+  globalThis.window = win;
+  globalThis.document = document;
+  globalThis.localStorage = storage;
+
+  try {
+    const { openNavSettings, resetNavSettings } = await import('./nav-settings.js');
+    const dialog = openNavSettings();
+    const toggleInput = dialog.querySelector('.set-toggle input[type="checkbox"]');
+    assert.ok(toggleInput, 'voice on/off toggle kept');
+    const select = dialog.querySelector('#set-voice-select');
+    assert.ok(select, 'voice select exists');
+    assert.ok(dialog.querySelector('label[for="set-voice-select"]'), 'select has explicit label');
+    assert.equal(select.options[0].value, '');
+    assert.equal(select.options[0].textContent, NAV_STRINGS.en['set.voiceAuto']);
+    assert.equal(select.options.length, 1, 'starts with Automatic when getVoices() is []');
+
+    // Async voiceschanged populates matching voices and restores saved selection
+    list = [
+      { lang: 'en-US', name: 'Fred', voiceURI: 'v1' },
+      { lang: 'en-US', name: 'Ava Natural', voiceURI: 'v2', localService: true },
+      { lang: 'bn-IN', name: 'Tanisha', voiceURI: 'v3' },
+    ];
+    listeners.get('voiceschanged')?.();
+    assert.equal(select.options.length, 3, 'filtered to English voices + Automatic');
+    assert.equal(select.value, 'v2', 'restored saved voiceURI');
+
+    dialog.querySelector('.set-voice-row .btn').click();
+    assert.equal(previewSpoken.length, 1);
+    assert.equal(previewSpoken[0].rate, VOICE_RATE);
+    assert.equal(previewSpoken[0].pitch, VOICE_PITCH);
+    assert.equal(previewSpoken[0].voice.voiceURI, 'v2');
+
+    resetNavSettings();
+    assert.equal(storage.getItem(VOICE_KEY), null);
+    dialog.close();
+    assert.equal(listeners.has('voiceschanged'), false, 'listener cleaned up on close');
+  } finally {
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
+    globalThis.localStorage = prevStorage;
+  }
 });

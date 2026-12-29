@@ -22,11 +22,59 @@ export const MAX_QUEUED = 4;
 export const CHARS_PER_SECOND = 10; // slow speech, so a long sentence isn't cut as "stuck"
 export const STUCK_MARGIN_MS = 4000;
 export const RESTART_DELAY_MS = 60; // after cancel(), Chrome can drop an immediate speak()
+export const VOICE_KEY = "nyc-transit-nav-voice";
+export const VOICE_RATE = 0.92;
+export const VOICE_PITCH = 1;
+export const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "fr-HT", ru: "ru-RU" };
+
+/** Make NYC transit abbreviations and names natural for speech synthesis without changing display text. */
+export function normalizeSpeech(text) {
+  return String(text || "")
+    .replace(/\s+/g, " ")
+    .replace(/\bJFK\b/g, "J F K")
+    .replace(/\bNYC\b/g, "New York")
+    .replace(/\bAirTrain\b/g, "Air Train")
+    .replace(/\bLIRR\b/g, "L I R R")
+    .replace(/\bMNR\b/g, "M N R")
+    .trim();
+}
+
+function normLang(code) {
+  return String(code || "").trim().toLowerCase().replace(/_/g, "-");
+}
+
+/** Score a speech synthesis voice for a BCP-47 tag; returns 0 when the language does not match. */
+export function voiceScore(voice, code) {
+  const want = normLang(code || "en-US");
+  const have = normLang(voice?.lang);
+  if (!want || !have) return 0;
+  let score = have === want ? 100 : have.split("-")[0] === want.split("-")[0] ? 50 : 0;
+  if (!score) return 0;
+  const name = String(voice?.name || "").toLowerCase();
+  if (/natural|enhanced|premium|neural|wavenet|siri/.test(name)) score += 40;
+  if (/compact|novelty|boing|bad news|good news|whisper/.test(name)) score -= 30;
+  if (voice?.localService) score += 15;
+  return Math.max(1, score);
+}
+
+/** Return voices matching the target language ordered by quality. */
+export function voicesForLang(voices, code) {
+  return (voices || [])
+    .map((voice, index) => ({ voice, index, score: voiceScore(voice, code) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((item) => item.voice);
+}
+
+/** Pick the highest-scoring voice for `code`, or null when none matches (never fall back across languages). */
+export function chooseVoice(voices, code) {
+  return voicesForLang(voices, code)[0] || null;
+}
 
 export const expectedMs = (text) => Math.round((text.length / CHARS_PER_SECOND) * 1000) + STUCK_MARGIN_MS;
 
 /**
- * opts: {synth, Utterance, lang(), muted(), now(), setTimer(fn, ms), clearTimer(id)}.
+ * opts: {synth, Utterance, lang(), muted(), preferredVoice?(), now(), setTimer(fn, ms), clearTimer(id)}.
  * Returns {say(text, {priority}), cancel(), resume(), state()}.
  */
 export function createVoice(opts = {}) {
@@ -37,6 +85,9 @@ export function createVoice(opts = {}) {
   const clearTimer = opts.clearTimer || ((id) => clearTimeout(id));
   const muted = opts.muted || (() => false);
   const lang = opts.lang || (() => "en-US");
+  const preferredVoice = typeof opts.preferredVoice === "function"
+    ? opts.preferredVoice
+    : () => opts.preferredVoice || null;
   let queue = []; // {text, priority, at}
   let current = null; // {text, priority, utterance, watchdog}
   let restart = null; // pending timer after a cancel
@@ -47,8 +98,12 @@ export function createVoice(opts = {}) {
   function voiceFor(code) {
     try {
       const voices = synth.getVoices?.() || [];
-      const base = code.split("-")[0];
-      return voices.find((v) => v.lang === code) || voices.find((v) => (v.lang || "").split(/[-_]/)[0] === base) || null;
+      const wanted = preferredVoice();
+      if (wanted) {
+        const chosen = voices.find((v) => v.voiceURI === wanted || v.name === wanted);
+        if (chosen && voiceScore(chosen, code) > 0) return chosen;
+      }
+      return chooseVoice(voices, code);
     } catch (_) {
       return null;
     }
@@ -63,10 +118,13 @@ export function createVoice(opts = {}) {
 
   function start(item) {
     const code = lang();
+    const spoken = normalizeSpeech(item.text);
     let u;
     try {
-      u = new Utterance(item.text);
+      u = new Utterance(spoken);
       u.lang = code;
+      u.rate = VOICE_RATE;
+      u.pitch = VOICE_PITCH;
       const voice = voiceFor(code);
       if (voice) u.voice = voice;
     } catch (_) {
@@ -90,7 +148,7 @@ export function createVoice(opts = {}) {
         if (current !== entry) return;
         try { synth.cancel(); } catch (_) {}
         finish(entry);
-      }, expectedMs(item.text));
+      }, expectedMs(spoken));
     }
   }
 
