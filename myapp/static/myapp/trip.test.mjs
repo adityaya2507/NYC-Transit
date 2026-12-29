@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, savedPlanSuits, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
 import { setLang } from './i18n.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
@@ -211,4 +211,19 @@ test('the train after a shuttle bus says free re-entry is unconfirmed (D-014)', 
   const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('./i18n-nav.js', import.meta.url), 'utf8'));
   assert.equal((src.match(/"shuttle\.reentry":/g) || []).length, 6); // every language
   assert.match(src, /"shuttle\.reentry": "Included: re-entry after the shuttle bus is usually free/);
+});
+
+test('offline, a step-free search uses only a plan saved from a step-free search (A2-20)', () => {
+  const data = {};
+  const store = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+  const a = { id: '317' }, b = { id: '338' }, c = { id: '119' };
+  savePlan(a, b, { options: [{ minutes: 20 }], step_free_request: false }, 1000, store); // ordinary search
+  savePlan(a, c, { options: [{ minutes: 25 }], step_free_request: true }, 1000, store); // step-free search
+  const ordinary = savedPlan(a, b, 2000, store), stepFree = savedPlan(a, c, 2000, store);
+  assert.equal(savedPlanSuits(ordinary, { stepFree: true }), false);
+  assert.equal(savedPlanSuits(ordinary, { stepFree: false }), true);
+  assert.equal(savedPlanSuits(stepFree, { stepFree: true }), true);
+  assert.equal(savedPlanSuits(stepFree, { stepFree: false }), true); // a step-free plan suits anyone
+  assert.equal(savedPlanSuits({ options: [{}], saved_at: 1 }, { stepFree: true }), false); // an older save that doesn't say
+  assert.equal(savedPlanSuits(null, { stepFree: false }), false);
 });

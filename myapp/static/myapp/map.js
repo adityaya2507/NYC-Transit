@@ -16,7 +16,7 @@ import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
-  notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan,
+  notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlanSuits,
   stepFreeNotes,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
@@ -1184,7 +1184,9 @@ async function maybePlan() {
     result = await planBetween(tripFrom, tripTo, request);
   } catch (err) {
     // No connection (or the server is down): the plan kept from earlier for this trip, clearly marked.
-    const kept = seq === planSeq ? savedPlan(tripFrom, tripTo) : null;
+    // A step-free search never falls back to a plan that wasn't made step-free (A2-20).
+    const saved = seq === planSeq ? savedPlan(tripFrom, tripTo) : null;
+    const kept = savedPlanSuits(saved, { stepFree }) ? saved : null;
     if (kept) {
       track("trip_offline_plan");
       tripResult = kept;
@@ -1208,7 +1210,7 @@ async function maybePlan() {
   if (seq !== planSeq || asked.from !== tripFrom || asked.to !== tripTo) return;
   tripResult = result;
   track(result.options?.length ? "trip_ok" : "trip_none");
-  if (result.options?.length) { addRecentTrip(tripFrom, tripTo); savePlan(tripFrom, tripTo, result); }
+  if (result.options?.length) { addRecentTrip(tripFrom, tripTo); savePlan(tripFrom, tripTo, { ...result, step_free_request: stepFree }); }
   renderQuickPicks();
   renderTripOptions();
   walking.then((walk) => {
@@ -1356,6 +1358,8 @@ function renderTripOptions() {
     warnings.unshift(notice);
   }
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
+  // a saved step-free plan was checked against the elevators as they were then, not now (A2-20)
+  if (tripResult.saved_at && tripResult.step_free_request) warnings.push(el("p", "trip-advisory saved-plan", t("warn.elevatorsUnavailable")));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
   if (chosen.airtrain) { // this option takes the AirTrain: its own fare, not in the total (airtrain.py)

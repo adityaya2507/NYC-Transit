@@ -62,6 +62,12 @@ export function savedPlan(from, to, now = Date.now(), store = globalThis.localSt
   } catch (_) { return null; }
 }
 
+/** Whether a saved plan may answer this search offline (A2-20): a step-free search takes only a plan that was
+ * itself made step-free. A plan from an ordinary search, or an older save that doesn't say, may use stairs. */
+export function savedPlanSuits(plan, { stepFree } = {}) {
+  return !!plan && (!stepFree || plan.step_free_request === true);
+}
+
 /** The routing choices kept in Navigation settings -> what /api/trip/ takes ({ avoid: [...], maxWalk }). */
 export function routingPrefs(settings = {}) {
   const avoid = [["avoidBus", "bus"], ["avoidRail", "rail"], ["avoidFerry", "ferry"]].filter(([k]) => settings[k]).map(([, v]) => v);

@@ -256,6 +256,33 @@ def scenarios(browser, base, out):
         assert not bad, f"step-free trip uses non-accessible stations {bad}"
         return f"{len(data['options'])} step-free options, all boarding/alighting stations accessible"
 
+    def offline_step_free(page):
+        # A2-20 (Accounts 3 and 4): with no connection, a step-free search fell back to the plan kept from an
+        # ordinary search, which may use stairs. Now it says it couldn't plan; a plan saved step-free is shown, with
+        # a note that elevator outages aren't known.
+        cards = page.locator("#trip-results .trip-option-open")
+
+        def step_free(on):
+            page.evaluate("on => { const box = document.getElementById('trip-step-free'); box.checked = on;"
+                          " box.dispatchEvent(new Event('change', { bubbles: true })); }", on)
+
+        page.goto(base + "/plan/?from=317&to=338&step_free=0", wait_until="load")
+        cards.first.wait_for(timeout=30_000)  # an ordinary plan, now kept on the device
+        page.route("**/api/trip/**", lambda route: route.abort())
+        step_free(True)
+        page.locator("#trip-results .card-error").wait_for(timeout=30_000)
+        assert page.locator(".saved-plan").count() == 0, "an ordinary saved plan answered a step-free search"
+        page.unroute("**/api/trip/**")
+        page.goto(base + "/plan/?from=317&to=338&step_free=1", wait_until="load")
+        cards.first.wait_for(timeout=30_000)  # a step-free plan, kept too
+        page.route("**/api/trip/**", lambda route: route.abort())
+        step_free(False)
+        step_free(True)
+        page.locator(".saved-plan").first.wait_for(timeout=30_000)
+        notes = " ".join(page.locator(".saved-plan").all_inner_texts())
+        assert "levator" in notes, f"no elevator note on a saved step-free plan: {notes}"
+        return "ordinary saved plan refused for step-free; step-free saved plan shown with the elevator note"
+
     def arrivals_fixture(available):
         """A fresh /api/arrivals/ answer for Times Sq-42 St, so the board scenarios don't depend on the MTA's
         live 1/2/3 feed (on 28 Dec it froze for over an hour and the honest "unavailable" card failed the run)."""
@@ -363,6 +390,7 @@ def scenarios(browser, base, out):
     scenario("update-notice", update_notice)
     scenario("map-layers", map_layers)
     scenario("step-free", step_free)
+    scenario("offline-step-free", offline_step_free)
     scenario("station-board", board)
     scenario("station-board-unavailable", board_unavailable)
     scenario("offline", offline)
