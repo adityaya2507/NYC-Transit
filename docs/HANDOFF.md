@@ -6,6 +6,25 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
+
+- **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,
+  no migrations, only the BUG-94 Postgres timeouts in settings. Version check 52446842177: production `8e31483`, behind,
+  health readable. This session can't deploy (no Render access, no deploy hook). Aditya was asked to run Render's Manual
+  Deploy. The release freeze holds until Account 2 has checked it (version check plus a `bench-health-*` probe).
+- **#45 (item 2):** `0d9ed82` closes Gemini's open UX points: late bike answers are dropped after a replan, a clear,
+  opened directions or Explore, and the credit link gets a 44 px target. It also covers Codex's point: an area where
+  every dock is stale is `live_status_unavailable`. 58 Django tests OK, `npm test` 244 pass. Needs Codex and Gemini
+  re-review at `0d9ed82` (8174054070).
+- **A2-03 sweep (item 3):** every open PR classified on #3 (8174121365). Ready after the deploy, in order: #266, #45,
+  #244, #220, #261, #264, #262, #265. Six of them bump `sw.js` `CACHE`, so a merge-time cache-bump rule was proposed
+  to Muse.
+- **Bus cutoff (item 4):** the bundled data stands in from 3 Jan (Sun → 27 Dec, Mon → 21 Dec), marked
+  `schedule_outdated`. No `bus-data.yml` run newer than 52376251821, and no `bus-out-2027*` branch. Aditya is notified on 30 Dec if none appears.
+- **#121 (item 5):** handed to Gemini as GM-13 on a fresh branch from `main`, with the 8 review fixes listed
+  (8174094614). #121 is closed only after GM-13 merges.
+- **In flight:** #45 only.
+
 ## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
 
 - **Nothing merged.** Aditya's hold on #28 and #179 stands. #28's head `96011d7` still needs Codex's re-review;
