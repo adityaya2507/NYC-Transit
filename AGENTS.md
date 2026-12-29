@@ -9,7 +9,7 @@ Every agent reads it, and the files it points to, before starting any task.
 |---|---|---|
 | **Aditya** (adityaya2507) | Founder, final decision-maker | Priorities, accounts, keys, money, major business decisions |
 | **ChatGPT** | Engineering management and architecture | Product design, architecture review, task assignment, quality control. Reviews PRs; does not push code |
-| **Claude** (Account 1) | Implementation | Core routing, navigation and reliability |
+| **Claude** (Account 1) | Implementation | Core routing, fares and reliability: the planners, timetable, transfers, airport access, journey mode and trip cards (walking navigation is Account 4's) |
 | **Claude** (Account 2) | Implementation | Infrastructure, maps, deployment reliability and new transport modes |
 | **Claude** (Account 4) | Implementation (from 29 Dec 2026, Aditya) | Walking navigation: walking routes, the walk legs of trips, and live walking guidance (see the ownership table) |
 | **Codex** | Implementation | Backend performance, database and caching |
@@ -27,7 +27,7 @@ time without agreeing first in `docs/HANDOFF.md` (or on the GitHub issue).
 | Walking routing | `myapp/router.py`, `walking.py` | Claude (Account 4) |
 | Walking navigation (walk legs, GPS matching, walking cues, reroutes, arrival) | `static/myapp/walk.js`, `nav-core.js`, `nav-live.js` (walking stages; a ride or change stage is shared with the planner owner), `active-nav.css` (shared with Gemini), `e2e/nav_sim.py` (with Muse) | Claude (Account 4) |
 | Voice and navigation settings | `static/myapp/voice.js`, `nav-settings.js` | Gemini during GM-13, then Claude (Account 4) |
-| Journey mode and trip cards | `static/myapp/journey.js`, `trip.js` | Claude |
+| Journey mode and trip cards | `static/myapp/journey.js`, `trip.js` | Claude (Account 1); others claim in HANDOFF first (Account 4 holds the N1 `shift` line, Account 2 the offline saved-plan check from A2-20) |
 | Map rendering (base map, tiles, layers, zoom rendering, live trains) | `static/myapp/map.js`, `map-layers.js`, `live-trains.js`, `myapp/map_data.py` | Claude |
 | Buses, LIRR, ferry and new modes (Metro-North, PATH, NYC Ferry, Citi Bike) | `myapp/buses.py`, `bustime.py`, `lirr.py`, `ferry.py`, `trains.py`, `arrivals.py` | Claude |
 | Backend architecture, start-up, caching, deploys, CI reliability | `myapp/views.py`, `mta.py`, `lines.py`, `nyctransit/settings.py`, `render.yaml`, `Procfile`, `docs/deploy-and-rollback.md` | Claude |
