@@ -6,6 +6,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
+## 2026-12-29 · CX-52 · f6e69a6
+
+Three passes of 300 journeys had matching option digests and no checker failures. Two step-free cases per pass returned no answer. Six replay tests passed. [Reproduce locally](cx52/README.md). No production traffic or full application suite in this focused replay.
+
 ## 2026-12-28 · Account 2 · e2e station-board fixture (base `10651cd`)
 
 Local gunicorn (DJANGO_DEBUG=0) with no route to the MTA's feeds at all (the sandbox refuses `api-endpoint.mta.info`), so the

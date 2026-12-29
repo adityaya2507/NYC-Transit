@@ -32,18 +32,20 @@ def summary(name, rows):
     # Planned work excluded from engine counters for compatibility with the first capture.
     counted = [x for x in rows if x["kind"] != "planned_work"]
     print(name, len(rows), round(statistics.median(ms), 1), round(ms[math.ceil(.95 * len(ms))-1], 1),
-          round(ms[-1], 1), sum(x["queries"] for x in rows), sum(x["refused"] for x in rows),
-          max(x["peak_kib"] for x in rows), sum(x["calls"] for x in counted),
-          round(sum(x["raptor_ms"] for x in counted) / 1000, 2))
+          round(ms[-1], 1), round(statistics.median(x["cpu_ms"] for x in rows), 1),
+          sum(x["queries"] for x in rows), sum(x["refused"] for x in rows),
+          max(x["peak_kib"] for x in rows), sum(x["calls"] for x in counted) if counted else "-",
+          round(sum(x["raptor_ms"] for x in counted) / 1000, 2) if counted else "-")
 
 
 if __name__ == "__main__":
     load, *rows = map(json.loads, sys.stdin)
     check(rows)
     print(load)
-    print("cohort n p50_ms p95_ms max_ms sql refused peak_kib calls raptor_s")
+    print("cohort n p50_ms p95_ms max_ms cpu_p50_ms sql refused peak_kib calls raptor_s")
     for i in range(3):
         summary(i, [r for r in rows if r["repeat"] == i])
+    summary("warm", [r for r in rows if r["repeat"] or r["position"]])
     for kind in KINDS:
         summary(kind, [r for r in rows if r["kind"] == kind])
     grouped = {r["index"]: set() for r in rows}
