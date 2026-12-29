@@ -176,15 +176,40 @@ def fetch(a, b):
 
 MAX_ALTERNATIVES = 2
 ALTERNATIVE_MAX_EXTRA = 1.3  # other ways at most 30% longer than the best are worth showing
+# A4-03 (Account 4's audit, Codex on #3): the router's answer is a walk only if it walks. Every step on foot (a ferry
+# step isn't a walk), and its ends no further than this from the points asked for and on the same land: a route
+# snapped 1,288 m away across the harbour (Governors Island -> the Battery) isn't a walk from Governors Island.
+WALK_MODE = "walking"
+WALK_SNAP_MAX_M = 250
 
 
-def simplify_route(data):
+def _walks(route, a, b):
+    """Is this OSRM route really a walk from a to b ((lat, lon) each)?"""
+    for leg in route.get("legs", []):
+        for step in leg.get("steps", []):
+            if step.get("mode", WALK_MODE) != WALK_MODE:
+                return False
+    coords = route.get("geometry", {}).get("coordinates", [])
+    if not coords:
+        return False
+    for asked, (lon, lat) in ((a, coords[0]), (b, coords[-1])):
+        if km_between(asked, (lat, lon)) * 1000 > WALK_SNAP_MAX_M or landmass.reach(asked, (lat, lon)) != landmass.SAME:
+            return False
+    return True
+
+
+def simplify_route(data, a=None, b=None):
     """OSRM response -> what the app needs: distance, time, the line to draw, and the steps,
-    plus up to two reasonable other ways ("alternatives") from the same answer."""
+    plus up to two reasonable other ways ("alternatives") from the same answer. With the points asked for (a, b),
+    routes that aren't walks (a ferry step, an end snapped too far or across water) are left out; if none is left,
+    it's no route (ValueError), as when the router finds none."""
     if data.get("code") != "Ok" or not data.get("routes"):
         raise ValueError(data.get("code") or "no route")
-    best = _one_route(data["routes"][0])
-    others = [_one_route(r) for r in data["routes"][1:1 + MAX_ALTERNATIVES]]
+    routes = data["routes"] if a is None or b is None else [r for r in data["routes"] if _walks(r, a, b)]
+    if not routes:
+        raise ValueError("no walking route")
+    best = _one_route(routes[0])
+    others = [_one_route(r) for r in routes[1:1 + MAX_ALTERNATIVES]]
     best["alternatives"] = [o for o in others if o["duration_s"] <= best["duration_s"] * ALTERNATIVE_MAX_EXTRA]
     return best
 
@@ -214,6 +239,8 @@ def _one_route(route):
 
 def walk(a, b):
     """A walking route from a to b ((lat, lon) each): routed if we can, otherwise an estimate."""
+    if landmass.reach(a, b) is None:
+        raise AcrossWater  # no walk exists, so don't ask the router or the cache: whatever they say isn't one (A4-03)
     key = (a, b)
     now = time.time()
     with _cache_lock:
@@ -234,7 +261,7 @@ def walk(a, b):
         return hit[1] if hit else estimate(a, b)
     try:
         try:
-            result = simplify_route(fetch(a, b))
+            result = simplify_route(fetch(a, b), a, b)
         except RouterBusy:
             note("walk_busy")
             return estimate(a, b)

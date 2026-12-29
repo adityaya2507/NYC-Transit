@@ -241,9 +241,20 @@ class SharedRefreshTests(SimpleTestCase):
             self.assertIsNot(answers[name], self.OLD)
 
     def test_a_failed_refresh_across_water_is_no_walk_for_either(self):
-        answers = self.two_callers(JERSEY_CITY, WTC, OSError("down"))
+        # City Island -> Pelham Bay Park: the router may route it over the bridge, but the straight-line estimate after
+        # a failed refresh is refused, and neither caller gets the expired route
+        answers = self.two_callers(CITY_ISLAND, (40.8526, -73.8282), OSError("down"))
         self.assertIsInstance(answers["first"], self.walking.AcrossWater)
         self.assertIsInstance(answers["second"], self.walking.AcrossWater)
+
+    def test_open_water_never_reaches_the_cache_or_the_router(self):
+        # A4-03: Jersey City -> WTC has no walk at all, so not even a cached or fresh routed answer is used
+        key = (JERSEY_CITY, WTC)
+        self.walking._answers[key] = (self.time.time(), self.OLD)
+        with patch.object(self.walking, "fetch") as fetch:
+            with self.assertRaises(self.walking.AcrossWater):
+                self.walking.walk(*key)
+        fetch.assert_not_called()
 
     def test_a_successful_refresh_is_shared(self):
         answers = self.two_callers(self.TIMES_SQ, self.BRYANT_PARK, self.NEW)
@@ -325,3 +336,74 @@ class TypicalBusEndTests(SimpleTestCase):
 
     def test_jersey_city_still_has_nothing(self):
         self.assertEqual(self.typical(10, location=JERSEY_CITY, goal_point=WTC)["options"], [])
+
+
+class RoutedAnswerIsAWalkTests(SimpleTestCase):
+    """A4-03 (Account 4's audit; Codex's FAIL on e0cc6f4, #3 8195094712): with the router up, an answer with a ferry step,
+    or one snapped 1,288 m away across the harbour, came back as a checked walk ("20 min · Walking is faster")."""
+
+    WHITEHALL = (40.7031, -74.0131)
+    MIDTOWN_A, MIDTOWN_B = (40.7580, -73.9855), (40.7536, -73.9832)
+
+    def setUp(self):
+        import time
+        from django.core.cache import cache
+        from myapp import walking
+        walking._answers.clear()
+        cache.clear()
+        walking._tally.clear()
+        walking._flushed[0] = time.time()
+        self.walking = walking
+
+    @staticmethod
+    def route(start, end, mode="walking", metres=1600):
+        coords = [[start[1], start[0]], [end[1], end[0]]]
+        step = {"name": "Harbor connection", "distance": metres, "duration": metres * 0.75, "mode": mode,
+                "maneuver": {"type": "depart", "modifier": "", "location": coords[0]}}
+        return {"distance": metres, "duration": metres * 0.75, "geometry": {"coordinates": coords}, "legs": [{"steps": [step]}]}
+
+    def get(self, a, b, routes):
+        with patch.object(self.walking, "fetch", return_value={"code": "Ok", "routes": routes}), \
+                patch.object(self.walking, "_over_limit", return_value=False):
+            return self.client.get("/api/walk/", {"from": f"{a[0]},{a[1]}", "to": f"{b[0]},{b[1]}", "v": "2"})
+
+    def test_governors_island_to_whitehall_is_no_walk_whatever_the_router_says(self):
+        for routes in ([self.route(GOVERNORS_ISLAND, self.WHITEHALL, mode="ferry")],
+                       [self.route((40.7010, -74.0150), self.WHITEHALL)],  # snapped 1,288 m away, on Manhattan
+                       [self.route(GOVERNORS_ISLAND, self.WHITEHALL)]):    # even a clean-looking walk: there's none
+            for a, b in ((GOVERNORS_ISLAND, self.WHITEHALL), (self.WHITEHALL, GOVERNORS_ISLAND)):
+                self.walking._answers.clear()
+                response = self.get(a, b, routes)
+                self.assertEqual(response.status_code, 503, (a, b))
+                self.assertTrue(response.json()["across_water"])
+                self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_a_ferry_step_is_not_a_walk_on_one_piece_of_land(self):
+        # same land, so with no walkable route the answer is the labelled estimate, never the ferry route
+        response = self.get(self.MIDTOWN_A, self.MIDTOWN_B, [self.route(self.MIDTOWN_A, self.MIDTOWN_B, mode="ferry", metres=600)])
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["estimated"])
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertNotIn((self.MIDTOWN_A, self.MIDTOWN_B), self.walking._answers)
+
+    def test_an_end_snapped_too_far_is_not_this_walk(self):
+        far = (self.MIDTOWN_A[0] + 0.004, self.MIDTOWN_A[1])  # ~445 m north
+        response = self.get(self.MIDTOWN_A, self.MIDTOWN_B, [self.route(far, self.MIDTOWN_B, metres=900)])
+        self.assertTrue(response.json()["estimated"])
+
+    def test_a_bad_alternative_is_dropped_and_the_good_route_kept(self):
+        good = self.route(self.MIDTOWN_A, self.MIDTOWN_B, metres=600)
+        ferry = self.route(self.MIDTOWN_A, self.MIDTOWN_B, mode="ferry", metres=650)
+        data = self.get(self.MIDTOWN_A, self.MIDTOWN_B, [good, ferry]).json()
+        self.assertFalse(data["estimated"])
+        self.assertEqual(data["alternatives"], [])
+        # and a good alternative behind a bad first answer becomes the route
+        data = self.get((40.7581, -73.9856), self.MIDTOWN_B, [ferry, good]).json()
+        self.assertFalse(data["estimated"])
+        self.assertEqual(data["distance_m"], 600)
+
+    def test_a_routed_walk_over_a_bridge_is_kept(self):
+        pelham = (40.8526, -73.8282)
+        for a, b in ((CITY_ISLAND, pelham), (pelham, CITY_ISLAND)):
+            data = self.get(a, b, [self.route(a, b, metres=1900)]).json()
+            self.assertFalse(data["estimated"], (a, b))

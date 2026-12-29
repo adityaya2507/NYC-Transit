@@ -71,7 +71,11 @@ class AirportWalkTests(SimpleTestCase):
                 self.assertTrue(response.json()["estimated"])
 
     def test_the_rest_of_the_city_is_unchanged(self):
-        with patch.object(walking, "fetch", return_value=ROUTED):
+        # a routed answer that starts and ends where asked: since A4-03, a route snapped far from the asked points (the
+        # shared ROUTED fixture is drawn at JFK) isn't taken as the walk
+        def routed(a, b):
+            return {**ROUTED, "routes": [{**ROUTED["routes"][0], "geometry": {"coordinates": [[a[1], a[0]], [b[1], b[0]]]}}]}
+        with patch.object(walking, "fetch", side_effect=routed):
             for a, b in ((TIMES_SQ, GRAND_CENTRAL), (HOWARD_BEACH, (40.6650, -73.8300))):
                 response = self.get(a, b)
                 self.assertEqual(response.status_code, 200)

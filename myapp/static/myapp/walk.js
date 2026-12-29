@@ -37,7 +37,8 @@ export const isStreetWalk = (leg) => leg?.kind === "walk" && !leg.transfer && !!
 /** Which walking rules this code expects (A2-22). Sent with every /api/walk/ request, so a walk the browser kept
  *  under older rules (they were cacheable for a day) is never reused; and saved trips and navigation carry it, so
  *  one saved under older rules isn't either. Bump it whenever the server's walking or access rules change.
- *  2: no walk across water (A2-19), none from a JFK terminal (CL-70), no straight line for an unchecked walk (N9). */
+ *  2: no walk across water (A2-19), none from a JFK terminal (CL-70), no straight line for an unchecked walk (N9), and
+ *  no routed answer with a ferry step or an end snapped far away or across water (A4-03). All shipped together. */
 export const ROUTING_RULES_VERSION = 2;
 
 /** The walk between two points; cached for the page's life (and by the server/browser for a day). */
