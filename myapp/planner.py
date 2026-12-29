@@ -582,8 +582,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     rail_station = lambda sid: sid in lirr
     starts = tr.walk_limit(starts, max_walk_m, seconds=True, group=rail_station)
     goals = dict(tr.walk_limit(list(goals.items()), max_walk_m, seconds=True, group=rail_station))
-    if not starts or not goals:
-        return {"options": []}
+    # No station on foot at one end (Rikers Island, Bayonne, Governors Island: A2-19) isn't "no route" yet: a bus or
+    # ferry there may still go (the Q100, the S89, NYC Ferry). That's decided once their stops are added below.
+    no_station_start, no_station_goal = not starts, not goals
 
     excluded = {r.upper() for r in exclude} | ({ferry.ROUTE} if "ferry" in avoid else set())
     closed = {r for r, status in problems.items() if status in tr.CLOSED_STATUSES}
@@ -610,8 +611,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     live_at = arrive_by - timedelta(seconds=ARRIVE_BY_WINDOW_SECONDS // 2) if arrive_by is not None else None
     ctx = _context(table, moment, live, live_at)
     # Buses near the start or end (an address far from the subway may only be reachable by bus).
-    far = (location is not None and min((w for _, w in starts), default=0) > FAR_WALK_SECONDS) or \
-          (goal_point is not None and min(goals.values(), default=0) > FAR_WALK_SECONDS)
+    far = (location is not None and (no_station_start or min(w for _, w in starts) > FAR_WALK_SECONDS)) or \
+          (goal_point is not None and (no_station_goal or min(goals.values()) > FAR_WALK_SECONDS))
     bus_extras = None if "bus" in avoid else _bus_extras(
         ctx, location if start is None else None, goal_point if goal is None else None, far,
         at_seconds=timetable.service_day(moment)[1])
@@ -631,6 +632,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             # The last check's own rule (every MTA bus kneels and has a ramp; a landing is step-free when the feed
             # says so and isn't blocked today), so the search never finds a trip that check would drop (BUG-79)
             boardable = lambda sid: accessibility.usable(sid, blocked) or old_boardable(sid)
+    if not starts or not goals:
+        return {"options": []}  # nothing to board within a walk of one end, by any mode
 
     def change(sid, same_direction):
         return _change_seconds(sid, same_direction, step_free)

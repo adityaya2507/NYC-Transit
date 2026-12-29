@@ -91,7 +91,8 @@ class PlannerTests(SimpleTestCase):
         self.assertEqual(tr.plan_trip(location=JERSEY_CITY, goal_point=WTC)["options"], [])
 
     def test_governors_island_to_times_sq_is_no_route(self):
-        self.assertEqual(self.timed(location=GOVERNORS_ISLAND, goal="317")["options"], [])
+        # No timed trip (None hands over to the typical-times planner, which has nothing either)
+        self.assertFalse((self.timed(location=GOVERNORS_ISLAND, goal="317") or {}).get("options"))
         self.assertEqual(tr.plan_trip(location=GOVERNORS_ISLAND, goal="317")["options"], [])
 
     def test_ending_across_the_water_is_no_route_too(self):
@@ -248,3 +249,52 @@ class SharedRefreshTests(SimpleTestCase):
         answers = self.two_callers(self.TIMES_SQ, self.BRYANT_PARK, self.NEW)
         self.assertEqual(answers["first"]["distance_m"], 600)
         self.assertIs(answers["second"], answers["first"])
+
+
+class NoStationButABusOrFerryTests(SimpleTestCase):
+    """Account 3 on #270 (8175702090): with no station on foot at one end, plan_timed returned "no route" before it
+    looked at buses, so Long Island City <-> Rikers (Q100) and Staten Island <-> Bayonne (S89) were lost."""
+
+    LIC, RIKERS = (40.7447, -73.9485), (40.7880, -73.8845)
+    ELTINGVILLE, BAYONNE = (40.5445, -74.1650), (40.6710, -74.1075)
+    PIER_11 = (40.7032, -74.0065)
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+        cls.buses = buses.load()
+
+    def timed(self, hour=10, **ask):
+        with patch("myapp.timetable.current", return_value=self.table), patch("myapp.buses.current", return_value=self.buses), \
+                patch.object(timetable, "downloads_allowed", return_value=False):
+            return planner.plan_timed(depart=datetime(2017, 7, 12, hour, 0, tzinfo=timetable.NEW_YORK), live=False,
+                                      table=self.table, **ask)
+
+    def rides(self, answer):
+        return [[leg["route"] for leg in o["legs"] if leg["kind"] == "ride"] for o in answer["options"]]
+
+    def test_rikers_island_by_the_q100_both_ways(self):
+        for ask in (dict(location=self.LIC, goal_point=self.RIKERS), dict(location=self.RIKERS, goal_point=self.LIC)):
+            rides = self.rides(self.timed(**ask))
+            self.assertTrue(rides and all("Q100" in r for r in rides), (ask, rides))
+
+    def test_bayonne_by_the_s89_both_ways(self):
+        for hour, ask in ((7, dict(location=self.ELTINGVILLE, goal_point=self.BAYONNE)),
+                          (17, dict(location=self.BAYONNE, goal_point=self.ELTINGVILLE))):
+            rides = self.rides(self.timed(hour=hour, **ask))
+            self.assertIn(["S89"], rides, ask)
+
+    def test_jersey_city_still_has_nothing_to_board(self):
+        self.assertEqual(self.timed(location=JERSEY_CITY, goal_point=WTC)["options"], [])
+
+    def test_a_ferry_only_end_still_plans(self):
+        # Governors Island has no station or bus on foot: NYC Ferry is its way (the bundled ferry schedule doesn't
+        # cover 2017, so a one-trip stand-in from the island's landing to Pier 11).
+        from myapp import router
+        ferry = router.Route("NYCF-SB", "0", ["NF65", "NF87"], [0, 420], [10 * 3600 + 15 * 60], "Wall St/Pier 11",
+                             mode=planner.FERRY_MODE)
+        with patch.object(planner, "_ferry_extras", side_effect=lambda ctx, a, b: (
+                [ferry], [("NF65", 240)] if a else [], {"NF87": 60} if b else {}, {})):
+            answer = self.timed(location=GOVERNORS_ISLAND, goal_point=self.PIER_11, modes=["subway", "ferry"])
+        self.assertIn(["NYCF-SB"], self.rides(answer))
