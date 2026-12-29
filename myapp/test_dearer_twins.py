@@ -13,6 +13,8 @@ from . import transit as tr
 
 DOMINATED_CASE = 280  # Avenue N -> Astoria-Ditmars, arrive by: F > N changing at Herald Sq ($3) or out to Prince St ($6)
 TRADE_OFF_CASES = (1579, 1652)  # the $6 twin walks 282 / 288 m instead of 576 m
+# Codex on #286: the $6 one-change trip walks least of the one-change trips; walking less still needs more changes
+NOT_COVERED_CASES = {763: (["E", "2"], 288), 1519: (["A", "R"], 160)}
 BEDFORD_PARK, EIGHTH_ST_NYU = "211", "16"
 DEKALB_AV, JACKSON_AV = "26", "433"
 
@@ -33,9 +35,15 @@ class DropDearerTwinsTests(SimpleTestCase):
         cheap, dear = option(3.0, 0, 3600, 576), option(6.0, 0, 3600, 282)
         self.assertEqual(planner._drop_dearer_twins([cheap, dear]), [cheap, dear])
 
-    def test_a_shorter_walk_another_option_already_gives_is_no_reason(self):
-        cheap, dear, covering = option(3.0, 0, 3600, 576), option(6.0, 0, 3600, 282), option(3.0, 60, 3500, 200, 2)
-        self.assertEqual(planner._drop_dearer_twins([cheap, dear, covering]), [cheap, covering])
+    def test_one_option_must_be_as_good_in_every_way(self):
+        """Codex on #286: a shorter walk from one option and a same-time trip from another don't add up."""
+        cheap, dear = option(3.0, 0, 3600, 320), option(6.0, 0, 3600, 288)  # case 763
+        more_changes = option(3.0, 0, 3000, 243, transfers=2)
+        self.assertEqual(planner._drop_dearer_twins([more_changes, cheap, dear]), [more_changes, cheap, dear])
+        leaves_earlier = option(3.0, -120, 3600, 160)  # the shorter walk needs setting off earlier
+        self.assertEqual(planner._drop_dearer_twins([cheap, dear, leaves_earlier]), [cheap, dear, leaves_earlier])
+        better_in_every_way = option(3.0, 0, 3600, 200)
+        self.assertEqual(planner._drop_dearer_twins([cheap, dear, better_in_every_way]), [cheap, better_in_every_way])
 
     def test_a_dearer_trip_that_is_quicker_or_simpler_stays(self):
         cheap = option(3.0, 0, 3600, 300)
@@ -62,13 +70,11 @@ class DropDearerTwinsTests(SimpleTestCase):
         self.assertEqual(planner._drop_dearer_twins([cheap, lirr]), [cheap, lirr])
         self.assertEqual(planner._drop_dearer_twins([option(None, 0, 3600, 0), cheap]), [option(None, 0, 3600, 0), cheap])
 
-    def test_two_twins_cannot_remove_each_others_reason_to_stay(self):
-        cheap = option(3.0, 0, 3600, 576)
+    def test_two_equal_twins_never_drop_each_other(self):
+        cheap = option(3.0, 0, 3600, 0)
         a, b = option(6.0, 0, 3600, 282), option(6.0, 0, 3600, 282)
-        kept = planner._drop_dearer_twins([cheap, a, b])
-        self.assertEqual(len(kept), 2)
-        self.assertIs(kept[0], cheap)
-        self.assertEqual(kept[1]["walk_m"], 282)
+        self.assertEqual(planner._drop_dearer_twins([a, b]), [a, b])
+        self.assertEqual(planner._drop_dearer_twins([cheap, a, b]), [cheap])
 
     def test_the_order_of_the_answer_is_kept(self):
         a, b, c = option(3.0, 0, 3600, 100), option(6.0, 0, 3600, 200), option(3.0, 0, 3000, 900, 2)
@@ -111,8 +117,13 @@ class MatrixTwinTests(SimpleTestCase):
             self.assertLess(dear["walk_m"], cheap["walk_m"], index)
             self.assertIn(tr.LEAST_WALKING, dear["labels"], index)
 
+    def test_a_shorter_walk_with_fewer_changes_stays(self):
+        for index, (routes, walk_m) in NOT_COVERED_CASES.items():
+            options = self.answer(index)
+            self.assertIn((6.0, routes, walk_m), [(o["fare"]["total"], o["routes"], o["walk_m"]) for o in options], index)
+
     def test_no_option_only_costs_more(self):
-        for index in (DOMINATED_CASE, *TRADE_OFF_CASES):
+        for index in (DOMINATED_CASE, *TRADE_OFF_CASES, *NOT_COVERED_CASES):
             options = self.answer(index)
             self.assertEqual(planner._drop_dearer_twins(options), options, index)
 

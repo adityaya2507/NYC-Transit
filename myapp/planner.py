@@ -1008,7 +1008,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if all(first_ride(j) is None or first_ride(j)[1].route in same_start for j in kept):
             pool = [j for j in no_pointless_changes if not rail(j) and cost(j) <= limit
                     and first_ride(j) is not None and first_ride(j)[1].route not in same_start]
-            if pool:  # one fare first, as for the train after the bus below (BUG-100: not R > walk > 2 for $6)
+            if pool:
                 kept.append(min(pool, key=lambda j: (cost(j), j["rides"], walking(j))))
     # Another train after the bus (CL-46): a trip that starts on a local bus (the Q43 from Bellerose) has that
     # bus as its first ride in every option, so the rule above never offers another subway line after it.
@@ -1137,39 +1137,24 @@ def _first_lines(option):
 
 
 def _drop_dearer_twins(options):
-    """BUG-100 (CL-77): drop an option that only costs more. It goes when another option is cheaper, sets off no
-    earlier, arrives no later and changes no more often, and the rider's walk isn't the reason to pay: it walks no
-    less than that cheaper one, or another option still offered, no dearer and arriving no later, walks no more.
+    """BUG-100 (CL-77): drop an option that only costs more. It goes when one other option offered is cheaper, boards
+    the same first train (or one making the same ride), sets off no earlier, arrives no later, changes no more often
+    and walks no further: that one option is at least as good in every way and costs less.
     Case 280 (F > N, Avenue N -> Astoria): changing at Herald Sq for $3 and at Broadway-Lafayette, out along the
-    street to Prince St, for $6 at the same times; the $6 one goes. A dearer option that saves walking at that time
-    stays (cases 1579 and 1652: $6 to walk 282 m instead of 576 m), with its 'least walking' label.
-    Only against a cheaper option boarding the same first train (or one making the same ride): one boarding another
-    line is the backup for when that line is delayed (the "different line from the start" rule in _choose), so it
-    stays, and that rule puts one fare first.
-    One at a time, judged against the options still kept, so two twins can't remove each other's reason to stay."""
-    kept = list(options)
+    street to Prince St, for $6 at the same times; the $6 one goes. A dearer option that saves walking stays (cases
+    1579 and 1652: $6 to walk 282 m instead of 576 m), with its 'least walking' label, even when a third option
+    walks less still but changes more or sets off earlier (Codex on #286: cases 763 and 1519).
+    One boarding another line stays too: it's the backup for when that line is delayed (the "different line from
+    the start" rule in _choose). Fares are compared only when both are priced. The cheaper option is strictly
+    better on fare, so two options can never drop each other; the order of those left is unchanged."""
+    def dominates(c, d):
+        fare_c, fare_d = _priced_fare(c), _priced_fare(d)
+        return (fare_c is not None and fare_d is not None and fare_c < fare_d
+                and c["leave_at"] >= d["leave_at"] and c["arrive_at"] <= d["arrive_at"]
+                and c["transfers"] <= d["transfers"] and c["walk_m"] <= d["walk_m"]
+                and bool(_first_lines(c) & _first_lines(d)))
 
-    def loses(d):
-        fare_d = _priced_fare(d)
-        if fare_d is None:
-            return False
-        cheaper = [c for c in kept if c is not d and _priced_fare(c) is not None and _priced_fare(c) < fare_d
-                   and c["leave_at"] >= d["leave_at"] and c["arrive_at"] <= d["arrive_at"]
-                   and c["transfers"] <= d["transfers"] and _first_lines(c) & _first_lines(d)]
-        if not cheaper:
-            return False
-        if any(c["walk_m"] <= d["walk_m"] for c in cheaper):
-            return True
-        return any(e is not d and _priced_fare(e) is not None and _priced_fare(e) <= fare_d
-                   and e["arrive_at"] <= d["arrive_at"] and e["walk_m"] <= d["walk_m"] for e in kept)
-
-    while True:
-        losers = [d for d in kept if loses(d)]
-        if not losers:
-            return kept
-        # the dearest, latest one first, then the one walking most: the order never depends on the search's
-        worst = max(losers, key=lambda d: (_priced_fare(d), d["arrive_at"], -d["leave_at"], d["walk_m"], d["transfers"]))
-        kept = [o for o in kept if o is not worst]
+    return [d for d in options if not any(c is not d and dominates(c, d) for c in options)]
 
 
 def _uses_express(option):

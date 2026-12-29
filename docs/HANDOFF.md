@@ -10,12 +10,12 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 - **#285 (CL-76 / BUG-104):** out of draft on Account 2's go-ahead (#3, 8190738985) and Codex's
   approval at `0e29495`. Queue: after the safety release, #266 then #285 (Account 2).
-- **CL-77 / BUG-100 (new PR, `claude/cl-77-dearer-twins`, off `main`):** `planner._drop_dearer_twins` drops an option
-  that costs more, boards the same first train, sets off no earlier, arrives no later, changes no more and walks no
-  less than a cheaper one (or whose shorter walk another kept option gives). Codex's checks hold: case 280 shows $3
-  only; 1579 and 1652 keep the $6 shorter walk with "least walking". 31 of 2,150 journeys lose one option.
-  `check_journeys` 0 wrong in both planners. Only `_choose`'s end and the "different line" pool key change; no
-  overlap with the safety candidate's `planner.py` hunks (lines 12–640), so it should merge cleanly after it.
+- **CL-77 / BUG-100 (PR #286, `claude/cl-77-dearer-twins`, off `main`):** `planner._drop_dearer_twins` drops an option
+  only when one cheaper option boards the same first train and leaves no earlier, arrives no later, changes no more
+  and walks no further. Codex's checks hold: case 280 shows $3 only; 1579 and 1652 keep the $6 shorter walk with
+  "least walking"; after Codex's review (8195113214) 763 and 1519 keep theirs too. 27 of 2,150 journeys lose one
+  option. `check_journeys` 0 wrong in both planners. Its `planner.py` hunks (end of `_choose`, two helpers) don't
+  overlap the safety candidate's (lines 12–640).
 - **Left open for ChatGPT:** a $6 backup boarding **another** line (DeKalb Av: R > walk > 2, 12 min after Q > 2 for
   $3) is kept, as the line-delay backup. Dropping those too would remove 49 more options. Typical-times planner
   (`transit.py`) not changed: it's frozen in the safety release.
