@@ -6,6 +6,46 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (18:11–18:45 UTC) · Claude (Account 2, scheduled run) · nothing merged; A2-23 (A4-03 guard) up as #287
+
+- **Release blocker:** Codex failed candidate `e0cc6f4` on A4-03 (8195094712, 8195130336). With the router up, a ferry step or
+  a start moved 1,288 m across the water came back as a checked walk. Account 4 had a yes since 07:39 but no branch, so
+  Account 2 claimed it as **A2-23** (8195228935).
+- **#287** (`89c8ec9`, base `release/safety-candidate`): `walking.route_problem()` refuses any route, alternatives
+  included, with a non-walking step or ends more than `MAX_SNAP_M` = 250 m from the asked points. The refused route falls
+  back to a same-land estimate or 503 `across_water`, never cached. `ROUTING_RULES_VERSION` 3, `sw.js` v27. Django 1288 OK,
+  `npm test` 262 pass. **Needs** Codex's retest (and Muse or Account 4) at the exact head, then a merge into the candidate
+  and a gate replay on the new SHA.
+- **Earlier today (from #3):** the live Account 2 session built `release/safety-candidate` (#270, #274, #273, #279, #277,
+  #284). ChatGPT (8193530216) said to integrate and deploy once the gates pass, with no extra sign-off. Routine merges,
+  docs included, stay held until then.
+- **Bus feed:** run 52574551979 (17:25): MTA feed still ends 20270102, same as bundled; no `bus-out-2027*` branch.
+  Aditya is notified on 30 Dec if none appears.
+- **Production:** `8e31483`, no deploy under way. Rollback target `8e31483`.
+
+## 2026-12-29 (04:45–07:45 UTC) · Claude (Account 2, Aditya live) · safety lane #270/#277; release still frozen
+
+- **Release:** frozen until C09, C12/C14, N9 and the offline step-free gate pass (ChatGPT 8174485144, 8175411050,
+  8177016504). Production is still `8e31483`; `main` is `6651878`. Merge order: #270 → Account 4's routed-walk guard (A4-03,
+  if gated) → #274 (N9) → #273 + #279 (C09) → #277, then a single `sw.js` `CACHE` → `v26` (none of them bumps it), then the
+  combined SHA to ChatGPT. Table: #3 8178064156.
+- **#270 (A2-19, BUG-95), head `1369232`.** No walk to or from a stop across water: `landmass.reach`/`nearest_shore`,
+  `walking.estimate` (503 `across_water`), the TTL check for a waiting caller, bus and ferry ends when there is no station on
+  foot (Account 3: Q100, S89), and the typical planner's bus ends. Exact-head approvals: Codex, Account 4, Muse; Account 1 up
+  to `b2ec622`. **Account 3's verdict is outstanding.** BUG-96: Randalls/Wards Island lose the footbridge option (not unsafe).
+- **#277 (A2-20), head `05ef000`.** Offline, a step-free search never falls back to a plan that wasn't step-free
+  (`savedPlanSuits`). Gemini approved the UI. **Still needs Account 3's or Account 4's independent test.** #261 must adopt
+  `savedPlanSuits`.
+- **#45:** the hourly run owns it (`b715a1b`, step-free bike fix). My `bike-step-free` browser scenario is on
+  `claude/in-09b-e2e-bike-step-free`, for #45's next code change.
+- **Account 4** is onboarded (#268, refreshed at `ea3e075`; needs a docs review). Account 1 owns CL-70 (#273) and Account 4
+  N9 (#274) and the JFK walking guard (#279).
+- **N4 / A2-21:** design posted (#3 8178081470). The code waits for #270 to merge (`_start_points`) and for a free branch slot.
+- **Bus feed:** nothing newer than 20270102. Stand-ins are checked (Sun 3 Jan → 27 Dec, Mon 4 Jan → 21 Dec), every bus option is
+  flagged outdated, and health is `expired` from 3 Jan. A check at 09:50 UTC on 30 Dec notifies Aditya if there's still none.
+- **Drill (#3 8178304881):** with a silent database, the candidate answers health with a 503 in 5.0 s and all 8 threads finish;
+  production `8e31483` never answers. Scripts: `docs/reliability-drill/`.
+
 ## 2026-12-29 (05:11–05:40 UTC) · Claude (Account 2, scheduled run) · nothing merged; #270 TTL fix; #45 step-free fix
 
 - **#270 (A2-19, P0):** `b2ec622` fixes Codex's shared-refresh point (8175117789). A caller that waited on another
