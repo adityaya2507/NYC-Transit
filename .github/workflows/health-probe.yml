@@ -19,7 +19,9 @@ jobs:
         run: |
           B=https://nyc-transit-hub-bwtw.onrender.com
           for i in 1 2 3; do curl -s -m 120 -o /dev/null -w "wake $i: %{http_code} %{time_total}s\n" $B/api/push/key/; done; curl -s -m 30 -o /dev/null -w "robots: %{http_code} %{time_total}s\n" $B/robots.txt
-          curl -s -m 90 $B/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); d.pop('feed_ages',None); d.pop('csp_reports',None); print(json.dumps(d, indent=1))"
+          set +e
+          for i in 1 2; do curl -s -m 90 -o /tmp/h.json -w "health $i: %{http_code} %{time_total}s %{size_download}B\n" $B/api/health/; head -c 600 /tmp/h.json; echo; done
+          curl -s -m 60 -o /dev/null -w "health/live: %{http_code} %{time_total}s\n" $B/api/health/live/
           for p in / /plan/ /map/ /lines/ /stations/ /status/; do curl -s -m 60 -o /dev/null -w "page $p %{http_code} %{time_total}s\n" $B$p; done
           trip() { curl -s -m 90 "$B/api/trip/?$2" | python3 -c "import json,sys
           d=json.load(sys.stdin); o=d.get('options') or []
@@ -31,4 +33,4 @@ jobs:
           trip timed_bus_only_si_0830 "lat=40.6080&lon=-74.1500&to_lat=40.6260&to_lon=-74.1180&depart=$DEP"
           trip multimodal_fresh_meadows "lat=40.7347&lon=-73.7820&to_lat=40.7536&to_lon=-73.9810"
           trip lirr_penn_jamaica "lat=40.7506&lon=-73.9935&to_lat=40.6990&to_lon=-73.8084&modes=subway,lirr"
-          curl -s -m 60 $B/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); print('after trips: version', d.get('version'), 'buses', d.get('buses'), 'lirr', d.get('lirr'), 'timetable', {k:d['timetable'].get(k) for k in ('ready','loading','phase','built')})"
+          curl -s -m 90 $B/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); print('after trips: version', d.get('version'), 'buses', d.get('buses'), 'lirr', d.get('lirr'), 'timetable', {k:d['timetable'].get(k) for k in ('ready','loading','phase','built')})"
