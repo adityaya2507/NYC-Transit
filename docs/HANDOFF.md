@@ -6,10 +6,6 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
-## 2026-12-28 · Codex · CX-51
-
-Account 2 handed off only the stale launch in feed_data ([agreement](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8156483627)). A failed start now releases the reservation and signals the event. No cache age or retry policy changes. If threads remain unavailable, later readers may retry and the original age limit still applies. Muse or Account 3 to review, Account 2 to integrate after the freeze. Roll back by reverting the CX-51 change.
-
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 
 - **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,
@@ -28,6 +24,10 @@ Account 2 handed off only the stale launch in feed_data ([agreement](https://git
 - **#121 (item 5):** handed to Gemini as GM-13 on a fresh branch from `main`, with the 8 review fixes listed
   (8174094614). #121 is closed only after GM-13 merges.
 - **In flight:** #45 only.
+
+## 2026-12-28 · Codex · CX-51
+
+Account 2 handed off only the stale launch in feed_data ([agreement](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8156483627)). A failed start now releases the reservation and signals the event. No cache age or retry policy changes. If threads remain unavailable, later readers may retry and the original age limit still applies. Muse or Account 3 to review, Account 2 to integrate after the freeze. Roll back by reverting the CX-51 change.
 
 ## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
 
