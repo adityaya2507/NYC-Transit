@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from . import planner, timetable
+from . import landmass, planner, timetable
 from . import transit as tr
 from .map_data import distance_km
 
@@ -359,6 +359,14 @@ def _no_trip_expected(case, table):
     return bool(a and b and distance_km(a, b) * 1000 <= WALKABLE_M)
 
 
+def no_station_on_foot(case):
+    """An end of the trip from which no station can be walked to without crossing open water (A2-19): a point the
+    random spread put in the Arthur Kill or on a Jamaica Bay marsh. "No route" is the right answer there."""
+    stations = [(s["lat"], s["lon"]) for s in tr._stations().values() if "lat" in s]
+    return any(p and not any(landmass.walkable(p, q) for q in stations)
+               for p in (case.ask.get("location"), case.ask.get("goal_point")))
+
+
 def _complex_of(sid):
     """The station and every station joined to it inside the gates (Myrtle-Wyckoff: the M and the L)."""
     complexes = tr.load_exits()["complexes"]
@@ -408,7 +416,8 @@ def run(every=1, table=None, progress=None):
 
     Refused = no answer to a step-free trip. That's right when the elevator that's out is on the only
     way there (St George, say), so it's reported but isn't wrong. So is no answer when an end has no trains
-    that day or the two places are a walk apart (_no_trip_expected). Any other trip must get an answer."""
+    that day or the two places are a walk apart (_no_trip_expected), and no option when an end can't walk to
+    any station without crossing open water (no_station_on_foot). Any other trip must get an answer."""
     table = table or load_timetable()
     chosen = cases(table)[::every]
     wrong, refused = [], []
@@ -417,6 +426,8 @@ def run(every=1, table=None, progress=None):
             with mock.patch("myapp.planner._blocked_stations", return_value=(set(case.blocked), True)):
                 answer = planner.plan_timed(live=False, **case.ask)
             if answer is None and (case.kind.startswith("step_free") or _no_trip_expected(case, table)):
+                refused.append(case)
+            elif answer is not None and not answer["options"] and no_station_on_foot(case):
                 refused.append(case)
             elif answer is None:
                 wrong.append((case, ["no answer"]))
