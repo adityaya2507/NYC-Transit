@@ -298,3 +298,30 @@ class NoStationButABusOrFerryTests(SimpleTestCase):
                 [ferry], [("NF65", 240)] if a else [], {"NF87": 60} if b else {}, {})):
             answer = self.timed(location=GOVERNORS_ISLAND, goal_point=self.PIER_11, modes=["subway", "ferry"])
         self.assertIn(["NYCF-SB"], self.rides(answer))
+
+
+class TypicalBusEndTests(SimpleTestCase):
+    """The typical-times planner (right after a wake) with its buses on, as /api/trip/ calls it (CL-55)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.buses = buses.load()
+
+    def typical(self, hour, **ask):
+        with patch("myapp.buses.current", return_value=self.buses):
+            return tr.plan_trip(buses=True, when=datetime(2026, 12, 30, hour, 0, tzinfo=timetable.NEW_YORK), **ask)
+
+    def routes(self, answer):
+        return [[leg.get("route") for leg in o["legs"] if leg["kind"] == "ride"] for o in answer["options"]]
+
+    def test_rikers_and_bayonne_both_ways(self):
+        lic, rikers = NoStationButABusOrFerryTests.LIC, NoStationButABusOrFerryTests.RIKERS
+        eltingville, bayonne = NoStationButABusOrFerryTests.ELTINGVILLE, NoStationButABusOrFerryTests.BAYONNE
+        for hour, a, b, line in ((7, lic, rikers, "Q100"), (7, rikers, lic, "Q100"), (7, eltingville, bayonne, "S89"),
+                                 (17, bayonne, eltingville, "S89")):
+            routes = self.routes(self.typical(hour, location=a, goal_point=b))
+            self.assertTrue(routes and all(line in r for r in routes), (a, b, routes))
+
+    def test_jersey_city_still_has_nothing(self):
+        self.assertEqual(self.typical(10, location=JERSEY_CITY, goal_point=WTC)["options"], [])
