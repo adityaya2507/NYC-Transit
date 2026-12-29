@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Claude (Account 1) · CL-73 route-aware bus stops (base `release/safety-candidate` `e0cc6f4`)
+
+- New `test_route_aware_bus_stops.py`: 9 tests, all 9 fail on the base (7 errors: no `_end_stops`; 2 trip failures).
+- `npm test`: **262 pass** (no front-end change).
+- `docs/cl73-bus-stops/compare.py`, 110 seeded journeys: 14 earlier by over 1 min, 0 later, 0 lost their only option;
+  median / p90 s per plan 0.57 / 0.88 before, 0.55 / 0.95 after.
+- `python manage.py test myapp`: 1289 run, **1 failure**: `test_nav.BusTripTests.test_bus_legs_look_like_subway_legs`. Clark St → Bellerose at 17:00: the Q110 (a stop of it is now within 900 m of Bellerose) opens a 5-ride trip, A → Z → Q110 one stop → E two stops → Q43, 5 min sooner (18:26) for $6, which leads; the $3 A → Z → Q43 at 18:31 is no longer shown. That is why the PR is a draft.
+- Not run: Browser tests (CI runs them), any phone, production.
+
 ## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
 
 - `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).

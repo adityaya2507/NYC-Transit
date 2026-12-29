@@ -45,6 +45,8 @@ EXPRESS_VARIETY_SLACK_SECONDS = 60 * 60  # how much slower the regular-fare choi
 MAX_EXPRESS_PATTERNS_PER_END = 24  # express buses (BM, BxM, QM, SIM, X) get their own share, so they never crowd out local ones
 BUS_WINDOW_BEFORE_SECONDS = 30 * 60
 BUS_FALLBACK_METRES = 4000
+END_STOPS_METRES = 900  # bus stops this close to a trip's start or end are worth a look (CL-73; was 650 m)
+END_STOPS = 36  # at most this many of them: every route's nearest, then the nearest others (CL-73; was 12)
 BUS_FALLBACK_STOPS = 6
 BUS_WINDOW_AFTER_SECONDS = 3 * 3600
 MAX_BUS_PATTERNS = 160  # per trip: the bus lines near its start and end
@@ -283,6 +285,22 @@ def _walk_minutes_m(metres):
     return max(1.0, round(metres / bus.WALK_M_PER_MIN, 1))
 
 
+def _end_stops(schedule, found):
+    """The bus stops worth a look at one end of a trip, from found = [(metres, stop)] nearest first (CL-73): the
+    nearest stop of every route and direction, then the nearest others, END_STOPS in all. By distance alone, 12 stops
+    of one busy corner could crowd out a quicker route a block further on: at 96 of 110 places the bus serves, more
+    than 12 stops are within 650 m (docs/cl73-bus-stops)."""
+    keep, seen = [], set()
+    for f in found:
+        lines = {(schedule.patterns[pi].route, schedule.patterns[pi].dir) for pi in schedule.at_stop.get(f[1], ())}
+        if lines - seen:
+            keep.append(f)
+            seen |= lines
+    chosen = set(keep)
+    keep += [f for f in found if f not in chosen][:max(0, END_STOPS - len(keep))]
+    return sorted(keep)[:END_STOPS]
+
+
 def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
     """Bus lines that stop near the trip's start or end, ready for the router:
     (routes, start nodes, goal nodes, extra walks {node: [(other, minutes, "bus")]})."""
@@ -297,9 +315,9 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
         if point is None:
             return []
 
-        def on_land(metres, limit):
-            return landmass.nearest_shore(point, schedule.near(point, metres), lambda f: schedule.stops[f[1]][1:3])[:limit]
-        return on_land(bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or on_land(BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
+        def on_land(metres):
+            return landmass.nearest_shore(point, schedule.near(point, metres), lambda f: schedule.stops[f[1]][1:3])
+        return _end_stops(schedule, on_land(END_STOPS_METRES)) or on_land(BUS_FALLBACK_METRES)[:BUS_FALLBACK_STOPS]
 
     # At the JFK terminals, only a stop along that terminal's own frontage, never the cargo area's (CL-70)
     stop_at = lambda found: schedule.stops[found[1]][1:3]
