@@ -8,7 +8,7 @@ finish a task: what you did, what's half-done, what you're touching now, and any
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 ## 2026-12-29 (18:30–19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 route-aware bus stops
 
-- **CL-73 PR** (`claude/cl-73-route-aware-bus-stops`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes
+- **CL-73 draft PR #289** (`claude/cl-73-route-aware-bus-stops`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes
   the same `_bus_extras.near_end`). New `planner._end_stops`: within `END_STOPS_METRES` (900 m), after #270's shore
   filter, the nearest stop of every route and direction, then the nearest others, `END_STOPS` (36) in all; then #273's
   JFK filter as before. Timed planner only: `buses.NEAR_END_*` and `typical_buses.py` are untouched.
