@@ -241,7 +241,8 @@ class SharedRefreshTests(SimpleTestCase):
             self.assertIsNot(answers[name], self.OLD)
 
     def test_a_failed_refresh_across_water_is_no_walk_for_either(self):
-        answers = self.two_callers(JERSEY_CITY, WTC, OSError("down"))
+        # a bridged pair, which still reaches the router (Jersey City -> WTC is now refused before it: test_routed_walk_guard)
+        answers = self.two_callers(CITY_ISLAND, (40.8526, -73.8282), OSError("down"))
         self.assertIsInstance(answers["first"], self.walking.AcrossWater)
         self.assertIsInstance(answers["second"], self.walking.AcrossWater)
 
