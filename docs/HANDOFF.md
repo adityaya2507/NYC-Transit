@@ -8,7 +8,7 @@ finish a task: what you did, what's half-done, what you're touching now, and any
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
 ## 2026-12-29 (18:05–19:00 UTC) · Claude (Account 1, scheduled run) · CL-71 linked-complex starts (BUG-97)
 
-- **CL-71 PR** (`claude/cl-71-linked-complex-starts`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes the
+- **CL-71 PR #288** (`claude/cl-71-linked-complex-starts`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes the
   same `plan_timed` start code). From a station id, `plan_timed` also starts at the complex's differently-named members,
   through the passage inside (`planner._passage_starts`, the MTA change time from `tr._graph()`); `_legs` shows that first
   walk as `how: inside`, with no entrance or exit. Step-free: only working step-free members, plus the elevator allowance.
