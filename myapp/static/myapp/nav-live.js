@@ -179,7 +179,9 @@ export function startNavigation(opts) {
     if ((settings.orientation === "heading") !== headingUp) setHeadingUp(settings.orientation === "heading");
     render();
   };
+  const onVoicesChanged = () => render();
   window.addEventListener("nyc:nav-settings", onSettings);
+  window.speechSynthesis?.addEventListener?.("voiceschanged", onVoicesChanged);
   // Connection lost: keep guiding on the route we have. Back: replace a straight-line guide.
   const onOffline = () => { if (stage().kind === "walk" && route) { routeProblem = "offline"; render(); } };
   const onOnline = () => {
@@ -738,6 +740,9 @@ export function startNavigation(opts) {
       if (state === "stale") sub.append(el("span", "nav-warn", t("nav.gpsStale")));
       else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
     }
+    if (!muted() && voice.availability() === "unavailable") {
+      sub.append(el("span", "nav-warn nav-voice-warn", t("set.voiceNoLang")));
+    }
     const stageKey = s.kind === "board"
       ? (busLike(s.leg) ? "bus" : s.leg?.mode === "ferry" ? "ferry" : "board")
       : s.kind;
@@ -887,6 +892,7 @@ export function startNavigation(opts) {
     try { wakeLock?.release(); } catch (_) {}
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("nyc:nav-settings", onSettings);
+    window.speechSynthesis?.removeEventListener?.("voiceschanged", onVoicesChanged);
     window.removeEventListener("offline", onOffline);
     window.removeEventListener("online", onOnline);
     map.getContainer().classList.remove("nav-dark");

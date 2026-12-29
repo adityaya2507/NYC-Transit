@@ -51,6 +51,8 @@ export function voiceScore(voice, code) {
   const exact = have === want;
   const sameLang = have.split("-")[0] === want.split("-")[0];
   if (!exact && !sameLang) return 0;
+  // Cantonese regions (zh-HK / zh-MO) are a different spoken language from Simplified Mandarin (zh-CN).
+  if (want === "zh-cn" && (have === "zh-hk" || have === "zh-mo")) return 0;
   // Exact region tier (1000) outweighs another-region tier (100) plus all quality bonuses (<= 65).
   let score = exact ? 1000 : 100;
   const name = String(voice?.name || "").toLowerCase();
@@ -75,11 +77,20 @@ export function chooseVoice(voices, code) {
   return voicesForLang(voices, code)[0] || null;
 }
 
+/** Report spoken-voice readiness: "none" | "pending" | "unavailable" | "ready". */
+export function voiceAvailability(synth, code) {
+  if (!synth) return "none";
+  let voices = [];
+  try { voices = synth.getVoices?.() || []; } catch (_) { return "none"; }
+  if (!voices.length) return "pending";
+  return chooseVoice(voices, code) ? "ready" : "unavailable";
+}
+
 export const expectedMs = (text) => Math.round((text.length / CHARS_PER_SECOND) * 1000) + STUCK_MARGIN_MS;
 
 /**
  * opts: {synth, Utterance, lang(), muted(), preferredVoice?(), now(), setTimer(fn, ms), clearTimer(id)}.
- * Returns {say(text, {priority, repeat}), cancel(), resume(), state()}.
+ * Returns {say(text, {priority, repeat}), cancel(), resume(), state(), availability()}.
  */
 export function createVoice(opts = {}) {
   const synth = opts.synth;
@@ -185,10 +196,8 @@ export function createVoice(opts = {}) {
     if (!words || !available() || muted()) return false;
     const level = PRIORITY[priority] ?? PRIORITY.normal;
     const t = now();
-    if (!repeat) {
-      if (current?.text === words || queue.some((q) => q.text === words)) return false;
-      if (t - (said.get(words) ?? -Infinity) < REPEAT_WINDOW_MS) return false;
-    }
+    if (current?.text === words || queue.some((q) => q.text === words)) return false;
+    if (!repeat && t - (said.get(words) ?? -Infinity) < REPEAT_WINDOW_MS) return false;
     const item = { text: words, priority: level, at: t };
     if (level === PRIORITY.urgent && current && current.priority < level) {
       queue = queue.filter((q) => q.priority >= level); // what it would have said before the turn is old news now
@@ -228,6 +237,7 @@ export function createVoice(opts = {}) {
   }
 
   const state = () => ({ speaking: current?.text || null, queued: queue.map((q) => q.text) });
+  const availability = () => (available() ? voiceAvailability(synth, lang()) : "none");
 
-  return { say, cancel, resume, state };
+  return { say, cancel, resume, state, availability };
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  chooseVoice, createVoice, expectedMs, normalizeSpeech, voicesForLang,
+  chooseVoice, createVoice, expectedMs, normalizeSpeech, voiceAvailability, voicesForLang,
   MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS,
   VOICE_KEY, VOICE_LANGS, VOICE_PITCH, VOICE_RATE,
 } from './voice.js';
@@ -177,9 +177,12 @@ test('chooseVoice prefers natural voices, avoids cross-language fallback, and no
 
 test('chooseVoice ranks exact region ahead of quality bonuses in another region and honors default voices', () => {
   assert.equal(chooseVoice([
-    { lang: 'zh-HK', name: 'Sinji Enhanced', localService: true, voiceURI: 'sinji' },
+    { lang: 'zh-TW', name: 'Meijia Enhanced', localService: true, voiceURI: 'meijia' },
     { lang: 'zh-CN', name: 'Google 普通话', localService: false, voiceURI: 'google-zh' },
   ], 'zh-CN').voiceURI, 'google-zh');
+  assert.equal(chooseVoice([
+    { lang: 'zh-HK', name: 'Sinji Enhanced', localService: true, voiceURI: 'sinji' },
+  ], 'zh-CN'), null, 'Cantonese zh-HK must not be used for Simplified Mandarin zh-CN');
   assert.equal(chooseVoice([
     { lang: 'en-GB', name: 'Daniel Enhanced', localService: true, voiceURI: 'daniel' },
     { lang: 'en-US', name: 'Google US English', localService: false, voiceURI: 'google-us' },
@@ -196,6 +199,20 @@ test('chooseVoice ranks exact region ahead of quality bonuses in another region 
     { lang: 'en-US', name: 'Albert', localService: true, voiceURI: 'albert' },
     { lang: 'en-US', name: 'Samantha', localService: true, default: true, voiceURI: 'samantha-def' },
   ], 'en-US').voiceURI, 'samantha-def');
+});
+
+test('voiceAvailability distinguishes missing engine, empty lazy load, unavailable language, and late recovery', () => {
+  let list = [];
+  let lang = VOICE_LANGS.ht;
+  const synth = { getVoices: () => list, speak() {}, cancel() {}, resume() {} };
+  class Utterance { constructor(t) { this.text = t; } }
+  const voice = createVoice({ synth, Utterance, lang: () => lang });
+  assert.equal(voiceAvailability(null, 'en-US'), 'none');
+  assert.equal(voice.availability(), 'pending');
+  list = [{ lang: 'en-US', name: 'Samantha' }, { lang: 'fr-FR', name: 'Thomas' }];
+  assert.equal(voice.availability(), 'unavailable');
+  list = [...list, { lang: 'ht-HT', name: 'Creole' }];
+  assert.equal(voice.availability(), 'ready');
 });
 
 test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, language safety, and preview queuing', () => {
@@ -230,21 +247,26 @@ test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, langua
   assert.equal(expectedMs(normalizeSpeech('Take LIRR')), expectedMs('Take L I R R'));
 });
 
-test('preview queued during navigation never interrupts an active turn, and an urgent turn preempts preview', () => {
+test('preview queued during navigation never interrupts an active turn, dedupes double-taps, and urgent turn preempts preview', () => {
   const { synth, voice, heard, advance } = rig();
   voice.say('Turn left onto 8 Av', { priority: 'urgent' });
-  // Trigger preview while turn is still being spoken
-  voice.say('In 200 feet, turn right toward Times Sq.', { priority: 'info', repeat: true });
+  // Double-clicking Preview while active turn is speaking queues it only once
+  assert.equal(voice.say('In 200 feet, turn right toward Times Sq.', { priority: 'info', repeat: true }), true);
+  assert.equal(voice.say('In 200 feet, turn right toward Times Sq.', { priority: 'info', repeat: true }), false);
   assert.equal(synth.cancels, 0, 'preview must not cancel the active turn');
   synth.finish();
   advance(RESTART_DELAY_MS);
   assert.equal(voice.state().speaking, 'In 200 feet, turn right toward Times Sq.');
+  // Double-clicking while Preview itself is playing also does not re-queue
+  assert.equal(voice.say('In 200 feet, turn right toward Times Sq.', { priority: 'info', repeat: true }), false);
   // Urgent cue arriving during preview cuts preview short
   voice.say('Get off at the next stop', { priority: 'urgent' });
   assert.equal(synth.cancels, 1, 'urgent turn preempts preview');
   advance(RESTART_DELAY_MS);
   synth.finish();
   assert.deepEqual(heard, ['Turn left onto 8 Av', 'Get off at the next stop']);
+  // After finishing, Preview can still be replayed cleanly (without waiting 10s repeat cooldown)
+  assert.equal(voice.say('In 200 feet, turn right toward Times Sq.', { priority: 'info', repeat: true }), true);
 });
 
 test('GM-13 voice i18n keys exist in all six languages and settings UI handles toggle, picker, voiceschanged, unavailable language, preview, and reset', async () => {
