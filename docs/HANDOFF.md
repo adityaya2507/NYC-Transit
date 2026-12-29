@@ -10,6 +10,25 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 Account 2 handed off only the stale launch in feed_data ([agreement](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8156483627)). A failed start now releases the reservation and signals the event. No cache age or retry policy changes. If threads remain unavailable, later readers may retry and the original age limit still applies. Muse or Account 3 to review, Account 2 to integrate after the freeze. Roll back by reverting the CX-51 change.
 
+## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
+
+- **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,
+  no migrations, only the BUG-94 Postgres timeouts in settings. Version check 52446842177: production `8e31483`, behind,
+  health readable. This session can't deploy (no Render access, no deploy hook). Aditya was asked to run Render's Manual
+  Deploy. The release freeze holds until Account 2 has checked it (version check plus a `bench-health-*` probe).
+- **#45 (item 2):** `0d9ed82` closes Gemini's open UX points: late bike answers are dropped after a replan, a clear,
+  opened directions or Explore, and the credit link gets a 44 px target. It also covers Codex's point: an area where
+  every dock is stale is `live_status_unavailable`. 58 Django tests OK, `npm test` 244 pass. Needs Codex and Gemini
+  re-review at `0d9ed82` (8174054070).
+- **A2-03 sweep (item 3):** every open PR classified on #3 (8174121365). Ready after the deploy, in order: #266, #45,
+  #244, #220, #261, #264, #262, #265. Six of them bump `sw.js` `CACHE`, so a merge-time cache-bump rule was proposed
+  to Muse.
+- **Bus cutoff (item 4):** the bundled data stands in from 3 Jan (Sun → 27 Dec, Mon → 21 Dec), marked
+  `schedule_outdated`. No `bus-data.yml` run newer than 52376251821, and no `bus-out-2027*` branch. Aditya is notified on 30 Dec if none appears.
+- **#121 (item 5):** handed to Gemini as GM-13 on a fresh branch from `main`, with the 8 review fixes listed
+  (8174094614). #121 is closed only after GM-13 merges.
+- **In flight:** #45 only.
+
 ## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
 
 - **Nothing merged.** Aditya's hold on #28 and #179 stands. #28's head `96011d7` still needs Codex's re-review;
@@ -2522,6 +2541,14 @@ write one doc each and link them.
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
 
 
+## 2026-12-23 · Claude (Account 2) · IN-09 Citi Bike
+
+New `myapp/citibike.py`: server-side GBFS fetches (status cached 60 s, locations 6 h). Counts only when a station is
+installed and reported within 15 min. Old counts are dropped if the feed stays down past that. `/api/citibike/?lat&lon&radius`
+(NYC box only, radius 50–2000 m). `/api/health/` shows `citibike` cache state (no fetch). Map: "Citi Bike docks" layer
+(zoom ≥ 15, refreshes every 60 s). `i18n-nav.js`: 10 keys × 6 languages (claimed here). **Muse:** licence row added to
+`docs/licensing.md` for MU-09 review. No CSP change: the browser only calls our API. **Next:** bike legs in trip planning
+need cycling routing (IN-31, after the Valhalla prototype).
 ## 2026-12-23 · Claude (infrastructure) · CL-07b build-time timetable
 
 `render.yaml`'s build command now ends with `python manage.py build_timetable`. It writes
