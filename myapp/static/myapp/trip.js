@@ -10,7 +10,7 @@ import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
 import "./i18n-nav.js"; // bus, ferry, fare and LIRR wording
-import { distanceText as unitDistance, exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
+import { ROUTING_RULES_VERSION, distanceText as unitDistance, exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
 import { describeAccessibility, describeFreshness, describeOptionFare, normalizeMode, partitionTripAlerts } from "./route-cards.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
@@ -48,7 +48,7 @@ export function savePlan(from, to, result, now = Date.now(), store = globalThis.
   try {
     const key = planKey(from, to);
     const plans = JSON.parse(store.getItem(PLANS_KEY) || "[]").filter((p) => p.key !== key && now - p.at < SAVED_PLAN_MAX_AGE_MS);
-    plans.unshift({ key, at: now, result });
+    plans.unshift({ key, at: now, result, rules: ROUTING_RULES_VERSION });
     store.setItem(PLANS_KEY, JSON.stringify(plans.slice(0, SAVED_PLANS)));
   } catch (_) { /* storage full or blocked: nothing to keep */ }
 }
@@ -58,6 +58,7 @@ export function savedPlan(from, to, now = Date.now(), store = globalThis.localSt
   try {
     const hit = JSON.parse(store.getItem(PLANS_KEY) || "[]").find((p) => p.key === planKey(from, to));
     if (!hit || now - hit.at >= SAVED_PLAN_MAX_AGE_MS || !hit.result?.options?.length) return null;
+    if (hit.rules !== ROUTING_RULES_VERSION) return null; // saved under older rules: it may walk across water (A2-22)
     return { ...hit.result, saved_at: hit.at };
   } catch (_) { return null; }
 }

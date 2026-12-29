@@ -34,11 +34,17 @@ export function walkEnds(leg) {
 /** Street walks only: to or from an address/place, not changes inside or between stations. */
 export const isStreetWalk = (leg) => leg?.kind === "walk" && !leg.transfer && !!walkEnds(leg) && (!leg.from.id || !leg.to.id);
 
+/** Which walking rules this code expects (A2-22). Sent with every /api/walk/ request, so a walk the browser kept
+ *  under older rules (they were cacheable for a day) is never reused; and saved trips and navigation carry it, so
+ *  one saved under older rules isn't either. Bump it whenever the server's walking or access rules change.
+ *  2: no walk across water (A2-19), none from a JFK terminal (CL-70), no straight line for an unchecked walk (N9). */
+export const ROUTING_RULES_VERSION = 2;
+
 /** The walk between two points; cached for the page's life (and by the server/browser for a day). */
 export function fetchWalk(from, to) {
   const key = `${pointText(from)}>${pointText(to)}`;
   if (!answers.has(key)) {
-    const request = getJSON(`/api/walk/?from=${pointText(from)}&to=${pointText(to)}`, { timeout: WALK_TIMEOUT_MS });
+    const request = getJSON(`/api/walk/?from=${pointText(from)}&to=${pointText(to)}&v=${ROUTING_RULES_VERSION}`, { timeout: WALK_TIMEOUT_MS });
     request.catch(() => answers.delete(key)); // try again next time
     answers.set(key, request);
   }

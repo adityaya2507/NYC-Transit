@@ -11,7 +11,7 @@ import { track } from "./feedback.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, rideArrivals, serviceText } from "./trip.js";
 import { rideProgress } from "./journey.js";
-import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
+import { ROUTING_RULES_VERSION, distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
   airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideCheck, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
@@ -48,11 +48,12 @@ const ARROWS = {
 export function savedNav() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    return saved && Date.now() - saved.at < MAX_AGE_MS ? saved : null;
+    // a trip saved under older walking rules (its routes may cross water or leave a JFK terminal on foot) isn't resumed (A2-22)
+    return saved && Date.now() - saved.at < MAX_AGE_MS && saved.rules === ROUTING_RULES_VERSION ? saved : null;
   } catch (_) { return null; }
 }
 
-function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now() })); } catch (_) {} }
+function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now(), rules: ROUTING_RULES_VERSION })); } catch (_) {} }
 export function clearNav() { try { localStorage.removeItem(STORE_KEY); } catch (_) {} }
 
 /** The spoken cue for boarding a train: the line and direction, then whether it runs express or local
