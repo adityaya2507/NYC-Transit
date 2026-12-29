@@ -29,6 +29,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from . import landmass
 from .geocode import NYC_BBOX, client_ip_bucket
 from .httpfetch import read_capped
 
@@ -120,7 +121,15 @@ def parse_point(text):
     return round(lat, KEY_DECIMALS), round(lon, KEY_DECIMALS)
 
 
+class AcrossWater(Exception):
+    """No routed walk, and the straight line we'd estimate crosses water (A2-19, Codex on #270)."""
+
+
 def estimate(a, b):
+    """A straight-line guess, only between points on one piece of land: Jersey City -> WTC or Governors Island
+    -> Whitehall is no walk at all, and a bridge's footpath is nowhere near the straight line (AcrossWater)."""
+    if landmass.reach(a, b) != landmass.SAME:
+        raise AcrossWater
     km = km_between(a, b) * DETOUR
     return {
         "estimated": True, "source": "estimate",
@@ -216,6 +225,8 @@ def walk(a, b):
         waiting.wait(MAX_WAIT_SECONDS + TIMEOUT_SECONDS)
         with _cache_lock:
             hit = _answers.get(key)
+            if hit and time.time() - hit[0] >= CACHE_SECONDS:
+                hit = None  # the first caller's refresh failed: an expired route is no answer (Codex, #270)
         note("walk_routed" if hit else "walk_estimated")
         return hit[1] if hit else estimate(a, b)
     try:
@@ -253,12 +264,19 @@ def walk_api(request):
         return JsonResponse({"error": "from and to must be lat,lon in New York City."}, status=400)
     if km_between(a, b) > MAX_WALK_KM:
         return JsonResponse({"error": "That's too far to walk."}, status=400)
-    if _over_limit(request):
-        note("walk_busy")
-        result = estimate(a, b)
-        result["warning"] = "Too many walking routes asked for; showing an estimate."
-    else:
-        result = walk(a, b)
+    try:
+        if _over_limit(request):
+            note("walk_busy")
+            result = estimate(a, b)
+            result["warning"] = "Too many walking routes asked for; showing an estimate."
+        else:
+            result = walk(a, b)
+    except AcrossWater:
+        # Nothing to show rather than a line across the river: the page says it couldn't plan the walk. Not cached.
+        response = JsonResponse({"error": "No walking route right now, and this one can't be estimated: it crosses water.",
+                                 "across_water": True}, status=503)
+        response["Cache-Control"] = "no-store"
+        return response
     result["attribution"] = ATTRIBUTION
     result["fix_the_map"] = FIX_THE_MAP
     response = JsonResponse(result)

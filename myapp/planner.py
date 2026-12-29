@@ -17,6 +17,7 @@ from . import fares
 from . import lirr as lirr_timetable
 from . import mnr as mnr_timetable
 from . import ferry
+from . import landmass
 from . import nycferry
 from . import shuttles as shuttle_buses
 from . import router, timetable
@@ -272,7 +273,7 @@ def _stations_near(point, metres):
         for dj in (-1, 0, 1):
             for s in _station_grid.get((ci + di, cj + dj), ()):
                 d = bus._metres(point, (s["lat"], s["lon"]))
-                if d <= metres:
+                if d <= metres and landmass.walkable(point, (s["lat"], s["lon"])):
                     out.append((s["id"], d))
     return out
 
@@ -291,10 +292,13 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
         return None
     def near_end(point):
         # No stop within a short walk (the far end of the Rockaways, say): look further out.
+        # Only stops on the same land: no walk across the Hudson to a Battery Park City bus (A2-19).
         if point is None:
             return []
-        return schedule.near(point, bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or \
-            schedule.near(point, BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
+
+        def on_land(metres, limit):
+            return landmass.nearest_shore(point, schedule.near(point, metres), lambda f: schedule.stops[f[1]][1:3])[:limit]
+        return on_land(bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or on_land(BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
 
     near_start = near_end(location)
     near_goal = near_end(goal_point)
@@ -404,7 +408,8 @@ def _ferry_extras(ctx, location, goal_point):
     def near(point):
         if point is None:
             return []
-        out = [(bus._metres(point, (l["lat"], l["lon"])), sid) for sid, l in landings.items()]
+        out = [(bus._metres(point, (l["lat"], l["lon"])), sid) for sid, l in landings.items()
+               if landmass.walkable(point, (l["lat"], l["lon"]))]  # A2-19
         return sorted((d, sid) for d, sid in out if d <= FERRY_NEAR_END_METRES)
 
     starts = [(sid, _walk_minutes_m(d) * 60) for d, sid in near(location)]
@@ -577,8 +582,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     rail_station = lambda sid: sid in lirr
     starts = tr.walk_limit(starts, max_walk_m, seconds=True, group=rail_station)
     goals = dict(tr.walk_limit(list(goals.items()), max_walk_m, seconds=True, group=rail_station))
-    if not starts or not goals:
-        return {"options": []}
+    # No station on foot at one end (Rikers Island, Bayonne, Governors Island: A2-19) isn't "no route" yet: a bus or
+    # ferry there may still go (the Q100, the S89, NYC Ferry). That's decided once their stops are added below.
+    no_station_start, no_station_goal = not starts, not goals
 
     excluded = {r.upper() for r in exclude} | ({ferry.ROUTE} if "ferry" in avoid else set())
     closed = {r for r, status in problems.items() if status in tr.CLOSED_STATUSES}
@@ -605,8 +611,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     live_at = arrive_by - timedelta(seconds=ARRIVE_BY_WINDOW_SECONDS // 2) if arrive_by is not None else None
     ctx = _context(table, moment, live, live_at)
     # Buses near the start or end (an address far from the subway may only be reachable by bus).
-    far = (location is not None and min((w for _, w in starts), default=0) > FAR_WALK_SECONDS) or \
-          (goal_point is not None and min(goals.values(), default=0) > FAR_WALK_SECONDS)
+    far = (location is not None and (no_station_start or min(w for _, w in starts) > FAR_WALK_SECONDS)) or \
+          (goal_point is not None and (no_station_goal or min(goals.values()) > FAR_WALK_SECONDS))
     bus_extras = None if "bus" in avoid else _bus_extras(
         ctx, location if start is None else None, goal_point if goal is None else None, far,
         at_seconds=timetable.service_day(moment)[1])
@@ -626,6 +632,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             # The last check's own rule (every MTA bus kneels and has a ramp; a landing is step-free when the feed
             # says so and isn't blocked today), so the search never finds a trip that check would drop (BUG-79)
             boardable = lambda sid: accessibility.usable(sid, blocked) or old_boardable(sid)
+    if not starts or not goals:
+        return {"options": []}  # nothing to board within a walk of one end, by any mode
 
     def change(sid, same_direction):
         return _change_seconds(sid, same_direction, step_free)

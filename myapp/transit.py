@@ -15,6 +15,7 @@ from pathlib import Path
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from . import landmass
 from .map_data import distance_km
 from .stations import catalog
 from .fares import trip_fare
@@ -1001,10 +1002,12 @@ def _start_points(station_id=None, point=None, step_free=False, skip=(), blocked
         return [(sid, 0.0) for sid in (step_free_ends(siblings, blocked) if step_free else siblings)]
     # Shortlist by the station's centre, then measure to the nearest usable entrance: a big
     # station's far entrance can be much closer than its centre (and vice versa).
-    shortlist = sorted(
-        (distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in _stations().values()
-        if "lat" in s and s["id"] not in skip and (not step_free or (is_step_free(s["id"]) and s["id"] not in blocked))
-    )[:START_CHOICES * 2]
+    # Never a station across water: a straight-line walk from Jersey City to Rector St or from Governors Island to
+    # South Ferry isn't a walk (A2-19). With none on the same land, there's no start here, not a swim.
+    usable = [s for s in _stations().values()
+              if "lat" in s and s["id"] not in skip and (not step_free or (is_step_free(s["id"]) and s["id"] not in blocked))]
+    usable = landmass.nearest_shore(point, usable, lambda s: (s["lat"], s["lon"]))
+    shortlist = sorted((distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in usable)[:START_CHOICES * 2]
     measured = sorted((nearest_entrance(sid, point, step_free)[1], sid) for _, sid in shortlist)[:START_CHOICES]
     near = [(sid, walk_minutes(km)) for km, sid in measured if km <= START_RADIUS_KM]
     if near:

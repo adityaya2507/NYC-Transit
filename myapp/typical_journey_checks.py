@@ -165,14 +165,15 @@ def problems_with(case, answer):
 def run(every=1, table=None, progress=None):
     """Plan every `every`th journey with typical times. Returns (number checked, [(case, problems)], [refused]).
 
-    Refused = no option for a step-free trip: right when the elevator that's out is on the only way."""
+    Refused = no option for a step-free trip (right when the elevator that's out is on the only way), or for
+    an end that can't walk to any station without crossing open water (journey_checks.no_station_on_foot)."""
     table = table or journey_checks.load_timetable()  # only to draw the same journeys
     chosen = journey_checks.cases(table)[::every]
     _ONE_WAY["stations"] = one_way_stations(table)
     wrong, refused = [], []
     for n, case in enumerate(chosen, 1):
         answer = tr.plan_trip(**_ask(case))
-        if answer is not None and not answer["options"] and case.ask.get("step_free"):
+        if answer is not None and not answer["options"] and (case.ask.get("step_free") or journey_checks.no_station_on_foot(case)):
             refused.append(case)
         elif found := problems_with(case, answer) or _planned_work_avoidable(case, answer):
             wrong.append((case, found))
