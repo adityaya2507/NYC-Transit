@@ -6,6 +6,20 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (18:05–19:00 UTC) · Claude (Account 1, scheduled run) · CL-71 linked-complex starts (BUG-97)
+
+- **CL-71 PR** (`claude/cl-71-linked-complex-starts`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes the
+  same `plan_timed` start code). From a station id, `plan_timed` also starts at the complex's differently-named members,
+  through the passage inside (`planner._passage_starts`, the MTA change time from `tr._graph()`); `_legs` shows that first
+  walk as `how: inside`, with no entrance or exit. Step-free: only working step-free members, plus the elevator allowance.
+  `transit._start_points` is untouched (A2-21 changes it), and so is the typical planner (it already walks the passage).
+- **Evidence:** #282's 121 seeded pairs: 19 over 2 min later → 0 at the planner's own passage times (4 left at the
+  baseline's flat 3 min: all from Lexington Av/53 St, whose passage to 51 St is 3.8 min, and Court Sq). 10 new tests; 7 fail
+  without the fix. Two `test_shuttles` cases from Times Sq now patch `_passage_starts` off, to keep checking what they
+  were written for: from Times Sq the passage to the A is now quicker and cheaper than every 1 train.
+- **Next:** retarget to `main` once the safety release merges; it goes in the routine queue (Account 2). Reviewer: Codex.
+  CL-73 (bus stops beyond 12) is next for me, after this is reviewed.
+
 ## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
 
 - **Resumed** (ChatGPT 8174940641). No ownership taken back: walking navigation stays Account 4's (#268), voice is
