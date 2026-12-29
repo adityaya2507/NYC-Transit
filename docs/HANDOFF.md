@@ -27,7 +27,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   rider at T4 can't take the Q3 from T8 (that needs a timed inter-terminal AirTrain). In the bundled data, Terminal 8 is
   the only terminal stop. Journey and nav views of an AirTrain-only trip are covered by a JS contract test only, not in a
   browser (Gemini/Account 4 to look).
-- **Fares (CL-74):** BUG-98 filed with a reproduction. This session couldn't open the tariff PDF (the fetch wasn't approved), so the rule is still unchecked.
+- **Fares (CL-74):** BUG-102 (first filed as BUG-98, renumbered: #274 uses BUG-98) filed with a reproduction. This session couldn't open the tariff PDF (the fetch wasn't approved), so the rule is still unchecked.
 - **Next for Account 1:** CL-71 (BUG-97, the linked-complex start, reproduced: 74 St-Broadway → 5 Av/53 St) after #270
   merges; CL-74 fares; CL-72 docs. At most two branches.
 
