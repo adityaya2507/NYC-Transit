@@ -4,6 +4,11 @@ import { el, icon } from "./components.js";
 import { t } from "./i18n.js";
 import "./i18n-nav.js";
 
+/** Whether a Citi Bike suggestion belongs on this search: only for trips leaving now (live counts), and never on a
+ * step-free search. A docked bike is no step-free way to travel, and we know nothing about adaptive bikes at a dock
+ * (Account 3 on #45). */
+export const bikeOffered = ({ mode, stepFree } = {}) => mode === "now" && !stepFree;
+
 /** The card's lines as text (no DOM), so they can be tested on their own. */
 export function bikeLines(trip, tr = t) {
   if (!trip?.ok) return null;

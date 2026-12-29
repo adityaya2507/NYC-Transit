@@ -23,7 +23,7 @@ import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBikeLayer, createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers, createNycFerryLayer } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
-import { bikeCard, fetchBikeTrip } from "./bike-trip.js";
+import { bikeCard, bikeOffered, fetchBikeTrip } from "./bike-trip.js";
 import { savedNav, startNavigation } from "./nav-live.js";
 import {
   SHEET_PEEK_PX,
@@ -1287,13 +1287,15 @@ function shownOptions() {
 /** Citi Bike beside the transit options (IN-09): only for trips leaving now, from live dock counts. */
 async function addBikeCard(box, before) {
   const seq = ++bikeSeq;
-  if (tripWhen().mode !== "now") return;
+  const eligible = () => bikeOffered({ mode: tripWhen().mode, stepFree: Boolean($("trip-step-free")?.checked) });
+  if (!eligible()) return;
   const shown = tripResult;
   const point = (p) => (p && Number.isFinite(p.lat) ? p : p?.id ? byId.get(p.id) : null);
   const trip = await fetchBikeTrip(point(tripFrom), point(tripTo));
   // A late answer lands only on the comparison it was asked for: not after a replan, a cleared trip,
   // opened directions or a return to Explore (Gemini on #45).
-  if (seq !== bikeSeq || !trip?.ok || tripResult !== shown || tripOption || !tripFrom || !tripTo || !box.isConnected) return;
+  // ...and still on a search a bike suits: step-free switched on (or a later time chosen) while it was on its way
+  if (seq !== bikeSeq || !trip?.ok || tripResult !== shown || tripOption || !tripFrom || !tripTo || !box.isConnected || !eligible()) return;
   const card = bikeCard(trip);
   if (card) box.insertBefore(card, before && before.parentNode === box ? before : null);
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // bikeLines only formats text; give it a stand-in translator so no DOM or i18n is needed.
-const { bikeLines } = await import("./bike-trip.js").catch(() => ({}));
+const { bikeLines, bikeOffered } = await import("./bike-trip.js").catch(() => ({}));
 const tr = (key, vars = {}) => `${key}:${JSON.stringify(vars)}`;
 
 const TRIP = {
@@ -46,4 +46,12 @@ test("classic bikes and e-bikes: the classic price, and a note that e-bikes cost
   const lines = bikeLines({ ...TRIP, price: { ...TRIP.price, ebike_only: false, ebikes_here: true } }, tr);
   assert.ok(lines.some((l) => l.startsWith("bike.price")));
   assert.ok(lines.includes("bike.ebikeNote:{}"));
+});
+
+test("no bike suggestion on a step-free search, or for a later trip; leaving now otherwise", { skip: !bikeOffered }, () => {
+  assert.equal(bikeOffered({ mode: "now", stepFree: false }), true);
+  assert.equal(bikeOffered({ mode: "now", stepFree: true }), false);
+  assert.equal(bikeOffered({ mode: "depart", stepFree: false }), false);
+  assert.equal(bikeOffered({ mode: "arrive", stepFree: true }), false);
+  assert.equal(bikeOffered(), false);
 });

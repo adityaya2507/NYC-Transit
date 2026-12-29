@@ -256,6 +256,59 @@ def scenarios(browser, base, out):
         assert not bad, f"step-free trip uses non-accessible stations {bad}"
         return f"{len(data['options'])} step-free options, all boarding/alighting stations accessible"
 
+    BIKE_TRIP = {  # a valid /api/bike-trip/ answer, so the scenario doesn't depend on Citi Bike's live feed
+        "ok": True, "minutes": 17, "estimated": True,
+        "legs": [{"kind": "walk", "minutes": 2}, {"kind": "ride", "minutes": 12, "estimated": True}, {"kind": "walk", "minutes": 3}],
+        "start_dock": {"name": "W 42 St & 8 Ave", "bikes": 4, "ebikes": 1, "classic": 3, "age_seconds": 60},
+        "end_dock": {"name": "W 23 St & 8 Ave", "docks": 7, "age_seconds": 120},
+        "price": {"single_ride": 4.99, "includes_minutes": 30, "overage_per_min": 0.41, "over_minutes": 0,
+                  "in_total": False, "ebike_only": False, "ebikes_here": True},
+        "attribution": "Data: Citi Bike", "license_url": "https://ride.citibikenyc.com/data-sharing-policy",
+    }
+
+    def bike_step_free(page):
+        # Account 3 on #45: a step-free search showed the Citi Bike card. Not on the first render, and not when
+        # the bike answer arrives after step-free is switched on; an ordinary search still gets it.
+        asked, held = [], []
+        page.route("**/api/bike-trip/**", lambda route: (asked.append(route.request.url), held.append(route)) and None)
+        cards = page.locator("#trip-results .trip-option-open")
+
+        def release():
+            while held:
+                held.pop().fulfill(json=BIKE_TRIP)
+
+        page.goto(base + "/plan/?from=317&to=338&step_free=1", wait_until="load")
+        cards.first.wait_for(timeout=30_000)
+        page.wait_for_timeout(1000)
+        release()
+        page.wait_for_timeout(1000)
+        assert page.locator(".bike-option").count() == 0, "bike card on a step-free search"
+        assert not asked, "a step-free search asked for a bike trip"
+        page.goto(base + "/plan/?from=317&to=338&step_free=0", wait_until="load")
+        cards.first.wait_for(timeout=30_000)
+        page.wait_for_timeout(500)
+        assert held, "an ordinary search didn't ask for a bike trip"
+        release()
+        page.locator(".bike-option").wait_for(timeout=5_000)
+        page.goto(base + "/plan/?from=317&to=338&step_free=0", wait_until="load")
+        cards.first.wait_for(timeout=30_000)
+        page.wait_for_timeout(500)
+        assert held, "no bike request to hold"
+        late, held[:] = list(held), []  # every bike answer still on its way when step-free goes on
+        before = len(asked)
+        # the checkbox sits in the collapsed trip options on a phone: switch it as the page's change handler sees it
+        page.evaluate("() => { const box = document.getElementById('trip-step-free'); box.checked = true;"
+                      " box.dispatchEvent(new Event('change', { bubbles: true })); }")
+        cards.first.wait_for(timeout=30_000)
+        page.wait_for_timeout(500)
+        for route in late:
+            route.fulfill(json=BIKE_TRIP)
+        page.wait_for_timeout(1500)
+        assert page.locator(".bike-option").count() == 0, "bike card after step-free was switched on"
+        assert len(asked) == before, "the step-free search asked for a bike trip"
+        release()
+        return "no card and no request on a step-free search; card on an ordinary one; none after step-free mid-request"
+
     def arrivals_fixture(available):
         """A fresh /api/arrivals/ answer for Times Sq-42 St, so the board scenarios don't depend on the MTA's
         live 1/2/3 feed (on 28 Dec it froze for over an hour and the honest "unavailable" card failed the run)."""
@@ -363,6 +416,7 @@ def scenarios(browser, base, out):
     scenario("update-notice", update_notice)
     scenario("map-layers", map_layers)
     scenario("step-free", step_free)
+    scenario("bike-step-free", bike_step_free)
     scenario("station-board", board)
     scenario("station-board-unavailable", board_unavailable)
     scenario("offline", offline)
