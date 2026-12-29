@@ -32,6 +32,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - **#276:** `docs/cx52/test_replay.py` 6 OK. The full `replay.py` → `report.py` gives 900 rows, valid. RAPTOR calls are 2,066 per pass and 6,190 warm, the same as Codex's.
   0 changed digests, 0 SQL, refusals at fixtures 336 and 368 every pass. Warm p50 342.5 ms, p95 1,229.7 ms, max 1,871.2 ms (this CPU is about 0.63× Codex's times).
   Not run: the full Django suite (CI ran it at both heads), `npm test` (no JS in either PR) and the browser checks.
+## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
+
+- `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).
+- `npm test`: **243 pass** (new `airtrain-only.test.mjs`: 2, a front-end contract for an option with no ride leg).
+- JFK journeys in the matrix (all 80 `airport_jfk_to`/`airport_jfk_from` cases, both planners, through `_airtrain_note` as `/api/trip/` does): every case has an option, **0 street walks longer than 400 m to or from the terminal area** (2 timed cases on the first draft, at points east of the old box edge, are why the box now ends at -73.770), and 0 `journey_checks.problems_with` findings.
+- `check_journeys --every 10`: see the CL-70 PR for the final numbers (the first draft gave 215 timed and 215 typical, 0 wrong).
+- Offline replay, 2017 test timetable, Wed 12 Jul 2017 10:00, T1/T4/T5/T7/T8 ↔ Penn (318) both ways: before, T4/T5 → Penn walked 13-19 min to "Eastern Rd/Building 77" for the Q6, and Penn → T4 ended with an 8-min walk from the Q3's Terminal 8 stop. After, every option starts or ends with the AirTrain step (15 min planned, not timed) or, at T8 only, the Q3 at its own stop. T4 → Penn: LIRR via Jamaica 37 min, E via Sutphin 55 min.
+- Not run: Browser tests (CI runs them), any phone, production.
 
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
