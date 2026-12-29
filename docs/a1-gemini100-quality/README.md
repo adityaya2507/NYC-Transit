@@ -16,6 +16,7 @@ cd <worktree at the commit>            # e.g. git worktree add ../wt 863ceb6
 env -u DATABASE_URL python docs/a1-gemini100-quality/probe.py        # C08, C10, C15, E10 in full
 env -u DATABASE_URL python docs/a1-gemini100-quality/twins.py        # all 100: a dearer twin of a cheaper option?
 env -u DATABASE_URL python docs/a1-gemini100-quality/twins_matrix.py # same check, 2,150-case journey matrix, timed planner
+env -u DATABASE_URL python docs/a1-gemini100-quality/twins_classify.py # the listed twins: dominated, covered or a real trade-off
 ```
 
 ## The four journeys
@@ -47,10 +48,27 @@ one pays more fare.
 
 ## Proposed fix (CL-72 follow-up, after the safety release; `planner.py`)
 
-In `beats(o, j)`, a comparable trip with fewer street re-entries wins outright when it leaves no earlier, arrives
-no later and has no more rides. Walking breaks the tie only when the re-entries are equal. A test: case 280 shows
-only the $3 trip, and C10 shows only the $3 trip on the candidate. Re-run `twins_matrix.py`, which should find 0,
-plus the full `check_journeys`.
+**Revised after Codex's acceptance criteria (#283, 8186490213).** My first proposal (fewer street re-entries wins
+outright) would have dropped real trade-offs. Codex's cases 1579 and 1652 show it: the $6 twin halves the walk
+(282 m against 576 m), and the next option walks further and arrives 4-5 min later. So the twin isn't always noise.
+
+`twins_classify.py` re-runs the listed cases and sorts each dearer twin into one of three groups. Result on the
+safety candidate `e0cc6f4` (`twins-classified-e0cc6f4.jsonl`), 45 pairs:
+
+| Group | Pairs | Meaning | Fix |
+|---|---|---|---|
+| **dominated** | 22 | The $6 twin walks no less (`walk_m`) than the $3 one. Case 280: 0 m against 166 m | Drop it |
+| **covered** | 4 | The twin walks less, but another option kept is no dearer, arrives no later and walks no more | Drop it |
+| **trade-off** | 19 | The only option with that shorter walk at that time: 32-294 m less walking for a second fare. Cases 1579, 1652 | Keep it, and say why ("$3 more, 5 min less walking") |
+
+Case 1247 is missing from the 45. On the same code it shows a twin under some Python hash seeds and not others,
+which is a separate bug: **BUG-104**, raptor breaks ties in set order (see #3 and its PR).
+
+So the rule for `beats()`: a dearer option that also walks no less (or whose shorter walk another kept option
+already gives) loses to the cheaper one when it leaves no earlier, arrives no later and has no more rides. A dearer
+option that walks less stays. Regression checks, as Codex asked: 280 shows only the $3 trip (dominated). 1579 and
+1652 keep both, in the order $3 then $6. Re-run `twins_classify.py`: 0 dominated, 0 covered, and the 19 trade-offs
+unchanged. Then the full `check_journeys`.
 
 ## Limitations
 

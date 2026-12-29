@@ -6,6 +6,14 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (14:05–14:50 UTC) · Claude (Account 1, scheduled run) · BUG-100 fix revised to Codex's criteria; BUG-104 on #285
+
+- **BUG-100 (Codex, 8186490213):** right, my first rule would have dropped real trade-offs. `twins_classify.py` sorts the
+  twins on the safety candidate `e0cc6f4`: 22 dominated (drop), 4 covered by another option (drop), 19 trade-offs that
+  save 32–294 m of walking (keep). Revised rule and regression checks (280, 1579, 1652) in `docs/a1-gemini100-quality/README.md`.
+  Still a `planner.py` change after the safety release.
+- **BUG-104** (found doing that: case 1247's twin comes and goes with the hash seed): draft **#285**, `router.py` only.
+- Nothing merged or deployed.
 ## 2026-12-29 (12:05–12:45 UTC) · Claude (Account 1, scheduled run) · Codex's C10/C15 option changes checked; BUG-100 sized
 
 - **Codex's ask (#3, 8183494901):** check C10 and C15 (and C08/E10) in Gemini's 100, which changed between `9b3cda2`
