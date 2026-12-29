@@ -18,6 +18,8 @@ ACROSS_THE_CHANNEL = (40.7010, -74.0150)  # 1,288 m from Governors Island, on th
 CITY_ISLAND, PELHAM_BAY = (40.8468, -73.7868), (40.8526, -73.8282)
 FORT_LEE, WASHINGTON_HEIGHTS = (40.8510, -73.9660), (40.8472, -73.9398)
 TIMES_SQ, GRAND_CENTRAL = (40.7580, -73.9855), (40.7527, -73.9772)
+ROOSEVELT_ISLAND, QUEENS_SHORE = (40.7640, -73.9460), (40.7640, -73.9445)  # 126 m apart, across the East River
+ASTORIA = (40.7650, -73.9300)  # reached from Roosevelt Island over its bridge
 
 
 def route(start, end, mode="walking", distance=1600, duration=1200, name="Harbor connection"):
@@ -114,3 +116,36 @@ class RoutedWalkGuardTests(SimpleTestCase):
         self.assertEqual(walking.route_problem(route(ACROSS_THE_CHANNEL, WHITEHALL), GOVERNORS_ISLAND, WHITEHALL),
                          "end moved too far")
         self.assertEqual(walking.route_problem({"legs": []}, TIMES_SQ, GRAND_CENTRAL), "no line")
+
+
+class OpenWaterAndNarrowChannelTests(SimpleTestCase):
+    """Account 2 and Codex on #287: a clean-looking walking route between points with no walkable land link (Governors
+    Island <-> the Battery) still came back as a walk, and a snap across a channel narrower than MAX_SNAP_M passed."""
+
+    setUp = RoutedWalkGuardTests.setUp
+    get = RoutedWalkGuardTests.get
+    assertNoWalk = RoutedWalkGuardTests.assertNoWalk
+
+    def test_a_clean_walking_route_across_open_water_is_no_walk_both_ways(self):
+        for a, b in ((GOVERNORS_ISLAND, WHITEHALL), (WHITEHALL, GOVERNORS_ISLAND)):
+            walking._answers.clear()
+            with patch.object(walking, "fetch", return_value=answer(route(a, b))) as fetch:
+                self.assertNoWalk(self.get(a, b))
+            fetch.assert_not_called()  # refused before the router is asked
+
+    def test_open_water_never_serves_a_cached_route(self):
+        cached = {"estimated": False, "source": "osrm-foot", "distance_m": 1, "duration_s": 1, "geometry": [], "steps": []}
+        walking._answers[(GOVERNORS_ISLAND, WHITEHALL)] = (time.time(), cached)
+        with patch.object(walking, "fetch") as fetch:
+            with self.assertRaises(walking.AcrossWater):
+                walking.walk(GOVERNORS_ISLAND, WHITEHALL)
+        fetch.assert_not_called()
+
+    def test_an_end_snapped_across_a_narrow_channel_is_refused(self):
+        # Roosevelt Island -> Astoria is a real walk over the bridge, but a route starting on the Queens shore 126 m away
+        # isn't it; with no walk left and a bridge in between, it's no walk rather than a straight line
+        self.assertEqual(walking.route_problem(route(QUEENS_SHORE, ASTORIA), ROOSEVELT_ISLAND, ASTORIA), "end moved across water")
+        with patch.object(walking, "fetch", return_value=answer(route(QUEENS_SHORE, ASTORIA))):
+            self.assertNoWalk(self.get(ROOSEVELT_ISLAND, ASTORIA))
+        with patch.object(walking, "fetch", return_value=answer(route(ROOSEVELT_ISLAND, ASTORIA, name="Roosevelt Island Bridge"))):
+            self.assertFalse(self.get(ROOSEVELT_ISLAND, ASTORIA).json()["estimated"])  # the real bridge walk is kept

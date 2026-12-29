@@ -203,6 +203,10 @@ def route_problem(route, a=None, b=None):
     for asked, (lon, lat) in ((a, coords[0]), (b, coords[-1])):
         if asked is not None and km_between(asked, (lat, lon)) * 1000 > MAX_SNAP_M:
             return "end moved too far"
+        # some channels are narrower than MAX_SNAP_M (the East River beside Roosevelt Island, ~130 m): the end must also
+        # be on the asked point's own shore (Account 2 and Codex on #287)
+        if asked is not None and landmass.reach(asked, (lat, lon)) != landmass.SAME:
+            return "end moved across water"
     return None
 
 
@@ -246,6 +250,10 @@ def _one_route(route):
 
 def walk(a, b):
     """A walking route from a to b ((lat, lon) each): routed if we can, otherwise an estimate."""
+    if landmass.reach(a, b) is None:
+        # open water and no footpath bridge: no walk exists, so neither a cached nor a fresh routed answer is one, however
+        # clean it looks (Governors Island -> the Battery; Account 2 and Codex on #287). Footpath bridges stay open.
+        raise AcrossWater
     key = (a, b)
     now = time.time()
     with _cache_lock:
