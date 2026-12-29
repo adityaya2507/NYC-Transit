@@ -47,3 +47,13 @@ test("classic bikes and e-bikes: the classic price, and a note that e-bikes cost
   assert.ok(lines.some((l) => l.startsWith("bike.price")));
   assert.ok(lines.includes("bike.ebikeNote:{}"));
 });
+
+const { bikeOffered } = await import("./bike-trip.js").catch(() => ({}));
+
+test("no Citi Bike card on a step-free search, or for a trip that isn't leaving now (Account 3 on #45)", { skip: !bikeOffered }, () => {
+  assert.equal(bikeOffered({ when: "now", stepFree: false }), true);
+  assert.equal(bikeOffered({ when: "now", stepFree: true }), false);
+  assert.equal(bikeOffered({ when: "depart", stepFree: false }), false);
+  assert.equal(bikeOffered({ when: "arrive", stepFree: true }), false);
+  assert.equal(bikeOffered(), false);
+});

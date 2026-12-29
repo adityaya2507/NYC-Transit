@@ -31,6 +31,12 @@ export function bikeLines(trip, tr = t) {
   return lines;
 }
 
+/** Whether a trip gets a Citi Bike card (IN-09): only when leaving now, and never on a step-free search, since a
+ *  docked bike is no step-free way to travel (Account 3 on #45). */
+export function bikeOffered({ when, stepFree } = {}) {
+  return when === "now" && !stepFree;
+}
+
 export async function fetchBikeTrip(from, to, { timeout = 6000 } = {}) {
   if (![from?.lat, from?.lon, to?.lat, to?.lon].every(Number.isFinite)) return null;
   const query = new URLSearchParams({ from_lat: from.lat, from_lon: from.lon, to_lat: to.lat, to_lon: to.lon });
