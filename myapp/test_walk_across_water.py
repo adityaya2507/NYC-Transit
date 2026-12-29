@@ -176,3 +176,75 @@ class WalkApiTests(SimpleTestCase):
             self.assertEqual(self.get(FORT_LEE, (40.8472, -73.9398)).status_code, 503)
         with patch.object(self.walking, "fetch", return_value=routed):
             self.assertFalse(self.get(FORT_LEE, (40.8472, -73.9398)).json()["estimated"])
+
+
+class SharedRefreshTests(SimpleTestCase):
+    """Codex on #270: a second caller waiting on the first one's router call read the cache without checking its
+    age, so when the refresh failed it got an expired route, served as 200 for a day."""
+
+    TIMES_SQ, BRYANT_PARK = (40.7580, -73.9855), (40.7536, -73.9832)
+    OLD = {"estimated": False, "source": "osrm-foot", "distance_m": 1, "duration_s": 1, "geometry": [], "steps": []}
+    NEW = {"code": "Ok", "routes": [{"distance": 600.0, "duration": 450.0,
+           "geometry": {"coordinates": [[-73.9855, 40.7580], [-73.9832, 40.7536]]},
+           "legs": [{"steps": [{"name": "6 Av", "distance": 600, "duration": 450,
+                                "maneuver": {"type": "depart", "modifier": "", "location": [-73.9855, 40.7580]}}]}]}]}
+
+    def setUp(self):
+        import time
+        from myapp import walking
+        walking._answers.clear()
+        walking._inflight.clear()
+        self.walking = walking
+        self.time = time
+
+    def two_callers(self, a, b, outcome):
+        """The first caller's router call waits until the second caller is waiting on it, then gives `outcome`."""
+        import threading
+        walking, key = self.walking, (a, b)
+        walking._answers[key] = (self.time.time() - walking.CACHE_SECONDS - 20, self.OLD)
+        ready, entered, answers = threading.Event(), threading.Event(), {}
+
+        class Spy(threading.Event):
+            def wait(self, timeout=None):
+                entered.set()
+                return super().wait(timeout)
+
+        def fetch(_a, _b):
+            walking._inflight[key] = Spy()
+            ready.set()
+            self.assertTrue(entered.wait(5))
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        def call(name):
+            try:
+                answers[name] = walking.walk(a, b)
+            except walking.AcrossWater as e:
+                answers[name] = e
+
+        with patch.object(walking, "fetch", side_effect=fetch):
+            first = threading.Thread(target=call, args=("first",))
+            first.start()
+            self.assertTrue(ready.wait(5))
+            second = threading.Thread(target=call, args=("second",))
+            second.start()
+            first.join(5)
+            second.join(5)
+        return answers
+
+    def test_a_failed_refresh_gives_both_callers_an_estimate(self):
+        answers = self.two_callers(self.TIMES_SQ, self.BRYANT_PARK, OSError("down"))
+        for name in ("first", "second"):
+            self.assertTrue(answers[name]["estimated"], name)
+            self.assertIsNot(answers[name], self.OLD)
+
+    def test_a_failed_refresh_across_water_is_no_walk_for_either(self):
+        answers = self.two_callers(JERSEY_CITY, WTC, OSError("down"))
+        self.assertIsInstance(answers["first"], self.walking.AcrossWater)
+        self.assertIsInstance(answers["second"], self.walking.AcrossWater)
+
+    def test_a_successful_refresh_is_shared(self):
+        answers = self.two_callers(self.TIMES_SQ, self.BRYANT_PARK, self.NEW)
+        self.assertEqual(answers["first"]["distance_m"], 600)
+        self.assertIs(answers["second"], answers["first"])

@@ -225,6 +225,8 @@ def walk(a, b):
         waiting.wait(MAX_WAIT_SECONDS + TIMEOUT_SECONDS)
         with _cache_lock:
             hit = _answers.get(key)
+            if hit and time.time() - hit[0] >= CACHE_SECONDS:
+                hit = None  # the first caller's refresh failed: an expired route is no answer (Codex, #270)
         note("walk_routed" if hit else "walk_estimated")
         return hit[1] if hit else estimate(a, b)
     try:
