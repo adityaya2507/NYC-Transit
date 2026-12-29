@@ -7,7 +7,7 @@ import { parseHTML } from "linkedom";
 import { DEFAULT_LANG, LANGUAGES, STRINGS, applyStaticText, getLang, resolveInitialLang, setLang, t } from "./i18n.js";
 import "./i18n-nav.js";
 import "./i18n-lines.js";
-import { SAVED_PLAN_MAX_AGE_MS, savePlan, savedPlan, savedPlans } from "./trip.js";
+import { SAVED_PLAN_MAX_AGE_MS, savePlan, savedPlan, savedPlans, savedPlanSuits } from "./trip.js";
 import { getJSON } from "./shell.js";
 import { applySettings, resetSettings, TEXT_SIZES, THEMES } from "./a11y.js";
 import { navSettings, resetNavSettings, saveNavSettings } from "./nav-settings.js";
@@ -158,5 +158,59 @@ test("accessibility display settings and navigation settings apply, persist, and
     globalThis.localStorage = prevStore;
     globalThis.Event = prevEvent;
     globalThis.CustomEvent = prevCustomEvent;
+  }
+});
+
+test("step-free offline gate: ordinary and legacy saves are never offered or restored in step-free mode", () => {
+  const store = memStorage();
+  const now = 1_800_000_000_000;
+  const timesSq = { id: "317", name: "Times Sq" };
+  const firstAv = { id: "119", name: "1 Av" };
+  const barclays = { id: "338", name: "Atlantic Av-Barclays Ctr" };
+
+  // Case 1 & 2: ordinary plan saved, then step-free enabled (same trip or reopened with step_free=1).
+  savePlan(timesSq, firstAv, { options: [{ minutes: 14 }], step_free_request: false }, now, store);
+  assert.equal(savedPlan(timesSq, firstAv, now + 1000, store, { stepFree: true }), null);
+  assert.equal(savedPlanSuits(savedPlan(timesSq, firstAv, now + 1000, store), { stepFree: true }), false);
+  assert.equal(savedPlanSuits(savedPlan(timesSq, firstAv, now + 1000, store), { stepFree: false }), true);
+
+  // Case 3 & 4: unverified legacy save (missing step_free_request) is also rejected in step-free mode and omitted from savedPlans backup list.
+  const legacyKey = JSON.stringify(["317", "164"]);
+  const existing = JSON.parse(store.getItem("nyc-transit-saved-plans"));
+  existing.push({ key: legacyKey, at: now, from: timesSq, to: { id: "164", name: "Grand Central" }, result: { options: [{ minutes: 5 }] } });
+  store.setItem("nyc-transit-saved-plans", JSON.stringify(existing));
+
+  assert.equal(savedPlans(now + 1000, store, { stepFree: true }).length, 0, "no ordinary/legacy plan may enter step-free backup list or quick-pick hints");
+  assert.equal(savedPlans(now + 1000, store, { stepFree: false }).length, 2, "ordinary mode still sees both saved plans");
+
+  // Case 5: a plan saved from a step-free search passes both step-free and ordinary checks, and appears in filtered savedPlans.
+  savePlan(timesSq, barclays, { options: [{ minutes: 24 }], step_free_request: true }, now + 500, store);
+  const sfFiltered = savedPlans(now + 1000, store, { stepFree: true });
+  assert.equal(sfFiltered.length, 1);
+  assert.equal(sfFiltered[0].to?.id, "338");
+  const sfRestored = savedPlan(timesSq, barclays, now + 1000, store, { stepFree: true });
+  assert.equal(sfRestored?.step_free_request, true);
+  assert.equal(savedPlanSuits(sfRestored, { stepFree: true }), true);
+  assert.equal(savedPlanSuits(sfRestored, { stepFree: false }), true);
+
+  // Case 6: map.js wires savedPlanSuits across same-trip fallback, backups, quick picks, stale elevator notice, and honest empty state.
+  const mapSrc = fs.readFileSync(path.join(DIR, "map.js"), "utf8");
+  assert.match(mapSrc, /savedPlanSuits\(saved,\s*\{\s*stepFree\s*\}\)/);
+  assert.match(mapSrc, /savedPlans\(Date\.now\(\),\s*globalThis\.localStorage,\s*\{\s*stepFree\s*\}\)/);
+  assert.match(mapSrc, /savedPlanSuits\(savedPlan\(trip\.from,\s*trip\.to\),\s*\{\s*stepFree\s*\}\)/);
+  assert.match(mapSrc, /savePlan\(tripFrom,\s*tripTo,\s*\{\s*\.\.\.result,\s*step_free_request:\s*stepFree\s*\}\)/);
+  assert.match(mapSrc, /offline\.noStepFreeSaved/);
+  assert.match(mapSrc, /warn\.elevatorsUnavailable/);
+  assert.match(mapSrc, /"trip-step-free"\)[\s\S]*renderQuickPicks\(\);\s*maybePlan\(\)/);
+
+  const prevLang = getLang();
+  try {
+    for (const lang of ALL_LANGS) {
+      setLang(lang);
+      assert.ok(t("offline.noStepFreeSaved").trim().length > 0, `${lang} offline.noStepFreeSaved present`);
+      assert.ok(t("warn.elevatorsUnavailable").trim().length > 0, `${lang} warn.elevatorsUnavailable present`);
+    }
+  } finally {
+    setLang(prevLang);
   }
 });

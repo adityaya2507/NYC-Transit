@@ -16,7 +16,7 @@ import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
-  notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlans,
+  notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlans, savedPlanSuits,
   stepFreeNotes,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
@@ -1036,11 +1036,12 @@ function renderQuickPicks() {
   const recent = recentTrips().slice(0, 4);
   const list = el("div", "quick-recent");
   if (recent.length) list.append(el("p", "result-group", t("places.recent")));
+  const stepFree = Boolean($("trip-step-free")?.checked);
   recent.forEach((trip) => {
     const button = el("button", "station-result recent-trip");
     button.type = "button";
     const text = el("span");
-    const offlineHint = savedPlan(trip.from, trip.to) ? ` · ${t("offline.savedShort")}` : "";
+    const offlineHint = savedPlanSuits(savedPlan(trip.from, trip.to), { stepFree }) ? ` · ${t("offline.savedShort")}` : "";
     text.append(el("strong", null, trip.to.name), el("span", "meta", `${t("places.fromPlace", { place: trip.from ? trip.from.name : t("trip.myLocation") })}${offlineHint}`));
     button.append(icon("history"), text);
     button.addEventListener("click", () => {
@@ -1186,7 +1187,9 @@ async function maybePlan() {
     result = await planBetween(tripFrom, tripTo, request);
   } catch (err) {
     // No connection (or the server is down): the plan kept from earlier for this trip, clearly marked.
-    const kept = seq === planSeq ? savedPlan(tripFrom, tripTo) : null;
+    // A step-free search never falls back to a plan that wasn't made step-free (A2-20 / #261).
+    const saved = seq === planSeq ? savedPlan(tripFrom, tripTo) : null;
+    const kept = savedPlanSuits(saved, { stepFree }) ? saved : null;
     if (kept) {
       track("trip_offline_plan");
       tripResult = kept;
@@ -1196,14 +1199,19 @@ async function maybePlan() {
     }
     if (seq === planSeq) {
       track("trip_error");
+      tripResult = null;
+      tripOption = null;
+      tripPreview = null;
       const retry = el("button", "btn small", t("home.retry"));
       retry.type = "button";
       retry.addEventListener("click", () => { lastPlan = { key: "", at: 0 }; maybePlan(); });
       const box = el("div", "card-error");
       box.setAttribute("role", "alert");
-      box.append(icon("cloud-off"), el("p", null, t("trip.failed", { error: err.message })), retry);
+      box.append(icon("cloud-off"), el("p", null, t("trip.failed", { error: err.message })));
+      const backups = savedPlans(Date.now(), globalThis.localStorage, { stepFree }).filter((p) => p.from && p.to);
+      if (stepFree && !backups.length) box.append(el("p", "meta offline-step-free-empty", t("offline.noStepFreeSaved")));
+      box.append(retry);
       const nodes = [box];
-      const backups = savedPlans().filter((p) => p.from && p.to);
       if (backups.length) {
         const list = el("div", "quick-recent offline-backups");
         list.append(el("p", "result-group", t("offline.savedList")));
@@ -1237,7 +1245,7 @@ async function maybePlan() {
   if (seq !== planSeq || asked.from !== tripFrom || asked.to !== tripTo) return;
   tripResult = result;
   track(result.options?.length ? "trip_ok" : "trip_none");
-  if (result.options?.length) { addRecentTrip(tripFrom, tripTo); savePlan(tripFrom, tripTo, result); }
+  if (result.options?.length) { addRecentTrip(tripFrom, tripTo); savePlan(tripFrom, tripTo, { ...result, step_free_request: stepFree }); }
   renderQuickPicks();
   renderTripOptions();
   walking.then((walk) => {
@@ -1385,6 +1393,8 @@ function renderTripOptions() {
     warnings.unshift(notice);
   }
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
+  // a saved step-free plan was checked against the elevators as they were then, not now (A2-20 / #261)
+  if (tripResult.saved_at && tripResult.step_free_request) warnings.push(el("p", "trip-advisory saved-plan", t("warn.elevatorsUnavailable")));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
   if (chosen.airtrain) { // this option takes the AirTrain: its own fare, not in the total (airtrain.py)
@@ -2155,7 +2165,7 @@ $("trip-swap").addEventListener("click", () => {
   maybePlan();
 });
 $("trip-prefer").addEventListener("change", maybePlan);
-$("trip-step-free").addEventListener("change", maybePlan);
+$("trip-step-free").addEventListener("change", () => { renderQuickPicks(); maybePlan(); });
 $("trip-when").addEventListener("change", () => {
   $("trip-time").hidden = $("trip-when").value === "now";
   if (!$("trip-time").hidden && !$("trip-time").value) {

@@ -64,22 +64,30 @@ export function savePlan(from, to, result, now = Date.now(), store = globalThis.
   } catch (_) { /* storage full or blocked: nothing to keep */ }
 }
 
-/** Valid cached plans saved on this device, newest first. */
-export function savedPlans(now = Date.now(), store = globalThis.localStorage) {
+/** Whether a saved plan may answer this search offline (A2-20): a step-free search takes only a plan that was
+ * itself made step-free. A plan from an ordinary search, or an older save that doesn't say, may use stairs. */
+export function savedPlanSuits(plan, { stepFree } = {}) {
+  return !!plan && (!stepFree || plan.step_free_request === true);
+}
+
+/** Valid cached plans saved on this device, newest first. When `filter` is given, keep only plans that suit it. */
+export function savedPlans(now = Date.now(), store = globalThis.localStorage, filter = null) {
   try {
-    return JSON.parse(store.getItem(PLANS_KEY) || "[]")
+    const list = JSON.parse(store.getItem(PLANS_KEY) || "[]")
       .filter((p) => p && now - p.at < SAVED_PLAN_MAX_AGE_MS && p.result?.options?.length);
+    return filter ? list.filter((p) => savedPlanSuits(p.result, filter)) : list;
   } catch (_) { return []; }
 }
 
 /** The plan kept for this trip, marked with when it was made (`saved_at`), or null. */
-export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage) {
+export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage, filter = null) {
   try {
     const list = savedPlans(now, store);
     const key = planKey(from, to);
     const hit = list.find((p) => p.key === key) || list.find((p) => sameEnd(from, p.from) && sameEnd(to, p.to));
     if (!hit) return null;
-    return { ...hit.result, saved_at: hit.at };
+    const plan = { ...hit.result, saved_at: hit.at };
+    return filter && !savedPlanSuits(plan, filter) ? null : plan;
   } catch (_) { return null; }
 }
 
