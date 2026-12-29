@@ -386,6 +386,8 @@ export function startNavigation(opts) {
     fixFilter.last = null;
     fixFilter.held = null;
     route = null;
+    routeCum = null;
+    progressAt = -Infinity;
     routeLayer?.remove();
     departures = null;
     persist();
@@ -756,34 +758,43 @@ export function startNavigation(opts) {
     banner.classList.toggle("off-route", !!off);
     banner.replaceChildren(stageEyebrow, head, sub);
 
-    // bottom sheet: progress bar, time left, distance, arrival
-    let stagePct = 100;
-    if (s.kind === "walk") {
-      const totalWalk = routeCum?.[routeCum.length - 1] || route?.distance_m || s.leg?.distance_m || 0;
-      const walkedM = Number.isFinite(progressAt) && progressAt > 0 ? progressAt : (!fix ? manualAlong() : 0);
-      stagePct = totalWalk > 0 ? Math.min(100, Math.max(8, Math.round((walkedM / totalWalk) * 100))) : 25;
+    // bottom sheet: progress bar (measured stages only; no fake % while waiting or without route geometry), time left, distance, arrival
+    const progressLabel = t("nav.progressLabel", { n: index + 1, total: stages.length });
+    let measuredPct = null;
+    if (s.kind === "arrived") {
+      measuredPct = 100;
+    } else if (s.kind === "walk") {
+      if (route?.geometry?.length > 1) {
+        const totalWalk = routeCum?.[routeCum.length - 1] || route.distance_m || 0;
+        if (totalWalk > 0) {
+          const walkedM = Number.isFinite(progressAt) && progressAt > 0 ? progressAt : (!fix ? manualAlong() : 0);
+          measuredPct = Math.min(100, Math.max(0, Math.round((walkedM / totalWalk) * 100)));
+        }
+      }
     } else if (s.kind === "ride") {
       const totalStops = Math.max(1, (s.leg?.stops?.length || 2) - 1);
       const { left } = rideProgress(s.leg, Date.now() / 1000 - shift);
-      stagePct = Math.min(100, Math.max(8, Math.round(((totalStops - left) / totalStops) * 100)));
-    } else if (s.kind === "board" || s.kind === "change") {
-      stagePct = 35;
+      measuredPct = Math.min(100, Math.max(0, Math.round(((totalStops - left) / totalStops) * 100)));
     }
     const progress = el("div", "nav-progress");
     progress.setAttribute("role", "progressbar");
-    progress.setAttribute("aria-label", t("nav.progressLabel", { n: index + 1, total: stages.length }));
+    progress.setAttribute("aria-label", progressLabel);
     progress.setAttribute("aria-valuemin", "1");
     progress.setAttribute("aria-valuemax", String(stages.length));
     progress.setAttribute("aria-valuenow", String(index + 1));
-    progress.setAttribute("aria-valuetext", `${t("nav.progressLabel", { n: index + 1, total: stages.length })} (${stagePct}%)`);
+    progress.setAttribute("aria-valuetext", measuredPct === null ? progressLabel : `${progressLabel} (${measuredPct}%)`);
     stages.forEach((_, i) => {
       if (i < index) progress.append(el("span", "nav-progress-seg done"));
       else if (i === index) {
-        const seg = el("span", "nav-progress-seg current has-pct");
-        const fill = el("span", "nav-progress-fill");
-        fill.style.width = `${stagePct}%`;
-        seg.append(fill);
-        progress.append(seg);
+        if (measuredPct !== null) {
+          const seg = el("span", "nav-progress-seg current has-pct");
+          const fill = el("span", "nav-progress-fill");
+          fill.style.width = `${Math.max(8, measuredPct)}%`;
+          seg.append(fill);
+          progress.append(seg);
+        } else {
+          progress.append(el("span", "nav-progress-seg current"));
+        }
       } else {
         progress.append(el("span", "nav-progress-seg"));
       }

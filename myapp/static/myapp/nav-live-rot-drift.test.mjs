@@ -136,7 +136,7 @@ test("missed stops & wrong direction: rideCheck gates on freshness, accuracy, sp
   assert.equal(rideCheck(awayState, shape, { lat: 40.6940, lon: -73.99, accuracy: 12, at: t0 + RIDE_OFF_SPAN_MS + 1000 }, t0 + RIDE_OFF_SPAN_MS + 2000)?.kind, "away");
 });
 
-test("upright map labels on rotation, walking chevrons, and intra-stage progress indicators", () => {
+test("upright map labels on rotation, walking chevrons, and honest stage progress indicators", () => {
   const navLive = fs.readFileSync(path.join(DIR, "nav-live.js"), "utf8");
   const navCss = fs.readFileSync(path.join(DIR, "nav.css"), "utf8");
 
@@ -145,6 +145,9 @@ test("upright map labels on rotation, walking chevrons, and intra-stage progress
   assert.match(navLive, /removeProperty\("--nav-map-rot"\)/);
   assert.match(navLive, /nav-progress-seg current has-pct/);
   assert.match(navLive, /nav-progress-fill/);
+  assert.match(navLive, /routeCum = null;\s*progressAt = -Infinity;/);
+  assert.match(navLive, /route\?\.geometry\?\.length > 1/);
+  assert.doesNotMatch(navLive, /stagePct = 35/);
 
   for (const selector of [
     "#map\\.nav-rotated \\.line-label > \\*",
@@ -157,11 +160,11 @@ test("upright map labels on rotation, walking chevrons, and intra-stage progress
     "#map\\.nav-rotated \\.train-marker\\.express span b",
     "#map\\.nav-rotated \\.route-label",
     "#map\\.nav-rotated \\.nearby-pin \\.icon",
-    "#map\\.nav-rotated \\.leaflet-tooltip",
-    "#map\\.nav-rotated \\.leaflet-popup",
   ]) {
     assert.match(navCss, new RegExp(selector));
   }
+  assert.doesNotMatch(navCss, /#map\.nav-rotated \.leaflet-tooltip/);
+  assert.doesNotMatch(navCss, /#map\.nav-rotated \.leaflet-popup/);
   assert.match(navCss, /\.nav-route-arrow::before/);
   assert.match(navCss, /\.nav-progress-seg\.current\.has-pct/);
   assert.match(navCss, /\.nav-progress-fill/);
