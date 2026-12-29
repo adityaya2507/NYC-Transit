@@ -114,3 +114,65 @@ class BusEndTests(SimpleTestCase):
         schedule = Schedule()
         kept = landmass.nearest_shore(JERSEY_CITY, schedule.near(JERSEY_CITY, 3000), lambda f: schedule.stops[f[1]][1:3])
         self.assertEqual([sid for _, sid in kept], ["jc"])
+
+
+class WalkApiTests(SimpleTestCase):
+    """Codex on #270: with the walking router down, /api/walk/ estimated 3,363 m straight across the Hudson
+    (Jersey City <-> WTC) and 1,930 m across the harbour (Governors Island <-> Whitehall), and the page showed it."""
+
+    WHITEHALL = (40.7031, -74.0131)
+
+    def setUp(self):
+        from django.core.cache import cache
+        import time
+        from myapp import walking
+        walking._answers.clear()
+        cache.clear()
+        walking._tally.clear()
+        walking._flushed[0] = time.time()
+        self.walking = walking
+
+    def get(self, a, b):
+        return self.client.get("/api/walk/", {"from": f"{a[0]},{a[1]}", "to": f"{b[0]},{b[1]}"})
+
+    def test_router_down_across_water_is_no_walk_both_ways(self):
+        with patch.object(self.walking, "fetch", side_effect=OSError("down")):
+            for a, b in ((JERSEY_CITY, WTC), (WTC, JERSEY_CITY), (GOVERNORS_ISLAND, self.WHITEHALL), (self.WHITEHALL, GOVERNORS_ISLAND)):
+                response = self.get(a, b)
+                self.assertEqual(response.status_code, 503, (a, b))
+                self.assertTrue(response.json()["across_water"])
+                self.assertNotIn("geometry", response.json())
+                self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_busy_across_water_is_no_walk_either(self):
+        with patch.object(self.walking, "_over_limit", return_value=True):
+            self.assertEqual(self.get(JERSEY_CITY, WTC).status_code, 503)
+
+    def test_an_estimate_across_a_bridge_is_refused_too(self):
+        # City Island -> Pelham Bay Park is a real walk over the bridge, but the straight line isn't it
+        with patch.object(self.walking, "fetch", side_effect=OSError("down")):
+            self.assertEqual(self.get(CITY_ISLAND, (40.8526, -73.8282)).status_code, 503)
+
+    def test_same_land_still_gets_a_labelled_estimate(self):
+        with patch.object(self.walking, "fetch", side_effect=OSError("down")):
+            data = self.get((40.7580, -73.9855), (40.7527, -73.9772)).json()
+        self.assertTrue(data["estimated"])
+
+    def test_a_routed_walk_over_a_bridge_is_kept(self):
+        routed = {"code": "Ok", "routes": [{"distance": 1900.0, "duration": 1400.0,
+                  "geometry": {"coordinates": [[-73.7868, 40.8468], [-73.8050, 40.8500], [-73.8282, 40.8526]]},
+                  "legs": [{"steps": [{"name": "City Island Road", "distance": 1900, "duration": 1400,
+                                       "maneuver": {"type": "depart", "modifier": "", "location": [-73.7868, 40.8468]}}]}]}]}
+        with patch.object(self.walking, "fetch", return_value=routed):
+            data = self.get(CITY_ISLAND, (40.8526, -73.8282)).json()
+        self.assertFalse(data["estimated"])
+
+    def test_the_router_coming_back_gives_a_route(self):
+        routed = {"code": "Ok", "routes": [{"distance": 1500.0, "duration": 1100.0,
+                  "geometry": {"coordinates": [[-73.9660, 40.8510], [-73.9398, 40.8472]]},
+                  "legs": [{"steps": [{"name": "George Washington Bridge", "distance": 1500, "duration": 1100,
+                                       "maneuver": {"type": "depart", "modifier": "", "location": [-73.9660, 40.8510]}}]}]}]}
+        with patch.object(self.walking, "fetch", side_effect=OSError("down")):
+            self.assertEqual(self.get(FORT_LEE, (40.8472, -73.9398)).status_code, 503)
+        with patch.object(self.walking, "fetch", return_value=routed):
+            self.assertFalse(self.get(FORT_LEE, (40.8472, -73.9398)).json()["estimated"])
