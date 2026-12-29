@@ -142,8 +142,12 @@ const at = (east, north) => [LAT + north / M_PER_LAT, LON + east / M_PER_LON];
 const WALK_M = 600;
 const PACE_MS = 1.3;
 
-/** Walk `seconds` up the avenue; the phone reads `east(t)` metres to the side at ±accuracy. Returns new-route requests. */
-async function reroutesOnWalk({ accuracy, east, seconds = 180 }) {
+const upTheAvenue = (t) => PACE_MS * t;
+/**
+ * Walk `seconds` up the avenue; the phone reads `east(t)` metres to the side and `north(t)` along it, at ±accuracy.
+ * Returns when each new route was asked for (s).
+ */
+async function reroutesOnWalk({ accuracy, east, north = upTheAvenue, seconds = 180 }) {
   // A different street each time: walk.js remembers answers for the life of the page.
   const shift = (reroutesOnWalk.count = (reroutesOnWalk.count || 0) + 1) * 1000;
   const point = (e, n) => at(e + shift, n);
@@ -152,29 +156,43 @@ async function reroutesOnWalk({ accuracy, east, seconds = 180 }) {
     steps: [{ type: "depart", modifier: "", name: "8 Av", at: point(0, 0) }, { type: "arrive", modifier: "", name: "", at: end }] };
   const spot = ([lat, lon], name) => ({ lat, lon, name });
   await navigate([{ kind: "walk", from: spot(point(0, 0), "Start"), to: spot(end, "Cafe"), minutes: 8, final: true }]);
-  const before = walkRequests;
+  const asked = [];
   for (let t = 0; t < seconds; t += FIX_EVERY_S) {
-    const [latitude, longitude] = point(east(t), 20 + PACE_MS * t);
+    const [latitude, longitude] = point(east(t), 20 + north(t));
+    const before = walkRequests;
     gps({ coords: { latitude, longitude, accuracy, speed: PACE_MS, heading: null }, timestamp: Date.now() });
     await pass(FIX_EVERY_S);
+    if (walkRequests > before) asked.push(t);
   }
-  return walkRequests - before;
+  return asked;
 }
 const TURN_AT_S = 40;
-const wrongTurn = (t) => Math.max(0, t - TURN_AT_S) * PACE_MS; // walks off sideways from TURN_AT_S on
+// Turns off the route at a right angle: from TURN_AT_S on, all the walking is sideways (Codex on #269).
+const wrongTurn = { east: (t) => Math.max(0, t - TURN_AT_S) * PACE_MS, north: (t) => upTheAvenue(Math.min(t, TURN_AT_S)) };
+/** Seconds from the wrong turn to the first new route; none may be asked for before the turn. */
+async function noticedAfter(accuracy) {
+  const asked = await reroutesOnWalk({ accuracy, ...wrongTurn });
+  assert.ok(asked.length, "never rerouted");
+  assert.ok(asked[0] >= TURN_AT_S, `rerouted at ${asked[0]} s, before the turn at ${TURN_AT_S} s`);
+  return asked[0] - TURN_AT_S;
+}
 
 test("weak GPS: 45 m to the side at a reported ±60 m is not off the route", { todo: TODO_N2 }, async () => {
-  assert.equal(await reroutesOnWalk({ accuracy: 60, east: () => 45 }), 0);
+  assert.deepEqual(await reroutesOnWalk({ accuracy: 60, east: () => 45 }), []);
 });
 test("weak GPS: fixes worse than ±80 m never reroute", { todo: TODO_N2 }, async () => {
-  assert.equal(await reroutesOnWalk({ accuracy: 100, east: () => 60 }), 0);
+  assert.deepEqual(await reroutesOnWalk({ accuracy: 100, east: () => 60 }), []);
 });
 test("guard: sharp GPS on the route never reroutes", async () => {
-  assert.equal(await reroutesOnWalk({ accuracy: 10, east: () => 5 }), 0);
+  assert.deepEqual(await reroutesOnWalk({ accuracy: 10, east: () => 5 }), []);
 });
-test("guard: a real wrong turn on sharp GPS still reroutes", async () => {
-  assert.ok(await reroutesOnWalk({ accuracy: 10, east: wrongTurn }) >= 1);
+const NOTICE_SHARP_S = 45;
+const NOTICE_WEAK_S = 75; // without noise; a ceiling for the N2 fix, not a target
+test("guard: a real wrong turn on sharp GPS is noticed within 45 s", async () => {
+  const s = await noticedAfter(10);
+  assert.ok(s <= NOTICE_SHARP_S, `${s} s`);
 });
-test("guard: a real wrong turn at ±40 m still reroutes", async () => {
-  assert.ok(await reroutesOnWalk({ accuracy: 40, east: wrongTurn }) >= 1);
+test("guard: a real wrong turn at ±40 m is noticed within 75 s", async () => {
+  const s = await noticedAfter(40);
+  assert.ok(s <= NOTICE_WEAK_S, `${s} s`);
 });
