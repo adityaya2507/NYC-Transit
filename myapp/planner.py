@@ -302,8 +302,9 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
         return on_land(bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or on_land(BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
 
     # At the JFK terminals, only a stop along that terminal's own frontage, never the cargo area's (CL-70)
-    near_start = airtrain.walkable_stops(location, near_end(location))
-    near_goal = airtrain.walkable_stops(goal_point, near_end(goal_point))
+    stop_at = lambda found: schedule.stops[found[1]][1:3]
+    near_start = airtrain.walkable_stops(location, near_end(location), stop_at)
+    near_goal = airtrain.walkable_stops(goal_point, near_end(goal_point), stop_at)
     # A route is split into many patterns by time of day, so keep only patterns with a trip around
     # the time of travel, and give the start and the end a fair share each (a busy hub at one end
     # mustn't crowd out the only buses at the other).

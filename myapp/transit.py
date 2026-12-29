@@ -1499,7 +1499,8 @@ def trip_api(request):
         if common["step_free"]:  # say so plainly when there's no step-free option at all
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
-        _airtrain_note(result, location, goal_point, start, goal, when=arrive_by or depart, arrive_by=arrive_by is not None)
+        _airtrain_note(result, location, goal_point, start, goal, when=arrive_by or depart, arrive_by=arrive_by is not None,
+                       step_free=common["step_free"])
         return respond(mark_walk_limit(result, max_walk_m))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
@@ -1515,7 +1516,8 @@ def trip_api(request):
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     result["avoid"] = sorted(avoid)
-    _airtrain_note(result, location, goal_point, start, goal)  # before the walk limit: the AirTrain isn't a walk
+    _airtrain_note(result, location, goal_point, start, goal, when=arrive_by or depart,
+                   step_free=common["step_free"])  # before the walk limit: the AirTrain isn't a walk
     mark_walk_limit(result, max_walk_m)
     if common["step_free"]:
         result["elevator_outages_considered"] = a11y.known
@@ -1529,7 +1531,7 @@ def trip_api(request):
     return respond(result)
 
 
-def _airtrain_note(result, location, goal_point, start=None, goal=None, when=None, arrive_by=False):
+def _airtrain_note(result, location, goal_point, start=None, goal=None, when=None, arrive_by=False, step_free=False):
     """To or from the JFK terminals: the options that use the AirTrain say so, with its verified fare
     (airtrain.py). Options that reach the terminals another way (a bus) get no note. A trip that is only the
     AirTrain (between terminals, or to or from Howard Beach or Jamaica) gets that as its first option (CL-70).
@@ -1551,6 +1553,13 @@ def _airtrain_note(result, location, goal_point, start=None, goal=None, when=Non
     airtrain.add_direct(result, end(start, location), end(goal, goal_point), stations,
                         lambda metres: walk_minutes(metres / METERS_PER_KM),
                         leave_at=None if arrive_by else seconds, arrive_at=seconds if arrive_by else None)
+    if step_free and (result or {}).get("options"):
+        # Grade again: the AirTrain-only option wasn't graded by the planner, and no AirTrain option is "verified"
+        # (its elevators' outages aren't known to us). Codex on #273: T4 -> 198 step-free said "none".
+        from . import accessibility
+        a11y = accessibility.status(when)
+        accessibility.grade_options(result["options"], a11y.blocked, a11y.known)
+        result["step_free_status"] = airtrain.cap_step_free(result["options"])
 
 
 @require_GET

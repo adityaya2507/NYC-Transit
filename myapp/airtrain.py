@@ -59,23 +59,46 @@ def start_points(stations, skip=(), usable=None):
             if s.get("name") in TRANSFER_STATIONS and s["id"] not in skip and (usable is None or usable(s["id"]))]
 
 
-def no_walk(a, b):
-    """True when a walk from a to b ((lat, lon) each) has an end at the terminals and the other end further than
-    TERMINAL_WALK_M away: there's no verified pedestrian path off the terminal frontage (CL-70, Codex on #273), so
-    neither a routed walk along the airport's roads nor a straight-line estimate should be offered as walking."""
+# Where each terminal's frontage is (approximate, the kerb in front of each terminal building, checked on the
+# Port Authority's terminal map): a point in TERMINALS_BOX belongs to the nearest one. Codex on #273: T1 and T8 are
+# 395 m apart, under TERMINAL_WALK_M, yet there's no pedestrian path between them, so the radius alone can't decide.
+TERMINAL_POINTS = {
+    "1": (40.6432, -73.7898), "4": (40.6441, -73.7822), "5": (40.6457, -73.7766),
+    "7": (40.6487, -73.7832), "8": (40.6467, -73.7890),
+}
+
+
+def terminal_of(point):
+    """The terminal ("1", "4", "5", "7" or "8") whose frontage a point is at, or None outside the terminal area."""
+    if not at_terminals(point):
+        return None
     from .map_data import distance_km
 
-    if not (at_terminals(a) or at_terminals(b)):
+    return min(TERMINAL_POINTS, key=lambda name: distance_km(point, TERMINAL_POINTS[name]))
+
+
+def no_walk(a, b):
+    """True when a walk from a to b ((lat, lon) each) leaves a terminal's frontage: the two ends are at different
+    terminals, or one is at a terminal and the other more than TERMINAL_WALK_M away. There's no verified pedestrian
+    path there (CL-70, Codex on #273), so neither a routed walk along the airport's roads nor a straight-line
+    estimate should be offered as walking. Between two points outside the terminal area: always False."""
+    from .map_data import distance_km
+
+    ta, tb = terminal_of(a), terminal_of(b)
+    if ta is None and tb is None:
         return False
+    if ta is not None and tb is not None and ta != tb:
+        return True
     return distance_km(a, b) * 1000 > TERMINAL_WALK_M
 
 
-def walkable_stops(point, near):
-    """`near` ([(metres, stop)], nearest first) without the stops no one walks to from a point at the
-    terminals: only those along its own frontage (TERMINAL_WALK_M) are kept. Elsewhere, all of them."""
+def walkable_stops(point, near, where=None):
+    """`near` ([(metres, stop)], nearest first) without the stops no one walks to from a point at the terminals:
+    only those along its own terminal's frontage (no_walk). `where(found)` gives a stop's (lat, lon); without it,
+    only the distance is checked. Elsewhere, all of them."""
     if not at_terminals(point):
         return list(near)
-    return [found for found in near if found[0] <= TERMINAL_WALK_M]
+    return [found for found in near if found[0] <= TERMINAL_WALK_M and (where is None or not no_walk(point, where(found)))]
 
 
 def _step(start, end, fare=FARE):
@@ -114,6 +137,8 @@ def direct_option(start, goal, stations, walk_minutes, leave_at=None, arrive_at=
     from_airport, to_airport = at_terminals(start_point), at_terminals(goal_point)
     fare = FREE_BETWEEN_TERMINALS
     if from_airport and to_airport:
+        if not no_walk(start_point, goal_point):
+            return None  # the same terminal: a walk along its frontage, not a ride (Codex: T4 -> T4)
         legs = [_step(start, goal, FREE_BETWEEN_TERMINALS)]  # between terminals: free
     elif from_airport or to_airport:
         hub, metres = _hub_of(goal if from_airport else start, stations)
@@ -146,14 +171,36 @@ def direct_option(start, goal, stations, walk_minutes, leave_at=None, arrive_at=
 def add_direct(result, start, goal, stations, walk_minutes, leave_at=None, arrive_at=None):
     """Put the AirTrain-only trip first when there is one (direct_option), and drop the options that take longer:
     they only ride away and back or loop on a bus, and pay a fare for it. Returns the result."""
+    if result is None or result.get("same_place"):
+        return result  # nothing to ride: the page offers the walk (Codex on #273: T4 -> T4 became an AirTrain trip)
     option = direct_option(start, goal, stations, walk_minutes, leave_at, arrive_at)
-    if option is None or result is None:
+    if option is None:
         return result
     others = [o for o in result.get("options") or [] if isinstance(o.get("minutes"), (int, float)) and o["minutes"] < option["minutes"]]
     option["labels"] = [] if others else ["fastest"]
     result["options"] = [option] + others
-    result.pop("same_place", None)
     return result
+
+
+AIRTRAIN_ACCESS_UNVERIFIED = "airtrain_unverified"  # accessibility reason: the AirTrain's elevators aren't checked
+
+
+def cap_step_free(options):
+    """On a step-free search, no option with an AirTrain step is "verified": the AirTrain is step-free by the Port
+    Authority's page, but we have no outage data for its elevators (Codex on #273). Run after grade_options."""
+    from . import accessibility
+
+    for option in options:
+        grade = option.get("accessibility")
+        if not grade or not any(leg.get("how") == "airtrain" for leg in option.get("legs") or []):
+            continue
+        grade["reasons"] = list(dict.fromkeys(list(grade.get("reasons") or []) + [AIRTRAIN_ACCESS_UNVERIFIED]))
+        if grade["status"] == accessibility.VERIFIED:
+            grade["status"] = accessibility.UNVERIFIED
+            labels = [label for label in option.get("labels", []) if label not in accessibility.GRADE_LABEL.values()]
+            option["labels"] = labels + [accessibility.GRADE_LABEL[accessibility.UNVERIFIED]]
+    options.sort(key=lambda o: accessibility.GRADE_RANK[(o.get("accessibility") or {}).get("status", accessibility.NOT_STEP_FREE)])
+    return options[0]["accessibility"]["status"] if options else accessibility.NO_ROUTE
 
 
 def info(start_point=None, goal_point=None):

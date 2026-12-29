@@ -91,6 +91,23 @@ class NoWalkTests(SimpleTestCase):
         for a, b in ((TERMINALS["T4"], TERMINALS["T8"]), (TERMINALS["T4"], howard_beach)):
             self.assertTrue(airtrain.no_walk(a, b) and airtrain.no_walk(b, a), (a, b))
 
+    def test_every_pair_of_terminals_by_identity_not_radius(self):
+        # Codex on #273: T1 and T8 are 395 m apart, under TERMINAL_WALK_M, with no pedestrian path between them.
+        names = [n for n in TERMINALS if n != "T5 east"]
+        for a in names:
+            for b in names:
+                if a != b:
+                    self.assertTrue(airtrain.no_walk(TERMINALS[a], TERMINALS[b]), (a, b))
+        self.assertEqual(airtrain.terminal_of(TERMINALS["T5 east"]), "5")
+        self.assertIsNone(airtrain.terminal_of((40.6605, -73.8302)))
+
+    def test_a_bus_stop_at_another_terminal_is_not_walkable(self):
+        t8_stop = (40.646928, -73.788956)  # the Q3's Terminal 8 stop
+        near = [(395.0, "t8")]
+        where = lambda found: t8_stop
+        self.assertEqual(airtrain.walkable_stops(TERMINALS["T1"], near, where), [])
+        self.assertEqual(airtrain.walkable_stops(TERMINALS["T8"], [(25.0, "t8")], where), [(25.0, "t8")])
+
     def test_a_walk_along_one_terminal_or_elsewhere_is_left_alone(self):
         self.assertFalse(airtrain.no_walk(TERMINALS["T8"], (40.646928, -73.788956)))  # to the Q3's Terminal 8 stop
         self.assertFalse(airtrain.no_walk((40.7580, -73.9855), (40.7527, -73.9772)))
@@ -225,6 +242,30 @@ class AirTrainOnlyTests(SimpleTestCase):
         self.assertTrue(first["airtrain_only"])
         self.assertEqual((first["leave_at"], first["arrive_at"]), (leave, leave + airtrain.ALLOWANCE_MIN * 60))
         self.assertEqual(len(data["options"]), 1)  # the 99-minute option is dropped
+
+    def test_the_same_terminal_is_no_airtrain_trip(self):
+        t4 = TERMINALS["T4"]
+        data = self.api(f"lat={t4[0]}&lon={t4[1]}&to_lat={t4[0]}&to_lon={t4[1]}")
+        self.assertFalse(any(o.get("airtrain_only") for o in data.get("options", [])), data)
+        near = (t4[0] + 0.0005, t4[1])  # ~55 m along the same frontage
+        self.assertIsNone(airtrain.direct_option({"id": None, "lat": t4[0], "lon": t4[1]},
+                                                 {"id": None, "lat": near[0], "lon": near[1]}, tr._stations(), lambda m: 1))
+
+    def test_step_free_airtrain_is_graded_but_never_verified(self):
+        from myapp import accessibility
+        t4 = TERMINALS["T4"]
+        clear = accessibility.Status(blocked=frozenset(), known=True)
+        with patch.object(accessibility, "status", return_value=clear):
+            data = self.api(f"lat={t4[0]}&lon={t4[1]}&to={HOWARD_BEACH}&step_free=1")
+        first = data["options"][0]
+        self.assertTrue(first["airtrain_only"])
+        self.assertEqual(first["accessibility"]["status"], accessibility.UNVERIFIED)
+        self.assertIn(airtrain.AIRTRAIN_ACCESS_UNVERIFIED, first["accessibility"]["reasons"])
+        self.assertEqual(data["step_free_status"], accessibility.UNVERIFIED)
+        blocked = accessibility.Status(blocked=frozenset({HOWARD_BEACH}), known=True)
+        with patch.object(accessibility, "status", return_value=blocked):
+            data = self.api(f"lat={t4[0]}&lon={t4[1]}&to={HOWARD_BEACH}&step_free=1")
+        self.assertEqual(data["options"][0]["accessibility"]["status"], accessibility.NOT_STEP_FREE)
 
     def test_ordinary_trips_get_no_airtrain_only_option(self):
         self.assertIsNone(airtrain.direct_option({"id": None, "lat": 40.7580, "lon": -73.9855},
