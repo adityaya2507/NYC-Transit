@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- The planner no longer offers a trip that only costs more: F > N changing out on the street to Prince St for $6 next to the same F > N changing inside Herald Sq for $3, at the same times. A dearer trip that saves walking, or boards another line, still shows (BUG-100, CL-77).
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 

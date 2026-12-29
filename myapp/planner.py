@@ -66,6 +66,7 @@ EXPRESS_MIN_SAVING_SECONDS = 10 * 60
 # A street walk between two stations means paying $3.00 again (CL-49): such a trip never pushes out one that
 # stays inside the gates, and it's shown first only when it saves at least this much over the best of those.
 SECOND_FARE_MIN_SAVING_SECONDS = 5 * 60
+UNPRICED_FARE_FLAGS = ("lirr_unpriced", "mnr_unpriced", "nycferry_unpriced")  # fare parts the app can't price
 
 
 def feed_is_live(data, now):
@@ -1007,7 +1008,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if all(first_ride(j) is None or first_ride(j)[1].route in same_start for j in kept):
             pool = [j for j in no_pointless_changes if not rail(j) and cost(j) <= limit
                     and first_ride(j) is not None and first_ride(j)[1].route not in same_start]
-            if pool:
+            if pool:  # one fare first, as for the train after the bus below (BUG-100: not R > walk > 2 for $6)
                 kept.append(min(pool, key=lambda j: (cost(j), j["rides"], walking(j))))
     # Another train after the bus (CL-46): a trip that starts on a local bus (the Q43 from Bellerose) has that
     # bus as its first ride in every option, so the rule above never offers another subway line after it.
@@ -1062,6 +1063,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
                     option["bus_schedule_outdated"] = True
                     leg["schedule_outdated"] = True
         options.append(option)
+    options = _drop_dearer_twins(options)
     if not options:
         return []
     when = (lambda o: -o["leave_at"]) if arrive_by is not None else (lambda o: o["arrive_at"])
@@ -1076,7 +1078,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Say what makes the other kinds worth a look.
     fare_of = lambda o: (o.get("fare") or {}).get("total")
     ride_modes = lambda o: {leg.get("mode") or "subway" for leg in o["legs"] if leg["kind"] == "ride"}
-    unpriced = lambda o: any((o.get("fare") or {}).get(k) for k in ("lirr_unpriced", "mnr_unpriced", "nycferry_unpriced"))
+    unpriced = lambda o: any((o.get("fare") or {}).get(k) for k in UNPRICED_FARE_FLAGS)
     priced = [o for o in options if fare_of(o) is not None and not unpriced(o)]
     if priced and fare_of(fastest) is not None:
         cheap = min(priced, key=lambda o: (fare_of(o), when(o)))
@@ -1118,6 +1120,56 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         options.sort(key=lambda o: (prefer is not None and prefer not in o["routes"], o is not lead, o is not fastest,
                                     not o["labels"], when(o) + tr.CHANGE_PENALTY_MIN * 60 * o["transfers"]))
     return options[:tr.MAX_OPTIONS]
+
+
+def _priced_fare(option):
+    """The option's fare in dollars, or None when part of it isn't priced (a railroad or NYC Ferry ticket)."""
+    fare = option.get("fare") or {}
+    if any(fare.get(k) for k in UNPRICED_FARE_FLAGS):
+        return None
+    return fare.get("total")
+
+
+def _first_lines(option):
+    """The lines that make the option's first ride (the 2 and the 3 together), or {None} for a walk."""
+    ride = next((leg for leg in option.get("legs", ()) if leg.get("kind") == "ride"), None)
+    return {ride["route"], *ride.get("also", ())} if ride else {None}
+
+
+def _drop_dearer_twins(options):
+    """BUG-100 (CL-77): drop an option that only costs more. It goes when another option is cheaper, sets off no
+    earlier, arrives no later and changes no more often, and the rider's walk isn't the reason to pay: it walks no
+    less than that cheaper one, or another option still offered, no dearer and arriving no later, walks no more.
+    Case 280 (F > N, Avenue N -> Astoria): changing at Herald Sq for $3 and at Broadway-Lafayette, out along the
+    street to Prince St, for $6 at the same times; the $6 one goes. A dearer option that saves walking at that time
+    stays (cases 1579 and 1652: $6 to walk 282 m instead of 576 m), with its 'least walking' label.
+    Only against a cheaper option boarding the same first train (or one making the same ride): one boarding another
+    line is the backup for when that line is delayed (the "different line from the start" rule in _choose), so it
+    stays, and that rule puts one fare first.
+    One at a time, judged against the options still kept, so two twins can't remove each other's reason to stay."""
+    kept = list(options)
+
+    def loses(d):
+        fare_d = _priced_fare(d)
+        if fare_d is None:
+            return False
+        cheaper = [c for c in kept if c is not d and _priced_fare(c) is not None and _priced_fare(c) < fare_d
+                   and c["leave_at"] >= d["leave_at"] and c["arrive_at"] <= d["arrive_at"]
+                   and c["transfers"] <= d["transfers"] and _first_lines(c) & _first_lines(d)]
+        if not cheaper:
+            return False
+        if any(c["walk_m"] <= d["walk_m"] for c in cheaper):
+            return True
+        return any(e is not d and _priced_fare(e) is not None and _priced_fare(e) <= fare_d
+                   and e["arrive_at"] <= d["arrive_at"] and e["walk_m"] <= d["walk_m"] for e in kept)
+
+    while True:
+        losers = [d for d in kept if loses(d)]
+        if not losers:
+            return kept
+        # the dearest, latest one first, then the one walking most: the order never depends on the search's
+        worst = max(losers, key=lambda d: (_priced_fare(d), d["arrive_at"], -d["leave_at"], d["walk_m"], d["transfers"]))
+        kept = [o for o in kept if o is not worst]
 
 
 def _uses_express(option):

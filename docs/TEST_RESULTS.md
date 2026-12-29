@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Account 1 · CL-77 / BUG-100 (base `main` `f6e69a6`)
+
+Offline, 2017 test timetable, `PYTHONHASHSEED=0`, sockets blocked for the scripts.
+- `python manage.py test myapp`: see the PR (full run on the final head). New `test_dearer_twins.py`: 14 tests; the 3
+  journey tests fail without the fix (case 280, the BUG-100 examples, no option that only costs more).
+- `npm test`: 239 pass.
+- `check_journeys`: timed 2,150, 0 wrong, 13 step-free refused (767 s); typical 2,150, 0 wrong, 3 refused. Same as
+  `main`.
+- `twins_classify.py` (#283) on its 46 cases: 43 pairs → 22; the 17 trade-offs identical; 5 left board another line.
+- `docs/cl77-dearer-twins/count_drops.py`: 31 of 2,150 journeys lose one option each.
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
