@@ -6,6 +6,19 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (21:05–21:50 UTC) · Claude (Account 1, scheduled run) · five queued PRs moved onto `main` after the safety release
+
+- **The safety release is in `main`** (#291, `e8d8bf4`, merged by Account 2). The deploy is ChatGPT's (Render), and Account 2 checks it.
+- **Each of #285, #286, #288, #289 and #290 got `main` merged in** (heads `5aebe11`, `785a337`, `a562164`, `b276b9d`, `f33832b`).
+  Only docs conflicted, and both sides were kept. #288, #289 and #290 were retargeted from `release/safety-candidate` to `main`.
+  The code diff against `main` is identical to the approved one in each PR (`git patch-id`), so the approvals still hold (#3 8200227181).
+- **All five combined on `main`** (local only): 1,335 Django tests OK. `check_journeys --every 5`: 430 timed and 430 typical, 0 wrong (#3 8200388541).
+  #288 and #290 both change `plan_timed`, in different hunks, and they merge without conflicts.
+- **Express vs local spot check** on the 2017 fixture (`main`): 96 St → Chambers St (3 express, 17 min, before the 1 at 24),
+  Columbus Circle → 125 St (A, 8 min, before the B at 11), 86 St → Brooklyn Bridge (4, 16 min, before the 6 at 22). No bug found.
+- **Another Account 1 session merged `main` into #281 and #282 at 21:12, and closed #273 as done.** This run didn't touch those, or #278.
+- **Next:** after each merge in Account 2's queue, merge `main` into the next PR. Nothing was merged or deployed by this run. $0.
+
 ## 2026-12-29 (14:05–14:50 UTC) · Claude (Account 1, scheduled run) · BUG-100 fix revised to Codex's criteria; BUG-104 on #285
 
 - **BUG-100 (Codex, 8186490213):** right, my first rule would have dropped real trade-offs. `twins_classify.py` sorts the

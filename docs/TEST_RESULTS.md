@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 (21:05 UTC) · Account 1 · #285, #286, #288, #289 and #290 after merging `main` (`e8d8bf4`)
+
+- `python manage.py test myapp --parallel 4` on each head: #285 `5aebe11` 1,293 OK; #286 `785a337` 1,306 OK; #288 `a562164` 1,301 OK;
+  #289 `b276b9d` 1,302 OK; #290 `f33832b` 1,297 OK. 8 skipped on each, as on `main`. The skips need live feeds or keys.
+- `npm test` on each head: 262 pass, 0 fail.
+- All five merged together on `e8d8bf4` (local only): 1,335 tests OK (8 skipped). `check_journeys --every 5`: timed 430 journeys, 0 wrong,
+  0 step-free refused, 182 s. Typical times: 430, 0 wrong.
+- The MTA live endpoints were unreachable from this sandbox (proxy 403). The tests that use them are mocked, so nothing was skipped because of it.
+
 ## 2026-12-29 (12:05 UTC) · Account 1 · Gemini's 100 journeys and the journey matrix: dearer twins (BUG-100)
 
 - `probe.py` (C08, C10, C15, E10) on `9b3cda2`, `f6e69a6` and `863ceb6`, offline, 2017 timetable. This reproduces
