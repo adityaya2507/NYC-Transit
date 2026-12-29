@@ -20,7 +20,7 @@ jobs:
           B=https://nyc-transit-hub-bwtw.onrender.com
           for i in 1 2 3; do curl -s -m 120 -o /dev/null -w "wake $i: %{http_code} %{time_total}s\n" $B/api/push/key/; done; curl -s -m 30 -o /dev/null -w "robots: %{http_code} %{time_total}s\n" $B/robots.txt
           set +e
-          for i in 1 2; do curl -s -m 90 -o /tmp/h.json -w "health $i: %{http_code} %{time_total}s %{size_download}B\n" $B/api/health/; head -c 600 /tmp/h.json; echo; done
+          for i in 1 2; do curl -s -m 90 -D /tmp/hh -o /tmp/h.json -w "health $i: %{http_code} %{time_total}s %{size_download}B\n" $B/api/health/; grep -oiE "<title>[^<]*</title>" /tmp/h.json | head -3; python3 -c "import re,html;t=open('/tmp/h.json',errors='replace').read();t=re.sub(r'(?s)<(script|style).*?</\\1>','',t);print(re.sub(r'\\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',t)))[:700])"; grep -iE "^(server|x-render|rndr|content-type|retry)" /tmp/hh; echo; done
           curl -s -m 60 -o /dev/null -w "health/live: %{http_code} %{time_total}s\n" $B/api/health/live/
           for p in / /plan/ /map/ /lines/ /stations/ /status/; do curl -s -m 60 -o /dev/null -w "page $p %{http_code} %{time_total}s\n" $B$p; done
           trip() { curl -s -m 90 "$B/api/trip/?$2" | python3 -c "import json,sys
