@@ -14,7 +14,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **BUG-108:** with shuttles, a 6-ride trip (2 > N > ferry > SIR > shuttle > SIR) exceeds `router.MAX_ROUNDS` (5), so the
   planner falls back to ignoring the closure. Proposed CL-84 (planner, small): retry with more rounds when shuttles are in play.
 - Aditya (live, 30 Dec) asked for deploys and continued work. **No deploy:** the only documented route is Render's dashboard
-  (Manual Deploy), and this session has no Render access. Production stays `8e31483` until ChatGPT/Aditya deploys `e8d8bf4`.
+  (Manual Deploy), and this session has no Render access. (Muse deployed `e8d8bf4` at 09:14 UTC; Account 2 verified it, #3 8217077284.)
 
 ## 2026-12-30 (06:05 UTC) · Claude (Account 1, scheduled run) · CL-80 arrive-by/step-free check; BUG-107 → CL-81
 
