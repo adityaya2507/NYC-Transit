@@ -3,6 +3,25 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
+
+- `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
+- New `myapp/test_raptor_tie_order.py` (2 tests, each runs a 4-route network in 12 fresh interpreters, one per hash seed):
+  both **fail without the fix** (2 answers each); without only the walk-order line, the walk test fails.
+- Journey-matrix fingerprints (first 252 of 2,150 cases, timed planner, offline, 2017 test timetable): on the safety
+  candidate `e0cc6f4` without the fix, seeds 0 and 1 answer **2 cases differently** (3 and 65). With the fix on `main`,
+  **0 differ**. Case 1247 under 8 seeds: 2 distinct answers before, 1 after.
+- Speed: 120 matrix cases, seed 0, one run each, same machine: 41.3 s with the fix, 40.6 s without (within noise).
+- Not run here: the full 2,150-case `check_journeys` (CI's Journeys job runs it on the PR).
+## 2026-12-29 · Claude (Account 1) · CL-71 linked-complex starts (base `release/safety-candidate` `e0cc6f4`)
+
+- `python manage.py test myapp`: **1290 OK**, 8 skipped (local, no network). New `test_linked_complex_starts.py`: 10 tests; 7
+  fail on the base (3 errors, 4 failures; the zero-stop and step-free guards pass on both).
+- `npm test`: **262 pass** (no front-end change).
+- `check_journeys --every 5`: timed 430 journeys, 0 wrong; typical 430, 0 wrong.
+- #282's `docs/cl71-linked-complexes/check.py`, 121 seeded pairs, 2017 test timetable, Wed 10:00: over 2 min later than
+  through the passage **19 → 4** with its flat 3-min passage, **19 → 0** with the planner's own passage times (`tr._graph`); 0 zero-stop rides.
+- Not run: Browser tests (CI runs them), any phone, production.
 ## 2026-12-30 · Claude (Account 1) · CL-81 arrive-by leave-late (base #290 `f33832b`)
 
 - Revision after Codex's review (8213196324): `leave_by` keeps the trip as it was unless its first train leaves later. `python manage.py test myapp`: **1310 OK** (8 skipped); the new regression (A once at 10:00, B at 10:20/10:30/10:40, 10:50 deadline) fails without it. `npm test`: 262 pass.
@@ -28,6 +47,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `check_journeys --every 10`: see the CL-70 PR for the final numbers (the first draft gave 215 timed and 215 typical, 0 wrong).
 - Offline replay, 2017 test timetable, Wed 12 Jul 2017 10:00, T1/T4/T5/T7/T8 ↔ Penn (318) both ways: before, T4/T5 → Penn walked 13-19 min to "Eastern Rd/Building 77" for the Q6, and Penn → T4 ended with an 8-min walk from the Q3's Terminal 8 stop. After, every option starts or ends with the AirTrain step (15 min planned, not timed) or, at T8 only, the Q3 at its own stop. T4 → Penn: LIRR via Jamaica 37 min, E via Sutphin 55 min.
 - Not run: Browser tests (CI runs them), any phone, production.
+
+## 2026-12-28 · CX-51 · 3d85fd9 against 51b14fd
+
+Both new regression tests errored before the fix and passed after it. All 9 tests in test_feed_start_failure, test_arrival_refresh and test_arrival_freshness passed. During a blocked mock download 32 reads across 8 workers returned the old snapshot before release. Only one download ran. npm test passed 235/235.
+
+Django myapp suite on SQLite with network connections blocked ran 1,192 tests in 266.49 s, 8 skipped by suite guards (including PostgreSQL-only checks), no reported failures. The existing phase2 FeedCacheTests empty-byte fixture logged six worker exceptions despite passing its call-count assertion, also reproduced on unmodified 51b14fd. Outside the handed-off files.
+
+Offline comparison with DNS and socket connects blocked (zero attempts). For 100 distinct feed keys, seed a snapshot at t=100, force Thread.start to raise RuntimeError at t=131, then allow one normal retry at t=132 with mocked fetch and parse. Before the fix, zero recovered and 100 reservations remained. Afterward all 100 recovered with one fetch each and no reservations left. Local retry p50/p95 was 0.16/0.48 ms including thread scheduling, excluding network and parsing. No successful baseline latency exists.
 
 ## 2026-12-27 · CX-Compare on 9bc05aa
 

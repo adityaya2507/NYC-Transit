@@ -157,7 +157,12 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         improved = set()
         goal_labels = {}
         goal_rides = {}  # rides to a goal, or to a station with a passage to one, that `best` didn't take
-        for ri, first in queue.items():
+        # Routes are scanned, and walks taken, in a fixed order (BUG-104). `marked` and `improved` are sets of
+        # station ids, whose order changes with Python's hash seed, and every comparison below is a strict `<`:
+        # of two equally quick ways to a station, the first one scanned wins. Without a fixed order, the same
+        # request could get different options on different workers or after a restart.
+        for ri in sorted(queue):
+            first = queue[ri]
             r = routes[ri]
             if not allowed(r.route):
                 continue
@@ -202,7 +207,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         # station (a snapshot), never from another walk: walk labels store their time without
         # the street-walk toll while `best` includes it, so chaining walks within a round could
         # make two stations each other's parent and the journey rebuild would loop forever.
-        rides_here = {sid: current[sid] for sid in improved}
+        rides_here = {sid: current[sid] for sid in sorted(improved)}
         walked = set()
         froms = [(sid, label, True) for sid, label in rides_here.items()]
         froms += [(sid, label, False) for sid, label in goal_rides.items()]  # these only end trips
