@@ -146,10 +146,10 @@ export function createVoice(opts = {}) {
   function start(item) {
     const code = lang();
     const voices = readVoices();
-    const voice = item.omitVoice ? null : voiceFor(voices, code, { localOnly: Boolean(item.localOnly) });
+    const voice = voiceFor(voices, code, { localOnly: Boolean(item.localOnly) });
     // When the browser has reported its installed voices and none match this language,
     // skip speaking rather than letting the OS default read in the wrong language.
-    if (!item.omitVoice && voices.length > 0 && !voice) return next();
+    if (voices.length > 0 && !voice) return next();
     const spoken = normalizeSpeech(item.text);
     let u;
     try {
@@ -168,11 +168,13 @@ export function createVoice(opts = {}) {
     u.onerror = () => {
       if (current !== entry) return;
       if (entry.voice && entry.voice.localService === false && !entry.retried) {
-        clearTimer(entry.watchdog);
-        current = null;
         const localFallback = voiceFor(readVoices(), lang(), { localOnly: true });
-        start({ ...item, retried: true, localOnly: Boolean(localFallback), omitVoice: !localFallback });
-        return;
+        if (localFallback) {
+          clearTimer(entry.watchdog);
+          current = null;
+          start({ ...item, retried: true, localOnly: true });
+          return;
+        }
       }
       finish(entry);
     };
@@ -187,8 +189,10 @@ export function createVoice(opts = {}) {
     if (current === entry) {
       entry.watchdog = setTimer(() => {
         if (current !== entry) return;
+        clearTimer(entry.watchdog);
+        current = null;
         try { synth.cancel(); } catch (_) {}
-        finish(entry);
+        next();
       }, expectedMs(spoken));
     }
   }

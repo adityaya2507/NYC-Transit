@@ -404,21 +404,51 @@ test('localService outranks online natural voices and onerror retries failed onl
   spoken[1].onerror();
   assert.equal(spoken.length, 2, 'retry guard prevents infinite loop if local also errors');
 
-  // When only an online voice is listed, onerror retries once with no explicit voice set
-  voices = [edgeVoices[2]];
-  const spokenNoLocal = [];
+  // When only an online voice exists for the target language (e.g. ht-HT alongside local en-US),
+  // onerror must NOT retry with an unset voice (which would speak Creole in the English browser default).
+  const htAndEnVoices = [
+    edgeVoices[0],
+    { lang: 'ht-HT', name: 'Haitian Online (Natural)', localService: false, default: false, voiceURI: 'ht-online' },
+  ];
+  const spokenHt = [];
   const synth2 = {
     speaking: false, pending: false, paused: false,
-    getVoices: () => voices,
-    speak(u) { spokenNoLocal.push(u); },
-    cancel() {}, resume() {},
+    getVoices: () => htAndEnVoices,
+    speak(u) { spokenHt.push(u); },
+    cancel() { spokenHt[0]?.onerror?.(); },
+    resume() {},
   };
-  const v2 = createVoice({ synth: synth2, Utterance, lang: () => 'en-US' });
-  v2.say('Your stop is next', { priority: 'urgent' });
-  assert.equal(spokenNoLocal[0].voice.voiceURI, 'aria-online');
-  spokenNoLocal[0].onerror();
-  assert.equal(spokenNoLocal.length, 2);
-  assert.equal(spokenNoLocal[1].voice, undefined, 'falls back to no explicit voice when no local voice matches');
+  let timerFn = null;
+  const v2 = createVoice({
+    synth: synth2, Utterance, lang: () => 'ht-HT',
+    setTimer: (fn) => { timerFn = fn; return 1; },
+    clearTimer: () => {},
+  });
+  v2.say('Desann nan pwochen estasyon an', { priority: 'urgent' });
+  assert.equal(spokenHt.length, 1);
+  assert.equal(spokenHt[0].voice.voiceURI, 'ht-online');
+  spokenHt[0].onerror();
+  assert.equal(spokenHt.length, 1, 'no local ht-HT voice -> exactly one speak call, never fallback to default en-US');
+
+  // Watchdog cancel firing synchronous onerror on a stuck online voice must not retry it either
+  let voices3 = edgeVoices;
+  const spokenWatchdog = [];
+  const synth3 = {
+    speaking: false, pending: false, paused: false,
+    getVoices: () => voices3,
+    speak(u) { spokenWatchdog.push(u); },
+    cancel() { spokenWatchdog[0]?.onerror?.(); },
+    resume() {},
+  };
+  const v3 = createVoice({
+    synth: synth3, Utterance, lang: () => 'en-US', preferredVoice: () => 'aria-online',
+    setTimer: (fn) => { timerFn = fn; return 1; },
+    clearTimer: () => {},
+  });
+  v3.say('Turn left onto 7 Av', { priority: 'urgent' });
+  assert.equal(spokenWatchdog.length, 1);
+  timerFn();
+  assert.equal(spokenWatchdog.length, 1, 'watchdog cancel with synchronous onerror must not retry stuck utterance');
 });
 
 test('BCP-47 script/extension region guard rejects zh-Hant-HK/MO (auto & saved) while keeping zh-Hans-CN and safe invalid-tag handling', () => {
