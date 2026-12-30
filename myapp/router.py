@@ -20,6 +20,10 @@ STREET_WALK_TOLL_SECONDS = 1200  # walking out of the system mid-trip means payi
 # "Leave later" (_leave_late) keeps this much more than the change time or walk on a connection it moves, so a
 # train a minute or two late still makes it (CL-37). Never a reason to take a train earlier than RAPTOR's.
 LEAVE_LATE_SPARE_SECONDS = 120
+# CL-86: modes where a later train of another line between the same two stations is the same trip, later (the 2 for
+# the 5 from Intervale Av to 149 St). One fare and one platform-to-platform change on the subway; not buses, whose
+# routes can be express fares, nor the railroads' own tickets.
+OTHER_LINE_LEAVE_LATE_MODES = ("subway",)
 
 
 @dataclass
@@ -235,7 +239,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
             start = goal_labels[found[1]] if by_ride_only else None
             journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]], start), boardable, change,
                                         walks, options.passage_extra)
-            journeys.append(_leave_late(journey, change, routes, serving, closed_stops))
+            journeys.append(_leave_late(journey, change, routes, serving, closed_stops, allowed))
         if not marked:
             break
     return journeys
@@ -295,12 +299,17 @@ def _passage_change(sid, off, r2, t2, i2, j2, boardable, walks, passage_extra):
     return None
 
 
-def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
+def _leave_late(journey, change, routes=(), serving=None, closed_stops=None, allowed=None):
     """Take the latest earlier trains that still make each connection, so no one is told to leave now and
     wait hours on a platform (CL-34: a step-free trip from 51 St waited 230 min at Fulton St for the one A
     that runs to Rockaway Park). Any pattern of the same line between the same two stations will do (a
     line's later trains are often another pattern). The last train, and so the arrival, never changes.
-    A moved train keeps LEAVE_LATE_SPARE_SECONDS on top of the change time or walk (CL-37)."""
+    A moved train keeps LEAVE_LATE_SPARE_SECONDS on top of the change time or walk (CL-37).
+
+    CL-86: given `allowed` (the search's route filter), a later subway train of another line between the same two
+    stations will do too (the 2 at 05:23:30 from Intervale Av to 149 St, for the 4 that the 5 at 05:20 makes), when
+    the rider may take that line and it is as live as the train it replaces (a timetable 2 doesn't stand in for a
+    live 5). Without `allowed`, only the same line, as before."""
     parts = journey["parts"]
     closed_stops = closed_stops or {}
     rides = [n for n, p in enumerate(parts) if p[0] == "ride"]
@@ -318,7 +327,9 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
         candidates = [(r, i)] + [(routes[ri], x) for ri, x in (serving or {}).get(board_sid, ()) if routes[ri] is not r]
         for cand, x in candidates:
             y = cand.index.get(off_sid)
-            if cand.route != r.route or cand.mode != r.mode or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
+            if cand.mode != r.mode or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
+                continue
+            if cand.route != r.route and not _other_line_will_do(cand, r, allowed):
                 continue
             shut = None if cand.live or cand.mode == "shuttle" else closed_stops.get(cand.route)
             if shut and any(sid in shut for sid in cand.stops[x:y + 1]):
@@ -345,6 +356,11 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
                 elif p[0] == "walk":
                     parts[k] = ("walk", p[1], p[2], p[3] + shift, p[4] + shift, p[5])
     return journey
+
+
+def _other_line_will_do(cand, r, allowed):
+    """CL-86: may `_leave_late` swap the train on line `r` for one on line `cand` between the same two stations?"""
+    return allowed is not None and r.mode in OTHER_LINE_LEAVE_LATE_MODES and cand.live == r.live and allowed(cand.route)
 
 
 def leave_by(journey, target, change, routes=(), serving=None, closed_stops=None):

@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed: a trip now sets off on the latest subway train that still makes its connection, of any line between the same two stations. At 05:10 from Intervale Av to Woodlawn, it takes the 2 at 05:23:30 rather than the 5 at 05:20, for the same 4 and the same 06:00 arrival (CL-86).
 - Fixed: overnight, trips no longer ride past a station and back to change trains where the two lines use linked platforms (149 St-Grand Concourse, Canal St). Intervale Av → Woodlawn changes at 149 St instead of riding the 5 to 138 St and the 4 back; Broadway Junction → Astoria at 01:30 changes to the N at Canal St for $3 instead of walking out to Cortlandt St for $6 (CL-85, BUG-109).
 - Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Trips from a station joined to a differently-named one take the passage inside: 74 St-Broadway to 5 Av/53 St now walks through to the E at Jackson Hts (arrives 6 min sooner) instead of riding the 7 one stop and walking outside, and Lexington Av/53 St to the 6 walks through to 51 St for one fare instead of two (CL-71, BUG-97).

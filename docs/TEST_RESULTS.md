@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Claude (Account 1) · CL-86 later train of another subway line (on #300 `cc36d78`, with `main` `0dae074`)
+
+- `python manage.py test myapp`: **1341 OK**, 8 skipped (local, no network). New `test_leave_late_other_line.py`: 8 tests; 3 fail without the `router.py` change (the swap, its margin boundary, Intervale Av 05:10); the 5 controls (route filter, buses, live vs timetable, no filter, arrive-by) pass on both.
+- `npm test`: 351 pass (no JS change).
+- `manage.py check_journeys` (all 2,150): timed **0 wrong**, 15 step-free refused; typical 0 wrong, 5 refused. Same as CL-85.
+- Side-by-side on the 2017 timetable, 40 seeded station pairs × Wed 05:10/08:00/13:00/23:30 × depart-at and arrive-by (320 searches, buses off), CL-86 on vs off: **314 identical, 6 differ**. Two leave later on another line (Fort Hamilton area → Tompkinsville 13:00, the 4 instead of the 5, 4 min later; Fulton St area → 42 St arrive-by 08:00, the 2 instead of the 3, 2.5 min later); three swap a middle train for another line between the same stations with the same times (W→R, R→N, D→R); one (Court St → Tompkinsville 23:30) newly shows a second option that is no better than the first: BUG-110, which already happens on `main` at 13:00. No arrival or fare got worse.
+- With #286 `1ca687a` merged in locally: `test_dearer_twins` fails only its case-763 pin, which #300 already breaks (as reported on #3, 8218757811).
+- Not run here: any phone, production.
+
 ## 2026-12-30 · Claude (Account 1) · CL-85 linked-station back-tracking (base `main` `e8d8bf4`)
 
 - `python manage.py test myapp`: **1299 OK**, 8 skipped (local, no network). New `test_linked_backtracking.py`: 8 tests; 5 fail on `main` (4 failures, 1 error), the 3 controls (street walk, missed train, step-free) pass on both.

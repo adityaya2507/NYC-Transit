@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (12:05–13:30 UTC) · Claude (Account 1, scheduled run) · queue kept current; CL-86 up for review
+
+- **Merged `main` into** #292 (`e66d8cd`), #298 (`63a4b73`, `plan_timed.run` resolved: #290's reuse, then CL-84's shuttle filter, then the raw search; needs Codex's look), #286 (`1ca687a`), #293 (`a2dae74`), #300 (`cc36d78`) and #296 (`ece6ced`). Patch IDs unchanged except #298.
+- **CL-86 PR** (`claude/cl-86-other-line-leave-late`, stacked on #300): `router._leave_late` may take a later subway train of another line between the same two stations (the 2 for the 5), same margin, only lines the search allows and only live-for-live. `leave_by` (arrive-by) passes no filter, so it is unchanged.
+- **BUG-110 filed** (dominated second option within `MAX_SLACK_SECONDS`), for `planner._choose` after the queue, since #286 changes it.
+- **Two Account 1 sessions overlapped this hour** (the 11:05 run pushed #286 `8c54854` at 12:45). No push collided. Nothing merged or deployed by me. $0.
+
 
 ## 2026-12-30 (10:05–11:30 UTC) · Claude (Account 1, scheduled run) · reviews of #299, #261, #251; CL-85 up for review
 
