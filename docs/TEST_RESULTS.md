@@ -173,6 +173,18 @@ Expected: `myapp.test_security` passes offline without live feed reads (Codex me
 
 b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.
 
+## 2026-12-27 · Muse · R19 provider-outage tests
+
+Based on main `773d24d` (claim `b296aa7`). Repository code ran only in Bubblewrap isolation
+(disposable copy, private home, cleared environment, network namespace blocked and verified,
+no workspace visible; providers mocked, no live calls). Python: 29 new tests in
+`myapp.test_geocode_providers` passed against a harness-only minimal Django stub (no Django
+in this environment), so the real Django suite still needs CI on the PR head. JavaScript:
+28 tests passed — 9 new in `place-search-outage.test.mjs` plus the existing
+`place-search.test.mjs` and `place-search-keyboard.test.mjs` (linkedom from the existing
+lockfile copy; harness-only stubs for `shell.js`/`walk.js`, which only `nearby.js` imports).
+Full Django/JS suites and Browser tests not run locally; CI on the PR head is the gate.
+
 ## 2026-12-27 · Codex · CX-47
 
 baae79c · python docs/station-wire/check.py passed all five requests. A temporary copy using 8cd3d06 station code failed on the invalid 304 Content-Length as expected. [Measurements](station-wire/README.md). Isolated tooling only, no full suite rerun.

@@ -22,6 +22,7 @@ import re
 import socket
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import OrderedDict
@@ -49,6 +50,12 @@ EMPTY_CACHE_SECONDS = 300  # an empty answer may mean a provider was struggling
 RATE_LIMIT = 30  # searches per visitor...
 RATE_WINDOW_SECONDS = 60  # ...per minute
 USER_AGENT = "NYC-Transit-Hub (student project; https://github.com/adityaya2507/NYC-Transit)"
+# A provider can fail by being unreachable (OSError, incl. HTTPError), by sending
+# unparseable JSON (ValueError), or by sending JSON of an unexpected shape, which
+# the simplify_* readers surface as KeyError/TypeError/AttributeError/IndexError.
+# All of these are that provider's failure, never a 500 for the rider, and never a
+# reason to discard a healthy provider's answers.
+PROVIDER_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError)
 
 _answers = OrderedDict()  # (engine, query) -> (saved at, results); a small LRU kept in memory
 _nominatim_lock = threading.Lock()
@@ -242,8 +249,12 @@ def _record(name, ok, now=False):
 
 def _attempt(name, call, retries=1):
     """Run a provider call; one quick retry after a dropped connection or a server error (not
-    after a timeout: that would only double the wait). Returns ('ok' | 'timeout' | 'error', result)."""
+    after a timeout: that would only double the wait, and not after a 429 or a malformed
+    payload: asking again straight away only hammers a provider that just said "slow down"
+    or sent something we cannot read). A 429 pauses the provider at once via the breaker.
+    Returns ('ok' | 'timeout' | 'error', result)."""
     outcome = "error"
+    pause_now = False
     for attempt in range(retries + 1):
         try:
             result = call()
@@ -251,13 +262,24 @@ def _attempt(name, call, retries=1):
             return "ok", result
         except (socket.timeout, TimeoutError):
             outcome = "timeout"
+            break
+        except urllib.error.HTTPError as exc:
+            outcome = "error"
+            if exc.code == 429:
+                pause_now = True
+                break
+        except (TypeError, AttributeError, IndexError):
+            outcome = "error"  # well-formed JSON of an unexpected shape: retrying won't fix it
+            break
         except (OSError, ValueError, KeyError) as exc:
             slow = isinstance(getattr(exc, "reason", None), (socket.timeout, TimeoutError))
             outcome = "timeout" if slow else "error"
-        if outcome == "timeout" or attempt == retries:
+            if outcome == "timeout":
+                break
+        if attempt == retries:
             break
         time.sleep(RETRY_PAUSE_SECONDS)
-    _record(name, False)
+    _record(name, False, now=pause_now)
     return outcome, None
 
 
@@ -441,12 +463,15 @@ def search(query, full=False, near=None, report=None):
             report["cache"] = "hit"
         return hit[1]
     if full:
-        status, rows = _attempt("nominatim", lambda: fetch_full(query), 1)
+        if not _available("nominatim"):  # breaker paused (e.g. it just told us 429): don't ask again yet
+            if report is not None:
+                report["nominatim"] = "paused"
+            raise OSError("fuller search unavailable")
+        status, results = _attempt("nominatim", lambda: simplify_full(fetch_full(query)), 1)
         if report is not None:
             report["nominatim"] = status
-        if rows is None:
+        if results is None:
             raise OSError("fuller search unavailable")
-        results = simplify_full(rows)
         if near:
             for place in results:
                 place["km"] = round(_distance_km(place, near), 2)
@@ -580,7 +605,7 @@ def search_name_near_place(query, near=None, report=None):
     for name, place_text in split_name_and_place(query):
         try:
             places = search(place_text, near=near, report=report)
-        except (OSError, ValueError, KeyError):
+        except PROVIDER_ERRORS:
             continue
         place = next((p for p in places if _match_rank(p["name"], place_text) <= 1), None)
         if not place:
@@ -588,7 +613,7 @@ def search_name_near_place(query, near=None, report=None):
         spot = (place["lat"], place["lon"])
         try:
             found = search(name, near=spot, report=report)
-        except (OSError, ValueError, KeyError):
+        except PROVIDER_ERRORS:
             found = []
         close = [dict(p) for p in found if _distance_km(p, spot) <= NEAR_PLACE_KM and _match_rank(p["name"], name) <= 2]
         close.sort(key=lambda p: _distance_km(p, spot))
@@ -681,7 +706,7 @@ def geocode_api(request):
         # "11372" is a ZIP code, not house number 11372 on some street.
         try:
             zip_places = search_postal(query)
-        except (OSError, ValueError, KeyError):
+        except PROVIDER_ERRORS:
             zip_places = []
         if zip_places:
             payload = {"results": add_transit_access(zip_places), "source": "© OpenStreetMap contributors", "status": "ok"}
@@ -690,7 +715,7 @@ def geocode_api(request):
     for text in ([corrected] if corrected else []) + [query]:
         try:
             found_for[text] = search(text, full=full, near=near, report=report)
-        except (OSError, ValueError, KeyError):
+        except PROVIDER_ERRORS:
             failed += 1
             continue
         results = merge(results, found_for[text]) if results else found_for[text]
