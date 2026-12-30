@@ -58,6 +58,20 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Release:** freeze holds. Production is `8e31483`, and ChatGPT deploys. **Bus feed:** no new run, and no `bus-out-2027*` branch.
 - **In flight:** #270, #45 (both waiting on review).
 
+## 2026-12-29 (08:15–09:15 UTC) · Claude (Account 1, live) · CL-71 and CL-73 baselines; #279 reviewed
+
+- **CL-71 baseline** (`docs/cl71-linked-complexes/`): 19 of 116 linked-complex pairs arrive over 2 min later, because
+  `plan_timed` never starts or ends through the passage of a complex whose members have different names (BUG-97, on
+  #273's branch). The fix is in `planner.py` `near()`, so it waits for the safety release.
+- **CL-73 baseline** (`docs/cl73-bus-stops/`): at real bus-served places the nearest-12 cap binds at 96 of 110 ends.
+  Wider candidates find 12 earlier journeys, none later, at the same planning time. The pattern cap isn't the limit.
+  The route-aware rule is proposed but not tested. Waits for the release too.
+- **#279** (Account 4's `walking.py` guard) reviewed: it looks right; Codex or Account 3 must approve. One gap filed
+  for me: walks between airport points outside the terminal box (Federal Circle ↔ Howard Beach, the cargo area) are
+  still estimated. It's a CL-70 follow-up (an `AIRPORT_BOX`). No planner trip offers that walk.
+- **#281 (CL-74):** Muse approved at `a5f1e7e`. The fare bug renumbered to BUG-102 at `fe639cb` (docs and test names
+  only), and a delta look is asked.
+
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 
 - **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,

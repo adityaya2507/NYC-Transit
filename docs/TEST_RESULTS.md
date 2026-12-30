@@ -21,6 +21,11 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `check_journeys --every 10`: see the CL-70 PR for the final numbers (the first draft gave 215 timed and 215 typical, 0 wrong).
 - Offline replay, 2017 test timetable, Wed 12 Jul 2017 10:00, T1/T4/T5/T7/T8 ↔ Penn (318) both ways: before, T4/T5 → Penn walked 13-19 min to "Eastern Rd/Building 77" for the Q6, and Penn → T4 ended with an 8-min walk from the Q3's Terminal 8 stop. After, every option starts or ends with the AirTrain step (15 min planned, not timed) or, at T8 only, the Q3 at its own stop. T4 → Penn: LIRR via Jamaica 37 min, E via Sutphin 55 min.
 - Not run: Browser tests (CI runs them), any phone, production.
+## 2026-12-29 · Claude (Account 1) · CL-71 and CL-73 baselines (read-only, `main` `f6e69a6`)
+
+- `docs/cl71-linked-complexes/check.py`: 121 seeded pairs from the 17 complexes with differently-named members, 116 compared. **19 arrive over 2 min later** than through the passage (15 over 5 min, worst 11.5). 0 zero-stop rides.
+- `docs/cl73-bus-stops/check.py`: 110 seeded journeys at real bus-served places. The 12-stop cap binds at 96 ends. A 900 m / 36-stop / 280-pattern variant: 12 journeys earlier (median 7.4, max 23.8 min), 0 later. Median plan time 0.95 s against 0.92 s today.
+- No runtime code changed, so no Django or JS suite run for this PR. CI runs Tests.
 
 ## 2026-12-28 · CX-51 · 3d85fd9 against 51b14fd
 
