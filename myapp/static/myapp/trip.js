@@ -12,6 +12,7 @@ import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
 import "./i18n-nav.js"; // bus, ferry, fare and LIRR wording
 import { ROUTING_RULES_VERSION, distanceText as unitDistance, exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
 import { describeAccessibility, describeFreshness, describeOptionFare, normalizeMode, partitionTripAlerts } from "./route-cards.js";
+import { nyClockText, nyParts } from "./ny-time.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
@@ -163,7 +164,7 @@ const fromEpoch = (seconds) => new Date(seconds * 1000);
 /** Minutes from now until `seconds` (epoch), never below zero. */
 export const minutesUntil = (seconds, now = Date.now()) => Math.max(0, Math.round((seconds * 1000 - now) / MS_PER_MIN));
 
-export const clockText = (date) => date.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+export const clockText = (date) => nyClockText(date, locale());
 
 export function etaText(option, departures, now = new Date()) {
   if (isTimed(option)) return clockText(fromEpoch(option.arrive_at));
@@ -242,7 +243,7 @@ const normalizeCommuteEndpoint = (point) => ({
 /** Which way the saved commute runs now: out in the morning, back from noon; `flipped` swaps it. */
 export function commuteDirection(saved, now = new Date(), flipped = false) {
   if (!saved?.from || !saved?.to) return null;
-  const back = (now.getHours() >= COMMUTE_EVENING_HOUR) !== flipped;
+  const back = (nyParts(now).hour >= COMMUTE_EVENING_HOUR) !== flipped;
   return back ? { from: saved.to, to: saved.from, back } : { from: saved.from, to: saved.to, back };
 }
 

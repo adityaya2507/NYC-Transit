@@ -15,7 +15,7 @@ const CACHE = "nyc-transit-v27"; // bump to drop old copies after a big change
 const PRECACHE = [
   "/", "/plan/", "/map/", "/lines/", "/stops/", "/stations/", "/profile/",
   "/api/map/", "/api/stations/",
-  "/static/myapp/site.css", "/static/myapp/active-nav.css", "/static/myapp/home.css", "/static/myapp/profile.css", "/static/myapp/pwa.css", "/static/myapp/route-cards.css", "/static/myapp/errors.js", "/static/myapp/map.js", "/static/myapp/sheet-logic.js", "/static/myapp/trip.js", "/static/myapp/compare-routes.js", "/static/myapp/route-cards.js", "/static/myapp/components.js",
+  "/static/myapp/site.css", "/static/myapp/active-nav.css", "/static/myapp/home.css", "/static/myapp/profile.css", "/static/myapp/pwa.css", "/static/myapp/route-cards.css", "/static/myapp/errors.js", "/static/myapp/map.js", "/static/myapp/sheet-logic.js", "/static/myapp/trip.js", "/static/myapp/ny-time.js", "/static/myapp/compare-routes.js", "/static/myapp/route-cards.js", "/static/myapp/components.js",
   "/static/myapp/i18n.js", "/static/myapp/shell.js", "/static/myapp/geo.js", "/static/myapp/stations.js",
   "/static/myapp/a11y.js", "/static/myapp/net.js", "/static/myapp/live-trains.js",
   "/static/myapp/map-layers.js", "/static/myapp/nycferry-text.js", "/static/myapp/journey.js",

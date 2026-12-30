@@ -13,6 +13,7 @@ import { currentUserId, deleteFirebaseUser, getIdToken, signIn, signOut } from "
 import { disablePush, enablePush, pushSupport, unsubscribeLocalPush } from "./push.js";
 import { clearLocalData, deleteConfirmedAccount } from "./account-delete.js";
 import "./i18n-nav.js"; // College and other newer wording
+import { nyDateTimeText } from "./ny-time.js";
 import { openFeedback } from "./feedback.js";
 import { resetSettings } from "./a11y.js";
 import { navSettings, resetNavSettings, saveNavSettings } from "./nav-settings.js";
@@ -279,12 +280,13 @@ function renderHistory() {
   $("history-clear").hidden = !trips.length;
   const body = $("history-card-body");
   if (!trips.length) { body.replaceChildren(el("p", "meta", t("profile.noHistory"))); return; }
-  const fmt = new Intl.DateTimeFormat(document.documentElement.lang || "en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const lang = document.documentElement.lang || "en";
+  const fmtOpts = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
   body.replaceChildren(...trips.map((trip) => {
     const a = el("a", "hub-recent-trip");
     a.href = planUrl(trip.from, trip.to);
     const text = el("span");
-    const when = fmt.format(new Date(trip.at));
+    const when = nyDateTimeText(trip.at, lang, fmtOpts);
     text.append(el("strong", null, trip.to.name),
       el("span", "meta", `${t("places.fromPlace", { place: trip.from ? trip.from.name : t("trip.myLocation") })} · ${when}${trip.count > 1 ? ` · ${tn("profile.times", trip.count)}` : ""}`));
     a.append(icon("history"), text, icon("chevron-right"));

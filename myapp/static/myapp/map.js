@@ -9,7 +9,7 @@
 import { BUS_COLOR, iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, MNR_LINES, accessibilityText, bullet, el, icon, isLirr, isMnr, isRail, longName, railLineHidden, railSwitchFor, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { compareOrder } from "./compare-routes.js";
-import { duration, t, tn } from "./i18n.js";
+import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
 import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
@@ -19,6 +19,7 @@ import {
   notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlans, savedPlanSuits,
   stepFreeNotes,
 } from "./trip.js";
+import { nextNyAt, nyDateTimeText, nyDayKey, nyInputValue } from "./ny-time.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBikeLayer, createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers, createNycFerryLayer } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
@@ -457,8 +458,8 @@ function countdownList(data) {
 /** "4:30 PM" today, or "Tue 4:30 PM" another day. */
 function backText(iso) {
   const when = new Date(iso);
-  const sameDay = when.toDateString() === new Date().toDateString();
-  return sameDay ? clockText(when) : when.toLocaleString(document.documentElement.lang || undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+  const sameDay = nyDayKey(when) === nyDayKey(new Date());
+  return sameDay ? clockText(when) : nyDateTimeText(when, document.documentElement.lang || locale(), { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
 function tickCountdowns() {
@@ -888,7 +889,7 @@ function applyAsk(text) {
   if (when) {
     $("trip-when").value = ask.arriveBy ? "arrive" : "depart";
     $("trip-time").hidden = false;
-    $("trip-time").value = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+    $("trip-time").value = nyInputValue(when);
   }
   if (!tripFrom) useMyLocation();
   if (ask.saved) {
@@ -1127,10 +1128,7 @@ function tripWhen() {
   const mode = $("trip-when").value;
   if (mode === "now" || !$("trip-time").value) return { mode: "now" };
   const [hours, minutes] = $("trip-time").value.split(":").map(Number);
-  const time = new Date();
-  time.setHours(hours, minutes, 0, 0);
-  if (time < new Date() && mode !== "now") time.setDate(time.getDate() + 1); // a time that's passed means tomorrow
-  return { mode, time };
+  return { mode, time: nextNyAt(hours, minutes) };
 }
 
 function renderExcludeChips() {
@@ -2188,7 +2186,7 @@ $("trip-when").addEventListener("change", () => {
   $("trip-time").hidden = $("trip-when").value === "now";
   if (!$("trip-time").hidden && !$("trip-time").value) {
     const soon = new Date(Date.now() + 15 * 60 * 1000);
-    $("trip-time").value = `${String(soon.getHours()).padStart(2, "0")}:${String(soon.getMinutes()).padStart(2, "0")}`;
+    $("trip-time").value = nyInputValue(soon);
   }
   maybePlan();
 });

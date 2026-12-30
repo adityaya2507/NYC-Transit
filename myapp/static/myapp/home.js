@@ -18,6 +18,7 @@ import { friendlyError } from "./errors.js";
 import "./i18n-nav.js";
 import { attachPlaceSearch } from "./place-search.js";
 import { askUrl, parseRequest } from "./assistant.js";
+import { nyParts } from "./ny-time.js";
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 60 * 1000;
@@ -44,7 +45,7 @@ function settled(part) {
   if (!pending.size) markReady();
 }
 
-const timeOfDay = (hour = new Date().getHours()) => (hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening");
+const timeOfDay = (hour = nyParts().hour) => (hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening");
 
 // ---------- trip search ----------
 
