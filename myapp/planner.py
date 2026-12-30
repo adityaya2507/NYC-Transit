@@ -844,23 +844,23 @@ def _from_next_door(j):
     return bool(j.get("nearby_start") or j.get("next_door_start"))
 
 
-def _next_door_choice(walked_there, kept, cost, comparable, walking, limit):
+def _next_door_choice(walked_there, kept, cost, comparable, walking, limit, fare):
     """The trip from a station a short street walk away (BUG-101) worth showing beside `kept`, the rider's own
-    station's trips, or None. It is held against the quickest of those that cost no less (`comparable`: no cheaper
-    ticket, no fewer fares along the street), so a $6 trip isn't the yardstick for a $3 one (96 St (Q) -> Grand
-    Central: Q > 5 for $6, Q > shuttle for $3, the 6 from 96 St (Lexington Av) for $3, one ride). It must get there
-    NEXT_DOOR_MIN_SAVING_SECONDS sooner, walk included, or with fewer rides and no later than that one plus
-    SIMILAR_SLACK_SECONDS for each ride saved. When every trip from the rider's station pays more, it only has to
-    be within the usual slowness limit (`limit`). Never one that needs a dearer ticket (an express bus, a
-    railroad) or pays more fares along the street than every trip from the rider's station."""
+    station's trips, or None. It is held against the quickest of those that cost no less (`fare`, and `comparable`:
+    no cheaper ticket, no fewer fares along the street), so a $6 trip isn't the yardstick for a $3 one (96 St (Q) ->
+    Grand Central: Q > 5 for $6, Q > shuttle for $3, the 6 from 96 St (Lexington Av) for $3, one ride). It must get
+    there NEXT_DOOR_MIN_SAVING_SECONDS sooner, walk included, or with fewer rides and no later than that one plus
+    SIMILAR_SLACK_SECONDS for each ride saved. When it is cheaper than every trip from the rider's station, it only
+    has to be within the usual slowness limit (`limit`). Never one that costs more than all of them, by its ticket,
+    its fares along the street or its total fare (Clark St -> Bellerose: A > Z > Q110 > E > Q43 for $6 from High St)."""
     own = [j for j in kept if not _from_next_door(j)]
     if not walked_there or not own:
         return None
 
     def worth(j):
-        if not any(comparable(j, o) for o in own):  # a dearer ticket, or more fares along the street, than all of them
+        if not any(comparable(j, o) and fare(j) <= fare(o) for o in own):
             return False
-        peers = [o for o in own if comparable(o, j)]
+        peers = [o for o in own if comparable(o, j) and fare(o) >= fare(j)]
         if not peers:
             return cost(j) <= limit
         ref = min(peers, key=lambda o: (cost(o), o["rides"]))
@@ -1085,7 +1085,14 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
                 kept.append(min(pool, key=lambda j: (reentries(j), cost(j), j["rides"], walking(j))))
     # The station next door (BUG-101, CL-79): its best trip is shown beside the rider's own station's trips, and can
     # lead, when it is clearly quicker or makes fewer changes. The trips from the rider's station all stay.
-    next_door = _next_door_choice(walked_there, kept, cost, comparable, walking, limit)
+    fare_memo = {}
+
+    def fare(j):  # what the trip costs in all, as shown (bus-subway transfers included: Codex on #289)
+        if id(j) not in fare_memo:
+            total = fares.trip_fare(_legs(j, ctx, start_label, end_label, step_free)).get("total")
+            fare_memo[id(j)] = router.INF if total is None else total  # unpriced (a railroad ticket): never cheaper
+        return fare_memo[id(j)]
+    next_door = _next_door_choice(walked_there, kept, cost, comparable, walking, limit, fare)
     if next_door is not None:
         kept.append(next_door)
     options, by_routes, journey_of = [], set(), {}

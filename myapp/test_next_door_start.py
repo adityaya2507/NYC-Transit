@@ -88,15 +88,16 @@ class NextDoorChoiceTests(SimpleTestCase):
     LIMIT = 3600 + 15 * 60
 
     @staticmethod
-    def journey(arrive, rides, nearby=False, premium=False, fares=1):
-        return {"arrive": arrive, "rides": rides, "next_door_start": nearby, "premium": premium, "reentries": fares - 1}
+    def journey(arrive, rides, nearby=False, premium=False, fares=1, fare=None):
+        return {"arrive": arrive, "rides": rides, "next_door_start": nearby, "premium": premium, "reentries": fares - 1,
+                "fare": 3.0 * fares if fare is None else fare}
 
     def choose(self, walked_there, kept):
         premium = lambda j: j["premium"]
         # as in _choose: o may push out j when j needs a ticket as dear and pays as many fares along the street
         comparable = lambda o, j: (premium(j) or not premium(o)) and o["reentries"] <= j["reentries"]
         return planner._next_door_choice(walked_there, kept, lambda j: j["arrive"], comparable,
-                                         walking=lambda j: 0, limit=self.LIMIT)
+                                         walking=lambda j: 0, limit=self.LIMIT, fare=lambda j: j["fare"])
 
     def test_quicker_by_the_margin_is_shown(self):
         own = self.journey(3600, 2)
@@ -151,6 +152,13 @@ class NextDoorChoiceTests(SimpleTestCase):
         other_line = self.journey(1050, 2, nearby=True)
         one_ride = self.journey(1290, 1, nearby=True)
         self.assertIs(self.choose([other_line, one_ride], [dearer, three_rides, other_line]), one_ride)
+
+    def test_a_dearer_total_fare_next_door_is_not_held_against_a_cheaper_trip(self):
+        # Clark St -> Bellerose (Codex on #289): A > Z > Q110 > E > Q43 from High St is $6 by its second bus-subway
+        # transfer, though it walks no street between trains; the $3 trips from Clark St stand.
+        own = self.journey(3600, 3)
+        door = self.journey(3000, 5, nearby=True, fare=6.0)
+        self.assertIsNone(self.choose([door], [own]))
 
     def test_nothing_from_next_door(self):
         self.assertIsNone(self.choose([], [self.journey(3600, 2)]))
