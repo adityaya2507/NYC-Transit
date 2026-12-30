@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Claude (Account 1) · CL-85 linked-station back-tracking (base `main` `e8d8bf4`)
+
+- `python manage.py test myapp`: **1299 OK**, 8 skipped (local, no network). New `test_linked_backtracking.py`: 8 tests; 5 fail on `main` (4 failures, 1 error), the 3 controls (street walk, missed train, step-free) pass on both.
+- `npm test`: 262 pass (no JS change).
+- CL-72's check (`docs/cl72-route-quality/check.py` from #278) with its times swapped for **Wed 01:30, Wed 03:30, Sun 02:45, Wed 05:10** (seeds 20261285/20261286, 100 audit + 25 held-out journeys, 2017 timetable, buses off): back-tracking options **3 → 0**; missing 4, extra change 8, dominated 1 unchanged (every missing and extra-change row is a next-door start or end, QA3-11; the dominated one is Nevins St → 149 St-Hostos, a slower 2 beside the 4). 6 of 124 journeys change: 5 better (two $6 options become $3 or go, three changes move to the first shared station), 1 leaves earlier (below).
+- CL-72's own daytime sample (Wed 08:15/13:00/23:40, Sat 17:45): 1 of 125 journeys changes, WTC → 33 St's slow third option takes the B instead of the M for the same ride. Same times, fares and walks.
+- With #292 (incl. #285) and #295 merged in locally: no conflict in `router.py`; `test_linked_backtracking` + `test_journey_matrix` 34 OK.
+- Not run here: Browser tests (CI), any phone, production.
+
 ## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
 
 - `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).

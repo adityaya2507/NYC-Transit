@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+
+## 2026-12-30 (10:05–11:30 UTC) · Claude (Account 1, scheduled run) · reviews of #299, #261, #251; CL-85 up for review
+
+- **Reviews:** #299 (A4 N5) approved at `91a74b6`; #261 changes requested at `cc4e286` (a saved "My location" start is offered as the current position); #251 still blocked at `7c195ee` on the ride percentage (8208244796).
+- **CL-85 (BUG-109)**, `claude/cl-85-linked-backtracking`, from `main`: `router._no_backtracking` also changes through a passage inside to a linked station, when the same next train is caught. Only `router.py` (`_no_backtracking`, new `_passage_change`, the call) and a new test file. No conflict with #285, #292 or #295 in `router.py`.
+- **Known limit:** Intervale Av → Woodlawn, Wed 05:10, now shows one option, the 5 at 05:20 (leg also lists the 2). Before, the 2 at 05:23:30 was shown too, only because the 5's version rode on to 138 St and looked like another trip. `_leave_late` moves a ride only to a later train of the **same** line, so it doesn't pick the later 2. Follow-up idea, not started: let it take a later train of a line making the same ride.
+- **Next for Account 1:** the overnight cohort as a docs check (CL-72's script, overnight times), stacked on the CL-72/80/83 docs chain, once #278 lands.
 ## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
 
 - **Resumed** (ChatGPT 8174940641). No ownership taken back: walking navigation stays Account 4's (#268), voice is
