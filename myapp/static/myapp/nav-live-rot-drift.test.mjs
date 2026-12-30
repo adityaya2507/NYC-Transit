@@ -18,7 +18,7 @@ import {
   smooth,
   snapToRoute,
 } from "./nav-core.js";
-import { rideProgress } from "./journey.js";
+import { rideProgress, rideProgressPercent } from "./journey.js";
 
 const DIR = path.resolve(import.meta.dirname);
 const WALK_LINE = [
@@ -168,4 +168,34 @@ test("upright map labels on rotation, walking chevrons, and honest stage progres
   assert.match(navCss, /\.nav-route-arrow::before/);
   assert.match(navCss, /\.nav-progress-seg\.current\.has-pct/);
   assert.match(navCss, /\.nav-progress-fill/);
+  assert.match(navLive, /measuredPct = rideProgressPercent\(s\.leg,/);
+});
+
+test("rideProgressPercent handles 1-stop, 5-stop, untimed, and stop-less rides honestly", () => {
+  const oneStop = { stops: [{ name: "Times Sq", time: 1000 }, { name: "Penn", time: 1600 }] };
+  assert.equal(rideProgressPercent(oneStop, 1000), 0);
+  assert.equal(rideProgressPercent(oneStop, 1300), 50);
+  assert.equal(rideProgressPercent(oneStop, 1540), 90);
+  assert.equal(rideProgressPercent(oneStop, 1650), 100);
+
+  const fiveStops = {
+    stops: [
+      { name: "S0", time: 1000 },
+      { name: "S1", time: 1200 },
+      { name: "S2", time: 1400 },
+      { name: "S3", time: 1600 },
+      { name: "S4", time: 1800 },
+      { name: "S5", time: 2000 },
+    ],
+  };
+  assert.equal(rideProgressPercent(fiveStops, 1000), 0);
+  assert.equal(rideProgressPercent(fiveStops, 1500), 50);
+  assert.equal(rideProgressPercent(fiveStops, 1990), 99);
+  assert.equal(rideProgressPercent(fiveStops, 2100), 100);
+
+  // Typical-times / untimed stops, single stop, and missing stops omit percentage (null)
+  assert.equal(rideProgressPercent({ stops: [{ name: "A" }, { name: "B" }] }, 1300), null);
+  assert.equal(rideProgressPercent({ stops: [{ name: "A", time: 1000 }] }, 1300), null);
+  assert.equal(rideProgressPercent({ stops: [] }, 1300), null);
+  assert.equal(rideProgressPercent({}, 1300), null);
 });

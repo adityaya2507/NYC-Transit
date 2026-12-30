@@ -10,7 +10,7 @@ import { getLang, t, tn } from "./i18n.js";
 import { track } from "./feedback.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, rideArrivals, serviceText } from "./trip.js";
-import { rideProgress } from "./journey.js";
+import { rideProgress, rideProgressPercent } from "./journey.js";
 import { ROUTING_RULES_VERSION, distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
   airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
@@ -802,9 +802,7 @@ export function startNavigation(opts) {
         }
       }
     } else if (s.kind === "ride") {
-      const totalStops = Math.max(1, (s.leg?.stops?.length || 2) - 1);
-      const { left } = rideProgress(s.leg, Date.now() / 1000 - shift);
-      measuredPct = Math.min(100, Math.max(0, Math.round(((totalStops - left) / totalStops) * 100)));
+      measuredPct = rideProgressPercent(s.leg, Date.now() / 1000 - shift);
     }
     const progress = el("div", "nav-progress");
     progress.setAttribute("role", "progressbar");
