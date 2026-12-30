@@ -24,7 +24,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
-from .geocode import NYC_BBOX, USER_AGENT, _nice, client_ip_bucket
+from .geocode import NYC_BBOX, PROVIDER_ERRORS, USER_AGENT, _nice, client_ip_bucket
 from .httpfetch import read_capped
 
 GEOSEARCH_REVERSE_URL = "https://geosearch.planninglabs.nyc/v2/reverse"
@@ -146,7 +146,7 @@ def reverse(point):
         for fetch, read in ((fetch_geosearch_reverse, _read_geosearch), (fetch_photon_reverse, _read_photon)):
             try:
                 place = _first(fetch(point), point, read)
-            except (OSError, ValueError, KeyError):
+            except PROVIDER_ERRORS:
                 errors += 1
                 continue
             if place:
@@ -167,7 +167,7 @@ def reverse_api(request):
         return JsonResponse({"error": "Too many lookups, try again in a minute."}, status=429)
     try:
         place = reverse(point)
-    except OSError:
+    except PROVIDER_ERRORS:
         return JsonResponse({"error": "Address lookup is unavailable right now.", "place": None}, status=503)
     response = JsonResponse({"place": place, "source": "NYC GeoSearch (NYC Planning) · © OpenStreetMap contributors"})
     response["Cache-Control"] = "public, max-age=86400"
@@ -240,7 +240,7 @@ def nearby_api(request):
         return JsonResponse({"error": "Too many searches, try again in a minute.", "places": []}, status=429)
     try:
         places = nearby(kind, point)
-    except (OSError, ValueError, KeyError):
+    except PROVIDER_ERRORS:
         return JsonResponse({"error": "Nearby search is unavailable right now.", "places": []}, status=503)
     response = JsonResponse({"places": places, "kind": kind, "radius_m": NEARBY_RADIUS_M,
                              "source": "© OpenStreetMap contributors (Overpass API)"})

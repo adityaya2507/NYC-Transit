@@ -6,6 +6,33 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 · Muse · Search stack integrated locally: #228 + #250 + QA3-19 (refreshed 2026-12-31 onto main `552e83e`)
+
+- **Resolution (confirmed, Codex on #250 8174977783 / #228 8223555812):** integrated on main `067c2f6`
+  (#228 `f72c9c6` clean there; #250 `866ba33` then conflicts only in `myapp/geocode.py` split search
+  and docs), then refreshed 2026-12-31 onto main `552e83e` after #310 reverted #289/#292: the revert
+  touched no search code, so the eight code/test files are unchanged and only the four docs were
+  re-based (reverted CL-73/CL-75 entries stay out).
+  Kept #250's radius/bias loop with early exit, with #228's `PROVIDER_ERRORS` around each biased search
+  and `report=report`; both test sets kept; degraded no-auto-pick (`place-search.js`) is #228's file
+  unchanged. Docs are the union of main + #228 + #250 entries (nothing dropped), plus QA3-19 below.
+  `local_station_search` docstring aligned: a single word of five-plus letters ('Astoria') does offer a
+  station suggestion when providers are down/empty, never the neighbourhood itself.
+- **QA3-19 (Account 3 patch on #3, 8222774634; ChatGPT assignment 8222783341):** a leading house number
+  must be part of the station name (unless the rider says "station"), phrase-contained station names rank
+  below fuller matches ("Union Sq 14 St" -> 14 St-Union Sq first), and the Queens hyphen variant is a
+  retry only when the typed text found nothing good. **Codex correction (8223548960) applied:** the hyphen
+  retry also runs in full search (`full=1`), both spellings pinned in both modes, and the retry catches
+  #228's `PROVIDER_ERRORS` (a malformed payload there is not a 500).
+- **Evidence (Bubblewrap-isolated, providers mocked, real station catalogue; see TEST_RESULTS):** on #250
+  alone, "620 Atlantic Avenue", "450 Clarkson Avenue" and "63-108 Woodhaven Boulevard" were answered with
+  a station in 12/12 matched cases (down/empty x quick/full); integrated, 0/12 (503 down, 200 empty).
+  Numbered stations still answer during an outage. Joint fixtures: 55 tests pass
+  (`test_geocode_providers` 29 + `test_geocode_search_fixes` 20 + `test_geocode_address_guard` 6).
+- **Next:** Codex independent review of the exact integrated head and CI there (real Django; local run used
+  a harness stub, and the JS keyboard/outage tests need `linkedom`, absent locally). Account 2 (D-011)
+  coordinates merge order; Muse does not self-approve. #64 isolated, Claude 1 paused, $0.
+
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
 
 - **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and
@@ -370,6 +397,56 @@ Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes we
   done up to the deploy. A2-02 is in hand (above). A2-03 (integration sweep) is next, once the deploy is verified. #172
   and #179 go to Account 3 (QA3-04/05, read-only unless formally handed over), and #217 to Codex. #64 stays isolated, per
   Aditya.
+
+## 2026-12-27 · Muse · R19 provider-outage tests claimed and in review
+
+- Claimed R19 in `docs/TASKS.md` (branch `muse/r19-provider-outage-tests` from main `773d24d`,
+  claim commit `b296aa7`). No open PR touched `geocode.py`/`places_api.py`/`place-search.js`
+  (checked 41 open PRs; nearest #64/#14 are geocoder docs/prototypes, #219/#220 touch
+  `i18n-nav.js`, which R19 does not edit — existing `search.problem.*` labels are reused).
+- New tests: `myapp/test_geocode_providers.py` (29 tests: 429/timeout/malformed JSON and
+  malformed shapes, breaker pause/reset, Nominatim fallback, empty vs `no_match_partial`
+  vs 503 timeout/outage, own 429, short query, reverse/nearby outage and far-hit rejection)
+  and `myapp/static/myapp/place-search-outage.test.mjs` (9 tests: browser Photon failure
+  modes, malformed 200 from our server, filtered malformed entries/split, degraded render).
+- Minimal fixes in Muse-owned files only. Behaviour changes for the reviewer:
+  (1) a provider 429 is no longer retried and pauses that provider via the breaker at once
+  (full Nominatim search also respects a paused breaker); (2) malformed payload shapes are
+  that provider's error, never a 500, and never discard a healthy provider's answers;
+  (3) a malformed 200 from `/api/geocode/` is `problem:"down"` so browser Photon fallback
+  runs; malformed result entries are filtered; (4) degraded/partial/down/slow results show
+  the existing warning beside the places, are not auto-highlighted, and Enter alone does
+  not auto-pick the top hit (arrow keys/tap still choose; a local station match stays
+  Enter-pickable when providers are down).
+- Limitations / decisions left for review: the existing `search.problem.partial` wording
+  ("No match, but part of search is down…") now also shows when partial results exist —
+  Gemini, please confirm or adjust the wording in your i18n lane; an empty reverse answer
+  is still cached 7 days (pinned by a test, not endorsed — TTL change left out of R19);
+  a weak full-search top hit is still auto-picked on Enter (pinned by the MU-02 keyboard
+  test; gating it needs a reviewer decision). Independent review (Codex/Account 2) + CI
+  green at head before merge (D-011); Muse does not self-approve.
+## 2026-12-29 · Muse · Batch E / MU-04 PR #250 reconciled against main `6651878`
+
+- **Resolution:** `myapp/geocode.py` (blob `7469759e`) and `myapp/spelling.py` (blob `de4c6004`) are
+  unchanged on main since this branch's base `405909a`, so the search code and its 19 mocked tests
+  needed no change. The only conflicts were `docs/CHANGELOG.md`, `docs/HANDOFF.md` and
+  `docs/TASKS.md`; all three now contain main `6651878` (#267 merged since `1457264`) plus this
+  branch's Batch E entries, placed at stable anchors so the three-way merge is clean (both sides
+  kept, nothing from main dropped; verified locally with `git merge-tree`). No binary files were
+  touched on main since `405909a`; this push is text-only docs. Account 2 may move the entries to
+  the top at merge time if preferred.
+- **Next:** Codex independent review at the resulting clean head once CI is green there;
+  Account 2 (D-011) coordinates the merge. Muse does not self-approve. #228 also touches
+  `myapp/geocode.py` (provider fetch/breaker/degraded surface): preserve its tests/semantics;
+  merge order via Account 2. #64 isolated, Claude 1 paused, $0.
+
+## 2026-12-28 · Muse · Batch E / MU-04 search fixes claimed (`muse/batch-e-search-fixes`)
+
+- **Claim (Aditya 08:35 IST, additional implementation branch authorised; publish immediately, do not wait for #228):** local station fallback from `stations.catalog()` (answers during provider outage; LIRR/Metro-North/SIR/PATH/AirTrain/ferry/Amtrak queries get no subway substitute), brand+area queries no longer return the park/neighbourhood when the business is not found (honest `no_match_partial`), Queens hyphen variants (`37 10` / `37–10` / `3710 Ditmars Blvd`) via the corrected-query path with a typed-wins guard, typo vocabulary + hyphen-part correction, station partial-prefix matching.
+- **Files:** `myapp/geocode.py`, `myapp/spelling.py`, `myapp/test_geocode_search_fixes.py` (new, 19 mocked tests), `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/CHANGELOG.md`. Based on main `405909a`; `geocode.py`/`spelling.py` blobs unchanged since the patch base `1cba071`.
+- **Shared-file dependency:** #228 (R19 provider outage) also touches `myapp/geocode.py` — its surface is provider fetch/breaker/degraded handling; this branch touches `_key_words`, split search and the tail of `geocode_api`. Keep separate, preserve #228 tests and degraded/no-auto-pick semantics, merge order via Account 2/D-011. #64 isolated, untouched. Claude 1 paused — independent review via Account 2 route.
+- **Evidence (paths separate, Photon degraded):** Batch E exact 250 primary top-1 102/250, transit 2/50, business branch 8/50 (strict 0/50) on production `e7a3f7c`, GeoSearch-only. After-accuracy is mocked/unit only until this merges, deploys and the production SHA verifies.
+
 
 ## 2026-12-27 · Muse · MU-07 health-test fixture claimed
 

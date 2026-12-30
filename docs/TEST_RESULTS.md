@@ -3,6 +3,27 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Muse · Search stack #228 + #250 + QA3-19 integrated (local, pre-review; refreshed 2026-12-31 onto main `552e83e`, code unchanged)
+
+- Repository code ran only in Bubblewrap isolation (disposable copy, private home, cleared environment
+  with dummy credentials, temporary SQLite, `--unshare-all`: network unreachable and DNS failing when
+  probed, providers mocked at `geocode.search`/fetch seams, real bundled station catalogue). No Django
+  in this environment, so Python tests ran against a harness-only minimal Django stub -- **CI on the
+  exact head is the real Django gate**. Socket/DNS attempts during the test run: 0.
+- Joint search fixtures (Codex request, #228 8223555812): `test_geocode_providers` (29) +
+  `test_geocode_search_fixes` (20) + `test_geocode_address_guard` (6, new) = **55 passed, 0 failed**.
+  JS: `place-search.test.mjs` 9 passed; `place-search-keyboard.test.mjs` and
+  `place-search-outage.test.mjs` could not run locally (`linkedom` not installed, no network install) --
+  CI gate. `place-search.js` is byte-identical to #228 `f72c9c6` (degraded no-auto-pick unchanged).
+- Matched 34-case mocked probe, same inputs on #250 `866ba33`, QA3-19 as proposed, and the integrated
+  tree: house-address false positives 12/12 -> 0/12 -> 0/12 (down = 503, empty = 200, quick and full);
+  "Union Sq 14 St" first answer 14 St -> 14 St-Union Sq; numbered stations (14 St-Union Sq,
+  161 St-Yankee Stadium, 23 St) still answer with providers down; "1501 Broadway" found in 1 lookup
+  (was 2, including a spurious "15-01 Broadway"); "3710"/"37 10 Ditmars Blvd" found via the hyphen retry
+  in quick **and** full search (QA3-19 as proposed returned 200 [] in full -- Codex 8223548960, fixed
+  here); a malformed-payload (`TypeError`) hyphen retry returns 200 [] instead of raising.
+- Not run: full Django suite, Browser tests, live providers, production. Nothing merged or deployed.
+
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
@@ -127,6 +148,18 @@ Expected: `myapp.test_security` passes offline without live feed reads (Codex me
 ## 2026-12-27 · Codex · CX-48
 
 b7bfd0d · myapp.test_backend_workload passed 8 with 1 opt-in skip, then 9 with NYC_LOCAL_BENCH=1. Baseline 987f4dd passed 6 with the same flag. [Results and limits](backend-workload.md#cx-48--queue-memory-on-python-312). No full suite rerun for benchmark-only changes.
+
+## 2026-12-27 · Muse · R19 provider-outage tests
+
+Based on main `773d24d` (claim `b296aa7`). Repository code ran only in Bubblewrap isolation
+(disposable copy, private home, cleared environment, network namespace blocked and verified,
+no workspace visible; providers mocked, no live calls). Python: 29 new tests in
+`myapp.test_geocode_providers` passed against a harness-only minimal Django stub (no Django
+in this environment), so the real Django suite still needs CI on the PR head. JavaScript:
+28 tests passed — 9 new in `place-search-outage.test.mjs` plus the existing
+`place-search.test.mjs` and `place-search-keyboard.test.mjs` (linkedom from the existing
+lockfile copy; harness-only stubs for `shell.js`/`walk.js`, which only `nearby.js` imports).
+Full Django/JS suites and Browser tests not run locally; CI on the PR head is the gate.
 
 ## 2026-12-27 · Codex · CX-47
 

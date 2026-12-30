@@ -38,6 +38,10 @@ deploys, move those lines under the deployed commit and date.
   so trips use real times straight away instead of typical times for 1–2 minutes after every wake.
 - CX-48 reduces memory used by the offline request benchmark. Serving behavior is unchanged.
 
+- R19: place search now honours provider rate limits (a 429 is not retried and pauses that provider), malformed provider answers can no longer break search or hide a healthy provider's results, and when part of search is down the warning shows beside any results and Enter no longer auto-picks the top hit — arrow keys or a tap choose explicitly. New mocked provider-outage tests cover GeoSearch, Photon, Nominatim, Overpass and the browser fallback.
+- Place search: station names now answer from a local station list even when search providers are down, a shop search no longer returns the nearby park or neighbourhood instead of the shop, Queens hyphenated addresses are recognised in space/dash/joined forms, and more misspellings are corrected (Batch E / MU-04).
+- Fixed: a house address ("620 Atlantic Avenue") is no longer answered with a nearby subway station when search providers are down or find nothing, and a Queens address typed without its hyphen ("3710 Ditmars Blvd") is still found in full search, not only while typing (QA3-19).
+
 - CX-47 checks station catalog revalidation and connection reuse through local Gunicorn.
 
 - CX-46 adds an offline check for overlapping notification jobs. Delivery behavior is unchanged.
