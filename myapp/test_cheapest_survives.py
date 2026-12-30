@@ -1,8 +1,10 @@
 """CL-87 (BUG-111): the cheapest fare survives the cut. Found by Account 3's QA and Account 2's paired replay of #289 on
 #3 (8223308358): with the wider bus-stop search, a trip paying twice at its second bus-subway transfer filled the slot
 meant for a one-fare trip, and every cheaper trip was dropped."""
+import time
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -123,3 +125,39 @@ class QaJourneyTests(_OnTheTestTimetable):
                                depart=datetime(2017, 7, 15, 19, 52, tzinfo=NY))
         by = int(datetime(2017, 7, 15, 21, 16, 30, tzinfo=NY).timestamp())
         self.assertTrue(any(o["fare"]["total"] <= 6.0 and o["arrive_at"] <= by for o in options), self.summary(options))
+
+
+SLOW_SECONDS_PER_SEARCH = 1.1  # Codex's simulated slow server (#309, 8224923521): each search "takes" this long
+
+
+class _SlowServer:
+    """Each router.raptor call advances the planner's clock by SLOW_SECONDS_PER_SEARCH, so the optional searches stop
+    at EXTRA_SEARCH_BUDGET_SECONDS. Appended last, the regular-fare alternatives never ran on a slow server, and 657
+    and 557 lost their cheaper trips again."""
+
+    def options(self, **kw):
+        calls = [0]
+        real_raptor = planner.router.raptor
+
+        def counted(*args, **kwargs):
+            calls[0] += 1
+            return real_raptor(*args, **kwargs)
+
+        clock = SimpleNamespace(monotonic=lambda: SLOW_SECONDS_PER_SEARCH * calls[0], time=time.time)
+        with patch.object(planner.router, "raptor", counted), patch.object(planner, "time", clock):
+            return super().options(**kw)
+
+
+class SlowServerMatrixCaseTests(_SlowServer, MatrixCaseTests):
+    """Cases 816 and 804 on a slow server."""
+
+
+class SlowServerQaJourneyTests(_SlowServer, QaJourneyTests):
+    """Account 3's 657 and 557 on a slow server."""
+
+    def test_657_still_offers_the_quicker_express_bus(self):
+        # Codex (8224923521): run before the first-line search, the alternatives cost 657 its $7.25 B > 4 > BxM8
+        options = self.options(location=(40.83757, -73.94226), goal_point=(40.82854, -73.84802),
+                               depart=datetime(2017, 7, 12, 17, 24, tzinfo=NY))
+        by = int(datetime(2017, 7, 12, 18, 21, 42, tzinfo=NY).timestamp())
+        self.assertTrue(any(o["arrive_at"] <= by for o in options), self.summary(options))

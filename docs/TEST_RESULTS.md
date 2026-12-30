@@ -3,6 +3,17 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-87 delta: the regular-fare searches run early, so a slow server keeps them (Codex on #309, 8224923521)
+
+- Codex's simulated slow server (each `router.raptor` call advances the planner's clock by 1.1 s, real 4 s budget): with the two
+  regular-fare alternative searches appended last, 657 and 557 lost their cheaper trips again. They now run right after the
+  first-line search (`REGULAR_ALTERNATIVES_AFTER`), Codex's tested position.
+- `myapp.test_cheapest_survives`: **15 OK**, including 5 new slow-server tests (816, 804, 657, 557, and 657 keeping its $7.25
+  B > 4 > BxM8 at 18:21:42). With the searches appended last again, the slow-server 657 and 557 tests fail (2 failures).
+- Slow server, 557 still misses the $3 J > E > A at 21:25:12 (the budget runs out first); the $6 Q80 > F > 1 at 21:16:30 is kept.
+  On a normal clock all four options are offered.
+- `python manage.py test myapp`: **1369 OK** (8 skipped). `npm test`: **356 pass**.
+
 ## 2026-12-30 · Account 1 · CL-87: the cheapest fare survives the cut (BUG-111, PR #309)
 
 - `myapp.test_cheapest_survives`: **8 OK**. Without the `planner.py` change, all 8 fail (6 errors because the function is missing; cases 816 and 804 fail).

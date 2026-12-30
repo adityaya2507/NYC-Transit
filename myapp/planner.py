@@ -33,6 +33,7 @@ MAX_SLACK_SECONDS = 15 * 60
 MAX_SLACK_SHARE = 0.5
 VARIETY_SLACK_SECONDS = 30 * 60
 EXTRA_SEARCH_BUDGET_SECONDS = 4.0  # optional searches stop after this (Render's free plan has 0.1 CPU)  # a different kind of trip (no LIRR, subway only, by bus) may be this much slower
+REGULAR_ALTERNATIVES_AFTER = 1  # CL-87: searches run before the regular-fare alternatives (skipping the fastest trip's first line)
 ARRIVE_BY_WINDOW_SECONDS = 3 * 3600  # look for a trip leaving up to this long before the deadline...
 ARRIVE_BY_WIDE_WINDOW_SECONDS = 6 * 3600  # ...and this long if there's none (Staten Island overnight)
 ARRIVE_BY_RETRIES = 3  # an alternative that gets there late is searched again, leaving earlier
@@ -800,7 +801,10 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         found_now = search(options)
         candidates += found_now
         if options is regular_run and found_now:
-            extra_runs += _regular_alternatives(found_now, express_routes, allowed, boardable)
+            # Right after the next search (skipping the fastest trip's first line), not last: on a slow server the
+            # budget runs out before the last searches, and these find the cheaper trips (Codex, #309 8224923521).
+            at = n + 1 + REGULAR_ALTERNATIVES_AFTER
+            extra_runs[at:at] = _regular_alternatives(found_now, express_routes, allowed, boardable)
         if n == 0 and not found_now and start is not None and time.monotonic() - started <= EXTRA_SEARCH_BUDGET_SECONDS:
             # The rider's station has only the fastest trip's lines (Clark St: the 2 and 3). The other
             # choice begins with a short walk to a nearby station (High St: the A and C). Searched
