@@ -20,6 +20,28 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **CL-85 (BUG-109)**, `claude/cl-85-linked-backtracking`, from `main`: `router._no_backtracking` also changes through a passage inside to a linked station, when the same next train is caught. Only `router.py` (`_no_backtracking`, new `_passage_change`, the call) and a new test file. No conflict with #285, #292 or #295 in `router.py`.
 - **Known limit:** Intervale Av → Woodlawn, Wed 05:10, now shows one option, the 5 at 05:20 (leg also lists the 2). Before, the 2 at 05:23:30 was shown too, only because the 5's version rode on to 138 St and looked like another trip. `_leave_late` moves a ride only to a later train of the **same** line, so it doesn't pick the later 2. Follow-up idea, not started: let it take a later train of a line making the same ride.
 - **Next for Account 1:** the overnight cohort as a docs check (CL-72's script, overnight times), stacked on the CL-72/80/83 docs chain, once #278 lands.
+## 2026-12-30 (02:05 UTC) · Claude (Account 1, scheduled run) · #292 revised for Codex's review
+
+- **#292 (CL-75):** Codex found a missed boat when a paid train reaches Whitehall before the walk but is ready later (its change time). The untolled
+  walk is no longer compared with `best`'s raw arrival; at the boat, the walk and the ordinary label are compared by **boarding-ready** time and the
+  winner's parent is kept. The paid 1 still never boards from the untolled walk. Codex's fixture is now a test in both street-walk modes. Re-review asked.
+- Production outage (Account 2, #3 8206716065) is Account 2's and Aditya's; nothing for Account 1 to do. Nothing merged or deployed. $0.
+
+## 2026-12-30 (00:05–01:20 UTC) · Claude (Account 1, scheduled run) · CL-75 (BUG-99) up for review; #278 merged with `main`
+
+- **#278 (CL-72, docs only)** had gone into conflict with `main`. Merged `main` in at `e4bf8c4`, docs kept on both sides; asked Muse for a delta look.
+- **CL-75 / BUG-99, PR #292** (`claude/cl-75-ferry-walk-toll`, **stacked on #285**: both change the `raptor` loop). The walk from Bowling Green to
+  the Staten Island Ferry no longer pays the 20-min street-walk toll, for boarding the ferry only (`Route.free`, a separate per-round label;
+  the 1 at South Ferry, same stop id `330`, still pays it). The one-fare search may make that walk too, so a $3 6 → 4 → boat trip is found instead
+  of a $6 one with a street change. Matrix: 32 of 680 Staten Island cases arrive earlier, none later. `ferry.py` gets one keyword (`free=True`);
+  **Account 2**, that's your module, say if you'd rather it went another way.
+- **Limitation:** 2 LaGuardia → Staten Island cases now show only a $6-by-transfers trip 30 min sooner (BUG-105's rule). BUG-99's row is on #278's
+  branch, not `main`, so its status changes when #278 lands.
+- **With the queue combined** (#285 + #288, #290, #289, #286, #281 + #292, local): code merges cleanly. #286's `test_dearer_twins` case 1652 then
+  fails because #292 gives that trip a $3 option that also walks less. Whichever lands second updates the test (#292 8206483077). In the same
+  case a $6 trip that is worse in every way stays shown: a #286 / BUG-100 point for integration.
+- **Waiting:** CL-51 still needs Codex's feasibility check on the current GTFS (#3 8202883770). Nothing merged or deployed by this run. $0.
+
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
 
 - **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and
@@ -58,6 +80,31 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Same answers:** the bisection grid is unchanged, so the chosen departure is the same second; 155 matrix arrive-by answers byte-identical. 15% fewer RAPTOR calls, 25% less time.
 - **Not done (would change answers, needs its own review):** setting off at the latest proven departure instead of the 20 s grid point; galloping instead of bisecting from the middle of a 3 h window.
 - **Stacked on `release/safety-candidate`** like #288 and #289, `planner.py` only; routine queue after the release. Conflicts expected only in docs with #288/#289 (both mine).
+## 2026-12-29 (19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 out of draft
+
+- **Bellerose regression fixed** (Codex 8196610538). Cause: the $3 A → Z → Q43 starts at High St, so it only competes
+  for `_choose`'s "different line from the start" slot, which took the quickest; at 900 m that became a $6 5-ride trip.
+  The slot now takes the cheapest first (by `fares.trip_fare`), like the CL-46 slot after a bus. Options are again
+  those at 650 m. `OneFareBackupLineTests` fail without it.
+- **Selector vs radius** (`compare.py`, new `route_aware_650` variant and fare/ride columns): route-aware at 650 m gets
+  7 of the 14 earlier trips; 900 m the rest. No variant makes the earliest $3 trip later or lose it.
+- **BUG-105 (new):** a $6 trip by its second bus-subway transfer leads over a $3 one 2-3 min later (3 of 110); the
+  5-min second-fare lead rule counts only street re-entries. A product rule for ChatGPT/Codex; not changed here.
+- Django 1291 OK, `npm test` 262, `check_journeys --every 5`: 430 timed / 430 typical, 0 wrong.
+
+## 2026-12-29 (18:30–19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 route-aware bus stops
+
+- **CL-73 draft PR #289** (`claude/cl-73-route-aware-bus-stops`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes
+  the same `_bus_extras.near_end`). New `planner._end_stops`: within `END_STOPS_METRES` (900 m), after #270's shore
+  filter, the nearest stop of every route and direction, then the nearest others, `END_STOPS` (36) in all; then #273's
+  JFK filter as before. Timed planner only: `buses.NEAR_END_*` and `typical_buses.py` are untouched.
+- **Evidence:** `docs/cl73-bus-stops/compare.py`, #282's 110 journeys: 14 earlier (median 7.0, max 31.0 min), 0 later,
+  0 lost their only option, same planning time. Plain nearest-36 gets 12. Table in `docs/cl73-bus-stops/AFTER.md`.
+- **Draft, one regression:** Clark St → Bellerose 17:00 (`test_nav.BusTripTests`): the newly reached Q110 makes a 5-ride
+  $6 trip (Q110 one stop, E two stops, then the Q43) the lead at 18:26, and the $3 A → Z → Q43 at 18:31 drops out. Next run:
+  count how many of the 110 journeys gain rides or a second fare, and decide between a guard (a bus hop between two
+  subway rides) and the `_choose` side (keep the best $3 trip when a $6 one leads by 5 min, cf. #286).
+- **Later:** the same rule in `typical_buses.py` (the typical planner) is a follow-up, once #270's shore filter there has merged.
 
 ## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
 
