@@ -32,6 +32,9 @@ SIMILAR_SLACK_SECONDS = 120  # an extra change has to save more than this to be 
 MAX_SLACK_SECONDS = 15 * 60
 MAX_SLACK_SHARE = 0.5
 VARIETY_SLACK_SECONDS = 30 * 60
+# The cheapest fare is offered when it's this much slower at most (CL-87): one Staten Island Ferry later (every 30 min),
+# and then some. LaGuardia -> St George: the $6 Q72 > 7 > 5 makes an earlier boat than the $3 M60 > W.
+CHEAPER_FARE_SLACK_SECONDS = 45 * 60
 EXTRA_SEARCH_BUDGET_SECONDS = 4.0  # optional searches stop after this (Render's free plan has 0.1 CPU)  # a different kind of trip (no LIRR, subway only, by bus) may be this much slower
 REGULAR_ALTERNATIVES_AFTER = 1  # CL-87: searches run before the regular-fare alternatives (skipping the fastest trip's first line)
 ARRIVE_BY_WINDOW_SECONDS = 3 * 3600  # look for a trip leaving up to this long before the deadline...
@@ -1099,7 +1102,7 @@ def _cheapest_missing(kept, sensible, cost, rail, walking, time_limit, fare_of):
     search, Bushwick -> St George (matrix case 816) kept B46 > G > R > S79 > S78 for $6 and dropped every $3 trip
     (J > SIF > SI, 9 min later). Case 804 kept 1 > N > R > S79 > S78 for $9 and dropped A > W > SIF > SI for $6.
     When no trip kept has the lowest fare among the sensible OMNY trips (no railroad or NYC Ferry ticket) no slower
-    than `time_limit`, the cheapest of those is added: the quickest at that fare, then fewer rides, leaving later,
+    than `time_limit` (the one-fare limit, or CHEAPER_FARE_SLACK_SECONDS from the best if that's wider), the cheapest of those is added: the quickest at that fare, then fewer rides, leaving later,
     less walking. Fares are worked out only for trips that could take part, and not at all when a trip kept
     already pays a single fare."""
     known = {}
@@ -1227,7 +1230,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             if pool:  # one that keeps you inside the fare gates first: a minute isn't worth a second fare
                 kept.append(min(pool, key=lambda j: (reentries(j), cost(j), j["rides"], walking(j))))
     cheapest = _cheapest_missing(kept, sensible, cost, rail, walking,
-                                 _regular_fare_limit(sensible, cost, premium, best, limit),
+                                 max(_regular_fare_limit(sensible, cost, premium, best, limit), best + CHEAPER_FARE_SLACK_SECONDS),
                                  lambda j: fares.trip_fare(_legs(j, ctx, start_label, end_label, step_free)).get("total"))
     if cheapest is not None:
         kept.append(cheapest)

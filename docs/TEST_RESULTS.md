@@ -3,6 +3,16 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-87: paired replay of `5caef6b`, then one boat later for the cheapest fare
+
+- **Replay of `5caef6b`** against `main` `067c2f6`: all 2,150 cases, offline, seed 0, buses preloaded.
+  - **7 answers change, every one an improvement.** 816 gains $3. 804 goes $9 → $6. 2034 gains $3. 1990: the $6 A > 3 becomes a $3 Q53 > A > 3, 8 min sooner. 2016: the $7.25 6 > SIM1C becomes two $3 trips. 967 and 1999: one $3 trip becomes another $3 trip with the same arrival, leaving later.
+  - 0 cheapest fares up, 0 cases losing every option, 0 cases arriving later.
+- **LaGuardia → St George (1363, 1372, 1374; Account 2, 8225929164):** these are the same on `main` and `5caef6b`. They come from #292, not #309. On `db3fe2d` they offer $3 trips. Since #292, the $6 bus > 7 > 5 trips make a boat 30 min earlier, and the $3 trip on the next boat is past the 15 min one-fare limit.
+  - New `CHEAPER_FARE_SLACK_SECONDS` (45 min): `_cheapest_missing` looks this far for the cheapest fare. `NextBoatTests` (1372, 1374) fail without it.
+  - **Fare caveat:** under #281's audited rules (CL-74), 1363's pre-#292 Q70 > R > SIF > SI is $6, not $3, so 1363 has no $3 trip to lose. 1372's and 1374's M60 > W > SIF > SI stays $3.
+- `myapp.test_cheapest_survives`: **16 OK**.
+
 ## 2026-12-30 · Account 1 · CL-87 delta: the regular-fare searches run early, so a slow server keeps them (Codex on #309, 8224923521)
 
 - Codex's simulated slow server (each `router.raptor` call advances the planner's clock by 1.1 s, real 4 s budget): with the two

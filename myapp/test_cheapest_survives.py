@@ -161,3 +161,16 @@ class SlowServerQaJourneyTests(_SlowServer, QaJourneyTests):
                                depart=datetime(2017, 7, 12, 17, 24, tzinfo=NY))
         by = int(datetime(2017, 7, 12, 18, 21, 42, tzinfo=NY).timestamp())
         self.assertTrue(any(o["arrive_at"] <= by for o in options), self.summary(options))
+
+
+class NextBoatTests(_OnTheTestTimetable):
+    """Account 2 on #309 (8225929164): LaGuardia -> Staten Island. Since #292 the $6 bus > 7 > 5 trips walk from
+    Bowling Green to an earlier boat, and the $3 trip on the next boat, 30 min later, was past the one-fare limit, so
+    no $3 trip was offered. CHEAPER_FARE_SLACK_SECONDS allows one boat later."""
+
+    def test_1372_and_1374_keep_a_3_dollar_trip(self):
+        for location, goal, at in (((40.77513, -73.87006), "509", datetime(2017, 7, 12, 12, 14, tzinfo=NY)),
+                                   ((40.77516, -73.86938), "523", datetime(2017, 7, 12, 7, 17, tzinfo=NY))):
+            with self.subTest(goal):
+                options = self.options(location=location, goal=goal, depart=at)
+                self.assertEqual(min(o["fare"]["total"] for o in options), 3.0, self.summary(options))
