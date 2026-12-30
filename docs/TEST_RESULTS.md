@@ -93,6 +93,9 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 OK; the 5 new tests (`OwnStationLeadTests` 299/300 s boundary, equal arrival, fare guard; `DeKalbToJacksonTests`) fail without the change. With #286 merged locally, #286's DeKalb pin passes; its case 1652 pin still changes (A > 2 from Canal St, $3, 69.5 min, beats both old twins at 77.5): to be updated here once #286 is on `main`.
 
+## 2026-12-30 · Claude (Account 1) · CL-84 shuttle rounds on `main` `e8d8bf4`
+
+Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `LongShuttleTripTests` (4): the 6-ride and past-five-rides tests fail without the fix. CL-83's check (#297) on this branch: shuttle variant "through closure" 4 -> 0 journeys; closed variant unchanged in code path (its few row differences are BUG-104's run-to-run tie-breaks, fixed by #285). Not run: Browser tests (CI), check_journeys (CI Journeys workflow), live data, phones.
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
