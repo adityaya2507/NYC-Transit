@@ -582,7 +582,14 @@ body[data-page="plan"] .footer { display: none; }
 }
 .map-panel-head { padding: 14px 16px 10px; display: grid; gap: 10px; }
 .map-panel-head h1 { font-size: var(--fs-title3); font-weight: var(--fw-semibold); line-height: 1.2; letter-spacing: -.015em; }
-.map-panel-body { padding: 4px 16px 16px; overflow-y: auto; display: grid; gap: 16px; align-content: start; overscroll-behavior: contain; }
+.map-panel-body { padding: 4px 16px 16px; overflow-y: auto; overflow-x: hidden; display: grid; gap: 16px; align-content: start; overscroll-behavior: contain; }
+.map-panel-body > *, #explore > *, #trip-planner > *, .trip-more-options-body > *, .map-toggle-group > * { min-width: 0; }
+.map-panel-body .trip-prefer { flex-wrap: wrap; gap: 6px 10px; min-width: 0; max-width: 100%; }
+.map-panel-body .trip-prefer span { flex: 1 1 130px; min-width: 0; }
+.map-panel-body .trip-prefer select { flex: 1 1 130px; min-width: 0; max-width: 100%; width: auto; }
+.map-panel-body .filter { min-width: 0; max-width: 100%; }
+.map-panel-body .filter input { flex: none; }
+.map-panel-body .filter span { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 /* Desktop: the planner can be collapsed to its title and dragged wider or narrower. */
 @media (min-width: 761px) {
   .map-panel { width: min(var(--panel-w, 380px), calc(100% - 24px)); }
@@ -596,7 +603,11 @@ body[data-page="plan"] .footer { display: none; }
   .panel-resize::after { content: ""; position: absolute; top: 50%; left: 4px; width: 4px; height: 36px; margin-top: -18px; border-radius: 2px; background: var(--rule-strong); opacity: 0; transition: opacity var(--fast); }
   .map-panel:hover .panel-resize::after, .panel-resize:focus-visible::after, .panel-resize.dragging::after { opacity: 1; }
 }
-@media (max-width: 760px) { .panel-resize { display: none; } }
+@media (max-width: 760px) {
+  .panel-resize { display: none; }
+  .map-panel-toggle { min-width: 44px; min-height: 44px; }
+  .map-panel-body .trip-prefer select { min-height: 44px; }
+}
 body[data-page="plan"] .trip-planner > .section-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .map-search { position: relative; }
 .map-search .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
@@ -606,14 +617,14 @@ body[data-page="plan"] .trip-planner > .section-title { position: absolute; widt
 .line-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .line-chip {
   display: inline-grid; place-items: center; padding: 2px; border-radius: 999px;
-  border: 2px solid transparent; background: none; min-width: 40px; min-height: 40px;
+  border: 2px solid transparent; background: none; min-width: 44px; min-height: 44px;
 }
 .line-chip[aria-pressed="true"] { border-color: var(--accent); }
 .line-chip.bad .bullet { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--bad); }
 .line-chip.planned .bullet { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--planned-mark); }
 .map-toggles { display: grid; gap: 8px; }
-.map-toggle-group { border: 1px solid var(--rule); border-radius: var(--radius-md); background: var(--surface-2); padding: 0; overflow: hidden; }
-.map-toggle-summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 8px 12px; font-size: var(--fs-subhead); font-weight: var(--fw-semibold); color: var(--ink); cursor: pointer; list-style: none; }
+.map-toggle-group { border: 1px solid var(--rule); border-radius: var(--radius-md); background: var(--surface-2); padding: 0; overflow: hidden; max-width: 100%; }
+.map-toggle-summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 12px; font-size: var(--fs-subhead); font-weight: var(--fw-semibold); color: var(--ink); cursor: pointer; list-style: none; }
 .map-toggle-summary::-webkit-details-marker { display: none; }
 .map-toggle-summary::after { content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--fast) var(--ease); }
 .map-toggle-group[open] .map-toggle-summary::after { transform: translateY(1px) rotate(-135deg); }
@@ -761,7 +772,7 @@ body[data-page="plan"] .trip-planner > .section-title { position: absolute; widt
   .sheet-handle:active { cursor: grabbing; }
   .sheet-handle span { width: 40px; height: 5px; border-radius: 3px; background: var(--rule-strong); transition: background-color var(--fast), width var(--fast); }
   .sheet-handle:active span { width: 48px; background: var(--muted); }
-  .map-panel-toggle { display: inline-flex; min-height: 36px; align-items: center; }
+  .map-panel-toggle { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
   .map-panel-head { padding: 0 16px 8px; }
   .map-panel-head h1 { font-size: var(--fs-headline); }
   .map-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1694,12 +1705,22 @@ details.legend[open] { display: grid; gap: 8px; }
   .main-nav a { padding: 8px 9px; font-size: var(--fs-body); }
   .main-nav .nav-icon { display: none; }
 }
+dialog.nav-settings .icon-btn, dialog.nav-settings .nav-settings-reset { min-width: 44px; min-height: 44px; }
 @media (max-width: 760px) {
   .main-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .main-nav a > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sign { min-width: 0; }
-  .brand { min-width: 0; }
+  .brand { min-width: 0; min-height: 44px; }
   .brand-name { overflow: hidden; text-overflow: ellipsis; }
+  .a11y-toggle, .profile-link { width: 44px; height: 44px; }
+  .sign-in { min-height: 44px; }
+  .a11y-panel {
+    position: fixed; left: 12px; right: 12px; top: calc(var(--header-h) + 8px);
+    width: auto; max-width: 340px; margin-left: auto;
+    max-height: calc(100dvh - var(--header-h) - var(--tabbar-h) - 24px); overflow-y: auto;
+  }
+  .station-sign .back, .station-sign .detail-actions .btn, .btn.small, .chip, .read-aloud, .directions-link { min-height: 44px; }
+  .sign-line-link { min-width: 38px; min-height: 38px; display: inline-grid; place-items: center; }
 }
 
 /* visiting New York */
@@ -1724,7 +1745,7 @@ details.legend[open] { display: grid; gap: 8px; }
 @media (max-width: 760px) {
   .account .sign-in { display: none; }
   .sign-tools { gap: 6px; }
-  .a11y-toggle, .profile-link { width: 36px; height: 36px; }
+  .a11y-toggle, .profile-link { width: 44px; height: 44px; }
 }
 
 /* Parts of a page that are filled in by its data stay invisible (but keep their place) until
