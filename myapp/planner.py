@@ -32,7 +32,11 @@ SIMILAR_SLACK_SECONDS = 120  # an extra change has to save more than this to be 
 MAX_SLACK_SECONDS = 15 * 60
 MAX_SLACK_SHARE = 0.5
 VARIETY_SLACK_SECONDS = 30 * 60
+# The cheapest fare is offered when it's this much slower at most (CL-87): one Staten Island Ferry later (every 30 min),
+# and then some. LaGuardia -> St George: the $6 Q72 > 7 > 5 makes an earlier boat than the $3 M60 > W.
+CHEAPER_FARE_SLACK_SECONDS = 45 * 60
 EXTRA_SEARCH_BUDGET_SECONDS = 4.0  # optional searches stop after this (Render's free plan has 0.1 CPU)  # a different kind of trip (no LIRR, subway only, by bus) may be this much slower
+REGULAR_ALTERNATIVES_AFTER = 1  # CL-87: searches run before the regular-fare alternatives (skipping the fastest trip's first line)
 ARRIVE_BY_WINDOW_SECONDS = 3 * 3600  # look for a trip leaving up to this long before the deadline...
 ARRIVE_BY_WIDE_WINDOW_SECONDS = 6 * 3600  # ...and this long if there's none (Staten Island overnight)
 ARRIVE_BY_RETRIES = 3  # an alternative that gets there late is searched again, leaving earlier
@@ -788,8 +792,10 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         extra_runs.append(router.Options(allowed=allowed(with_lirr=False), boardable=boardable))  # to compare with the LIRR
     bus_routes = {r.route for r in routes_all if r.mode == "bus"}
     express_routes = {r for r in bus_routes if bus.is_express(r)}
+    regular_run = None
     if express_routes & set(routes_of(fastest)):
-        extra_runs.insert(0, router.Options(allowed=allowed(express_routes), boardable=boardable))  # the regular-fare way
+        regular_run = router.Options(allowed=allowed(express_routes), boardable=boardable)  # the regular-fare way
+        extra_runs.insert(0, regular_run)
     if bus_routes and "bus" in fastest_modes and not far:
         extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
     for n, options in enumerate(extra_runs):
@@ -797,6 +803,11 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             break  # on a slow moment, answer with what we have rather than stall the server
         found_now = search(options)
         candidates += found_now
+        if options is regular_run and found_now:
+            # Right after the next search (skipping the fastest trip's first line), not last: on a slow server the
+            # budget runs out before the last searches, and these find the cheaper trips (Codex, #309 8224923521).
+            at = n + 1 + REGULAR_ALTERNATIVES_AFTER
+            extra_runs[at:at] = _regular_alternatives(found_now, express_routes, allowed, boardable)
         if n == 0 and not found_now and start is not None and time.monotonic() - started <= EXTRA_SEARCH_BUDGET_SECONDS:
             # The rider's station has only the fastest trip's lines (Clark St: the 2 and 3). The other
             # choice begins with a short walk to a nearby station (High St: the A and C). Searched
@@ -1045,6 +1056,14 @@ def _out_and_back(journey):
     return bool(rides) and rides[0][1].stops[rides[0][3]] == rides[-1][1].stops[rides[-1][4]]
 
 
+def _rides_through_twice(journey):
+    """True if the journey rides through some station twice (journey_checks' rule): a loop, such as Yankee Stadium ->
+    Grand Central on the 4 and back up on the 6 to Parkchester (matrix case 369). The usual time limit keeps such trips
+    out; the cheapest-fare search looks further (CHEAPER_FARE_SLACK_SECONDS), so it skips them (Codex on #309)."""
+    visited = [r.stops[x] for p in journey["parts"] if p[0] == "ride" for (_, r, _trip, i, k) in [p] for x in range(i, k)]
+    return len(visited) != len(set(visited))
+
+
 def _regular_fare_limit(trips, cost, premium, best, limit):
     """How slow a regular-fare trip may be and still be offered as the one-fare choice. Counted from the quickest
     regular-fare trip, with the same allowance as `limit`, when the quickest of all is premium (the LIRR's own
@@ -1059,6 +1078,58 @@ def _variety_order(j, cost, walking):
     off on later (shorter time travelling: the Q43 at 10:29 over the Q36 at 10:23 when both arrive at 12:05),
     then less walking. Explicit, so the choice never depends on the order the search found them in (#179)."""
     return cost(j), j["rides"], -_leave(j), walking(j)
+
+
+def _regular_alternatives(regular, express_routes, allowed, boardable):
+    """More searches for regular-fare trips when the fastest trip takes an express bus (CL-87, BUG-111): without the
+    quickest regular trip's first line, then without its last line, express buses still left out. The usual
+    alternative searches skip the express trip's own first and last lines, which can leave the regular-fare way with
+    one answer per round: the search keeps one way to each station, so a cheaper trip arriving no later, but reaching
+    a change point later, is never found. After #289's wider bus-stop search, Account 3's journey 657 (Washington Hts
+    -> Parkchester, Wed 17:24) found Bx6 > 4 > 2 > Q44-SBS for $6 but not B > 4 > 2 > Q44-SBS for $3 at the same
+    arrival, and journey 557 (Jamaica -> Inwood, Sat 19:52) lost Q80 > F > 1 for $6, 8 min before the next $6 trip.
+    The usual searches skipping the same line don't count: they let express buses back in (657: without the Bx6,
+    B > 4 > BxM8 again)."""
+    quickest = min(regular, key=lambda j: (j["arrive"], j["rides"], -_leave(j)))
+    rides = [p for p in quickest["parts"] if p[0] == "ride"]
+    if not rides:
+        return []
+    runs, skips = [], []
+    for lines in (_same_ride_lines(rides[0]), _same_ride_lines(rides[-1])):
+        if lines in skips:  # a one-ride trip
+            continue
+        skips.append(lines)
+        runs.append(router.Options(allowed=allowed(set(express_routes) | set(lines)), boardable=boardable))
+    return runs
+
+
+def _cheapest_missing(kept, sensible, cost, rail, walking, time_limit, fare_of):
+    """The trip to add so that the cheapest fare stays on offer (CL-87, BUG-111), or None.
+    The variety slots above judge fares by proxies (no street re-entry, no express bus, no railroad), so a trip that
+    pays a second fare at its second bus-subway transfer could fill the one-fare slot: after #289's wider bus-stop
+    search, Bushwick -> St George (matrix case 816) kept B46 > G > R > S79 > S78 for $6 and dropped every $3 trip
+    (J > SIF > SI, 9 min later). Case 804 kept 1 > N > R > S79 > S78 for $9 and dropped A > W > SIF > SI for $6.
+    When no trip kept has the lowest fare among the sensible OMNY trips (no railroad or NYC Ferry ticket) no slower
+    than `time_limit` (the one-fare limit, or CHEAPER_FARE_SLACK_SECONDS from the best if that's wider), the cheapest of those is added: the quickest at that fare, then fewer rides, leaving later,
+    less walking. Fares are worked out only for trips that could take part, and not at all when a trip kept
+    already pays a single fare."""
+    known = {}
+
+    def fare(j):
+        if id(j) not in known:
+            known[id(j)] = fare_of(j)
+        return known[id(j)]
+
+    kept_fares = [fare(j) for j in kept if not rail(j)]
+    kept_fares = [f for f in kept_fares if f is not None]
+    if not kept_fares or min(kept_fares) <= fares.BASE:
+        return None
+    taken = {id(j) for j in kept}
+    pool = [j for j in sensible if id(j) not in taken and not rail(j) and cost(j) <= time_limit and fare(j) is not None]
+    cheaper = [j for j in pool if fare(j) < min(kept_fares)]
+    if not cheaper:
+        return None
+    return min(cheaper, key=lambda j: (fare(j), *_variety_order(j, cost, walking)))
 
 
 def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, arrive_by):
@@ -1166,6 +1237,11 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
                     and _train_after_bus(j) is not None and _train_after_bus(j)[1].route not in same_train]
             if pool:  # one that keeps you inside the fare gates first: a minute isn't worth a second fare
                 kept.append(min(pool, key=lambda j: (reentries(j), cost(j), j["rides"], walking(j))))
+    cheapest = _cheapest_missing(kept, [j for j in sensible if not _rides_through_twice(j)], cost, rail, walking,
+                                 max(_regular_fare_limit(sensible, cost, premium, best, limit), best + CHEAPER_FARE_SLACK_SECONDS),
+                                 lambda j: fares.trip_fare(_legs(j, ctx, start_label, end_label, step_free)).get("total"))
+    if cheapest is not None:
+        kept.append(cheapest)
     options, by_routes, journey_of = [], set(), {}
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)

@@ -3,6 +3,46 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-87: paired replay of `7f08760` (45 min cheapest-fare allowance, no loops)
+
+- All 2,150 matrix cases against `main` `067c2f6`. Offline, seed 0, buses preloaded. `journey_checks.problems_with` was run on every answer.
+  - **45 answers change.** 41 now offer a cheaper fare (mostly $6 → $3, two $9 → $3, 804 $7.25 → $6). The other 4 swap a trip for one at the same fare that is no later.
+  - 0 cheapest fares up, 0 options lost at the cheapest fare, 0 cases arriving later, 0 cases losing every option.
+- **How much slower the added cheapest trip is** than the best: 8 are within 0 min, 4 within 15 min, 30 between 16 and 30 min, and 3 between 36 and 37 min. So 33 rely on the new 45 min allowance (`CHEAPER_FARE_SLACK_SECONDS`). That is the product choice flagged for ChatGPT on #309.
+- **Journey checks:** 2 problems, both "no options" (cases 796 and 2012). Both also have no options on `main`, and `journey_checks.run` treats them as refused (no station on foot). **Case 369's loop is gone.**
+- Planning time p50 590 → 475 ms, p95 2,968 → 2,033 ms. The baseline ran beside another replay, so this only shows the change is no slower.
+- `myapp.test_cheapest_survives`: **18 OK**. `python manage.py test myapp` at `2b08f4a`: **1370 OK** (8 skipped).
+
+## 2026-12-30 · Account 1 · CL-87: paired replay of `5caef6b`, then one boat later for the cheapest fare
+
+- **Replay of `5caef6b`** against `main` `067c2f6`: all 2,150 cases, offline, seed 0, buses preloaded.
+  - **7 answers change, every one an improvement.** 816 gains $3. 804 goes $9 → $6. 2034 gains $3. 1990: the $6 A > 3 becomes a $3 Q53 > A > 3, 8 min sooner. 2016: the $7.25 6 > SIM1C becomes two $3 trips. 967 and 1999: one $3 trip becomes another $3 trip with the same arrival, leaving later.
+  - 0 cheapest fares up, 0 cases losing every option, 0 cases arriving later.
+- **LaGuardia → St George (1363, 1372, 1374; Account 2, 8225929164):** these are the same on `main` and `5caef6b`. They come from #292, not #309. On `db3fe2d` they offer $3 trips. Since #292, the $6 bus > 7 > 5 trips make a boat 30 min earlier, and the $3 trip on the next boat is past the 15 min one-fare limit.
+  - New `CHEAPER_FARE_SLACK_SECONDS` (45 min): `_cheapest_missing` looks this far for the cheapest fare. `NextBoatTests` (1372, 1374) fail without it.
+  - **Fare caveat:** under #281's audited rules (CL-74), 1363's pre-#292 Q70 > R > SIF > SI is $6, not $3, so 1363 has no $3 trip to lose. 1372's and 1374's M60 > W > SIF > SI stays $3.
+- `myapp.test_cheapest_survives`: **16 OK**.
+
+## 2026-12-30 · Account 1 · CL-87 delta: the regular-fare searches run early, so a slow server keeps them (Codex on #309, 8224923521)
+
+- Codex's simulated slow server (each `router.raptor` call advances the planner's clock by 1.1 s, real 4 s budget): with the two
+  regular-fare alternative searches appended last, 657 and 557 lost their cheaper trips again. They now run right after the
+  first-line search (`REGULAR_ALTERNATIVES_AFTER`), Codex's tested position.
+- `myapp.test_cheapest_survives`: **15 OK**, including 5 new slow-server tests (816, 804, 657, 557, and 657 keeping its $7.25
+  B > 4 > BxM8 at 18:21:42). With the searches appended last again, the slow-server 657 and 557 tests fail (2 failures).
+- Slow server, 557 still misses the $3 J > E > A at 21:25:12 (the budget runs out first); the $6 Q80 > F > 1 at 21:16:30 is kept.
+  On a normal clock all four options are offered.
+- `python manage.py test myapp`: **1369 OK** (8 skipped). `npm test`: **356 pass**.
+
+## 2026-12-30 · Account 1 · CL-87: the cheapest fare survives the cut (BUG-111, PR #309)
+
+- `myapp.test_cheapest_survives`: **8 OK**. Without the `planner.py` change, all 8 fail (6 errors because the function is missing; cases 816 and 804 fail).
+- Paired replay of all **2,150** matrix cases (`journey_checks.cases`), `main` `067c2f6` against `2223e9e`. Timed planner, offline, 2017 test timetable, bundled bus schedule preloaded, `PYTHONHASHSEED=0`.
+  - **2 answers changed**: 816 gains J > SIF > SI $3, and 804 gains A > W > SIF > SI $6.
+  - 0 options removed, 0 cases with a later earliest arrival, 0 cases with a dearer cheapest fare.
+  - Planning time p50 590 → 578 ms, p95 2,968 → 3,074 ms. The two runs ran side by side on a 2-core machine, so read that as no measurable change.
+- `npm test`: **356 pass**.
+
 ## 2026-12-30 · Account 1 · CL-75 delta: the same boat keeps the one-fare way (Codex on #292, 8208147217, case 1058)
 
 - New `SameSailingTests` (the one-fare label boards when both catch the same boat; the walk still boards an earlier one) and the rider test for
