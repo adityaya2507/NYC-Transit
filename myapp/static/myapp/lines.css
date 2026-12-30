@@ -58,7 +58,7 @@
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 
 /* ---- line board: one panel per trunk, one row per line ---- */
-.lx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.lx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; align-items: start; }
 .lx-trunk { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-lg); overflow: hidden; }
 .lx-trunk-name { margin: 0; padding: 10px 14px 4px; font-size: var(--fs-footnote); font-weight: var(--fw-medium); letter-spacing: 0; color: var(--muted); }
 .lx-trunk-cards { display: grid; }
@@ -276,6 +276,11 @@
 @media (max-width: 1000px) {
   .lp-cols { grid-template-columns: 1fr; }
   .lp-side { position: static; max-height: none; overflow: visible; }
+}
+@media (max-width: 760px) {
+  .chip { min-height: 44px; padding: 8px 14px; }
+  .seg button, .lp-actions .btn { min-height: 44px; }
+  .lx-star { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
 }
 @media (max-width: 640px) {
   .lx { padding-top: 12px; gap: 16px; }

@@ -7,6 +7,7 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: overnight, trips no longer ride past a station and back to change trains where the two lines use linked platforms (149 St-Grand Concourse, Canal St). Intervale Av → Woodlawn changes at 149 St instead of riding the 5 to 138 St and the 4 back; Broadway Junction → Astoria at 01:30 changes to the N at Canal St for $3 instead of walking out to Cortlandt St for $6 (CL-85, BUG-109).
 - Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Trips from a station joined to a differently-named one take the passage inside: 74 St-Broadway to 5 Av/53 St now walks through to the E at Jackson Hts (arrives 6 min sooner) instead of riding the 7 one stop and walking outside, and Lexington Av/53 St to the 6 walks through to 51 St for one fare instead of two (CL-71, BUG-97).
+- Fixed: arrive-by trips now leave as late as they can (the Q from Herald Sq at 17:11, not 17:05, to be at Parkside Av by 17:45), and a trip with one change fewer that leaves a few minutes earlier is offered too (Gun Hill Rd -> Queensboro Plaza: the 2 and the 7). BUG-107, CL-81.
 - Faster arrive-by trips: the search for the latest departure no longer repeats work it has already done, so those answers come about a quarter sooner; the trips offered are the same (CL-78).
 - Fixed: a walking route that hides a ferry ride, or starts or ends far from where you asked (Governors Island to the Battery), is no longer shown as a walk. Across water the app says it couldn't plan the walk; on land it shows a labelled estimate (A2-23).
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
@@ -229,6 +230,11 @@ deploys, move those lines under the deployed commit and date.
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 - Docs: Gemini frontend, mobile UX, and map audit + 4-app benchmark + proposed `GM-01`–`GM-12`
   backlog (`docs/GEMINI_BACKLOG.md`); awaiting review, no app code changed.
+- Fixed: after the walking router recovers, the app gets real street directions again without reloading the page. An estimated straight-line walk is no longer kept.
+- Fixed mobile overflow and clipping on the Accessibility menu, `/map/` bottom sheet, `/plan/` options, and `/lines/` pages (`320px`/`390px`), enlarged mobile tap targets to `44px` (including Nav Settings close), and removed duplicate `Live times` pills on route comparison cards.
+- Rider clocks, trip times, arrivals, line charts, planned work calendars, and profile trip history now use New York time (`America/New_York`, DST-aware) regardless of device timezone (PR #244).
+- Fixed: on an earlier train than planned, navigation's "get off" alert now comes before your stop. It could come minutes after it.
+- Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 

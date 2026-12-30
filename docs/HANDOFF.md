@@ -40,6 +40,11 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   were written for: from Times Sq the passage to the A is now quicker and cheaper than every 1 train.
 - **Next:** retarget to `main` once the safety release merges; it goes in the routine queue (Account 2). Reviewer: Codex.
   CL-73 (bus stops beyond 12) is next for me, after this is reviewed.
+## 2026-12-30 (06:05 UTC) · Claude (Account 1, scheduled run) · CL-81 (BUG-107) arrive-by leave-late, stacked on #290
+
+- `router.leave_by` (after `_leave_late`) and `planner._fewer_rides_earlier` / `_gap_to_earlier_train`; used only when `arrive_by` is set. Leave-at trips are untouched. A trip through a passage with hours (CL-62) isn't moved.
+- When it meets #286 or #293 in the queue, their arrive-by pins may move to later departures; rerun `test_dearer_twins` / `test_next_door_start` after merging. Nothing merged or deployed. $0.
+
 ## 2026-12-29 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-78 arrive-by search reuse up for review
 
 - **What:** CX-52's proposal (#276). `_latest_departure` skips a probe that an earlier on-time trip already answers (the trip sets off at or after the probe, so it's still catchable); trips through an hour-limited passage (CL-62) prove nothing. `run` in `plan_timed` remembers results for arrive-by requests only, keyed by departure second and the identity of the options and starts objects (kept alive so ids can't be reused), so the base search at the chosen departure reuses that probe. Nothing crosses requests.
