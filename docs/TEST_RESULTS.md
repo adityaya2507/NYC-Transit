@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-85 (#300) on CL-77 on the #310 base: case 763 reconciled (Codex, 8223588310)
+
+- With #300's router, 763's $6 E > 2 (288 m) is gone: it rode the E past 42 St-Port Authority to 34 St-Penn and the 2 back (BUG-109).
+  763 leaves `NOT_COVERED_CASES` (1519 keeps that pattern). New `test_case_763_changes_at_42_st_not_past_it`: $3 E > 2 changing 163 → 317,
+  320 m, 19:06, and no E-to-34 St, 2-back option. It fails without #300's `router.py` change.
+- `python manage.py test myapp`: **1349 OK** (8 skipped). `test_dearer_twins` + `test_linked_backtracking`: **24 OK** (seed 0).
+
 ## 2026-12-30 · Account 1 · CL-77 on the #310 base (`636e879`, #289 and #292 reverted; Codex on #286, 8226691922)
 ## 2026-12-30 · Claude (Account 1) · CL-85 linked-station back-tracking (base `main` `e8d8bf4`)
 

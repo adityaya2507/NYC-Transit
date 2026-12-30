@@ -18,7 +18,11 @@ DOMINATED_CASE = 280  # Avenue N -> Astoria-Ditmars, arrive by: F > N changing a
 # 211 m instead of 378 m (E > Q, case 210, no ferry: it stands in for 1652 once CL-75 gives 1652 a better $3 trip).
 TRADE_OFF_CASES = (1579, 1652, 210)
 # Codex on #286: the $6 one-change trip walks least of the one-change trips; walking less still needs more changes
-NOT_COVERED_CASES = {763: (["E", "2"], 288), 1519: (["A", "R"], 160)}
+# 763's $6 E > 2 (288 m) rode the E past 42 St to 34 St-Penn and the 2 back: #300 (BUG-109) drops it. 1519 keeps the pattern.
+NOT_COVERED_CASES = {1519: (["A", "R"], 160)}
+# Case 763, Jamaica Center -> E 180 St: the E > 2 changes at 42 St-Port Authority -> Times Sq, not past it at 34 St-Penn
+LINKED_CHANGE_CASE = (763, "163", "317", 320, "19:06")
+PENN_STATION_E, PENN_STATION_2 = "164", "318"
 BEDFORD_PARK, EIGHTH_ST_NYU = "211", "16"
 DEKALB_AV, JACKSON_AV = "26", "433"
 
@@ -125,6 +129,16 @@ class MatrixTwinTests(SimpleTestCase):
         for index, (routes, walk_m) in NOT_COVERED_CASES.items():
             options = self.answer(index)
             self.assertIn((6.0, routes, walk_m), [(o["fare"]["total"], o["routes"], o["walk_m"]) for o in options], index)
+
+    def test_case_763_changes_at_42_st_not_past_it(self):
+        index, change_from, change_to, walk_m, arrive = LINKED_CHANGE_CASE
+        options = self.answer(index)
+        rides = [[(leg["from"]["id"], leg["to"]["id"]) for leg in o["legs"] if leg["kind"] == "ride"] for o in options]
+        shown = [(o["fare"]["total"], o["routes"], [r[0][1], r[1][0]], o["walk_m"],
+                  datetime.fromtimestamp(o["arrive_at"], timetable.NEW_YORK).strftime("%H:%M"))
+                 for o, r in zip(options, rides) if len(r) == 2]
+        self.assertIn((3.0, ["E", "2"], [change_from, change_to], walk_m, arrive), shown)
+        self.assertNotIn([PENN_STATION_E, PENN_STATION_2], [[r[0][1], r[1][0]] for r in rides if len(r) == 2])
 
     def test_no_option_only_costs_more(self):
         for index in (DOMINATED_CASE, *TRADE_OFF_CASES, *NOT_COVERED_CASES):
