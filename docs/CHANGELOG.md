@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Fixed: a walking route that hides a ferry ride, or starts or ends far from where you asked (Governors Island to the Battery), is no longer shown as a walk. Across water the app says it couldn't plan the walk; on land it shows a labelled estimate (A2-23).
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
 - JFK Airport: trips to and from the terminals take the AirTrain to Howard Beach, Sutphin Blvd-Archer Av or Jamaica instead of walking the airport's roads to the cargo area or to Laurelton. A trip that is only the AirTrain (between terminals, or to Jamaica or Howard Beach) is shown as just that (CL-70, BUG-48).
