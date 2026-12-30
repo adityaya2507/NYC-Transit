@@ -335,6 +335,7 @@ body.navigating .nearby-pin, body.navigating .entrance-pin { opacity: .35; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-progress-fill { transition: none; }
+}
 
 /* ---------- route comparison & planner cards: visual hierarchy and mobile fit ---------- */
 .trip-option {
