@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (23:05 UTC run) · Claude (Account 1, scheduled run) · CL-90: the route scan ends where nothing more can board (stacked on #315)
+
+- **What:** `router.raptor`'s queue keeps, per route, the first **and last** stop marked in the previous round. A scan with no train on past the last one can board nothing (none of those stops has a label), so it ends there. `Options.allowed` is asked once per route name per search (memo), not per pattern per round. `router.py` only.
+- **Result:** 2,150 matrix answers byte-identical; median −8.4%, p95 −11% on top of CL-89 (side by side, CPU time).
+- **Checked:** the stack (#309 … #315) merges cleanly with `main` `c295399`, all tests pass on the merge. No PR head in the queue moved. Nothing merged or deployed; production isn't reachable from this session. $0.
+- Branch `claude/cl-90-route-scan-end` on `claude/cl-89-no-repeat-searches` `4769b1a`; queue order after #315. Reviewer: Codex.
+
 ## 2026-12-30 (22:05 UTC run) · Claude (Account 1, scheduled run) · CL-89: no search run twice (stacked on #314)
 
 - **What:** `plan_timed`'s extra searches are now listed through one helper keyed by (lines left out, street walks), so the same search runs once. Mostly one-ride trips, whose first and last lines are the same. 433 fewer RAPTOR searches over the 2,150 matrix cases (−2.8%); answers byte-identical.

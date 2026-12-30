@@ -4,6 +4,14 @@ One entry per test run that matters: before a PR, after a merge, after a deploy.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 
+## 2026-12-30 (23:05 UTC run) · Claude (Account 1) · CL-90: the route scan ends where nothing more can board (`claude/cl-90-route-scan-end`, on #315 `4769b1a`)
+
+- **Line profile** (54 matrix cases, `line_profiler` on `router.raptor`, at `4769b1a` + `main` `c295399`): 43.5 million stop visits in 358 searches; 11.2 million of them are stops with no train on and nothing to board from. The route filter `Options.allowed` was asked 1.9 million times (once per route pattern per round).
+- **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off, one warm-up excluded), `4769b1a` + `main` against this branch, **side by side on one 2-CPU machine**, process CPU time per plan: answers **byte-identical** (SHA-1 of each sorted JSON answer, 0 of 2,150 differ). Median 0.277 → 0.253 s (−8.4%), p95 1.301 → 1.158 s (−11.0%), total 884 → 845 s (−4.4%). One pass; indicative, not a production latency claim.
+- **New tests** in `test_raptor_hot_loop` (3): the scan of a missed line ends at its last marked stop and the filter is asked once per route name (both fail on `4769b1a`); a later marked stop on the same line still boards.
+- `python manage.py test myapp`: **1453 OK** (8 skipped). `npm test`: **356 pass**, 0 fail. Not run: Browser tests (CI runs them on the push), any phone, production (not reachable from this session).
+- **Also:** the whole Account 1 routing stack (#309 … #315) merged with `main` `c295399` merges cleanly; on that merge `manage.py test myapp` 1450 OK (8 skipped), `npm test` 363 pass.
+
 ## 2026-12-30 (22:05 UTC run) · Claude (Account 1) · CL-89: no search run twice in one request (`claude/cl-89-no-repeat-searches`, on #314 `0093779`)
 
 - **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off), `0093779` against this branch: answers **byte-identical** (SHA-1 of each JSON answer, 0 of 2,150 differ). RAPTOR searches 15,539 → 15,106 (−2.8%), fewer in 398 cases, more in none. Times weren't measured side by side (the two runs overlapped other jobs differently), so no timing claim: median 0.300 → 0.284 s CPU, indicative only.
