@@ -788,8 +788,10 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         extra_runs.append(router.Options(allowed=allowed(with_lirr=False), boardable=boardable))  # to compare with the LIRR
     bus_routes = {r.route for r in routes_all if r.mode == "bus"}
     express_routes = {r for r in bus_routes if bus.is_express(r)}
+    regular_run = None
     if express_routes & set(routes_of(fastest)):
-        extra_runs.insert(0, router.Options(allowed=allowed(express_routes), boardable=boardable))  # the regular-fare way
+        regular_run = router.Options(allowed=allowed(express_routes), boardable=boardable)  # the regular-fare way
+        extra_runs.insert(0, regular_run)
     if bus_routes and "bus" in fastest_modes and not far:
         extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
     for n, options in enumerate(extra_runs):
@@ -797,6 +799,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             break  # on a slow moment, answer with what we have rather than stall the server
         found_now = search(options)
         candidates += found_now
+        if options is regular_run and found_now:
+            extra_runs += _regular_alternatives(found_now, express_routes, allowed, boardable)
         if n == 0 and not found_now and start is not None and time.monotonic() - started <= EXTRA_SEARCH_BUDGET_SECONDS:
             # The rider's station has only the fastest trip's lines (Clark St: the 2 and 3). The other
             # choice begins with a short walk to a nearby station (High St: the A and C). Searched
@@ -1059,6 +1063,29 @@ def _variety_order(j, cost, walking):
     off on later (shorter time travelling: the Q43 at 10:29 over the Q36 at 10:23 when both arrive at 12:05),
     then less walking. Explicit, so the choice never depends on the order the search found them in (#179)."""
     return cost(j), j["rides"], -_leave(j), walking(j)
+
+
+def _regular_alternatives(regular, express_routes, allowed, boardable):
+    """More searches for regular-fare trips when the fastest trip takes an express bus (CL-87, BUG-111): without the
+    quickest regular trip's first line, then without its last line, express buses still left out. The usual
+    alternative searches skip the express trip's own first and last lines, which can leave the regular-fare way with
+    one answer per round: the search keeps one way to each station, so a cheaper trip arriving no later, but reaching
+    a change point later, is never found. After #289's wider bus-stop search, Account 3's journey 657 (Washington Hts
+    -> Parkchester, Wed 17:24) found Bx6 > 4 > 2 > Q44-SBS for $6 but not B > 4 > 2 > Q44-SBS for $3 at the same
+    arrival, and journey 557 (Jamaica -> Inwood, Sat 19:52) lost Q80 > F > 1 for $6, 8 min before the next $6 trip.
+    The usual searches skipping the same line don't count: they let express buses back in (657: without the Bx6,
+    B > 4 > BxM8 again)."""
+    quickest = min(regular, key=lambda j: (j["arrive"], j["rides"], -_leave(j)))
+    rides = [p for p in quickest["parts"] if p[0] == "ride"]
+    if not rides:
+        return []
+    runs, skips = [], []
+    for lines in (_same_ride_lines(rides[0]), _same_ride_lines(rides[-1])):
+        if lines in skips:  # a one-ride trip
+            continue
+        skips.append(lines)
+        runs.append(router.Options(allowed=allowed(set(express_routes) | set(lines)), boardable=boardable))
+    return runs
 
 
 def _cheapest_missing(kept, sensible, cost, rail, walking, time_limit, fare_of):

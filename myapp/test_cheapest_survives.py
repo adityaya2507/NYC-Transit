@@ -68,9 +68,8 @@ class CheapestMissingTests(SimpleTestCase):
         self.assertEqual(asked, ["a"])
 
 
-class MatrixCaseTests(SimpleTestCase):
-    """Matrix cases 816 and 804 ("short_walk", journey_checks.cases), on the 2017 test timetable and the bundled bus
-    schedule. Before CL-87, 816 offered $6 and $10.25 only, and 804's cheapest was $7.25."""
+class _OnTheTestTimetable(SimpleTestCase):
+    """Plans on the 2017 test timetable and the bundled bus schedule, offline, no elevator outages."""
 
     @classmethod
     def setUpClass(cls):
@@ -82,10 +81,18 @@ class MatrixCaseTests(SimpleTestCase):
         with patch("myapp.timetable.current", return_value=self.table), \
                 patch.object(timetable, "downloads_allowed", return_value=False), \
                 patch("myapp.planner._blocked_stations", return_value=(set(), True)):
-            return planner.plan_timed(live=False, max_walk_m=400, **kw)["options"]
+            return planner.plan_timed(live=False, max_walk_m=kw.pop("max_walk_m", None), **kw)["options"]
 
     def summary(self, options):
         return [(o["routes"], o["fare"]["total"], o["minutes"]) for o in options]
+
+
+class MatrixCaseTests(_OnTheTestTimetable):
+    """Matrix cases 816 and 804 ("short_walk", journey_checks.cases), on the 2017 test timetable and the bundled bus
+    schedule. Before CL-87, 816 offered $6 and $10.25 only, and 804's cheapest was $7.25."""
+
+    def options(self, **kw):
+        return super().options(max_walk_m=400, **kw)  # "short_walk" cases
 
     def test_816_bushwick_to_staten_island_keeps_a_3_dollar_trip(self):
         options = self.options(location=(40.70261, -73.93867), goal_point=(40.60476, -74.08136),
@@ -98,3 +105,21 @@ class MatrixCaseTests(SimpleTestCase):
         options = self.options(location=(40.84112, -73.93759), goal_point=(40.58295, -74.09877),
                                depart=datetime(2017, 7, 12, 18, 13, tzinfo=NY))
         self.assertLessEqual(min(o["fare"]["total"] for o in options), 6.0, self.summary(options))
+
+
+class QaJourneyTests(_OnTheTestTimetable):
+    """Account 3's journeys 657 and 557 (#3, 8222774634; Codex 8223467967). The cheaper trip was lost in the search, not
+    in _choose: the search keeps one way to each station, and an express bus led, so the usual alternative searches
+    skipped its lines rather than the regular-fare trip's. Hence _regular_alternatives."""
+
+    def test_657_washington_heights_to_parkchester_keeps_the_3_dollar_trip_at_the_same_arrival(self):
+        options = self.options(location=(40.83757, -73.94226), goal_point=(40.82854, -73.84802),
+                               depart=datetime(2017, 7, 12, 17, 24, tzinfo=NY))
+        by = int(datetime(2017, 7, 12, 18, 25, 6, tzinfo=NY).timestamp())
+        self.assertTrue(any(o["fare"]["total"] <= 3.0 and o["arrive_at"] <= by for o in options), self.summary(options))
+
+    def test_557_jamaica_to_inwood_keeps_a_6_dollar_trip_beside_the_express_bus(self):
+        options = self.options(location=(40.6979, -73.83143), goal_point=(40.8673, -73.91548),
+                               depart=datetime(2017, 7, 15, 19, 52, tzinfo=NY))
+        by = int(datetime(2017, 7, 15, 21, 16, 30, tzinfo=NY).timestamp())
+        self.assertTrue(any(o["fare"]["total"] <= 6.0 and o["arrive_at"] <= by for o in options), self.summary(options))
