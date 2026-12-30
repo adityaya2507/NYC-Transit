@@ -56,6 +56,16 @@ export function rideProgress(leg, nowSeconds) {
   return { next: stops[next], left: stops.length - 1 - next + 1 };
 }
 
+/** How far along a ride is, 0-100, by its timetable. Null when the plan has no times for its first and last stops:
+ * a typical-times ride isn't measured, so it shows no percentage. */
+export function ridePercent(leg, nowSeconds) {
+  const stops = leg?.stops || [];
+  const from = stops[0]?.time;
+  const to = stops[stops.length - 1]?.time;
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null;
+  return Math.min(100, Math.max(0, Math.round(((nowSeconds - from) / (to - from)) * 100)));
+}
+
 export function saveJourney(state) {
   try { sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, savedAt: Date.now() })); } catch (_) {}
 }

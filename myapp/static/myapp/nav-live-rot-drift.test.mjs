@@ -18,7 +18,7 @@ import {
   smooth,
   snapToRoute,
 } from "./nav-core.js";
-import { rideProgress } from "./journey.js";
+import { ridePercent, rideProgress } from "./journey.js";
 
 const DIR = path.resolve(import.meta.dirname);
 const WALK_LINE = [
@@ -168,4 +168,15 @@ test("upright map labels on rotation, walking chevrons, and honest stage progres
   assert.match(navCss, /\.nav-route-arrow::before/);
   assert.match(navCss, /\.nav-progress-seg\.current\.has-pct/);
   assert.match(navCss, /\.nav-progress-fill/);
+});
+
+test("ride progress follows the timetable, and shows nothing when the ride has no times", () => {
+  const ride = (stops, every = 120) => ({ stops: Array.from({ length: stops + 1 }, (_, i) => ({ name: `S${i}`, time: 1000 + i * every })) });
+  const oneStop = ride(1, 600);
+  assert.deepEqual([1000, 1300, 1540, 1600, 1700].map((now) => ridePercent(oneStop, now)), [0, 50, 90, 100, 100]);
+  assert.equal(ridePercent(ride(5), 1000 + 5 * 120), 100, "the last stop counts");
+  assert.equal(ridePercent(oneStop, 900), 0, "before it leaves");
+  assert.equal(ridePercent({ stops: [{ name: "A" }, { name: "B" }] }, 1300), null, "typical times aren't measured");
+  assert.equal(ridePercent({}, 1300), null);
+  assert.equal(ridePercent(undefined, 1300), null);
 });
