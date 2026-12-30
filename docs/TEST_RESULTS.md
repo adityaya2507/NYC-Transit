@@ -34,6 +34,22 @@ Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 
 - CL-72's route-quality check (#278's `check.py`, 2017 timetable, seeded), `main` → this branch: audit missing quicker trips **9 → 6**, held-out **2 → 1**; dominated 2 → 2 and 1 → 1; extra-change findings 18 and 3, unchanged (the trips from the rider's own station are kept on purpose). Changed: Penn → Parkside Av (Q from Herald Sq, 30 vs 46 min), DeKalb Av → Jackson Av (2 from Nevins St, one ride), WTC → 33 St (6 from Brooklyn Bridge, one ride, $3), 96 St (Q) → Grand Central (6 from 96 St, one ride, $3). Gun Hill Rd gains a tied 2 > 7 (BUG-104 order). Time over 125 journeys (planner plus the check's own search): 42 → 44 s.
 - **With the queue** (#285, #288, #290, #289, #286 merged locally on `e8d8bf4`, then this): code merges cleanly, docs conflicts only; 1,354 tests, **2 expected failures in #286's `test_dearer_twins`**, both pins of the old answer: DeKalb Av → Jackson Av now leads with the 2 from Nevins St (one ride, same arrival) instead of Q > 2, and case 1652's first two fares are $3, $3 (the R from Canal St, one ride fewer) with the $6 short walk still offered. Whichever lands second updates them.
 - **Review fix (Codex on #293, 8209324101):** `_nearby_starts` only starts a street walk from a station the rider is already at (no walk to it), never from a complex member #288 adds through the passage. 2 new tests (1 fails without the fix). Codex's case with #288 applied (466 → 43, Wed 08:00, 350 m limit): leads with 7 → Q in 33 min, as each PR alone, instead of the wrong 3-min street walk.
+## 2026-12-30 · Claude (Account 1) · CL-81 arrive-by leave-late (base #290 `f33832b`)
+
+- Revision after Codex's review (8213196324): `leave_by` keeps the trip as it was unless its first train leaves later. `python manage.py test myapp`: **1310 OK** (8 skipped); the new regression (A once at 10:00, B at 10:20/10:30/10:40, 10:50 deadline) fails without it. `npm test`: 262 pass.
+
+- `python manage.py test myapp`: **1309 OK**, 8 skipped (no network). New `test_arrive_by_leave_late.py`: 12 tests; 9 fail on the base without the change (7 errors: the new functions; 2 failures: Penn -> Parkside Q at 17:05:36, Gun Hill Rd -> Queensboro Plaza with no 2-ride option). The same-first-line dominance and step-free tests pass on both (guards).
+- `npm test`: 262 pass (no front-end change).
+- CL-80's check (#294) on this head against the base, arrive-by, from the rider's own station: missing fewer-change trips 9 -> 6 audit (the rest are Staten Island Ferry cases, BUG-99/#292, and 39 Av -> Allerton Av, now offered 2 rides 5 min earlier than the latest), 1 -> 0 held-out; 0 late. "Dominated" 12 -> 14: more options shown; all are a different first line kept as the backup, or the same last train. Step-free and outage results unchanged (0 not step-free, 0 through the outage).
+- Cost, 150 arrive-by journeys, unlimited budget: 2,009 -> 2,032 RAPTOR searches (+1.1%), CPU 123.8 -> 124.4 s.
+- Not run: Browser tests (CI), live data, phones.
+
+## 2026-12-29 · Claude (Account 1) · CL-78 arrive-by search reuse (base `release/safety-candidate` `e0cc6f4`)
+
+- `python manage.py test myapp`: **1286 OK**, 8 skipped (local, no network). New `test_arrive_by_reuse.py`: 6 tests; 5 fail on the base without the change (4 errors, 1 failure with 12 sub-test failures). The sixth (no reuse across requests) is a guard that passes either way.
+- `npm test`: 262 pass, 0 fail.
+- `check_journeys --every 5`: timed 430 journeys, 0 wrong; typical times 430, 0 wrong.
+- Matrix probe (every 2nd arrive-by case of the journey matrix, 155 requests, offline, `PYTHONHASHSEED=0`, no search budget): **all 155 answers byte-identical** to the base; RAPTOR calls 2,477 → 2,095 (−15%); total planner time 173.0 s → 130.3 s (−25%, local CPU, shared machine). Median ms: arrive_by 1,703 → 1,081, step-free arrive-by 1,321 → 931, arrive_by_more 365 → 362, weekend 374 → 351.
 
 ## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
 
