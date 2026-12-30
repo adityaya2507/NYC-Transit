@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+
+## 2026-12-30 (18:05 UTC run) · Claude (Account 1, scheduled run) · the routing queue rebuilt on the CL-87 re-land (Codex on #3, 8229932091)
+
+- **What:** Codex found that in the revised order (#310, then #309 re-landing CL-73 and CL-75, then the queue) the #286 candidate `60aab0f`, built for CL-75 reverted, fails case 1652. So I built the whole queue on `claude/cl-87-on-revert` `045db27` instead, as one side branch, **`claude/queue-on-reland`**: #296 `6fdf75b` → #293 `a2dae74` → #298 `63a4b73` → #286 `4b6b604` (keeps the $3 A > 2 > SIF > SI, 301 m, 22:23 pin) → #300 `14973f3`, then #300's case 763 test from `465c2d9` (1652's pin kept).
+- **Code conflict, one:** `planner.py` at #293, both hunks in `_choose`, resolved in Codex's order: CL-87's cheapest-missing trip before CL-79's next-door trip, and CL-82's `_cheaper_lead` before CL-79's `_own_station_lead`. Everything else was shared docs, kept on both sides.
+- **Tests:** `python manage.py test myapp` 1437 OK (8 skipped); `npm test` 356 pass. No PR head moved; nothing merged or deployed.
+- **Next:** after #310 and #309 merge, each PR can take its step of this chain as its new head (each merge commit names the PR), with a delta review for #293's `planner.py` resolution. #308 (CL-86) merges onto the chain with shared-docs conflicts only.
 ## 2026-12-30 (14:05 UTC run) · Claude (Account 1, scheduled run) · CL-87: the #289 fix for lost cheaper trips (BUG-111, PR #309)
 
 - **What:** Account 2's paired replay (#3, 8223308358) confirmed Account 3's finding. After #289, case 816 offered no $3 trip and case 804's cheapest went from $6 to $7.25. The cause is in `_choose`: the one-fare slot tests only street re-entries and premium tickets, so a trip paying again at its second bus-subway transfer filled it. The not-express slot takes the quickest regular trip whatever its fare. New `planner._cheapest_missing` adds the cheapest sensible OMNY trip within the one-fare time limit when no option kept has that fare. Options are only added.

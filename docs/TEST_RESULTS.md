@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+
+## 2026-12-30 · Claude (Account 1) · routing queue on the CL-87 re-land (`claude/queue-on-reland`)
+
+- Base `045db27` (#310 + CL-73 + CL-75 + CL-87), then #296, #293, #298, #286 (`4b6b604`), #300 and the 763 test.
+- Targeted (`PYTHONHASHSEED=0`): `test_dearer_twins`, `test_linked_backtracking`, `test_cheapest_survives`, `test_shuttles`: 70 OK.
+- `python manage.py test myapp`: **1437 OK** (8 skipped). `npm test`: **356 pass**, 0 fail.
+- Not run: Browser tests (CI runs them on the push), the 2,150-case replay, any phone, production. MTA live feeds aren't reachable from this machine.
+
 ## 2026-12-30 · Account 1 · CL-87: paired replay of `7f08760` (45 min cheapest-fare allowance, no loops)
 
 - All 2,150 matrix cases against `main` `067c2f6`. Offline, seed 0, buses preloaded. `journey_checks.problems_with` was run on every answer.
