@@ -15,6 +15,7 @@ from pathlib import Path
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from . import landmass
 from .map_data import distance_km
 from .stations import catalog
 from .fares import trip_fare
@@ -1001,10 +1002,12 @@ def _start_points(station_id=None, point=None, step_free=False, skip=(), blocked
         return [(sid, 0.0) for sid in (step_free_ends(siblings, blocked) if step_free else siblings)]
     # Shortlist by the station's centre, then measure to the nearest usable entrance: a big
     # station's far entrance can be much closer than its centre (and vice versa).
-    shortlist = sorted(
-        (distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in _stations().values()
-        if "lat" in s and s["id"] not in skip and (not step_free or (is_step_free(s["id"]) and s["id"] not in blocked))
-    )[:START_CHOICES * 2]
+    # Never a station across water: a straight-line walk from Jersey City to Rector St or from Governors Island to
+    # South Ferry isn't a walk (A2-19). With none on the same land, there's no start here, not a swim.
+    usable = [s for s in _stations().values()
+              if "lat" in s and s["id"] not in skip and (not step_free or (is_step_free(s["id"]) and s["id"] not in blocked))]
+    usable = landmass.nearest_shore(point, usable, lambda s: (s["lat"], s["lon"]))
+    shortlist = sorted((distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in usable)[:START_CHOICES * 2]
     measured = sorted((nearest_entrance(sid, point, step_free)[1], sid) for _, sid in shortlist)[:START_CHOICES]
     near = [(sid, walk_minutes(km)) for km, sid in measured if km <= START_RADIUS_KM]
     if near:
@@ -1012,6 +1015,18 @@ def _start_points(station_id=None, point=None, step_free=False, skip=(), blocked
     # Places far from the subway (eastern Queens, much of Staten Island): no station within an
     # easy walk. Plan with the closest few anyway, so the answer is a long walk, not "no route".
     return [(sid, walk_minutes(km)) for km, sid in measured[:FAR_CHOICES] if km <= FAR_RADIUS_KM]
+
+
+def access_points(station_id=None, point=None, step_free=False, skip=(), blocked=()):
+    """_start_points, except from or to a point at the JFK terminals (CL-70): there no verified pedestrian path
+    reaches the streets, so the subway and the railroads are reached only by the AirTrain at Howard Beach,
+    Sutphin Blvd-Archer Av and Jamaica (airtrain.start_points), never by a walk to Laurelton or Locust Manor."""
+    if station_id is None and point is not None:
+        from . import airtrain
+        if airtrain.at_terminals(point):
+            usable = (lambda sid: is_step_free(sid) and sid not in blocked) if step_free else None
+            return airtrain.start_points(_stations(), skip, usable)
+    return _start_points(station_id, point, step_free, skip, blocked)
 
 
 MAX_WALK_CHOICES = (200, 3000)  # metres a rider may set as "walk at most" (about 3 to 40 minutes)
@@ -1167,9 +1182,9 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         within it: a far railroad station never joins a trip that has the subway close by."""
         if station_id is not None:
             return _start_points(station_id, None, step_free, blocked=blocked)
-        kinds = [_start_points(None, point, step_free, skip=rail, blocked=blocked)]
+        kinds = [access_points(None, point, step_free, skip=rail, blocked=blocked)]
         if LIRR in modes:
-            kinds.append(_start_points(None, point, step_free, skip=subway_only, blocked=blocked))
+            kinds.append(access_points(None, point, step_free, skip=subway_only, blocked=blocked))
         easy = walk_minutes(START_RADIUS_KM)
         found = [p for points in kinds for p in points]
         close = [p for p in found if p[1] <= easy]
@@ -1448,7 +1463,7 @@ def trip_api(request):
                 if not legs:
                     return False
                 # A long transfer inside the trip does not imply a missing feeder.
-                return any(point is not None and leg.get("kind") == "walk"
+                return any(point is not None and leg.get("kind") == "walk" and leg.get("how") != "airtrain"
                            and leg.get("minutes", 0) >= 15
                            for point, leg in ((location, legs[0]), (goal_point, legs[-1])))
 
@@ -1484,7 +1499,8 @@ def trip_api(request):
         if common["step_free"]:  # say so plainly when there's no step-free option at all
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
-        _airtrain_note(result, location, goal_point)
+        _airtrain_note(result, location, goal_point, start, goal, when=arrive_by or depart, arrive_by=arrive_by is not None,
+                       step_free=common["step_free"])
         return respond(mark_walk_limit(result, max_walk_m))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
@@ -1500,7 +1516,8 @@ def trip_api(request):
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     result["avoid"] = sorted(avoid)
-    _airtrain_note(result, location, goal_point)  # before the walk limit: the AirTrain isn't a walk
+    _airtrain_note(result, location, goal_point, start, goal, when=arrive_by or depart,
+                   step_free=common["step_free"])  # before the walk limit: the AirTrain isn't a walk
     mark_walk_limit(result, max_walk_m)
     if common["step_free"]:
         result["elevator_outages_considered"] = a11y.known
@@ -1514,13 +1531,35 @@ def trip_api(request):
     return respond(result)
 
 
-def _airtrain_note(result, location, goal_point):
+def _airtrain_note(result, location, goal_point, start=None, goal=None, when=None, arrive_by=False, step_free=False):
     """To or from the JFK terminals: the options that use the AirTrain say so, with its verified fare
-    (airtrain.py). Options that reach the terminals another way (a bus) get no note."""
+    (airtrain.py). Options that reach the terminals another way (a bus) get no note. A trip that is only the
+    AirTrain (between terminals, or to or from Howard Beach or Jamaica) gets that as its first option (CL-70).
+    `when`: the time a timed answer plans from (or to, with `arrive_by`); typical answers have none."""
+    import time
+
     from . import airtrain
 
-    if airtrain.info(location, goal_point):
-        airtrain.annotate(result, WALK_KM_PER_MIN * METERS_PER_KM / WALK_DETOUR)
+    if not airtrain.info(location, goal_point):
+        return
+    airtrain.annotate(result, WALK_KM_PER_MIN * METERS_PER_KM / WALK_DETOUR)
+    stations = _stations()
+
+    def end(sid, point):
+        if sid:
+            return {"id": sid, "name": stations[sid]["name"]}
+        return _point_label(point, None) if point else {"id": None}
+    seconds = (when.timestamp() if when is not None else time.time()) if (result or {}).get("timed") else None
+    airtrain.add_direct(result, end(start, location), end(goal, goal_point), stations,
+                        lambda metres: walk_minutes(metres / METERS_PER_KM),
+                        leave_at=None if arrive_by else seconds, arrive_at=seconds if arrive_by else None)
+    if step_free and (result or {}).get("options"):
+        # Grade again: the AirTrain-only option wasn't graded by the planner, and no AirTrain option is "verified"
+        # (its elevators' outages aren't known to us). Codex on #273: T4 -> 198 step-free said "none".
+        from . import accessibility
+        a11y = accessibility.status(when)
+        accessibility.grade_options(result["options"], a11y.blocked, a11y.known)
+        result["step_free_status"] = airtrain.cap_step_free(result["options"])
 
 
 @require_GET
