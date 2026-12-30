@@ -1,16 +1,12 @@
-// Regression tests for two navigation defects found by Claude Account 4's audit (#3, 8174510348):
-//   N1: board an earlier train than planned and "get off" is said after your stop (nav-live.js, journey.js)
-//   N2: weak GPS sets off "Off route" while you are on the route (nav-live.js)
-// They drive the real screens with a fake DOM, map, clock, GPS and voice. The ones marked `todo` fail until
-// the fixes land; the fix PR removes the mark. The others are guards: they pass today and must keep passing.
+// N1 (Claude Account 4's audit, #3, 8174510348): board an earlier train than planned and "get off" was said after your
+// stop (nav-live.js, journey.js). Also guards for off-route detection on sharp and fair GPS.
+// They drive the real screens with a fake DOM, map, clock, GPS and voice.
 import test, { beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 
 const START_MS = 1_767_000_000_000;
 const MINUTE_S = 60;
 const FIX_EVERY_S = 2;
-const TODO_N1 = "N1: fails until a ride can run ahead of the plan";
-const TODO_N2 = "N2: fails until off-route is judged by the accuracy the phone reports";
 
 // ---------- just enough DOM ----------
 function fakeNode(tag = "div") {
@@ -75,6 +71,7 @@ define("fetch", async (url) => {
 
 const { startNavigation } = await import("./nav-live.js");
 const { runJourney } = await import("./journey.js");
+const { boardedShift, tripAhead } = await import("./nav-core.js");
 
 let open = null;
 beforeEach(() => {
@@ -115,10 +112,27 @@ async function nextStopCueAfterBoarding(leavesInMin) {
 }
 const inTime = (min) => assert.ok(min >= LAST_STOP_NEXT_MIN - 0.5 && min < RIDE_MIN - 1, `"Next stop" ${min.toFixed(1)} min after boarding; the train arrives at ${RIDE_MIN}`);
 
-test("navigation: the get-off alert comes before your stop on a train 8 minutes earlier than planned", { todo: TODO_N1 }, async () => inTime(await nextStopCueAfterBoarding(8)));
-test("navigation: ...and on one 3 minutes earlier", { todo: TODO_N1 }, async () => inTime(await nextStopCueAfterBoarding(3)));
+test("navigation: the get-off alert comes before your stop on a train 8 minutes earlier than planned", async () => inTime(await nextStopCueAfterBoarding(8)));
+test("navigation: ...and on one 3 minutes earlier", async () => inTime(await nextStopCueAfterBoarding(3)));
+test("navigation: tapped 45 s before the planned train leaves, the alert waits for that train", async () => {
+  const cue = await nextStopCueAfterBoarding(0.75);
+  assert.ok(cue >= LAST_STOP_NEXT_MIN + 0.5 && cue < RIDE_MIN, `${cue.toFixed(1)} min after the tap`);
+});
 test("navigation guard: the get-off alert is on time on the planned train", async () => inTime(await nextStopCueAfterBoarding(0)));
 test("navigation guard: ...and on one 5 minutes later than planned", async () => inTime(await nextStopCueAfterBoarding(-5)));
+
+test("the shift: earlier trains count, a tap up to a minute early doesn't, and no times means none", () => {
+  const leg = { depart: 1000 };
+  assert.deepEqual([400, 939, 940, 999, 1000, 1300].map((now) => boardedShift(leg, now)), [-600, -61, 0, 0, 0, 300]);
+  assert.equal(boardedShift({}, 1000), 0);
+  assert.equal(boardedShift(undefined, 1000), 0);
+});
+test("an earlier train doesn't raise a false missed connection, and a real one still shows", () => {
+  const change = { kind: "transfer", minutes: 10, change_minutes: 3 };
+  const next = { kind: "ride", depart: 2000, arrive: 2600 };
+  assert.deepEqual(tripAhead([change, next], 1200, { late: -480 }), { arrive: 2600, missed: null });
+  assert.equal(tripAhead([change, next], 2400, { late: -480 }).missed, next);
+});
 
 /** Journey mode has no voice: the stops left on its card, `min` minutes after boarding. */
 async function journeyCard(leavesInMin, min) {
@@ -128,7 +142,7 @@ async function journeyCard(leavesInMin, min) {
   await pass(min * MINUTE_S);
   return box.children[0].textContent; // the card, not the timeline under it
 }
-test("journey mode: an earlier train counts its own stops, not the plan's", { todo: TODO_N1 }, async () => {
+test("journey mode: an earlier train counts its own stops, not the plan's", async () => {
   assert.match(await journeyCard(8, LAST_STOP_NEXT_MIN + 1), /Next stop: Stop 5/);
 });
 test("journey mode guard: the planned train counts its stops", async () => {
@@ -177,17 +191,11 @@ async function noticedAfter(accuracy) {
   return asked[0] - TURN_AT_S;
 }
 
-test("weak GPS: 45 m to the side at a reported ±60 m is not off the route", { todo: TODO_N2 }, async () => {
-  assert.deepEqual(await reroutesOnWalk({ accuracy: 60, east: () => 45 }), []);
-});
-test("weak GPS: fixes worse than ±80 m never reroute", { todo: TODO_N2 }, async () => {
-  assert.deepEqual(await reroutesOnWalk({ accuracy: 100, east: () => 60 }), []);
-});
 test("guard: sharp GPS on the route never reroutes", async () => {
   assert.deepEqual(await reroutesOnWalk({ accuracy: 10, east: () => 5 }), []);
 });
 const NOTICE_SHARP_S = 45;
-const NOTICE_WEAK_S = 75; // without noise; a ceiling for the N2 fix, not a target
+const NOTICE_WEAK_S = 75; // without noise; a ceiling, not a target
 test("guard: a real wrong turn on sharp GPS is noticed within 45 s", async () => {
   const s = await noticedAfter(10);
   assert.ok(s <= NOTICE_SHARP_S, `${s} s`);

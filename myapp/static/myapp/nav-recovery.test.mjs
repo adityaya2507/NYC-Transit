@@ -1,5 +1,5 @@
-// Regression tests for the navigation audit's N3 and N5-N8 (docs/HANDOFF.md, #3 8174510348). Five per group.
-// `todo` marks the ones that show a defect: they fail until its fix lands. The rest are guards and pass today.
+// Navigation when things go wrong: after a ride, a reload, a lost connection or End (Claude Account 4's audit, N3 and
+// N6-N8, #3 8174510348). N5 is in walk-estimate.test.mjs.
 import test, { beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 
@@ -68,7 +68,6 @@ define("fetch", async (url) => {
 });
 
 const { startNavigation, savedNav } = await import("./nav-live.js");
-const { fetchWalk } = await import("./walk.js");
 
 
 const M_LAT = 111_195, M_LON = M_LAT * Math.cos((40.75 * Math.PI) / 180);
@@ -126,7 +125,6 @@ function trip(minutes = 20) {
 const bothWalks = (url) => ok(Number(new URL(url, "http://x").searchParams.get("from").split(",")[0]) > pt(0, FAR / 2)[0] ? EXIT_WALK() : FIRST_WALK());
 
 // ---------- N3: leaving the train with a position from before the ride ----------
-const N3 = { todo: "N3: fails until a position from before the ride is dropped" };
 async function rideAndGetOff({ minutes = 20, fixBefore = [0, 280] } = {}) {
   answer = bothWalks;
   await navigate(trip(minutes), { stage: 2 });
@@ -136,12 +134,12 @@ async function rideAndGetOff({ minutes = 20, fixBefore = [0, 280] } = {}) {
   await pass(2);
   assert.equal(nav.state().index, 3);
 }
-test("N3: after a 20 minute ride without GPS, the exit walk starts at its first turn", N3, async () => {
+test("N3: after a 20 minute ride without GPS, the exit walk starts at its first turn", async () => {
   await rideAndGetOff();
   assert.match(banner(), /Columbus Av|W 72 St/);
   assert.doesNotMatch(banner(), /Arrive at Museum/);
 });
-test("N3: ...and after a 3 minute ride", N3, async () => {
+test("N3: ...and after a 3 minute ride", async () => {
   await rideAndGetOff({ minutes: 3 });
   assert.doesNotMatch(banner(), /Arrive at Museum/);
 });
@@ -161,56 +159,15 @@ test("N3 guard: a walk with no ride before it follows the position it has", asyn
   assert.match(banner(), /Stop 0/);
 });
 
-// ---------- N5: an estimate must not outlive the outage ----------
-const N5 = { todo: "N5: fails until estimates aren't kept for the life of the page" };
-const ends = () => [place(0, 0, "A"), place(0, 300, "B")];
-test("N5: after an estimate, the next request asks the server again", N5, async () => {
-  const [a, b] = ends();
-  answer = estimate;
-  assert.equal((await fetchWalk(a, b)).estimated, true);
-  answer = () => ok(FIRST_WALK());
-  assert.equal((await fetchWalk(a, b)).estimated, false);
-});
-test("N5: starting navigation again after the router recovers gives streets", N5, async () => {
-  const legs = [{ kind: "walk", from: place(0, 0, "Start"), to: place(0, 300, "Cafe"), minutes: 5, final: true }];
-  answer = estimate;
-  await navigate(legs);
-  nav.stop();
-  answer = () => ok(FIRST_WALK());
-  await navigate(legs);
-  assert.equal(nav.state().verified, true);
-});
-test("N5 guard: a street route is asked for once", async () => {
-  const [a, b] = ends();
-  answer = () => ok(FIRST_WALK());
-  await fetchWalk(a, b);
-  await fetchWalk(a, b);
-  assert.equal(asked, 1);
-});
-test("N5 guard: two requests at the same time share one answer, estimate or not", async () => {
-  const [a, b] = ends();
-  answer = estimate;
-  await Promise.all([fetchWalk(a, b), fetchWalk(a, b)]);
-  assert.equal(asked, 1);
-});
-test("N5 guard: a failure is asked for again", async () => {
-  const [a, b] = ends();
-  answer = () => ({ status: 400, body: {} });
-  await assert.rejects(fetchWalk(a, b));
-  answer = () => ok(FIRST_WALK());
-  assert.equal((await fetchWalk(a, b)).estimated, false);
-});
-
 // ---------- N6: the exit walk must survive a reload underground ----------
-const N6 = { todo: "N6: fails until every street walk is saved when navigation starts" };
 const STARTUP_S = 10;
-test("N6: starting a trip saves the exit walk's streets too", N6, async () => {
+test("N6: starting a trip saves the exit walk's streets too", async () => {
   answer = bothWalks;
   await navigate(trip());
   await pass(STARTUP_S);
   assert.ok(savedNav().routes[3]?.geometry.length > 1);
 });
-test("N6: page reloaded on the train, offline at the exit: real streets", N6, async () => {
+test("N6: page reloaded on the train, offline at the exit: real streets", async () => {
   answer = bothWalks;
   await navigate(trip());
   await pass(STARTUP_S);
@@ -244,7 +201,6 @@ test("N6 guard: the exit walk failing doesn't stop the first one", async () => {
 });
 
 // ---------- N7: off the route with no connection ----------
-const N7 = { todo: "N7: fails until a reroute that failed keeps what was said, said" };
 const TURNING = () => street([[0, 0], [0, 100], [300, 100]], ["8 Av", "W 34 St"]);
 /** Walk to just before the turn, lose the connection, then stand 60 m off the route. */
 async function standOffRoute(seconds, { offline = true } = {}) {
@@ -255,13 +211,20 @@ async function standOffRoute(seconds, { offline = true } = {}) {
   spoken = [];
   for (let t = 0; t < seconds; t += 2) { fixAt(-60, 90); await pass(2); }
 }
-test("N7: standing off the route offline for 2 minutes, the turn isn't said over and over", N7, async () => {
+test("N7: standing off the route offline for 2 minutes, the turn isn't said over and over", async () => {
   await standOffRoute(120);
   assert.ok(said("W 34 St").length <= 1, `said ${said("W 34 St").length} times`);
 });
-test("N7: ...nor \"off route\"", N7, async () => {
+test("N7: ...nor \"off route\"", async () => {
   await standOffRoute(120);
   assert.ok(said("ff route").length <= 2, `said ${said("ff route").length} times`);
+});
+test("N7: back on the route and off it again: said again", async () => {
+  await standOffRoute(30);
+  for (let t = 0; t < 10; t += 2) { fixAt(0, 90); await pass(2); }
+  spoken = [];
+  for (let t = 0; t < 30; t += 2) { fixAt(-60, 90); await pass(2); }
+  assert.equal(said("ff route").length, 1);
 });
 test("N7 guard: it is said at least once", async () => {
   await standOffRoute(40);
@@ -281,7 +244,6 @@ test("N7 guard: with a connection, a new route is asked for and its first cue is
 });
 
 // ---------- N8: a trip you ended stays ended ----------
-const N8 = { todo: "N8: fails until answers after End are ignored" };
 /** Navigation whose walk answer is held back until release() is called. */
 async function heldAnswer(result) {
   let release;
@@ -290,22 +252,25 @@ async function heldAnswer(result) {
   await navigate([{ kind: "walk", from: place(0, 0, "Start"), to: place(0, 300, "Cafe"), minutes: 5, final: true }]);
   return async () => { release(); await settle(); await pass(3); };
 }
-test("N8: ended while the route is loading: nothing is saved when it arrives", N8, async () => {
+test("N8: ended while the route is loading: nothing is saved when it arrives", async () => {
   const release = await heldAnswer(() => ok(FIRST_WALK()));
   nav.stop();
   await release();
   assert.equal(savedNav(), null);
 });
-test("N8: ended while rerouting: nothing is saved when the new route arrives", N8, async () => {
+test("N8: ended while rerouting: nothing is saved when the new route arrives", async () => {
   await standOffRoute(0, { offline: false });
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   answer = async () => { await gate; return ok(street([[-60, 90], [-60, 140], [300, 140]], ["9 Av", "W 35 St"])); };
   for (let t = 0; t < 14; t += 2) { fixAt(-60, 90); await pass(2); }
   nav.stop();
+  spoken = [];
   release();
   await settle();
+  await pass(5);
   assert.equal(savedNav(), null);
+  assert.deepEqual(spoken, [], "and nothing is said");
 });
 test("N8 guard: ended while loading, then the router fails: nothing is saved", async () => {
   const release = await heldAnswer(() => ({ status: 400, body: {} }));

@@ -320,7 +320,7 @@ with sync_playwright() as p:
     # 3 minutes' wait (fake_arrivals) + the ride + the last walk, from now; a minute either way for rounding
     legs = nav["option"]["legs"]
     shown = pg.evaluate("""(s) => [document.querySelector('.nav-summary .meta').textContent, [-60, 0, 60].map((x) =>
-        new Date(Date.now() + (s + x) * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}))]""", (3 + legs[1]["minutes"] + legs[2]["minutes"]) * 60)
+        new Date(Date.now() + (s + x) * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York'}))]""", (3 + legs[1]["minutes"] + legs[2]["minutes"]) * 60)
     check("missed train with live data: the arrival time includes the wait for the next one", any(x in shown[0] for x in shown[1]), json.dumps(shown))
     ctx.close()
     # Missed train (b): no live data -> alert, then "Missed it?" plans again from here.

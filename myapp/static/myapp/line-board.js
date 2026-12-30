@@ -5,13 +5,14 @@
 
 import { bullet, el, icon, routeText } from "./components.js";
 import { locale, t } from "./i18n.js";
+import { nyClockText } from "./ny-time.js";
 import { getJSON } from "./shell.js";
 
 export const REFRESH_MS = 30 * 1000;
 const TICK_MS = 1000;
 const SOON_SECONDS = 90;
 
-const clock = (epoch) => new Date(epoch * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+const clock = (epoch) => nyClockText(new Date(epoch * 1000), locale());
 
 /** Minutes until `at` (epoch s), never negative. */
 export const minutesUntil = (at, now = Date.now() / 1000) => Math.max(0, Math.round((at - now) / 60));

@@ -20,9 +20,9 @@ function write(key, value) {
   try { window.dispatchEvent(new CustomEvent("places-change", { detail: key })); } catch (_) {}
 }
 
-/** Keep only what a place needs (and nothing that identifies "my location"). */
+/** Keep only what a place needs (and nothing that identifies "my location" or a past saved GPS point). */
 export function cleanPlace(place) {
-  if (!place || place.here) return null;
+  if (!place || place.here || place.savedHere) return null;
   if (place.id) return { id: String(place.id), name: String(place.name || "") };
   const lat = Number(place.lat), lon = Number(place.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;

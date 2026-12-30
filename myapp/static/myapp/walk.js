@@ -8,6 +8,7 @@ import { duration, locale, t } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-nav.js";
 import { navSettings } from "./nav-settings.js";
+import { nyClockText } from "./ny-time.js";
 
 const FT_PER_M = 3.28084;
 const M_PER_MI = 1609.344;
@@ -41,12 +42,14 @@ export const isStreetWalk = (leg) => leg?.kind === "walk" && !leg.transfer && !!
  *  3: a routed walk with a ferry step, or whose ends were moved too far, isn't trusted either (A2-23). */
 export const ROUTING_RULES_VERSION = 3;
 
-/** The walk between two points; cached for the page's life (and by the server/browser for a day). */
+/** The walk between two points; a street route is kept for the page's life (and by the server/browser for a day). */
 export function fetchWalk(from, to) {
   const key = `${pointText(from)}>${pointText(to)}`;
   if (!answers.has(key)) {
     const request = getJSON(`/api/walk/?from=${pointText(from)}&to=${pointText(to)}&v=${ROUTING_RULES_VERSION}`, { timeout: WALK_TIMEOUT_MS });
-    request.catch(() => answers.delete(key)); // try again next time
+    // Only a street route is kept. After a failure, or the server's own estimate (the router was busy or down), ask
+    // again next time, or the straight-line guide would stay until the page is reloaded (N5).
+    request.then((walk) => { if (walk?.estimated !== false) answers.delete(key); }, () => answers.delete(key));
     answers.set(key, request);
   }
   return answers.get(key);
@@ -231,7 +234,7 @@ export function miniMap(walk, leg, onOpen = () => showOnMap({ route: walk.geomet
 
 // ---------- walking-only trips ----------
 
-const clock = (date) => date.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+const clock = (date) => nyClockText(date, locale());
 const plainPoint = (p) => ({ id: null, name: p.name || "", lat: p.lat, lon: p.lon });
 
 /** A trip option that is just a walk, in the same shape the planner's options have. */

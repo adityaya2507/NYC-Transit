@@ -9,16 +9,17 @@
 import { BUS_COLOR, iconUrl, LINE_COLORS, LINE_ORDER, LIRR_LINES, MNR_LINES, accessibilityText, bullet, el, icon, isLirr, isMnr, isRail, longName, railLineHidden, railSwitchFor, routeText, statusWord } from "./components.js";
 import { elevatorsOutAt, nearest, severity, stationSeverity, walkMinutes } from "./geo.js";
 import { compareOrder } from "./compare-routes.js";
-import { duration, t, tn } from "./i18n.js";
+import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
 import { isDark, onThemeChange, readAloudButton, spokenText } from "./a11y.js";
 import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
-  notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlanSuits,
+  notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlans, savedPlanSuits,
   stepFreeNotes,
 } from "./trip.js";
+import { nextNyAt, nyDateTimeText, nyDayKey, nyInputValue } from "./ny-time.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
 import { createBikeLayer, createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers, createNycFerryLayer } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
@@ -345,6 +346,7 @@ function updateTrainStatus() {
 }
 
 function redraw() {
+  if (!map) return;
   setMapMode();
   trainLayer?.refresh();
   updateTrainStatus();
@@ -456,8 +458,8 @@ function countdownList(data) {
 /** "4:30 PM" today, or "Tue 4:30 PM" another day. */
 function backText(iso) {
   const when = new Date(iso);
-  const sameDay = when.toDateString() === new Date().toDateString();
-  return sameDay ? clockText(when) : when.toLocaleString(document.documentElement.lang || undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+  const sameDay = nyDayKey(when) === nyDayKey(new Date());
+  return sameDay ? clockText(when) : nyDateTimeText(when, document.documentElement.lang || locale(), { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
 function tickCountdowns() {
@@ -830,7 +832,16 @@ function zoomToLeg(i) {
 }
 
 /** A trip end is {id, name} (a station) or {lat, lon, name, here?} (an address, a landmark, or you). */
-const placeName = (p) => (p ? (p.here ? t("trip.myLocation") : p.name) : "");
+const coordLabel = (p) => (Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}` : p?.id || "");
+const savedPlaceLabel = (p) => {
+  if (!p) return "";
+  if (p.savedHere || p.here) {
+    const coords = Number.isFinite(p.lat) && Number.isFinite(p.lon) ? ` (${p.lat.toFixed(4)}, ${p.lon.toFixed(4)})` : "";
+    return `${t("offline.savedLocation")}${coords}`;
+  }
+  return p.name || coordLabel(p);
+};
+const placeName = (p) => (p ? (p.here ? t("trip.myLocation") : p.savedHere ? savedPlaceLabel(p) : p.name) : "");
 const isPoint = (p) => p && !p.id && Number.isFinite(p.lat);
 
 function setTripFrom(value) {
@@ -878,7 +889,7 @@ function applyAsk(text) {
   if (when) {
     $("trip-when").value = ask.arriveBy ? "arrive" : "depart";
     $("trip-time").hidden = false;
-    $("trip-time").value = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+    $("trip-time").value = nyInputValue(when);
   }
   if (!tripFrom) useMyLocation();
   if (ask.saved) {
@@ -1035,11 +1046,13 @@ function renderQuickPicks() {
   const recent = recentTrips().slice(0, 4);
   const list = el("div", "quick-recent");
   if (recent.length) list.append(el("p", "result-group", t("places.recent")));
+  const stepFree = Boolean($("trip-step-free")?.checked);
   recent.forEach((trip) => {
     const button = el("button", "station-result recent-trip");
     button.type = "button";
     const text = el("span");
-    text.append(el("strong", null, trip.to.name), el("span", "meta", t("places.fromPlace", { place: trip.from ? trip.from.name : t("trip.myLocation") })));
+    const offlineHint = savedPlanSuits(savedPlan(trip.from, trip.to), { stepFree }) ? ` · ${t("offline.savedShort")}` : "";
+    text.append(el("strong", null, trip.to.name), el("span", "meta", `${t("places.fromPlace", { place: trip.from ? trip.from.name : t("trip.myLocation") })}${offlineHint}`));
     button.append(icon("history"), text);
     button.addEventListener("click", () => {
       if (trip.from) { tripFrom = trip.from; $("trip-from").value = placeName(trip.from); setTripTo(trip.to); }
@@ -1089,7 +1102,8 @@ function updateTripUrl() {
     else if (isPoint(place) && !place.here) {
       url.searchParams.set(`${end}_lat`, place.lat);
       url.searchParams.set(`${end}_lon`, place.lon);
-      url.searchParams.set(`${end}_name`, place.name);
+      const label = placeName(place) || coordLabel(place);
+      if (label) url.searchParams.set(`${end}_name`, label);
     }
   }
   if (travelMode === "walk") url.searchParams.set("travel", "walk");
@@ -1114,10 +1128,7 @@ function tripWhen() {
   const mode = $("trip-when").value;
   if (mode === "now" || !$("trip-time").value) return { mode: "now" };
   const [hours, minutes] = $("trip-time").value.split(":").map(Number);
-  const time = new Date();
-  time.setHours(hours, minutes, 0, 0);
-  if (time < new Date() && mode !== "now") time.setDate(time.getDate() + 1); // a time that's passed means tomorrow
-  return { mode, time };
+  return { mode, time: nextNyAt(hours, minutes) };
 }
 
 function renderExcludeChips() {
@@ -1184,7 +1195,7 @@ async function maybePlan() {
     result = await planBetween(tripFrom, tripTo, request);
   } catch (err) {
     // No connection (or the server is down): the plan kept from earlier for this trip, clearly marked.
-    // A step-free search never falls back to a plan that wasn't made step-free (A2-20).
+    // A step-free search never falls back to a plan that wasn't made step-free (A2-20 / #261).
     const saved = seq === planSeq ? savedPlan(tripFrom, tripTo) : null;
     const kept = savedPlanSuits(saved, { stepFree }) ? saved : null;
     if (kept) {
@@ -1207,8 +1218,40 @@ async function maybePlan() {
       retry.addEventListener("click", () => { lastPlan = { key: "", at: 0 }; maybePlan(); });
       const box = el("div", "card-error");
       box.setAttribute("role", "alert");
-      box.append(icon("cloud-off"), el("p", null, t("trip.failed", { error: err.message })), retry);
-      $("trip-results").replaceChildren(box);
+      box.append(icon("cloud-off"), el("p", null, t("trip.failed", { error: err.message })));
+      const backups = savedPlans(Date.now(), globalThis.localStorage, { stepFree }).filter((p) => p.from && p.to);
+      if (stepFree && !backups.length) box.append(el("p", "meta offline-step-free-empty", t("offline.noStepFreeSaved")));
+      box.append(retry);
+      const nodes = [box];
+      if (backups.length) {
+        const cleanBackupPlace = (x) => (x?.here ? { ...x, here: false, name: undefined, savedHere: true } : x);
+        const list = el("div", "quick-recent offline-backups");
+        list.append(el("p", "result-group", t("offline.savedList")));
+        backups.forEach((p) => {
+          const fromPlace = cleanBackupPlace(p.from);
+          const toPlace = cleanBackupPlace(p.to);
+          const btn = el("button", "station-result recent-trip");
+          btn.type = "button";
+          const txt = el("span");
+          txt.append(
+            el("strong", null, `${savedPlaceLabel(fromPlace)} → ${savedPlaceLabel(toPlace)}`),
+            el("span", "meta", `${clockText(new Date(p.at))} · ${t("offline.savedShort")}`),
+          );
+          btn.append(icon("history"), txt);
+          btn.addEventListener("click", () => {
+            tripFrom = fromPlace; tripTo = toPlace; tripOption = null;
+            $("trip-from").value = savedPlaceLabel(fromPlace);
+            $("trip-to").value = savedPlaceLabel(toPlace);
+            updateTripUrl();
+            tripResult = { ...p.result, saved_at: p.at };
+            renderQuickPicks();
+            renderTripOptions();
+          });
+          list.append(btn);
+        });
+        nodes.push(list);
+      }
+      $("trip-results").replaceChildren(...nodes);
     }
     return;
   }
@@ -1303,7 +1346,7 @@ function comparisonCard(option, when, faster, chosen) {
     const facts = [option.transfers ? tn("trip.transfers", option.transfers) : t("preview.noTransfers")];
     if (option.walk_m) facts.unshift(t("trip.walkDistance", { distance: distanceText(option.walk_m) }));
     const badge = open.querySelector(".freshness-badge");
-    if (badge && (!isTimed(option) || badge.dataset.freshness === "scheduled")) badge.remove();
+    if (badge && (!isTimed(option) || badge.dataset.freshness === "scheduled" || badge.dataset.freshness === "live")) badge.remove();
     const eta = open.querySelector(".trip-eta");
     if (eta) eta.textContent = t("preview.leaveArrive", { leave: clockText(times.leave), arrive: clockText(times.arrive) });
     open.append(el("span", "meta", facts.join(" · ")));
@@ -1364,7 +1407,7 @@ function renderTripOptions() {
     warnings.unshift(notice);
   }
   if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
-  // a saved step-free plan was checked against the elevators as they were then, not now (A2-20)
+  // a saved step-free plan was checked against the elevators as they were then, not now (A2-20 / #261)
   if (tripResult.saved_at && tripResult.step_free_request) warnings.push(el("p", "trip-advisory saved-plan", t("warn.elevatorsUnavailable")));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
   if (tripResult.max_walk_unmet) warnings.push(el("p", "trip-advisory", t("pref.walkUnmet")));
@@ -2138,12 +2181,12 @@ $("trip-swap").addEventListener("click", () => {
   maybePlan();
 });
 $("trip-prefer").addEventListener("change", maybePlan);
-$("trip-step-free").addEventListener("change", maybePlan);
+$("trip-step-free").addEventListener("change", () => { renderQuickPicks(); maybePlan(); });
 $("trip-when").addEventListener("change", () => {
   $("trip-time").hidden = $("trip-when").value === "now";
   if (!$("trip-time").hidden && !$("trip-time").value) {
     const soon = new Date(Date.now() + 15 * 60 * 1000);
-    $("trip-time").value = `${String(soon.getHours()).padStart(2, "0")}:${String(soon.getMinutes()).padStart(2, "0")}`;
+    $("trip-time").value = nyInputValue(soon);
   }
   maybePlan();
 });
@@ -2183,9 +2226,15 @@ $("show-trains").addEventListener("change", (event) => setTrains(event.target.ch
 $("trip-commute").addEventListener("click", toggleCommute);
 initShell({ onLanguage: () => {
   renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); renderExcludeChips(); renderRoutingPrefs(); redraw();
-  if (tripResult && !tripOption) renderTripOptions();
-  if (tripFrom?.here) $("trip-from").value = t("trip.myLocation");
+  if (tripResult) renderTripOptions();
+  if (tripFrom?.here || tripFrom?.savedHere) $("trip-from").value = placeName(tripFrom);
   renderQuickPicks();
   setPanel(!$("map-panel").classList.contains("collapsed"));
 } });
+window.addEventListener("online", () => {
+  if (tripFrom && tripTo && (!tripResult || tripResult.saved_at) && !tripOption && !navigation && !tripFrom.savedHere) {
+    lastPlan = { key: "", at: 0 };
+    maybePlan();
+  }
+});
 start();
