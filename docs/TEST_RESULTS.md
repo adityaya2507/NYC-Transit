@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-77: case 1652's improved one-fare trip pinned (Codex on #286, 8223588310)
+
+- New `MatrixTwinTests.test_case_1652_gets_the_shorter_one_fare_walk_to_the_ferry`: 1652 leads with A > 2 > SIF > SI, $3, 301 m,
+  arriving 22:23 (the $6 E > 4 > SIF > SI, 544 m, also 22:23, stays). Test only. `myapp.test_dearer_twins`: **16 OK**.
+
 ## 2026-12-30 · Account 1 · CL-75 delta: the same boat keeps the one-fare way (Codex on #292, 8208147217, case 1058)
 
 - New `SameSailingTests` (the one-fare label boards when both catch the same boat; the walk still boards an earlier one) and the rider test for
