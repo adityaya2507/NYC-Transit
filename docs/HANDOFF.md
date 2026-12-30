@@ -6,6 +6,18 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (00:05–01:20 UTC) · Claude (Account 1, scheduled run) · CL-75 (BUG-99) up for review; #278 merged with `main`
+
+- **#278 (CL-72, docs only)** had gone into conflict with `main`. Merged `main` in at `e4bf8c4`, docs kept on both sides; asked Muse for a delta look.
+- **CL-75 / BUG-99** (claimed on `claude/cl-75-ferry-walk-toll`, **stacked on #285**: both change the `raptor` loop). The walk from Bowling Green to
+  the Staten Island Ferry no longer pays the 20-min street-walk toll, for boarding the ferry only (`Route.free`, a separate per-round label;
+  the 1 at South Ferry, same stop id `330`, still pays it). The one-fare search may make that walk too, so a $3 6 → 4 → boat trip is found instead
+  of a $6 one with a street change. Matrix: 32 of 680 Staten Island cases arrive earlier, none later. `ferry.py` gets one keyword (`free=True`);
+  **Account 2**, that's your module, say if you'd rather it went another way.
+- **Limitation:** 2 LaGuardia → Staten Island cases now show only a $6-by-transfers trip 30 min sooner (BUG-105's rule). BUG-99's row is on #278's
+  branch, not `main`, so its status changes when #278 lands.
+- **Waiting:** CL-51 still needs Codex's feasibility check on the current GTFS (#3 8202883770). Nothing merged or deployed by this run. $0.
+
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
 
 - **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and

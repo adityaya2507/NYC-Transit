@@ -3,6 +3,19 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-75 / BUG-99 (walk to the Staten Island Ferry untolled), on #285 `5aebe11` (main `e8d8bf4` + BUG-104)
+
+- `python manage.py test myapp`: **1304 OK** (8 skipped, as on `main`). New `test_ferry_walk_toll.py`: 11 tests. Without the router change, the two
+  synthetic "catches the earlier boat" tests and the three rider trips (Bronx Park East → Stapleton, Parsons Blvd → Jefferson Av,
+  21 St-Queensbridge → Huguenot) fail; the toll guards (a paid line at the same stop, a boat that charges a fare, a one-fare search) pass either way.
+- `npm test`: **262 pass**, 0 fail.
+- `check_journeys --timed --every 5` (seed 0): **430 journeys, 0 wrong**, 0 step-free refused.
+- Before/after on the 2,150-journey matrix (offline, seed 0; "before" = same code with the ferry not marked free): **680 Staten Island cases**:
+  first arrival earlier in **32** (up to 30 min, one boat), later in 0, no answer lost, 0 newly wrong. **147 other cases** (every 10th): 0 changed.
+- Of the 680, 2 (LaGuardia → Staten Island, a Queens bus first) now show only a $6 trip 30 min sooner, where a $3 M60 trip 30 min later
+  had been shown. That $6 comes from transfers, not a walk out of the system, so the one-fare rule doesn't keep the $3 one: BUG-105's rule, not changed here.
+- Not run: Browser tests (CI runs them), the typical-times planner (doesn't use `router.raptor`; CL-72 found no toll problem there), any phone, production.
+
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
