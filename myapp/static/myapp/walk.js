@@ -41,12 +41,14 @@ export const isStreetWalk = (leg) => leg?.kind === "walk" && !leg.transfer && !!
  *  3: a routed walk with a ferry step, or whose ends were moved too far, isn't trusted either (A2-23). */
 export const ROUTING_RULES_VERSION = 3;
 
-/** The walk between two points; cached for the page's life (and by the server/browser for a day). */
+/** The walk between two points; a street route is kept for the page's life (and by the server/browser for a day). */
 export function fetchWalk(from, to) {
   const key = `${pointText(from)}>${pointText(to)}`;
   if (!answers.has(key)) {
     const request = getJSON(`/api/walk/?from=${pointText(from)}&to=${pointText(to)}&v=${ROUTING_RULES_VERSION}`, { timeout: WALK_TIMEOUT_MS });
-    request.catch(() => answers.delete(key)); // try again next time
+    // Only a street route is kept. After a failure, or the server's own estimate (the router was busy or down), ask
+    // again next time, or the straight-line guide would stay until the page is reloaded (N5).
+    request.then((walk) => { if (walk?.estimated !== false) answers.delete(key); }, () => answers.delete(key));
     answers.set(key, request);
   }
   return answers.get(key);
