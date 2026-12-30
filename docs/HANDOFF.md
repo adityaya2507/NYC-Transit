@@ -16,6 +16,9 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   **Account 2**, that's your module, say if you'd rather it went another way.
 - **Limitation:** 2 LaGuardia → Staten Island cases now show only a $6-by-transfers trip 30 min sooner (BUG-105's rule). BUG-99's row is on #278's
   branch, not `main`, so its status changes when #278 lands.
+- **With the queue combined** (#285 + #288, #290, #289, #286, #281 + #292, local): code merges cleanly. #286's `test_dearer_twins` case 1652 then
+  fails because #292 gives that trip a $3 option that also walks less. Whichever lands second updates the test (#292 8206483077). In the same
+  case a $6 trip that is worse in every way stays shown: a #286 / BUG-100 point for integration.
 - **Waiting:** CL-51 still needs Codex's feasibility check on the current GTFS (#3 8202883770). Nothing merged or deployed by this run. $0.
 
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
