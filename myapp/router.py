@@ -228,19 +228,25 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         if found and found[0] < best_goal:
             best_goal = found[0]
             start = goal_labels[found[1]] if by_ride_only else None
-            journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]], start), boardable, change)
+            journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]], start), boardable, change,
+                                        walks, options.passage_extra)
             journeys.append(_leave_late(journey, change, routes, serving, closed_stops))
         if not marked:
             break
     return journeys
 
 
-def _no_backtracking(journey, boardable, change):
+def _no_backtracking(journey, boardable, change, walks=None, passage_extra=0):
     """Change at the first station both trains share, not one further on: riding past Sutphin Blvd to
     Jamaica Center only to come back through Sutphin on the next train is the same trip, but sillier.
 
     The same goes across a walk between the two rides (CL-34): the F past Jay St-MetroTech to York St, a
-    walk to High St and the A back through Jay St is one change at Jay St, on the same two trains."""
+    walk to High St and the A back through Jay St is one change at Jay St, on the same two trains.
+
+    And where the next train stops at a station linked to one the first train passes, by a passage inside
+    (CL-85, BUG-109): the 5 past 149 St-Grand Concourse to 138 St and the 4 back through 149 St's other
+    level is one change at 149 St, through the passage. Only a passage inside (no second fare), timed as
+    the search times it (`walks`, plus `passage_extra` for a step-free trip), and only for the same train."""
     parts = journey["parts"]
     n = 0
     while n < len(parts) - 1:
@@ -253,13 +259,35 @@ def _no_backtracking(journey, boardable, change):
         _, r2, t2, i2, j2 = parts[n + gap]
         for x in range(i1 + 1, j1):
             sid = r1.stops[x]
+            if not boardable(sid) or x in r1.no_dropoff:
+                continue
+            off = r1.starts[t1] + r1.offsets[x]
             y = r2.index.get(sid)
-            if y is not None and i2 < y < j2 and boardable(sid) and x not in r1.no_dropoff and y not in r2.no_pickup and \
-                    r1.starts[t1] + r1.offsets[x] + change(sid, r1.direction == r2.direction) <= r2.starts[t2] + r2.offsets[y]:
+            if y is not None and i2 < y < j2 and y not in r2.no_pickup and \
+                    off + change(sid, r1.direction == r2.direction) <= r2.starts[t2] + r2.offsets[y]:
                 parts[n:n + gap + 1] = [("ride", r1, t1, i1, x), ("ride", r2, t2, y, j2)]
+                break
+            linked = _passage_change(sid, off, r2, t2, i2, j2, boardable, walks, passage_extra)
+            if linked:
+                y, other, there = linked
+                parts[n:n + gap + 1] = [("ride", r1, t1, i1, x), ("walk", sid, other, off, there, True),
+                                        ("ride", r2, t2, y, j2)]
                 break
         n += 1
     return journey
+
+
+def _passage_change(sid, off, r2, t2, i2, j2, boardable, walks, passage_extra):
+    """(y, station, arrival) where a passage inside from `sid` (reached at `off`) leads to a station the second
+    train stops at after it was boarded (i2 < y < j2), in time for that same train; or None."""
+    for other, minutes, inside in (walks or {}).get(sid, ()):
+        y = r2.index.get(other)
+        if inside is not True or y is None or not i2 < y < j2 or y in r2.no_pickup or not boardable(other):
+            continue
+        there = off + minutes * 60 + passage_extra
+        if there <= r2.starts[t2] + r2.offsets[y]:
+            return y, other, there
+    return None
 
 
 def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
