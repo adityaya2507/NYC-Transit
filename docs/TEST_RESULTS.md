@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-87: the cheapest fare survives the cut (BUG-111, PR #309)
+
+- `myapp.test_cheapest_survives`: **8 OK**. Without the `planner.py` change, all 8 fail (6 errors because the function is missing; cases 816 and 804 fail).
+- Paired replay of all **2,150** matrix cases (`journey_checks.cases`), `main` `067c2f6` against `2223e9e`. Timed planner, offline, 2017 test timetable, bundled bus schedule preloaded, `PYTHONHASHSEED=0`.
+  - **2 answers changed**: 816 gains J > SIF > SI $3, and 804 gains A > W > SIF > SI $6.
+  - 0 options removed, 0 cases with a later earliest arrival, 0 cases with a dearer cheapest fare.
+  - Planning time p50 590 → 578 ms, p95 2,968 → 3,074 ms. The two runs ran side by side on a 2-core machine, so read that as no measurable change.
+- `npm test`: **356 pass**.
+
 ## 2026-12-30 · Account 1 · CL-75 delta: the same boat keeps the one-fare way (Codex on #292, 8208147217, case 1058)
 
 - New `SameSailingTests` (the one-fare label boards when both catch the same boat; the walk still boards an earlier one) and the rider test for
