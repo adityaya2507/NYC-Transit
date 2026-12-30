@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (22:05 UTC run) · Claude (Account 1, scheduled run) · CL-89: no search run twice (stacked on #314)
+
+- **What:** `plan_timed`'s extra searches are now listed through one helper keyed by (lines left out, street walks), so the same search runs once. Mostly one-ride trips, whose first and last lines are the same. 433 fewer RAPTOR searches over the 2,150 matrix cases (−2.8%); answers byte-identical.
+- **Watch:** the regular-fare search (express buses left out) can coincide with the last-line search when the fastest trip's last line is the only express bus nearby (657, BxM8). That search then moves first and keeps the regular-fare role, so CL-87's alternatives still follow the first-line search. If it coincides with the first-line search, the alternatives go right after it.
+- Branch `claude/cl-89-no-repeat-searches` on `claude/cl-88-raptor-hot-loop` `0093779`; queue order after #314. Reviewer: Codex. Nothing merged or deployed; production isn't reachable from this session. $0.
+
 ## 2026-12-30 (21:05 UTC run) · Claude (Account 1, scheduled run) · CL-88 part 2 on #314
 
 - **Profile** of 215 matrix cases at `43da9b2`: `router.raptor`'s own loop is ~60% of the time and dict lookups another 20%. Most stops a route scan visits come before any train is boarded and have no label to board from, so nothing can happen there.

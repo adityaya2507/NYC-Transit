@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Trip planning does a little less work, with the same answers: a request no longer runs the same search twice (a one-ride trip's "without its first line" and "without its last line" searches were one search). 433 fewer searches across the 2,150 test journeys, in 398 of them (CL-89).
 - Trip planning is quicker again (a further 7% off the median and 12% off the slowest 5% on the test matrix), with the same answers: the search skips stops it passes before boarding any train where there is nothing to board from.
 - Trip planning is a little quicker (median about 7% less time per trip on the test matrix), with exactly the same answers: the search no longer asks twice whether each stop it passes can be used, or at all when nothing is excluded, and a step-free trip looks each station up once (CL-88).
 - Fixed: a trip no longer loses its cheapest fare when a quicker trip that pays twice turns up. Bushwick to Staten Island offers the $3 J, ferry and SIR again beside the $6 and $10.25 ones, and Washington Heights to Staten Island keeps the $6 trip by ferry instead of only $7.25 and $9 ones. When an express bus is quickest, the regular-fare way is searched more widely: Washington Heights to Parkchester gets the $3 B, 4, 2 and Q44 again, and Jamaica to Inwood the $6 Q80, F and 1 (BUG-111, CL-87).

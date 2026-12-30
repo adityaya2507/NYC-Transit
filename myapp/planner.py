@@ -800,15 +800,23 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     first_lines, last_lines = _same_ride_lines(rides_of[0]), _same_ride_lines(rides_of[-1])
     # From a station whose only lines are the fastest trip's (Clark St: the 2 and 3), the other
     # choice starts with a short walk to a nearby station (High St: the A and C).
-    extra_runs = [
-        router.Options(allowed=allowed(first_lines), boardable=boardable),
-        router.Options(allowed=allowed(last_lines), boardable=boardable),
-        router.Options(allowed=allowed(), boardable=boardable, street_walks=False),
-    ]
+    # CL-89: the same search is asked for only once. A one-ride trip's first line is its last, so skipping each
+    # searched the same network twice (and the disrupted, preferred-line and subway-only searches can repeat one):
+    # RAPTOR answers a repeated search the same way (CL-76), so the second run only cost time.
+    asked = {}  # (lines skipped, street walks) -> the search's Options
+
+    def extra(skip=(), street_walks=True):
+        key = (frozenset(skip), street_walks)
+        if key in asked:
+            return []
+        asked[key] = router.Options(allowed=allowed(skip), boardable=boardable, street_walks=street_walks)
+        return [asked[key]]
+
+    extra_runs = extra(first_lines) + extra(last_lines) + extra(street_walks=False)
     if disrupted & set(routes_of(fastest)):
-        extra_runs.append(router.Options(allowed=allowed(disrupted), boardable=boardable))
+        extra_runs += extra(disrupted)
     if prefer and prefer not in routes_of(fastest):
-        extra_runs.append(router.Options(allowed=allowed(set(routes_of(fastest)) - {prefer}), boardable=boardable))
+        extra_runs += extra(set(routes_of(fastest)) - {prefer})
     # Extra searches only when they can change what's shown (the server has a tenth of a CPU):
     fastest_modes = {p[1].mode for p in fastest["parts"] if p[0] == "ride"}
     if lirr_requested and lirr_ready and fastest_modes & set(RAIL_MODES):
@@ -817,10 +825,12 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     express_routes = {r for r in bus_routes if bus.is_express(r)}
     regular_run = None
     if express_routes & set(routes_of(fastest)):
-        regular_run = router.Options(allowed=allowed(express_routes), boardable=boardable)  # the regular-fare way
-        extra_runs.insert(0, regular_run)
+        # The regular-fare way. When it is a search already listed (the only express bus near by is the fastest
+        # trip's last line: Washington Hts -> Parkchester, the BxM8), that one moves first and takes its part.
+        regular_run = (extra(express_routes) or [asked[(frozenset(express_routes), True)]])[0]
+        extra_runs = [regular_run] + [o for o in extra_runs if o is not regular_run]
     if bus_routes and "bus" in fastest_modes and not far:
-        extra_runs.append(router.Options(allowed=allowed(bus_routes), boardable=boardable))  # subway only
+        extra_runs += extra(bus_routes)  # subway only
     for n, options in enumerate(extra_runs):
         if time.monotonic() - started > EXTRA_SEARCH_BUDGET_SECONDS:
             break  # on a slow moment, answer with what we have rather than stall the server
@@ -829,7 +839,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         if options is regular_run and found_now:
             # Right after the next search (skipping the fastest trip's first line), not last: on a slow server the
             # budget runs out before the last searches, and these find the cheaper trips (Codex, #309 8224923521).
-            at = n + 1 + REGULAR_ALTERNATIVES_AFTER
+            # (When the regular-fare search is itself the first-line one, CL-89, nothing comes between.)
+            at = n + 1 + (0 if options is asked[(frozenset(first_lines), True)] else REGULAR_ALTERNATIVES_AFTER)
             extra_runs[at:at] = _regular_alternatives(found_now, express_routes, allowed, boardable)
         if n == 0 and not found_now and start is not None and time.monotonic() - started <= EXTRA_SEARCH_BUDGET_SECONDS:
             # The rider's station has only the fastest trip's lines (Clark St: the 2 and 3). The other

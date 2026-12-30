@@ -4,6 +4,13 @@ One entry per test run that matters: before a PR, after a merge, after a deploy.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 
+## 2026-12-30 (22:05 UTC run) · Claude (Account 1) · CL-89: no search run twice in one request (`claude/cl-89-no-repeat-searches`, on #314 `0093779`)
+
+- **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off), `0093779` against this branch: answers **byte-identical** (SHA-1 of each JSON answer, 0 of 2,150 differ). RAPTOR searches 15,539 → 15,106 (−2.8%), fewer in 398 cases, more in none. Times weren't measured side by side (the two runs overlapped other jobs differently), so no timing claim: median 0.300 → 0.284 s CPU, indicative only.
+- **Found on the way:** a first version that simply dropped repeats failed `test_cheapest_survives` 557 and 657 (4 tests) while the matrix stayed identical. Where the only express bus nearby is the fastest trip's last line (657: the BxM8), "leave out express buses" *is* the last-line search, and dropping it lost the regular-fare alternatives CL-87 hangs on that search. Fixed: that search moves first and keeps the role. A test now covers it.
+- **New tests** `test_repeat_searches` (5): three fail on `0093779` (one-ride depart-at, one-ride arrive-by, 657's regular-fare role); six matrix cases checked for repeats.
+- `python manage.py test myapp`: **1450 OK** (8 skipped). `npm test`: **356 pass**, 0 fail. Not run: Browser tests (CI), any phone, production.
+
 ## 2026-12-30 (21:05 UTC run) · Claude (Account 1) · CL-88 part 2: RAPTOR skips stops it can do nothing at (`claude/cl-88-raptor-hot-loop`)
 
 - **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off), `43da9b2` (#314 before this commit) against this commit, side by side on one 2-CPU machine: answers **byte-identical** (SHA-1 of each JSON answer, 0 of 2,150 differ). Median 0.311 s → 0.288 s (−7.3%), p95 1.43 s → 1.26 s (−11.8%), total 1,000 s → 894 s (−10.7%).
