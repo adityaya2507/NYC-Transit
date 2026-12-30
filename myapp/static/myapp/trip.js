@@ -42,31 +42,47 @@ const PLANS_KEY = "nyc-transit-saved-plans";
 export const SAVED_PLAN_MAX_AGE_MS = 12 * 3600 * 1000; // older plans' times are no use
 const SAVED_PLANS = 5;
 const planKey = (from, to) => JSON.stringify([from?.id || [from?.lat, from?.lon], to?.id || [to?.lat, to?.lon]]);
+const briefPlace = (p) => (p ? {
+  ...(p.id ? { id: p.id } : {}),
+  ...(!p.here && p.name ? { name: p.name } : {}),
+  ...(p.here ? { savedHere: true } : {}),
+  ...(Number.isFinite(p.lat) && Number.isFinite(p.lon) ? { lat: p.lat, lon: p.lon } : {}),
+} : null);
 
 /** Keep a successful plan (the newest few, on this device only). */
 export function savePlan(from, to, result, now = Date.now(), store = globalThis.localStorage) {
   try {
     const key = planKey(from, to);
     const plans = JSON.parse(store.getItem(PLANS_KEY) || "[]").filter((p) => p.key !== key && now - p.at < SAVED_PLAN_MAX_AGE_MS);
-    plans.unshift({ key, at: now, result, rules: ROUTING_RULES_VERSION });
+    plans.unshift({ key, at: now, from: briefPlace(from), to: briefPlace(to), result, rules: ROUTING_RULES_VERSION });
     store.setItem(PLANS_KEY, JSON.stringify(plans.slice(0, SAVED_PLANS)));
   } catch (_) { /* storage full or blocked: nothing to keep */ }
-}
-
-/** The plan kept for this trip, marked with when it was made (`saved_at`), or null. */
-export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage) {
-  try {
-    const hit = JSON.parse(store.getItem(PLANS_KEY) || "[]").find((p) => p.key === planKey(from, to));
-    if (!hit || now - hit.at >= SAVED_PLAN_MAX_AGE_MS || !hit.result?.options?.length) return null;
-    if (hit.rules !== ROUTING_RULES_VERSION) return null; // saved under older rules: it may walk across water (A2-22)
-    return { ...hit.result, saved_at: hit.at };
-  } catch (_) { return null; }
 }
 
 /** Whether a saved plan may answer this search offline (A2-20): a step-free search takes only a plan that was
  * itself made step-free. A plan from an ordinary search, or an older save that doesn't say, may use stairs. */
 export function savedPlanSuits(plan, { stepFree } = {}) {
   return !!plan && (!stepFree || plan.step_free_request === true);
+}
+
+/** Valid cached plans saved on this device under the current routing rules, newest first. */
+export function savedPlans(now = Date.now(), store = globalThis.localStorage, filter = null) {
+  try {
+    const list = JSON.parse(store.getItem(PLANS_KEY) || "[]")
+      .filter((p) => p && now - p.at < SAVED_PLAN_MAX_AGE_MS && p.result?.options?.length && p.rules === ROUTING_RULES_VERSION);
+    return filter ? list.filter((p) => savedPlanSuits(p.result, filter)) : list;
+  } catch (_) { return []; }
+}
+
+/** The plan kept for this exact trip key, marked with when it was made (`saved_at`), or null. */
+export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage, filter = null) {
+  try {
+    const list = savedPlans(now, store);
+    const hit = list.find((p) => p.key === planKey(from, to));
+    if (!hit) return null;
+    const plan = { ...hit.result, saved_at: hit.at };
+    return filter && !savedPlanSuits(plan, filter) ? null : plan;
+  } catch (_) { return null; }
 }
 
 /** The routing choices kept in Navigation settings -> what /api/trip/ takes ({ avoid: [...], maxWalk }). */
