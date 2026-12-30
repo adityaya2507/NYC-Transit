@@ -234,6 +234,7 @@ deploys, move those lines under the deployed commit and date.
 - Rider clocks, trip times, arrivals, line charts, planned work calendars, and profile trip history now use New York time (`America/New_York`, DST-aware) regardless of device timezone (PR #244).
 - Fixed: on an earlier train than planned, navigation's "get off" alert now comes before your stop. It could come minutes after it.
 - Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
+- Fixed: when bus times are only estimates, as they will be after the bus schedule ends on 2 Jan 2027, navigation shows "Bus around 8:40 (estimated)" and no longer says the bus is 2 minutes away or has left (A4-05).
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 
