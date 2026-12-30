@@ -261,3 +261,9 @@ See [integration order and review gates](CODEX_BACKLOG.md#integration-order). Pu
 | CX-10 | Grouped staff feedback totals | [merged](https://github.com/adityaya2507/NYC-Transit/pull/34) | Codex 2026-12-24 | codex/cx-10-metrics | myapp/ (feedback.py, feedback_metrics.py, test_feedback_metrics.py), coordination docs |
 | CX-09 | Bound push subscription memory after #26 | [merged](https://github.com/adityaya2507/NYC-Transit/pull/27) | Codex 2026-12-23 | codex/cx-09-push-pages | myapp/push.py, myapp/test_push_queries.py, coordination docs |
 | CX-22 | Station arrival freshness | [merged](https://github.com/adityaya2507/NYC-Transit/pull/73) | Codex 2026-12-24 | codex/cx-22-arrival-freshness | myapp/ (arrivals.py, test_arrival_freshness.py, test_transit.py), coordination docs |
+
+## Gemini · frontend, mobile UX and visual performance
+
+| ID | Task | Status | Owner / date | Branch | Expected files |
+|---|---|---|---|---|---|
+| GM-TZ | New York wall-clock (`America/New_York`, DST-aware) across all rider clocks, calendars, profile history, line analytics, and trip-time inputs (#244) | in review ([PR #244](https://github.com/adityaya2507/NYC-Transit/pull/244)) | Gemini, 2026-12-28 | `gemini/gm-nyc-timezone` | `ny-time.js`, `ny-time.test.mjs`, `trip.js`, `map.js`, `profile.js`, `line-analytics.js`, `sw.js`, `e2e/nav_sim.py`, docs |

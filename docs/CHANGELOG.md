@@ -229,6 +229,11 @@ deploys, move those lines under the deployed commit and date.
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 - Docs: Gemini frontend, mobile UX, and map audit + 4-app benchmark + proposed `GM-01`–`GM-12`
   backlog (`docs/GEMINI_BACKLOG.md`); awaiting review, no app code changed.
+- Fixed: after the walking router recovers, the app gets real street directions again without reloading the page. An estimated straight-line walk is no longer kept.
+- Fixed mobile overflow and clipping on the Accessibility menu, `/map/` bottom sheet, `/plan/` options, and `/lines/` pages (`320px`/`390px`), enlarged mobile tap targets to `44px` (including Nav Settings close), and removed duplicate `Live times` pills on route comparison cards.
+- Rider clocks, trip times, arrivals, line charts, planned work calendars, and profile trip history now use New York time (`America/New_York`, DST-aware) regardless of device timezone (PR #244).
+- Fixed: on an earlier train than planned, navigation's "get off" alert now comes before your stop. It could come minutes after it.
+- Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 
