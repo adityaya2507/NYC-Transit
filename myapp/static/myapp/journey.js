@@ -10,7 +10,7 @@ import { duration, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, exitList, isTimed, minutesUntil, rideArrivals, serviceText } from "./trip.js";
 import { doorText } from "./walk.js";
-import { airtrainStep, boarding, changeHow as changeHowKey, tripAhead } from "./nav-core.js";
+import { airtrainStep, boardedShift, boarding, changeHow as changeHowKey, tripAhead } from "./nav-core.js";
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-journey";
@@ -93,7 +93,7 @@ export function runJourney(container, opts) {
   const stages = stagesOf(option);
   const timed = isTimed(option);
   // "I'm on the train": the rider's word beats the timetable. shift = how late (s) they
-  // boarded compared with the plan, so stop-by-stop progress follows the train they're on.
+  // boarded compared with the plan (negative: an earlier train), so stop-by-stop progress follows the train they're on.
   let shift = Number.isFinite(opts.shift) ? opts.shift : 0;
   let manual = Number.isInteger(opts.index);
   let index = manual ? Math.min(opts.index, stages.length - 1) : timed ? stageAt(stages, Date.now() / 1000) : 0;
@@ -261,7 +261,7 @@ export function runJourney(container, opts) {
     on.prepend(icon("train-front"));
     on.addEventListener("click", () => {
       const now = Date.now() / 1000;
-      shift = Number.isFinite(rideStage.leg.depart) ? Math.max(0, now - rideStage.leg.depart) : 0;
+      shift = boardedShift(rideStage.leg, now);
       manual = true;
       go(index + 1);
       opts.onBoarded?.(rideStage.leg);

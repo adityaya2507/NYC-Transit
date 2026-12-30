@@ -175,6 +175,17 @@ export function boarding(leg, departures, readAt, now) {
   return { at: Math.max(now, planned), late: 0, overdue: false };
 }
 
+/** Tapping "I'm on the train" up to this early is still the planned train, waiting at the platform. */
+export const EARLY_TAP_S = 60;
+
+/** Seconds the train you just boarded runs behind the planned one; negative when it's an earlier train, or its stops
+ * would be counted late and "get off" said after yours (N1). */
+export function boardedShift(leg, now) {
+  if (!Number.isFinite(leg?.depart)) return 0;
+  const late = now - leg.depart;
+  return late < 0 && late >= -EARLY_TAP_S ? 0 : late;
+}
+
 /** Seconds a ride takes. */
 export const rideSeconds = (leg) =>
   (Number.isFinite(leg.arrive) && Number.isFinite(leg.depart) ? leg.arrive - leg.depart : (leg.minutes || 0) * 60);
