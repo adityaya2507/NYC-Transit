@@ -160,7 +160,10 @@ class PlannerTests(SimpleTestCase):
         goal = gtfs("110")
         without = self.plan({"segments": {"1": self.closed}}, goal=goal)
         self.assertEqual(self.shuttle_options(without), [])
-        found = self.shuttle_options(self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=goal))
+        # From Times Sq the passage to 42 St-Port Authority and the A now beats every 1 train (CL-71, checked in
+        # test_linked_complex_starts), so without it, as before, to check the train-then-shuttle trip itself.
+        with patch.object(planner, "_passage_starts", return_value=[]):
+            found = self.shuttle_options(self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=goal))
         self.assertTrue(found)
         # The 1 to 116 St, then the shuttle. (CL-49: 1 -> A -> 168 St -> shuttle, also one fare and 10 minutes
         # sooner, is now offered too, so pick the trip by its rides rather than its place in the list.)
@@ -180,8 +183,10 @@ class PlannerTests(SimpleTestCase):
 
     def test_a_one_fare_shuttle_trip_leads_a_two_fare_one_barely_quicker(self):
         # CL-49 (BUG-71): N -> walk 57 St-7 Av to 59 St-Columbus Circle -> A -> walk to 191 St costs $6.00 and gets
-        # there 2 minutes before 1 -> A -> 168 St -> shuttle ($3.00), which it used to push out.
-        options = self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=gtfs("110"))["options"]
+        # there 2 minutes before 1 -> A -> 168 St -> shuttle ($3.00), which it used to push out. Without the passage
+        # start from Times Sq (CL-71), whose A trip is quicker than both, so that the two-fare one is still there.
+        with patch.object(planner, "_passage_starts", return_value=[]):
+            options = self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=gtfs("110"))["options"]
         self.assertEqual(options[0]["fare"]["total"], 3.0, [(o["routes"], o["fare"]["total"]) for o in options])
         # The $6.00 trip is still offered, after it. (CL-79: the D from 42 St-Bryant Pk next door, then the A and the
         # shuttle, is also $3.00 and 6 minutes sooner still, so it, not the $6.00 trip, is now the fastest.)
