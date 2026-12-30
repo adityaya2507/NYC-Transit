@@ -13,6 +13,16 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   **0 differ**. Case 1247 under 8 seeds: 2 distinct answers before, 1 after.
 - Speed: 120 matrix cases, seed 0, one run each, same machine: 41.3 s with the fix, 40.6 s without (within noise).
 - Not run here: the full 2,150-case `check_journeys` (CI's Journeys job runs it on the PR).
+## 2026-12-29 · Claude (Account 1) · CL-71 linked-complex starts (base `release/safety-candidate` `e0cc6f4`)
+
+- `python manage.py test myapp`: **1290 OK**, 8 skipped (local, no network). New `test_linked_complex_starts.py`: 10 tests; 7
+  fail on the base (3 errors, 4 failures; the zero-stop and step-free guards pass on both).
+- `npm test`: **262 pass** (no front-end change).
+- `check_journeys --every 5`: timed 430 journeys, 0 wrong; typical 430, 0 wrong.
+- #282's `docs/cl71-linked-complexes/check.py`, 121 seeded pairs, 2017 test timetable, Wed 10:00: over 2 min later than
+  through the passage **19 → 4** with its flat 3-min passage, **19 → 0** with the planner's own passage times (`tr._graph`); 0 zero-stop rides.
+- Not run: Browser tests (CI runs them), any phone, production.
+
 ## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
 
 - `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).
