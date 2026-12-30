@@ -83,6 +83,51 @@ class RouterTollTests(SimpleTestCase):
         self.assertTrue(all(r.free for r in ferry.routes(datetime(2017, 7, 12).date())))
 
 
+# Codex's fixture on #292: a paid train that gets to the boat's stop first, but is ready to board later than the
+# walk, once its change time is added. Start at "a" 10:19:30; X reaches "b" 10:24:30, a 5-minute street walk to the
+# terminal "330" is ready 10:29:30. The free boat leaves 10:30 and 11:00 (25 min). A paid "1" from "a" gets to "330"
+# at `one_arrives`, then needs CHANGE_AT_WHITEHALL_SECONDS before boarding.
+CHANGE_AT_WHITEHALL_SECONDS = 180
+START = TEN + 19 * MIN + 30
+FIRST_BOAT, SECOND_BOAT = TEN + 30 * MIN, TEN + 60 * MIN
+CROSSING = 25 * MIN
+
+
+def whitehall(one_arrives, street_walks):
+    routes = [
+        router.Route("X", "N", ["a", "b"], [0, 5 * MIN], [START]),
+        router.Route("1", "S", ["a", "330"], [0, one_arrives - START], [START]),
+        router.Route("SIF", "S", ["330", "501"], [0, CROSSING], [FIRST_BOAT, SECOND_BOAT], free=True),
+    ]
+    walks = {"b": [("330", WALK_B_TO_W_MIN, False)]}
+    options = router.Options(street_walks=street_walks, change=lambda sid, same: CHANGE_AT_WHITEHALL_SECONDS)
+    return router.raptor(routes, router.index_routes(routes), walks, [("a", 0)], {"501": 0}, START, options)
+
+
+class ArrivesFirstReadyLaterTests(SimpleTestCase):
+    def assert_first_boat(self, one_arrives):
+        for street_walks in (True, False):
+            with self.subTest(street_walks=street_walks):
+                best = whitehall(one_arrives, street_walks)[-1]
+                self.assertEqual(best["arrive"], FIRST_BOAT + CROSSING)
+                self.assertEqual(rides(best), ["X", "SIF"])
+
+    def test_a_train_in_first_but_ready_later_doesnt_cost_the_boat(self):
+        self.assert_first_boat(TEN + 29 * MIN)  # in 10:29:00, ready 10:32:00: was the 11:00 boat
+
+    def test_a_train_in_at_the_same_moment_doesnt_cost_the_boat(self):
+        self.assert_first_boat(TEN + 29 * MIN + 30)
+
+    def test_a_train_in_after_the_walk_doesnt_cost_the_boat(self):
+        self.assert_first_boat(TEN + 30 * MIN + 30)
+
+    def test_a_train_ready_first_still_boards(self):
+        # in 10:25:00, ready 10:28:00, before the walk: the 1 takes the 10:30 boat, with no walk
+        best = whitehall(TEN + 25 * MIN, True)[-1]
+        self.assertEqual(best["arrive"], FIRST_BOAT + CROSSING)
+        self.assertEqual(rides(best), ["1", "SIF"])
+
+
 class StatenIslandTripTests(SimpleTestCase):
     """The rider's view, on the 2017 test timetable (buses left out, as in CL-72)."""
 

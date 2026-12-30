@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-75 revision for Codex's review on #292 (a train in first but ready later cost the boat)
+
+- New `ArrivesFirstReadyLaterTests` (Codex's fixture, both `street_walks` modes): the paid 1 in at 10:29:00 (ready 10:32:00) and at 10:29:30 (equal)
+  no longer push the trip to the 11:00 boat. **4 of the 8 subtests fail on `c6f16fc`** and pass now; the 10:30:30 and ready-first cases pass on both.
+- `python manage.py test myapp`: **1308 OK** (8 skipped). `npm test`: **262 pass**.
+- `check_journeys --timed --every 5` (`PYTHONHASHSEED=0`): **430 journeys, 0 wrong**, 0 step-free refused.
+- 318 Staten Island trips (to and from 160 random stations in the other four boroughs, the four CL-72 times, 2017 timetable, buses off):
+  every option identical to `c6f16fc`. The fix only changes ties and near-ties at Whitehall, which this sample doesn't hit.
+
 ## 2026-12-30 · Account 1 · CL-75 / BUG-99 (walk to the Staten Island Ferry untolled), on #285 `5aebe11` (main `e8d8bf4` + BUG-104)
 
 - `python manage.py test myapp`: **1304 OK** (8 skipped, as on `main`). New `test_ferry_walk_toll.py`: 11 tests. Without the router change, the two

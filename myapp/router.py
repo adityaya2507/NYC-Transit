@@ -202,10 +202,6 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                                 arrive < goal_rides.get(sid, (INF,))[0]:
                             goal_rides[sid] = ride
                 label, from_walk = previous.get(sid), None
-                if r.free:
-                    walked_in = free_previous.get(sid)
-                    if walked_in is not None and (label is None or walked_in[0] < label[0]):
-                        label = from_walk = walked_in
                 if label is not None and boardable(sid) and i not in r.no_pickup:
                     came = label[1]
                     if came[0] == "ride":
@@ -216,6 +212,16 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                         ready = label[0] + seconds
                     else:
                         ready = label[0]
+                else:
+                    label = None
+                if r.free and boardable(sid) and i not in r.no_pickup:
+                    # The untolled walk boards if it is ready sooner than the ordinary label is, change time
+                    # included: a train that gets in first can still be ready later (Codex on #292).
+                    walked_in = free_previous.get(sid)
+                    if walked_in is not None and (label is None or walked_in[0] < ready):
+                        label = from_walk = walked_in
+                        ready = walked_in[0]
+                if label is not None:
                     if trip is None or ready <= starts_[trip] + offsets[i]:
                         j = bisect_left(starts_, ready - offsets[i])
                         if j < len(starts_) and (trip is None or j < trip):
@@ -238,7 +244,9 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 arrive = t + minutes * 60 + options.passage_extra + (0 if inside else STREET_WALK_TOLL_SECONDS)
                 if onward and not inside and other in free_stops:  # for boarding a free route only (CL-75)
                     untolled = arrive - STREET_WALK_TOLL_SECONDS
-                    if untolled < min(best.get(other, INF), free_best.get(other, INF), best_goal):
+                    # Not compared with `best`: an earlier ordinary arrival there may be a ride that still needs its
+                    # change time, so which one boards sooner is decided where the free route is scanned (Codex on #292).
+                    if untolled < min(free_best.get(other, INF), best_goal):
                         free_best[other] = untolled
                         free_current[other] = (untolled, ("walk", sid, inside, ride_label))
                         walked.add(other)
