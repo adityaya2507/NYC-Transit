@@ -821,11 +821,15 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
 
 def _nearby_starts(starts, walks, stations, max_walk_m):
     """[(station, walk seconds)]: subway stations a short street walk from the start stations,
-    not already among them (same-complex siblings are). Respects the rider's walk limit."""
+    not already among them (same-complex siblings are). Respects the rider's walk limit.
+    Only from the starts the rider is already at (no walk to them): a part of the complex reached through the
+    passage inside (CL-71's _passage_starts) has a walk of its own, which a street walk from there would drop, and
+    the leg would be drawn from the wrong station (Codex on #293: 5 Av -> Bryant Pk passage -> street to Times Sq
+    shown as 3 min from 5 Av; it is 6.5 min and 417 m)."""
     have = {sid for sid, _ in starts}
     best = {}
-    for sid, _ in starts:
-        if _off_network(sid):  # bus stops and ferry landings have no street walks to stations
+    for sid, secs in starts:
+        if secs or _off_network(sid):  # bus stops and ferry landings have no street walks to stations
             continue
         for other, minutes, inside in walks.get(sid, ()):
             seconds = minutes * 60

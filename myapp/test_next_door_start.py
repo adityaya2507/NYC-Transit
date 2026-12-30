@@ -170,3 +170,19 @@ class NextDoorChoiceTests(SimpleTestCase):
 
     def test_nothing_from_next_door(self):
         self.assertIsNone(self.choose([], [self.journey(3600, 2)]))
+
+
+class NearbyStartsOriginTests(SimpleTestCase):
+    """Codex on #293 (with #288): a start reached through a passage (nonzero walk) is not an origin for a street walk."""
+
+    def test_only_the_stations_the_rider_is_at_start_a_street_walk(self):
+        here, passage_member, own_neighbour, its_neighbour = "466", "226", "318", "11"
+        stations = {sid: {} for sid in (here, passage_member, own_neighbour, its_neighbour)}
+        walks = {here: [(passage_member, 3.5, True), (own_neighbour, 4.0, False)],
+                 passage_member: [(its_neighbour, 3.0, False)]}
+        starts = [(here, 0), (passage_member, 210)]  # 226 through the passage, as _passage_starts adds it
+        self.assertEqual(planner._nearby_starts(starts, walks, stations, None), [(own_neighbour, 240.0)])
+
+    def test_a_start_with_no_walk_still_counts(self):
+        walks = {"466": [("11", 6.5, False)]}
+        self.assertEqual(planner._nearby_starts([("466", 0)], walks, {"466": {}, "11": {}}, None), [("11", 390.0)])
