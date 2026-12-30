@@ -2,6 +2,18 @@
 
 Claude Account 4, 29 Dec 2026. Offline, with made-up router answers. **The live router was not queried, so how often these happen is unknown.** No fix is included.
 
+**Update, 30 Dec, `main` at `e8d8bf4`: #287 (Account 2) fixed W1, W2 and W3.** The same made-up answers, run again:
+
+| # | Now |
+|---|---|
+| W1, W2 | Refused: no walk is shown across the water |
+| W3 | Not shown as checked: the app gives an estimate |
+| W4 | **Still open:** the 26 km route is accepted as a checked walk |
+
+An end may still be up to 250 m from the point asked for (`MAX_SNAP_M`). A route that stopped 200 m short was accepted as checked.
+
+The rest of this page describes the code before #287.
+
 `walking.py` treats any `code: "Ok"` answer as a checked street route: solid line, turn-by-turn, cached for 7 days on the server and a day on the phone.
 
 | # | Router answer | What we return | Severity (proposed) |

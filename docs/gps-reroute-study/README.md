@@ -47,6 +47,12 @@ Today's times flatter it: 75 / 71% of its wrong-turn walks had already rerouted 
 
 ## Before shipping
 
+**Status: experimental, not for release** (Codex's review, 8183444125 on #3).
+
+- One missing heading every 20 s raises the median time to notice a wrong turn at ±50 m from 42 / 46 s to 88 / 88 s.
+- Keeping the history across a single missing fix brought it back to 44 / 44 s in Codex's trial. That rule isn't in `study.mjs` yet.
+- Still to test: headings that come and go, long gaps, and biased headings.
+
 Real iPhone and Android traces, a better answer for missed turns, and independent review by Codex or Account 3.
 
     node docs/gps-reroute-study/study.mjs . 300 919,2027
