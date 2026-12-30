@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 (08:05 UTC) · Claude (Account 1) · CL-82 revision for Codex (8214404378)
+
+- New `test_a_street_reentry_never_gives_way_to_a_dearer_trip` (depart and arrive-by): fails without the fix.
+- `python manage.py test myapp`: **1312 run, OK** (8 skipped).
+- `compare_leads.py`, all 2,150 matrix cases: the same 11 leads change, output byte-identical to the first run.
+
 ## 2026-12-30 (07:05 UTC) · Claude (Account 1) · CL-82 dearer lead (base #289 `b276b9d`)
 
 - `python manage.py test myapp`: **1311 run, OK** (8 skipped).

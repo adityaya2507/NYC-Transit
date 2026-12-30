@@ -8,7 +8,8 @@ and the ferry (BUG-102), wasn't counted, so the dearer trip led even when the $3
 **After.** `planner._cheaper_lead`: the lead (the quickest, after the express-bus rule) gives way to the best cheaper
 trip on OMNY alone (no railroad, NYC Ferry or express-bus ticket, and priced) when it saves less than 5 minutes over
 it. Dearer means a street re-entry (unchanged) or a higher fare total. Each extra fare must earn its 5 minutes ($9 to
-$6, then $6 to $3). For arrive-by trips "saves" means "sets off later". Only the order changes: no option is added or
+$6, then $6 to $3). A trip that pays along the street gives way to one inside the gates that costs the same, never
+to one that costs more (Codex on #296: $6 along the street had given way to $9 inside the gates). For arrive-by trips "saves" means "sets off later". Only the order changes: no option is added or
 dropped, and the dearer one keeps its `fastest` label.
 
 ## Evidence (offline, 2017 test timetable, `PYTHONHASHSEED=0`)

@@ -38,6 +38,17 @@ class CheaperLeadTests(SimpleTestCase):
         inside["fare"]["total"] = 6.0  # one fare along the street is still the thing to avoid, whatever the total
         self.assertEqual(lead_of([walk_out, inside]), "inside")
 
+    def test_a_street_reentry_never_gives_way_to_a_dearer_trip(self):
+        """Codex on #296: $6 along the street must not give way to $9 inside the gates, either way round."""
+        walk_out, dearer = option(6.0, 3600, name="walk_out", reentry=True), option(9.0, 3750, name="dearer")
+        walk_out["leave_at"], dearer["leave_at"] = 1000, 850
+        self.assertEqual(lead_of([walk_out, dearer]), "walk_out")
+        self.assertEqual(lead_of([walk_out, dearer], arrive_by=True), "walk_out")
+        same = option(6.0, 3750, name="same")  # the same $6 inside the gates still goes first
+        same["leave_at"] = 850
+        self.assertEqual(lead_of([walk_out, dearer, same]), "same")
+        self.assertEqual(lead_of([walk_out, dearer, same], arrive_by=True), "same")
+
     def test_each_extra_fare_must_earn_its_five_minutes(self):
         nine, six, three = option(9.0, 0, name="nine"), option(6.0, 4 * MINUTE, name="six"), option(3.0, 8 * MINUTE, name="three")
         self.assertEqual(lead_of([nine, six, three]), "three")

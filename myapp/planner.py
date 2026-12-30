@@ -887,12 +887,14 @@ def _cheaper_lead(lead, options, when, pays_twice, omny_only):
     NYC Ferry or express-bus ticket). Dearer means paying again along the street (CL-49, `pays_twice`) or a
     higher regular fare total, such as a second fare at a second bus-subway transfer (BUG-105, CL-82: 4 Av ->
     Bellerose, D > E > Q45 > Q17 for $6 had led D > E > Q45 for $3 two and a half minutes later).
-    Each fare must earn its 5 minutes: from a $9 trip to a $6 one, then from that to a $3 one. `when`: smaller is
+    Each fare must earn its 5 minutes: from a $9 trip to a $6 one, then from that to a $3 one. A trip that pays
+    along the street gives way to one inside the gates that costs the same, never to one that costs more. `when`: smaller is
     better (arrival, or minus the departure for an arrive-by trip). Changes the order only, never the options."""
     fare = lambda o: (o.get("fare") or {}).get("total")
     while True:
-        if pays_twice(lead):
-            cheaper = [o for o in options if not pays_twice(o) and omny_only(o)]
+        if pays_twice(lead):  # one that stays inside the gates, but never one that costs more (Codex on #296)
+            cheaper = [o for o in options if not pays_twice(o) and omny_only(o)
+                       and (fare(o) is None or fare(lead) is None or fare(o) <= fare(lead))]
         elif omny_only(lead) and fare(lead) is not None:
             cheaper = [o for o in options if not pays_twice(o) and omny_only(o)
                        and fare(o) is not None and fare(o) < fare(lead)]
