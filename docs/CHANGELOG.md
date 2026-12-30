@@ -4,7 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
-- Staten Island trips from the subway catch the earlier boat: the short walk from Bowling Green (4/5) to the ferry is no longer treated as paying a second fare, so the planner stops sending riders the long way round to Whitehall St for a later boat. Up to 30 minutes sooner, at the same $3 (CL-75, BUG-99).
+- Staten Island trips from the subway catch the earlier boat: the short walk from Bowling Green (4/5) to the ferry is no longer treated as paying a second fare, so the planner stops sending riders the long way round to Whitehall St for a later boat. Up to 30 minutes sooner, at the same $3 (CL-75, BUG-99, #292).
 - Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Fixed: a walking route that hides a ferry ride, or starts or ends far from where you asked (Governors Island to the Battery), is no longer shown as a walk. Across water the app says it couldn't plan the walk; on land it shows a labelled estimate (A2-23).
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
