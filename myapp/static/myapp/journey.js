@@ -56,6 +56,17 @@ export function rideProgress(leg, nowSeconds) {
   return { next: stops[next], left: stops.length - 1 - next + 1 };
 }
 
+/** Measured ride progress (0..100) from timed first/last stop times, or null when untimed or < 2 stops. */
+export function rideProgressPercent(leg, nowSeconds) {
+  const stops = Array.isArray(leg?.stops) ? leg.stops : [];
+  if (stops.length < 2) return null;
+  const start = stops[0]?.time;
+  const end = stops[stops.length - 1]?.time;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  const pct = ((nowSeconds - start) / (end - start)) * 100;
+  return Math.min(100, Math.max(0, Math.round(pct)));
+}
+
 export function saveJourney(state) {
   try { sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, savedAt: Date.now() })); } catch (_) {}
 }
