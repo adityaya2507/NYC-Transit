@@ -8,6 +8,7 @@ import { DEFAULT_LANG, LANGUAGES, STRINGS, applyStaticText, getLang, resolveInit
 import "./i18n-nav.js";
 import "./i18n-lines.js";
 import { SAVED_PLAN_MAX_AGE_MS, savePlan, savedPlan, savedPlans, savedPlanSuits } from "./trip.js";
+import { cleanPlace } from "./places.js";
 import { ROUTING_RULES_VERSION } from "./walk.js";
 import { getJSON } from "./shell.js";
 import { applySettings, resetSettings, TEXT_SIZES, THEMES } from "./a11y.js";
@@ -228,6 +229,7 @@ test("step-free offline gate: ordinary and legacy saves are never offered or res
   assert.equal(savedHereEntry.from?.name, undefined, "saved backup must not store literal My location name");
   assert.equal(savedHereEntry.from?.savedHere, true);
   assert.equal(savedHereEntry.from?.lat, 40.6782);
+  assert.equal(cleanPlace(savedHereEntry.from), null, "savedHere is not stored as a recent place");
 
   const prevLang = getLang();
   try {
