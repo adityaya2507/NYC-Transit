@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Staten Island trips from the subway catch the earlier boat: the short walk from Bowling Green (4/5) to the ferry is no longer treated as paying a second fare, so the planner stops sending riders the long way round to Whitehall St for a later boat. Up to 30 minutes sooner, at the same $3 (CL-75, BUG-99, #292).
 - A trip that costs a second fare is no longer shown first when a one-fare trip gets there less than 5 minutes later, whatever the reason for the second fare (before, only a walk along the street between two stations counted). The dearer trip is still offered, second (CL-82).
 - Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Trips from a station joined to a differently-named one take the passage inside: 74 St-Broadway to 5 Av/53 St now walks through to the E at Jackson Hts (arrives 6 min sooner) instead of riding the 7 one stop and walking outside, and Lexington Av/53 St to the 6 walks through to 51 St for one fare instead of two (CL-71, BUG-97).
