@@ -1,6 +1,8 @@
 // N2: when should walking navigation decide "off route"? Compares rules on seeded walks with correlated GPS error,
 // using the app's own filterFix, smooth, matchRoute and offRouteCheck.   node study.mjs <repo> [walks] [seeds]
-const c = await import(process.argv[2] + "/myapp/static/myapp/nav-core.js");
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const c = await import(pathToFileURL(resolve(process.argv[2] || ".", "myapp/static/myapp/nav-core.js")).href);
 const WALKS = +(process.argv[3] || 300), SEEDS = (process.argv[4] || "919,2027").split(",").map(Number), MODE = process.argv[5] || "report";
 const LA = 40.75, LO = -73.99, ML = 111195, MO = ML * Math.cos(LA * Math.PI / 180), DT = 2, PACE = 1.3, WATCH_S = 200;
 const ll = (x, y) => [LA + y / ML, LO + x / MO];
