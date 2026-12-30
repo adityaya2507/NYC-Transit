@@ -3,6 +3,104 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-75 delta: the same boat keeps the one-fare way (Codex on #292, 8208147217, case 1058)
+
+- New `SameSailingTests` (the one-fare label boards when both catch the same boat; the walk still boards an earlier one) and the rider test for
+  case 1058 (370 Whitlock Av → 513, Sat 21:39, 6 and 4 suspended). Both new same-boat tests fail at `5fe04f4` ($6 via 138 St) and pass here ($3 via the R).
+- `python manage.py test myapp`: **1311 OK** (8 skipped). `npm test`: **262 pass**. `check_journeys --timed --every 5`: **430, 0 wrong**.
+- Matrix before/after (seed 0, "before" = ferry not free): 680 Staten Island cases, first arrival **earlier in 31**, later in 0, 0 newly wrong;
+  **same arrival but dearer: 0**. Cheapest fare lost: 3, all LaGuardia → Staten Island by a Queens bus, 30 min sooner and $6 by transfers (BUG-105);
+  with #281's fares one of them is $6 on both sides. 147 other cases: 0 changed.
+
+## 2026-12-30 · Account 1 · CL-75 revision for Codex's review on #292 (a train in first but ready later cost the boat)
+
+- New `ArrivesFirstReadyLaterTests` (Codex's fixture, both `street_walks` modes): the paid 1 in at 10:29:00 (ready 10:32:00) and at 10:29:30 (equal)
+  no longer push the trip to the 11:00 boat. **4 of the 8 subtests fail on `c6f16fc`** and pass now; the 10:30:30 and ready-first cases pass on both.
+- `python manage.py test myapp`: **1308 OK** (8 skipped). `npm test`: **262 pass**.
+- `check_journeys --timed --every 5` (`PYTHONHASHSEED=0`): **430 journeys, 0 wrong**, 0 step-free refused.
+- 318 Staten Island trips (to and from 160 random stations in the other four boroughs, the four CL-72 times, 2017 timetable, buses off):
+  every option identical to `c6f16fc`. The fix only changes ties and near-ties at Whitehall, which this sample doesn't hit.
+
+## 2026-12-30 · Account 1 · CL-75 / BUG-99 (walk to the Staten Island Ferry untolled), on #285 `5aebe11` (main `e8d8bf4` + BUG-104)
+
+- `python manage.py test myapp`: **1304 OK** (8 skipped, as on `main`). New `test_ferry_walk_toll.py`: 11 tests. Without the router change, the two
+  synthetic "catches the earlier boat" tests and the three rider trips (Bronx Park East → Stapleton, Parsons Blvd → Jefferson Av,
+  21 St-Queensbridge → Huguenot) fail; the toll guards (a paid line at the same stop, a boat that charges a fare, a one-fare search) pass either way.
+- `npm test`: **262 pass**, 0 fail.
+- `check_journeys --timed --every 5` (seed 0): **430 journeys, 0 wrong**, 0 step-free refused.
+- Before/after on the 2,150-journey matrix (offline, seed 0; "before" = same code with the ferry not marked free): **680 Staten Island cases**:
+  first arrival earlier in **32** (up to 30 min, one boat), later in 0, no answer lost, 0 newly wrong. **147 other cases** (every 10th): 0 changed.
+- Of the 680, 2 (LaGuardia → Staten Island, a Queens bus first) now show only a $6 trip 30 min sooner, where a $3 M60 trip 30 min later
+  had been shown. That $6 comes from transfers, not a walk out of the system, so the one-fare rule doesn't keep the $3 one: BUG-105's rule, not changed here.
+- Not run: Browser tests (CI runs them), the typical-times planner (doesn't use `router.raptor`; CL-72 found no toll problem there), any phone, production.
+
+## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
+
+- `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
+- New `myapp/test_raptor_tie_order.py` (2 tests, each runs a 4-route network in 12 fresh interpreters, one per hash seed):
+  both **fail without the fix** (2 answers each); without only the walk-order line, the walk test fails.
+- Journey-matrix fingerprints (first 252 of 2,150 cases, timed planner, offline, 2017 test timetable): on the safety
+  candidate `e0cc6f4` without the fix, seeds 0 and 1 answer **2 cases differently** (3 and 65). With the fix on `main`,
+  **0 differ**. Case 1247 under 8 seeds: 2 distinct answers before, 1 after.
+- Speed: 120 matrix cases, seed 0, one run each, same machine: 41.3 s with the fix, 40.6 s without (within noise).
+- Not run here: the full 2,150-case `check_journeys` (CI's Journeys job runs it on the PR).
+## 2026-12-29 · Claude (Account 1) · CL-71 linked-complex starts (base `release/safety-candidate` `e0cc6f4`)
+
+- `python manage.py test myapp`: **1290 OK**, 8 skipped (local, no network). New `test_linked_complex_starts.py`: 10 tests; 7
+  fail on the base (3 errors, 4 failures; the zero-stop and step-free guards pass on both).
+- `npm test`: **262 pass** (no front-end change).
+- `check_journeys --every 5`: timed 430 journeys, 0 wrong; typical 430, 0 wrong.
+- #282's `docs/cl71-linked-complexes/check.py`, 121 seeded pairs, 2017 test timetable, Wed 10:00: over 2 min later than
+  through the passage **19 → 4** with its flat 3-min passage, **19 → 0** with the planner's own passage times (`tr._graph`); 0 zero-stop rides.
+- Not run: Browser tests (CI runs them), any phone, production.
+## 2026-12-30 · Claude (Account 1) · CL-81 arrive-by leave-late (base #290 `f33832b`)
+
+- Revision after Codex's review (8213196324): `leave_by` keeps the trip as it was unless its first train leaves later. `python manage.py test myapp`: **1310 OK** (8 skipped); the new regression (A once at 10:00, B at 10:20/10:30/10:40, 10:50 deadline) fails without it. `npm test`: 262 pass.
+
+- `python manage.py test myapp`: **1309 OK**, 8 skipped (no network). New `test_arrive_by_leave_late.py`: 12 tests; 9 fail on the base without the change (7 errors: the new functions; 2 failures: Penn -> Parkside Q at 17:05:36, Gun Hill Rd -> Queensboro Plaza with no 2-ride option). The same-first-line dominance and step-free tests pass on both (guards).
+- `npm test`: 262 pass (no front-end change).
+- CL-80's check (#294) on this head against the base, arrive-by, from the rider's own station: missing fewer-change trips 9 -> 6 audit (the rest are Staten Island Ferry cases, BUG-99/#292, and 39 Av -> Allerton Av, now offered 2 rides 5 min earlier than the latest), 1 -> 0 held-out; 0 late. "Dominated" 12 -> 14: more options shown; all are a different first line kept as the backup, or the same last train. Step-free and outage results unchanged (0 not step-free, 0 through the outage).
+- Cost, 150 arrive-by journeys, unlimited budget: 2,009 -> 2,032 RAPTOR searches (+1.1%), CPU 123.8 -> 124.4 s.
+- Not run: Browser tests (CI), live data, phones.
+
+## 2026-12-29 · Claude (Account 1) · CL-78 arrive-by search reuse (base `release/safety-candidate` `e0cc6f4`)
+
+- `python manage.py test myapp`: **1286 OK**, 8 skipped (local, no network). New `test_arrive_by_reuse.py`: 6 tests; 5 fail on the base without the change (4 errors, 1 failure with 12 sub-test failures). The sixth (no reuse across requests) is a guard that passes either way.
+- `npm test`: 262 pass, 0 fail.
+- `check_journeys --every 5`: timed 430 journeys, 0 wrong; typical times 430, 0 wrong.
+- Matrix probe (every 2nd arrive-by case of the journey matrix, 155 requests, offline, `PYTHONHASHSEED=0`, no search budget): **all 155 answers byte-identical** to the base; RAPTOR calls 2,477 → 2,095 (−15%); total planner time 173.0 s → 130.3 s (−25%, local CPU, shared machine). Median ms: arrive_by 1,703 → 1,081, step-free arrive-by 1,321 → 931, arrive_by_more 365 → 362, weekend 374 → 351.
+## 2026-12-29 (19:05 UTC) · Claude (Account 1) · CL-73 second pass (base `release/safety-candidate` `e0cc6f4`)
+
+- `python manage.py test myapp`: **1291 run, OK** (8 skipped). The Bellerose failure below is fixed.
+- New `OneFareBackupLineTests`: 2 tests, both fail without the `_choose` slot change.
+- `npm test`: **262 pass**.
+- `compare.py` (110 journeys, 4 variants): table in `docs/cl73-bus-stops/AFTER.md`. Earliest $3 trip later or lost: 0 in every variant.
+- Not run: Browser tests (CI), any phone, production.
+
+## 2026-12-29 · Claude (Account 1) · CL-73 route-aware bus stops (base `release/safety-candidate` `e0cc6f4`)
+
+- New `test_route_aware_bus_stops.py`: 9 tests, all 9 fail on the base (7 errors: no `_end_stops`; 2 trip failures).
+- `docs/cl73-bus-stops/compare.py`, 110 seeded journeys: 14 earlier by over 1 min, 0 later, 0 lost their only option;
+  median / p90 s per plan 0.57 / 0.88 before, 0.55 / 0.95 after.
+- `python manage.py test myapp`: 1289 run, **1 failure**: `test_nav.BusTripTests.test_bus_legs_look_like_subway_legs`. Clark St → Bellerose at 17:00: the Q110 (a stop of it is now within 900 m of Bellerose) opens a 5-ride trip, A → Z → Q110 one stop → E two stops → Q43, 5 min sooner (18:26) for $6, which leads; the $3 A → Z → Q43 at 18:31 is no longer shown. That is why the PR is a draft.
+
+## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
+
+- `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).
+- `npm test`: **243 pass** (new `airtrain-only.test.mjs`: 2, a front-end contract for an option with no ride leg).
+- JFK journeys in the matrix (all 80 `airport_jfk_to`/`airport_jfk_from` cases, both planners, through `_airtrain_note` as `/api/trip/` does): every case has an option, **0 street walks longer than 400 m to or from the terminal area** (2 timed cases on the first draft, at points east of the old box edge, are why the box now ends at -73.770), and 0 `journey_checks.problems_with` findings.
+- `check_journeys --every 10`: see the CL-70 PR for the final numbers (the first draft gave 215 timed and 215 typical, 0 wrong).
+- Offline replay, 2017 test timetable, Wed 12 Jul 2017 10:00, T1/T4/T5/T7/T8 ↔ Penn (318) both ways: before, T4/T5 → Penn walked 13-19 min to "Eastern Rd/Building 77" for the Q6, and Penn → T4 ended with an 8-min walk from the Q3's Terminal 8 stop. After, every option starts or ends with the AirTrain step (15 min planned, not timed) or, at T8 only, the Q3 at its own stop. T4 → Penn: LIRR via Jamaica 37 min, E via Sutphin 55 min.
+- Not run: Browser tests (CI runs them), any phone, production.
+
+## 2026-12-28 · CX-51 · 3d85fd9 against 51b14fd
+
+Both new regression tests errored before the fix and passed after it. All 9 tests in test_feed_start_failure, test_arrival_refresh and test_arrival_freshness passed. During a blocked mock download 32 reads across 8 workers returned the old snapshot before release. Only one download ran. npm test passed 235/235.
+
+Django myapp suite on SQLite with network connections blocked ran 1,192 tests in 266.49 s, 8 skipped by suite guards (including PostgreSQL-only checks), no reported failures. The existing phase2 FeedCacheTests empty-byte fixture logged six worker exceptions despite passing its call-count assertion, also reproduced on unmodified 51b14fd. Outside the handed-off files.
+
+Offline comparison with DNS and socket connects blocked (zero attempts). For 100 distinct feed keys, seed a snapshot at t=100, force Thread.start to raise RuntimeError at t=131, then allow one normal retry at t=132 with mocked fetch and parse. Before the fix, zero recovered and 100 reservations remained. Afterward all 100 recovered with one fetch each and no reservations left. Local retry p50/p95 was 0.16/0.48 ms including thread scheduling, excluding network and parsing. No successful baseline latency exists.
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.

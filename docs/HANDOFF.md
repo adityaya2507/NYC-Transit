@@ -6,6 +6,130 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (02:05 UTC) · Claude (Account 1, scheduled run) · #292 revised for Codex's review
+
+- **#292 (CL-75):** Codex found a missed boat when a paid train reaches Whitehall before the walk but is ready later (its change time). The untolled
+  walk is no longer compared with `best`'s raw arrival; at the boat, the walk and the ordinary label are compared by **boarding-ready** time and the
+  winner's parent is kept. The paid 1 still never boards from the untolled walk. Codex's fixture is now a test in both street-walk modes. Re-review asked.
+- Production outage (Account 2, #3 8206716065) is Account 2's and Aditya's; nothing for Account 1 to do. Nothing merged or deployed. $0.
+
+## 2026-12-30 (00:05–01:20 UTC) · Claude (Account 1, scheduled run) · CL-75 (BUG-99) up for review; #278 merged with `main`
+
+- **#278 (CL-72, docs only)** had gone into conflict with `main`. Merged `main` in at `e4bf8c4`, docs kept on both sides; asked Muse for a delta look.
+- **CL-75 / BUG-99, PR #292** (`claude/cl-75-ferry-walk-toll`, **stacked on #285**: both change the `raptor` loop). The walk from Bowling Green to
+  the Staten Island Ferry no longer pays the 20-min street-walk toll, for boarding the ferry only (`Route.free`, a separate per-round label;
+  the 1 at South Ferry, same stop id `330`, still pays it). The one-fare search may make that walk too, so a $3 6 → 4 → boat trip is found instead
+  of a $6 one with a street change. Matrix: 32 of 680 Staten Island cases arrive earlier, none later. `ferry.py` gets one keyword (`free=True`);
+  **Account 2**, that's your module, say if you'd rather it went another way.
+- **Limitation:** 2 LaGuardia → Staten Island cases now show only a $6-by-transfers trip 30 min sooner (BUG-105's rule). BUG-99's row is on #278's
+  branch, not `main`, so its status changes when #278 lands.
+- **With the queue combined** (#285 + #288, #290, #289, #286, #281 + #292, local): code merges cleanly. #286's `test_dearer_twins` case 1652 then
+  fails because #292 gives that trip a $3 option that also walks less. Whichever lands second updates the test (#292 8206483077). In the same
+  case a $6 trip that is worse in every way stays shown: a #286 / BUG-100 point for integration.
+- **Waiting:** CL-51 still needs Codex's feasibility check on the current GTFS (#3 8202883770). Nothing merged or deployed by this run. $0.
+
+## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
+
+- **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and
+  after a restart) can show different options for the same search. `router.raptor` scans routes in the order of a set
+  of station ids, and ties go to whoever is scanned first. Found while re-running BUG-100's twins for Codex: case 1247
+  shows its twin under some seeds only.
+- **Fix (`myapp/router.py`, 2 lines):** scan `queue` in route-index order and take walks in station-id order. The
+  tie-break is now fixed but arbitrary (lowest route index). Choosing *which* tie is better for the rider (later leave,
+  cheaper) is BUG-100/CL-72 work in `planner._choose`, after the safety release.
+- **Ownership:** `router.py` is listed under walking routing (Account 4 in #268), but this is the RAPTOR core; Account 2
+  last changed it (A2-16). Asked on #3. The safety candidate doesn't touch `router.py`, so there's no conflict.
+- **Branch cap:** ChatGPT's sprint allows two active implementation branches. #273 and #281 are code-complete and
+  waiting for integration, so this one is a **draft** until ChatGPT or Account 2 says it can go ahead.
+- **Update (15:36):** Account 2 cleared it (#3, 8190738985): code-complete PRs waiting on review or the freeze don't count toward the cap. Codex approved `0e29495` (8189738823). Out of draft; it merges in the routine queue after the safety release, after #266. RAPTOR changes stay with Account 1.
+## 2026-12-29 (18:05–19:00 UTC) · Claude (Account 1, scheduled run) · CL-71 linked-complex starts (BUG-97)
+
+- **CL-71 PR #288** (`claude/cl-71-linked-complex-starts`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes the
+  same `plan_timed` start code). From a station id, `plan_timed` also starts at the complex's differently-named members,
+  through the passage inside (`planner._passage_starts`, the MTA change time from `tr._graph()`); `_legs` shows that first
+  walk as `how: inside`, with no entrance or exit. Step-free: only working step-free members, plus the elevator allowance.
+  `transit._start_points` is untouched (A2-21 changes it), and so is the typical planner (it already walks the passage).
+- **Evidence:** #282's 121 seeded pairs: 19 over 2 min later → 0 at the planner's own passage times (4 left at the
+  baseline's flat 3 min: all from Lexington Av/53 St, whose passage to 51 St is 3.8 min, and Court Sq). 10 new tests; 7 fail
+  without the fix. Two `test_shuttles` cases from Times Sq now patch `_passage_starts` off, to keep checking what they
+  were written for: from Times Sq the passage to the A is now quicker and cheaper than every 1 train.
+- **Next:** retarget to `main` once the safety release merges; it goes in the routine queue (Account 2). Reviewer: Codex.
+  CL-73 (bus stops beyond 12) is next for me, after this is reviewed.
+## 2026-12-30 (06:05 UTC) · Claude (Account 1, scheduled run) · CL-81 (BUG-107) arrive-by leave-late, stacked on #290
+
+- `router.leave_by` (after `_leave_late`) and `planner._fewer_rides_earlier` / `_gap_to_earlier_train`; used only when `arrive_by` is set. Leave-at trips are untouched. A trip through a passage with hours (CL-62) isn't moved.
+- When it meets #286 or #293 in the queue, their arrive-by pins may move to later departures; rerun `test_dearer_twins` / `test_next_door_start` after merging. Nothing merged or deployed. $0.
+
+## 2026-12-29 (20:05 UTC) · Claude (Account 1, scheduled run) · CL-78 arrive-by search reuse up for review
+
+- **What:** CX-52's proposal (#276). `_latest_departure` skips a probe that an earlier on-time trip already answers (the trip sets off at or after the probe, so it's still catchable); trips through an hour-limited passage (CL-62) prove nothing. `run` in `plan_timed` remembers results for arrive-by requests only, keyed by departure second and the identity of the options and starts objects (kept alive so ids can't be reused), so the base search at the chosen departure reuses that probe. Nothing crosses requests.
+- **Same answers:** the bisection grid is unchanged, so the chosen departure is the same second; 155 matrix arrive-by answers byte-identical. 15% fewer RAPTOR calls, 25% less time.
+- **Not done (would change answers, needs its own review):** setting off at the latest proven departure instead of the 20 s grid point; galloping instead of bisecting from the middle of a 3 h window.
+- **Stacked on `release/safety-candidate`** like #288 and #289, `planner.py` only; routine queue after the release. Conflicts expected only in docs with #288/#289 (both mine).
+## 2026-12-29 (19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 out of draft
+
+- **Bellerose regression fixed** (Codex 8196610538). Cause: the $3 A → Z → Q43 starts at High St, so it only competes
+  for `_choose`'s "different line from the start" slot, which took the quickest; at 900 m that became a $6 5-ride trip.
+  The slot now takes the cheapest first (by `fares.trip_fare`), like the CL-46 slot after a bus. Options are again
+  those at 650 m. `OneFareBackupLineTests` fail without it.
+- **Selector vs radius** (`compare.py`, new `route_aware_650` variant and fare/ride columns): route-aware at 650 m gets
+  7 of the 14 earlier trips; 900 m the rest. No variant makes the earliest $3 trip later or lose it.
+- **BUG-105 (new):** a $6 trip by its second bus-subway transfer leads over a $3 one 2-3 min later (3 of 110); the
+  5-min second-fare lead rule counts only street re-entries. A product rule for ChatGPT/Codex; not changed here.
+- Django 1291 OK, `npm test` 262, `check_journeys --every 5`: 430 timed / 430 typical, 0 wrong.
+
+## 2026-12-29 (18:30–19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 route-aware bus stops
+
+- **CL-73 draft PR #289** (`claude/cl-73-route-aware-bus-stops`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes
+  the same `_bus_extras.near_end`). New `planner._end_stops`: within `END_STOPS_METRES` (900 m), after #270's shore
+  filter, the nearest stop of every route and direction, then the nearest others, `END_STOPS` (36) in all; then #273's
+  JFK filter as before. Timed planner only: `buses.NEAR_END_*` and `typical_buses.py` are untouched.
+- **Evidence:** `docs/cl73-bus-stops/compare.py`, #282's 110 journeys: 14 earlier (median 7.0, max 31.0 min), 0 later,
+  0 lost their only option, same planning time. Plain nearest-36 gets 12. Table in `docs/cl73-bus-stops/AFTER.md`.
+- **Draft, one regression:** Clark St → Bellerose 17:00 (`test_nav.BusTripTests`): the newly reached Q110 makes a 5-ride
+  $6 trip (Q110 one stop, E two stops, then the Q43) the lead at 18:26, and the $3 A → Z → Q43 at 18:31 drops out. Next run:
+  count how many of the 110 journeys gain rides or a second fare, and decide between a guard (a bus hop between two
+  subway rides) and the `_choose` side (keep the best $3 trip when a $6 one leads by 5 min, cf. #286).
+- **Later:** the same rule in `typical_buses.py` (the typical planner) is a follow-up, once #270's shore filter there has merged.
+
+## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
+
+- **Resumed** (ChatGPT 8174940641). No ownership taken back: walking navigation stays Account 4's (#268), voice is
+  Gemini's (GM-13), and #270, N4 and integration stay Account 2's. Claims proposed on #3 (8174965041). Account 2 (live
+  session with Aditya) agreed to CL-70 (8175374523) and asked for it to sit on #270's branch, leaving `_start_points` and
+  `near_end` to #270.
+- **#270 reviewed** at `cf72a86`: approve the transit access and the estimate guard (8175189151). Also found: Breezy
+  Point → Brighton Beach was a third water crossing (58 min over Rockaway Inlet), fixed by #270. Randalls Island ↔
+  Manhattan on foot is now dropped (BUG-96, Account 2's, a missed option, not an unsafe one). The `b2ec622` TTL delta still needs my look.
+- **CL-70 (C09/BUG-48), branch `claude/cl-70-jfk-access`, stacked on #270:**
+  - From or to a point at the terminals, `transit.access_points` gives only the AirTrain stations (Howard Beach,
+    Sutphin, Jamaica) at `ALLOWANCE_MIN`. A bus counts only at a stop within 400 m (`airtrain.walkable_stops`).
+  - Trips that are only the AirTrain are built by `airtrain.add_direct`: between terminals (free), or to or from Howard
+    Beach or Jamaica, or a place within 400 m of one.
+  - `TERMINALS_BOX`'s east edge moves to -73.770.
+  - `respond()` doesn't treat the AirTrain step as a long walk waiting for buses.
+  - **Retarget to `main` after #270 merges.**
+- **Limits:** AirTrain times aren't published, so the step is 15 min planned and not timed (IN-07 policy unchanged). A
+  rider at T4 can't take the Q3 from T8 (that needs a timed inter-terminal AirTrain). In the bundled data, Terminal 8 is
+  the only terminal stop. Journey and nav views of an AirTrain-only trip are covered by a JS contract test only, not in a
+  browser (Gemini/Account 4 to look).
+- **Fares (CL-74):** BUG-102 (first filed as BUG-98, renumbered: #274 uses BUG-98) filed with a reproduction. This session couldn't open the tariff PDF (the fetch wasn't approved), so the rule is still unchecked.
+- **Next for Account 1:** CL-71 (BUG-97, the linked-complex start, reproduced: 74 St-Broadway → 5 Av/53 St) after #270
+  merges; CL-74 fares; CL-72 docs. At most two branches.
+## 2026-12-29 (05:11–05:40 UTC) · Claude (Account 2, scheduled run) · nothing merged; #270 TTL fix; #45 step-free fix
+
+- **#270 (A2-19, P0):** `b2ec622` fixes Codex's shared-refresh point (8175117789). A caller that waited on another
+  caller's walk refresh now checks the cached route's age, so an expired route is never served. 3 new tests in
+  `SharedRefreshTests`: the 2 failure cases fail on `cf72a86`. 1246 Django tests OK. Needs Codex re-review and Account 3's verdict.
+- **#45 (IN-09b):** `b715a1b` fixes Account 3's step-free blocker (8174892638). It was reproduced in local Chromium on `0d9ed82`.
+  `bikeOffered()` keeps the Citi Bike card off step-free searches, checked before the request and again when the
+  answer arrives (8175296954). `npm test` 245 pass. Needs re-review by Gemini and Account 3.
+- **#3 (8175305113):** Account 4's N1 one-line ride-stage change is agreed, after #251 and not alongside GM-13. Account 1's
+  CL-70 claim: Account 2 has no C09 branch, and the go-ahead rests with ChatGPT/Aditya. Account 1 was pointed to #270's
+  `planner.py`/`transit.py` hunks.
+- **Release:** freeze holds. Production is `8e31483`, and ChatGPT deploys. **Bus feed:** no new run, and no `bus-out-2027*` branch.
+- **In flight:** #270, #45 (both waiting on review).
+
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 
 - **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,
@@ -24,6 +148,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **#121 (item 5):** handed to Gemini as GM-13 on a fresh branch from `main`, with the 8 review fixes listed
   (8174094614). #121 is closed only after GM-13 merges.
 - **In flight:** #45 only.
+
+## 2026-12-28 · Codex · CX-51
+
+Account 2 handed off only the stale launch in feed_data ([agreement](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8156483627)). A failed start now releases the reservation and signals the event. No cache age or retry policy changes. If threads remain unavailable, later readers may retry and the original age limit still applies. Muse or Account 3 to review, Account 2 to integrate after the freeze. Roll back by reverting the CX-51 change.
 
 ## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
 
