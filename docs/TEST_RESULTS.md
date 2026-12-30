@@ -13,6 +13,8 @@ Offline, 2017 test timetable, `PYTHONHASHSEED=0`, sockets blocked for the script
 - `twins_classify.py` (#283) on its 46 cases: 43 pairs → 25; the 17 trade-offs identical; 763, 1339, 1439, 1519 kept.
 - `docs/cl77-dearer-twins/count_drops.py`: 27 of 2,150 journeys lose one option each, each with one kept option no
   worse in every way.
+- Rebaselined after #285 on `1ca687a` (offline, seed 0): 27 journeys, 28 options dropped (1247 drops both $6
+  versions); each still with one kept option no worse in every way. `test_dearer_twins`: 15 OK.
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.

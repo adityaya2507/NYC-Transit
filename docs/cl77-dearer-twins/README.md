@@ -36,6 +36,7 @@ it to ChatGPT. Four such pairs remain in BUG-100's list (cases 122, 832, 904, 17
 |---|---|---|
 | `twins_classify.py` on the 46 listed cases (#283) | 43 pairs: 22 dominated, 4 "covered", 17 trade-offs | 25 pairs: **the 17 trade-offs (identical)**, the 4 "covered" ones kept (763, 1339, 1439, 1519: under the corrected rule no single option covers them, as Codex found), and 4 that board another first line (kept, above) |
 | `count_drops.py`, all 2,150 journeys | | **27 journeys lose one option each** (1.3%): 26 are $6 against $3, 1 is $9 against $6; 19 are exact twins (same times and changes), the other 8 are also 2–12 min slower. Each of the 27 has one kept option no worse in every way (checked). List: `drops-main-f6e69a6.jsonl` |
+| `count_drops.py` again on `1ca687a` (`main` with the safety release, #285's fixed tie order, #288 and #290/#295) | | **27 journeys, 28 options.** Case 1247 now drops both $6 versions of SI > SIF > N > 1 beside the $3 one: it's the BUG-104 case, now the same on every worker. 891 no longer has a twin, and 941 has a new one ($6 2 > 4 walking 442 m beside $3 2 > 4 walking 192 m). Every drop still has one kept option no worse in every way. List: `drops-1ca687a.jsonl` |
 | `check_journeys`, timed (before: Account 2's run on `1457264`, same planner) | 0 wrong, 13 step-free refused | 0 wrong, 13 step-free refused |
 | `check_journeys`, typical | 0 wrong, 3 refused | 0 wrong, 3 refused |
 
