@@ -137,17 +137,50 @@ body.navigating #map { position: fixed; inset: 0; }
 @media (prefers-reduced-motion: reduce) { #map.nav-rotated, .nav-ctl .icon { transition: none; } }
 
 /* ---------- place search suggestions ---------- */
-.place-option { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 4px 10px; min-height: 48px; padding: 9px 12px; }
-.place-option > .icon { width: 18px; height: 18px; margin-top: 2px; flex: none; color: var(--muted); grid-column: 1; grid-row: 1; }
+.map-results:not(:empty) {
+  padding: 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+}
+.place-option {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 4px 10px;
+  min-height: 52px; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.place-option:hover { background: var(--surface-2); border-color: transparent; }
+.place-option:hover > .icon, .place-option[aria-selected="true"] > .icon { color: var(--accent); }
+.place-option > .icon { width: 18px; height: 18px; margin-top: 2px; flex: none; color: var(--muted); grid-column: 1; grid-row: 1; transition: color var(--fast); }
 .place-option > span:not(.icon):not(.station-lines) { display: grid; gap: 2px; min-width: 0; grid-column: 2; }
-.place-option strong { font-size: var(--fs-subhead); font-weight: var(--fw-semibold); line-height: 1.25; }
-.place-option .meta { font-size: var(--fs-footnote); line-height: 1.3; white-space: normal; }
-.place-option .station-lines { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-left: 0; margin-top: 2px; max-width: none; justify-content: flex-start; }
-.place-option[aria-selected="true"] { background: var(--surface-2); }
-.place-option .icon { width: 18px; height: 18px; flex: none; color: var(--muted); }
-.place-option.here strong { color: var(--accent); }
-.search-corrected { text-transform: none !important; letter-spacing: 0 !important; font-style: italic; }
-.place-loading { padding: 6px 10px; margin: 0; }
+.place-option strong { font-size: var(--fs-body); font-weight: var(--fw-semibold); line-height: 1.28; letter-spacing: -0.01em; color: var(--ink); }
+.place-option .meta { font-size: var(--fs-footnote); line-height: 1.35; color: var(--muted); white-space: normal; }
+.place-option .station-lines { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-left: 0; margin-top: 3px; max-width: none; justify-content: flex-start; }
+.place-option[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.place-option.here > .icon, .place-option.here strong { color: var(--accent); }
+.place-option.saved > .icon { color: var(--star); }
+.search-corrected {
+  padding: 6px 10px 4px; margin: 0; font-size: var(--fs-caption); font-weight: var(--fw-medium);
+  color: var(--muted); text-transform: none !important; letter-spacing: 0 !important; font-style: italic;
+}
+.place-loading {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 12px; margin: 0;
+  font-size: var(--fs-footnote); color: var(--muted);
+}
+.place-loading::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--accent); opacity: .75; animation: nav-pulse 1s ease-in-out infinite;
+}
+.place-problem {
+  margin: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2);
+  font-size: var(--fs-footnote); line-height: 1.4; color: var(--muted);
+}
+.place-problem.is-offline, .place-problem.is-error { background: var(--planned-bg); color: var(--planned); }
+@keyframes nav-pulse { 0%, 100% { transform: scale(.85); opacity: .45; } 50% { transform: scale(1.1); opacity: .95; } }
 
 /* ---------- buses ---------- */
 .bullet.bus { border-radius: 6px; width: auto; min-width: 2.6em; padding: 0 .35em; }
@@ -302,4 +335,49 @@ body.navigating .nearby-pin, body.navigating .entrance-pin { opacity: .35; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-progress-fill { transition: none; }
+
+/* ---------- route comparison & planner cards: visual hierarchy and mobile fit ---------- */
+.trip-option {
+  border-radius: 14px;
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+.trip-option-open { gap: 6px; padding: 12px 14px 8px; }
+.trip-option-head {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; min-width: 0;
+}
+.trip-option .trip-minutes, .alt-option .trip-minutes, .route-card-time {
+  font-size: var(--fs-title3); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.trip-option .trip-fare, .alt-option .trip-fare, .route-card-fare {
+  font-size: var(--fs-subhead); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums;
+  color: var(--ink); margin-left: auto;
+}
+.trip-option .trip-when-line { gap: 3px 6px; line-height: 1.35; }
+.trip-option .trip-when-line .trip-sep { display: none; }
+.trip-option .trip-when-line .trip-eta {
+  flex-basis: 100%; font-variant-numeric: tabular-nums; color: var(--muted);
+}
+.trip-route-words { margin: 2px 0; font-size: var(--fs-subhead); line-height: 1.35; }
+.trip-flags { flex-wrap: wrap; gap: 6px 10px; padding: 0 10px 8px 14px; }
+.trip-flags:empty { display: none; padding: 0; }
+.trip-details-toggle {
+  min-height: 40px; padding: 6px 10px; border-radius: var(--radius-sm); font-weight: var(--fw-medium);
+}
+.trip-details-toggle:hover { background: var(--surface-2); color: var(--ink); }
+.alt-option .trip-option-open > .meta:last-child { margin-top: 2px; line-height: 1.35; }
+@media (max-width: 760px) {
+  .trip-option-open { padding: 12px 13px 6px; gap: 5px; }
+  .trip-details-toggle { min-height: 44px; }
+  .alt-option .trip-flags { padding: 0 8px 6px 13px; }
+}
+@media (max-width: 380px) {
+  .trip-option-open { padding: 10px 12px 6px; gap: 5px; }
+  .trip-option .trip-minutes, .alt-option .trip-minutes, .route-card-time { font-size: 1.125rem; }
+  .trip-flags { padding: 0 8px 6px 12px; }
+  .place-option { padding: 9px 10px; gap: 3px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .place-loading::before { animation: none; }
+  .trip-option, .place-option, .place-option > .icon { transition: none; }
 }
