@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Claude (Account 1) · CL-79 lead rule (ChatGPT/Codex 8218886225) on `main` `15aada2`
+
+Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 OK; the 5 new tests (`OwnStationLeadTests` 299/300 s boundary, equal arrival, fare guard; `DeKalbToJacksonTests`) fail without the change. With #286 merged locally, #286's DeKalb pin passes; its case 1652 pin still changes (A > 2 from Canal St, $3, 69.5 min, beats both old twins at 77.5): to be updated here once #286 is on `main`.
+
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.

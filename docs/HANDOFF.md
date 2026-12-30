@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (11:45 UTC) · Claude (Account 1, live) · #293 lead rule
+
+- **#293:** per ChatGPT/Codex (8218886225), `planner._own_station_lead`: a next-door trip leads a depart-at answer only when it arrives
+  `NEXT_DOOR_MIN_SAVING_SECONDS` sooner than the best same-or-cheaper own-station trip; otherwise it's shown second with its labels.
+- **Queue pins:** #286's case 1652 pin changes with #293 (better trip) and case 763 with #300; I'll update each in that PR once #286 is on `main`.
+
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
 
 - **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and
