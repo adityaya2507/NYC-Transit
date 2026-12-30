@@ -109,6 +109,8 @@ export function startNavigation(opts) {
     try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
   }
   let rerouting = false;
+  let rerouteFailed = false; // no new route the last time: "rerouting" and the turns already said aren't said again (N7)
+  let ended = false; // answers still on their way after End change nothing (N8)
   const countOnce = oncePerJourney(track); // usage events sent at most once for this journey
   let routeProblem = ""; // "" | "offline" | "down": couldn't get a new walking route, kept the last good one
   // Checked walking routes per stage, kept with the saved trip so a refresh or a dropped
@@ -341,15 +343,27 @@ export function startNavigation(opts) {
   };
 
   function persist() {
+    if (ended) return;
     save({ option, from: opts.from, to: opts.to, stage: index, shift, routes: goodRoutes });
   }
 
   /** Keep a checked route for this stage (only street routes, never a straight-line guess). */
-  function remember(walk) {
+  function remember(walk, at = index) {
     if (walk?.estimated || !(walk?.geometry?.length > 1)) return;
     const { geometry, steps, distance_m: distance, duration_s: duration } = walk;
-    goodRoutes[index] = { geometry, steps, distance_m: distance, duration_s: duration };
+    goodRoutes[at] = { geometry, steps, distance_m: distance, duration_s: duration };
     persist();
+  }
+
+  /** Save the streets for the walks still ahead too, one at a time, so the walk from the station exit has them even if
+   * the page is reloaded underground (N6). A walk that can't be fetched now is asked for again when you get to it. */
+  async function saveWalksAhead() {
+    for (let i = index + 1; i < stages.length && !ended; i += 1) {
+      const { kind, leg } = stages[i];
+      const ends = kind === "walk" && !goodRoutes[i] && !leg.route?.geometry ? walkEnds(leg) : null;
+      if (!ends) continue;
+      try { remember(await fetchWalk(ends.from, ends.to), i); } catch (_) { /* later, then */ }
+    }
   }
 
   /** Drop this stage's saved route: the server says there's no walking path there at all. */
@@ -375,14 +389,14 @@ export function startNavigation(opts) {
     try {
       // The way you picked (an "other way"), unless you've since left it.
       const walk = !fromPoint && s.leg.route?.geometry ? s.leg.route : await fetchWalk(start, ends.to);
-      if (forIndex !== index) return;
+      if (ended || forIndex !== index) return;
       landChecked = walk.estimated === true;
       if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
       route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
       routeProblem = "";
       remember(walk);
     } catch (err) {
-      if (forIndex !== index) return;
+      if (ended || forIndex !== index) return;
       if (err?.status === NO_WALK_STATUS) forget(forIndex);
       // The last checked route for this walk if we have one (saved before a refresh or a lost connection). Otherwise
       // a straight-line guide, always labelled as such, but only on the server's word that it stays on land. With no
@@ -402,6 +416,13 @@ export function startNavigation(opts) {
   function go(i, { speak = true } = {}) {
     index = Math.max(0, Math.min(stages.length - 1, i));
     // A new stage (out of the subway, off a bus): don't let old fixes drag the dot back.
+    if (stage().kind === "walk" && stages[index - 1]?.kind === "ride") {
+      // The last position is from before the ride: with it, the walk from the exit opened on "Arrive" (N3).
+      fix = null;
+      lastFix = null;
+      shown = null;
+    }
+    rerouteFailed = false;
     smoothed = null;
     walkFix = null;
     fixFilter.last = null;
@@ -548,31 +569,35 @@ export function startNavigation(opts) {
       return;
     }
     const off = offRouteCheck(offState, p.offset, fix.accuracy, Date.now());
+    if (!off.off) rerouteFailed = false; // back on the route
     if (off.reroute && !rerouting && settings.reroute) {
       rerouting = true;
       track("nav_reroute"); // an attempt: sent when you leave the route, before the new walk is fetched (may fail or be offline)
-      say(t("nav.rerouting"), "info"); // never cuts off a turn
+      if (!rerouteFailed) say(t("nav.rerouting"), "info"); // never cuts off a turn
       render(g, true);
       const ends = walkEnds(stage().leg);
       const from = { lat: fix.lat, lon: fix.lon };
       const forIndex = index;
       let landChecked = false;
       (navigator.onLine === false ? Promise.reject(new Error("offline")) : fetchWalk(from, ends.to)).then((walk) => {
-        if (forIndex !== index) return;
+        if (ended || forIndex !== index) return;
         landChecked = walk.estimated === true;
         if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
         route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
         routeProblem = "";
         remember(walk);
+        rerouteFailed = false;
+        spoken.clear(); // a new route: its cues are all new
       }).catch(() => {
-        if (forIndex !== index) return;
+        if (ended || forIndex !== index) return;
         // Never trade a checked street route for a straight line: keep it and say so. A straight-line guide is
         // refreshed from where you are now only if the server says that line stays on land too (N9).
         if (route?.estimated) route = landChecked ? straightRoute(from, ends.to) : null;
         routeProblem = problemOf();
+        rerouteFailed = true;
       }).finally(() => {
         rerouting = false;
-        spoken.clear();
+        if (ended) return;
         drawRoute();
         if (route && routeFor === index) walkUpdate();
         else render();
@@ -955,6 +980,7 @@ export function startNavigation(opts) {
   }
 
   function stop() {
+    ended = true;
     stopWatching();
     timers.forEach(clearInterval);
     voice.cancel();
@@ -988,6 +1014,7 @@ export function startNavigation(opts) {
   }, 5000));
   timers.push(setInterval(loadDepartures, ARRIVALS_POLL_MS));
   go(index, { speak: false });
+  saveWalksAhead();
   if (settings.orientation === "heading") setHeadingUp(true);
   say(stages[index].kind === "walk" ? t("nav.starting", { place: placeName(lastTo()) }) : stageSpeech());
   return { stop, stage: () => stage(), state: () => ({ index, fix, route, follow, headingUp, walked: progressAt, routeProblem, verified: !!route && !route.estimated, doneLength: doneLine?.getLatLngs().length || 0 }) };
