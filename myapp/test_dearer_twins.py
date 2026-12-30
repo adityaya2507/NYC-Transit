@@ -1,7 +1,9 @@
 """CL-77 / BUG-100: an option that only costs more isn't offered beside a cheaper one; one that saves walking stays.
 
 Codex's acceptance criteria on #283 (8186490213): case 280 shows the $3 trip only; cases 1579 and 1652 keep the $6
-twin that halves the walk, after the $3 one. 1652 changes with CL-75 (#292), so case 210 stands in for it.
+twin that halves the walk, after the $3 one. 1652 changes with CL-75 (#292), so case 210 also stands in for it.
+CL-75 is out of `main` (#310), so 1652 is a trade-off again; its pin for after CL-75 (A > 2 > SIF > SI, $3, 301 m,
+arriving 22:23; Codex on #286, 8223588310) goes back in with CL-75.
 """
 from datetime import datetime
 from unittest.mock import patch
@@ -12,12 +14,10 @@ from . import buses, journey_checks, planner, timetable
 from . import transit as tr
 
 DOMINATED_CASE = 280  # Avenue N -> Astoria-Ditmars, arrive by: F > N changing at Herald Sq ($3) or out to Prince St ($6)
-# The $6 twin walks 282 m instead of 576 m (3 > W > ferry), and 211 m instead of 378 m (E > Q). Codex's second case,
-# 1652, gets a better $3 trip with CL-75 (#292: A > 2 to the ferry, 301 m), so 210 stands in for it: no ferry.
-TRADE_OFF_CASES = (1579, 210)
+# The $6 twin walks 282 m instead of 576 m (3 > W > ferry), 288 m instead of 576 m (C > R > ferry, case 1652), and
+# 211 m instead of 378 m (E > Q, case 210, no ferry: it stands in for 1652 once CL-75 gives 1652 a better $3 trip).
+TRADE_OFF_CASES = (1579, 1652, 210)
 # Codex on #286: the $6 one-change trip walks least of the one-change trips; walking less still needs more changes
-# Codex on #286 (8223588310): pin 1652's improved one-fare trip, (fare, lines, metres walked, arrival)
-IMPROVED_CASE = (1652, (3.0, ["A", "2", "SIF", "SI"], 301, "22:23"))
 NOT_COVERED_CASES = {763: (["E", "2"], 288), 1519: (["A", "R"], 160)}
 BEDFORD_PARK, EIGHTH_ST_NYU = "211", "16"
 DEKALB_AV, JACKSON_AV = "26", "433"
@@ -126,15 +126,8 @@ class MatrixTwinTests(SimpleTestCase):
             options = self.answer(index)
             self.assertIn((6.0, routes, walk_m), [(o["fare"]["total"], o["routes"], o["walk_m"]) for o in options], index)
 
-    def test_case_1652_gets_the_shorter_one_fare_walk_to_the_ferry(self):
-        index, (fare, routes, walk_m, arrive) = IMPROVED_CASE
-        options = self.answer(index)
-        shown = [(o["fare"]["total"], o["routes"], o["walk_m"],
-                  datetime.fromtimestamp(o["arrive_at"], timetable.NEW_YORK).strftime("%H:%M")) for o in options]
-        self.assertEqual(shown[0], (fare, routes, walk_m, arrive), shown)
-
     def test_no_option_only_costs_more(self):
-        for index in (DOMINATED_CASE, *TRADE_OFF_CASES, IMPROVED_CASE[0], *NOT_COVERED_CASES):
+        for index in (DOMINATED_CASE, *TRADE_OFF_CASES, *NOT_COVERED_CASES):
             options = self.answer(index)
             self.assertEqual(planner._drop_dearer_twins(options), options, index)
 

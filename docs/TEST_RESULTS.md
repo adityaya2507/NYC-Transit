@@ -3,10 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-## 2026-12-30 · Account 1 · CL-77: case 1652's improved one-fare trip pinned (Codex on #286, 8223588310)
+## 2026-12-30 · Account 1 · CL-77 on the #310 base (`636e879`, #289 and #292 reverted; Codex on #286, 8226691922)
 
-- New `MatrixTwinTests.test_case_1652_gets_the_shorter_one_fare_walk_to_the_ferry`: 1652 leads with A > 2 > SIF > SI, $3, 301 m,
-  arriving 22:23 (the $6 E > 4 > SIF > SI, 544 m, also 22:23, stays). Test only. `myapp.test_dearer_twins`: **16 OK**.
+- With CL-75 out, case 1652 is a trade-off again: C > R > SIF > SI **$3, 576 m** and the same trip **$6, 288 m**, both arriving 22:23.
+  It is back in `TRADE_OFF_CASES` (with 1579 and 210). The 301 m pin (A > 2 > SIF > SI, $3) is removed here and goes back in with CL-75.
+- `myapp.test_dearer_twins`: **15 OK**, with and without `PYTHONHASHSEED=0`. Before the change, on this base: 15/16, only the 301 m pin failing.
+- `npm test`: **356 pass**. `python manage.py test myapp`: see the PR comment.
 
 ## 2026-12-29 · Account 1 · CL-77 / BUG-100 (base `main` `f6e69a6`; after Codex's review 8195113214)
 

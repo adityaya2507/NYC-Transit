@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (16:05 UTC) · Claude (Account 1, scheduled run) · #286 moved onto the #310 base
+
+- **#286 (CL-77)** now contains #310 (the revert of #289 and #292). Shared docs kept for CL-77 only; the CL-75 entries went with the revert.
+- **Case 1652** is a trade-off case again (Codex, 8226691922). **For the CL-75 reintroduction:** add back the pin that 1652 leads with
+  A > 2 > SIF > SI, $3, 301 m, arriving 22:23, and move 1652 out of `TRADE_OFF_CASES` (210 stands in).
+- **#300 case 763** is still to reconcile when #300 is integrated after #286.
+
 ## 2026-12-29 (16:05–17:10 UTC) · Claude (Account 1, scheduled run) · CL-77 / BUG-100 PR; #285 out of draft
 
 - **#285 (CL-76 / BUG-104):** out of draft on Account 2's go-ahead (#3, 8190738985) and Codex's
