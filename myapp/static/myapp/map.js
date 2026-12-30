@@ -135,6 +135,7 @@ let journeyDot = null;
 let stationPanel = null; // {id, timers}
 const PLAN_DEDUPE_MS = 2000; // the same trip asked twice in a row (two change events) is planned once
 let lastPlan = { key: "", at: 0 };
+let reconnected = false; // the connection came back, and the plan shown may still be the saved one
 let planSeq = 0;
 
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -1099,7 +1100,7 @@ function updateTripUrl() {
   URL_KEYS.forEach((key) => url.searchParams.delete(key));
   for (const [end, place] of [["from", tripFrom], ["to", tripTo]]) {
     if (place?.id) url.searchParams.set(end, place.id);
-    else if (isPoint(place) && !place.here) {
+    else if (isPoint(place) && !place.here && !place.savedHere) { // where the rider is, or was, never goes in a link
       url.searchParams.set(`${end}_lat`, place.lat);
       url.searchParams.set(`${end}_lon`, place.lon);
       const label = placeName(place) || coordLabel(place);
@@ -1162,6 +1163,7 @@ async function shareTrip() {
 }
 
 async function maybePlan() {
+  if (navigator.onLine === false) reconnected = false;
   updateTripUrl();
   renderQuickPicks();
   closeTripDetail();
@@ -1442,6 +1444,7 @@ function renderTripOptions() {
     back.prepend(icon("arrow-left"));
     back.addEventListener("click", () => {
       closeTripDetail();
+      if (refreshAfterReconnect()) return;
       const card = [...box.querySelectorAll(".alt-option")].find((node) => node.__option === chosen);
       card?.querySelector(".trip-option-open")?.focus();
     });
@@ -1543,6 +1546,17 @@ async function openTripDetail(option, { quiet = false } = {}) {
 
 function renderTripDetail() {
   if (tripResult) renderTripOptions();
+}
+
+/** The connection came back: plan again if the page shows a saved plan or none. Never under a rider who has a trip open
+ * or is on the way: that waits until they're back at the list. Returns whether it planned. */
+function refreshAfterReconnect() {
+  if (!reconnected || journey || !(tripFrom && tripTo && !tripOption && !navigation && !tripFrom.savedHere)) return false;
+  reconnected = false;
+  if (tripResult && !tripResult.saved_at) return false;
+  lastPlan = { key: "", at: 0 };
+  maybePlan();
+  return true;
 }
 
 /** Back to the plain list: no option chosen (the top one is still drawn). */
@@ -2194,7 +2208,7 @@ $("trip-time").addEventListener("change", maybePlan);
 $("trip-share").addEventListener("click", shareTrip);
 document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode, !tripModes.has(b.dataset.mode))));
 $("line-pick").addEventListener("change", (event) => setFocus(event.target.value || null));
-$("trip-back").addEventListener("click", closeTripDetail);
+$("trip-back").addEventListener("click", () => { closeTripDetail(); refreshAfterReconnect(); });
 $("trip-start").addEventListener("click", () => openNavigation());
 document.querySelectorAll(".travel-btn").forEach((b) => b.addEventListener("click", () => setTravel(b.dataset.travel)));
 $("nav-settings-open").addEventListener("click", () => openNavSettings());
@@ -2231,10 +2245,5 @@ initShell({ onLanguage: () => {
   renderQuickPicks();
   setPanel(!$("map-panel").classList.contains("collapsed"));
 } });
-window.addEventListener("online", () => {
-  if (tripFrom && tripTo && (!tripResult || tripResult.saved_at) && !tripOption && !navigation && !tripFrom.savedHere) {
-    lastPlan = { key: "", at: 0 };
-    maybePlan();
-  }
-});
+window.addEventListener("online", () => { reconnected = true; refreshAfterReconnect(); });
 start();
