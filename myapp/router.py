@@ -117,6 +117,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     # The search asks for the same change times over and over (1.7 million calls for one arrive-by trip from
     # Pelham Bay Park to South Ferry, ~1,200 distinct answers), so remember them for this search (A2-16).
     change_memo = {}
+    allowed_memo = {}  # route name -> allowed: asked once per search, not once per route pattern per round
     closed_stops = options.closed_stops or {}
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
@@ -166,11 +167,16 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         labels.append(current)
         free_previous, free_current = free_labels[k - 1], {}
         free_labels.append(free_current)
-        queue = {}
+        queue = {}  # route index -> [first, last] index of its stops marked last round
         for sid in marked:
             for ri, i in serving.get(sid, ()):
-                if i < queue.get(ri, INF):
-                    queue[ri] = i
+                span = queue.get(ri)
+                if span is None:
+                    queue[ri] = [i, i]
+                elif i < span[0]:
+                    span[0] = i
+                elif i > span[1]:
+                    span[1] = i
         improved = set()
         goal_labels = {}
         goal_rides = {}  # rides to a goal, or to a station with a passage to one, that `best` didn't take
@@ -179,9 +185,12 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         # of two equally quick ways to a station, the first one scanned wins. Without a fixed order, the same
         # request could get different options on different workers or after a restart.
         for ri in sorted(queue):
-            first = queue[ri]
+            first, last = queue[ri]
             r = routes[ri]
-            if not allowed(r.route):
+            ok = allowed_memo.get(r.route)
+            if ok is None:
+                ok = allowed_memo[r.route] = bool(allowed(r.route))
+            if not ok:
                 continue
             trip, board, via = None, None, None  # via: the untolled walk it boarded from, if not previous's label
             starts_, offsets = r.starts, r.offsets
@@ -194,6 +203,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 # Not on a train yet, and nothing here to board from: this stop can change nothing (CL-88). Most stops
                 # the scan visits are like this, so they skip the filter and the label lookups below.
                 if trip is None and sid not in previous and (free_walks is None or sid not in free_walks):
+                    if i > last:
+                        break  # past the last stop marked last round, not on a train: nothing further can board
                     continue
                 if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
                     trip = None

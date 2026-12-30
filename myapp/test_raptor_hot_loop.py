@@ -112,3 +112,51 @@ class StepFreeRequest(SimpleTestCase):
         # A few lookups outside the search (start and end platforms, passages) are fine; before CL-88 the search
         # itself asked again at every stop it passed, thousands of times for the busiest stations.
         self.assertLess(max(looked_up.values()), 10, looked_up.most_common(3))
+
+
+class _Visits(list):
+    """A route's stop list that counts how many times the scan reads it."""
+
+    def __init__(self, stops):
+        super().__init__(stops)
+        self.reads = 0
+
+    def __getitem__(self, i):
+        self.reads += 1
+        return super().__getitem__(i)
+
+
+class ScanEndsWhereNothingCanBoard(SimpleTestCase):
+    """CL-90: a route scanned with no train on, past the last stop marked in the previous round, can change nothing:
+    none of the stops after it has a label to board from. The scan ends there instead of running to the route's end."""
+
+    def test_a_missed_line_is_not_scanned_to_its_end(self):
+        stops = ["S"] + [f"X{n}" for n in range(40)] + ["G"]
+        route = _line("A", stops, trips=1)
+        counted = route.stops = _Visits(stops)
+        # The only train has left S before the rider gets there: nothing can be boarded anywhere on A.
+        journeys = router.raptor([route], router.index_routes([route]), {}, [("S", 3600)], {"G": 0}, 7 * H)
+        self.assertEqual(journeys, [])
+        self.assertLessEqual(counted.reads, 2)  # S, then the scan ends; before CL-90, all 42 stops were read
+
+    def test_a_later_marked_stop_still_boards(self):
+        # Two starts on the same line: S misses the train, Q (further on) catches it. The scan must reach Q.
+        routes = [_line("A", ["S", "P", "Q", "R", "G"], trips=1)]
+        journeys = router.raptor(routes, router.index_routes(routes), {}, [("S", 3600), ("Q", 0)], {"G": 0}, 7 * H)
+        self.assertEqual([[(p[1].route, p[3], p[4]) for p in j["parts"] if p[0] == "ride"] for j in journeys],
+                         [[("A", 2, 4)]])
+
+
+class RouteFilterAskedOncePerName(SimpleTestCase):
+    """CL-90: `Options.allowed` depends only on the route's name, so a search asks it once per name, not once per route
+    pattern in every round (about 1.9 million calls in 358 searches of the matrix)."""
+
+    def test_each_name_is_asked_once(self):
+        routes = [_line("A", ["S", "P", "Q"]), _line("A", ["Q", "P", "S"]), _line("B", ["P", "X", "G"], first=7 * H + 300),
+                  _line("B", ["Q", "X", "G"], first=7 * H + 400), _line("C", ["X", "G"], first=7 * H + 900)]
+        asked = Counter()
+        journeys = router.raptor(routes, router.index_routes(routes), {}, [("S", 0)], {"G": 0}, 7 * H,
+                                 router.Options(allowed=lambda name: asked.update([name]) or name != "C"))
+        self.assertTrue(journeys)
+        self.assertTrue(all(p[1].route != "C" for j in journeys for p in j["parts"] if p[0] == "ride"))
+        self.assertEqual(dict(asked), {"A": 1, "B": 1, "C": 1})
