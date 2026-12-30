@@ -321,7 +321,8 @@ def leave_by(journey, target, change, routes=(), serving=None, closed_stops=None
     off well before it needs to (the Q from 34 St-Herald Sq at 17:05 to be at Parkside Av by 17:45, though the 17:11
     makes it). The last train moves to the latest of its line between the same two stations that, with the walks
     after it, still arrives by `target`; then every earlier train to the latest that makes its connection
-    (`_leave_late`). Same lines, stops and walks; only the times move. Returns a new journey (the one given, found
+    (`_leave_late`). Same lines, stops and walks; only the times move. Only when the first train leaves later: a
+    later last train with the same start would just be a longer wait on the way. Returns a new journey (the one given, found
     by a search that may be reused, is left as it was); a late trip, or one already as late as it can be, comes
     back unchanged."""
     if journey["arrive"] > target:
@@ -367,7 +368,15 @@ def leave_by(journey, target, change, routes=(), serving=None, closed_stops=None
                 parts[k] = ("walk", p[1], p[2], p[3] + shift, p[4] + shift, p[5])
     moved = _leave_late(dict(journey, parts=parts), change, routes, serving, closed_stops)
     moved["arrive"] = _arrival(moved["parts"]) + moved["final_walk"]
+    if _first_departure(moved) <= _first_departure(journey):
+        return journey  # no later start, so a later last train only adds a wait (Codex on #295: 20 min at x)
     return moved
+
+
+def _first_departure(journey):
+    """When a journey's first train leaves (seconds of the day)."""
+    _, r, trip, i, _ = next(p for p in journey["parts"] if p[0] == "ride")
+    return r.starts[trip] + r.offsets[i]
 
 
 MAX_RECONSTRUCT_STEPS = 64  # a journey has at most MAX_ROUNDS rides and a walk before each

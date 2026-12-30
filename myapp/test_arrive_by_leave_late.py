@@ -58,6 +58,15 @@ class LeaveByTests(SimpleTestCase):
         self.assertEqual(moved["parts"][1][2], 1)
         self.assertLessEqual(moved["arrive"], target)
 
+    def test_a_later_last_train_with_the_same_start_is_not_taken(self):
+        """Codex on #295: A runs once (10:00 s -> 10:15 x); B x -> z takes 10 min at 10:20, 10:30, 10:40. By 10:50,
+        moving B to 10:40 keeps the 10:00 start and only adds a 20-minute wait at x: the original stays."""
+        a = router.Route(route="A", direction="N", stops=["s", "x"], offsets=[0, 900], starts=[36000])
+        b = router.Route(route="B", direction="N", stops=["x", "z"], offsets=[0, 600], starts=[37200, 37800, 38400])
+        j = journey([("start", "s", 0, 36000), ride(a, 0, 0, 1), ride(b, 0, 0, 1)])
+        self.assertEqual(j["arrive"], 37800)
+        self.assertIs(router.leave_by(j, 39000, no_change, [a, b], {"s": [(0, 0)], "x": [(1, 0)]}), j)
+
     def test_a_late_trip_and_one_already_latest_are_unchanged(self):
         a = line("A", ["s", "z"], [0, 1500], 36000)
         j = journey([("start", "s", 0, 36000), ride(a, 2, 0, 1)])
