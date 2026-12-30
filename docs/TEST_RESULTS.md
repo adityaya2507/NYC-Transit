@@ -3,6 +3,16 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-87: paired replay of `7f08760` (45 min cheapest-fare allowance, no loops)
+
+- All 2,150 matrix cases against `main` `067c2f6`. Offline, seed 0, buses preloaded. `journey_checks.problems_with` was run on every answer.
+  - **45 answers change.** 41 now offer a cheaper fare (mostly $6 → $3, two $9 → $3, 804 $7.25 → $6). The other 4 swap a trip for one at the same fare that is no later.
+  - 0 cheapest fares up, 0 options lost at the cheapest fare, 0 cases arriving later, 0 cases losing every option.
+- **How much slower the added cheapest trip is** than the best: 8 are within 0 min, 4 within 15 min, 30 between 16 and 30 min, and 3 between 36 and 37 min. So 33 rely on the new 45 min allowance (`CHEAPER_FARE_SLACK_SECONDS`). That is the product choice flagged for ChatGPT on #309.
+- **Journey checks:** 2 problems, both "no options" (cases 796 and 2012). Both also have no options on `main`, and `journey_checks.run` treats them as refused (no station on foot). **Case 369's loop is gone.**
+- Planning time p50 590 → 475 ms, p95 2,968 → 2,033 ms. The baseline ran beside another replay, so this only shows the change is no slower.
+- `myapp.test_cheapest_survives`: **18 OK**. `python manage.py test myapp` at `2b08f4a`: **1370 OK** (8 skipped).
+
 ## 2026-12-30 · Account 1 · CL-87: paired replay of `5caef6b`, then one boat later for the cheapest fare
 
 - **Replay of `5caef6b`** against `main` `067c2f6`: all 2,150 cases, offline, seed 0, buses preloaded.
