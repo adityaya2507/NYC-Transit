@@ -207,21 +207,34 @@ test("step-free offline gate: ordinary and legacy saves are never offered or res
   assert.equal(savedPlanSuits(sfRestored, { stepFree: true }), true);
   assert.equal(savedPlanSuits(sfRestored, { stepFree: false }), true);
 
-  // Case 6: map.js wires savedPlanSuits across same-trip fallback, backups, quick picks, stale elevator notice, and honest empty state.
+  // Case 6: map.js wires savedPlanSuits, neutral savedHere labels, and !tripOption / !tripFrom.savedHere online guards.
   const mapSrc = fs.readFileSync(path.join(DIR, "map.js"), "utf8");
   assert.match(mapSrc, /savedPlanSuits\(saved,\s*\{\s*stepFree\s*\}\)/);
   assert.match(mapSrc, /savedPlans\(Date\.now\(\),\s*globalThis\.localStorage,\s*\{\s*stepFree\s*\}\)/);
   assert.match(mapSrc, /savedPlanSuits\(savedPlan\(trip\.from,\s*trip\.to\),\s*\{\s*stepFree\s*\}\)/);
   assert.match(mapSrc, /savePlan\(tripFrom,\s*tripTo,\s*\{\s*\.\.\.result,\s*step_free_request:\s*stepFree\s*\}\)/);
   assert.match(mapSrc, /offline\.noStepFreeSaved/);
+  assert.match(mapSrc, /offline\.savedLocation/);
   assert.match(mapSrc, /warn\.elevatorsUnavailable/);
   assert.match(mapSrc, /"trip-step-free"\)[\s\S]*renderQuickPicks\(\);\s*maybePlan\(\)/);
+  assert.match(mapSrc, /!tripOption\s*&&\s*!navigation\s*&&\s*!tripFrom\.savedHere/);
+
+  // Saving from live "My location" (here: true) strips here and "My location" name so backups never masquerade as live location.
+  const hereOrigin = { here: true, lat: 40.6782, lon: -73.9442, name: "My location" };
+  savePlan(hereOrigin, firstAv, { options: [{ minutes: 32 }], step_free_request: true }, now + 700, store);
+  const savedHereEntry = savedPlans(now + 1000, store, { stepFree: true }).find((p) => p.to?.id === "119");
+  assert.ok(savedHereEntry, "saved entry present");
+  assert.equal(savedHereEntry.from?.here, undefined, "saved backup must never preserve here: true");
+  assert.equal(savedHereEntry.from?.name, undefined, "saved backup must not store literal My location name");
+  assert.equal(savedHereEntry.from?.savedHere, true);
+  assert.equal(savedHereEntry.from?.lat, 40.6782);
 
   const prevLang = getLang();
   try {
     for (const lang of ALL_LANGS) {
       setLang(lang);
       assert.ok(t("offline.noStepFreeSaved").trim().length > 0, `${lang} offline.noStepFreeSaved present`);
+      assert.ok(t("offline.savedLocation").trim().length > 0, `${lang} offline.savedLocation present`);
       assert.ok(t("warn.elevatorsUnavailable").trim().length > 0, `${lang} warn.elevatorsUnavailable present`);
     }
   } finally {

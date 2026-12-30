@@ -44,8 +44,8 @@ const SAVED_PLANS = 5;
 const planKey = (from, to) => JSON.stringify([from?.id || [from?.lat, from?.lon], to?.id || [to?.lat, to?.lon]]);
 const briefPlace = (p) => (p ? {
   ...(p.id ? { id: p.id } : {}),
-  ...(p.name ? { name: p.name } : {}),
-  ...(p.here ? { here: true } : {}),
+  ...(!p.here && p.name ? { name: p.name } : {}),
+  ...(p.here ? { savedHere: true } : {}),
   ...(Number.isFinite(p.lat) && Number.isFinite(p.lon) ? { lat: p.lat, lon: p.lon } : {}),
 } : null);
 

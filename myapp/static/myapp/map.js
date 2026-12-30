@@ -831,7 +831,16 @@ function zoomToLeg(i) {
 }
 
 /** A trip end is {id, name} (a station) or {lat, lon, name, here?} (an address, a landmark, or you). */
-const placeName = (p) => (p ? (p.here ? t("trip.myLocation") : p.name) : "");
+const coordLabel = (p) => (Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}` : p?.id || "");
+const savedPlaceLabel = (p) => {
+  if (!p) return "";
+  if (p.savedHere || p.here) {
+    const coords = Number.isFinite(p.lat) && Number.isFinite(p.lon) ? ` (${p.lat.toFixed(4)}, ${p.lon.toFixed(4)})` : "";
+    return `${t("offline.savedLocation")}${coords}`;
+  }
+  return p.name || coordLabel(p);
+};
+const placeName = (p) => (p ? (p.here ? t("trip.myLocation") : p.savedHere ? savedPlaceLabel(p) : p.name) : "");
 const isPoint = (p) => p && !p.id && Number.isFinite(p.lat);
 
 function setTripFrom(value) {
@@ -1092,7 +1101,8 @@ function updateTripUrl() {
     else if (isPoint(place) && !place.here) {
       url.searchParams.set(`${end}_lat`, place.lat);
       url.searchParams.set(`${end}_lon`, place.lon);
-      url.searchParams.set(`${end}_name`, place.name);
+      const label = placeName(place) || coordLabel(place);
+      if (label) url.searchParams.set(`${end}_name`, label);
     }
   }
   if (travelMode === "walk") url.searchParams.set("travel", "walk");
@@ -1216,22 +1226,24 @@ async function maybePlan() {
       box.append(retry);
       const nodes = [box];
       if (backups.length) {
-        const backupLabel = (p) => placeName(p) || (Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}` : p?.id || "");
+        const cleanBackupPlace = (x) => (x?.here ? { ...x, here: false, name: undefined, savedHere: true } : x);
         const list = el("div", "quick-recent offline-backups");
         list.append(el("p", "result-group", t("offline.savedList")));
         backups.forEach((p) => {
+          const fromPlace = cleanBackupPlace(p.from);
+          const toPlace = cleanBackupPlace(p.to);
           const btn = el("button", "station-result recent-trip");
           btn.type = "button";
           const txt = el("span");
           txt.append(
-            el("strong", null, `${backupLabel(p.from)} → ${backupLabel(p.to)}`),
+            el("strong", null, `${savedPlaceLabel(fromPlace)} → ${savedPlaceLabel(toPlace)}`),
             el("span", "meta", `${clockText(new Date(p.at))} · ${t("offline.savedShort")}`),
           );
           btn.append(icon("history"), txt);
           btn.addEventListener("click", () => {
-            tripFrom = p.from; tripTo = p.to; tripOption = null;
-            $("trip-from").value = placeName(p.from);
-            $("trip-to").value = placeName(p.to);
+            tripFrom = fromPlace; tripTo = toPlace; tripOption = null;
+            $("trip-from").value = savedPlaceLabel(fromPlace);
+            $("trip-to").value = savedPlaceLabel(toPlace);
             updateTripUrl();
             tripResult = { ...p.result, saved_at: p.at };
             renderQuickPicks();
@@ -2217,12 +2229,12 @@ $("trip-commute").addEventListener("click", toggleCommute);
 initShell({ onLanguage: () => {
   renderChips(); renderResults(); renderPreferOptions(); renderLinePicker(); renderLineStops(); renderExcludeChips(); renderRoutingPrefs(); redraw();
   if (tripResult) renderTripOptions();
-  if (tripFrom?.here) $("trip-from").value = t("trip.myLocation");
+  if (tripFrom?.here || tripFrom?.savedHere) $("trip-from").value = placeName(tripFrom);
   renderQuickPicks();
   setPanel(!$("map-panel").classList.contains("collapsed"));
 } });
 window.addEventListener("online", () => {
-  if (tripFrom && tripTo && (!tripResult || tripResult.saved_at) && !navigation) {
+  if (tripFrom && tripTo && (!tripResult || tripResult.saved_at) && !tripOption && !navigation && !tripFrom.savedHere) {
     lastPlan = { key: "", at: 0 };
     maybePlan();
   }
