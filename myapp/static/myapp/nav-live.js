@@ -13,7 +13,7 @@ import { clockText, departuresFor, rideArrivals, serviceText } from "./trip.js";
 import { rideProgress, rideProgressPercent } from "./journey.js";
 import { ROUTING_RULES_VERSION, distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
+  airtrainStep, bearing, blendHeading, boardedShift, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideCheck, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
   tripAhead, turnCue, turnList, unsureCueKey, upcomingStops,
 } from "./nav-core.js";
@@ -78,7 +78,7 @@ export function startNavigation(opts) {
   const { map, L, option } = opts;
   const stages = navStages(option);
   let index = Math.min(opts.stage || 0, stages.length - 1);
-  let shift = Number.isFinite(opts.shift) ? opts.shift : 0; // s late vs the plan, after "I'm on the train"
+  let shift = Number.isFinite(opts.shift) ? opts.shift : 0; // s late vs the plan (negative: early), after "I'm on the train"
   let route = null; // current walking route
   let routeFor = -1;
   let stepsOpen = false; // "All steps" opened by the rider
@@ -704,7 +704,7 @@ export function startNavigation(opts) {
         sub.append(el("span", "meta", t("nav.undergroundNote")));
       }
       actions.append(button(t(busLike(s.leg) ? "bus.onBus" : s.leg.mode === "ferry" ? "ferry.onBoat" : "journey.onTrain"), () => {
-        shift = Number.isFinite(s.leg.depart) ? Math.max(0, Date.now() / 1000 - s.leg.depart) : 0;
+        shift = boardedShift(s.leg, Date.now() / 1000);
         go(index + 1);
       }, "primary"), button(t("journey.missed"), replanHere));
     } else if (s.kind === "ride") {
