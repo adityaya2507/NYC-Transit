@@ -18,7 +18,8 @@ import {
   tripAhead, turnCue, turnList, unsureCueKey, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
-import { createVoice } from "./voice.js";
+import { createVoice, VOICE_KEY, VOICE_LANGS } from "./voice.js";
+export { VOICE_LANGS };
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-nav";
@@ -39,7 +40,6 @@ const WEAK_ACCURACY_M = 50; // worse than this: say the GPS is weak (and don't r
 const STALE_FIX_MS = 20000; // no fix for this long: grey dot, "last known position"
 const PROGRESS_STEP_M = 3; // redraw the walked/remaining split after moving this far
 const ROUTE_DONE = "#9aa3ad";
-const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "fr-HT", ru: "ru-RU" };
 const ARROWS = {
   left: "corner-up-left", right: "corner-up-right", "slight left": "arrow-up-left", "slight right": "arrow-up-right",
   "sharp left": "corner-up-left", "sharp right": "corner-up-right", uturn: "undo-2", straight: "arrow-up",
@@ -91,11 +91,13 @@ export function startNavigation(opts) {
   let headingUp = false;
   let watchId = null;
   let wakeLock = null;
+  const preferredVoice = () => { try { return localStorage.getItem(VOICE_KEY) || null; } catch (_) { return null; } };
   const voice = createVoice({
     synth: window.speechSynthesis,
     Utterance: window.SpeechSynthesisUtterance,
     lang: () => VOICE_LANGS[getLang()] || "en-US",
     muted,
+    preferredVoice,
   });
   let departures = null; // minutes until each live one, as of departuresAt
   let departuresAt = 0;
@@ -168,7 +170,9 @@ export function startNavigation(opts) {
     muteBtn.setAttribute("aria-pressed", String(now));
   });
   muteBtn.setAttribute("aria-pressed", String(muted()));
-  control("settings", t("nav.settings"), () => openNavSettings());
+  control("settings", t("nav.settings"), () => openNavSettings({
+    preview: (sample) => voice.say(sample, { priority: "info", repeat: true }),
+  }));
   const onSettings = () => {
     settings = navSettings();
     muteBtn.replaceChildren(icon(muted() ? "volume-x" : "volume-2"));
@@ -177,7 +181,9 @@ export function startNavigation(opts) {
     if ((settings.orientation === "heading") !== headingUp) setHeadingUp(settings.orientation === "heading");
     render();
   };
+  const onVoicesChanged = () => render();
   window.addEventListener("nyc:nav-settings", onSettings);
+  window.speechSynthesis?.addEventListener?.("voiceschanged", onVoicesChanged);
   // Connection lost: keep guiding on the route we have. Back: replace a straight-line guide.
   const onOffline = () => { if (stage().kind === "walk" && route) { routeProblem = "offline"; render(); } };
   const onOnline = () => {
@@ -775,6 +781,9 @@ export function startNavigation(opts) {
       if (state === "stale") sub.append(el("span", "nav-warn", t("nav.gpsStale")));
       else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
     }
+    if (!muted() && voice.availability() === "unavailable") {
+      sub.append(el("span", "nav-warn nav-voice-warn", t("set.voiceNoLang")));
+    }
     const stageKey = s.kind === "board"
       ? (busLike(s.leg) ? "bus" : s.leg?.mode === "ferry" ? "ferry" : "board")
       : s.kind;
@@ -952,6 +961,7 @@ export function startNavigation(opts) {
     try { wakeLock?.release(); } catch (_) {}
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("nyc:nav-settings", onSettings);
+    window.speechSynthesis?.removeEventListener?.("voiceschanged", onVoicesChanged);
     window.removeEventListener("offline", onOffline);
     window.removeEventListener("online", onOnline);
     map.getContainer().classList.remove("nav-dark");

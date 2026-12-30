@@ -3,7 +3,8 @@
 // browser says about location permission. Opened from the planner and from navigation.
 
 import { el, icon } from "./components.js";
-import { t } from "./i18n.js";
+import { getLang, t } from "./i18n.js";
+import { createVoice, VOICE_KEY, VOICE_LANGS, voicesForLang } from "./voice.js";
 import "./i18n-nav.js";
 
 const KEY = "nyc-transit-nav-settings";
@@ -52,6 +53,7 @@ export function saveNavSettings(changes) {
 export function resetNavSettings() {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(VOICE_KEY);
     localStorage.setItem(MUTE_KEY, "0");
     const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
     prefs.stepFree = false;
@@ -93,8 +95,8 @@ async function permissionText() {
   } catch (_) { return t("set.loc.unknown"); } // Safari before 16 can't say
 }
 
-/** The settings dialog. */
-export function openNavSettings() {
+/** The settings dialog. opts: { preview?(sample) } routes Preview through active navigation speech when open in a trip. */
+export function openNavSettings(opts = {}) {
   document.querySelector(".nav-settings")?.remove();
   const s = navSettings();
   const dialog = el("dialog", "nav-settings");
@@ -139,8 +141,82 @@ export function openNavSettings() {
     return wrap;
   };
 
+  let stopVoiceWatch = null;
+  let previewQueue = null;
+  const voiceControls = [];
+  const hasSpeech = typeof window !== "undefined" && "speechSynthesis" in window;
+  voiceControls.push(toggle("voice", t("set.voice"), hasSpeech ? t("set.voiceHint") : t("set.voiceNone")));
+  if (hasSpeech) {
+    const langCode = VOICE_LANGS[getLang()] || "en-US";
+    const field = el("div", "set-voice-group");
+    const label = el("label", "set-voice-label", t("set.voicePick"));
+    label.setAttribute("for", "set-voice-select");
+    field.append(label);
+    const select = el("select", "set-voice-select");
+    select.id = "set-voice-select";
+    const preview = el("button", "btn small", t("set.voicePreview"));
+    preview.type = "button";
+    const note = el("p", "meta set-voice-status");
+    note.hidden = true;
+    let voices = [];
+    const fillVoices = () => {
+      let savedVoice = "";
+      try { savedVoice = localStorage.getItem(VOICE_KEY) || ""; } catch (_) {}
+      const allVoices = window.speechSynthesis.getVoices?.() || [];
+      voices = voicesForLang(allVoices, langCode);
+      const active = savedVoice && voices.some((v) => (v.voiceURI || v.name) === savedVoice) ? savedVoice : "";
+      const auto = el("option", null, t("set.voiceAuto"));
+      auto.value = "";
+      auto.selected = !active;
+      const options = [auto];
+      for (const voice of voices) {
+        const option = el("option", null, voice.name);
+        option.value = voice.voiceURI || voice.name;
+        option.selected = option.value === active;
+        options.push(option);
+      }
+      select.replaceChildren(...options);
+      const missingForLang = allVoices.length > 0 && voices.length === 0;
+      select.disabled = missingForLang;
+      preview.disabled = missingForLang;
+      note.textContent = missingForLang ? t("set.voiceNoLang") : "";
+      note.hidden = !missingForLang;
+    };
+    fillVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", fillVoices);
+    stopVoiceWatch = () => window.speechSynthesis.removeEventListener?.("voiceschanged", fillVoices);
+    select.addEventListener("change", () => {
+      try {
+        if (select.value) localStorage.setItem(VOICE_KEY, select.value);
+        else localStorage.removeItem(VOICE_KEY);
+      } catch (_) {}
+      window.dispatchEvent(new CustomEvent("nyc:nav-settings", { detail: navSettings() }));
+    });
+    if (!opts?.preview) {
+      previewQueue = createVoice({
+        synth: window.speechSynthesis,
+        Utterance: window.SpeechSynthesisUtterance,
+        lang: () => langCode,
+        muted: () => false,
+        preferredVoice: () => select.value || null,
+      });
+    }
+    preview.addEventListener("click", () => {
+      const sample = t("set.voiceSample");
+      if (opts?.preview) {
+        opts.preview(sample);
+        return;
+      }
+      previewQueue?.say(sample, { priority: "info", repeat: true });
+    });
+    const row = el("div", "set-voice-row");
+    row.append(select, preview);
+    field.append(row, note);
+    voiceControls.push(field);
+  }
+
   form.append(
-    toggle("voice", t("set.voice"), "speechSynthesis" in window ? t("set.voiceHint") : t("set.voiceNone")),
+    ...voiceControls,
     choice("units", t("set.units"), [["imperial", t("set.imperial")], ["metric", t("set.metric")]]),
     choice("speed", t("set.speed"), [["slow", t("set.slow")], ["normal", t("set.normal")], ["fast", t("set.fast")]]),
     choice("orientation", t("set.orientation"), [["north", t("set.north")], ["heading", t("set.heading")]]),
@@ -158,12 +234,16 @@ export function openNavSettings() {
   reset.addEventListener("click", () => {
     resetNavSettings();
     dialog.close();
-    const reopened = openNavSettings();
+    const reopened = openNavSettings(opts);
     reopened?.querySelector?.(".nav-settings-reset")?.focus();
   });
   form.append(loc, el("p", "meta set-limits", t("set.limits")), reset);
   dialog.append(head, form);
-  dialog.addEventListener("close", () => dialog.remove());
+  dialog.addEventListener("close", () => {
+    stopVoiceWatch?.();
+    previewQueue?.cancel();
+    dialog.remove();
+  });
   document.body.append(dialog);
   dialog.showModal();
   return dialog;
