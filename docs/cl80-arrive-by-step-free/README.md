@@ -31,8 +31,8 @@ every reverse departure, searched forward, arrives by the deadline, and none lea
 ## Results
 
 On `main` `e8d8bf4` (`arrive-by-step-free.csv`) and on the integration queue merged locally in Account 2's order
-(#266, #285, #288, #290, #289, #286, #292, #293 on `e8d8bf4`; `arrive-by-step-free-queue.csv`). Options with a finding,
-by kind:
+(#266, #285, #288, #290, #289, #286, #292, #293 on `e8d8bf4`; `arrive-by-step-free-queue.csv`). Each cell is main / queue. "Missing" rows count distinct **journeys** (one
+per journey however many ride counts it misses); every other row counts **options** with that finding:
 
 | | Arrive-by, audit (100) | held-out (25) | after midnight (25) | Step-free, audit (100) | held-out (25) | Outage, audit (88) | held-out (22) |
 |---|---|---|---|---|---|---|---|
@@ -44,8 +44,14 @@ by kind:
 | Dominated | 12 / **13** | 3 / 1 | 1 / 3 | 2 / 2 | 0 / 0 | 1 / 1 | 0 / 0 |
 | Extra change (all but one next door) | 19 / 14 | 4 / 4 | 6 / 2 | 11 / 12 | 0 / 1 | 14 / 11 | 0 / 0 |
 
-(main / queue.) No trip at all, by either search: 1 step-free journey, 26 + 4 outage journeys (the station picked was
-the only step-free way).
+No trip at all, by either search: 1 step-free journey on both; outage 26 + 4 journeys on main, 24 + 4 on the queue (the
+station picked was the only step-free way).
+
+**The outage columns are not paired.** `outage_pick` samples a station from each revision's own quickest step-free
+option, so the closed station differs on 6 of the 110 outage journeys between the two runs (Codex on #294). The two
+"recoveries" from no trip (321 → 512 Sat 17:45, 457 → 512 Wed 23:40) closed a different station on the queue (465 and
+402 instead of 501), so they are different scenarios, not fixes. Compare outage counts between revisions only after
+freezing the outage ids.
 
 **Step-free is clean.** No option boards, gets off or changes at a station that isn't step-free, none uses the
 station whose elevator is out, and from the rider's own station the planner never misses a quicker step-free trip.
@@ -74,7 +80,8 @@ but has the same early-departure problem (face 2).
 
 Fix: CL-81 (separate PR), in `planner.py`/`router.py`: every on-time trip is moved to the latest trains that still make
 the deadline (the last ride first, then CL-37's `_leave_late` back through the connections), and a late trip with fewer
-rides than every on-time one is searched again leaving earlier by its lateness, once.
+rides than every on-time one is searched again from earlier, up to three times (`ARRIVE_BY_RETRIES`), at most 15 min
+back.
 
 ## Limits
 
