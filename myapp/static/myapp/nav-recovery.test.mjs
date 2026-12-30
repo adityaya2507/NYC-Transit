@@ -48,6 +48,7 @@ let spoken = [];
 let gps = null;
 let answer = null; // (url) => {status, body}, or throws as a dropped connection does
 let asked = 0;
+let liveBus = null; // what /api/bus-arrivals/ answers; may throw. Null: not in this test
 class Utterance { constructor(text) { this.text = text; } }
 const synth = { speaking: false, pending: false, paused: false, getVoices: () => [], resume() {}, cancel() {},
   speak(u) { spoken.push({ at: Date.now() / 1000, text: u.text }); setTimeout(() => u.onend?.(), 1000); } };
@@ -61,6 +62,7 @@ define("sessionStorage", store);
 define("navigator", { onLine: true, language: "en-US", languages: ["en-US"], geolocation: { watchPosition(ok) { gps = ok; return 1; }, clearWatch() {} } });
 define("requestAnimationFrame", (fn) => fn());
 define("fetch", async (url) => {
+  if (String(url).includes("/api/bus-arrivals/") && liveBus) return { ok: true, status: 200, headers: { get: () => null }, json: async () => liveBus() };
   if (!String(url).includes("/api/walk/")) throw new Error("not in this test");
   asked += 1;
   const { status, body: data } = await answer(String(url));
@@ -89,7 +91,7 @@ const down = () => ({ status: 503, body: {} });
 let nav = null;
 beforeEach(() => {
   mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_767_000_000_000 });
-  area += 1; spoken = []; gps = null; asked = 0; body.children = []; saved.clear(); navigator.onLine = true;
+  area += 1; spoken = []; gps = null; asked = 0; body.children = []; saved.clear(); navigator.onLine = true; liveBus = null;
 });
 afterEach(() => { nav?.stop(); nav = null; mock.timers.reset(); });
 const settle = async () => { for (let i = 0; i < 30; i += 1) await Promise.resolve(); };
@@ -324,6 +326,33 @@ test("borrowed bus times: \"I'm on the bus\" and \"Missed it?\" still work", asy
   assert.match(banner(), /Stop 2/);
   await pass(5 * 60);
   assert.ok(said("Stop 2").length, "told to get off");
+});
+const AT_LIVE_STOP = { ...BORROWED, from: { id: "B0", name: "Stop 0", bus_stop: "401234" } };
+for (const [what, outage] of [["the live times stop answering", () => { throw new Error("503"); }], ["the feed has no live times", () => ({ live: false, minutes: [] })]]) {
+  test(`borrowed bus times: once a live prediction has run out and ${what}, it's an estimate again`, async () => {
+    liveBus = () => ({ live: true, minutes: [4] });
+    await waitForBus(8, AT_LIVE_STOP);
+    await pass(2);
+    assert.match(banner(), /Bus in 4 min/, "a live time is counted down");
+    liveBus = outage;
+    await pass(5 * 60);
+    const before = spoken.length;
+    for (let min = 0; min < 15; min += 1) {
+      assert.match(banner(), /Bus around .+\(estimated\)/);
+      assert.doesNotMatch(banner(), /Bus in \d|arriving now|has left/);
+      await pass(60);
+    }
+    assert.deepEqual(spoken.slice(before).filter((s) => /minutes away|has left/.test(s.text)), []);
+    liveBus = () => ({ live: true, minutes: [8] });
+    await pass(90);
+    assert.match(banner(), /Bus in [78] min/, "live times are back");
+  });
+}
+test("a live bus with borrowed times still says when it's near", async () => {
+  liveBus = () => ({ live: true, minutes: [2] });
+  await waitForBus(8, AT_LIVE_STOP);
+  await pass(2);
+  assert.equal(said("minutes away").length, 1);
 });
 test("guard: a real bus schedule still counts down, warns that it's near and that it has left", async () => {
   await waitForBus(5);

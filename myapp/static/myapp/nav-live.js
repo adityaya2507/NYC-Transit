@@ -13,7 +13,7 @@ import { clockText, departuresFor, rideArrivals, serviceText } from "./trip.js";
 import { rideProgress, rideProgressPercent } from "./journey.js";
 import { ROUTING_RULES_VERSION, distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  airtrainStep, bearing, blendHeading, boardedShift, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
+  airtrainStep, bearing, blendHeading, boardedShift, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages, nextLive,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideCheck, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
   tripAhead, turnCue, turnList, unsureCueKey, upcomingStops,
 } from "./nav-core.js";
@@ -712,7 +712,7 @@ export function startNavigation(opts) {
       const isBus = busLike(s.leg);
       // Past the end of the bus schedule its times are borrowed from an earlier week: too rough to count down to, or to
       // say that the bus is near or has left.
-      const borrowed = isBus && !!s.leg.schedule_outdated && !departures?.length && Number.isFinite(s.leg.depart);
+      const borrowed = isBus && !!s.leg.schedule_outdated && nextLive(departures, departuresAt, Date.now() / 1000) === null && Number.isFinite(s.leg.depart);
       const overdue = late && !borrowed;
       const mins = at === null || borrowed ? null : Math.max(0, Math.round((at - Date.now() / 1000) / 60));
       const due = borrowed ? t("bus.atEstimated", { time: clockText(new Date(s.leg.depart * 1000)) })
