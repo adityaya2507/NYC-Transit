@@ -12,6 +12,7 @@ import { stationAlerts, stationOutages } from "./stations.js";
 import { exitList, getArrivals, lineBadge } from "./trip.js";
 import { readAloudButton, spokenText } from "./a11y.js";
 import { departureStatusText } from "./departure-board.js";
+import { nyClockText } from "./ny-time.js";
 
 const L = window.L;
 const REFRESH_MS = 60 * 1000;

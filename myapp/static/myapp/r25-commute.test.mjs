@@ -39,23 +39,23 @@ describe("R25 saved commute helpers & recovery", () => {
     });
 
     // Outbound (8 AM) and swapped ("Other way") URLs for Home & Profile.
-    const morningOut = commuteDirection(reloaded, new Date("2026-12-28T08:30:00"), false);
+    const morningOut = commuteDirection(reloaded, new Date("2026-12-28T08:30:00-05:00"), false);
     assert.equal(morningOut.back, false);
     assert.equal(morningOut.from.id, "101");
     assert.equal(morningOut.to.id, "127");
     assert.match(planUrl(morningOut.from, morningOut.to), /from=101&to=127/);
 
-    const morningSwapped = commuteDirection(reloaded, new Date("2026-12-28T08:30:00"), true);
+    const morningSwapped = commuteDirection(reloaded, new Date("2026-12-28T08:30:00-05:00"), true);
     assert.equal(morningSwapped.back, true);
     assert.equal(morningSwapped.from.id, "127");
     assert.equal(morningSwapped.to.id, "101");
     assert.match(planUrl(morningSwapped.from, morningSwapped.to), /from=127&to=101/);
 
     // Evening (5 PM) defaults to return trip and flips back to outbound when swapped.
-    const eveningBack = commuteDirection(reloaded, new Date("2026-12-28T17:15:00"), false);
+    const eveningBack = commuteDirection(reloaded, new Date("2026-12-28T17:15:00-05:00"), false);
     assert.equal(eveningBack.back, true);
     assert.equal(eveningBack.from.id, "127");
-    const eveningSwapped = commuteDirection(reloaded, new Date("2026-12-28T17:15:00"), true);
+    const eveningSwapped = commuteDirection(reloaded, new Date("2026-12-28T17:15:00-05:00"), true);
     assert.equal(eveningSwapped.back, false);
     assert.equal(eveningSwapped.from.id, "101");
 
