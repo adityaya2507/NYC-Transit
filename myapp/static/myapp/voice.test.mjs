@@ -404,7 +404,7 @@ test('localService outranks online natural voices and onerror retries failed onl
   spoken[1].onerror();
   assert.equal(spoken.length, 2, 'retry guard prevents infinite loop if local also errors');
 
-  // When only an online voice is listed, onerror retries once with no explicit voice set
+  // When no installed voice matches the language, a failed online voice is not retried in the browser's default voice
   voices = [edgeVoices[2]];
   const spokenNoLocal = [];
   const synth2 = {
@@ -417,8 +417,8 @@ test('localService outranks online natural voices and onerror retries failed onl
   v2.say('Your stop is next', { priority: 'urgent' });
   assert.equal(spokenNoLocal[0].voice.voiceURI, 'aria-online');
   spokenNoLocal[0].onerror();
-  assert.equal(spokenNoLocal.length, 2);
-  assert.equal(spokenNoLocal[1].voice, undefined, 'falls back to no explicit voice when no local voice matches');
+  assert.equal(spokenNoLocal.length, 1, 'nothing is said a second time');
+  assert.equal(v2.state().speaking, null, 'and the queue moves on');
 });
 
 test('BCP-47 script/extension region guard rejects zh-Hant-HK/MO (auto & saved) while keeping zh-Hans-CN and safe invalid-tag handling', () => {
@@ -455,4 +455,48 @@ test('BCP-47 script/extension region guard rejects zh-Hant-HK/MO (auto & saved) 
   saved = 'macao-mo';
   v.say('下一站下车');
   assert.equal(spoken[1].voice.voiceURI, 'tingting-cn', 'saved zh-Hant-MO preference is rejected for zh-CN');
+});
+
+test('a failed online Haitian Creole voice is never replaced by an English one', () => {
+  const spoken = [];
+  const synth = {
+    speaking: false, pending: false, paused: false, cancel() {}, resume() {},
+    getVoices: () => [
+      { lang: 'en-US', name: 'David', localService: true, default: true, voiceURI: 'david' },
+      { lang: 'ht-HT', name: 'Haitian Online', localService: false, voiceURI: 'ht-online' },
+    ],
+    speak(u) { spoken.push(u); },
+  };
+  class Utterance { constructor(t) { this.text = t; } }
+  const v = createVoice({ synth, Utterance, lang: () => 'ht-HT' });
+  v.say('Desann nan pwochen estasyon an', { priority: 'urgent' });
+  v.say('Pwochen direksyon', { priority: 'urgent' });
+  spoken[0].onerror();
+  assert.deepEqual(spoken.map((u) => [u.text, u.voice?.voiceURI]), [
+    ['Desann nan pwochen estasyon an', 'ht-online'],
+    ['Pwochen direksyon', 'ht-online'],
+  ]);
+});
+
+test('a stuck online voice is dropped, not retried, when cancel() fires onerror', () => {
+  const spoken = [];
+  const timers = [];
+  const synth = {
+    speaking: false, pending: false, paused: false, resume() {},
+    getVoices: () => [
+      { lang: 'en-US', name: 'David', localService: true, voiceURI: 'david' },
+      { lang: 'en-US', name: 'Aria Online', localService: false, voiceURI: 'aria-online' },
+    ],
+    speak(u) { spoken.push(u); },
+    cancel() { spoken.at(-1)?.onerror?.(); },
+  };
+  class Utterance { constructor(t) { this.text = t; } }
+  const v = createVoice({
+    synth, Utterance, lang: () => 'en-US', preferredVoice: () => 'aria-online',
+    setTimer: (fn) => timers.push(fn), clearTimer() {},
+  });
+  v.say('Turn left', { priority: 'urgent' });
+  timers[0]();
+  assert.equal(spoken.length, 1);
+  assert.equal(v.state().speaking, null);
 });
