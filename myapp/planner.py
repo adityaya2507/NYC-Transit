@@ -839,6 +839,40 @@ def _nearby_starts(starts, walks, stations, max_walk_m):
     return [(sid, w) for sid, w in within if limit is None or w <= limit]  # never walk further than asked
 
 
+def _from_next_door(j):
+    """A trip that starts with a street walk to another station: the "other line" search's or CL-79's."""
+    return bool(j.get("nearby_start") or j.get("next_door_start"))
+
+
+def _next_door_choice(walked_there, kept, cost, comparable, walking, limit):
+    """The trip from a station a short street walk away (BUG-101) worth showing beside `kept`, the rider's own
+    station's trips, or None. It is held against the quickest of those that cost no less (`comparable`: no cheaper
+    ticket, no fewer fares along the street), so a $6 trip isn't the yardstick for a $3 one (96 St (Q) -> Grand
+    Central: Q > 5 for $6, Q > shuttle for $3, the 6 from 96 St (Lexington Av) for $3, one ride). It must get there
+    NEXT_DOOR_MIN_SAVING_SECONDS sooner, walk included, or with fewer rides and no later than that one plus
+    SIMILAR_SLACK_SECONDS for each ride saved. When every trip from the rider's station pays more, it only has to
+    be within the usual slowness limit (`limit`). Never one that needs a dearer ticket (an express bus, a
+    railroad) or pays more fares along the street than every trip from the rider's station."""
+    own = [j for j in kept if not _from_next_door(j)]
+    if not walked_there or not own:
+        return None
+
+    def worth(j):
+        if not any(comparable(j, o) for o in own):  # a dearer ticket, or more fares along the street, than all of them
+            return False
+        peers = [o for o in own if comparable(o, j)]
+        if not peers:
+            return cost(j) <= limit
+        ref = min(peers, key=lambda o: (cost(o), o["rides"]))
+        if cost(j) <= cost(ref) - NEXT_DOOR_MIN_SAVING_SECONDS:
+            return True
+        saved = ref["rides"] - j["rides"]
+        return saved > 0 and cost(j) <= cost(ref) + SIMILAR_SLACK_SECONDS * saved
+
+    pool = [j for j in walked_there if all(j is not k for k in kept) and worth(j)]  # one already shown as the other line
+    return min(pool, key=lambda j: (cost(j), j["rides"], walking(j))) if pool else None
+
+
 def _same_ride_lines(part):
     """The ride's line plus the other subway lines making the same ride (the 3 next to a 2), as in
     transit.plan_trip's alternatives. Buses, ferries and the LIRR: just the line itself."""
@@ -1149,40 +1183,6 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         options.sort(key=lambda o: (prefer is not None and prefer not in o["routes"], o is not lead, o is not fastest,
                                     not o["labels"], when(o) + tr.CHANGE_PENALTY_MIN * 60 * o["transfers"]))
     return options[:tr.MAX_OPTIONS]
-
-
-def _from_next_door(j):
-    """A trip that starts with a street walk to another station: the "other line" search's or CL-79's."""
-    return bool(j.get("nearby_start") or j.get("next_door_start"))
-
-
-def _next_door_choice(walked_there, kept, cost, comparable, walking, limit):
-    """The trip from a station a short street walk away (BUG-101) worth showing beside `kept`, the rider's own
-    station's trips, or None. It is held against the quickest of those that cost no less (`comparable`: no cheaper
-    ticket, no fewer fares along the street), so a $6 trip isn't the yardstick for a $3 one (96 St (Q) -> Grand
-    Central: Q > 5 for $6, Q > shuttle for $3, the 6 from 96 St (Lexington Av) for $3, one ride). It must get there
-    NEXT_DOOR_MIN_SAVING_SECONDS sooner, walk included, or with fewer rides and no later than that one plus
-    SIMILAR_SLACK_SECONDS for each ride saved. When every trip from the rider's station pays more, it only has to
-    be within the usual slowness limit (`limit`). Never one that needs a dearer ticket (an express bus, a
-    railroad) or pays more fares along the street than every trip from the rider's station."""
-    own = [j for j in kept if not _from_next_door(j)]
-    if not walked_there or not own:
-        return None
-
-    def worth(j):
-        if not any(comparable(j, o) for o in own):  # a dearer ticket, or more fares along the street, than all of them
-            return False
-        peers = [o for o in own if comparable(o, j)]
-        if not peers:
-            return cost(j) <= limit
-        ref = min(peers, key=lambda o: (cost(o), o["rides"]))
-        if cost(j) <= cost(ref) - NEXT_DOOR_MIN_SAVING_SECONDS:
-            return True
-        saved = ref["rides"] - j["rides"]
-        return saved > 0 and cost(j) <= cost(ref) + SIMILAR_SLACK_SECONDS * saved
-
-    pool = [j for j in walked_there if all(j is not k for k in kept) and worth(j)]  # one already shown as the other line
-    return min(pool, key=lambda j: (cost(j), j["rides"], walking(j))) if pool else None
 
 
 def _uses_express(option):
