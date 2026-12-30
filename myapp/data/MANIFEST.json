@@ -49,6 +49,15 @@
     "NYC Transit Subway Entrance and Exit Data (older data.ny.gov release, for street corners)"
    ]
   },
+  "land.json": {
+   "built": null,
+   "bytes": 91088,
+   "covers": null,
+   "licence": "Citi Bike: NYC City Planning Borough Boundaries",
+   "rebuild": "python scripts/build_land.py",
+   "sha256": "3cca5ecf86d90f03aa3e00cf598e7b4fbd593639cc37c8cfdbbc7911c098c9eb",
+   "source": "NYC Department of City Planning, Borough Boundaries (clipped to shoreline), NYC Open Data 7t3b-ywvw"
+  },
   "lirr.json.gz": {
    "built": "2026-12-23T04:58:21-05:00",
    "bytes": 25944,
@@ -84,6 +93,15 @@
    "rebuild": "python manage.py build_nycferry_data",
    "sha256": "33b3a466de38a401c11ddcfd59a9f8725d3bf15400c23c7225a7fc8a19d14a37",
    "source": "http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip"
+  },
+  "passages.json": {
+   "built": null,
+   "bytes": 1553,
+   "covers": null,
+   "licence": "Data: hand-kept passages (CL-62)",
+   "rebuild": "no build command: hand-kept from the sources listed in the file (CL-62, #179)",
+   "sha256": "1d7f6d33824da5b8b410784557809f317863a43fe92805ba8d7d66579b36f620",
+   "source": null
   },
   "route_paths.json": {
    "built": null,

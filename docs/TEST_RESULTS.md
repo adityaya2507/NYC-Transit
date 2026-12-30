@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
+
+- `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).
+- `npm test`: **243 pass** (new `airtrain-only.test.mjs`: 2, a front-end contract for an option with no ride leg).
+- JFK journeys in the matrix (all 80 `airport_jfk_to`/`airport_jfk_from` cases, both planners, through `_airtrain_note` as `/api/trip/` does): every case has an option, **0 street walks longer than 400 m to or from the terminal area** (2 timed cases on the first draft, at points east of the old box edge, are why the box now ends at -73.770), and 0 `journey_checks.problems_with` findings.
+- `check_journeys --every 10`: see the CL-70 PR for the final numbers (the first draft gave 215 timed and 215 typical, 0 wrong).
+- Offline replay, 2017 test timetable, Wed 12 Jul 2017 10:00, T1/T4/T5/T7/T8 ↔ Penn (318) both ways: before, T4/T5 → Penn walked 13-19 min to "Eastern Rd/Building 77" for the Q6, and Penn → T4 ended with an 8-min walk from the Q3's Terminal 8 stop. After, every option starts or ends with the AirTrain step (15 min planned, not timed) or, at T8 only, the Q3 at its own stop. T4 → Penn: LIRR via Jamaica 37 min, E via Sutphin 55 min.
+- Not run: Browser tests (CI runs them), any phone, production.
+
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
@@ -52,6 +61,13 @@ At 8e31483 the three new tests produced four failures including subtests. With t
 - New `myapp/test_typical_journeys.py` (6 tests): 3 fail on `main`'s `transit.py`, all pass with the fix.
 - `python manage.py test myapp`: 986 OK (4 skipped: network-only). `npm test`: 204 pass. `check_journeys --every 8 --timed`: 269 journeys, 0 wrong.
 
+## 2026-12-26 (05:05 UTC run) · CL-62 Bryant Park ↔ Times Sq passage (BUG-86) · `claude/cl-62-bryant-park-times-sq` · Claude (Account 1)
+
+- Reproduced on `main` with the 2017 fixture: Jamaica-179 St → 66 St-Lincoln Center, Wed 10:00, shows F → walk the street → 1 for $6 at 42 St-Bryant Pk.
+- New `myapp/test_passages.py` (9 tests: the data, hours, replacing the street walk, a $3 F → 1 through the passage, the $3 and $6 trips on the same lines both shown, closed at 02:30 and after midnight, never step-free). They error on `main` (no `extra_passages`).
+- `python manage.py test myapp`: 1,001 OK (4 skipped: network-only), after merging `main` `3d168b2` (#169). `npm test`: 216 pass.
+- `python manage.py check_journeys` (2,150 journeys): 0 wrong, the same 13 step-free refusals, 736 s.
+- `test_phase2.test_brooklyn_to_midtown_weekday` caught a first version that hid the R (Jay St → Times Sq) behind F + passage; fixed by the second search.
 ## 2026-12-27 · Muse · MU-07 health-test fixture
 
 Based on `caa7ee4`. Local check was syntax-only (`py_compile`); the Django suite runs in CI

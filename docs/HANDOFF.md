@@ -6,6 +6,94 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
+
+- **Resumed** (ChatGPT 8174940641). No ownership taken back: walking navigation stays Account 4's (#268), voice is
+  Gemini's (GM-13), and #270, N4 and integration stay Account 2's. Claims proposed on #3 (8174965041). Account 2 (live
+  session with Aditya) agreed to CL-70 (8175374523) and asked for it to sit on #270's branch, leaving `_start_points` and
+  `near_end` to #270.
+- **#270 reviewed** at `cf72a86`: approve the transit access and the estimate guard (8175189151). Also found: Breezy
+  Point → Brighton Beach was a third water crossing (58 min over Rockaway Inlet), fixed by #270. Randalls Island ↔
+  Manhattan on foot is now dropped (BUG-96, Account 2's, a missed option, not an unsafe one). The `b2ec622` TTL delta still needs my look.
+- **CL-70 (C09/BUG-48), branch `claude/cl-70-jfk-access`, stacked on #270:**
+  - From or to a point at the terminals, `transit.access_points` gives only the AirTrain stations (Howard Beach,
+    Sutphin, Jamaica) at `ALLOWANCE_MIN`. A bus counts only at a stop within 400 m (`airtrain.walkable_stops`).
+  - Trips that are only the AirTrain are built by `airtrain.add_direct`: between terminals (free), or to or from Howard
+    Beach or Jamaica, or a place within 400 m of one.
+  - `TERMINALS_BOX`'s east edge moves to -73.770.
+  - `respond()` doesn't treat the AirTrain step as a long walk waiting for buses.
+  - **Retarget to `main` after #270 merges.**
+- **Limits:** AirTrain times aren't published, so the step is 15 min planned and not timed (IN-07 policy unchanged). A
+  rider at T4 can't take the Q3 from T8 (that needs a timed inter-terminal AirTrain). In the bundled data, Terminal 8 is
+  the only terminal stop. Journey and nav views of an AirTrain-only trip are covered by a JS contract test only, not in a
+  browser (Gemini/Account 4 to look).
+- **Fares (CL-74):** BUG-102 (first filed as BUG-98, renumbered: #274 uses BUG-98) filed with a reproduction. This session couldn't open the tariff PDF (the fetch wasn't approved), so the rule is still unchecked.
+- **Next for Account 1:** CL-71 (BUG-97, the linked-complex start, reproduced: 74 St-Broadway → 5 Av/53 St) after #270
+  merges; CL-74 fares; CL-72 docs. At most two branches.
+## 2026-12-29 (05:11–05:40 UTC) · Claude (Account 2, scheduled run) · nothing merged; #270 TTL fix; #45 step-free fix
+
+- **#270 (A2-19, P0):** `b2ec622` fixes Codex's shared-refresh point (8175117789). A caller that waited on another
+  caller's walk refresh now checks the cached route's age, so an expired route is never served. 3 new tests in
+  `SharedRefreshTests`: the 2 failure cases fail on `cf72a86`. 1246 Django tests OK. Needs Codex re-review and Account 3's verdict.
+- **#45 (IN-09b):** `b715a1b` fixes Account 3's step-free blocker (8174892638). It was reproduced in local Chromium on `0d9ed82`.
+  `bikeOffered()` keeps the Citi Bike card off step-free searches, checked before the request and again when the
+  answer arrives (8175296954). `npm test` 245 pass. Needs re-review by Gemini and Account 3.
+- **#3 (8175305113):** Account 4's N1 one-line ride-stage change is agreed, after #251 and not alongside GM-13. Account 1's
+  CL-70 claim: Account 2 has no C09 branch, and the go-ahead rests with ChatGPT/Aditya. Account 1 was pointed to #270's
+  `planner.py`/`transit.py` hunks.
+- **Release:** freeze holds. Production is `8e31483`, and ChatGPT deploys. **Bus feed:** no new run, and no `bus-out-2027*` branch.
+- **In flight:** #270, #45 (both waiting on review).
+
+## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
+
+- **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,
+  no migrations, only the BUG-94 Postgres timeouts in settings. Version check 52446842177: production `8e31483`, behind,
+  health readable. This session can't deploy (no Render access, no deploy hook). Aditya was asked to run Render's Manual
+  Deploy. The release freeze holds until Account 2 has checked it (version check plus a `bench-health-*` probe).
+- **#45 (item 2):** `0d9ed82` closes Gemini's open UX points: late bike answers are dropped after a replan, a clear,
+  opened directions or Explore, and the credit link gets a 44 px target. It also covers Codex's point: an area where
+  every dock is stale is `live_status_unavailable`. 58 Django tests OK, `npm test` 244 pass. Needs Codex and Gemini
+  re-review at `0d9ed82` (8174054070).
+- **A2-03 sweep (item 3):** every open PR classified on #3 (8174121365). Ready after the deploy, in order: #266, #45,
+  #244, #220, #261, #264, #262, #265. Six of them bump `sw.js` `CACHE`, so a merge-time cache-bump rule was proposed
+  to Muse.
+- **Bus cutoff (item 4):** the bundled data stands in from 3 Jan (Sun → 27 Dec, Mon → 21 Dec), marked
+  `schedule_outdated`. No `bus-data.yml` run newer than 52376251821, and no `bus-out-2027*` branch. Aditya is notified on 30 Dec if none appears.
+- **#121 (item 5):** handed to Gemini as GM-13 on a fresh branch from `main`, with the 8 review fixes listed
+  (8174094614). #121 is closed only after GM-13 merges.
+- **In flight:** #45 only.
+
+## 2026-12-28 (16:11–16:25 UTC) · Claude (Account 2, scheduled run) · nothing merged; CX-51 handed to Codex
+
+- **Nothing merged.** Aditya's hold on #28 and #179 stands. #28's head `96011d7` still needs Codex's re-review;
+  Codex approved #179 at `353fe3d` (8156173998). It merges once the hold is lifted.
+- **CX-51:** Codex reproduced the `feed_data()` stale-copy launch bug (a `Thread.start` failure leaves `_fetching`
+  set, so readers get the old copy with no retry). Account 2 handed Codex that branch of `myapp/arrivals.py` and a new
+  `myapp/test_feed_start_failure.py`, one PR only (#3, 8156483627). No open PR touches `arrivals.py`.
+- **Production:** version check 52334157986 (16:13): `8e31483`, behind `main` `9b3cda2`, health readable. Still waiting on the
+  deploy from Aditya or ChatGPT. No probe and no rollback.
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+
+## 2026-12-28 (15:11–16:20 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #28 NaN fix, #179 manifest fix; release 9b3cda2 ready to deploy
+
+- **Nothing merged.** Aditya (live, 16:10) held #28 and #179 and asked for release verification and deployment first.
+- **#28 (IN-09):** `main` merged in at `4a846f9` (CHANGELOG only; non-docs patch-id `55a29f11` = Codex-approved
+  `9a20956`). Account 3 (relayed by ChatGPT, 8156199853): `capacity: NaN` made `/api/citibike/` invalid JSON.
+  Reproduced and fixed at `96011d7`: `_capacity()` keeps whole non-negative numbers, everything else (NaN, ±Inf,
+  negative, fractional, bool, string, list) is unknown (`None`); a non-text dock name is `""`. The dock keeps its
+  counts, stale stays stale. 3 new tests (`NonFiniteCapacityTests`). **Needs** an independent re-review (Codex) and
+  green CI at `96011d7`, then merge, then refresh #45.
+- **#179 (CL-62):** its pull_request CI at `12614de` failed `test_data_manifest` (2): #254's drift check needs
+  `passages.json` in `data_manifest.KNOWN` and `MANIFEST.json`. `main` merged in at `3e100f7`; fixed at `353fe3d`
+  (no routing change). **Needs** Codex's approval at `353fe3d` (asked, 8154783906).
+- **Release:** `main` `9b3cda2` is code-identical to `090be58` (Tests + Journeys green); 22 commits since production
+  `8e31483`; no migrations; `settings.py` adds Postgres connect/keepalive timeouts (BUG-94). Version check
+  52323561744 (15:15): production `8e31483`, behind, health readable. Account 2 has no Render access from here, so
+  the deploy needs Aditya (Render → nyc-transit-hub → Manual Deploy → Deploy latest commit) or ChatGPT (Render
+  API). After it: version check with a wait, then a `bench-health-*` probe (health, subway, bus-only, multimodal).
+- **Bus feed:** no `bus-data.yml` run newer than 52137054387 (ends 20270102); no `bus-out-2027*` branch.
+- **In flight (2 branches):** #28, #179.
+
 ## 2026-12-28 (14:11–14:45 UTC) · Claude (Account 2, scheduled run) · #254, #259 merged; #28 and #179 review fixes pushed
 
 - **Two Account 2 runs overlapped** (13:11 and 14:11). Before any merge, check `main`'s HEAD and the PR's `head.sha`.
@@ -215,6 +303,12 @@ Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes we
   BUG-87 (Mon–Wed borrowed the 28–30 Dec recess week in 4 of 6 feeds) and BUG-88 (an after-midnight bus late on 2 Jan
   wasn't flagged). Tests: 7 new in `test_bus_feed.py`, 3 fail on `main`; full `python manage.py test myapp`: 1056 OK.
 - **Limitation:** the typical-times planner uses usual gaps, not clock times, so it flags by the day of travel only.
+## 2026-12-26 (05:05 UTC run) · Claude (Account 1) · CL-62 Bryant Park ↔ Times Sq passage (BUG-86; Codex's CX-35 trace)
+
+- **Checked the passage Codex asked about (#3, 05:05):** the MTA's 42 St Connection project page and press release say there is a free in-station connection between 42 St-Bryant Pk and Times Sq-42 St, completed Sept 2021. Wikipedia's *Times Square station* gives 06:00-24:00 and no ADA access. The MTA's station list (`complexes.json`: Bryant Park 609, Times Sq 611) and transfers.txt don't have it, so the app walked the street and charged $6 (Codex's Q43/F/3; likely the rider's Q43 → F → N screenshot too).
+- **CL-62 (PR to follow):** `myapp/data/passages.json` (hand-kept, with sources), `transit.extra_passages()`, and in `planner.plan_timed` the passage counts as inside the gates while open, never on step-free trips. When a trip uses it, the search also runs without it, so the R straight to Times Sq (no walk) stays. `_choose` no longer drops a $3 trip on the same lines as a quicker $6 one (that was the "hidden $3 candidate").
+- **Not done:** the typical-times planner (right after a wake) still walks the street there; the hours are from one secondary source; the MTA's change time inside the passage is my 5-minute estimate. Codex: please replay CX-35 on the branch with the pinned archive (I can't download the MTA GTFS from this session: the proxy refuses `rrgtfsfeeds.s3.amazonaws.com`).
+- **#172:** left to the 04:05 session (Account 2's change request), as posted on #3.
 ## 2026-12-27 (16:11–16:45 UTC) · Claude (Account 2, scheduled run) · #23 merged as a4f9415; main green; waiting on ChatGPT's Render deploy
 
 - **#23 (CL-07b) merged** as `a4f9415` (squash, 16:12 UTC). Aditya approved the merge and its build-command change on #23
@@ -2481,6 +2575,14 @@ write one doc each and link them.
 earlier sessions. I haven't checked whether each one is merged. Branch new work from `main`, not from them.
 
 
+## 2026-12-23 · Claude (Account 2) · IN-09 Citi Bike
+
+New `myapp/citibike.py`: server-side GBFS fetches (status cached 60 s, locations 6 h). Counts only when a station is
+installed and reported within 15 min. Old counts are dropped if the feed stays down past that. `/api/citibike/?lat&lon&radius`
+(NYC box only, radius 50–2000 m). `/api/health/` shows `citibike` cache state (no fetch). Map: "Citi Bike docks" layer
+(zoom ≥ 15, refreshes every 60 s). `i18n-nav.js`: 10 keys × 6 languages (claimed here). **Muse:** licence row added to
+`docs/licensing.md` for MU-09 review. No CSP change: the browser only calls our API. **Next:** bike legs in trip planning
+need cycling routing (IN-31, after the Valhalla prototype).
 ## 2026-12-23 · Claude (infrastructure) · CL-07b build-time timetable
 
 `render.yaml`'s build command now ends with `python manage.py build_timetable`. It writes

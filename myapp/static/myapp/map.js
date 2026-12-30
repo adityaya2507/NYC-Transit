@@ -20,7 +20,7 @@ import {
   stepFreeNotes,
 } from "./trip.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
-import { createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers, createNycFerryLayer } from "./map-layers.js";
+import { createBikeLayer, createBusLayer, createStopLayer, createEntranceLayer, createFerryLayer, savedLayers, saveLayers, createNycFerryLayer } from "./map-layers.js";
 import { clearJourney, loadJourney, runJourney } from "./journey.js";
 import { arrivalOf, distanceText, fetchWalk, isStreetWalk, walkCard, walkForLeg, walkOption } from "./walk.js";
 import { savedNav, startNavigation } from "./nav-live.js";
@@ -1198,10 +1198,13 @@ async function maybePlan() {
       return;
     }
     if (seq === planSeq) {
-      track("trip_error");
+      // Nothing that suits this search: forget the earlier answer too, or the next redraw (the 60 s status refresh,
+      // a language switch) would show it again, as if it answered this one (Account 1 on #277).
       tripResult = null;
       tripOption = null;
-      tripPreview = null;
+      tripPreview = null; // ...and take its route off the map, or every redraw puts it back (Account 1 on #277)
+      drawTrip();
+      track("trip_error");
       const retry = el("button", "btn small", t("home.retry"));
       retry.type = "button";
       retry.addEventListener("click", () => { lastPlan = { key: "", at: 0 }; maybePlan(); });
@@ -1213,6 +1216,7 @@ async function maybePlan() {
       box.append(retry);
       const nodes = [box];
       if (backups.length) {
+        const backupLabel = (p) => placeName(p) || (Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}` : p?.id || "");
         const list = el("div", "quick-recent offline-backups");
         list.append(el("p", "result-group", t("offline.savedList")));
         backups.forEach((p) => {
@@ -1220,7 +1224,7 @@ async function maybePlan() {
           btn.type = "button";
           const txt = el("span");
           txt.append(
-            el("strong", null, `${placeName(p.from)} → ${placeName(p.to)}`),
+            el("strong", null, `${backupLabel(p.from)} → ${backupLabel(p.to)}`),
             el("span", "meta", `${clockText(new Date(p.at))} · ${t("offline.savedShort")}`),
           );
           btn.append(icon("history"), txt);
@@ -1647,7 +1651,9 @@ function initLayers() {
   const terminal = (id, key) => { const s = byId.get(id); return s ? { name: t(key), lat: s.lat, lon: s.lon } : null; };
   nycFerryLayer = createNycFerryLayer(map, (epoch) => clockText(new Date(epoch * 1000)));
   ferryLayer = createFerryLayer(map, () => [terminal("501", "ferry.stGeorge"), terminal("330", "ferry.whitehall")]); // St George / South Ferry
+  const bikeLayer = createBikeLayer(map, { onStatus: (text) => { const box = $("citibike-status"); if (box) box.textContent = text; } });
   const apply = { buses: (on) => busLayer.set(on), stops: (on) => stopLayer.set(on), entrances: (on) => entranceLayer.set(on), ferry: (on) => ferryLayer.set(on), nycferry: (on) => nycFerryLayer.set(on),
+    citibike: (on) => bikeLayer.set(on),
     nearby: (on) => { if (!on) nearbyLayer?.remove(); }, walks: () => redraw() };
   for (const [name, set] of Object.entries(apply)) {
     const box = $(`layer-${name}`);

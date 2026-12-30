@@ -8,6 +8,7 @@ import { DEFAULT_LANG, LANGUAGES, STRINGS, applyStaticText, getLang, resolveInit
 import "./i18n-nav.js";
 import "./i18n-lines.js";
 import { SAVED_PLAN_MAX_AGE_MS, savePlan, savedPlan, savedPlans, savedPlanSuits } from "./trip.js";
+import { ROUTING_RULES_VERSION } from "./walk.js";
 import { getJSON } from "./shell.js";
 import { applySettings, resetSettings, TEXT_SIZES, THEMES } from "./a11y.js";
 import { navSettings, resetNavSettings, saveNavSettings } from "./nav-settings.js";
@@ -24,31 +25,44 @@ function memStorage() {
   };
 }
 
-test("offline itinerary recovery: nearby street GPS matching, savedPlans list, fast fail, and online auto-refresh", async () => {
+test("offline itinerary recovery: exact endpoint key for auto-recovery, savedPlans rules/endpoint list, fast fail, and online auto-refresh", async () => {
   const store = memStorage();
   const now = 1_800_000_000_000;
-  const streetStart = { lat: 40.75551, lon: -73.98761, name: "My location" };
-  const stationEnd = { id: "338", name: "Atlantic Av-Barclays Ctr" };
-  const livePlan = { options: [{ minutes: 22, legs: [{ kind: "ride", mode: "subway", route: "N" }] }] };
+  const t1 = { lat: 40.6444, lon: -73.7894, name: "JFK Point A" };
+  const t8 = { lat: 40.6455, lon: -73.7894, name: "JFK Point B" }; // 122.3 m away across classifier boundary
+  const station317 = { id: "317", name: "Times Sq-42 St" };
+  const stepFreePlan = { options: [{ minutes: 45, legs: [{ kind: "ride", mode: "subway", route: "A" }] }], step_free_request: true };
 
-  savePlan(streetStart, stationEnd, livePlan, now, store);
+  savePlan(t1, station317, stepFreePlan, now, store);
+  savePlan(station317, t1, stepFreePlan, now + 100, store);
 
-  // Shifted GPS within 150m (~45m north) still recovers the cached plan offline.
-  const shiftedStart = { lat: 40.75591, lon: -73.98761, name: "My location" };
-  const recovered = savedPlan(shiftedStart, stationEnd, now + 60_000, store);
-  assert.equal(recovered?.saved_at, now);
-  assert.equal(recovered?.options?.[0]?.minutes, 22);
+  // Exact endpoints recover automatically under the same ROUTING_RULES_VERSION and stepFree flag.
+  const exactOrigin = savedPlan({ lat: 40.6444, lon: -73.7894 }, station317, now + 60_000, store, { stepFree: true });
+  assert.equal(exactOrigin?.saved_at, now);
+  assert.equal(exactOrigin?.options?.[0]?.minutes, 45);
+  const exactDest = savedPlan(station317, { lat: 40.6444, lon: -73.7894 }, now + 60_000, store, { stepFree: true });
+  assert.equal(exactDest?.saved_at, now + 100);
 
-  // Further than 150m (~550m away) should not falsely match.
-  const farStart = { lat: 40.7605, lon: -73.98761, name: "Far away" };
-  assert.equal(savedPlan(farStart, stationEnd, now + 60_000, store), null);
+  // Even 122.3 m proximity must NOT silently auto-restore for a different origin or destination endpoint.
+  assert.equal(savedPlan(t8, station317, now + 60_000, store, { stepFree: true }), null, "origin mismatch must not auto-recover");
+  assert.equal(savedPlan(station317, t8, now + 60_000, store, { stepFree: true }), null, "destination mismatch must not auto-recover");
 
-  // savedPlans filters expired plans and preserves place metadata for picker recovery.
-  savePlan({ id: "317", name: "Times Sq" }, { id: "164", name: "Grand Central" }, { options: [{ minutes: 6 }] }, now - SAVED_PLAN_MAX_AGE_MS - 10, store);
-  const valid = savedPlans(now + 1000, store);
-  assert.equal(valid.length, 1);
-  assert.equal(valid[0].from?.name, "My location");
-  assert.equal(valid[0].to?.name, "Atlantic Av-Barclays Ctr");
+  // Nearby plans remain explicitly selectable in savedPlans with their saved endpoints and current rules version.
+  const listBeforeOld = savedPlans(now + 1000, store, { stepFree: true });
+  assert.equal(listBeforeOld.length, 2);
+  assert.equal(listBeforeOld[0].to?.lat, 40.6444);
+  assert.equal(listBeforeOld[1].from?.lat, 40.6444);
+
+  // savedPlans rejects expired entries, missing rules, and stale ROUTING_RULES_VERSION entries.
+  savePlan({ id: "317", name: "Times Sq" }, { id: "164", name: "Grand Central" }, { options: [{ minutes: 6 }], step_free_request: true }, now - SAVED_PLAN_MAX_AGE_MS - 10, store);
+  const raw = JSON.parse(store.getItem("nyc-transit-saved-plans"));
+  raw.push({ key: JSON.stringify(["317", "119"]), at: now, from: station317, to: { id: "119", name: "1 Av" }, result: { options: [{ minutes: 12 }], step_free_request: true }, rules: ROUTING_RULES_VERSION - 1 });
+  raw.push({ key: JSON.stringify(["119", "164"]), at: now, from: { id: "119", name: "1 Av" }, to: { id: "164", name: "Grand Central" }, result: { options: [{ minutes: 10 }], step_free_request: true } });
+  store.setItem("nyc-transit-saved-plans", JSON.stringify(raw));
+
+  const valid = savedPlans(now + 1000, store, { stepFree: true });
+  assert.equal(valid.length, 2, "expired, older-rules, and rules-less saves are all excluded from savedPlans");
+  assert.equal(savedPlan(station317, { id: "119" }, now + 1000, store), null, "older-rules save rejected by savedPlan");
 
   // getJSON fails fast offline without burning retry delays.
   const prevNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -177,7 +191,7 @@ test("step-free offline gate: ordinary and legacy saves are never offered or res
   // Case 3 & 4: unverified legacy save (missing step_free_request) is also rejected in step-free mode and omitted from savedPlans backup list.
   const legacyKey = JSON.stringify(["317", "164"]);
   const existing = JSON.parse(store.getItem("nyc-transit-saved-plans"));
-  existing.push({ key: legacyKey, at: now, from: timesSq, to: { id: "164", name: "Grand Central" }, result: { options: [{ minutes: 5 }] } });
+  existing.push({ key: legacyKey, at: now, from: timesSq, to: { id: "164", name: "Grand Central" }, result: { options: [{ minutes: 5 }] }, rules: ROUTING_RULES_VERSION });
   store.setItem("nyc-transit-saved-plans", JSON.stringify(existing));
 
   assert.equal(savedPlans(now + 1000, store, { stepFree: true }).length, 0, "no ordinary/legacy plan may enter step-free backup list or quick-pick hints");
