@@ -160,5 +160,10 @@ class NextDoorChoiceTests(SimpleTestCase):
         door = self.journey(3000, 5, nearby=True, fare=6.0)
         self.assertIsNone(self.choose([door], [own]))
 
+    def test_never_dearer_than_the_cheapest_trip_shown(self):
+        cheap, dear = self.journey(3600, 2), self.journey(3300, 3, fare=6.0)
+        door = self.journey(2400, 2, nearby=True, fare=6.0)  # 15 min sooner than the $6 trip, but $3 more than the other
+        self.assertIsNone(self.choose([door], [cheap, dear]))
+
     def test_nothing_from_next_door(self):
         self.assertIsNone(self.choose([], [self.journey(3600, 2)]))

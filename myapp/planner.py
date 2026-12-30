@@ -851,14 +851,16 @@ def _next_door_choice(walked_there, kept, cost, comparable, walking, limit, fare
     Grand Central: Q > 5 for $6, Q > shuttle for $3, the 6 from 96 St (Lexington Av) for $3, one ride). It must get
     there NEXT_DOOR_MIN_SAVING_SECONDS sooner, walk included, or with fewer rides and no later than that one plus
     SIMILAR_SLACK_SECONDS for each ride saved. When it is cheaper than every trip from the rider's station, it only
-    has to be within the usual slowness limit (`limit`). Never one that costs more than all of them, by its ticket,
-    its fares along the street or its total fare (Clark St -> Bellerose: A > Z > Q110 > E > Q43 for $6 from High St)."""
+    has to be within the usual slowness limit (`limit`). Never one that costs more than the cheapest trip shown, nor
+    one needing a dearer ticket or more fares along the street than all the station's trips (Clark St -> Bellerose:
+    A > Z > Q110 > E > Q43 for $6 from High St, beside A > Z > Q43 for $3; Codex on #289)."""
     own = [j for j in kept if not _from_next_door(j)]
     if not walked_there or not own:
         return None
+    cheapest = min(fare(k) for k in kept)
 
     def worth(j):
-        if not any(comparable(j, o) and fare(j) <= fare(o) for o in own):
+        if fare(j) > cheapest or not any(comparable(j, o) for o in own):
             return False
         peers = [o for o in own if comparable(o, j) and fare(o) >= fare(j)]
         if not peers:
