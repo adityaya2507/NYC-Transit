@@ -3,7 +3,6 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-<<<<<<< HEAD
 ## 2026-12-30 · Claude (Account 1) · CL-85 linked-station back-tracking (base `main` `e8d8bf4`)
 
 - `python manage.py test myapp`: **1299 OK**, 8 skipped (local, no network). New `test_linked_backtracking.py`: 8 tests; 5 fail on `main` (4 failures, 1 error), the 3 controls (street walk, missed train, step-free) pass on both.
@@ -14,7 +13,6 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `manage.py check_journeys` (all 2,150): timed **0 wrong**, 15 step-free refused; typical 0 wrong, 5 refused. Same as `main`. CI at `d7c68ca`: Tests, Journeys and Browser green.
 - Not run here: any phone, production.
 
-=======
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
@@ -25,7 +23,6 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   **0 differ**. Case 1247 under 8 seeds: 2 distinct answers before, 1 after.
 - Speed: 120 matrix cases, seed 0, one run each, same machine: 41.3 s with the fix, 40.6 s without (within noise).
 - Not run here: the full 2,150-case `check_journeys` (CI's Journeys job runs it on the PR).
->>>>>>> origin/main
 ## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
 
 - `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).
