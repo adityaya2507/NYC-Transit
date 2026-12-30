@@ -3,6 +3,8 @@
 // It never answers by itself: the destination goes through the normal search, the trip through the
 // normal planner, so every route, time and fare shown is the planner's.
 
+import { nextNyAt } from "./ny-time.js";
+
 const NEARBY_WORDS = [
   ["restaurant", /\b(restaurant|food|eat|dinner|lunch|vegetarian|vegan|pizza)\b/],
   ["cafe", /\b(cafe|café|coffee)\b/],
@@ -34,12 +36,9 @@ function timeOf(text) {
   return { h, m: min };
 }
 
-/** The next moment at h:m (today, or tomorrow if that's passed). */
+/** The next moment at h:m in New York (today, or tomorrow if that's passed). */
 function nextAt({ h, m }, now) {
-  const d = new Date(now);
-  d.setHours(h, m, 0, 0);
-  if (d < now) d.setDate(d.getDate() + 1);
-  return d;
+  return nextNyAt(h, m, now);
 }
 
 /**
