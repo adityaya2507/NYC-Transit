@@ -51,6 +51,31 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Same answers:** the bisection grid is unchanged, so the chosen departure is the same second; 155 matrix arrive-by answers byte-identical. 15% fewer RAPTOR calls, 25% less time.
 - **Not done (would change answers, needs its own review):** setting off at the latest proven departure instead of the 20 s grid point; galloping instead of bisecting from the middle of a 3 h window.
 - **Stacked on `release/safety-candidate`** like #288 and #289, `planner.py` only; routine queue after the release. Conflicts expected only in docs with #288/#289 (both mine).
+## 2026-12-29 (19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 out of draft
+
+- **Bellerose regression fixed** (Codex 8196610538). Cause: the $3 A → Z → Q43 starts at High St, so it only competes
+  for `_choose`'s "different line from the start" slot, which took the quickest; at 900 m that became a $6 5-ride trip.
+  The slot now takes the cheapest first (by `fares.trip_fare`), like the CL-46 slot after a bus. Options are again
+  those at 650 m. `OneFareBackupLineTests` fail without it.
+- **Selector vs radius** (`compare.py`, new `route_aware_650` variant and fare/ride columns): route-aware at 650 m gets
+  7 of the 14 earlier trips; 900 m the rest. No variant makes the earliest $3 trip later or lose it.
+- **BUG-105 (new):** a $6 trip by its second bus-subway transfer leads over a $3 one 2-3 min later (3 of 110); the
+  5-min second-fare lead rule counts only street re-entries. A product rule for ChatGPT/Codex; not changed here.
+- Django 1291 OK, `npm test` 262, `check_journeys --every 5`: 430 timed / 430 typical, 0 wrong.
+
+## 2026-12-29 (18:30–19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 route-aware bus stops
+
+- **CL-73 draft PR #289** (`claude/cl-73-route-aware-bus-stops`, stacked on `release/safety-candidate` @ `e0cc6f4`, which changes
+  the same `_bus_extras.near_end`). New `planner._end_stops`: within `END_STOPS_METRES` (900 m), after #270's shore
+  filter, the nearest stop of every route and direction, then the nearest others, `END_STOPS` (36) in all; then #273's
+  JFK filter as before. Timed planner only: `buses.NEAR_END_*` and `typical_buses.py` are untouched.
+- **Evidence:** `docs/cl73-bus-stops/compare.py`, #282's 110 journeys: 14 earlier (median 7.0, max 31.0 min), 0 later,
+  0 lost their only option, same planning time. Plain nearest-36 gets 12. Table in `docs/cl73-bus-stops/AFTER.md`.
+- **Draft, one regression:** Clark St → Bellerose 17:00 (`test_nav.BusTripTests`): the newly reached Q110 makes a 5-ride
+  $6 trip (Q110 one stop, E two stops, then the Q43) the lead at 18:26, and the $3 A → Z → Q43 at 18:31 drops out. Next run:
+  count how many of the 110 journeys gain rides or a second fare, and decide between a guard (a bus hop between two
+  subway rides) and the `_choose` side (keep the best $3 trip when a $6 one leads by 5 min, cf. #286).
+- **Later:** the same rule in `typical_buses.py` (the typical planner) is a follow-up, once #270's shore filter there has merged.
 
 ## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
 
