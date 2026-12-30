@@ -133,6 +133,7 @@ let journey = null; // the running journey (journey.js), if any
 let journeyDot = null;
 let stationPanel = null; // {id, timers}
 const PLAN_DEDUPE_MS = 2000; // the same trip asked twice in a row (two change events) is planned once
+let reconnected = false; // the connection came back and the shown plan may still be the saved one
 let lastPlan = { key: "", at: 0 };
 let planSeq = 0;
 
@@ -831,7 +832,12 @@ function zoomToLeg(i) {
 }
 
 /** A trip end is {id, name} (a station) or {lat, lon, name, here?} (an address, a landmark, or you). */
-const placeName = (p) => (p ? (p.here ? t("trip.myLocation") : p.name) : "");
+const placeName = (p) => {
+  if (!p) return "";
+  if (p.here) return t("trip.myLocation");
+  if (p.was_here_at) return t("offline.wasHere", { time: clockText(new Date(p.was_here_at)) }); // from a saved plan
+  return p.name;
+};
 const isPoint = (p) => p && !p.id && Number.isFinite(p.lat);
 
 function setTripFrom(value) {
@@ -1089,7 +1095,7 @@ function updateTripUrl() {
   URL_KEYS.forEach((key) => url.searchParams.delete(key));
   for (const [end, place] of [["from", tripFrom], ["to", tripTo]]) {
     if (place?.id) url.searchParams.set(end, place.id);
-    else if (isPoint(place) && !place.here) {
+    else if (isPoint(place) && !place.here && !place.was_here_at) {
       url.searchParams.set(`${end}_lat`, place.lat);
       url.searchParams.set(`${end}_lon`, place.lon);
       url.searchParams.set(`${end}_name`, place.name);
@@ -1432,6 +1438,7 @@ function renderTripOptions() {
     back.prepend(icon("arrow-left"));
     back.addEventListener("click", () => {
       closeTripDetail();
+      if (refreshAfterReconnect()) return;
       const card = [...box.querySelectorAll(".alt-option")].find((node) => node.__option === chosen);
       card?.querySelector(".trip-option-open")?.focus();
     });
@@ -1533,6 +1540,17 @@ async function openTripDetail(option, { quiet = false } = {}) {
 
 function renderTripDetail() {
   if (tripResult) renderTripOptions();
+}
+
+/** The connection came back: plan again if the page shows a saved plan or none. Not under a rider who has a trip open
+ * or is on the way: that waits until they go back to the list. Returns whether it planned. */
+function refreshAfterReconnect() {
+  if (!reconnected || tripOption || navigation || journey) return false;
+  reconnected = false;
+  if (!tripFrom || !tripTo || (tripResult && !tripResult.saved_at)) return false;
+  lastPlan = { key: "", at: 0 };
+  maybePlan();
+  return true;
 }
 
 /** Back to the plain list: no option chosen (the top one is still drawn). */
@@ -2184,7 +2202,7 @@ $("trip-time").addEventListener("change", maybePlan);
 $("trip-share").addEventListener("click", shareTrip);
 document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode, !tripModes.has(b.dataset.mode))));
 $("line-pick").addEventListener("change", (event) => setFocus(event.target.value || null));
-$("trip-back").addEventListener("click", closeTripDetail);
+$("trip-back").addEventListener("click", () => { closeTripDetail(); refreshAfterReconnect(); });
 $("trip-start").addEventListener("click", () => openNavigation());
 document.querySelectorAll(".travel-btn").forEach((b) => b.addEventListener("click", () => setTravel(b.dataset.travel)));
 $("nav-settings-open").addEventListener("click", () => openNavSettings());
@@ -2221,10 +2239,5 @@ initShell({ onLanguage: () => {
   renderQuickPicks();
   setPanel(!$("map-panel").classList.contains("collapsed"));
 } });
-window.addEventListener("online", () => {
-  if (tripFrom && tripTo && (!tripResult || tripResult.saved_at) && !navigation) {
-    lastPlan = { key: "", at: 0 };
-    maybePlan();
-  }
-});
+window.addEventListener("online", () => { reconnected = true; refreshAfterReconnect(); });
 start();

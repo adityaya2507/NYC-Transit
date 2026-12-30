@@ -42,10 +42,12 @@ const PLANS_KEY = "nyc-transit-saved-plans";
 export const SAVED_PLAN_MAX_AGE_MS = 12 * 3600 * 1000; // older plans' times are no use
 const SAVED_PLANS = 5;
 const planKey = (from, to) => JSON.stringify([from?.id || [from?.lat, from?.lon], to?.id || [to?.lat, to?.lon]]);
-const briefPlace = (p) => (p ? {
+/** A trip's end as it's kept with a saved plan. "My location" is kept as where the rider was then (`was_here_at`),
+ * never as where they are now: a saved plan can be up to 12 hours old. */
+const briefPlace = (p, now) => (p ? {
   ...(p.id ? { id: p.id } : {}),
-  ...(p.name ? { name: p.name } : {}),
-  ...(p.here ? { here: true } : {}),
+  ...(p.name && !p.here ? { name: p.name } : {}),
+  ...(p.here || p.was_here_at ? { was_here_at: p.here ? now : p.was_here_at } : {}),
   ...(Number.isFinite(p.lat) && Number.isFinite(p.lon) ? { lat: p.lat, lon: p.lon } : {}),
 } : null);
 
@@ -54,7 +56,7 @@ export function savePlan(from, to, result, now = Date.now(), store = globalThis.
   try {
     const key = planKey(from, to);
     const plans = JSON.parse(store.getItem(PLANS_KEY) || "[]").filter((p) => p.key !== key && now - p.at < SAVED_PLAN_MAX_AGE_MS);
-    plans.unshift({ key, at: now, from: briefPlace(from), to: briefPlace(to), result, rules: ROUTING_RULES_VERSION });
+    plans.unshift({ key, at: now, from: briefPlace(from, now), to: briefPlace(to, now), result, rules: ROUTING_RULES_VERSION });
     store.setItem(PLANS_KEY, JSON.stringify(plans.slice(0, SAVED_PLANS)));
   } catch (_) { /* storage full or blocked: nothing to keep */ }
 }

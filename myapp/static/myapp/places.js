@@ -22,7 +22,7 @@ function write(key, value) {
 
 /** Keep only what a place needs (and nothing that identifies "my location"). */
 export function cleanPlace(place) {
-  if (!place || place.here) return null;
+  if (!place || place.here || place.was_here_at) return null; // where the rider is, or was, isn't kept
   if (place.id) return { id: String(place.id), name: String(place.name || "") };
   const lat = Number(place.lat), lon = Number(place.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
