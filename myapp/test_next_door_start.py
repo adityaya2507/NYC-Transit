@@ -12,6 +12,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from myapp import planner, timetable
+from myapp import transit as tr
 
 FIXTURE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
 JUNIUS_ST, BROADWAY_JUNCTION = "349", "184"
@@ -70,11 +71,13 @@ class NextDoorStartTests(SimpleTestCase):
         self.assertLessEqual(q[0]["arrive_at"], deadline.timestamp())
 
     def test_a_slower_next_door_trip_with_fewer_changes_is_not_added(self):
-        # Chambers St -> Court Sq, Wed 08:15: A > E in 24 min. The E from World Trade Center is one ride but about six
-        # minutes later, more than a change is worth (SIMILAR_SLACK_SECONDS), so it isn't shown.
+        # Chambers St -> Court Sq, Wed 08:15: A > E in 24 min. The E from World Trade Center along the street is one
+        # ride but about six minutes later, more than a change is worth (SIMILAR_SLACK_SECONDS), so it isn't shown.
+        # (Through the passage inside, CL-71 / #288, it is the station's own trip: not what this checks.)
         options = self.options(CHAMBERS_ST, COURT_SQ, depart=WEDNESDAY_0815)
         self.assertEqual(rides(options[0]), ["A", "E"])
-        self.assertNotIn(["E"], [rides(o) for o in options])
+        street_first = lambda o: o["legs"][0]["kind"] == "walk" and o["legs"][0].get("how") == tr.WALK_OUTSIDE
+        self.assertNotIn(["E"], [rides(o) for o in options if street_first(o)])
 
     def test_step_free_from_a_station_with_stairs_does_not_walk_out_to_the_next_one(self):
         # Junius St isn't step-free: leaving it for Livonia Av means its stairs, so no search from the next-door station.
