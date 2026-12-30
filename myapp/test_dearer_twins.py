@@ -1,7 +1,7 @@
 """CL-77 / BUG-100: an option that only costs more isn't offered beside a cheaper one; one that saves walking stays.
 
 Codex's acceptance criteria on #283 (8186490213): case 280 shows the $3 trip only; cases 1579 and 1652 keep the $6
-twin that halves the walk, after the $3 one.
+twin that halves the walk, after the $3 one. 1652 changes with CL-75 (#292), so case 210 stands in for it.
 """
 from datetime import datetime
 from unittest.mock import patch
@@ -12,7 +12,9 @@ from . import buses, journey_checks, planner, timetable
 from . import transit as tr
 
 DOMINATED_CASE = 280  # Avenue N -> Astoria-Ditmars, arrive by: F > N changing at Herald Sq ($3) or out to Prince St ($6)
-TRADE_OFF_CASES = (1579, 1652)  # the $6 twin walks 282 / 288 m instead of 576 m
+# The $6 twin walks 282 m instead of 576 m (3 > W > ferry), and 211 m instead of 378 m (E > Q). Codex's second case,
+# 1652, gets a better $3 trip with CL-75 (#292: A > 2 to the ferry, 301 m), so 210 stands in for it: no ferry.
+TRADE_OFF_CASES = (1579, 210)
 # Codex on #286: the $6 one-change trip walks least of the one-change trips; walking less still needs more changes
 NOT_COVERED_CASES = {763: (["E", "2"], 288), 1519: (["A", "R"], 160)}
 BEDFORD_PARK, EIGHTH_ST_NYU = "211", "16"
@@ -108,7 +110,7 @@ class MatrixTwinTests(SimpleTestCase):
         options = self.answer(DOMINATED_CASE)
         self.assertEqual([(o["fare"]["total"], o["routes"]) for o in options], [(3.0, ["F", "N"])])
 
-    def test_cases_1579_and_1652_keep_the_shorter_walk_for_a_second_fare(self):
+    def test_a_shorter_walk_for_a_second_fare_stays(self):
         for index in TRADE_OFF_CASES:
             options = self.answer(index)
             fares = [o["fare"]["total"] for o in options if o["fare"]["total"] in (3.0, 6.0)]
