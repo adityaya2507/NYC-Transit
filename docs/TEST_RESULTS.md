@@ -74,6 +74,22 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   had been shown. That $6 comes from transfers, not a walk out of the system, so the one-fare rule doesn't keep the $3 one: BUG-105's rule, not changed here.
 - Not run: Browser tests (CI runs them), the typical-times planner (doesn't use `router.raptor`; CL-72 found no toll problem there), any phone, production.
 
+## 2026-12-30 (08:05 UTC) · Claude (Account 1) · CL-82 revision for Codex (8214404378)
+
+- New `test_a_street_reentry_never_gives_way_to_a_dearer_trip` (depart and arrive-by): fails without the fix.
+- `python manage.py test myapp`: **1312 run, OK** (8 skipped).
+- `compare_leads.py`, all 2,150 matrix cases: the same 11 leads change, output byte-identical to the first run.
+
+## 2026-12-30 (07:05 UTC) · Claude (Account 1) · CL-82 dearer lead (base #289 `b276b9d`)
+
+- `python manage.py test myapp`: **1311 run, OK** (8 skipped).
+- New `test_dearer_lead.py`: 9 tests. The 2 matrix tests (4 Av → Bellerose, Canarsie → 190 St) fail without the
+  `planner.py` change; the 7 unit tests need `_cheaper_lead`.
+- `npm test`: **262 pass** (no front-end change).
+- `check_journeys --every 5`: timed 430, 0 wrong; typical 430, 0 wrong.
+- `docs/cl82-dearer-lead/compare_leads.py`, all 2,150 matrix cases: lead changed in 11 (all SIR/ferry $6 → $3).
+- Not run: Browser tests (CI), any phone, production.
+
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
@@ -88,7 +104,6 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 - `python manage.py test myapp`: **1290 OK**, 8 skipped (local, no network). New `test_linked_complex_starts.py`: 10 tests; 7
   fail on the base (3 errors, 4 failures; the zero-stop and step-free guards pass on both).
-- `npm test`: **262 pass** (no front-end change).
 - `check_journeys --every 5`: timed 430 journeys, 0 wrong; typical 430, 0 wrong.
 - #282's `docs/cl71-linked-complexes/check.py`, 121 seeded pairs, 2017 test timetable, Wed 10:00: over 2 min later than
   through the passage **19 → 4** with its flat 3-min passage, **19 → 0** with the planner's own passage times (`tr._graph`); 0 zero-stop rides.
