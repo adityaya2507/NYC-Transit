@@ -69,6 +69,7 @@ FERRY_TO_SUBWAY_METRES = 800  # a landing this close to a subway station is a tr
 EXPRESS_MIN_SAVING_SECONDS = 10 * 60
 # A street walk between two stations means paying $3.00 again (CL-49): such a trip never pushes out one that
 # stays inside the gates, and it's shown first only when it saves at least this much over the best of those.
+# The same holds for any trip whose regular fare is higher, such as a second bus-subway transfer (CL-82).
 SECOND_FARE_MIN_SAVING_SECONDS = 5 * 60
 
 
@@ -1135,21 +1136,42 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             best_regular = min(regular, key=lambda o: (when(o), o["transfers"]))
             if when(best_regular) - when(fastest) < EXPRESS_MIN_SAVING_SECONDS:
                 lead = best_regular
-    # Likewise a trip that pays a second fare along the street leads only when it clearly beats one that doesn't.
+    # Likewise a trip that pays a second fare, along the street or by its transfers, leads only when it clearly
+    # beats a cheaper one.
     pays_twice = lambda o: reentries(journey_of[id(o)]) > 0
-    if pays_twice(lead):
-        one_fare = [o for o in options if not pays_twice(o) and not _uses_express(o) and not unpriced(o)
-                    and not ride_modes(o) & set(OWN_TICKET_MODES)]  # one OMNY fare: no railroad or NYC Ferry ticket
-        if one_fare:
-            best_one_fare = min(one_fare, key=lambda o: (when(o), o["transfers"]))
-            if when(best_one_fare) - when(lead) < SECOND_FARE_MIN_SAVING_SECONDS:
-                lead = best_one_fare
+    omny_only = lambda o: not _uses_express(o) and not unpriced(o) and not ride_modes(o) & set(OWN_TICKET_MODES)
+    lead = _cheaper_lead(lead, options, when, pays_twice, omny_only)
     if arrive_by is not None:  # leave as late as possible
         options.sort(key=lambda o: (o is not lead, o is not fastest, -o["leave_at"]))
     else:
         options.sort(key=lambda o: (prefer is not None and prefer not in o["routes"], o is not lead, o is not fastest,
                                     not o["labels"], when(o) + tr.CHANGE_PENALTY_MIN * 60 * o["transfers"]))
     return options[:tr.MAX_OPTIONS]
+
+
+def _cheaper_lead(lead, options, when, pays_twice, omny_only):
+    """The option to show first, given the quickest one (`lead`, after the express-bus rule): a trip that pays more
+    leads only when it saves SECOND_FARE_MIN_SAVING_SECONDS over the best cheaper one on OMNY alone (no railroad,
+    NYC Ferry or express-bus ticket). Dearer means paying again along the street (CL-49, `pays_twice`) or a
+    higher regular fare total, such as a second fare at a second bus-subway transfer (BUG-105, CL-82: 4 Av ->
+    Bellerose, D > E > Q45 > Q17 for $6 had led D > E > Q45 for $3 two and a half minutes later).
+    Each fare must earn its 5 minutes: from a $9 trip to a $6 one, then from that to a $3 one. `when`: smaller is
+    better (arrival, or minus the departure for an arrive-by trip). Changes the order only, never the options."""
+    fare = lambda o: (o.get("fare") or {}).get("total")
+    while True:
+        if pays_twice(lead):
+            cheaper = [o for o in options if not pays_twice(o) and omny_only(o)]
+        elif omny_only(lead) and fare(lead) is not None:
+            cheaper = [o for o in options if not pays_twice(o) and omny_only(o)
+                       and fare(o) is not None and fare(o) < fare(lead)]
+        else:
+            return lead
+        if not cheaper:
+            return lead
+        best = min(cheaper, key=lambda o: (when(o), o["transfers"]))
+        if when(best) - when(lead) >= SECOND_FARE_MIN_SAVING_SECONDS:
+            return lead
+        lead = best
 
 
 def _uses_express(option):

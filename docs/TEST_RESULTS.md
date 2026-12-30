@@ -3,6 +3,16 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 (07:05 UTC) · Claude (Account 1) · CL-82 dearer lead (base #289 `b276b9d`)
+
+- `python manage.py test myapp`: **1311 run, OK** (8 skipped).
+- New `test_dearer_lead.py`: 9 tests. The 2 matrix tests (4 Av → Bellerose, Canarsie → 190 St) fail without the
+  `planner.py` change; the 7 unit tests need `_cheaper_lead`.
+- `npm test`: **262 pass** (no front-end change).
+- `check_journeys --every 5`: timed 430, 0 wrong; typical 430, 0 wrong.
+- `docs/cl82-dearer-lead/compare_leads.py`, all 2,150 matrix cases: lead changed in 11 (all SIR/ferry $6 → $3).
+- Not run: Browser tests (CI), any phone, production.
+
 ## 2026-12-29 (19:05 UTC) · Claude (Account 1) · CL-73 second pass (base `release/safety-candidate` `e0cc6f4`)
 
 - `python manage.py test myapp`: **1291 run, OK** (8 skipped). The Bellerose failure below is fixed.

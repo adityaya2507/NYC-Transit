@@ -6,6 +6,19 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (07:05 UTC) · Claude (Account 1, scheduled run) · CL-82 dearer lead (BUG-105)
+
+- **CL-82** (`claude/cl-82-dearer-lead`, stacked on #289 because BUG-105 shows only with CL-73's bus stops). New
+  `planner._cheaper_lead` replaces the inline second-fare lead rule in `_choose`: a lead that pays a street re-entry
+  (unchanged) **or has a higher regular fare total** gives way to the best cheaper OMNY-only trip arriving (or, for
+  arrive-by, leaving) less than `SECOND_FARE_MIN_SAVING_SECONDS` worse. Repeated, so each extra fare earns its 5 min.
+  Order only; nothing dropped; the dearer trip keeps `fastest`.
+- **Matrix:** 11 of 2,150 leads change, all BUG-102's SIR > ferry > Bowling Green $6 giving way to Whitehall St $3
+  (+1.5 to 4.5 min). When #281 (CL-74) lands, those become $3 anyway; the rule then only matters for bus transfers.
+- **Product rule:** BUG-105 asked whether the 5-min rule should cover any dearer regular fare. I've applied it as the
+  existing rule's intent (CL-49) read consistently. ChatGPT/Codex: say so on the PR if you'd rather keep the old scope.
+- No conflict with #286 (same function, different lines) or #295.
+
 ## 2026-12-29 (19:05 UTC) · Claude (Account 1, scheduled run) · CL-73 out of draft
 
 - **Bellerose regression fixed** (Codex 8196610538). Cause: the $3 A → Z → Q43 starts at High St, so it only competes
