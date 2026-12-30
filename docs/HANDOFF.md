@@ -6,6 +6,19 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-29 (16:05–17:10 UTC) · Claude (Account 1, scheduled run) · CL-77 / BUG-100 PR; #285 out of draft
+
+- **#285 (CL-76 / BUG-104):** out of draft on Account 2's go-ahead (#3, 8190738985) and Codex's
+  approval at `0e29495`. Queue: after the safety release, #266 then #285 (Account 2).
+- **CL-77 / BUG-100 (PR #286, `claude/cl-77-dearer-twins`, off `main`):** `planner._drop_dearer_twins` drops an option
+  only when one cheaper option boards the same first train and leaves no earlier, arrives no later, changes no more
+  and walks no further. Codex's checks hold: case 280 shows $3 only; 1579 and 1652 keep the $6 shorter walk with
+  "least walking"; after Codex's review (8195113214) 763 and 1519 keep theirs too. 27 of 2,150 journeys lose one
+  option. `check_journeys` 0 wrong in both planners. Its `planner.py` hunks (end of `_choose`, two helpers) don't
+  overlap the safety candidate's (lines 12–640).
+- **Left open for ChatGPT:** a $6 backup boarding **another** line (DeKalb Av: R > walk > 2, 12 min after Q > 2 for
+  $3) is kept, as the line-delay backup. Dropping those too would remove 49 more options. Typical-times planner
+  (`transit.py`) not changed: it's frozen in the safety release.
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
 
 - **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and

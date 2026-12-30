@@ -70,6 +70,7 @@ EXPRESS_MIN_SAVING_SECONDS = 10 * 60
 # A street walk between two stations means paying $3.00 again (CL-49): such a trip never pushes out one that
 # stays inside the gates, and it's shown first only when it saves at least this much over the best of those.
 SECOND_FARE_MIN_SAVING_SECONDS = 5 * 60
+UNPRICED_FARE_FLAGS = ("lirr_unpriced", "mnr_unpriced", "nycferry_unpriced")  # fare parts the app can't price
 
 
 def feed_is_live(data, now):
@@ -1184,6 +1185,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
                     option["bus_schedule_outdated"] = True
                     leg["schedule_outdated"] = True
         options.append(option)
+    options = _drop_dearer_twins(options)
     if not options:
         return []
     when = (lambda o: -o["leave_at"]) if arrive_by is not None else (lambda o: o["arrive_at"])
@@ -1198,7 +1200,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     # Say what makes the other kinds worth a look.
     fare_of = lambda o: (o.get("fare") or {}).get("total")
     ride_modes = lambda o: {leg.get("mode") or "subway" for leg in o["legs"] if leg["kind"] == "ride"}
-    unpriced = lambda o: any((o.get("fare") or {}).get(k) for k in ("lirr_unpriced", "mnr_unpriced", "nycferry_unpriced"))
+    unpriced = lambda o: any((o.get("fare") or {}).get(k) for k in UNPRICED_FARE_FLAGS)
     priced = [o for o in options if fare_of(o) is not None and not unpriced(o)]
     if priced and fare_of(fastest) is not None:
         cheap = min(priced, key=lambda o: (fare_of(o), when(o)))
@@ -1240,6 +1242,41 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         options.sort(key=lambda o: (prefer is not None and prefer not in o["routes"], o is not lead, o is not fastest,
                                     not o["labels"], when(o) + tr.CHANGE_PENALTY_MIN * 60 * o["transfers"]))
     return options[:tr.MAX_OPTIONS]
+
+
+def _priced_fare(option):
+    """The option's fare in dollars, or None when part of it isn't priced (a railroad or NYC Ferry ticket)."""
+    fare = option.get("fare") or {}
+    if any(fare.get(k) for k in UNPRICED_FARE_FLAGS):
+        return None
+    return fare.get("total")
+
+
+def _first_lines(option):
+    """The lines that make the option's first ride (the 2 and the 3 together), or {None} for a walk."""
+    ride = next((leg for leg in option.get("legs", ()) if leg.get("kind") == "ride"), None)
+    return {ride["route"], *ride.get("also", ())} if ride else {None}
+
+
+def _drop_dearer_twins(options):
+    """BUG-100 (CL-77): drop an option that only costs more. It goes when one other option offered is cheaper, boards
+    the same first train (or one making the same ride), sets off no earlier, arrives no later, changes no more often
+    and walks no further: that one option is at least as good in every way and costs less.
+    Case 280 (F > N, Avenue N -> Astoria): changing at Herald Sq for $3 and at Broadway-Lafayette, out along the
+    street to Prince St, for $6 at the same times; the $6 one goes. A dearer option that saves walking stays (cases
+    1579 and 1652: $6 to walk 282 m instead of 576 m), with its 'least walking' label, even when a third option
+    walks less still but changes more or sets off earlier (Codex on #286: cases 763 and 1519).
+    One boarding another line stays too: it's the backup for when that line is delayed (the "different line from
+    the start" rule in _choose). Fares are compared only when both are priced. The cheaper option is strictly
+    better on fare, so two options can never drop each other; the order of those left is unchanged."""
+    def dominates(c, d):
+        fare_c, fare_d = _priced_fare(c), _priced_fare(d)
+        return (fare_c is not None and fare_d is not None and fare_c < fare_d
+                and c["leave_at"] >= d["leave_at"] and c["arrive_at"] <= d["arrive_at"]
+                and c["transfers"] <= d["transfers"] and c["walk_m"] <= d["walk_m"]
+                and bool(_first_lines(c) & _first_lines(d)))
+
+    return [d for d in options if not any(c is not d and dominates(c, d) for c in options)]
 
 
 def _uses_express(option):
