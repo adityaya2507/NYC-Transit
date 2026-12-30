@@ -1056,6 +1056,14 @@ def _out_and_back(journey):
     return bool(rides) and rides[0][1].stops[rides[0][3]] == rides[-1][1].stops[rides[-1][4]]
 
 
+def _rides_through_twice(journey):
+    """True if the journey rides through some station twice (journey_checks' rule): a loop, such as Yankee Stadium ->
+    Grand Central on the 4 and back up on the 6 to Parkchester (matrix case 369). The usual time limit keeps such trips
+    out; the cheapest-fare search looks further (CHEAPER_FARE_SLACK_SECONDS), so it skips them (Codex on #309)."""
+    visited = [r.stops[x] for p in journey["parts"] if p[0] == "ride" for (_, r, _trip, i, k) in [p] for x in range(i, k)]
+    return len(visited) != len(set(visited))
+
+
 def _regular_fare_limit(trips, cost, premium, best, limit):
     """How slow a regular-fare trip may be and still be offered as the one-fare choice. Counted from the quickest
     regular-fare trip, with the same allowance as `limit`, when the quickest of all is premium (the LIRR's own
@@ -1229,7 +1237,7 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
                     and _train_after_bus(j) is not None and _train_after_bus(j)[1].route not in same_train]
             if pool:  # one that keeps you inside the fare gates first: a minute isn't worth a second fare
                 kept.append(min(pool, key=lambda j: (reentries(j), cost(j), j["rides"], walking(j))))
-    cheapest = _cheapest_missing(kept, sensible, cost, rail, walking,
+    cheapest = _cheapest_missing(kept, [j for j in sensible if not _rides_through_twice(j)], cost, rail, walking,
                                  max(_regular_fare_limit(sensible, cost, premium, best, limit), best + CHEAPER_FARE_SLACK_SECONDS),
                                  lambda j: fares.trip_fare(_legs(j, ctx, start_label, end_label, step_free)).get("total"))
     if cheapest is not None:

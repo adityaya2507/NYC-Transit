@@ -5,6 +5,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -174,3 +175,23 @@ class NextBoatTests(_OnTheTestTimetable):
             with self.subTest(goal):
                 options = self.options(location=location, goal=goal, depart=at)
                 self.assertEqual(min(o["fare"]["total"] for o in options), 3.0, self.summary(options))
+
+
+class NoLoopTests(_OnTheTestTimetable):
+    """Codex on #309 (2b08f4a): with the 45 min allowance, matrix case 369 (step-free, 389 -> 366, Wed 17:12) was
+    offered a $3 4 -> 6 via Grand Central, riding through stations twice. The cheapest-fare search skips loops."""
+
+    def test_369_gets_no_loop(self):
+        from myapp import journey_checks
+        case = journey_checks.cases(self.table)[369]
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False), \
+                patch("myapp.planner._blocked_stations", return_value=(set(case.blocked), True)):
+            answer = planner.plan_timed(live=False, **case.ask)
+        self.assertFalse(journey_checks.problems_with(case, answer), self.summary(answer["options"]))
+
+    def test_a_loop_is_recognised(self):
+        stops = ["a", "b", "c", "b", "d"]
+        line = SimpleNamespace(stops=stops)
+        self.assertTrue(planner._rides_through_twice({"parts": [("ride", line, 0, 0, 4)]}))
+        self.assertFalse(planner._rides_through_twice({"parts": [("ride", line, 0, 0, 2), ("ride", line, 0, 2, 3)]}))
