@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Claude (Account 1) · CL-81 arrive-by leave-late (base #290 `f33832b`)
+
+- `python manage.py test myapp`: **1309 OK**, 8 skipped (no network). New `test_arrive_by_leave_late.py`: 12 tests; 9 fail on the base without the change (7 errors: the new functions; 2 failures: Penn -> Parkside Q at 17:05:36, Gun Hill Rd -> Queensboro Plaza with no 2-ride option). The same-first-line dominance and step-free tests pass on both (guards).
+- `npm test`: 262 pass (no front-end change).
+- CL-80's check (#294) on this head against the base, arrive-by, from the rider's own station: missing fewer-change trips 9 -> 6 audit (the rest are Staten Island Ferry cases, BUG-99/#292, and 39 Av -> Allerton Av, now offered 2 rides 5 min earlier than the latest), 1 -> 0 held-out; 0 late. "Dominated" 12 -> 14: more options shown; all are a different first line kept as the backup, or the same last train. Step-free and outage results unchanged (0 not step-free, 0 through the outage).
+- Cost, 150 arrive-by journeys, unlimited budget: 2,009 -> 2,032 RAPTOR searches (+1.1%), CPU 123.8 -> 124.4 s.
+- Not run: Browser tests (CI), live data, phones.
+
 ## 2026-12-29 · Claude (Account 1) · CL-78 arrive-by search reuse (base `release/safety-candidate` `e0cc6f4`)
 
 - `python manage.py test myapp`: **1286 OK**, 8 skipped (local, no network). New `test_arrive_by_reuse.py`: 6 tests; 5 fail on the base without the change (4 errors, 1 failure with 12 sub-test failures). The sixth (no reuse across requests) is a guard that passes either way.

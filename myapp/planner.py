@@ -37,6 +37,8 @@ ARRIVE_BY_WINDOW_SECONDS = 3 * 3600  # look for a trip leaving up to this long b
 ARRIVE_BY_WIDE_WINDOW_SECONDS = 6 * 3600  # ...and this long if there's none (Staten Island overnight)
 ARRIVE_BY_RETRIES = 3  # an alternative that gets there late is searched again, leaving earlier
 ARRIVE_BY_STEPS = 9  # binary search: 3 h down to ~20 s
+ARRIVE_BY_FEWER_RIDES_SECONDS = MAX_SLACK_SECONDS  # BUG-107: look this far before the latest departure for fewer changes
+ARRIVE_BY_FEWER_RIDES_STEP_SECONDS = 5 * 60  # ... stepping back at least this much a search (a late last train can't be caught up)
 NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min of the closest
 FAR_WALK_SECONDS = 10 * 60  # an end this far from the subway: wait for the bus schedule to load
 BUS_LOAD_WAIT_SECONDS = 25
@@ -737,6 +739,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             got = run(at, options, starts_)
         return [j for j in got if j["arrive"] <= target]
 
+    if target is not None:
+        found = found + _fewer_rides_earlier(found, target, depart_seconds, earliest, lambda at: run(at, base_options),
+                                             lambda: time.monotonic() - started <= EXTRA_SEARCH_BUDGET_SECONDS)
     candidates = [j for j in found if target is None or j["arrive"] <= target]
     found = candidates or found
     candidates = list(found)
@@ -809,6 +814,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     if target is not None:  # every search above keeps to the deadline; this makes sure a new one can't forget
         candidates, late = _on_time(candidates, target)
         missed = missed or late
+        if not late:  # BUG-107: each trip on the latest trains that still make it (a passage with hours stays put)
+            candidates = [j if _through_passage(j, passages) else
+                          router.leave_by(j, target, change, routes_all, serving_all, segments) for j in candidates]
     if step_free:  # last line of defence: never show a step-free trip through an unusable station
         candidates = accessibility.drop_unsafe(candidates, blocked, ends)
     options = _choose(candidates, ctx, start_label, end_label, problems, step_free, prefer, arrive_by if target is not None else None)
@@ -891,6 +899,54 @@ def _lateness(deadline):
     """What makes one trip better than another in time: arriving sooner, or (with a deadline to meet)
     leaving later. Smaller is better."""
     return (lambda j: -_leave(j)) if deadline else (lambda j: j["arrive"])
+
+
+def _fewer_rides_earlier(found, target, depart_seconds, earliest, search, in_budget):
+    """BUG-107 (CL-81): with a deadline, the base search runs from the latest departure that makes it, so a trip with
+    fewer changes that needs to leave a little earlier arrives late from there and was dropped (Gun Hill Rd ->
+    Queensboro Plaza by 13:00: 2 > 5 > W leaving 12:00:30 was shown alone; 2 > 7, one change fewer, leaves 11:52:30
+    and is a minute late from 12:00:30). The search is run again earlier by that late trip's lateness, by
+    ARRIVE_BY_FEWER_RIDES_STEP_SECONDS at least, and early enough for its first train's one before when that's in
+    reach, at most
+    ARRIVE_BY_RETRIES times and no more than ARRIVE_BY_FEWER_RIDES_SECONDS before
+    `depart_seconds`. Returns the on-time trips found with fewer rides than every on-time one in `found` (none when
+    there's no such late trip, it can't be afforded, or it would start before `earliest`)."""
+    on_time = [j for j in found if j["arrive"] <= target]
+    if not on_time:
+        return []
+    fewest = min(j["rides"] for j in on_time)
+    lateness = lambda j: j["arrive"] - target
+    floor = max(earliest, depart_seconds - ARRIVE_BY_FEWER_RIDES_SECONDS)
+    late = [j for j in found if j["arrive"] > target and j["rides"] < fewest]
+    at = depart_seconds
+    for _ in range(ARRIVE_BY_RETRIES):
+        if not late:
+            return []
+        trip = min(late, key=lateness)
+        gap = _gap_to_earlier_train(trip) or 1  # the first train of its pattern: earlier ones are another pattern
+        # earlier by as much as it's late (ARRIVE_BY_FEWER_RIDES_STEP_SECONDS at least), and, unless that's further back
+        # than we look, early enough for its first train's one before (the next train isn't caught up by setting off sooner)
+        at = at - max(lateness(trip), ARRIVE_BY_FEWER_RIDES_STEP_SECONDS)
+        if _leave(trip) - gap >= floor:
+            at = min(at, _leave(trip) - gap)
+        at = int(at)
+        if at < floor or not in_budget():
+            return []
+        got = search(at)
+        made = [j for j in got if j["arrive"] <= target and j["rides"] < fewest]
+        if made:
+            return made
+        late = [j for j in got if j["arrive"] > target and j["rides"] < fewest]
+    return []
+
+
+def _gap_to_earlier_train(journey):
+    """Seconds between a trip's first train and the one before it on the same pattern (None: there is none)."""
+    first = next((p for p in journey["parts"] if p[0] == "ride"), None)
+    if first is None or first[2] == 0:
+        return None
+    _, r, trip, _i, _j = first
+    return r.starts[trip] - r.starts[trip - 1]
 
 
 def _latest_departure(run, target, earliest, options, proven_until=None):
