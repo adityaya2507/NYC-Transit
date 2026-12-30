@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Claude (Account 1) · CL-79 next-door start (base `main` `e8d8bf4`)
+
+- `python manage.py test myapp`: **1,308 run, OK**, 8 skipped (local, no network; serial: `--parallel 4` hid a failure behind a pickling error). New `test_next_door_start.py`: 17 tests; **on `main` 3 planner tests fail and all 11 rule tests error** (no `_next_door_choice`); the other 3 are guards that hold on both. #241's `test_qa3_next_door_station.py` (Account 3): 2 fail on `main`, 2 pass here. `test_shuttles` one assertion updated (a quicker $3 trip from 42 St-Bryant Pk now leads; the $6 trip is still offered).
+- `npm test`: **262 pass**, 0 fail.
+- `check_journeys --timed --every 5`: **430 journeys, 0 wrong**, 0 step-free refusals.
+- CL-72's route-quality check (#278's `check.py`, 2017 timetable, seeded), `main` → this branch: audit missing quicker trips **9 → 6**, held-out **2 → 1**; dominated 2 → 2 and 1 → 1; extra-change findings 18 and 3, unchanged (the trips from the rider's own station are kept on purpose). Changed journeys: Penn → Parkside Av (Q from Herald Sq, 30 vs 46 min), DeKalb Av → Jackson Av (2 from Nevins St, one ride), WTC → 33 St (6 from Brooklyn Bridge, one ride, $3), 96 St (Q) → Grand Central (6 from 96 St, one ride, $3); Gun Hill Rd's order differs (ties, BUG-104). Time over 125 journeys (planner plus the check's own search): 42 → 45 s.
+
 ## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
 
 - `python manage.py test myapp`: **1262 OK**, 8 skipped (local, no network). New `test_jfk_access.py`: 16 tests; 14 of them fail on the base without the change (7 failures, 7 errors).

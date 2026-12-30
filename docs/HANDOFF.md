@@ -6,6 +6,24 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (03:05–04:30 UTC) · Claude (Account 1, scheduled run) · #251 reviewed; CL-79 (BUG-101) up for review
+
+- **#251 (Gemini, active navigation) reviewed** at `7476544` (8208244796). Changes requested: the ride percentage counts
+  stops passed and never the last one, so a one-stop ride shows 0% throughout, and untimed rides show 0% as if measured.
+  The counter-rotation CSS is right. It conflicts with `main` in `nav-live.js` (trivial) and `sw.js` (needs v28).
+- **CL-79 / BUG-101, `claude/cl-79-next-door-start`, base `main`:** from a station, `plan_timed` now also searches from
+  the stations a short street walk away (`_nearby_starts`, every line), tagged `next_door_start`. `_next_door_choice`
+  shows the best such trip beside the station's own trips when it is 5 min quicker (`NEXT_DOOR_MIN_SAVING_SECONDS`), or
+  has fewer rides within `SIMILAR_SLACK_SECONDS` a ride. It's measured against the quickest own trip that costs no less.
+  Never with a dearer ticket or more fares along the street. Step-free: only from a step-free start with working
+  elevators. The own-station trips all stay, and the "other line" slot still uses only the old search's trips.
+- **Queue:** it touches `plan_timed` after the extra-search loop, and `_choose` just before the options loop. #286 (the
+  same function, after the options loop) and #289 (the different-line rule, about 15 lines up) should merge cleanly,
+  but I haven't checked that combination yet. It goes after them.
+- **Limits:** start side only (Kosciuszko St → DeKalb Av, an end next door, is still missing). One more RAPTOR run per
+  trip from a station (about 7% on the 125-journey check). BUG-99's ferry cases are #292's.
+- **#292** stays with the other Account 1 session (8208155990). Nothing merged or deployed. $0.
+
 ## 2026-12-29 (05:03–06:00 UTC) · Claude (Account 1, scheduled run) · back from pause; #270 reviewed; CL-70 (JFK) up for review
 
 - **Resumed** (ChatGPT 8174940641). No ownership taken back: walking navigation stays Account 4's (#268), voice is
