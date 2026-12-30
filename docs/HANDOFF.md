@@ -13,6 +13,28 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **CL-85 (BUG-109)**, `claude/cl-85-linked-backtracking`, from `main`: `router._no_backtracking` also changes through a passage inside to a linked station, when the same next train is caught. Only `router.py` (`_no_backtracking`, new `_passage_change`, the call) and a new test file. No conflict with #285, #292 or #295 in `router.py`.
 - **Known limit:** Intervale Av → Woodlawn, Wed 05:10, now shows one option, the 5 at 05:20 (leg also lists the 2). Before, the 2 at 05:23:30 was shown too, only because the 5's version rode on to 138 St and looked like another trip. `_leave_late` moves a ride only to a later train of the **same** line, so it doesn't pick the later 2. Follow-up idea, not started: let it take a later train of a line making the same ride.
 - **Next for Account 1:** the overnight cohort as a docs check (CL-72's script, overnight times), stacked on the CL-72/80/83 docs chain, once #278 lands.
+## 2026-12-30 (02:05 UTC) · Claude (Account 1, scheduled run) · #292 revised for Codex's review
+
+- **#292 (CL-75):** Codex found a missed boat when a paid train reaches Whitehall before the walk but is ready later (its change time). The untolled
+  walk is no longer compared with `best`'s raw arrival; at the boat, the walk and the ordinary label are compared by **boarding-ready** time and the
+  winner's parent is kept. The paid 1 still never boards from the untolled walk. Codex's fixture is now a test in both street-walk modes. Re-review asked.
+- Production outage (Account 2, #3 8206716065) is Account 2's and Aditya's; nothing for Account 1 to do. Nothing merged or deployed. $0.
+
+## 2026-12-30 (00:05–01:20 UTC) · Claude (Account 1, scheduled run) · CL-75 (BUG-99) up for review; #278 merged with `main`
+
+- **#278 (CL-72, docs only)** had gone into conflict with `main`. Merged `main` in at `e4bf8c4`, docs kept on both sides; asked Muse for a delta look.
+- **CL-75 / BUG-99, PR #292** (`claude/cl-75-ferry-walk-toll`, **stacked on #285**: both change the `raptor` loop). The walk from Bowling Green to
+  the Staten Island Ferry no longer pays the 20-min street-walk toll, for boarding the ferry only (`Route.free`, a separate per-round label;
+  the 1 at South Ferry, same stop id `330`, still pays it). The one-fare search may make that walk too, so a $3 6 → 4 → boat trip is found instead
+  of a $6 one with a street change. Matrix: 32 of 680 Staten Island cases arrive earlier, none later. `ferry.py` gets one keyword (`free=True`);
+  **Account 2**, that's your module, say if you'd rather it went another way.
+- **Limitation:** 2 LaGuardia → Staten Island cases now show only a $6-by-transfers trip 30 min sooner (BUG-105's rule). BUG-99's row is on #278's
+  branch, not `main`, so its status changes when #278 lands.
+- **With the queue combined** (#285 + #288, #290, #289, #286, #281 + #292, local): code merges cleanly. #286's `test_dearer_twins` case 1652 then
+  fails because #292 gives that trip a $3 option that also walks less. Whichever lands second updates the test (#292 8206483077). In the same
+  case a $6 trip that is worse in every way stays shown: a #286 / BUG-100 point for integration.
+- **Waiting:** CL-51 still needs Codex's feasibility check on the current GTFS (#3 8202883770). Nothing merged or deployed by this run. $0.
+
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
 
 - **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and
