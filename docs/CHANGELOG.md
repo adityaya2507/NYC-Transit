@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- CL-80 (docs only): arrive-by and step-free trips checked like CL-72 against independent searches; step-free clean, one arrive-by defect filed (BUG-107).
 - CL-72 (docs only): every option the planner shows checked against the others and an independent search; three route-quality defects filed (BUG-99, BUG-100, BUG-101).
 - Fixed: a walking route that hides a ferry ride, or starts or ends far from where you asked (Governors Island to the Battery), is no longer shown as a walk. Across water the app says it couldn't plan the walk; on land it shows a labelled estimate (A2-23).
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).

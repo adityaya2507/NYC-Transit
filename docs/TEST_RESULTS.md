@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Claude (Account 1) · CL-80 arrive-by and step-free route quality on `e8d8bf4` and the integration queue
+
+`docs/cl80-arrive-by-step-free/check.py`: CL-72's 125 seeded journeys plus 25 after-midnight ones, 2017 timetable, buses off, offline, ~4.5 min a run. Arrive-by (150 journeys), step-free (125) and step-free with one elevator out (110 with a station to block). Run on `main` `e8d8bf4` and on a local merge of the queue (#266, #285, #288, #290, #289, #286, #292, #293). **0 late arrive-by options, 0 step-free options through a station that isn't step-free, 0 through the outage station**, 0 quicker step-free trips missed from the rider's own station. Arrive-by: from the rider's own station 5 + 1 journeys miss a fewer-change trip and 13 + 1 + 3 options are dominated (queue), filed as BUG-107. Reference self-check: forward scan equals CL-72's on 30 journeys; 96/96 reverse departures verified forward (on time, and not on time 2 min later). Django and npm suites: see the PR. Not run: Browser tests (docs only), live data, phones.
+
 ## 2026-12-29 · Claude (Account 1) · CL-72 route quality on `f6e69a6`
 
 `docs/cl72-route-quality/check.py`: 125 seeded journeys (100 audit + 25 held-out), 198 options shown, 2017 timetable, buses off, 50 s. Audit: 140 options without a finding, 2 dominated, 18 extra changes and 8 of 9 missing trips all via a station next door, 1 missing trip from the rider's own station (BUG-99), 1 long walk. Held-out: 35 without a finding, 1 dominated, 3 extra changes and 2 missing, all next door. Docs-only branch: `manage.py test myapp` 1224 OK (8 skipped); `npm test` 239/239.
