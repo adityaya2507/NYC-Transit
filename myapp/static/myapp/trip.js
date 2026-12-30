@@ -230,22 +230,50 @@ export function departText(departures, reach = 0) {
 
 export const COMMUTE_EVENING_HOUR = 12; // from noon the commute card shows the trip back
 
+const validCommuteEndpoint = (point) =>
+  Boolean(point && typeof point.id === "string" && point.id.trim() && typeof point.name === "string" && point.name.trim());
+
+const normalizeCommuteEndpoint = (point) => ({
+  id: point.id.trim(),
+  name: point.name.trim(),
+  ...(Number.isFinite(point.lat) && Number.isFinite(point.lon) ? { lat: point.lat, lon: point.lon } : {}),
+});
+
 /** Which way the saved commute runs now: out in the morning, back from noon; `flipped` swaps it. */
 export function commuteDirection(saved, now = new Date(), flipped = false) {
+  if (!saved?.from || !saved?.to) return null;
   const back = (now.getHours() >= COMMUTE_EVENING_HOUR) !== flipped;
   return back ? { from: saved.to, to: saved.from, back } : { from: saved.from, to: saved.to, back };
 }
 
 export function loadCommute() {
-  try { return JSON.parse(localStorage.getItem(COMMUTE_KEY)) || null; } catch (_) { return null; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(COMMUTE_KEY));
+    if (!validCommuteEndpoint(raw?.from) || !validCommuteEndpoint(raw?.to)) return null;
+    const from = normalizeCommuteEndpoint(raw.from);
+    const to = normalizeCommuteEndpoint(raw.to);
+    return from.id === to.id ? null : { from, to };
+  } catch (_) { return null; }
 }
 
 export function saveCommute(from, to) {
-  try { localStorage.setItem(COMMUTE_KEY, JSON.stringify({ from, to })); return true; } catch (_) { return false; }
+  if (!validCommuteEndpoint(from) || !validCommuteEndpoint(to)) return false;
+  const normFrom = normalizeCommuteEndpoint(from);
+  const normTo = normalizeCommuteEndpoint(to);
+  if (normFrom.id === normTo.id) return false;
+  try { localStorage.setItem(COMMUTE_KEY, JSON.stringify({ from: normFrom, to: normTo })); return true; } catch (_) { return false; }
 }
 
 export function clearCommute() {
   try { localStorage.removeItem(COMMUTE_KEY); } catch (_) {}
+}
+
+/** Return any saved commute endpoints missing from the loaded station list. */
+export function missingCommuteStations(saved, stations) {
+  if (!Array.isArray(stations) || !stations.length) return [];
+  if (!validCommuteEndpoint(saved?.from) || !validCommuteEndpoint(saved?.to)) return [];
+  const byId = new Map(stations.map((s) => [s.id, s]));
+  return [saved.from, saved.to].filter((point) => !byId.has(point.id));
 }
 
 // ---------- pieces ----------
