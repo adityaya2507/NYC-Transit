@@ -42,6 +42,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   - 0 options removed, 0 cases with a later earliest arrival, 0 cases with a dearer cheapest fare.
   - Planning time p50 590 → 578 ms, p95 2,968 → 3,074 ms. The two runs ran side by side on a 2-core machine, so read that as no measurable change.
 - `npm test`: **356 pass**.
+## 2026-12-30 · Account 1 · CL-77: case 1652's improved one-fare trip pinned (Codex on #286, 8223588310)
+
+- New `MatrixTwinTests.test_case_1652_gets_the_shorter_one_fare_walk_to_the_ferry`: 1652 leads with A > 2 > SIF > SI, $3, 301 m,
+  arriving 22:23 (the $6 E > 4 > SIF > SI, 544 m, also 22:23, stays). Test only. `myapp.test_dearer_twins`: **16 OK**.
 
 ## 2026-12-30 · Account 1 · CL-75 delta: the same boat keeps the one-fare way (Codex on #292, 8208147217, case 1058)
 
@@ -96,6 +100,18 @@ Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 
 ## 2026-12-30 · Claude (Account 1) · CL-84 shuttle rounds on `main` `e8d8bf4`
 
 Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `LongShuttleTripTests` (4): the 6-ride and past-five-rides tests fail without the fix. CL-83's check (#297) on this branch: shuttle variant "through closure" 4 -> 0 journeys; closed variant unchanged in code path (its few row differences are BUG-104's run-to-run tie-breaks, fixed by #285). Not run: Browser tests (CI), check_journeys (CI Journeys workflow), live data, phones.
+## 2026-12-29 · Account 1 · CL-77 / BUG-100 (base `main` `f6e69a6`; after Codex's review 8195113214)
+
+Offline, 2017 test timetable, `PYTHONHASHSEED=0`, sockets blocked for the scripts.
+- `python manage.py test myapp`: 1239 OK (8 skipped). New `test_dearer_twins.py`: 15 tests; the journey tests fail on
+  `main` (case 280, the BUG-100 examples), and the 763/1519 and one-option tests fail on the first head `7600609`.
+- `npm test`: 239 pass.
+- `check_journeys`: timed 2,150, 0 wrong, 13 step-free refused; typical 2,150, 0 wrong, 3 refused. Same as `main`.
+- `twins_classify.py` (#283) on its 46 cases: 43 pairs → 25; the 17 trade-offs identical; 763, 1339, 1439, 1519 kept.
+- `docs/cl77-dearer-twins/count_drops.py`: 27 of 2,150 journeys lose one option each, each with one kept option no
+  worse in every way.
+- Rebaselined after #285 on `1ca687a` (offline, seed 0): 27 journeys, 28 options dropped (1247 drops both $6
+  versions); each still with one kept option no worse in every way. `test_dearer_twins`: 15 OK.
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
