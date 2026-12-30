@@ -575,6 +575,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     if step_free and start is not None:  # also skip platforms whose elevator is out right now
         keep = set(tr.step_free_ends([sid for sid, _ in starts], blocked))
         starts = [(sid, w) for sid, w in starts if sid in keep]
+    if start is not None:  # CL-71: and the complex's differently-named members, through the passage inside
+        starts += _passage_starts(starts, tr._graph()[2], step_free, blocked)
     if goal is not None:
         goals = {sid: 0 for sid in (tr.step_free_ends(tr._siblings(goal), blocked) if step_free else tr._siblings(goal))}
         end_label = None
@@ -820,6 +822,28 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         result["not_step_free"] = accessibility.not_step_free(options, [sid for sid in (goal, start) if sid], blocked)
         result["elevator_outages_considered"] = elevators_known
     return result
+
+
+def _passage_starts(starts, walks, step_free=False, blocked=()):
+    """[(station, walk seconds)]: from a station, the other members of its complex that have another name, reached
+    through the passage inside the fare gates (CL-71, BUG-97). From 74 St-Broadway that's Jackson Hts-Roosevelt Av
+    (the E, F, M, R); from Lexington Av/53 St, 51 St (the 6). The search otherwise only walks a passage after a
+    ride, so it rode the 7 one stop to 69 St and walked outside to the E. The walk is the MTA's change time
+    (transfers.txt, as in tr._graph). Step-free: only a member that is step-free with its elevator working, plus the
+    usual allowance for the elevators; none is added from a start that isn't step-free itself."""
+    have = {sid for sid, _ in starts}
+    best = {}
+    for sid, secs in starts:
+        if _off_network(sid) or (step_free and not (tr.is_step_free(sid) and sid not in blocked)):
+            continue
+        for other, minutes, inside in walks.get(sid, ()):
+            if not inside or other in have or not tr.same_complex(sid, other):
+                continue
+            if step_free and not (tr.is_step_free(other) and other not in blocked):
+                continue
+            seconds = secs + minutes * 60 + (tr.STEP_FREE_CHANGE_SECONDS if step_free else 0)
+            best[other] = min(seconds, best.get(other, seconds))
+    return sorted(best.items())
 
 
 def _nearby_starts(starts, walks, stations, max_walk_m):
@@ -1209,6 +1233,11 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         if not _off_network(start[1]):
             walk["entrance"] = tr.door(start[1], start_label, step_free=step_free)
         legs.append(walk)
+    elif start[0] == "start" and start[2] and not _off_network(start[1]) and start[1] not in tr._siblings(start_label["id"]) \
+            and tr.same_complex(start_label["id"], start[1]):
+        # From a station through the passage inside to another part of the complex (_passage_starts, CL-71)
+        legs.append({"kind": "walk", "from": tr._place(start_label["id"]), "to": tr._place(start[1]),
+                     "minutes": round(start[2] / 60, 1), "how": tr.WALK_INSIDE})
     elif start[0] == "start" and start[2] and not _off_network(start[1]) and start[1] not in tr._siblings(start_label["id"]):
         # From a station to a nearby one on foot (see _nearby_starts): out on the street
         origin = tr._place(start_label["id"])
