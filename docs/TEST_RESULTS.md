@@ -4,6 +4,12 @@ One entry per test run that matters: before a PR, after a merge, after a deploy.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 
+## 2026-12-30 (21:05 UTC run) · Claude (Account 1) · CL-88 part 2: RAPTOR skips stops it can do nothing at (`claude/cl-88-raptor-hot-loop`)
+
+- **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off), `43da9b2` (#314 before this commit) against this commit, side by side on one 2-CPU machine: answers **byte-identical** (SHA-1 of each JSON answer, 0 of 2,150 differ). Median 0.311 s → 0.288 s (−7.3%), p95 1.43 s → 1.26 s (−11.8%), total 1,000 s → 894 s (−10.7%).
+- **New tests** `test_raptor_hot_loop.StopsWithNothingToDo` (2): the unlabelled-stop test fails on `43da9b2` (filter asked at S, P, Q, G instead of S only); the second guards a later start on the same line.
+- `python manage.py test myapp`: **1445 OK** (8 skipped). `npm test`: **356 pass**, 0 fail. Browser tests: in CI on the push.
+
 ## 2026-12-30 · Claude (Account 1) · CL-88: RAPTOR stop-filter calls (`claude/cl-88-raptor-hot-loop`, on `claude/queue-on-reland` `1501823`)
 
 - **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off), both branches side by side on one machine: answers **byte-identical** (`cmp` of the JSON answers). Total 799.0 s → 768.3 s (−3.8%), median 0.282 s → 0.261 s (−7.5%), p95 1.210 s → 1.166 s (−3.7%). The CL-88 run also shared the CPU with a test run for a few minutes, so these are lower bounds.

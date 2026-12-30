@@ -52,6 +52,27 @@ class StopFilterCalls(SimpleTestCase):
         self.assertIn(["A"], unfiltered)
 
 
+class StopsWithNothingToDo(SimpleTestCase):
+    """CL-88, second part: a stop the scan passes before any train is boarded, with no label of its own to board from,
+    can change nothing. The scan skips it before the filter and the label lookups."""
+
+    def test_unlabelled_stops_before_boarding_are_skipped(self):
+        # S can't be boarded (the filter says no), so A is scanned from S with no train on: P and Q have no labels.
+        routes = [_line("A", ["S", "P", "Q", "G"])]
+        asked = Counter()
+        journeys = router.raptor(routes, router.index_routes(routes), {}, [("S", 0)], {"G": 0}, 7 * H,
+                                 router.Options(boardable=lambda sid: asked.update([sid]) or sid != "S"))
+        self.assertEqual(journeys, [])
+        self.assertEqual(dict(asked), {"S": 1})  # before: S, P, Q and G were each asked once
+
+    def test_a_too_late_start_still_boards_further_on(self):
+        # The walk to S misses every train there; a second start at Q (reached in time) still boards the same line.
+        routes = [_line("A", ["S", "P", "Q", "G"], trips=1)]
+        journeys = router.raptor(routes, router.index_routes(routes), {}, [("S", 3600), ("Q", 0)], {"G": 0}, 7 * H)
+        self.assertEqual([[(p[1].route, p[3], p[4]) for p in j["parts"] if p[0] == "ride"] for j in journeys],
+                         [[("A", 2, 3)]])
+
+
 class RememberedCheck(SimpleTestCase):
     def test_each_station_is_checked_once(self):
         asked = Counter()

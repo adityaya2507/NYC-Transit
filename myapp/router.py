@@ -162,6 +162,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
 
     for k in range(1, options.max_rounds + 1):
         previous, current = labels[k - 1], {}
+        previous_get, best_get = previous.get, best.get
         labels.append(current)
         free_previous, free_current = free_labels[k - 1], {}
         free_labels.append(free_current)
@@ -186,29 +187,35 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
             starts_, offsets = r.starts, r.offsets
             # Live trains really run where the feed says; shuttle buses (CL-38) run where the trains don't.
             shut = None if r.live or r.mode == "shuttle" else closed_stops.get(r.route)
-            for i in range(first, len(r.stops)):
-                sid = r.stops[i]
+            stops, no_dropoff, no_pickup, trips = r.stops, r.no_dropoff, r.no_pickup, len(starts_)
+            free_walks = free_previous if r.free else None
+            for i in range(first, len(stops)):
+                sid = stops[i]
+                # Not on a train yet, and nothing here to board from: this stop can change nothing (CL-88). Most stops
+                # the scan visits are like this, so they skip the filter and the label lookups below.
+                if trip is None and sid not in previous and (free_walks is None or sid not in free_walks):
+                    continue
                 if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
                     trip = None
                     continue
                 usable = stop_filter is None or stop_filter(sid)
-                if trip is not None and i not in r.no_dropoff:
+                if trip is not None and i not in no_dropoff:
                     arrive = starts_[trip] + offsets[i]
                     if arrive < best_goal and usable:
                         ride = (arrive, ("ride", ri, trip, board, i) + ((via,) if via else ()))
                         if by_ride_only:
                             eligible(goal_labels, sid, arrive, ride)
-                        if arrive < best.get(sid, INF):
+                        if arrive < best_get(sid, INF):
                             best[sid] = arrive
                             current[sid] = ride
                             improved.add(sid)
                         elif by_ride_only and (goal_labels.get(sid) is ride or sid in feeds_goal) and \
                                 arrive < goal_rides.get(sid, (INF,))[0]:
                             goal_rides[sid] = ride
-                if usable and i not in r.no_pickup:
+                if usable and i not in no_pickup:
                     # The earliest train this stop's labels can catch: (trip index, untolled walk it boarded from or None).
                     catch = None
-                    label = previous.get(sid)
+                    label = previous_get(sid)
                     if label is not None:
                         came = label[1]
                         if came[0] == "ride":
@@ -221,7 +228,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                             ready = label[0]
                         if trip is None or ready <= starts_[trip] + offsets[i]:
                             catch = (bisect_left(starts_, ready - offsets[i]), None)
-                    walked_in = free_previous.get(sid) if r.free else None
+                    walked_in = free_walks.get(sid) if free_walks is not None else None
                     if walked_in is not None:
                         # The untolled walk (CL-75) boards only a strictly earlier sailing than the label above can, change
                         # time included (a train that gets in first can still be ready later). On the same sailing the
@@ -230,7 +237,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                         j = bisect_left(starts_, walked_in[0] - offsets[i])
                         if catch is None or j < catch[0]:
                             catch = (j, walked_in)
-                    if catch is not None and catch[0] < len(starts_) and (trip is None or catch[0] < trip):
+                    if catch is not None and catch[0] < trips and (trip is None or catch[0] < trip):
                         trip, board, via = catch[0], i, catch[1]
         # Walk on from wherever a train got us. Walks start from the *train* arrival at each
         # station (a snapshot), never from another walk: walk labels store their time without

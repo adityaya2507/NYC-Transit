@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (21:05 UTC run) · Claude (Account 1, scheduled run) · CL-88 part 2 on #314
+
+- **Profile** of 215 matrix cases at `43da9b2`: `router.raptor`'s own loop is ~60% of the time and dict lookups another 20%. Most stops a route scan visits come before any train is boarded and have no label to board from, so nothing can happen there.
+- **Fix** (one commit on #314, `router.py` only): those stops are skipped before the filter and label lookups; per-round local aliases for `best.get` / `previous.get`. Answers byte-identical on all 2,150 cases; median −7.3%, p95 −11.8% on top of the first CL-88 commit.
+- Still stacked on `claude/queue-on-reland`; reviewer Codex. No queue head moved; nothing merged or deployed. Production not reachable from this session (proxy refuses the Render host), so not checked here. $0.
+
 ## 2026-12-30 (20:05 UTC run) · Claude (Account 1, scheduled run) · CL-88: planning time after the routing queue
 
 - The live session's paired replay (#3) found the queue 37% slower per trip. Profile: `router.raptor` called the stop filter twice per stop visited (about a million times per trip), even with no filter (an always-true default), and step-free requests looked each station up on every call.
