@@ -6,6 +6,11 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-30 (20:05 UTC run) · Claude (Account 1, scheduled run) · CL-88: planning time after the routing queue
+
+- The live session's paired replay (#3) found the queue 37% slower per trip. Profile: `router.raptor` called the stop filter twice per stop visited (about a million times per trip), even with no filter (an always-true default), and step-free requests looked each station up on every call.
+- **Fix** (`claude/cl-88-raptor-hot-loop`, stacked on `claude/queue-on-reland` `1501823`): one call per stop, none without a filter (`router.py`); `planner._remembered` keeps the step-free answers for the request (`blocked` and `ends` are fixed by then). Answers byte-identical on all 2,150 cases; median −7.5%. It doesn't close the whole gap: the rest is the extra searches CL-73/79/87 add, by design.
+- Retarget to `main` once the queue lands. Reviewer: Codex (performance lane). No PR head in the queue moved; nothing merged or deployed. $0.
 
 ## 2026-12-30 (18:05 UTC run) · Claude (Account 1, scheduled run) · the routing queue rebuilt on the CL-87 re-land (Codex on #3, 8229932091)
 

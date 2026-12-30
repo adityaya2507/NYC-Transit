@@ -672,6 +672,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             # The last check's own rule (every MTA bus kneels and has a ramp; a landing is step-free when the feed
             # says so and isn't blocked today), so the search never finds a trip that check would drop (BUG-79)
             boardable = lambda sid: accessibility.usable(sid, blocked) or old_boardable(sid)
+    if boardable is not None:
+        boardable = _remembered(boardable)
     if not starts or not goals:
         return {"options": []}  # nothing to board within a walk of one end, by any mode
 
@@ -1192,6 +1194,20 @@ def _variety_order(j, cost, walking):
     off on later (shorter time travelling: the Q43 at 10:29 over the Q36 at 10:23 when both arrive at 12:05),
     then less walking. Explicit, so the choice never depends on the order the search found them in (#179)."""
     return cost(j), j["rides"], -_leave(j), walking(j)
+
+
+def _remembered(check):
+    """`check` (station -> bool), answering each station once (CL-88). RAPTOR asks the step-free rule about every stop
+    it passes, tens of thousands of times per search for a few hundred stations. Only for checks whose answer can't
+    change within the request: `blocked` and `ends` are fixed before the searches start."""
+    answers = {}
+
+    def remembered(sid):
+        found = answers.get(sid)
+        if found is None:
+            found = answers[sid] = bool(check(sid))
+        return found
+    return remembered
 
 
 def _regular_alternatives(regular, express_routes, allowed, boardable):

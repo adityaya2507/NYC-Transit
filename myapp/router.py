@@ -110,6 +110,9 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     options = options or Options()
     allowed = options.allowed or (lambda route: True)
     boardable = options.boardable or (lambda station: True)
+    # The scan below visits about a million stops per trip, so it asks the filter once per stop, and not at all when
+    # there's none (CL-88: about 7% of the median planning time went on these calls).
+    stop_filter = options.boardable
     change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
     # The search asks for the same change times over and over (1.7 million calls for one arrive-by trip from
     # Pelham Bay Park to South Ferry, ~1,200 distinct answers), so remember them for this search (A2-16).
@@ -188,9 +191,10 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
                     trip = None
                     continue
+                usable = stop_filter is None or stop_filter(sid)
                 if trip is not None and i not in r.no_dropoff:
                     arrive = starts_[trip] + offsets[i]
-                    if arrive < best_goal and boardable(sid):
+                    if arrive < best_goal and usable:
                         ride = (arrive, ("ride", ri, trip, board, i) + ((via,) if via else ()))
                         if by_ride_only:
                             eligible(goal_labels, sid, arrive, ride)
@@ -201,7 +205,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                         elif by_ride_only and (goal_labels.get(sid) is ride or sid in feeds_goal) and \
                                 arrive < goal_rides.get(sid, (INF,))[0]:
                             goal_rides[sid] = ride
-                if boardable(sid) and i not in r.no_pickup:
+                if usable and i not in r.no_pickup:
                     # The earliest train this stop's labels can catch: (trip index, untolled walk it boarded from or None).
                     catch = None
                     label = previous.get(sid)

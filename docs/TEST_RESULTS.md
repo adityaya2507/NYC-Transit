@@ -4,6 +4,14 @@ One entry per test run that matters: before a PR, after a merge, after a deploy.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 
+## 2026-12-30 · Claude (Account 1) · CL-88: RAPTOR stop-filter calls (`claude/cl-88-raptor-hot-loop`, on `claude/queue-on-reland` `1501823`)
+
+- **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off), both branches side by side on one machine: answers **byte-identical** (`cmp` of the JSON answers). Total 799.0 s → 768.3 s (−3.8%), median 0.282 s → 0.261 s (−7.5%), p95 1.210 s → 1.166 s (−3.7%). The CL-88 run also shared the CPU with a test run for a few minutes, so these are lower bounds.
+- Profile (every 10th case, cProfile) before the change: 220 million calls to the default always-true filter and 30 million `is_step_free` lookups across 215 cases.
+- New `test_raptor_hot_loop`: 6 OK; with `router.py` and `planner.py` put back, 2 fail and 2 error. `python manage.py test myapp`: **1443 OK** (8 skipped). `npm test`: **356 pass**.
+- Not run: Browser tests (CI), any phone, production.
+
+
 ## 2026-12-30 · Claude (Account 1) · routing queue on the CL-87 re-land (`claude/queue-on-reland`)
 
 - Base `045db27` (#310 + CL-73 + CL-75 + CL-87), then #296, #293, #298, #286 (`4b6b604`), #300 and the 763 test.
