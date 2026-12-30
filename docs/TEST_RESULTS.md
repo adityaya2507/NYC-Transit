@@ -3,37 +3,6 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
-## 2026-12-30 · Account 1 · CL-75 delta: the same boat keeps the one-fare way (Codex on #292, 8208147217, case 1058)
-
-- New `SameSailingTests` (the one-fare label boards when both catch the same boat; the walk still boards an earlier one) and the rider test for
-  case 1058 (370 Whitlock Av → 513, Sat 21:39, 6 and 4 suspended). Both new same-boat tests fail at `5fe04f4` ($6 via 138 St) and pass here ($3 via the R).
-- `python manage.py test myapp`: **1311 OK** (8 skipped). `npm test`: **262 pass**. `check_journeys --timed --every 5`: **430, 0 wrong**.
-- Matrix before/after (seed 0, "before" = ferry not free): 680 Staten Island cases, first arrival **earlier in 31**, later in 0, 0 newly wrong;
-  **same arrival but dearer: 0**. Cheapest fare lost: 3, all LaGuardia → Staten Island by a Queens bus, 30 min sooner and $6 by transfers (BUG-105);
-  with #281's fares one of them is $6 on both sides. 147 other cases: 0 changed.
-
-## 2026-12-30 · Account 1 · CL-75 revision for Codex's review on #292 (a train in first but ready later cost the boat)
-
-- New `ArrivesFirstReadyLaterTests` (Codex's fixture, both `street_walks` modes): the paid 1 in at 10:29:00 (ready 10:32:00) and at 10:29:30 (equal)
-  no longer push the trip to the 11:00 boat. **4 of the 8 subtests fail on `c6f16fc`** and pass now; the 10:30:30 and ready-first cases pass on both.
-- `python manage.py test myapp`: **1308 OK** (8 skipped). `npm test`: **262 pass**.
-- `check_journeys --timed --every 5` (`PYTHONHASHSEED=0`): **430 journeys, 0 wrong**, 0 step-free refused.
-- 318 Staten Island trips (to and from 160 random stations in the other four boroughs, the four CL-72 times, 2017 timetable, buses off):
-  every option identical to `c6f16fc`. The fix only changes ties and near-ties at Whitehall, which this sample doesn't hit.
-
-## 2026-12-30 · Account 1 · CL-75 / BUG-99 (walk to the Staten Island Ferry untolled), on #285 `5aebe11` (main `e8d8bf4` + BUG-104)
-
-- `python manage.py test myapp`: **1304 OK** (8 skipped, as on `main`). New `test_ferry_walk_toll.py`: 11 tests. Without the router change, the two
-  synthetic "catches the earlier boat" tests and the three rider trips (Bronx Park East → Stapleton, Parsons Blvd → Jefferson Av,
-  21 St-Queensbridge → Huguenot) fail; the toll guards (a paid line at the same stop, a boat that charges a fare, a one-fare search) pass either way.
-- `npm test`: **262 pass**, 0 fail.
-- `check_journeys --timed --every 5` (seed 0): **430 journeys, 0 wrong**, 0 step-free refused.
-- Before/after on the 2,150-journey matrix (offline, seed 0; "before" = same code with the ferry not marked free): **680 Staten Island cases**:
-  first arrival earlier in **32** (up to 30 min, one boat), later in 0, no answer lost, 0 newly wrong. **147 other cases** (every 10th): 0 changed.
-- Of the 680, 2 (LaGuardia → Staten Island, a Queens bus first) now show only a $6 trip 30 min sooner, where a $3 M60 trip 30 min later
-  had been shown. That $6 comes from transfers, not a walk out of the system, so the one-fare rule doesn't keep the $3 one: BUG-105's rule, not changed here.
-- Not run: Browser tests (CI runs them), the typical-times planner (doesn't use `router.raptor`; CL-72 found no toll problem there), any phone, production.
-
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
