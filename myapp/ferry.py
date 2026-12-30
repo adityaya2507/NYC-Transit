@@ -55,7 +55,7 @@ def routes(day):
         starts = sorted({s - back for s in on(before) if s + CROSSING_SECONDS > back}
                         | set(on(day)) | {s + ahead for s in on(after) if s < timetable.NEXT_DAY_SECONDS})
         headsign = "Whitehall Terminal (Manhattan)" if direction == "to_manhattan" else "St. George Terminal (Staten Island)"
-        out.append(router.Route(ROUTE, direction, stops, [0, CROSSING_SECONDS], starts, headsign, mode="ferry", free=True))
+        out.append(router.Route(ROUTE, direction, stops, [0, CROSSING_SECONDS], starts, headsign, mode="ferry"))
     return out
 
 
