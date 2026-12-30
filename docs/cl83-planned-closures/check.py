@@ -20,8 +20,9 @@ added as connections (shared input, like the trains). Findings:
                    (fine only when the search, too, finds no other way: then "only way", as the planner promises)
   missing / extra change / dominated   as in CL-72
   no trip          the planner shows nothing while the search finds a way
-  shuttle slower   (shuttle variant) the lead uses a shuttle bus but the closed variant's best arrives at least
-                   SLOW_MINUTES sooner without one
+  shuttle slower   (shuttle variant) the lead uses a shuttle bus but the closed variant's best trip that keeps off
+                   the closure arrives at least SLOW_MINUTES sooner (a trip through the closure doesn't count: it
+                   isn't running)
 
 2017 test timetable, buses left out (CL-73), offline (live=False, downloads off), elevators all working.
 """
@@ -187,8 +188,9 @@ def main(out):
                                           minutes=round((o["arrive_at"] - moment.timestamp()) / 60, 1),
                                           rides=len(cl72.rides(o)), fare=o["fare"]["total"], route=cl72.describe(o),
                                           detail="at " + ", ".join(f"{tr.station_name(s)} [{s}]" for s in hit)))
-            if options and not shuttle:
-                best_closed = min(o["arrive_at"] for o in options)
+            running = [o for o in options if not through(o, route, closed)]
+            if running and not shuttle:
+                best_closed = min(o["arrive_at"] for o in running)  # only trips that really avoid the closure
             if shuttle and options and any(is_shuttle(l) for l in cl72.rides(options[0])) and best_closed is not None \
                     and options[0]["arrive_at"] - best_closed >= SLOW_MINUTES * 60:
                 extra.append(cl80.row(cohort, a, b, label, x, y, mode=variant, option=1, finding="shuttle slower",
