@@ -1061,6 +1061,35 @@ def _variety_order(j, cost, walking):
     return cost(j), j["rides"], -_leave(j), walking(j)
 
 
+def _cheapest_missing(kept, sensible, cost, rail, walking, time_limit, fare_of):
+    """The trip to add so that the cheapest fare stays on offer (CL-87, BUG-111), or None.
+    The variety slots above judge fares by proxies (no street re-entry, no express bus, no railroad), so a trip that
+    pays a second fare at its second bus-subway transfer could fill the one-fare slot: after #289's wider bus-stop
+    search, Bushwick -> St George (matrix case 816) kept B46 > G > R > S79 > S78 for $6 and dropped every $3 trip
+    (J > SIF > SI, 9 min later). Case 804 kept 1 > N > R > S79 > S78 for $9 and dropped A > W > SIF > SI for $6.
+    When no trip kept has the lowest fare among the sensible OMNY trips (no railroad or NYC Ferry ticket) no slower
+    than `time_limit`, the cheapest of those is added: the quickest at that fare, then fewer rides, leaving later,
+    less walking. Fares are worked out only for trips that could take part, and not at all when a trip kept
+    already pays a single fare."""
+    known = {}
+
+    def fare(j):
+        if id(j) not in known:
+            known[id(j)] = fare_of(j)
+        return known[id(j)]
+
+    kept_fares = [fare(j) for j in kept if not rail(j)]
+    kept_fares = [f for f in kept_fares if f is not None]
+    if not kept_fares or min(kept_fares) <= fares.BASE:
+        return None
+    taken = {id(j) for j in kept}
+    pool = [j for j in sensible if id(j) not in taken and not rail(j) and cost(j) <= time_limit and fare(j) is not None]
+    cheaper = [j for j in pool if fare(j) < min(kept_fares)]
+    if not cheaper:
+        return None
+    return min(cheaper, key=lambda j: (fare(j), *_variety_order(j, cost, walking)))
+
+
 def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, arrive_by):
     """Dedupe, drop pointless or much slower options, build legs, label and sort."""
     unique = {}
@@ -1166,6 +1195,11 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
                     and _train_after_bus(j) is not None and _train_after_bus(j)[1].route not in same_train]
             if pool:  # one that keeps you inside the fare gates first: a minute isn't worth a second fare
                 kept.append(min(pool, key=lambda j: (reentries(j), cost(j), j["rides"], walking(j))))
+    cheapest = _cheapest_missing(kept, sensible, cost, rail, walking,
+                                 _regular_fare_limit(sensible, cost, premium, best, limit),
+                                 lambda j: fares.trip_fare(_legs(j, ctx, start_label, end_label, step_free)).get("total"))
+    if cheapest is not None:
+        kept.append(cheapest)
     options, by_routes, journey_of = [], set(), {}
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)

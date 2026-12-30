@@ -1,0 +1,100 @@
+"""CL-87 (BUG-111): the cheapest fare survives the cut. Found by Account 3's QA and Account 2's paired replay of #289 on
+#3 (8223308358): with the wider bus-stop search, a trip paying twice at its second bus-subway transfer filled the slot
+meant for a one-fare trip, and every cheaper trip was dropped."""
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
+from django.test import SimpleTestCase
+
+from myapp import buses, planner, timetable
+
+FIXTURE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
+NY = timetable.NEW_YORK
+
+
+class Trip(dict):
+    """A stand-in journey: planner code reads j["rides"]; these tests read attributes."""
+    __getattr__ = dict.__getitem__
+
+
+def trip(name, arrive, rides=3, leave=0, walk=0, rail=False):
+    return Trip(name=name, arrive=arrive, rides=rides, leave=leave, walk=walk, rail=rail)
+
+
+class CheapestMissingTests(SimpleTestCase):
+    """planner._cheapest_missing on stand-in trips: cost = arrival, and the fares given."""
+
+    def pick(self, kept, others, fares, limit=10_000):
+        sensible = kept + others
+        with patch.object(planner, "_leave", lambda j: j.leave):
+            chosen = planner._cheapest_missing(
+                kept, sensible, cost=lambda j: j.arrive, rail=lambda j: j.rail, walking=lambda j: j.walk,
+                time_limit=limit, fare_of=lambda j: fares[j.name])
+        return chosen.name if chosen else None
+
+    def test_the_one_fare_trip_comes_back(self):
+        # Case 816's shape: $10.25 express and a $6 trip kept, the $3 trip 9 min after the $6 one
+        kept = [trip("express", 100), trip("two fares", 108, rides=5)]
+        self.assertEqual(self.pick(kept, [trip("one fare", 117)], {"express": 10.25, "two fares": 6, "one fare": 3}),
+                         "one fare")
+
+    def test_nothing_added_when_a_kept_trip_is_as_cheap(self):
+        kept = [trip("a", 100), trip("b", 110)]
+        self.assertIsNone(self.pick(kept, [trip("c", 120)], {"a": 6, "b": 3, "c": 3}))
+
+    def test_nothing_added_beyond_the_time_limit(self):
+        kept = [trip("a", 100)]
+        self.assertIsNone(self.pick(kept, [trip("slow", 200)], {"a": 6, "slow": 3}, limit=150))
+
+    def test_the_cheapest_fare_first_then_the_quickest(self):
+        kept = [trip("a", 100)]
+        others = [trip("six", 105), trip("three late", 130), trip("three soon", 120)]
+        self.assertEqual(self.pick(kept, others, {"a": 9, "six": 6, "three late": 3, "three soon": 3}), "three soon")
+
+    def test_railroad_and_unpriced_trips_take_no_part(self):
+        kept = [trip("lirr", 90, rail=True), trip("a", 100)]
+        others = [trip("other lirr", 95, rail=True), trip("unpriced", 101)]
+        fares = {"lirr": 0, "a": 6, "other lirr": 1, "unpriced": None}
+        self.assertIsNone(self.pick(kept, others, fares))
+
+    def test_fares_are_not_worked_out_when_a_kept_trip_pays_once(self):
+        asked = []
+        kept = [trip("a", 100)]
+        with patch.object(planner, "_leave", lambda j: j.leave):
+            planner._cheapest_missing(kept, kept + [trip("b", 101)], cost=lambda j: j.arrive, rail=lambda j: False,
+                                      walking=lambda j: 0, time_limit=500,
+                                      fare_of=lambda j: asked.append(j.name) or 3.0)
+        self.assertEqual(asked, ["a"])
+
+
+class MatrixCaseTests(SimpleTestCase):
+    """Matrix cases 816 and 804 ("short_walk", journey_checks.cases), on the 2017 test timetable and the bundled bus
+    schedule. Before CL-87, 816 offered $6 and $10.25 only, and 804's cheapest was $7.25."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+        buses.current(wait_seconds=120)
+
+    def options(self, **kw):
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False), \
+                patch("myapp.planner._blocked_stations", return_value=(set(), True)):
+            return planner.plan_timed(live=False, max_walk_m=400, **kw)["options"]
+
+    def summary(self, options):
+        return [(o["routes"], o["fare"]["total"], o["minutes"]) for o in options]
+
+    def test_816_bushwick_to_staten_island_keeps_a_3_dollar_trip(self):
+        options = self.options(location=(40.70261, -73.93867), goal_point=(40.60476, -74.08136),
+                               depart=datetime(2017, 7, 12, 8, 53, tzinfo=NY))
+        cheapest = min(options, key=lambda o: o["fare"]["total"])
+        self.assertEqual(cheapest["fare"]["total"], 3.0, self.summary(options))
+        self.assertIn("cheapest", cheapest["labels"])
+
+    def test_804_washington_heights_to_staten_island_keeps_a_6_dollar_trip(self):
+        options = self.options(location=(40.84112, -73.93759), goal_point=(40.58295, -74.09877),
+                               depart=datetime(2017, 7, 12, 18, 13, tzinfo=NY))
+        self.assertLessEqual(min(o["fare"]["total"] for o in options), 6.0, self.summary(options))
