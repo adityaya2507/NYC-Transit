@@ -2,7 +2,7 @@ name: Production health probe
 
 # Temporary, read-only: production version, full health (timetable phase, buses, LIRR, database), main pages and a
 # few real journeys (subway, bus-only, multimodal, LIRR, one timed for tomorrow 08:30 ET). GET requests only, a
-# handful in total (not a load test). Pushes nothing. Outage check: health unreadable 01:39-02:13 UTC 30 Dec (Account 2), re-probe 02:17.
+# handful in total (not a load test). Pushes nothing. Outage check: 502s since ~01:39 UTC 30 Dec, re-probe 02:28 (Account 2).
 on:
   push:
     branches: ["bench-health-*"]
