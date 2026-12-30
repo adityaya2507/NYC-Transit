@@ -148,10 +148,10 @@ export function openNavSettings(opts = {}) {
   voiceControls.push(toggle("voice", t("set.voice"), hasSpeech ? t("set.voiceHint") : t("set.voiceNone")));
   if (hasSpeech) {
     const langCode = VOICE_LANGS[getLang()] || "en-US";
-    const field = el("fieldset", "set-voice-group");
-    field.append(el("legend", null, t("set.voicePick")));
-    const label = el("label", "visually-hidden", t("set.voicePick"));
+    const field = el("div", "set-voice-group");
+    const label = el("label", "set-voice-label", t("set.voicePick"));
     label.setAttribute("for", "set-voice-select");
+    field.append(label);
     const select = el("select", "set-voice-select");
     select.id = "set-voice-select";
     const preview = el("button", "btn small", t("set.voicePreview"));
@@ -210,7 +210,7 @@ export function openNavSettings(opts = {}) {
       previewQueue?.say(sample, { priority: "info", repeat: true });
     });
     const row = el("div", "set-voice-row");
-    row.append(label, select, preview);
+    row.append(select, preview);
     field.append(row, note);
     voiceControls.push(field);
   }

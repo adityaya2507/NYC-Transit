@@ -331,6 +331,7 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
     const statusNote = dialog.querySelector('.set-voice-status');
     assert.ok(select, 'voice select exists');
     assert.ok(dialog.querySelector('label[for="set-voice-select"]'), 'select has explicit label');
+    assert.equal(dialog.querySelector('.set-voice-group legend'), null, 'no duplicate legend announced alongside select label');
     assert.equal(select.options[0].value, '');
     assert.equal(select.options[0].textContent, NAV_STRINGS.en['set.voiceAuto']);
     assert.equal(select.options.length, 1, 'starts with Automatic when getVoices() is []');
@@ -372,4 +373,86 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
     globalThis.document = prevDoc;
     globalThis.localStorage = prevStorage;
   }
+});
+
+test('localService outranks online natural voices and onerror retries failed online voice locally', () => {
+  const edgeVoices = [
+    { lang: 'en-US', name: 'Microsoft David - English (United States)', localService: true, default: true, voiceURI: 'david' },
+    { lang: 'en-US', name: 'Microsoft Zira - English (United States)', localService: true, default: false, voiceURI: 'zira' },
+    { lang: 'en-US', name: 'Microsoft Aria Online (Natural) - English (United States)', localService: false, default: false, voiceURI: 'aria-online' },
+  ];
+  assert.equal(chooseVoice(edgeVoices, 'en-US').voiceURI, 'david', 'installed default local voice beats Aria Online');
+  assert.equal(chooseVoice(edgeVoices.slice(1), 'en-US').voiceURI, 'zira', 'non-default local voice still beats online Natural voice');
+
+  // If user picked an online voice and it fails via onerror (e.g. underground), retry once with best local match
+  let voices = edgeVoices;
+  const spoken = [];
+  const synth = {
+    speaking: false, pending: false, paused: false,
+    getVoices: () => voices,
+    speak(u) { spoken.push(u); },
+    cancel() {}, resume() {},
+  };
+  class Utterance { constructor(t) { this.text = t; } }
+  const v = createVoice({ synth, Utterance, lang: () => 'en-US', preferredVoice: () => 'aria-online' });
+  assert.equal(v.say('Turn right onto Broadway', { priority: 'urgent' }), true);
+  assert.equal(spoken.length, 1);
+  assert.equal(spoken[0].voice.voiceURI, 'aria-online');
+  spoken[0].onerror();
+  assert.equal(spoken.length, 2, 'onerror on online voice immediately retries locally');
+  assert.equal(spoken[1].voice.voiceURI, 'david');
+  spoken[1].onerror();
+  assert.equal(spoken.length, 2, 'retry guard prevents infinite loop if local also errors');
+
+  // When only an online voice is listed, onerror retries once with no explicit voice set
+  voices = [edgeVoices[2]];
+  const spokenNoLocal = [];
+  const synth2 = {
+    speaking: false, pending: false, paused: false,
+    getVoices: () => voices,
+    speak(u) { spokenNoLocal.push(u); },
+    cancel() {}, resume() {},
+  };
+  const v2 = createVoice({ synth: synth2, Utterance, lang: () => 'en-US' });
+  v2.say('Your stop is next', { priority: 'urgent' });
+  assert.equal(spokenNoLocal[0].voice.voiceURI, 'aria-online');
+  spokenNoLocal[0].onerror();
+  assert.equal(spokenNoLocal.length, 2);
+  assert.equal(spokenNoLocal[1].voice, undefined, 'falls back to no explicit voice when no local voice matches');
+});
+
+test('BCP-47 script/extension region guard rejects zh-Hant-HK/MO (auto & saved) while keeping zh-Hans-CN and safe invalid-tag handling', () => {
+  for (const bad of ['zh-Hant-HK', 'zh-Hant-MO', 'zh-HK-u-sd-hkhk', 'zh_hant_mo']) {
+    assert.equal(chooseVoice([{ lang: bad, name: 'Enhanced', voiceURI: 'bad' }], 'zh-CN'), null, `${bad} must be rejected for zh-CN`);
+  }
+  assert.equal(
+    chooseVoice([{ lang: 'zh-Hans-CN', name: 'Tingting', localService: true, voiceURI: 'hans-cn' }], 'zh-CN').voiceURI,
+    'hans-cn',
+    'zh-Hans-CN must match zh-CN exact region',
+  );
+  for (const invalid of ['', null, undefined, '---', '123', '!!!']) {
+    assert.equal(chooseVoice([{ lang: invalid, name: 'Broken', voiceURI: 'x' }], 'zh-CN'), null);
+  }
+
+  // Verify saved preferredVoice also rejects zh-Hant-HK/MO and falls back to zh-Hans-CN
+  const voices = [
+    { lang: 'zh-Hant-HK', name: 'Sinji Enhanced', voiceURI: 'sinji-hk', localService: true },
+    { lang: 'zh-Hant-MO', name: 'Macao Enhanced', voiceURI: 'macao-mo', localService: true },
+    { lang: 'zh-Hans-CN', name: 'Tingting', voiceURI: 'tingting-cn', localService: true },
+  ];
+  const spoken = [];
+  const synth = {
+    speaking: false, pending: false, paused: false,
+    getVoices: () => voices,
+    speak(u) { spoken.push(u); u.onend?.(); },
+    cancel() {}, resume() {},
+  };
+  class Utterance { constructor(t) { this.text = t; } }
+  let saved = 'sinji-hk';
+  const v = createVoice({ synth, Utterance, lang: () => 'zh-CN', preferredVoice: () => saved });
+  v.say('向右转');
+  assert.equal(spoken[0].voice.voiceURI, 'tingting-cn', 'saved zh-Hant-HK preference is rejected for zh-CN');
+  saved = 'macao-mo';
+  v.say('下一站下车');
+  assert.equal(spoken[1].voice.voiceURI, 'tingting-cn', 'saved zh-Hant-MO preference is rejected for zh-CN');
 });

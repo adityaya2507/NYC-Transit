@@ -39,26 +39,38 @@ export function normalizeSpeech(text) {
     .trim();
 }
 
-function normLang(code) {
-  return String(code || "").trim().toLowerCase().replace(/_/g, "-");
+/** Parse primary language, optional 4-letter script, and 2-letter / 3-digit region from a BCP-47 tag safely. */
+function parseLangTag(code) {
+  if (typeof code !== "string") return null;
+  const parts = code.trim().toLowerCase().replace(/_/g, "-").split("-").filter(Boolean);
+  if (!parts.length || !/^[a-z]{2,3}$/.test(parts[0])) return null;
+  const primary = parts[0];
+  let script = "";
+  let region = "";
+  for (let i = 1; i < parts.length; i += 1) {
+    const sub = parts[i];
+    if (/^[a-z0-9]$/.test(sub)) break; // BCP-47 extension (-u-, -t-) or private-use (-x-)
+    if (!script && !region && /^[a-z]{4}$/.test(sub)) { script = sub; continue; }
+    if (!region && (/^[a-z]{2}$/.test(sub) || /^[0-9]{3}$/.test(sub))) { region = sub; continue; }
+  }
+  return { primary, script, region };
 }
 
 /** Score a speech synthesis voice for a BCP-47 tag; returns 0 when the language does not match. */
 export function voiceScore(voice, code) {
-  const want = normLang(code || "en-US");
-  const have = normLang(voice?.lang);
-  if (!want || !have) return 0;
-  const exact = have === want;
-  const sameLang = have.split("-")[0] === want.split("-")[0];
-  if (!exact && !sameLang) return 0;
-  // Cantonese regions (zh-HK / zh-MO) are a different spoken language from Simplified Mandarin (zh-CN).
-  if (want === "zh-cn" && (have === "zh-hk" || have === "zh-mo")) return 0;
-  // Exact region tier (1000) outweighs another-region tier (100) plus all quality bonuses (<= 65).
-  let score = exact ? 1000 : 100;
+  const want = parseLangTag(code || "en-US");
+  const have = parseLangTag(voice?.lang);
+  if (!want || !have || have.primary !== want.primary) return 0;
+  // Cantonese regions (HK / MO) are a different spoken language from Simplified Mandarin (zh-CN),
+  // even when written with script or extension subtags such as zh-Hant-HK or zh-Hant-MO.
+  if (want.primary === "zh" && want.region === "cn" && (have.region === "hk" || have.region === "mo")) return 0;
+  const exactRegion = Boolean(want.region && have.region && have.region === want.region);
+  // Exact region tier (1000) beats cross-region tier (100); localService (+200) always beats online name bonuses (<= +50).
+  let score = exactRegion ? 1000 : 100;
+  if (voice?.localService) score += 200;
   const name = String(voice?.name || "").toLowerCase();
   if (/natural|enhanced|premium|neural|wavenet|siri/.test(name)) score += 40;
   if (/compact|novelty|boing|bad news|good news|whisper/.test(name)) score -= 30;
-  if (voice?.localService) score += 15;
   if (voice?.default) score += 10;
   return Math.max(1, score);
 }
@@ -114,13 +126,14 @@ export function createVoice(opts = {}) {
     try { return synth.getVoices?.() || []; } catch (_) { return []; }
   }
 
-  function voiceFor(voices, code) {
+  function voiceFor(voices, code, { localOnly = false } = {}) {
+    const pool = localOnly ? voices.filter((v) => v?.localService) : voices;
     const wanted = preferredVoice();
     if (wanted) {
-      const chosen = voices.find((v) => v.voiceURI === wanted || v.name === wanted);
+      const chosen = pool.find((v) => v.voiceURI === wanted || v.name === wanted);
       if (chosen && voiceScore(chosen, code) > 0) return chosen;
     }
-    return chooseVoice(voices, code);
+    return chooseVoice(pool, code);
   }
 
   function finish(entry) {
@@ -133,10 +146,10 @@ export function createVoice(opts = {}) {
   function start(item) {
     const code = lang();
     const voices = readVoices();
-    const voice = voiceFor(voices, code);
+    const voice = item.omitVoice ? null : voiceFor(voices, code, { localOnly: Boolean(item.localOnly) });
     // When the browser has reported its installed voices and none match this language,
     // skip speaking rather than letting the OS default read in the wrong language.
-    if (voices.length > 0 && !voice) return next();
+    if (!item.omitVoice && voices.length > 0 && !voice) return next();
     const spoken = normalizeSpeech(item.text);
     let u;
     try {
@@ -148,11 +161,21 @@ export function createVoice(opts = {}) {
     } catch (_) {
       return next();
     }
-    const entry = { ...item, utterance: u, watchdog: null }; // kept here so it isn't garbage-collected mid-sentence
+    const entry = { ...item, voice, utterance: u, watchdog: null }; // kept here so it isn't garbage-collected mid-sentence
     current = entry;
     said.set(item.text, now());
     u.onend = () => finish(entry);
-    u.onerror = () => finish(entry);
+    u.onerror = () => {
+      if (current !== entry) return;
+      if (entry.voice && entry.voice.localService === false && !entry.retried) {
+        clearTimer(entry.watchdog);
+        current = null;
+        const localFallback = voiceFor(readVoices(), lang(), { localOnly: true });
+        start({ ...item, retried: true, localOnly: Boolean(localFallback), omitVoice: !localFallback });
+        return;
+      }
+      finish(entry);
+    };
     try {
       if (synth.paused) synth.resume(); // left paused by the browser after the page was hidden
       synth.speak(u);
