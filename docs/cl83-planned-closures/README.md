@@ -13,8 +13,10 @@ python docs/cl83-planned-closures/check.py docs/cl83-planned-closures/planned-cl
 The journeys are CL-72's seeded ones: 100 audit and 25 held-out, on the 2017 test timetable, with buses off,
 `live=False`, downloads off and every elevator working. For each journey:
 
-1. **The closure.** From the quickest ordinary option, one subway ride is picked (seed `20270102`). On that line, 2 to
-   5 stations in a row that the ride passes are closed, never the trip's own ends. Every one of the 125 journeys got a
+1. **The closure.** From the quickest ordinary option, one subway ride is picked (seed `20270102`). On that line, a
+   run of stations in a row that the ride passes is closed, never the trip's own ends. The target length is 2 to 5,
+   capped by the stations the ride has between those ends, so the actual length is 1 to 5: 8 closures have 1 station
+   (D at 7 Av, for example), 32 have 2, 32 have 3, 22 have 4 and 31 have 5. Every one of the 125 journeys got a
    closure. They cover 22 lines, the SIR included.
 2. **Two variants.** "Closed": `plan_timed(suspensions={"segments": {line: stations}})`, as `planned.suspensions_at`
    hands over an alert with no shuttle. "Shuttle": the same stations also go in `suspensions["shuttles"]`, for an
@@ -36,9 +38,10 @@ The findings are CL-72's (**missing**, **extra change**, **dominated**), plus th
 | | Closed, audit (100) | held-out (25) | Shuttle, audit (100) | held-out (25) |
 |---|---|---|---|---|
 | Options shown | 165 | 41 | 166 | 46 |
-| No finding | 144 | 36 | 144 | 41 |
-| Through closure while another way exists | 0 | 0 | 0 | 0 |
-| Through closure, search finds no way either | 23 | 9 | **3** | **1** (BUG-108) |
+| CL-80 forward checks OK (closure checks counted separately) | 144 | 36 | 144 | 41 |
+| No finding in any check (distinct options) | 121 | 27 | 141 | 40 |
+| Through closure while the 4-ride search finds another way | 0 | 0 | 0 | 0 |
+| Through closure, the 4-ride search finds no way either | 23 | 9 | **3** | **1** (BUG-108) |
 | No trip | 0 | 0 | 0 | 0 |
 | Missing (rider's own station / next door) | 1 / 9 | 0 / 2 | 1 / 10 | 0 / 2 |
 | Extra change (own / next door) | 1 / 17 | 0 / 5 | 1 / 16 | 0 / 5 |
@@ -54,8 +57,9 @@ on #292 (CL-75), that trip is 101 min with or without the W closed. The next-doo
 dominated rows are backup options, mostly the dearer twins CL-77 (#286) handles. Old Town → 21 St, for example,
 shows a $6 R > G trip beside a quicker $3 5 > 7 one.
 
-**No option rides a closed stretch when another way exists**, in either variant. In the closed variant, the 32 trips
-through a closure are all real dead ends: the A to the Rockaways, the SIR, the 7 to Hudson Yards, and the N in
+**No option rides a closed stretch when the 4-ride search finds another way**, in either variant. The search stops at
+4 rides, so this doesn't cover longer ways round. BUG-108 is a case of that: a 6-ride shuttle way existed. In the closed
+variant, the 32 trips through a closure are dead ends for that search: the A to the Rockaways, the SIR, the 7 to Hudson Yards, and the N in
 Astoria at 23:40. The planner shows the suspended line there, as CL-28 intends, and the trip
 carries the line's alert (`planned.affecting`, by route).
 

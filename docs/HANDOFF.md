@@ -10,7 +10,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 - **CL-83** (`claude/cl-83-planned-closures`, docs only, stacked on #294 for CL-80's check): CL-72's 125 journeys with a seeded
   suspension on the quickest trip's line, with and without shuttle buses, against an independent search that splits the
-  line's trains at the closure. No option rides a closure when another way exists; quality matches CL-72.
+  line's trains at the closure. No option rides a closure when the 4-ride search finds another way; quality matches CL-72.
 - **BUG-108:** with shuttles, a 6-ride trip (2 > N > ferry > SIR > shuttle > SIR) exceeds `router.MAX_ROUNDS` (5), so the
   planner falls back to ignoring the closure. Proposed CL-84 (planner, small): retry with more rounds when shuttles are in play.
 - Aditya (live, 30 Dec) asked for deploys and continued work. **No deploy:** the only documented route is Render's dashboard

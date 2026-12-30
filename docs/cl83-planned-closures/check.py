@@ -6,7 +6,8 @@ CL-72 (docs/cl72-route-quality) checked ordinary trips and CL-80 arrive-by and s
 journeys again with a planned suspension, the way `planned.suspensions_at` hands one to the planner:
 
   * the closure: from each journey's quickest ordinary option, one subway ride is picked (seeded), and a run of
-    CLOSURE_MIN..CLOSURE_MAX consecutive stations it passes is closed on that line (never the trip's own ends, as
+    consecutive stations it passes is closed on that line: CLOSURE_MIN..CLOSURE_MAX as a target, capped by the
+    stations the ride has between the trip's ends (so 1..CLOSURE_MAX in practice) (never the trip's own ends, as
     planned work names stations, not riders). `plan_timed(suspensions={"segments": {line: stations}})`.
   * two variants: "closed" (no shuttle buses) and "shuttle" (the alert says free shuttle buses run: the same
     stations in `suspensions["shuttles"]`).
@@ -17,7 +18,7 @@ ride can't cross the gap), and in the shuttle variant the shuttle buses `shuttle
 added as connections (shared input, like the trains). Findings:
 
   through closure  a train ride of the closed line boards, gets off or passes a closed station
-                   (fine only when the search, too, finds no other way: then "only way", as the planner promises)
+                   (fine only when the search, too, finds no other way within its 4 rides: then "only way")
   missing / extra change / dominated   as in CL-72
   no trip          the planner shows nothing while the search finds a way
   shuttle slower   (shuttle variant) the lead uses a shuttle bus but the closed variant's best trip that keeps off

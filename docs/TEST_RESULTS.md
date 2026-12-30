@@ -5,7 +5,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-30 · Claude (Account 1) · CL-83 route quality during planned work on #294's base (`e8d8bf4` + docs)
 
-`docs/cl83-planned-closures/check.py`: CL-72's 125 seeded journeys, each with a seeded suspension of 2-5 stations on its quickest trip's line (22 lines), planned twice (no shuttle, shuttle buses); 2017 timetable, buses off, offline, ~3.5 min. Closed: 206 options, 0 through the closure while another way exists (32 only-way), 0 no trip, own-station missing 1 (BUG-99, fixed on #292). Shuttle: 212 options, 4 through the closure where the shuttle way needs 6 rides (BUG-108), 0 shuttle-slower. Missing/extra change/dominated rates as CL-72. Not run: Django and npm suites (docs only, no app code; CI runs them), Browser tests, buses, live data, phones.
+`docs/cl83-planned-closures/check.py`: CL-72's 125 seeded journeys, each with a seeded suspension of 2-5 stations on its quickest trip's line (22 lines), planned twice (no shuttle, shuttle buses); 2017 timetable, buses off, offline, ~3.5 min. Closed: 206 options, 0 through the closure while the 4-ride search finds another way (32 only-way), 0 no trip, own-station missing 1 (BUG-99, fixed on #292). Shuttle: 212 options, 4 through the closure where the shuttle way needs 6 rides (BUG-108), 0 shuttle-slower. Missing/extra change/dominated rates as CL-72. Not run: Django and npm suites (docs only, no app code; CI runs them), Browser tests, buses, live data, phones.
 
 ## 2026-12-30 · Claude (Account 1) · CL-80 arrive-by and step-free route quality on `e8d8bf4` and the integration queue
 
