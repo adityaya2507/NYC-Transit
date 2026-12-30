@@ -10,8 +10,10 @@ import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON } from "./shell.js";
 import "./i18n-lines.js"; // planned-work text, shared with the Lines pages
 import "./i18n-nav.js"; // bus, ferry, fare and LIRR wording
-import { distanceText as unitDistance, exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
+import { ROUTING_RULES_VERSION, distanceText as unitDistance, exitLabel, isStreetWalk, showOnMap, walkDetails } from "./walk.js";
 import { describeAccessibility, describeFreshness, describeOptionFare, normalizeMode, partitionTripAlerts } from "./route-cards.js";
+import { nyClockText, nyParts } from "./ny-time.js";
+import { departureStatusText } from "./departure-board.js";
 
 const COMMUTE_KEY = "nyc-transit-commute";
 const SHOWN_DEPARTURES = 2; // "Departs in 2, 6 min"
@@ -42,13 +44,19 @@ const PLANS_KEY = "nyc-transit-saved-plans";
 export const SAVED_PLAN_MAX_AGE_MS = 12 * 3600 * 1000; // older plans' times are no use
 const SAVED_PLANS = 5;
 const planKey = (from, to) => JSON.stringify([from?.id || [from?.lat, from?.lon], to?.id || [to?.lat, to?.lon]]);
+const briefPlace = (p) => (p ? {
+  ...(p.id ? { id: p.id } : {}),
+  ...(!p.here && p.name ? { name: p.name } : {}),
+  ...(p.here || p.savedHere ? { savedHere: true } : {}),
+  ...(Number.isFinite(p.lat) && Number.isFinite(p.lon) ? { lat: p.lat, lon: p.lon } : {}),
+} : null);
 
 /** Keep a successful plan (the newest few, on this device only). */
 export function savePlan(from, to, result, now = Date.now(), store = globalThis.localStorage) {
   try {
     const key = planKey(from, to);
     const plans = JSON.parse(store.getItem(PLANS_KEY) || "[]").filter((p) => p.key !== key && now - p.at < SAVED_PLAN_MAX_AGE_MS);
-    plans.unshift({ key, at: now, result });
+    plans.unshift({ key, at: now, from: briefPlace(from), to: briefPlace(to), result, rules: ROUTING_RULES_VERSION });
     store.setItem(PLANS_KEY, JSON.stringify(plans.slice(0, SAVED_PLANS)));
   } catch (_) { /* storage full or blocked: nothing to keep */ }
 }
@@ -69,12 +77,29 @@ export function markOfflineSavedPlan(result, savedAt) {
   return { ...result, live: false, saved_at: savedAt, options };
 }
 
-/** The plan kept for this trip, marked with when it was made (`saved_at`), or null. */
-export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage) {
+/** Whether a saved plan may answer this search offline (A2-20): a step-free search takes only a plan that was
+ * itself made step-free. A plan from an ordinary search, or an older save that doesn't say, may use stairs. */
+export function savedPlanSuits(plan, { stepFree } = {}) {
+  return !!plan && (!stepFree || plan.step_free_request === true);
+}
+
+/** Valid cached plans saved on this device under the current routing rules, newest first. */
+export function savedPlans(now = Date.now(), store = globalThis.localStorage, filter = null) {
   try {
-    const hit = JSON.parse(store.getItem(PLANS_KEY) || "[]").find((p) => p.key === planKey(from, to));
-    if (!hit || now - hit.at >= SAVED_PLAN_MAX_AGE_MS || !hit.result?.options?.length) return null;
-    return markOfflineSavedPlan(hit.result, hit.at);
+    const list = JSON.parse(store.getItem(PLANS_KEY) || "[]")
+      .filter((p) => p && now - p.at < SAVED_PLAN_MAX_AGE_MS && p.result?.options?.length && p.rules === ROUTING_RULES_VERSION);
+    return filter ? list.filter((p) => savedPlanSuits(p.result, filter)) : list;
+  } catch (_) { return []; }
+}
+
+/** The plan kept for this exact trip key, marked with when it was made (`saved_at`), or null. */
+export function savedPlan(from, to, now = Date.now(), store = globalThis.localStorage, filter = null) {
+  try {
+    const list = savedPlans(now, store);
+    const hit = list.find((p) => p.key === planKey(from, to));
+    if (!hit) return null;
+    const plan = markOfflineSavedPlan(hit.result, hit.at);
+    return filter && !savedPlanSuits(plan, filter) ? null : plan;
   } catch (_) { return null; }
 }
 
@@ -145,7 +170,8 @@ export const busScheduleOutdated = (option) =>
 
 export function firstWait(option, departures) {
   const reach = minutesToFirstRide(option);
-  const catchable = (departures || []).filter((m) => m >= reach);
+  // a list of minutes; anything else counts as no departures known (it used to throw and hang /plan/)
+  const catchable = (Array.isArray(departures) ? departures : []).filter((m) => Number.isFinite(m) && m >= reach);
   return catchable.length ? Math.max(0, Math.round(catchable[0] - reach)) : 0;
 }
 
@@ -155,7 +181,7 @@ const fromEpoch = (seconds) => new Date(seconds * 1000);
 /** Minutes from now until `seconds` (epoch), never below zero. */
 export const minutesUntil = (seconds, now = Date.now()) => Math.max(0, Math.round((seconds * 1000 - now) / MS_PER_MIN));
 
-export const clockText = (date) => date.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+export const clockText = (date) => nyClockText(date, locale());
 
 export function etaText(option, departures, now = new Date()) {
   if (isTimed(option)) return clockText(fromEpoch(option.arrive_at));
@@ -222,22 +248,50 @@ export function departText(departures, reach = 0) {
 
 export const COMMUTE_EVENING_HOUR = 12; // from noon the commute card shows the trip back
 
+const validCommuteEndpoint = (point) =>
+  Boolean(point && typeof point.id === "string" && point.id.trim() && typeof point.name === "string" && point.name.trim());
+
+const normalizeCommuteEndpoint = (point) => ({
+  id: point.id.trim(),
+  name: point.name.trim(),
+  ...(Number.isFinite(point.lat) && Number.isFinite(point.lon) ? { lat: point.lat, lon: point.lon } : {}),
+});
+
 /** Which way the saved commute runs now: out in the morning, back from noon; `flipped` swaps it. */
 export function commuteDirection(saved, now = new Date(), flipped = false) {
-  const back = (now.getHours() >= COMMUTE_EVENING_HOUR) !== flipped;
+  if (!saved?.from || !saved?.to) return null;
+  const back = (nyParts(now).hour >= COMMUTE_EVENING_HOUR) !== flipped;
   return back ? { from: saved.to, to: saved.from, back } : { from: saved.from, to: saved.to, back };
 }
 
 export function loadCommute() {
-  try { return JSON.parse(localStorage.getItem(COMMUTE_KEY)) || null; } catch (_) { return null; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(COMMUTE_KEY));
+    if (!validCommuteEndpoint(raw?.from) || !validCommuteEndpoint(raw?.to)) return null;
+    const from = normalizeCommuteEndpoint(raw.from);
+    const to = normalizeCommuteEndpoint(raw.to);
+    return from.id === to.id ? null : { from, to };
+  } catch (_) { return null; }
 }
 
 export function saveCommute(from, to) {
-  try { localStorage.setItem(COMMUTE_KEY, JSON.stringify({ from, to })); return true; } catch (_) { return false; }
+  if (!validCommuteEndpoint(from) || !validCommuteEndpoint(to)) return false;
+  const normFrom = normalizeCommuteEndpoint(from);
+  const normTo = normalizeCommuteEndpoint(to);
+  if (normFrom.id === normTo.id) return false;
+  try { localStorage.setItem(COMMUTE_KEY, JSON.stringify({ from: normFrom, to: normTo })); return true; } catch (_) { return false; }
 }
 
 export function clearCommute() {
   try { localStorage.removeItem(COMMUTE_KEY); } catch (_) {}
+}
+
+/** Return any saved commute endpoints missing from the loaded station list. */
+export function missingCommuteStations(saved, stations) {
+  if (!Array.isArray(stations) || !stations.length) return [];
+  if (!validCommuteEndpoint(saved?.from) || !validCommuteEndpoint(saved?.to)) return [];
+  const byId = new Map(stations.map((s) => [s.id, s]));
+  return [saved.from, saved.to].filter((point) => !byId.has(point.id));
 }
 
 // ---------- pieces ----------
@@ -794,9 +848,15 @@ export async function loadDepartures(option, { busOnly = false } = {}) {
 /** Next trains each way: "(A) Inwood-207 St · 3 min". */
 export function arrivalsBoard(data, statuses) {
   const box = el("div", "arrivals");
-  if (!data.available) {
+  if (!data?.available) {
     box.append(el("p", "empty", t("arrivals.unavailable")));
     return box;
+  }
+  const status = departureStatusText(data, t, locale());
+  if (status.state !== "live" || Number.isFinite(data.updated)) {
+    const note = el("p", "meta arrivals-status", status.text);
+    note.dataset.freshness = status.state;
+    box.append(note);
   }
   for (const direction of ["N", "S"]) {
     const trains = (data.arrivals[direction] || []).slice(0, ARRIVALS_SHOWN);

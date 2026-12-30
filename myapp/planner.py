@@ -12,11 +12,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from . import accessibility
+from . import airtrain
 from . import buses as bus
 from . import fares
 from . import lirr as lirr_timetable
 from . import mnr as mnr_timetable
 from . import ferry
+from . import landmass
 from . import nycferry
 from . import shuttles as shuttle_buses
 from . import router, timetable
@@ -35,6 +37,8 @@ ARRIVE_BY_WINDOW_SECONDS = 3 * 3600  # look for a trip leaving up to this long b
 ARRIVE_BY_WIDE_WINDOW_SECONDS = 6 * 3600  # ...and this long if there's none (Staten Island overnight)
 ARRIVE_BY_RETRIES = 3  # an alternative that gets there late is searched again, leaving earlier
 ARRIVE_BY_STEPS = 9  # binary search: 3 h down to ~20 s
+ARRIVE_BY_FEWER_RIDES_SECONDS = MAX_SLACK_SECONDS  # BUG-107: look this far before the latest departure for fewer changes
+ARRIVE_BY_FEWER_RIDES_STEP_SECONDS = 5 * 60  # ... stepping back at least this much a search (a late last train can't be caught up)
 NEAREST_ONLY_EXTRA_SECONDS = 180  # "least walking": only stations within 3 min of the closest
 FAR_WALK_SECONDS = 10 * 60  # an end this far from the subway: wait for the bus schedule to load
 BUS_LOAD_WAIT_SECONDS = 25
@@ -272,7 +276,7 @@ def _stations_near(point, metres):
         for dj in (-1, 0, 1):
             for s in _station_grid.get((ci + di, cj + dj), ()):
                 d = bus._metres(point, (s["lat"], s["lon"]))
-                if d <= metres:
+                if d <= metres and landmass.walkable(point, (s["lat"], s["lon"])):
                     out.append((s["id"], d))
     return out
 
@@ -291,13 +295,18 @@ def _bus_extras(ctx, location, goal_point, far, at_seconds=None):
         return None
     def near_end(point):
         # No stop within a short walk (the far end of the Rockaways, say): look further out.
+        # Only stops on the same land: no walk across the Hudson to a Battery Park City bus (A2-19).
         if point is None:
             return []
-        return schedule.near(point, bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or \
-            schedule.near(point, BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
 
-    near_start = near_end(location)
-    near_goal = near_end(goal_point)
+        def on_land(metres, limit):
+            return landmass.nearest_shore(point, schedule.near(point, metres), lambda f: schedule.stops[f[1]][1:3])[:limit]
+        return on_land(bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or on_land(BUS_FALLBACK_METRES, BUS_FALLBACK_STOPS)
+
+    # At the JFK terminals, only a stop along that terminal's own frontage, never the cargo area's (CL-70)
+    stop_at = lambda found: schedule.stops[found[1]][1:3]
+    near_start = airtrain.walkable_stops(location, near_end(location), stop_at)
+    near_goal = airtrain.walkable_stops(goal_point, near_end(goal_point), stop_at)
     # A route is split into many patterns by time of day, so keep only patterns with a trip around
     # the time of travel, and give the start and the end a fair share each (a busy hub at one end
     # mustn't crowd out the only buses at the other).
@@ -404,7 +413,8 @@ def _ferry_extras(ctx, location, goal_point):
     def near(point):
         if point is None:
             return []
-        out = [(bus._metres(point, (l["lat"], l["lon"])), sid) for sid, l in landings.items()]
+        out = [(bus._metres(point, (l["lat"], l["lon"])), sid) for sid, l in landings.items()
+               if landmass.walkable(point, (l["lat"], l["lon"]))]  # A2-19
         return sorted((d, sid) for d, sid in out if d <= FERRY_NEAR_END_METRES)
 
     starts = [(sid, _walk_minutes_m(d) * 60) for d, sid in near(location)]
@@ -425,6 +435,34 @@ def _combine(*extras):
         for sid, extra in w.items():
             walks[sid] = walks.get(sid, []) + extra
     return routes, starts, goals, walks
+
+
+def _with_passages(walks, passages):
+    """walks plus the free passages the MTA's files don't list (tr.extra_passages, CL-62), inside the fare gates.
+    A passage replaces the street walk between the same two stations. The shared lists are never changed."""
+    if not passages:
+        return walks
+    walks = dict(walks)
+    for p in passages:
+        walks[p.a] = [w for w in walks.get(p.a, ()) if w[0] != p.b] + [(p.b, p.minutes, True)]
+    return walks
+
+
+def _through_passage(journey, passages, closed_only=False):
+    """True if the journey walks along one of these passages (closed_only: while it's closed, at either end of the
+    walk: a rider who goes in at 23:52 and would come out at 00:00:30 meets a locked gate, Account 3 on #179).
+    Coming out exactly at closing time counts as closed (open_at(24:00) is False), the safe side."""
+    hours = {(p.a, p.b): p for p in passages}
+
+    def closed(part):
+        p = hours[(part[1], part[2])]
+        return not (p.open_at(part[3]) and p.open_at(part[4]))
+    return any(part[0] == "walk" and (part[1], part[2]) in hours and (not closed_only or closed(part))
+               for part in journey["parts"])
+
+
+def _through_closed_passage(journey, passages):
+    return _through_passage(journey, passages, closed_only=True)
 
 
 def _merge_network(ctx, extras):
@@ -530,15 +568,17 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     subway_only = set(tr._stations()) - set(lirr)
 
     def near(station_id, point):
-        found = tr._start_points(station_id, point, step_free, skip=lirr, blocked=blocked)
+        found = tr.access_points(station_id, point, step_free, skip=lirr, blocked=blocked)  # CL-70: JFK by AirTrain
         if station_id is None and lirr_ready:
-            found += tr._start_points(None, point, step_free, skip=subway_only, blocked=blocked)
+            found += tr.access_points(None, point, step_free, skip=subway_only, blocked=blocked)
         return found
 
     starts = [(sid, m * 60) for sid, m in near(start, location) if start is not None or lirr_ready or sid not in lirr]
     if step_free and start is not None:  # also skip platforms whose elevator is out right now
         keep = set(tr.step_free_ends([sid for sid, _ in starts], blocked))
         starts = [(sid, w) for sid, w in starts if sid in keep]
+    if start is not None:  # CL-71: and the complex's differently-named members, through the passage inside
+        starts += _passage_starts(starts, tr._graph()[2], step_free, blocked)
     if goal is not None:
         goals = {sid: 0 for sid in (tr.step_free_ends(tr._siblings(goal), blocked) if step_free else tr._siblings(goal))}
         end_label = None
@@ -549,8 +589,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     rail_station = lambda sid: sid in lirr
     starts = tr.walk_limit(starts, max_walk_m, seconds=True, group=rail_station)
     goals = dict(tr.walk_limit(list(goals.items()), max_walk_m, seconds=True, group=rail_station))
-    if not starts or not goals:
-        return {"options": []}
+    # No station on foot at one end (Rikers Island, Bayonne, Governors Island: A2-19) isn't "no route" yet: a bus or
+    # ferry there may still go (the Q100, the S89, NYC Ferry). That's decided once their stops are added below.
+    no_station_start, no_station_goal = not starts, not goals
 
     excluded = {r.upper() for r in exclude} | ({ferry.ROUTE} if "ferry" in avoid else set())
     closed = {r for r, status in problems.items() if status in tr.CLOSED_STATUSES}
@@ -577,8 +618,8 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     live_at = arrive_by - timedelta(seconds=ARRIVE_BY_WINDOW_SECONDS // 2) if arrive_by is not None else None
     ctx = _context(table, moment, live, live_at)
     # Buses near the start or end (an address far from the subway may only be reachable by bus).
-    far = (location is not None and min((w for _, w in starts), default=0) > FAR_WALK_SECONDS) or \
-          (goal_point is not None and min(goals.values(), default=0) > FAR_WALK_SECONDS)
+    far = (location is not None and (no_station_start or min(w for _, w in starts) > FAR_WALK_SECONDS)) or \
+          (goal_point is not None and (no_station_goal or min(goals.values()) > FAR_WALK_SECONDS))
     bus_extras = None if "bus" in avoid else _bus_extras(
         ctx, location if start is None else None, goal_point if goal is None else None, far,
         at_seconds=timetable.service_day(moment)[1])
@@ -598,11 +639,34 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             # The last check's own rule (every MTA bus kneels and has a ramp; a landing is step-free when the feed
             # says so and isn't blocked today), so the search never finds a trip that check would drop (BUG-79)
             boardable = lambda sid: accessibility.usable(sid, blocked) or old_boardable(sid)
+    if not starts or not goals:
+        return {"options": []}  # nothing to board within a walk of one end, by any mode
 
     def change(sid, same_direction):
         return _change_seconds(sid, same_direction, step_free)
 
+    passages = [p for p in tr.extra_passages() if p.step_free or not step_free]  # step-free: only step-free ones
+    walks_open = _with_passages(walks_all, passages)
+
+    # CL-78: the base search below asks again for the departure the deadline search settled on. Within this
+    # request, same departure, same options object and same starts: the answer is the one already found.
+    reuse = {}
+
     def run(at_seconds, options, starts_=starts):
+        key = (at_seconds, id(options), id(starts_))
+        if key in reuse:
+            return list(reuse[key][2])
+        found = _run(at_seconds, options, starts_)
+        if target is not None:  # only arrive-by searches repeat one; options and starts kept so ids stay unique
+            reuse[key] = (options, starts_, found)
+        return found
+
+    def proven_until(journey):
+        """How late you could set off and still catch this trip: its own departure. Not for a trip through a
+        passage that keeps hours (CL-62): an earlier start can reach it closed and change what the search keeps."""
+        return None if _through_passage(journey, passages) else _leave(journey)
+
+    def _run(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
             options.boardable = boardable
         if options.closed_stops is None:  # every search keeps off suspended stations unless told otherwise
@@ -612,7 +676,16 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         # To a place: a street walk from a station to a stop near it, then the walk on, is one walk from the
         # station, which is a goal itself (BUG-83). To a station: walking along the street to it still ends a trip.
         options.goal_by_street_walk = end_label is None
-        return router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
+        found = router.raptor(routes_all, serving_all, walks_open, starts_, goals, at_seconds, options)
+        if walks_open is walks_all:
+            return found
+        # When a trip found takes a passage the MTA's files don't list (CL-62), the search is run again without
+        # it, as before: a passage is a walk, and the ride it beat by a minute (the R straight to Times Sq, no
+        # walking) is still worth a look. It's only open some hours, so a trip reaching it closed is dropped.
+        if not any(_through_passage(j, passages) for j in found):
+            return found
+        usable = [j for j in found if not _through_closed_passage(j, passages)]
+        return usable + router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
 
     base_options = router.Options(allowed=allowed(), boardable=boardable)
     target, earliest, missed = None, None, False
@@ -622,12 +695,12 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         now = int(time.time()) - ctx.midnight
         if earliest < now < target:  # you can't leave before now
             earliest = now
-        depart_seconds = _latest_departure(run, target, earliest, base_options)
+        depart_seconds = _latest_departure(run, target, earliest, base_options, proven_until)
         if depart_seconds is None and ferry_ready and not ferry_requested:
             # Only the ferry gets there in time (Governors Island, say): base_options leaves NYC Ferry out unless it
             # was asked for, so try again with it and plan the rest of the trip from there (review of #43).
             ferry_options = router.Options(allowed=allowed(with_ferry=True), boardable=boardable)
-            depart_seconds = _latest_departure(run, target, earliest, ferry_options)
+            depart_seconds = _latest_departure(run, target, earliest, ferry_options, proven_until)
             if depart_seconds is not None:
                 base_options = ferry_options
         if depart_seconds is None and earliest == now:
@@ -668,6 +741,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             got = run(at, options, starts_)
         return [j for j in got if j["arrive"] <= target]
 
+    if target is not None:
+        found = found + _fewer_rides_earlier(found, target, depart_seconds, earliest, lambda at: run(at, base_options),
+                                             lambda: time.monotonic() - started <= EXTRA_SEARCH_BUDGET_SECONDS)
     candidates = [j for j in found if target is None or j["arrive"] <= target]
     found = candidates or found
     candidates = list(found)
@@ -738,7 +814,11 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         running = [j for j in candidates if not closed & set(routes_of(j)) and not _rides_through(j, segments)]
         candidates = running or candidates
     if target is not None:  # every search above keeps to the deadline; this makes sure a new one can't forget
-        candidates = [j for j in candidates if j["arrive"] <= target] or candidates
+        candidates, late = _on_time(candidates, target)
+        missed = missed or late
+        if not late:  # BUG-107: each trip on the latest trains that still make it (a passage with hours stays put)
+            candidates = [j if _through_passage(j, passages) else
+                          router.leave_by(j, target, change, routes_all, serving_all, segments) for j in candidates]
     if step_free:  # last line of defence: never show a step-free trip through an unusable station
         candidates = accessibility.drop_unsafe(candidates, blocked, ends)
     options = _choose(candidates, ctx, start_label, end_label, problems, step_free, prefer, arrive_by if target is not None else None)
@@ -750,6 +830,28 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         result["not_step_free"] = accessibility.not_step_free(options, [sid for sid in (goal, start) if sid], blocked)
         result["elevator_outages_considered"] = elevators_known
     return result
+
+
+def _passage_starts(starts, walks, step_free=False, blocked=()):
+    """[(station, walk seconds)]: from a station, the other members of its complex that have another name, reached
+    through the passage inside the fare gates (CL-71, BUG-97). From 74 St-Broadway that's Jackson Hts-Roosevelt Av
+    (the E, F, M, R); from Lexington Av/53 St, 51 St (the 6). The search otherwise only walks a passage after a
+    ride, so it rode the 7 one stop to 69 St and walked outside to the E. The walk is the MTA's change time
+    (transfers.txt, as in tr._graph). Step-free: only a member that is step-free with its elevator working, plus the
+    usual allowance for the elevators; none is added from a start that isn't step-free itself."""
+    have = {sid for sid, _ in starts}
+    best = {}
+    for sid, secs in starts:
+        if _off_network(sid) or (step_free and not (tr.is_step_free(sid) and sid not in blocked)):
+            continue
+        for other, minutes, inside in walks.get(sid, ()):
+            if not inside or other in have or not tr.same_complex(sid, other):
+                continue
+            if step_free and not (tr.is_step_free(other) and other not in blocked):
+                continue
+            seconds = secs + minutes * 60 + (tr.STEP_FREE_CHANGE_SECONDS if step_free else 0)
+            best[other] = min(seconds, best.get(other, seconds))
+    return sorted(best.items())
 
 
 def _nearby_starts(starts, walks, stations, max_walk_m):
@@ -823,15 +925,76 @@ def _lateness(deadline):
     return (lambda j: -_leave(j)) if deadline else (lambda j: j["arrive"])
 
 
-def _latest_departure(run, target, earliest, options):
-    """Latest departure (seconds) from `earliest` on that still arrives by `target`, by binary search."""
+def _fewer_rides_earlier(found, target, depart_seconds, earliest, search, in_budget):
+    """BUG-107 (CL-81): with a deadline, the base search runs from the latest departure that makes it, so a trip with
+    fewer changes that needs to leave a little earlier arrives late from there and was dropped (Gun Hill Rd ->
+    Queensboro Plaza by 13:00: 2 > 5 > W leaving 12:00:30 was shown alone; 2 > 7, one change fewer, leaves 11:52:30
+    and is a minute late from 12:00:30). The search is run again earlier by that late trip's lateness, by
+    ARRIVE_BY_FEWER_RIDES_STEP_SECONDS at least, and early enough for its first train's one before when that's in
+    reach, at most
+    ARRIVE_BY_RETRIES times and no more than ARRIVE_BY_FEWER_RIDES_SECONDS before
+    `depart_seconds`. Returns the on-time trips found with fewer rides than every on-time one in `found` (none when
+    there's no such late trip, it can't be afforded, or it would start before `earliest`)."""
+    on_time = [j for j in found if j["arrive"] <= target]
+    if not on_time:
+        return []
+    fewest = min(j["rides"] for j in on_time)
+    lateness = lambda j: j["arrive"] - target
+    floor = max(earliest, depart_seconds - ARRIVE_BY_FEWER_RIDES_SECONDS)
+    late = [j for j in found if j["arrive"] > target and j["rides"] < fewest]
+    at = depart_seconds
+    for _ in range(ARRIVE_BY_RETRIES):
+        if not late:
+            return []
+        trip = min(late, key=lateness)
+        gap = _gap_to_earlier_train(trip) or 1  # the first train of its pattern: earlier ones are another pattern
+        # earlier by as much as it's late (ARRIVE_BY_FEWER_RIDES_STEP_SECONDS at least), and, unless that's further back
+        # than we look, early enough for its first train's one before (the next train isn't caught up by setting off sooner)
+        at = at - max(lateness(trip), ARRIVE_BY_FEWER_RIDES_STEP_SECONDS)
+        if _leave(trip) - gap >= floor:
+            at = min(at, _leave(trip) - gap)
+        at = int(at)
+        if at < floor or not in_budget():
+            return []
+        got = search(at)
+        made = [j for j in got if j["arrive"] <= target and j["rides"] < fewest]
+        if made:
+            return made
+        late = [j for j in got if j["arrive"] > target and j["rides"] < fewest]
+    return []
+
+
+def _gap_to_earlier_train(journey):
+    """Seconds between a trip's first train and the one before it on the same pattern (None: there is none)."""
+    first = next((p for p in journey["parts"] if p[0] == "ride"), None)
+    if first is None or first[2] == 0:
+        return None
+    _, r, trip, _i, _j = first
+    return r.starts[trip] - r.starts[trip - 1]
+
+
+def _latest_departure(run, target, earliest, options, proven_until=None):
+    """Latest departure (seconds) from `earliest` on that still arrives by `target`, by binary search.
+
+    CL-78: an on-time trip found from `mid` that sets off at L shows every departure up to L makes the deadline
+    (it's still there to catch), so a later probe at or before L needs no search: the steps, and the answer, are
+    the ones a search would give. `proven_until(trip)` gives L, or None for a trip that proves nothing."""
     low, high = earliest, target
     ok = None
+    proven = None  # every departure up to this second is known to make the deadline
     for _ in range(ARRIVE_BY_STEPS):
         mid = (low + high) // 2
-        found = run(mid, options)
-        if found and min(j["arrive"] for j in found) <= target:
+        if proven is not None and mid <= proven:
             ok, low = mid, mid
+            continue
+        found = run(mid, options)
+        on_time = [j for j in found or () if j["arrive"] <= target]
+        if on_time:
+            ok, low = mid, mid
+            if proven_until is not None:
+                leaves = [t for t in map(proven_until, on_time) if t is not None and t >= mid]
+                if leaves:
+                    proven = max(max(leaves), proven if proven is not None else mid)
         else:
             high = mid
     return ok
@@ -847,10 +1010,45 @@ def _rides_through(journey, segments):
     return False
 
 
+def _on_time(candidates, target):
+    """(the trips that arrive by `target`, or all of them if none does; whether none does). When only a fallback
+    search found a way (a suspended line, NYC Ferry), every trip can be late: they're still shown, but the answer
+    must then say the deadline is missed rather than look on time (A2-14, Batch B A1-6)."""
+    on_time = [j for j in candidates if j["arrive"] <= target]
+    return (on_time, False) if on_time or not candidates else (candidates, True)
+
+
+def _out_and_back(journey):
+    """True if the journey's last ride ends at the station where its first ride began (BUG-89, Account 3 on #172:
+    13 of 1,698 adjacent-station step-free trips, e.g. Kings Hwy -> Avenue U on the F: F to Church Av and back).
+    The rider would be back where they started; a trip like that only wins because a trip must ride before it
+    ends, and the page offers the walk when nothing else is left (map.js shownOptions)."""
+    rides = [p for p in journey["parts"] if p[0] == "ride"]
+    return bool(rides) and rides[0][1].stops[rides[0][3]] == rides[-1][1].stops[rides[-1][4]]
+
+
+def _regular_fare_limit(trips, cost, premium, best, limit):
+    """How slow a regular-fare trip may be and still be offered as the one-fare choice. Counted from the quickest
+    regular-fare trip, with the same allowance as `limit`, when the quickest of all is premium (the LIRR's own
+    ticket or an express bus): a $3 Q43 -> F -> 2 a minute past the LIRR's cutoff must still show beside the $6
+    Q43 -> F -> 3 that made it (Codex's #177 replay on #179). Never tighter than `limit`."""
+    regular = [cost(j) for j in trips if not premium(j)]
+    return max(limit, min(regular) + (limit - best)) if regular else limit
+
+
+def _variety_order(j, cost, walking):
+    """Which of several trips of one kind to add: the best in time, then fewer rides, then the one you can set
+    off on later (shorter time travelling: the Q43 at 10:29 over the Q36 at 10:23 when both arrive at 12:05),
+    then less walking. Explicit, so the choice never depends on the order the search found them in (#179)."""
+    return cost(j), j["rides"], -_leave(j), walking(j)
+
+
 def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, arrive_by):
     """Dedupe, drop pointless or much slower options, build legs, label and sort."""
     unique = {}
     for j in journeys:
+        if _out_and_back(j):  # BUG-89: rides away and back to the station it boarded at; walking is the honest answer
+            continue
         key = tuple((p[1].route, p[1].stops[p[3]], p[1].stops[p[4]]) for p in j["parts"] if p[0] == "ride")
         if key not in unique or (j["arrive"], -_leave(j)) < (unique[key]["arrive"], -_leave(unique[key])):
             unique[key] = j
@@ -910,15 +1108,17 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     reach = best + VARIETY_SLACK_SECONDS
     # A regular-fare trip is worth showing beside an express bus even when it's a good deal slower; one that
     # stays inside the gates (one fare) beside trips that all pay twice, within the usual slowness limit.
+    # The one-fare limit is counted from the quickest regular-fare trip when the quickest is premium (#179).
     kinds = [(lambda j: not modes(j) & set(OWN_TICKET_MODES), reach), (lambda j: modes(j) <= {"subway"}, reach),
-             (lambda j: "bus" in modes(j), reach), (lambda j: not reentries(j) and not premium(j), limit),
+             (lambda j: "bus" in modes(j), reach),
+             (lambda j: not reentries(j) and not premium(j), _regular_fare_limit(sensible, cost, premium, best, limit)),
              (lambda j: not express(j), best + EXPRESS_VARIETY_SLACK_SECONDS)]
     for kind, kind_limit in kinds:
         if any(kind(j) for j in kept):
             continue
         pool = [j for j in sensible if kind(j) and cost(j) <= kind_limit]
         if pool:
-            kept.append(min(pool, key=lambda j: (cost(j), j["rides"])))
+            kept.append(min(pool, key=lambda j: _variety_order(j, cost, walking)))
     # A different line from the start: when every trip kept boards the same line (or one making the
     # same ride: the 2 or 3), add the best one boarding another (the A from High St), even when it's a
     # little slower. It's the one to take when that line is delayed. Within the usual slowness limit.
@@ -949,7 +1149,9 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
     for j in kept:
         legs = _legs(j, ctx, start_label, end_label, step_free)
         rides = [leg for leg in legs if leg["kind"] == "ride"]
-        key = tuple(frozenset([leg["route"], *leg["also"]]) for leg in rides)
+        # The same lines once paying twice (out along the street) and once inside the gates are two choices:
+        # F -> walk -> 1 for $6, or 5 minutes later through the passage for $3 (BUG-86)
+        key = (tuple(frozenset([leg["route"], *leg["also"]]) for leg in rides), reentries(j) > 0)
         if key in by_routes:
             continue
         by_routes.add(key)
@@ -967,11 +1169,20 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
         if option["bus"]:
             schedule = bus.current()
             exact = schedule.reference_day(ctx.day)[1] if schedule else True
-            if not exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
-                option["bus_schedule_outdated"] = True
-                for leg in rides:
-                    if leg.get("mode") == "bus":
-                        leg["schedule_outdated"] = True
+            # A bus after midnight can be one of the next day's trips (Buses.starts adds them), so it's only
+            # exact if that day is covered too (A2-02: late on 2 Jan, the 00:20 bus is a 3 Jan stand-in).
+            tomorrow_exact = None
+            for leg in rides:
+                if leg.get("mode") != "bus":
+                    continue
+                leg_exact = exact
+                if leg_exact and schedule and leg.get("depart", 0) >= timetable.midnight_epoch(ctx.day + timedelta(days=1)):
+                    if tomorrow_exact is None:
+                        tomorrow_exact = schedule.reference_day(ctx.day + timedelta(days=1))[1]
+                    leg_exact = tomorrow_exact
+                if not leg_exact:  # the bundled bus schedule doesn't reach this day: times are from a stand-in week
+                    option["bus_schedule_outdated"] = True
+                    leg["schedule_outdated"] = True
         options.append(option)
     if not options:
         return []
@@ -1078,6 +1289,11 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
         if not _off_network(start[1]):
             walk["entrance"] = tr.door(start[1], start_label, step_free=step_free)
         legs.append(walk)
+    elif start[0] == "start" and start[2] and not _off_network(start[1]) and start[1] not in tr._siblings(start_label["id"]) \
+            and tr.same_complex(start_label["id"], start[1]):
+        # From a station through the passage inside to another part of the complex (_passage_starts, CL-71)
+        legs.append({"kind": "walk", "from": tr._place(start_label["id"]), "to": tr._place(start[1]),
+                     "minutes": round(start[2] / 60, 1), "how": tr.WALK_INSIDE})
     elif start[0] == "start" and start[2] and not _off_network(start[1]) and start[1] not in tr._siblings(start_label["id"]):
         # From a station to a nearby one on foot (see _nearby_starts): out on the street
         origin = tr._place(start_label["id"])
@@ -1162,7 +1378,8 @@ def _legs(j, ctx, start_label, end_label, step_free=False):
             elif r.mode == "bus":
                 how = "bus_stop"
             else:
-                how = tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board else tr.OTHER_PLATFORM
+                how = (tr.SAME_PLATFORM if prev_ride[0]["direction"] == r.direction and prev_ride[0]["to"]["id"] == board
+                       and tr.same_level(board, prev_ride[0].get("route"), r.route) else tr.OTHER_PLATFORM)
             at = _place(board) if _off_network(board) else {"id": board, "name": tr.station_name(board)}
             spare = max(0, depart - ready)
             if passage is not None:

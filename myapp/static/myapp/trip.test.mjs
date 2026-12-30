@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, savedPlanSuits, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
 import { setLang } from './i18n.js';
+import { nyDate } from './ny-time.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
 const option = (legs) => ({ minutes: legs.reduce((n, l) => n + l.minutes, 0), legs });
@@ -43,6 +44,17 @@ test('the wait counts the walk to the platform', () => {
   const walkFirst = option([{ kind: 'walk', minutes: 4 }, ride]);
   assert.equal(firstWait(walkFirst, [2, 6, 11]), 2); // the 2-min train leaves before you get there
   assert.equal(firstWait(walkFirst, []), 0);
+});
+
+test('typical-time comparisons never throw on a wrong departures shape (P0 /plan/ hang)', () => {
+  // map.js once passed an object of every leg's departures here; firstWait threw and /plan/ hung
+  const a = { ...option([ride]), minutes: 20, departures: [2, 9] };
+  const b = { ...option([ride]), minutes: 25, departures: [4] };
+  assert.equal(firstWait(a, { 0: [2, 9] }), 0);
+  assert.equal(firstWait(a, [null, 'x', 3]), 3);
+  assert.doesNotThrow(() => tradeoffText(b, a, { departures: b.departures, baseDepartures: { 1: [2] } }));
+  setLang('en');
+  assert.match(tradeoffText(b, a, { departures: [4], baseDepartures: [2] }), /slower/);
 });
 
 test('"departs in" text', () => {
@@ -113,7 +125,7 @@ test('the last plans are kept on the device and marked when shown again', () => 
 
 test('the commute runs out in the morning and back from noon, and can be flipped', () => {
   const saved = { from: { id: 'home' }, to: { id: 'work' } };
-  const at = (h) => new Date(2026, 11, 10, h, 30);
+  const at = (h) => nyDate(2026, 12, 10, h, 30);
   assert.deepEqual(commuteDirection(saved, at(8)), { from: saved.from, to: saved.to, back: false });
   assert.deepEqual(commuteDirection(saved, at(17)), { from: saved.to, to: saved.from, back: true });
   assert.equal(commuteDirection(saved, at(11)).back, false);
@@ -200,4 +212,19 @@ test('the train after a shuttle bus says free re-entry is unconfirmed (D-014)', 
   const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('./i18n-nav.js', import.meta.url), 'utf8'));
   assert.equal((src.match(/"shuttle\.reentry":/g) || []).length, 6); // every language
   assert.match(src, /"shuttle\.reentry": "Included: re-entry after the shuttle bus is usually free/);
+});
+
+test('offline, a step-free search uses only a plan saved from a step-free search (A2-20)', () => {
+  const data = {};
+  const store = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+  const a = { id: '317' }, b = { id: '338' }, c = { id: '119' };
+  savePlan(a, b, { options: [{ minutes: 20 }], step_free_request: false }, 1000, store); // ordinary search
+  savePlan(a, c, { options: [{ minutes: 25 }], step_free_request: true }, 1000, store); // step-free search
+  const ordinary = savedPlan(a, b, 2000, store), stepFree = savedPlan(a, c, 2000, store);
+  assert.equal(savedPlanSuits(ordinary, { stepFree: true }), false);
+  assert.equal(savedPlanSuits(ordinary, { stepFree: false }), true);
+  assert.equal(savedPlanSuits(stepFree, { stepFree: true }), true);
+  assert.equal(savedPlanSuits(stepFree, { stepFree: false }), true); // a step-free plan suits anyone
+  assert.equal(savedPlanSuits({ options: [{}], saved_at: 1 }, { stepFree: true }), false); // an older save that doesn't say
+  assert.equal(savedPlanSuits(null, { stepFree: false }), false);
 });

@@ -168,7 +168,8 @@ class EndpointBaseline(TransactionTestCase):
 
         with patch("socket.socket.connect", offline), patch("socket.getaddrinfo", offline), \
                 patch.object(views, "refresh_if_stale", lambda: None), \
-                patch.object(arrivals, "feed_data", feed), patch.object(arrivals, "feed_age", lambda _: 0):
+                patch.object(arrivals, "feed_data", feed), patch.object(arrivals, "feed_age", lambda _: 0), \
+                patch.object(arrivals, "refresh_in_background", lambda *a, **k: False):  # health downloads nothing (A2-18)
             if name in ("plan", "health"):
                 from .journey_checks import load_timetable
                 table = load_timetable()

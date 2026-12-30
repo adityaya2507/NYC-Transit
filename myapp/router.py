@@ -108,6 +108,9 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     allowed = options.allowed or (lambda route: True)
     boardable = options.boardable or (lambda station: True)
     change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
+    # The search asks for the same change times over and over (1.7 million calls for one arrive-by trip from
+    # Pelham Bay Park to South Ferry, ~1,200 distinct answers), so remember them for this search (A2-16).
+    change_memo = {}
     closed_stops = options.closed_stops or {}
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
@@ -154,7 +157,12 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         improved = set()
         goal_labels = {}
         goal_rides = {}  # rides to a goal, or to a station with a passage to one, that `best` didn't take
-        for ri, first in queue.items():
+        # Routes are scanned, and walks taken, in a fixed order (BUG-104). `marked` and `improved` are sets of
+        # station ids, whose order changes with Python's hash seed, and every comparison below is a strict `<`:
+        # of two equally quick ways to a station, the first one scanned wins. Without a fixed order, the same
+        # request could get different options on different workers or after a restart.
+        for ri in sorted(queue):
+            first = queue[ri]
             r = routes[ri]
             if not allowed(r.route):
                 continue
@@ -183,7 +191,14 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 label = previous.get(sid)
                 if label is not None and boardable(sid) and i not in r.no_pickup:
                     came = label[1]
-                    ready = label[0] + (change(sid, routes[came[1]].direction == r.direction) if came[0] == "ride" else 0)
+                    if came[0] == "ride":
+                        key = (sid, routes[came[1]].direction == r.direction)
+                        seconds = change_memo.get(key)
+                        if seconds is None:
+                            seconds = change_memo[key] = change(*key)
+                        ready = label[0] + seconds
+                    else:
+                        ready = label[0]
                     if trip is None or ready <= starts_[trip] + offsets[i]:
                         j = bisect_left(starts_, ready - offsets[i])
                         if j < len(starts_) and (trip is None or j < trip):
@@ -192,7 +207,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         # station (a snapshot), never from another walk: walk labels store their time without
         # the street-walk toll while `best` includes it, so chaining walks within a round could
         # make two stations each other's parent and the journey rebuild would loop forever.
-        rides_here = {sid: current[sid] for sid in improved}
+        rides_here = {sid: current[sid] for sid in sorted(improved)}
         walked = set()
         froms = [(sid, label, True) for sid, label in rides_here.items()]
         froms += [(sid, label, False) for sid, label in goal_rides.items()]  # these only end trips
@@ -302,6 +317,71 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
                 elif p[0] == "walk":
                     parts[k] = ("walk", p[1], p[2], p[3] + shift, p[4] + shift, p[5])
     return journey
+
+
+def leave_by(journey, target, change, routes=(), serving=None, closed_stops=None):
+    """BUG-107 (CL-81), for a deadline: the same trip on the latest trains that still get there by `target`.
+
+    An arrive-by search runs from one departure and finds the earliest arrival after it, so a trip it finds can set
+    off well before it needs to (the Q from 34 St-Herald Sq at 17:05 to be at Parkside Av by 17:45, though the 17:11
+    makes it). The last train moves to the latest of its line between the same two stations that, with the walks
+    after it, still arrives by `target`; then every earlier train to the latest that makes its connection
+    (`_leave_late`). Same lines, stops and walks; only the times move. Only when the first train leaves later: a
+    later last train with the same start would just be a longer wait on the way. Returns a new journey (the one given, found
+    by a search that may be reused, is left as it was); a late trip, or one already as late as it can be, comes
+    back unchanged."""
+    if journey["arrive"] > target:
+        return journey
+    parts = list(journey["parts"])
+    rides = [n for n, p in enumerate(parts) if p[0] == "ride"]
+    if not rides or any(p[0] != "walk" for p in parts[rides[-1] + 1:]):
+        return journey
+    closed_stops = closed_stops or {}
+    m = rides[-1]
+    _, r, trip, i, j = parts[m]
+    after = parts[m + 1:]
+    tail = sum(p[4] - p[3] for p in after) + journey["final_walk"]
+    board_sid, off_sid = r.stops[i], r.stops[j]
+    best = (r.starts[trip] + r.offsets[i], r, trip, i, j)
+    candidates = [(r, i)] + [(routes[ri], x) for ri, x in (serving or {}).get(board_sid, ()) if routes[ri] is not r]
+    for cand, x in candidates:
+        y = cand.index.get(off_sid)
+        if cand.route != r.route or cand.mode != r.mode or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
+            continue
+        shut = None if cand.live or cand.mode == "shuttle" else closed_stops.get(cand.route)
+        if shut and any(sid in shut for sid in cand.stops[x:y + 1]):
+            continue
+        latest = bisect_right(cand.starts, target - tail - cand.offsets[y]) - 1
+        if latest >= 0 and cand.starts[latest] + cand.offsets[x] > best[0]:
+            best = (cand.starts[latest] + cand.offsets[x], cand, latest, x, y)
+    departs, r_new, trip_new, i_new, j_new = best
+    if r_new is r and trip_new == trip:
+        return journey
+    shift = departs - (r.starts[trip] + r.offsets[i])
+    parts[m] = ("ride", r_new, trip_new, i_new, j_new)
+    t = r_new.starts[trip_new] + r_new.offsets[j_new]
+    for k in range(m + 1, len(parts)):  # the walks after it set off when it arrives
+        _, a_sid, b_sid, dep, arr, inside = parts[k]
+        parts[k] = ("walk", a_sid, b_sid, t, t + arr - dep, inside)
+        t += arr - dep
+    if len(rides) == 1:  # a one-train trip: everything before it moves with it
+        for k in range(m):
+            p = parts[k]
+            if p[0] == "start":
+                parts[k] = (p[0], p[1], p[2], p[3] + shift)
+            elif p[0] == "walk":
+                parts[k] = ("walk", p[1], p[2], p[3] + shift, p[4] + shift, p[5])
+    moved = _leave_late(dict(journey, parts=parts), change, routes, serving, closed_stops)
+    moved["arrive"] = _arrival(moved["parts"]) + moved["final_walk"]
+    if _first_departure(moved) <= _first_departure(journey):
+        return journey  # no later start, so a later last train only adds a wait (Codex on #295: 20 min at x)
+    return moved
+
+
+def _first_departure(journey):
+    """When a journey's first train leaves (seconds of the day)."""
+    _, r, trip, i, _ = next(p for p in journey["parts"] if p[0] == "ride")
+    return r.starts[trip] + r.offsets[i]
 
 
 MAX_RECONSTRUCT_STEPS = 64  # a journey has at most MAX_ROUNDS rides and a walk before each

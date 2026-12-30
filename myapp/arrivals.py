@@ -110,6 +110,10 @@ def parse_feed_full(raw, route_prefix="", station_prefix=LIRR_STATION):
     """
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(raw)
+    # Protobuf can decode zero bytes as a default message. A valid empty service
+    # update still has a versioned header and must clear obsolete predictions.
+    if not message.header.gtfs_realtime_version.strip():
+        raise ValueError("missing GTFS-RT feed version")
     index, trips, vehicles, cancelled, rail_cancelled = {}, [], {}, [], []
     for entity in message.entity:
         if entity.HasField("vehicle"):
@@ -176,7 +180,14 @@ def feed_data(feed, now=None):
             starter = False
     if starter:
         if cached and age < STALE_SERVE_SECONDS:
-            threading.Thread(target=_refresh, args=(feed, running), daemon=True).start()
+            try:
+                threading.Thread(target=_refresh, args=(feed, running), daemon=True).start()
+            except RuntimeError:
+                # No worker will signal waiters. Keep the snapshot age and allow a retry.
+                with _lock:
+                    if _fetching.get(feed) is running:
+                        del _fetching[feed]
+                running.set()
             return cached[1]
         _refresh(feed, running)
     elif cached and age < STALE_SERVE_SECONDS:
@@ -194,6 +205,29 @@ def feed_data(feed, now=None):
 
 
 _failed = {}  # feed -> when the last download failed
+
+
+def refresh_in_background(feed, now=None):
+    """Start downloading `feed` in a background thread when its copy is older than FEED_TTL_SECONDS (or missing) and
+    no download is under way; never waits. For /api/health/, which must answer at once whatever the MTA's
+    servers are doing (A2-18; it used to wait up to FEED_TIMEOUT_SECONDS for every feed). The download is
+    reserved under the lock before the thread starts, so concurrent calls start one, and a thread that can't
+    start gives the reservation back (Codex on #253). True if it started one."""
+    started = time.time() if now is None else now
+    with _lock:
+        cached = _cache.get(feed)
+        if (cached and started - cached[0] < FEED_TTL_SECONDS) or feed in _fetching:
+            return False
+        event = _fetching[feed] = threading.Event()
+    try:
+        threading.Thread(target=_refresh, args=(feed, event), name=f"feed-{feed}", daemon=True).start()
+    except Exception:  # noqa: BLE001 - e.g. "can't start new thread": keep the old copy and its age, try next time
+        with _lock:
+            if _fetching.get(feed) is event:
+                del _fetching[feed]
+        event.set()  # nobody waits forever on a download that never began
+        return False
+    return True
 
 
 def _refresh(feed, event):

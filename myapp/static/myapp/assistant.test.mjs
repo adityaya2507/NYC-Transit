@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { askUrl, parseRequest } from './assistant.js';
+import { nyDate, nyParts } from './ny-time.js';
 
-const NOW = new Date(2026, 11, 10, 14, 0); // Thursday 2 PM
+const NOW = nyDate(2026, 12, 10, 14, 0); // Thursday 2 PM in New York
 
 test('trip requests from the assignment', () => {
   const ts = parseRequest('Get me to Times Square before 6 PM', NOW);
   assert.equal(ts.kind, 'trip');
   assert.equal(ts.to, 'times square');
-  assert.equal(ts.arriveBy.getHours(), 18);
-  assert.equal(ts.arriveBy.getDate(), 10);
+  assert.equal(nyParts(ts.arriveBy).hour, 18);
+  assert.equal(nyParts(ts.arriveBy).day, 10);
 
   const jfk = parseRequest('Find the cheapest way to JFK', NOW);
   assert.equal(jfk.to, 'jfk');
@@ -49,12 +50,12 @@ test('plain place names stay searches', () => {
 test('times: a time already passed today means tomorrow; bare numbers are not times', () => {
   const morning = parseRequest('get me to work by 9:30am', NOW);
   assert.equal(morning.saved, 'work');
-  assert.equal(morning.arriveBy.getDate(), 11);
-  assert.equal(morning.arriveBy.getHours(), 9);
-  assert.equal(morning.arriveBy.getMinutes(), 30);
+  assert.equal(nyParts(morning.arriveBy).day, 11);
+  assert.equal(nyParts(morning.arriveBy).hour, 9);
+  assert.equal(nyParts(morning.arriveBy).minute, 30);
   const at = parseRequest('take me to 2 Broadway at 5pm', NOW);
   assert.equal(at.to, '2 broadway');
-  assert.equal(at.departAt.getHours(), 17);
+  assert.equal(nyParts(at.departAt).hour, 17);
   assert.equal(parseRequest('route to Grand Central without the LIRR and no ferry', NOW).avoid.join(), 'rail,ferry');
   assert.equal(parseRequest('take me to college with fewer transfers', NOW).pick, 'fewest_transfers');
 });

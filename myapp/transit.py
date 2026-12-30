@@ -15,6 +15,7 @@ from pathlib import Path
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from . import landmass
 from .map_data import distance_km
 from .stations import catalog
 from .fares import trip_fare
@@ -24,6 +25,8 @@ EXITS_PATH = Path(__file__).with_name("data") / "exits.json"
 COMPLEXES_PATH = Path(__file__).with_name("data") / "complexes.json"  # the MTA's own list of joined stations
 TRANSFERS_PATH = Path(__file__).with_name("data") / "transfers.json"  # built by build_transfers
 ELEVATORS_PATH = Path(__file__).with_name("data") / "elevators.json"  # built by build_elevators
+PASSAGES_PATH = Path(__file__).with_name("data") / "passages.json"  # free passages the MTA's files don't list yet (CL-62)
+SECONDS_PER_DAY = 24 * 3600
 MAX_EXITS = 16  # a big station can have dozens; the list stays readable
 EXIT_ORDER = {"elevator": 0, "escalator": 1, "ramp": 2, "building": 3, "stairs": 4, "passage": 5}
 STEP_FREE_ENTRANCE_KINDS = ("elevator", "ramp")  # the only entrances a step-free trip may use
@@ -239,6 +242,35 @@ def _subway_ids():
     return frozenset(s["id"] for s in catalog()["stations"])
 
 
+# Stations where one id covers two levels (BUG-92). The MTA's station list joins two GTFS stops under one id,
+# each on its own level: W 4 St-Wash Sq `167` is A32 (8 Av: A, C, E, upper level) and D20 (6 Av: B, D, F, M,
+# lower); 145 St `151` is A12 (8 Av: A, C, upper) and D13 (Concourse: B, D, lower). Each level has two island
+# platforms with cross-platform changes between its own local and express trains, so going the same way is
+# "same platform" only within one level. Source: stations.json `gtfs_stop_ids`, and the station layouts on
+# Wikipedia ("The A and C are on the upper level and the B and D are on the lower level"; W 4 St: "Both levels
+# use identical platform arrangements ... cross-platform interchanges between local and express trains in each
+# direction"). Queensboro Plaza (718 + R09) is left alone: the 7 and N/W do share platforms there.
+PLATFORM_LEVELS = {
+    "167": (frozenset("ACE"), frozenset("BDFM")),
+    "151": (frozenset("AC"), frozenset("BD")),
+}
+
+
+def _line(route):
+    route = str(route or "")
+    return route[:-1] if len(route) > 1 and route.endswith("X") else route  # the FX, 6X and 7X stop where the F, 6, 7 do
+
+
+def same_level(station_id, route_a, route_b):
+    """True unless the two lines stop on different levels of one station id (BUG-92). A line this table doesn't
+    place is treated as another level, so we never promise a change across the platform without evidence."""
+    levels = PLATFORM_LEVELS.get(str(station_id))
+    if not levels:
+        return True
+    a, b = _line(route_a), _line(route_b)
+    return any(a in level and b in level for level in levels)
+
+
 def change_seconds(station_id, same_direction=False):
     """How long to allow for changing trains within one station, by the MTA's own numbers. Its 0 means
     the other train is across the platform, which is only true going the same way."""
@@ -254,6 +286,47 @@ def passage_minutes(a, b, walked):
     """Minutes to change between two stations: the MTA's time (transfers.txt) or the walk, whichever is longer."""
     listed = _transfers()["between"].get("|".join(sorted((a, b))))
     return walked if listed is None else max(walked, listed / 60)
+
+
+@dataclass(frozen=True)
+class Passage:
+    """One way along a free passage inside the fare gates that the MTA's own files don't list (CL-62)."""
+    a: str
+    b: str
+    minutes: float
+    opens: int  # seconds after midnight, New York time
+    closes: int
+    step_free: bool
+
+    def open_at(self, seconds):
+        """Open at this many seconds after the service day's midnight (past 24:00 is the next morning)."""
+        t = seconds % SECONDS_PER_DAY
+        return self.opens <= t < self.closes if self.opens <= self.closes else (t >= self.opens or t < self.closes)
+
+
+def _clock_seconds(text):
+    hours, minutes = text.split(":")
+    return int(hours) * 3600 + int(minutes) * 60
+
+
+@lru_cache(maxsize=1)
+def extra_passages():
+    """Both ways along each passage in passages.json, from its `from` station to its `to` station and to the
+    rest of `to`'s complex (adding the MTA's change time from `to` to that station)."""
+    if not PASSAGES_PATH.exists():
+        return ()
+    complexes = load_exits()["complexes"]
+    between = _transfers()["between"]
+    out = []
+    for p in json.loads(PASSAGES_PATH.read_text())["passages"]:
+        a, to = p["from"], p["to"]
+        joined = [to] + sorted(sid for sid, c in complexes.items() if to in complexes and c == complexes[to] and sid != to)
+        for b in joined:
+            minutes = p["minutes"] + (0 if b == to else between.get("|".join(sorted((to, b))), 0) / 60)
+            for x, y in ((a, b), (b, a)):
+                out.append(Passage(x, y, round(minutes, 1), _clock_seconds(p["opens"]), _clock_seconds(p["closes"]),
+                                   bool(p["step_free"])))
+    return tuple(out)
 
 
 def same_complex(a, b):
@@ -617,7 +690,8 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
             bus_net=None, ferry_net=None):
     """Dijkstra over (station, line, direction) states.
 
-    Nodes: ("at", station, fresh) on foot, ("ride", station, route, dir) on a train, and END.
+    Nodes: ("at", station, fresh) on foot, ("board", station, route, dir) just boarded, ("ride", station, route, dir)
+    on a train after at least one stop, and END.
     `fresh` means no train yet: the first boarding is free, later ones cost a transfer.
     `starts` is [(station, walk minutes from the start)]; `goals` is {station: walk minutes to the end}.
     Edge weights are minutes adjusted by `weights`; the real minutes are tracked alongside.
@@ -646,6 +720,15 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
     # Step-free: you can only board, change or walk to platforms with elevators (or your own start/end).
     usable = lambda sid: is_bus_stop(sid) or (is_step_free(sid) and sid not in blocked)
     reachable = (lambda sid: sid in start_ids or sid in goals or usable(sid)) if step_free else (lambda sid: True)
+    def hop_from(node, cost):  # on to the next stop (a "ride" node: off allowed there)
+        _, station, route, direction = node
+        key = (route, direction, station)
+        for other, minutes in hops.get(key) or shuttle_hops.get(key) or bus_hops.get(key) or ferry_hops.get(key, []):
+            nxt = ("ride", other, route, direction)
+            if not shut(route, other, direction) and cost + minutes < best.get(nxt, INF):
+                best[nxt], parent[nxt] = cost + minutes, (node, minutes)
+                heapq.heappush(queue, (cost + minutes, nxt))
+
     for station, minutes in starts:
         node = ("at", station, True)
         cost = minutes * weights.walk_factor
@@ -676,7 +759,12 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
                 else:
                     wait = (0.0 if fresh else TRANSFER_MIN) + (TYPICAL_WAIT_MIN if is_shuttle_direction(direction) else 0.0)
                 penalty = 0.0 if fresh else weights.change_penalty
-                steps.append((("ride", station, route, direction), wait, wait + penalty + weights.board_extra(route)))
+                # "board": on the train but not moved yet, so getting off here isn't a ride (BUG-84). Its only
+                # way on is to the next stop, so it's expanded here rather than queued (it'd cost ~35% more).
+                board, board_cost = ("board", station, route, direction), cost + wait + penalty + weights.board_extra(route)
+                if board_cost < best.get(board, INF):
+                    best[board], parent[board] = board_cost, (node, wait)
+                    hop_from(board, board_cost)
             for other, minutes, inside in walks.get(station, []) + bus_walks.get(station, []):
                 if not reachable(other):
                     continue
@@ -689,10 +777,7 @@ def _search(starts, goals, weights, step_free=False, blocked=frozenset(), closed
             # Step-free trips only get off (or change) where there are elevators, or at the end.
             if (not step_free or station in goals or usable(station)) and (direction, station) not in no_dropoff:
                 steps.append((("at", station, False), 0.0, 0.0))
-            key = (route, direction, station)
-            for other, minutes in hops.get(key) or shuttle_hops.get(key) or bus_hops.get(key) or ferry_hops.get(key, []):
-                if not shut(route, other, direction):
-                    steps.append((("ride", other, route, direction), minutes, minutes))
+            hop_from(node, cost)
         for nxt, minutes, weight in steps:
             new_cost = cost + weight
             if new_cost < best.get(nxt, INF):
@@ -820,9 +905,9 @@ def _legs(path, start_label, end_label=None, step_free=False, bus_waits=None, fe
                     walk["exit"] = door(previous_station, end_label, entering=False, step_free=step_free)
                 legs.append(walk)
             continue
-        if node[0] == "ride":
+        if node[0] in ("board", "ride"):
             _, station, route, direction = node
-            if ride and ride[0] == route and ride[1] == direction:
+            if node[0] == "ride" and ride and ride[0] == route and ride[1] == direction:
                 ride[2].append((station, ride[2][-1][1] + minutes))
             else:
                 ride = (route, direction, [(station, 0.0)])
@@ -835,7 +920,8 @@ def _legs(path, start_label, end_label=None, step_free=False, bus_waits=None, fe
                            else FERRY_LANDING if typical_ferry.is_ferry_direction(direction)  # wait at the terminal (Codex, #163)
                            else shuttles.SHUTTLE_STOP if shuttles.is_shuttle_direction(direction)
                            else shuttles.FROM_SHUTTLE if previous.get("mode") == shuttles.SHUTTLE_MODE
-                           else SAME_PLATFORM if previous.get("direction") == direction else OTHER_PLATFORM)
+                           else SAME_PLATFORM if previous.get("direction") == direction
+                           and same_level(station, previous.get("route"), route) else OTHER_PLATFORM)
                     legs.append({"kind": "transfer", "at": named(station), "minutes": round(minutes, 1), "how": how})
             continue
         _, station, _fresh = node
@@ -916,10 +1002,12 @@ def _start_points(station_id=None, point=None, step_free=False, skip=(), blocked
         return [(sid, 0.0) for sid in (step_free_ends(siblings, blocked) if step_free else siblings)]
     # Shortlist by the station's centre, then measure to the nearest usable entrance: a big
     # station's far entrance can be much closer than its centre (and vice versa).
-    shortlist = sorted(
-        (distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in _stations().values()
-        if "lat" in s and s["id"] not in skip and (not step_free or (is_step_free(s["id"]) and s["id"] not in blocked))
-    )[:START_CHOICES * 2]
+    # Never a station across water: a straight-line walk from Jersey City to Rector St or from Governors Island to
+    # South Ferry isn't a walk (A2-19). With none on the same land, there's no start here, not a swim.
+    usable = [s for s in _stations().values()
+              if "lat" in s and s["id"] not in skip and (not step_free or (is_step_free(s["id"]) and s["id"] not in blocked))]
+    usable = landmass.nearest_shore(point, usable, lambda s: (s["lat"], s["lon"]))
+    shortlist = sorted((distance_km(point, (s["lat"], s["lon"])), s["id"]) for s in usable)[:START_CHOICES * 2]
     measured = sorted((nearest_entrance(sid, point, step_free)[1], sid) for _, sid in shortlist)[:START_CHOICES]
     near = [(sid, walk_minutes(km)) for km, sid in measured if km <= START_RADIUS_KM]
     if near:
@@ -927,6 +1015,18 @@ def _start_points(station_id=None, point=None, step_free=False, skip=(), blocked
     # Places far from the subway (eastern Queens, much of Staten Island): no station within an
     # easy walk. Plan with the closest few anyway, so the answer is a long walk, not "no route".
     return [(sid, walk_minutes(km)) for km, sid in measured[:FAR_CHOICES] if km <= FAR_RADIUS_KM]
+
+
+def access_points(station_id=None, point=None, step_free=False, skip=(), blocked=()):
+    """_start_points, except from or to a point at the JFK terminals (CL-70): there no verified pedestrian path
+    reaches the streets, so the subway and the railroads are reached only by the AirTrain at Howard Beach,
+    Sutphin Blvd-Archer Av and Jamaica (airtrain.start_points), never by a walk to Laurelton or Locust Manor."""
+    if station_id is None and point is not None:
+        from . import airtrain
+        if airtrain.at_terminals(point):
+            usable = (lambda sid: is_step_free(sid) and sid not in blocked) if step_free else None
+            return airtrain.start_points(_stations(), skip, usable)
+    return _start_points(station_id, point, step_free, skip, blocked)
 
 
 MAX_WALK_CHOICES = (200, 3000)  # metres a rider may set as "walk at most" (about 3 to 40 minutes)
@@ -1082,9 +1182,9 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         within it: a far railroad station never joins a trip that has the subway close by."""
         if station_id is not None:
             return _start_points(station_id, None, step_free, blocked=blocked)
-        kinds = [_start_points(None, point, step_free, skip=rail, blocked=blocked)]
+        kinds = [access_points(None, point, step_free, skip=rail, blocked=blocked)]
         if LIRR in modes:
-            kinds.append(_start_points(None, point, step_free, skip=subway_only, blocked=blocked))
+            kinds.append(access_points(None, point, step_free, skip=subway_only, blocked=blocked))
         easy = walk_minutes(START_RADIUS_KM)
         found = [p for points in kinds for p in points]
         close = [p for p in found if p[1] <= easy]
@@ -1154,10 +1254,15 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
 
     options, by_key = [], {}
     for name, weights in strategies:
-        path = _search(starts, goals, weights, step_free, blocked, segments, shuttle_net, bus_net, ferry_net)
+        def search(ends, weights=weights):
+            return _search(starts, ends, weights, step_free, blocked, segments, shuttle_net, bus_net, ferry_net)
+        path = search(goals)
         if path is None and (closed or segments) and name == FASTEST:  # only a suspended line gets you there
-            path = _search(starts, goals, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked,
-                           bus_net=bus_net, ferry_net=ferry_net)
+            def search(ends):  # noqa: F811 - the out-and-back check below searches the same way again
+                return _search(starts, ends, Weights(board_extra=extra, allowed=allowed_with(set())), step_free, blocked,
+                               bus_net=bus_net, ferry_net=ferry_net)
+            path = search(goals)
+        path = _no_out_and_back(path, goals, search)
         if step_free and path is not None and not accessibility.drop_unsafe([path], blocked, ends, accessibility.path_problems):
             path = None  # last line of defence (see accessibility.drop_unsafe)
         if path is None:
@@ -1213,6 +1318,26 @@ def plan_trip(goal=None, start=None, location=None, prefer=None, step_free=False
         result["step_free_status"] = accessibility.grade_options(result["options"], blocked, elevators_known)
         result["not_step_free"] = accessibility.not_step_free(result["options"], [sid for sid in (goal, start) if sid], blocked)
     return result
+
+
+def _back_where_it_boarded(path):
+    """The goal station of a trip whose last ride ends at the station where its first ride began, else None.
+    Such a trip rides out and back (BUG-84, Account 3 on #172): it can only win because a trip must ride before
+    it ends, when the stop nearest both ends is the same one, and getting off where you boarded isn't a ride."""
+    boarded = next((node[1] for node, _ in path if node[0] == "board"), None)
+    left = next((node[1] for node, _ in reversed(path) if node[0] == "ride"), None)
+    return path[-2][0][1] if boarded is not None and boarded == left and len(path) >= 2 else None
+
+
+def _no_out_and_back(path, goals, search):
+    """`path`, or if it rides out and back, the best trip that doesn't: searched again (with `search(goals)`,
+    the same weights and fallback) without the goal station it came back to, until none is left. None when
+    there's no other way: then the page offers the walk (map.js shows it when there are no options)."""
+    left = dict(goals)
+    while path is not None and (back_at := _back_where_it_boarded(path)) is not None:
+        left.pop(back_at, None)
+        path = search(left) if left else None
+    return path
 
 
 def _walk_group(stop):
@@ -1330,6 +1455,25 @@ def trip_api(request):
         start_name=get.get("from_name") or None, goal_name=get.get("to_name") or None,
         exclude=exclude, problems=problems,
     )
+    def respond(answer):
+        if "bus" not in avoid and (location is not None or goal_point is not None):
+            from . import buses
+            def long_access(option):
+                legs = option.get("legs") or []
+                if not legs:
+                    return False
+                # A long transfer inside the trip does not imply a missing feeder.
+                return any(point is not None and leg.get("kind") == "walk" and leg.get("how") != "airtrain"
+                           and leg.get("minutes", 0) >= 15
+                           for point, leg in ((location, legs[0]), (goal_point, legs[-1])))
+
+            options = answer.get("options", [])
+            has_bus = any(o.get("bus") or any(leg.get("mode") == "bus" for leg in o.get("legs", []))
+                          for o in options)
+            if not has_bus and any(map(long_access, options)) and not buses.status()["ready"]:
+                answer["bus_pending"] = True
+        return JsonResponse(planned_work.annotate_trip(answer))
+
     result = None
     from . import lirr as lirr_timetable
     if LIRR not in modes or lirr_timetable.current() is not None:  # LIRR trips need its timetable
@@ -1355,8 +1499,9 @@ def trip_api(request):
         if common["step_free"]:  # say so plainly when there's no step-free option at all
             from . import accessibility
             result.setdefault("step_free_status", accessibility.NO_ROUTE)
-        _airtrain_note(result, location, goal_point)
-        return JsonResponse(planned_work.annotate_trip(mark_walk_limit(result, max_walk_m)))
+        _airtrain_note(result, location, goal_point, start, goal, when=arrive_by or depart, arrive_by=arrive_by is not None,
+                       step_free=common["step_free"])
+        return respond(mark_walk_limit(result, max_walk_m))
     from . import accessibility
     a11y = accessibility.status(arrive_by or depart) if common["step_free"] else accessibility.Status()
     result = plan_trip(
@@ -1371,7 +1516,8 @@ def trip_api(request):
     if result is None:
         return JsonResponse({"error": "Unknown station."}, status=404)
     result["avoid"] = sorted(avoid)
-    _airtrain_note(result, location, goal_point)  # before the walk limit: the AirTrain isn't a walk
+    _airtrain_note(result, location, goal_point, start, goal, when=arrive_by or depart,
+                   step_free=common["step_free"])  # before the walk limit: the AirTrain isn't a walk
     mark_walk_limit(result, max_walk_m)
     if common["step_free"]:
         result["elevator_outages_considered"] = a11y.known
@@ -1382,16 +1528,38 @@ def trip_api(request):
     result["fare"] = FARE_DOLLARS
     result["basis"] = "typical"  # typical travel times (the timetable isn't loaded yet, or LIRR)
     result["timed"] = False
-    return JsonResponse(planned_work.annotate_trip(result))
+    return respond(result)
 
 
-def _airtrain_note(result, location, goal_point):
+def _airtrain_note(result, location, goal_point, start=None, goal=None, when=None, arrive_by=False, step_free=False):
     """To or from the JFK terminals: the options that use the AirTrain say so, with its verified fare
-    (airtrain.py). Options that reach the terminals another way (a bus) get no note."""
+    (airtrain.py). Options that reach the terminals another way (a bus) get no note. A trip that is only the
+    AirTrain (between terminals, or to or from Howard Beach or Jamaica) gets that as its first option (CL-70).
+    `when`: the time a timed answer plans from (or to, with `arrive_by`); typical answers have none."""
+    import time
+
     from . import airtrain
 
-    if airtrain.info(location, goal_point):
-        airtrain.annotate(result, WALK_KM_PER_MIN * METERS_PER_KM / WALK_DETOUR)
+    if not airtrain.info(location, goal_point):
+        return
+    airtrain.annotate(result, WALK_KM_PER_MIN * METERS_PER_KM / WALK_DETOUR)
+    stations = _stations()
+
+    def end(sid, point):
+        if sid:
+            return {"id": sid, "name": stations[sid]["name"]}
+        return _point_label(point, None) if point else {"id": None}
+    seconds = (when.timestamp() if when is not None else time.time()) if (result or {}).get("timed") else None
+    airtrain.add_direct(result, end(start, location), end(goal, goal_point), stations,
+                        lambda metres: walk_minutes(metres / METERS_PER_KM),
+                        leave_at=None if arrive_by else seconds, arrive_at=seconds if arrive_by else None)
+    if step_free and (result or {}).get("options"):
+        # Grade again: the AirTrain-only option wasn't graded by the planner, and no AirTrain option is "verified"
+        # (its elevators' outages aren't known to us). Codex on #273: T4 -> 198 step-free said "none".
+        from . import accessibility
+        a11y = accessibility.status(when)
+        accessibility.grade_options(result["options"], a11y.blocked, a11y.known)
+        result["step_free_status"] = airtrain.cap_step_free(result["options"])
 
 
 @require_GET

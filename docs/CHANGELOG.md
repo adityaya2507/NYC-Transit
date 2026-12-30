@@ -4,8 +4,34 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
+- Trips from a station joined to a differently-named one take the passage inside: 74 St-Broadway to 5 Av/53 St now walks through to the E at Jackson Hts (arrives 6 min sooner) instead of riding the 7 one stop and walking outside, and Lexington Av/53 St to the 6 walks through to 51 St for one fare instead of two (CL-71, BUG-97).
+- Fixed: arrive-by trips now leave as late as they can (the Q from Herald Sq at 17:11, not 17:05, to be at Parkside Av by 17:45), and a trip with one change fewer that leaves a few minutes earlier is offered too (Gun Hill Rd -> Queensboro Plaza: the 2 and the 7). BUG-107, CL-81.
+- Faster arrive-by trips: the search for the latest departure no longer repeats work it has already done, so those answers come about a quarter sooner; the trips offered are the same (CL-78).
+- Fixed: a walking route that hides a ferry ride, or starts or ends far from where you asked (Governors Island to the Battery), is no longer shown as a walk. Across water the app says it couldn't plan the walk; on land it shows a labelled estimate (A2-23).
+- Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
+- JFK Airport: trips to and from the terminals take the AirTrain to Howard Beach, Sutphin Blvd-Archer Av or Jamaica instead of walking the airport's roads to the cargo area or to Laurelton. A trip that is only the AirTrain (between terminals, or to Jamaica or Howard Beach) is shown as just that (CL-70, BUG-48).
+- Fixed: when walking directions are unavailable, navigation no longer draws a straight line that could cross the water beside a bridge (City Island, Fort Lee). It says so, keeps the destination and entrance, and lets you try again (BUG-98).
+- Arrival boards can retry after a background refresh thread fails to start. Cached data keeps its original age.
+- Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
+- CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
+- Fixed: changes between levels at W 4 St-Wash Sq and 145 St (for example F to E, or C to D) no longer say "Same platform" (BUG-92).
+- Step-free trips between two neighbouring stations no longer ride away and back to where they started; you get a real alternative or the walk (BUG-89).
+- The health check answers at once even when an MTA feed is slow; feed ages it has no copy of yet are reported as unknown (A2-18).
+- Tests: the browser run's station board no longer fails when the MTA's 1/2/3 feed stalls; a new check makes sure the board shows "unavailable" with Retry and no old trains when live times are missing. No change for riders.
+- Fixed: a database that stops answering no longer freezes the whole site; pages that don't need it keep working (BUG-94).
+- Right after the site wakes up (before real times load), the planner no longer offers a "trip" that walks to a station and then rides zero stops there: Jay St-MetroTech → DeKalb Av step-free showed "walk to DeKalb Av, then the B from DeKalb Av to DeKalb Av, 0 min" as a step-free option. Every ride now goes at least one stop. That planner is now checked on the same 2,150 journeys as the timed one (BUG-84, CL-60).
+- After the bus schedule runs out on 2 Jan 2027, estimated bus times on Mondays to Wednesdays come from an ordinary school week, not the lighter holiday week of 28–30 Dec; and a bus after midnight late on 2 Jan is marked as an estimate (A2-02, BUG-87, BUG-88).
+- Fixed: the planner no longer gets stuck on "Finding the best way…" when it answers with typical times (right after the site wakes), with more than one way to go (BUG-90).
+- Citi Bike on the map (IN-09): a "Citi Bike docks" layer shows docks with live bikes, e-bikes and free docks from
+  Citi Bike's official feed. A dock whose report is old shows "No live count" instead of a stale number.
+- Fixed: bus options could vanish for good after a deploy, with far trips waiting 25 s, because the bus schedule's load was stuck; it now starts again by itself (BUG-91).
+- CX-49 records offline journey timings and bus-load recovery checks. No runtime change.
+- An empty download no longer erases arrivals or resets their age. A valid feed reporting no trains still clears the board.
+- Changing from the F, B, D or M at 42 St-Bryant Pk to a Times Sq line (1/2/3, N/Q/R/W, the shuttle, or the A/C/E at Port Authority) now uses the free passage inside the station between 6 am and midnight, for one fare, instead of a walk along the street and a second fare. It counts about 8 minutes for the passage and the change. Late at night, and on step-free trips (the passage has no elevator), trips go along the street as before. A one-fare trip on the same lines as a quicker one that pays twice is now shown too (BUG-86, CL-62).
 - MU-07 makes the health rate-limit test run offline with mocked feed loaders. Serving behaviour is unchanged.
+- CX-05 · Share concurrent history reads for the same window.
 - Added isolated cache consistency checks and repeated the offline request benchmark. No serving changes.
 
 - Faster first trips after the site wakes (CL-07b, D-009 B): the subway timetable is compiled during each deploy,
@@ -203,6 +229,11 @@ deploys, move those lines under the deployed commit and date.
   TEST_RESULTS.md, CHANGELOG.md, ROADMAP.md).
 - Docs: Gemini frontend, mobile UX, and map audit + 4-app benchmark + proposed `GM-01`–`GM-12`
   backlog (`docs/GEMINI_BACKLOG.md`); awaiting review, no app code changed.
+- Fixed: after the walking router recovers, the app gets real street directions again without reloading the page. An estimated straight-line walk is no longer kept.
+- Fixed mobile overflow and clipping on the Accessibility menu, `/map/` bottom sheet, `/plan/` options, and `/lines/` pages (`320px`/`390px`), enlarged mobile tap targets to `44px` (including Nav Settings close), and removed duplicate `Live times` pills on route comparison cards.
+- Rider clocks, trip times, arrivals, line charts, planned work calendars, and profile trip history now use New York time (`America/New_York`, DST-aware) regardless of device timezone (PR #244).
+- Fixed: on an earlier train than planned, navigation's "get off" alert now comes before your stop. It could come minutes after it.
+- Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 

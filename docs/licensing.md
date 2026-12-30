@@ -17,6 +17,7 @@ the current terms.
 | MTA Bus Time (SIRI, GTFS-rt) | live buses (only with a key) | free key, MTA Bus Time terms, rate limits per key **check** | "MTA Bus Time" on bus popups | key needed (manual sign-up) |
 | data.ny.gov: subway stations, entrances and exits | stations, entrances | NY Open Data terms (open, attribution appreciated) | data source noted in docs | allowed |
 | NYC DOT Staten Island Ferry schedule | ferry times (published pattern, labelled not live) | public schedule | "NYC DOT" | fine |
+| Hand-kept passages `myapp/data/passages.json` (CL-62): the MTA's 42 St Connection project page and press release (mta.info), hours and step-free status from Wikipedia's *Times Square station* article | one free passage inside the gates (42 St-Bryant Pk to the Times Sq shuttle) that the MTA's station list and transfers.txt don't have yet | facts only (an opening date, hours, a yes/no): nothing copied; the sources are listed in the file | none shown (the station names are the MTA's) | fine; re-check when `complexes.json` or `transfers.json` is rebuilt, and remove the entry once the MTA lists it |
 | OpenStreetMap data (via tiles, Photon, Nominatim, OSRM, Overpass) | street map, search, walking routes, nearby places | ODbL 1.0 | "© OpenStreetMap contributors" visible on the map and navigation | allowed with attribution; share-alike only if we publish a derived database |
 
 Every MTA feed above (subway, buses, LIRR, Metro-North; static and realtime) is fetched by our
@@ -66,9 +67,13 @@ plain link to the MTA fares page).
 3. Read and record the current MTA developer terms and Firebase free-tier limits (marked **check**).
 4. Have the privacy policy and terms drafts reviewed before publishing them.
 
-## NYC Ferry (added 2026-12-23, IN-06)
+## Citi Bike (added 2026-12-23, IN-09)
 
 | Source | Licence | What we use | Obligations |
 |---|---|---|---|
+| Citi Bike GBFS (`gbfs.citibikenyc.com/gbfs/en/station_information.json`, `station_status.json`), published by Lyft Bikes and Scooters | Citi Bike Data License Agreement (https://ride.citibikenyc.com/data-sharing-policy): a non-exclusive, royalty-free licence to use, modify and distribute the data in a product | Dock locations, capacity, bikes / e-bikes / free docks, renting and returning flags. Fetched by our server, cached 60 s (status) and 6 h (locations) | Attribute ("Data: Citi Bike"); don't imply endorsement; don't use the CITI BIKE name or logo as our own branding (we only name the service). Data is "as is". **Muse (MU-09): please confirm the full terms.** |
+| NYC Department of City Planning, Borough Boundaries (clipped to shoreline), NYC Open Data `7t3b-ywvw`, via the GeoJSON copy at github.com/dwillis/nyc-maps (`boroughs.geojson`) | NYC Open Data Terms of Use: free to use, with no restriction on reuse; "as is" | `myapp/data/land.json` (91 KB): the land masses, simplified to ~20 m by `scripts/build_land.py`, so a Citi Bike ride is never offered straight across a river (#45), and a walk to or from a stop never crosses open water (A2-19) | None required beyond the NYC Open Data terms; we credit the source here. **Muse: please confirm.** |
+## NYC Ferry (added 2026-12-23, IN-06)
+
 | NYC Ferry static GTFS (`nycferry.connexionz.net/rtt/public/resource/gtfs.zip`, linked from ferry.nyc/developer-tools) | NYC Ferry Developer Terms: "non-exclusive, non-transferable, non-assignable, revocable" rights to use the developer tools to support our product, subject to the ferry.nyc Terms and Conditions. No attribution or caching rules are stated | Routes, landings, timetable, published fares. Built in CI, bundled | Stop if revoked. **Muse (MU-09): please read the linked ferry.nyc Terms and Conditions and confirm.** |
 
