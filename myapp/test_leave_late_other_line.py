@@ -12,6 +12,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from myapp import planner, router, timetable
+from myapp import transit as tr
 
 FIXTURE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
 NY = timetable.NEW_YORK
@@ -64,6 +65,33 @@ class OtherLineTests(SimpleTestCase):
                    "parts": [("start", "I", 0, 0), ("ride", five, 0, 0, 1), ("ride", four, 0, 0, 1)]}
         moved = router._leave_late(journey, lambda sid, same: CHANGE, routes, router.index_routes(routes))
         self.assertIs(moved["parts"][1][1], five)
+
+
+class IncomingChangeTests(SimpleTestCase):
+    """Codex on #308: a middle train swapped for another line's must still be reachable from the train before it.
+    A runs south from I to 101; B (south) and C (north) both run 101 -> Y; D runs Y -> W. At 101, by the MTA's own
+    change times, staying southbound is a cross-platform change and turning north is the full change."""
+
+    def plan(self, c_start):
+        a = router.Route("A", "S", ["I", "101"], [0, RIDE], [0])
+        b = router.Route("B", "S", ["101", "Y"], [0, RIDE], [360])
+        c = router.Route("C", "N", ["101", "Y"], [0, RIDE], [c_start])
+        d = router.Route("D", "N", ["Y", "W"], [0, RIDE], [1200])
+        routes = [a, b, c, d]
+        options = router.Options(allowed=lambda route: True, change=tr.change_seconds)
+        journey = router.raptor(routes, router.index_routes(routes), {}, [("I", 0)], {"W": 0}, 0, options)[-1]
+        return [(p[1].route, p[1].starts[p[2]]) for p in journey["parts"] if p[0] == "ride"]
+
+    def test_not_onto_a_train_the_change_misses(self):
+        self.assertEqual(tr.change_seconds("101", True), 60)  # what the fixture relies on
+        self.assertEqual(tr.change_seconds("101", False), 180)
+        self.assertEqual(self.plan(c_start=380), [("A", 0), ("B", 360), ("D", 1200)])  # 80 s isn't 180
+
+    def test_onto_it_when_the_full_change_fits(self):
+        self.assertEqual(self.plan(c_start=RIDE + 180), [("A", 0), ("C", RIDE + 180), ("D", 1200)])
+
+    def test_one_second_short_is_not_enough(self):
+        self.assertEqual(self.plan(c_start=RIDE + 179)[1], ("B", 360))
 
 
 class IntervaleAvTests(SimpleTestCase):

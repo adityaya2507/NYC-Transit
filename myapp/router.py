@@ -360,6 +360,7 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None, all
         board_sid, off_sid = r.stops[i], r.stops[j]
         best = (r.starts[trip] + r.offsets[i], r, trip, i, j)
         candidates = [(r, i)] + [(routes[ri], x) for ri, x in (serving or {}).get(board_sid, ()) if routes[ri] is not r]
+        came_by = _arriving_ride(parts, rides, a)
         for cand, x in candidates:
             y = cand.index.get(off_sid)
             if cand.mode != r.mode or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
@@ -371,8 +372,11 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None, all
                 continue
             need = (walked if between else change(off_sid, cand.direction == r2.direction)) + LEAVE_LATE_SPARE_SECONDS
             latest = bisect_right(cand.starts, board_next - need - cand.offsets[y]) - 1
-            if latest >= 0 and cand.starts[latest] + cand.offsets[x] > best[0]:
-                best = (cand.starts[latest] + cand.offsets[x], cand, latest, x, y)
+            if latest < 0 or cand.starts[latest] + cand.offsets[x] <= best[0]:
+                continue
+            if came_by is not None and not _in_time_for(came_by, cand, latest, x, change):
+                continue  # Codex on #308: the train before this one must still make the change onto it
+            best = (cand.starts[latest] + cand.offsets[x], cand, latest, x, y)
         departs, r_new, trip_new, i_new, j_new = best
         if r_new is r and trip_new == trip:
             continue
@@ -391,6 +395,23 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None, all
                 elif p[0] == "walk":
                     parts[k] = ("walk", p[1], p[2], p[3] + shift, p[4] + shift, p[5])
     return journey
+
+
+def _arriving_ride(parts, rides, a):
+    """The ride that the a-th ride is changed onto from directly (no walk between), or None: the first ride, or one
+    reached on foot, has no change time to keep."""
+    if a == 0 or rides[a] != rides[a - 1] + 1:
+        return None
+    return parts[rides[a - 1]]
+
+
+def _in_time_for(came_by, cand, trip, x, change):
+    """Can a rider off `came_by` change at its last stop onto `cand`'s `trip` boarding at position x? The change time
+    depends on the two trains' directions, so a train of another line (CL-86) may need longer than the one it
+    replaces: a cross-platform change going the same way, the full change going the other way."""
+    _, r0, t0, _, j0 = came_by
+    sid = r0.stops[j0]
+    return r0.starts[t0] + r0.offsets[j0] + change(sid, r0.direction == cand.direction) <= cand.starts[trip] + cand.offsets[x]
 
 
 def _other_line_will_do(cand, r, allowed):
