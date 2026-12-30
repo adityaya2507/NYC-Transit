@@ -11,7 +11,7 @@ import { track } from "./feedback.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, rideArrivals, serviceText } from "./trip.js";
 import { rideProgress } from "./journey.js";
-import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
+import { ROUTING_RULES_VERSION, distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
   airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideCheck, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
@@ -24,6 +24,7 @@ import "./i18n-nav.js";
 const STORE_KEY = "nyc-transit-nav";
 const MUTE_KEY = "nyc-transit-nav-muted";
 const MAX_AGE_MS = 4 * 60 * 60 * 1000;
+const NO_WALK_STATUS = 404; // /api/walk/: there's no walking path here at all (JFK's terminals), so no saved copy counts
 const FOLLOW_ZOOM = 18;
 const ROUTE_BLUE = "#1a73e8";
 const ROUTE_CASING = "#0b4bb3";
@@ -47,11 +48,12 @@ const ARROWS = {
 export function savedNav() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    return saved && Date.now() - saved.at < MAX_AGE_MS ? saved : null;
+    // a trip saved under older walking rules (its routes may cross water or leave a JFK terminal on foot) isn't resumed (A2-22)
+    return saved && Date.now() - saved.at < MAX_AGE_MS && saved.rules === ROUTING_RULES_VERSION ? saved : null;
   } catch (_) { return null; }
 }
 
-function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now() })); } catch (_) {} }
+function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now(), rules: ROUTING_RULES_VERSION })); } catch (_) {} }
 export function clearNav() { try { localStorage.removeItem(STORE_KEY); } catch (_) {} }
 
 /** The spoken cue for boarding a train: the line and direction, then whether it runs express or local
@@ -180,7 +182,7 @@ export function startNavigation(opts) {
   const onOffline = () => { if (stage().kind === "walk" && route) { routeProblem = "offline"; render(); } };
   const onOnline = () => {
     if (stage().kind !== "walk") return;
-    if (route?.estimated) loadRoute(fix && Date.now() - fix.at < FRESH_FIX_MS ? { lat: fix.lat, lon: fix.lon } : null);
+    if (!route || route.estimated) retryWalk();
     else if (routeProblem) { routeProblem = ""; render(); }
   };
   window.addEventListener("offline", onOffline);
@@ -219,7 +221,7 @@ export function startNavigation(opts) {
   function drawRoute() {
     routeLayer?.remove();
     progressAt = -Infinity;
-    if (!route) return;
+    if (!route) { routeCum = null; nextMarker?.remove(); return; }
     routeCum = cumulative(route.geometry);
     doneLine = L.polyline([], { color: ROUTE_DONE, weight: 7, opacity: 0.75, interactive: false, lineCap: "round", lineJoin: "round" });
     restLines = [
@@ -335,8 +337,17 @@ export function startNavigation(opts) {
     persist();
   }
 
+  /** Drop this stage's saved route: the server says there's no walking path there at all. */
+  function forget(stage) {
+    delete goodRoutes[stage];
+    persist();
+  }
+
   /** A routing answer we can't use: say why, from the device's point of view. */
   const problemOf = () => (typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "down");
+
+  /** Ask again for this walk's route, from where you are if the GPS knows. */
+  const retryWalk = () => loadRoute(fix && Date.now() - fix.at < FRESH_FIX_MS ? { lat: fix.lat, lon: fix.lon } : null);
 
   async function loadRoute(fromPoint) {
     const s = stage();
@@ -345,20 +356,24 @@ export function startNavigation(opts) {
     if (!ends) return;
     const start = fromPoint || ends.from;
     const forIndex = index;
+    let landChecked = false; // the server's own estimate: it gives one only where the straight line stays on land (A2-19)
     try {
       // The way you picked (an "other way"), unless you've since left it.
       const walk = !fromPoint && s.leg.route?.geometry ? s.leg.route : await fetchWalk(start, ends.to);
       if (forIndex !== index) return;
+      landChecked = walk.estimated === true;
       if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
       route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
       routeProblem = "";
       remember(walk);
-    } catch (_) {
+    } catch (err) {
       if (forIndex !== index) return;
-      // The last checked route for this walk if we have one (saved before a refresh or a lost
-      // connection); only otherwise a straight-line guide, which is always labelled as such.
+      if (err?.status === NO_WALK_STATUS) forget(forIndex);
+      // The last checked route for this walk if we have one (saved before a refresh or a lost connection). Otherwise
+      // a straight-line guide, always labelled as such, but only on the server's word that it stays on land. With no
+      // answer, or a refusal, there's no line at all: it could cross the river beside the bridge (N9).
       const kept = goodRoutes[forIndex];
-      route = kept ? { ...kept, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false } : straightRoute(start, ends.to);
+      route = kept ? { ...kept, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false } : landChecked ? straightRoute(start, ends.to) : null;
       routeProblem = problemOf();
     }
     routeFor = forIndex;
@@ -377,6 +392,7 @@ export function startNavigation(opts) {
     fixFilter.last = null;
     fixFilter.held = null;
     route = null;
+    routeProblem = "";
     routeLayer?.remove();
     departures = null;
     persist();
@@ -523,23 +539,26 @@ export function startNavigation(opts) {
       const ends = walkEnds(stage().leg);
       const from = { lat: fix.lat, lon: fix.lon };
       const forIndex = index;
+      let landChecked = false;
       (navigator.onLine === false ? Promise.reject(new Error("offline")) : fetchWalk(from, ends.to)).then((walk) => {
         if (forIndex !== index) return;
+        landChecked = walk.estimated === true;
         if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
         route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
         routeProblem = "";
         remember(walk);
       }).catch(() => {
         if (forIndex !== index) return;
-        // Never trade a checked street route for a straight line: keep it and say so. A
-        // straight-line guide is only refreshed from where you are now.
-        if (route?.estimated) route = straightRoute(from, ends.to);
+        // Never trade a checked street route for a straight line: keep it and say so. A straight-line guide is
+        // refreshed from where you are now only if the server says that line stays on land too (N9).
+        if (route?.estimated) route = landChecked ? straightRoute(from, ends.to) : null;
         routeProblem = problemOf();
       }).finally(() => {
         rerouting = false;
         spoken.clear();
         drawRoute();
-        walkUpdate();
+        if (route && routeFor === index) walkUpdate();
+        else render();
       });
       return;
     }
@@ -603,8 +622,19 @@ export function startNavigation(opts) {
     }
     const ahead = forecast(g);
     if (s.kind === "walk") {
-      if (!route) {
+      if (!route && !routeProblem) {
         head.append(el("p", "nav-dist", ""), el("p", "nav-text", t("walk.loading")));
+      } else if (!route) {
+        // No route we can stand behind (N9): say so, and keep where the walk goes and which entrance to use.
+        const pin = el("span", "nav-arrow");
+        pin.append(icon("map-pin"));
+        const words = el("div");
+        words.append(el("p", "nav-dist", ""), el("p", "nav-text", t("trip.walkTo", { place: placeName(s.leg.to) })));
+        head.append(pin, words);
+        sub.append(el("span", "nav-warn nav-no-route", t("walk.failed")));
+        if (s.leg.entrance) sub.append(el("span", null, doorText(s.leg.entrance, true)));
+        actions.append(button(t("home.retry"), () => { routeProblem = ""; render(); retryWalk(); }, "primary"),
+          button(t("journey.next"), () => go(index + 1)));
       } else {
         const step = g.step;
         if (step?.at && step.type !== "arrive") {
