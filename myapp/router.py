@@ -201,31 +201,33 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                         elif by_ride_only and (goal_labels.get(sid) is ride or sid in feeds_goal) and \
                                 arrive < goal_rides.get(sid, (INF,))[0]:
                             goal_rides[sid] = ride
-                label, from_walk = previous.get(sid), None
-                if label is not None and boardable(sid) and i not in r.no_pickup:
-                    came = label[1]
-                    if came[0] == "ride":
-                        key = (sid, routes[came[1]].direction == r.direction)
-                        seconds = change_memo.get(key)
-                        if seconds is None:
-                            seconds = change_memo[key] = change(*key)
-                        ready = label[0] + seconds
-                    else:
-                        ready = label[0]
-                else:
-                    label = None
-                if r.free and boardable(sid) and i not in r.no_pickup:
-                    # The untolled walk boards if it is ready sooner than the ordinary label is, change time
-                    # included: a train that gets in first can still be ready later (Codex on #292).
-                    walked_in = free_previous.get(sid)
-                    if walked_in is not None and (label is None or walked_in[0] < ready):
-                        label = from_walk = walked_in
-                        ready = walked_in[0]
-                if label is not None:
-                    if trip is None or ready <= starts_[trip] + offsets[i]:
-                        j = bisect_left(starts_, ready - offsets[i])
-                        if j < len(starts_) and (trip is None or j < trip):
-                            trip, board, via = j, i, from_walk
+                if boardable(sid) and i not in r.no_pickup:
+                    # The earliest train this stop's labels can catch: (trip index, untolled walk it boarded from or None).
+                    catch = None
+                    label = previous.get(sid)
+                    if label is not None:
+                        came = label[1]
+                        if came[0] == "ride":
+                            key = (sid, routes[came[1]].direction == r.direction)
+                            seconds = change_memo.get(key)
+                            if seconds is None:
+                                seconds = change_memo[key] = change(*key)
+                            ready = label[0] + seconds
+                        else:
+                            ready = label[0]
+                        if trip is None or ready <= starts_[trip] + offsets[i]:
+                            catch = (bisect_left(starts_, ready - offsets[i]), None)
+                    walked_in = free_previous.get(sid) if r.free else None
+                    if walked_in is not None:
+                        # The untolled walk (CL-75) boards only a strictly earlier sailing than the label above can, change
+                        # time included (a train that gets in first can still be ready later). On the same sailing the
+                        # ordinary label is kept: it carries the toll of any street walk earlier in the trip, which the
+                        # untolled time doesn't, so it is the one-fare way to that boat (Codex on #292, case 1058).
+                        j = bisect_left(starts_, walked_in[0] - offsets[i])
+                        if catch is None or j < catch[0]:
+                            catch = (j, walked_in)
+                    if catch is not None and catch[0] < len(starts_) and (trip is None or catch[0] < trip):
+                        trip, board, via = catch[0], i, catch[1]
         # Walk on from wherever a train got us. Walks start from the *train* arrival at each
         # station (a snapshot), never from another walk: walk labels store their time without
         # the street-walk toll while `best` includes it, so chaining walks within a round could

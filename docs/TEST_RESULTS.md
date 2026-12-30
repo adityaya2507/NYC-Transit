@@ -3,6 +3,15 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-30 · Account 1 · CL-75 delta: the same boat keeps the one-fare way (Codex on #292, 8208147217, case 1058)
+
+- New `SameSailingTests` (the one-fare label boards when both catch the same boat; the walk still boards an earlier one) and the rider test for
+  case 1058 (370 Whitlock Av → 513, Sat 21:39, 6 and 4 suspended). Both new same-boat tests fail at `5fe04f4` ($6 via 138 St) and pass here ($3 via the R).
+- `python manage.py test myapp`: **1311 OK** (8 skipped). `npm test`: **262 pass**. `check_journeys --timed --every 5`: **430, 0 wrong**.
+- Matrix before/after (seed 0, "before" = ferry not free): 680 Staten Island cases, first arrival **earlier in 31**, later in 0, 0 newly wrong;
+  **same arrival but dearer: 0**. Cheapest fare lost: 3, all LaGuardia → Staten Island by a Queens bus, 30 min sooner and $6 by transfers (BUG-105);
+  with #281's fares one of them is $6 on both sides. 147 other cases: 0 changed.
+
 ## 2026-12-30 · Account 1 · CL-75 revision for Codex's review on #292 (a train in first but ready later cost the boat)
 
 - New `ArrivesFirstReadyLaterTests` (Codex's fixture, both `street_walks` modes): the paid 1 in at 10:29:00 (ready 10:32:00) and at 10:29:30 (equal)

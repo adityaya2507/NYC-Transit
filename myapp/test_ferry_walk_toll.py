@@ -128,6 +128,33 @@ class ArrivesFirstReadyLaterTests(SimpleTestCase):
         self.assertEqual(rides(best), ["1", "SIF"])
 
 
+class SameSailingTests(SimpleTestCase):
+    """Codex on #292 (case 1058): when the ordinary label and the untolled walk catch the same boat, the ordinary one
+    boards. Its time carries the toll of any street walk earlier in the trip; the walk's doesn't, so preferring the walk
+    would swap a one-fare trip for one that walked out of the subway before Bowling Green and pays twice."""
+
+    def search(self, boat_starts):
+        routes = [
+            router.Route("P", "N", ["a", "c"], [0, 5 * MIN], [TEN]),  # one fare: P, a passage, then Q into the terminal
+            router.Route("Q", "N", ["d", "w"], [0, 16 * MIN], [TEN + 8 * MIN]),  # at w 10:24, ready 10:26
+            router.Route("R", "N", ["a", "e"], [0, 3 * MIN], [TEN]),  # two fares: R, a street walk, then S
+            router.Route("S", "N", ["f", "g"], [0, 9 * MIN], [TEN + 6 * MIN]),  # at g 10:15, on foot to w 10:20
+            router.Route("BOAT", "S", ["w", "s"], [0, 25 * MIN], boat_starts, free=True),
+        ]
+        walks = {"c": [("d", 1, True)], "e": [("f", 2, False)], "g": [("w", WALK_B_TO_W_MIN, False)]}
+        return router.raptor(routes, router.index_routes(routes), walks, [("a", 0)], {"s": 0}, TEN)
+
+    def test_on_the_same_boat_the_one_fare_way_boards(self):
+        found = self.search([TEN + 30 * MIN, TEN + 60 * MIN])
+        self.assertEqual(found[-1]["arrive"], TEN + 55 * MIN)
+        self.assertEqual(rides(found[-1]), ["P", "Q", "BOAT"])
+
+    def test_the_walk_still_boards_an_earlier_boat(self):
+        found = self.search([TEN + 22 * MIN, TEN + 52 * MIN])  # 10:22: only the walk (ready 10:20) makes it
+        self.assertEqual(found[-1]["arrive"], TEN + 47 * MIN)
+        self.assertEqual(rides(found[-1]), ["R", "S", "BOAT"])
+
+
 class StatenIslandTripTests(SimpleTestCase):
     """The rider's view, on the 2017 test timetable (buses left out, as in CL-72)."""
 
@@ -165,6 +192,17 @@ class StatenIslandTripTests(SimpleTestCase):
     def test_21_st_queensbridge_to_huguenot_on_saturday(self):
         # was 20:07 via the F and the R
         self.assert_by_bowling_green("221", "516", datetime(2017, 7, 15, 17, 45, tzinfo=timetable.NEW_YORK), "19:37")
+
+    def test_whitlock_av_to_staten_island_keeps_the_one_fare_trip(self):
+        # Codex on #292, matrix case 1058: Sat 21:39, the 6 and 4 suspended. Both ways make the 23:00 boat; before the
+        # fix the only option walked the street at 138 St to the 4 ($6) instead of the 6 and the R ($3).
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False):
+            answer = planner.plan_timed(start="370", goal="513", depart=datetime(2017, 7, 15, 21, 39, tzinfo=timetable.NEW_YORK),
+                                        problems={"6": "Suspended", "4": "Suspended", "1": "Delays"}, live=False)
+        option = min(answer["options"], key=lambda o: o["arrive_at"])
+        self.assertEqual(option["fare"]["total"], 3.0)
+        self.assertIn("R", option["routes"])
 
     def test_back_from_staten_island_is_unchanged(self):
         # The toll on the walk from the boat to Bowling Green didn't cost a boat: the first arrival stays 14:55.
