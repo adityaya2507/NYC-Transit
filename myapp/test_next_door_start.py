@@ -186,3 +186,58 @@ class NearbyStartsOriginTests(SimpleTestCase):
     def test_a_start_with_no_walk_still_counts(self):
         walks = {"466": [("11", 6.5, False)]}
         self.assertEqual(planner._nearby_starts([("466", 0)], walks, {"466": {}, "11": {}}, None), [("11", 390.0)])
+
+
+def priced(fare, arrive, leave=0, transfers=0, next_door=False):
+    return {"fare": fare, "arrive_at": arrive, "leave_at": leave, "transfers": transfers, "next_door": next_door}
+
+
+class OwnStationLeadTests(SimpleTestCase):
+    """ChatGPT and Codex on #3 (8218886225): a next-door trip leads a depart-at answer only when it arrives
+    NEXT_DOOR_MIN_SAVING_SECONDS sooner than the best same-or-cheaper trip from the rider's own station."""
+
+    def lead(self, lead, options):
+        return planner._own_station_lead(lead, options, lambda o: o["next_door"], lambda o: o["fare"])
+
+    def test_the_boundary_is_the_saving(self):
+        margin = planner.NEXT_DOOR_MIN_SAVING_SECONDS
+        own = priced(3.0, 3600, transfers=1)
+        just_short = priced(3.0, 3600 - margin + 1, next_door=True)
+        enough = priced(3.0, 3600 - margin, next_door=True)
+        self.assertIs(self.lead(just_short, [just_short, own]), own)  # 299 s sooner: the own station leads
+        self.assertIs(self.lead(enough, [enough, own]), enough)  # 300 s sooner: next door leads
+
+    def test_equal_arrival_with_a_change_fewer_does_not_lead(self):
+        own = priced(3.0, 3600, leave=240, transfers=1)
+        door = priced(3.0, 3600, leave=0, transfers=0, next_door=True)
+        self.assertIs(self.lead(door, [door, own]), own)
+
+    def test_only_an_own_station_trip_that_costs_no_more_counts(self):
+        dear = priced(6.0, 3500, transfers=1)
+        door = priced(3.0, 3600, next_door=True)
+        self.assertIs(self.lead(door, [door, dear]), door)  # Junius St: the $6 trip doesn't take the lead from $3
+        unpriced = priced(None, 3500)
+        self.assertIs(self.lead(door, [door, unpriced]), door)
+
+    def test_an_own_station_lead_is_left_alone(self):
+        own, door = priced(3.0, 3700), priced(3.0, 3600, next_door=True)
+        self.assertIs(self.lead(own, [own, door]), own)
+
+
+class DeKalbToJacksonTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+
+    def test_q_then_2_from_dekalb_leads_and_the_direct_2_follows(self):
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False):
+            options = planner.plan_timed(start="26", goal="433", depart=SATURDAY_1745, live=False,
+                                         table=self.table)["options"]
+        self.assertEqual(rides(options[0]), ["Q", "2"])
+        self.assertEqual(boards_at(options[0]), "DeKalb Av")
+        direct = next(o for o in options if rides(o) == ["2"])
+        self.assertEqual(direct["arrive_at"], options[0]["arrive_at"])  # same arrival, one change fewer: still shown
+        self.assertEqual((options[0]["fare"]["total"], direct["fare"]["total"]), (3.0, 3.0))
+        self.assertIn("fastest", direct["labels"])  # labels stay true: on a tie, fewer changes counts as fastest

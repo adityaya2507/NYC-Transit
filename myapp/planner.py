@@ -879,6 +879,22 @@ def _next_door_choice(walked_there, kept, cost, comparable, walking, limit, fare
     return min(pool, key=lambda j: (cost(j), j["rides"], walking(j))) if pool else None
 
 
+def _own_station_lead(lead, options, next_door, fare):
+    """The option to lead a depart-at answer, given the `lead` chosen so far. A trip from the station next door
+    (`next_door(option)`) leads only when it arrives at least NEXT_DOOR_MIN_SAVING_SECONDS sooner than the best option
+    from the rider's own station that costs no more (`fare(option)`: dollars, or None when not priced); otherwise that
+    one leads and the next-door trip is still shown, after it. DeKalb Av -> Jackson Av, Sat 17:45: Q > 2 from DeKalb
+    Av leads, the 2 from Nevins St (same 18:29 arrival, one change fewer, but four minutes earlier and 288 m along the
+    street) follows. ChatGPT and Codex on #3 (8218886225): saving a change alone doesn't make it the lead."""
+    if not next_door(lead) or fare(lead) is None:
+        return lead
+    own = [o for o in options if not next_door(o) and fare(o) is not None and fare(o) <= fare(lead)]
+    if not own:
+        return lead
+    best = min(own, key=lambda o: (o["arrive_at"], o["transfers"], -o["leave_at"]))
+    return best if best["arrive_at"] - lead["arrive_at"] < NEXT_DOOR_MIN_SAVING_SECONDS else lead
+
+
 def _same_ride_lines(part):
     """The ride's line plus the other subway lines making the same ride (the 3 next to a 2), as in
     transit.plan_trip's alternatives. Buses, ferries and the LIRR: just the line itself."""
@@ -1190,6 +1206,13 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
             best_one_fare = min(one_fare, key=lambda o: (when(o), o["transfers"]))
             if when(best_one_fare) - when(lead) < SECOND_FARE_MIN_SAVING_SECONDS:
                 lead = best_one_fare
+    # And a trip from the station next door leads a depart-at answer only when it gets there clearly sooner
+    # (NEXT_DOOR_MIN_SAVING_SECONDS) than the best one from the rider's own station that costs no more. Saving a change
+    # alone keeps it shown, second (DeKalb Av -> Jackson Av: Q > 2 from DeKalb Av leads; the 2 from Nevins St, same
+    # arrival, four minutes earlier and 288 m along the street, follows). ChatGPT and Codex on #3 (8218886225).
+    if arrive_by is None:
+        lead = _own_station_lead(lead, options, lambda o: _from_next_door(journey_of[id(o)]),
+                                 lambda o: None if unpriced(o) else fare_of(o))
     if arrive_by is not None:  # leave as late as possible
         options.sort(key=lambda o: (o is not lead, o is not fastest, -o["leave_at"]))
     else:
