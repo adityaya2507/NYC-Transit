@@ -11,6 +11,8 @@ import { getJSON, initShell, markReady, toast, when as formatWhen } from "./shel
 import { stationAlerts, stationOutages } from "./stations.js";
 import { exitList, getArrivals, lineBadge } from "./trip.js";
 import { readAloudButton, spokenText } from "./a11y.js";
+import { departureStatusText } from "./departure-board.js";
+import { nyClockText } from "./ny-time.js";
 
 const L = window.L;
 const REFRESH_MS = 60 * 1000;
@@ -322,6 +324,7 @@ function renderArrivals() {
     box.append(retry);
     $("arrivals").replaceChildren(box);
     $("arrivals-updated").textContent = "";
+    delete $("arrivals-updated").dataset.freshness;
     return;
   }
   const board = el("div", "board");
@@ -336,7 +339,7 @@ function renderArrivals() {
     const list = el("ol", "board-rows");
     trains.forEach((a, i) => {
       const li = el("li", `board-row${i === 0 ? " next" : ""}`);
-      const time = new Date(a.at * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+      const time = nyClockText(new Date(a.at * 1000), locale());
       const due = el("strong", "board-due", countdown(a.at));
       due.dataset.at = String(a.at);
       li.append(lineBadge(a.route, statuses), el("span", "board-to", a.toward), due, el("span", "board-time", time));
@@ -347,8 +350,9 @@ function renderArrivals() {
   }
   $("arrivals").replaceChildren(board,
     readAloudButton(() => `${station.name}. ${t("arrivals.title")}. ${spokenText($("arrivals"))}`));
-  const updated = new Date(arrivals.updated * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", second: "2-digit" });
-  $("arrivals-updated").textContent = t("station.liveAt", { time: updated });
+  const status = departureStatusText(arrivals, t, locale());
+  $("arrivals-updated").textContent = status.text;
+  $("arrivals-updated").dataset.freshness = status.state;
 }
 
 function tickCountdowns() {

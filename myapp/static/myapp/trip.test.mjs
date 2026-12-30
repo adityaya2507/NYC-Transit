@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, savedPlanSuits, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
 import { setLang } from './i18n.js';
+import { nyDate } from './ny-time.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
 const option = (legs) => ({ minutes: legs.reduce((n, l) => n + l.minutes, 0), legs });
@@ -124,7 +125,7 @@ test('the last plans are kept on the device and marked when shown again', () => 
 
 test('the commute runs out in the morning and back from noon, and can be flipped', () => {
   const saved = { from: { id: 'home' }, to: { id: 'work' } };
-  const at = (h) => new Date(2026, 11, 10, h, 30);
+  const at = (h) => nyDate(2026, 12, 10, h, 30);
   assert.deepEqual(commuteDirection(saved, at(8)), { from: saved.from, to: saved.to, back: false });
   assert.deepEqual(commuteDirection(saved, at(17)), { from: saved.to, to: saved.from, back: true });
   assert.equal(commuteDirection(saved, at(11)).back, false);
