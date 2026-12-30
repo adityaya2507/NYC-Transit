@@ -11,7 +11,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **#251 (Gemini, active navigation) reviewed** at `7476544` (8208244796). Changes requested: the ride percentage counts
   stops passed and never the last one, so a one-stop ride shows 0% throughout, and untimed rides show 0% as if measured.
   The counter-rotation CSS is right. It conflicts with `main` in `nav-live.js` (trivial) and `sw.js` (needs v28).
-- **CL-79 / BUG-101, `claude/cl-79-next-door-start`, base `main`:** from a station, `plan_timed` now also searches from
+- **CL-79 / BUG-101, PR #293 (`claude/cl-79-next-door-start`, base `main`):** from a station, `plan_timed` now also searches from
   the stations a short street walk away (`_nearby_starts`, every line), tagged `next_door_start`. `_next_door_choice`
   shows the best such trip beside the station's own trips when it is 5 min quicker (`NEXT_DOOR_MIN_SAVING_SECONDS`), or
   has fewer rides within `SIMILAR_SLACK_SECONDS` a ride. It's measured against the quickest own trip that costs no less.
