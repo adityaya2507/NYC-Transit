@@ -17,9 +17,11 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   has fewer rides within `SIMILAR_SLACK_SECONDS` a ride. It's measured against the quickest own trip that costs no less.
   Never with a dearer ticket or more fares along the street. Step-free: only from a step-free start with working
   elevators. The own-station trips all stay, and the "other line" slot still uses only the old search's trips.
-- **Queue:** it touches `plan_timed` after the extra-search loop, and `_choose` just before the options loop. #286 (the
-  same function, after the options loop) and #289 (the different-line rule, about 15 lines up) should merge cleanly,
-  but I haven't checked that combination yet. It goes after them.
+- **Queue:** it changes `plan_timed` after the extra-search loop, `_choose` just before its options loop, and adds two
+  helpers after `_nearby_starts`. Merged locally after #285, #288, #290, #289 and #286, the code merges cleanly. Two
+  of #286's `test_dearer_twins` pins change (DeKalb Av → Jackson Av; case 1652's fares), and whichever lands second
+  updates them. A next-door trip is never dearer than the cheapest trip shown (`fares.trip_fare`, Codex's Q110 case
+  on #289).
 - **Limits:** start side only (Kosciuszko St → DeKalb Av, an end next door, is still missing). One more RAPTOR run per
   trip from a station (about 7% on the 125-journey check). BUG-99's ferry cases are #292's.
 - **#292** stays with the other Account 1 session (8208155990). Nothing merged or deployed. $0.
