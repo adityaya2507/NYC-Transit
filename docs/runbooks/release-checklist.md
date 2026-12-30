@@ -35,4 +35,10 @@ paste the result into `docs/TEST_RESULTS.md`.
 
 - [ ] Built by the GitHub job from the official feed (branch `bus-out-*`, `mnr-out-*`, …), not by hand.
 - [ ] The covered dates (`/api/health/` `monitoring.schedules` once #62 is merged; `buses.covers` until then) reach further than the bundled copy.
-- [ ] The data file is the only change; tests still pass with it.
+- [ ] `python manage.py data_manifest --check` says the manifest matches (the data jobs rewrite `myapp/data/MANIFEST.json`
+  with the file, A2-09): its new `sha256`, `built` and `covers` are the ones in the job's log.
+- [ ] The data file (and its manifest entry) is the only change; tests still pass with it (for buses, `test_bus_data_check` checks the bundled file's
+  feeds, dates, stops and patterns).
+- [ ] Buses: `python manage.py build_bus_data --check <new bus.json.gz> --against <main's bus.json.gz>` says ok. A big
+  drop (a feed losing over 15% of its trips, or over 5% of routes gone) fails here: check the MTA's service-change notes
+  before merging anyway.
