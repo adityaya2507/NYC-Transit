@@ -6,6 +6,7 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 - Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Trips from a station joined to a differently-named one take the passage inside: 74 St-Broadway to 5 Av/53 St now walks through to the E at Jackson Hts (arrives 6 min sooner) instead of riding the 7 one stop and walking outside, and Lexington Av/53 St to the 6 walks through to 51 St for one fare instead of two (CL-71, BUG-97).
+- Fixed: arrive-by trips now leave as late as they can (the Q from Herald Sq at 17:11, not 17:05, to be at Parkside Av by 17:45), and a trip with one change fewer that leaves a few minutes earlier is offered too (Gun Hill Rd -> Queensboro Plaza: the 2 and the 7). BUG-107, CL-81.
 - Faster arrive-by trips: the search for the latest departure no longer repeats work it has already done, so those answers come about a quarter sooner; the trips offered are the same (CL-78).
 - Fixed: a walking route that hides a ferry ride, or starts or ends far from where you asked (Governors Island to the Battery), is no longer shown as a walk. Across water the app says it couldn't plan the walk; on land it shows a labelled estimate (A2-23).
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
