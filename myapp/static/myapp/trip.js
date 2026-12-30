@@ -47,7 +47,7 @@ const planKey = (from, to) => JSON.stringify([from?.id || [from?.lat, from?.lon]
 const briefPlace = (p) => (p ? {
   ...(p.id ? { id: p.id } : {}),
   ...(!p.here && p.name ? { name: p.name } : {}),
-  ...(p.here ? { savedHere: true } : {}),
+  ...(p.here || p.savedHere ? { savedHere: true } : {}),
   ...(Number.isFinite(p.lat) && Number.isFinite(p.lon) ? { lat: p.lat, lon: p.lon } : {}),
 } : null);
 
