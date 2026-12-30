@@ -6,6 +6,7 @@ happened and what should happen. Link the task that fixes it. Statuses: `new` ·
 
 | ID | Bug | Found by / date | Status | Task |
 |---|---|---|---|---|
+| CX-51 | Force Thread.start to raise on a 31-second arrivals snapshot. The first reader fails and later requests cannot refresh the feed. Release the reservation and signal waiters. | Codex, 2026-12-28 | fixing | CX-51 |
 | BUG-01 | Trip planner sometimes returns only one option where real alternatives exist. Clark St → 84-42 250 St (Bellerose) and Clark St → Lucky Strike (W 42nd): one card, while Apple Maps shows 2/3 and A/C | Aditya + Claude, 2026-12-09 / 12-11 | fixed (`0e63c4e`, PR #5; live after the next deploy) | CL-06 |
 | BUG-02 | Businesses missing from search: "Lucky Strike" finds Queens and W 42nd St only, not the Times Square branch Apple Maps knows (OSM coverage gap) | Aditya, 2026-12-11 | confirmed | MU-02, MU-04 |
 | BUG-03 | Search can show "No places found" when Photon is slow: after a timeout the business provider is skipped for 60 s and only addresses are searched | Claude, 2026-12-09 | new (re-check after 1091d34 retries/fallback) | MU-04 |
