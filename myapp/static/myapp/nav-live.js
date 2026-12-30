@@ -708,10 +708,16 @@ export function startNavigation(opts) {
       const line = el("p", "nav-text");
       line.append(document.createTextNode(`${t("nav.board")} `), bullet(s.leg.route), document.createTextNode(` ${t("trip.toward", { place: s.leg.toward?.join(" / ") || "" })}`));
       // Long past the planned time with nothing live: don't claim it's "arriving now".
-      const { at, overdue } = ahead.wait;
-      const mins = at === null ? null : Math.max(0, Math.round((at - Date.now() / 1000) / 60));
-      head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t(`nav.${vehicle(s.leg)}Now`) : t(`nav.${vehicle(s.leg)}In`, { min: mins })), line);
+      const { at, overdue: late } = ahead.wait;
       const isBus = busLike(s.leg);
+      // Past the end of the bus schedule its times are borrowed from an earlier week: too rough to count down to, or to
+      // say that the bus is near or has left.
+      const borrowed = isBus && !!s.leg.schedule_outdated && !departures?.length && Number.isFinite(s.leg.depart);
+      const overdue = late && !borrowed;
+      const mins = at === null || borrowed ? null : Math.max(0, Math.round((at - Date.now() / 1000) / 60));
+      const due = borrowed ? t("bus.atEstimated", { time: clockText(new Date(s.leg.depart * 1000)) })
+        : mins === null ? "" : mins === 0 ? t(`nav.${vehicle(s.leg)}Now`) : t(`nav.${vehicle(s.leg)}In`, { min: mins });
+      head.append(el("p", "nav-dist", due), line);
       if (mins !== null && mins <= 2) alertOnce(`near:${index}`, t(isBus ? "alert.busNear" : "alert.trainNear", { line: s.leg.route, min: mins }));
       // The planned departure went by a while ago and nothing live says it's still coming: offer a new plan.
       if (overdue) {

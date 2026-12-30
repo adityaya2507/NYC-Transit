@@ -290,3 +290,46 @@ test("N8 guard: while it's running, the trip is saved", async () => {
   await release();
   assert.ok(savedNav());
 });
+
+// ---------- After the bus schedule ends (2 Jan 2027): bus times borrowed from an earlier week ----------
+/** Waiting at the stop for a bus planned to leave in `leavesInMin`. */
+async function waitForBus(leavesInMin, more = {}) {
+  const depart = Date.now() / 1000 + leavesInMin * 60;
+  const stop = (i) => ({ id: `B${i}`, name: `Stop ${i}`, time: depart + i * 240 });
+  await navigate([{ kind: "ride", mode: "bus", route: "M15", direction: "0", toward: ["South Ferry"], from: stop(0), to: stop(2), minutes: 8,
+    depart, arrive: depart + 480, stops: [0, 1, 2].map(stop), ...more }]);
+}
+const BORROWED = { schedule_outdated: true };
+
+test("borrowed bus times: shown as an estimate, not a countdown", async () => {
+  await waitForBus(5, BORROWED);
+  assert.match(banner(), /Bus around .+\(estimated\)/);
+  assert.doesNotMatch(banner(), /Bus in \d+ min/);
+  assert.match(banner(), /estimates from an earlier week/);
+});
+test("borrowed bus times: never \"2 minutes away\", \"arriving now\" or \"has left\"", async () => {
+  await waitForBus(5, BORROWED);
+  for (let min = 0; min < 20; min += 1) {
+    await pass(60);
+    assert.doesNotMatch(banner(), /arriving now|has left/, `${min + 1} min in`);
+  }
+  assert.deepEqual([...said("minutes away"), ...said("has left")], []);
+});
+test("borrowed bus times: \"I'm on the bus\" and \"Missed it?\" still work", async () => {
+  await waitForBus(5, BORROWED);
+  await pass(9 * 60);
+  assert.match(body.textContent, /Missed it\?/);
+  press(body, "on the bus");
+  await settle();
+  assert.match(banner(), /Stop 2/);
+  await pass(5 * 60);
+  assert.ok(said("Stop 2").length, "told to get off");
+});
+test("guard: a real bus schedule still counts down, warns that it's near and that it has left", async () => {
+  await waitForBus(5);
+  assert.match(banner(), /Bus in 5 min/);
+  await pass(4 * 60);
+  assert.equal(said("minutes away").length, 1);
+  await pass(8 * 60);
+  assert.match(banner(), /has left/);
+});
