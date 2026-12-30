@@ -69,6 +69,20 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `npm test`: 262 pass, 0 fail.
 - `check_journeys --every 5`: timed 430 journeys, 0 wrong; typical times 430, 0 wrong.
 - Matrix probe (every 2nd arrive-by case of the journey matrix, 155 requests, offline, `PYTHONHASHSEED=0`, no search budget): **all 155 answers byte-identical** to the base; RAPTOR calls 2,477 → 2,095 (−15%); total planner time 173.0 s → 130.3 s (−25%, local CPU, shared machine). Median ms: arrive_by 1,703 → 1,081, step-free arrive-by 1,321 → 931, arrive_by_more 365 → 362, weekend 374 → 351.
+## 2026-12-29 (19:05 UTC) · Claude (Account 1) · CL-73 second pass (base `release/safety-candidate` `e0cc6f4`)
+
+- `python manage.py test myapp`: **1291 run, OK** (8 skipped). The Bellerose failure below is fixed.
+- New `OneFareBackupLineTests`: 2 tests, both fail without the `_choose` slot change.
+- `npm test`: **262 pass**.
+- `compare.py` (110 journeys, 4 variants): table in `docs/cl73-bus-stops/AFTER.md`. Earliest $3 trip later or lost: 0 in every variant.
+- Not run: Browser tests (CI), any phone, production.
+
+## 2026-12-29 · Claude (Account 1) · CL-73 route-aware bus stops (base `release/safety-candidate` `e0cc6f4`)
+
+- New `test_route_aware_bus_stops.py`: 9 tests, all 9 fail on the base (7 errors: no `_end_stops`; 2 trip failures).
+- `docs/cl73-bus-stops/compare.py`, 110 seeded journeys: 14 earlier by over 1 min, 0 later, 0 lost their only option;
+  median / p90 s per plan 0.57 / 0.88 before, 0.55 / 0.95 after.
+- `python manage.py test myapp`: 1289 run, **1 failure**: `test_nav.BusTripTests.test_bus_legs_look_like_subway_legs`. Clark St → Bellerose at 17:00: the Q110 (a stop of it is now within 900 m of Bellerose) opens a 5-ride trip, A → Z → Q110 one stop → E two stops → Q43, 5 min sooner (18:26) for $6, which leads; the $3 A → Z → Q43 at 18:31 is no longer shown. That is why the PR is a draft.
 
 ## 2026-12-29 · Claude (Account 1) · CL-70 JFK access (base #270 `b2ec622`)
 
