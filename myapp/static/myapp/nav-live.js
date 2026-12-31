@@ -163,13 +163,20 @@ export function startNavigation(opts) {
   recenterBtn.hidden = true;
   const compassBtn = control("compass", t("nav.compass"), () => setHeadingUp(!headingUp));
   const overviewBtn = control("maximize", t("nav.overview"), () => { follow = false; recenterBtn.hidden = false; setHeadingUp(false); overview(); });
+  const syncMuteButton = (isMuted) => {
+    muteBtn.replaceChildren(icon(isMuted ? "volume-x" : "volume-2"));
+    const label = t(isMuted ? "nav.unmute" : "nav.mute");
+    muteBtn.setAttribute("aria-label", label);
+    muteBtn.title = label;
+    muteBtn.setAttribute("aria-pressed", String(isMuted));
+  };
   const muteBtn = control(muted() ? "volume-x" : "volume-2", t(muted() ? "nav.unmute" : "nav.mute"), () => {
     const now = !muted();
     try { localStorage.setItem(MUTE_KEY, now ? "1" : "0"); } catch (_) {}
     if (now) voice.cancel();
-    muteBtn.replaceChildren(icon(now ? "volume-x" : "volume-2"));
-    muteBtn.setAttribute("aria-label", t(now ? "nav.unmute" : "nav.mute"));
-    muteBtn.setAttribute("aria-pressed", String(now));
+    else voice.resume();
+    syncMuteButton(now);
+    render();
   });
   muteBtn.setAttribute("aria-pressed", String(muted()));
   control("settings", t("nav.settings"), () => openNavSettings({
@@ -177,8 +184,7 @@ export function startNavigation(opts) {
   }));
   const onSettings = () => {
     settings = navSettings();
-    muteBtn.replaceChildren(icon(muted() ? "volume-x" : "volume-2"));
-    muteBtn.setAttribute("aria-pressed", String(muted()));
+    syncMuteButton(muted());
     map.getContainer().classList.toggle("nav-dark", settings.look === "dark");
     if ((settings.orientation === "heading") !== headingUp) setHeadingUp(settings.orientation === "heading");
     render();
