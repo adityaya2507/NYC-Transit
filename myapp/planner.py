@@ -713,6 +713,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         # To a place: a street walk from a station to a stop near it, then the walk on, is one walk from the
         # station, which is a goal itself (BUG-83). To a station: walking along the street to it still ends a trip.
         options.goal_by_street_walk = end_label is None
+        options.free_street_walk = _free_street_walk
         found = router.raptor(routes_all, serving_all, walks_open, starts_, goals, at_seconds, options)
         if walks_open is walks_all:
             return found
@@ -1025,6 +1026,11 @@ def _train_after_bus(journey):
     return next((p for p in rides[1:] if p[1].mode != "bus"), None)
 
 
+def _free_street_walk(a, b):
+    """Whether a street walk between two stations is one of the MTA's free out-of-system transfers."""
+    return fares.free_out_of_system({"id": a, "name": tr.station_name(a)}, {"id": b, "name": tr.station_name(b)})
+
+
 def _street_reentries(journey):
     """Walks along the street from one subway train to another: each means paying to go through the gates
     again. Not a walk at either end of the trip, nor one to or from a bus (a free transfer), the ferry or a
@@ -1035,8 +1041,7 @@ def _street_reentries(journey):
             continue
         before = next((q for q in reversed(parts[:n]) if q[0] == "ride"), None)
         after = next((q for q in parts[n + 1:] if q[0] == "ride"), None)
-        if before and after and before[1].mode == after[1].mode == "subway" and not fares.free_out_of_system(
-                {"id": p[1], "name": tr.station_name(p[1])}, {"id": p[2], "name": tr.station_name(p[2])}):
+        if before and after and before[1].mode == after[1].mode == "subway" and not _free_street_walk(p[1], p[2]):
             count += 1
     return count
 

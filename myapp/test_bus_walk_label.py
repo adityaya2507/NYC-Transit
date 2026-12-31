@@ -5,12 +5,11 @@ With #289's route-aware stops, Amsterdam Av/W 161 St -> Yellowstone Blvd/65 Av (
 a bus stop: one fare covers a change to or from a bus. A one-fare search (no street walks) took C > M5 > R, which
 changes to and from a bus twice and pays $6, and its arrival took the R's stations from C > E > R. A one-fare search
 now leaves a second walk via a bus stop out. The other half of BUG-112 (A > F > Q23, 65.8 min, lost because the
-untolled M5 walk takes 57 St (F) from the A's tolled street walk) needs labels per fare and is left for CL-95.
+untolled M5 walk takes 57 St (F) from the A's tolled street walk) is CL-95: see test_paid_labels.
 
 Without the one-fare search's version, BUG-105's $6 D > E > Q45 > Q17 came only as a $9 trip that walks along the
 street from 7 Av back to 50 St to board the same E it could have changed to at 7 Av. The journey rebuild now changes
 at the station the first train is left at (`_no_backtracking`), so it's the $6 trip again."""
-import unittest
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -152,6 +151,7 @@ class Bug112JourneyTests(SimpleTestCase):
         # C > E > R, $3 in 72.0 min (with #289 and without CL-94: only C > E, $3 in 76.8)
         self.assertEqual(min(m for m, fare in self.options() if fare == 3.0), 72.0)
 
-    @unittest.expectedFailure  # BUG-112 part 1, CL-95: A > F > Q23 (65.8 min) is still hidden by the M5's bus walk
     def test_the_quickest_trip_is_back(self):
+        # A > F > Q23, $6 in 65.8 min: the A's street walk to 57 St, which the M5's untolled bus walk beat to the
+        # station, is kept as paid again (BUG-112 part 1, CL-95)
         self.assertEqual(min(m for m, _ in self.options()), 65.8)

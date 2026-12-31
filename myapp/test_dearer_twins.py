@@ -119,9 +119,10 @@ class MatrixTwinTests(SimpleTestCase):
     def test_a_shorter_walk_for_a_second_fare_stays(self):
         for index in TRADE_OFF_CASES:
             options = self.answer(index)
-            fares = [o["fare"]["total"] for o in options if o["fare"]["total"] in (3.0, 6.0)]
-            self.assertEqual(fares[:2], [3.0, 6.0], index)
-            cheap, dear = (next(o for o in options if o["fare"]["total"] == f) for f in (3.0, 6.0))
+            # The $6 trip that walks less stays beside the $3 one. (Since CL-95, 210 also leads with a $6 E > G > Q,
+            # 14 min sooner than the $3 E > Q: its street walk to the G was hidden by a slower one-fare arrival.)
+            cheap = next(o for o in options if o["fare"]["total"] == 3.0)
+            dear = next(o for o in options if o["fare"]["total"] == 6.0 and o["walk_m"] < cheap["walk_m"])
             self.assertLess(dear["walk_m"], cheap["walk_m"], index)
             self.assertIn(tr.LEAST_WALKING, dear["labels"], index)
 
