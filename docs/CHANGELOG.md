@@ -4,8 +4,8 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
-- Trip planning does less work for the same answers: once a trip to the destination is known, the search no longer rides a train that is already too late to beat it, or boards one that leaves too late (CL-91).
-- Trip planning is quicker again with the same answers (about 8% off the median and 11% off the slowest 5% on the test matrix): the search stops scanning a line once nothing further along it can be boarded, and asks once per line name whether a line may be used (CL-90).
+- Trip planning does less work for the same answers: once a trip to the destination is known, the search no longer rides a train that is already too late to beat it, or boards one that leaves too late (CL-91). Whether that makes plans quicker isn't settled: two paired replays measured 1% and 2.6% off the median.
+- Trip planning does less work with the same answers: the search stops scanning a line once nothing further along it can be boarded, and asks once per line name whether a line may be used. Whether that makes plans quicker isn't settled: one paired replay measured 8% off the median, Codex's samples were mixed (CL-90).
 - Trip planning does a little less work, with the same answers: a request no longer runs the same search twice (a one-ride trip's "without its first line" and "without its last line" searches were one search). 433 fewer searches across the 2,150 test journeys, in 398 of them (CL-89).
 - Trip planning is quicker again (a further 7% off the median and 12% off the slowest 5% on the test matrix), with the same answers: the search skips stops it passes before boarding any train where there is nothing to board from.
 - Trip planning is a little quicker (median about 7% less time per trip on the test matrix), with exactly the same answers: the search no longer asks twice whether each stop it passes can be used, or at all when nothing is excluded, and a step-free trip looks each station up once (CL-88).
