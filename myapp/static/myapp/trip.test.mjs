@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, savedPlanSuits, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, savedPlanSuits, savedStepFree, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
 import { setLang } from './i18n.js';
 import { nyDate } from './ny-time.js';
 
@@ -227,4 +227,33 @@ test('offline, a step-free search uses only a plan saved from a step-free search
   assert.equal(savedPlanSuits(stepFree, { stepFree: false }), true); // a step-free plan suits anyone
   assert.equal(savedPlanSuits({ options: [{}], saved_at: 1 }, { stepFree: true }), false); // an older save that doesn't say
   assert.equal(savedPlanSuits(null, { stepFree: false }), false);
+});
+
+// QA3-18: offline, elevators can't be checked, so a saved plan graded "Step-free" when it was made no longer says so.
+const stepFreeAnswer = (status, label) => ({
+  step_free_request: true, step_free_status: status, elevator_outages_considered: true,
+  options: [{ legs: [], labels: ['fastest', label], accessibility: { status, reasons: [], stations: {}, elevators: [{ station: 'Penn', at: ['8 Av'] }] } }],
+});
+test('a saved step-free plan is shown as not verified, with its elevators unchecked (QA3-18)', () => {
+  const data = {};
+  const store = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+  const [a, b] = [{ id: '317' }, { id: '338' }];
+  savePlan(a, b, stepFreeAnswer('verified', 'step_free'), 1000, store);
+  const kept = savedPlan(a, b, 2000, store);
+  assert.equal(kept.step_free_status, 'unverified');
+  assert.equal(kept.elevator_outages_considered, false);
+  assert.deepEqual(kept.options[0].labels, ['fastest', 'step_free_unverified']);
+  assert.equal(kept.options[0].accessibility.status, 'unverified');
+  assert.equal(kept.options[0].accessibility.elevators[0].outages_unknown, true);
+  assert.ok(stepFreeNotes(kept, kept.options[0]).some((n) => n.key === 'a11y.elevatorAtUnchecked'));
+  assert.equal(savedPlanSuits(kept, { stepFree: true }), true); // still offered to a step-free search
+});
+test('"not step-free" is never softened, and a live or ordinary answer is left alone (QA3-18)', () => {
+  const bad = savedStepFree({ ...stepFreeAnswer('not_step_free', 'not_step_free'), saved_at: 1 });
+  assert.equal(bad.options[0].accessibility.status, 'not_step_free');
+  assert.deepEqual(bad.options[0].labels, ['fastest', 'not_step_free']);
+  const live = stepFreeAnswer('verified', 'step_free');
+  assert.equal(savedStepFree(live), live);
+  const ordinary = { saved_at: 1, options: [{ legs: [], labels: ['fastest'] }] };
+  assert.equal(savedStepFree(ordinary), ordinary);
 });
