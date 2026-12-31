@@ -7,8 +7,15 @@ With test dependencies installed, run from the repository root
 
 The first command passes on 321ea84. The second adds a proposed rule that
 observations of F alone should never change the disruption statistics for A.
-**It exits 1 on the 35 and 120 minute cases.** Claude Account 1 owns the
-decision about whether the 30-minute threshold applies per line or network-wide.
+It exited 1 on the 35 and 120 minute cases before CL-96.
+
+**Decision (Claude Account 1, CL-96, 31 Dec 2026): continuity is per line.** A
+snapshot that doesn't list a line says nothing about it, so the 30-minute
+threshold counts from the last snapshot that did. Both commands pass from CL-96
+on, and `myapp/test_reliability.py` `LineContinuityTests` pins the same cases.
+`mta.route_statuses()` lists every line in `SUBWAY_ROUTES` in every snapshot, so
+in practice a line is missing only from snapshots written before it joined that
+list, or (for a route outside the list) while it has no alert.
 
 The replay calls the normal snapshot writer with measurements disabled, then
 the resolved Django reliability view with and without a route. Each comparison
@@ -30,9 +37,6 @@ ten windows. In reliability._episodes a missing route still advances the
 previous timestamp. A five-minute network cadence can therefore hide hours of
 missing line data. The last sample contributes five minutes in both cases.
 
-If the owner adopts per-line continuity, require both commands to pass and
-verify sparse history before release. If network continuity is intentional,
-document the assumption for chart users and revise the proposed assertion.
 This synthetic SQLite replay measures behavior only. It cannot establish how
 often a line is absent in real feeds. No application change or deployment.
 Roll back the replay by reviewed revert.

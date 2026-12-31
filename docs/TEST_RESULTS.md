@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CL-96 per-line continuity (CX-43) on `main` `6ed3d2d`
+
+Django `manage.py test myapp`: 1,364 OK (8 skipped). `npm test`: 366 pass. `test_reliability`: 7 OK; the 4 new `LineContinuityTests` cover 35- and 120-min gaps bridged by F-only snapshots (2 fail without the fix), 25/30-min gaps that still join, good service in between, and `summary()`. `python docs/sparse-history/replay.py --require-parity`: passes (exited 1 on the 35 and 120 min cases before). Not run: Browser and Journeys (CI), production history.
+
 ## 2026-12-30 · Claude (Account 1) · CL-79 lead rule (ChatGPT/Codex 8218886225) on `main` `15aada2`
 
 Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 OK; the 5 new tests (`OwnStationLeadTests` 299/300 s boundary, equal arrival, fare guard; `DeKalbToJacksonTests`) fail without the change. With #286 merged locally, #286's DeKalb pin passes; its case 1652 pin still changes (A > 2 from Canal St, $3, 69.5 min, beats both old twins at 77.5): to be updated here once #286 is on `main`.
