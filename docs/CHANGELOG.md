@@ -262,6 +262,7 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: on an earlier train than planned, navigation's "get off" alert now comes before your stop. It could come minutes after it.
 - Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
 - Fixed: when bus times are only estimates, as they will be after the bus schedule ends on 2 Jan 2027, navigation shows "Bus around 8:40 (estimated)" and no longer says the bus is 2 minutes away or has left (A4-05).
+- Fixed: navigation no longer picks one of Apple's robotic or novelty voices ("Albert", "Eddy") when the phone has a natural one, for example on a phone set to English (India) (A4-06).
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 
