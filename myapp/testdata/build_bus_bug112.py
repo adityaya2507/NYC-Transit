@@ -1,10 +1,14 @@
-"""Build bus_bug112.json.gz: the slice of the bundled bus timetable that BUG-112's journey uses (CL-95).
+"""Build bus_bug112.json.gz: the slice of the bundled bus timetable that BUG-112's journeys use (CL-95).
 
-Amsterdam Av/W 161 St (404853) -> Yellowstone Blvd/65 Av (552935). The planner only takes bus patterns that
+Amsterdam Av/W 161 St (404853) -> Yellowstone Blvd/65 Av (552935), and CL-93's three fare controls that Codex
+asked CL-95 to keep (#320): W 66 St/Amsterdam Av (403513) -> Jamaica Av/170 St (503406), Bedford Av/Lafayette Av
+(303417) -> Boston Rd/E 165 St (103985), Unionport Rd/Metropolitan Av (103936) -> Batchelder St/Avenue Z (350074).
+The planner only takes bus patterns that
 stop near a trip's start or end (planner._bus_extras), so the slice keeps every pattern with a stop within
 KEEP_METRES of either end, every stop near the ends, and every stop near a kept pattern's stops (the bus-to-bus
-and bus-to-subway walks). Services stay whole, so the slice covers the same dates as its source. With it, the
-journey test no longer depends on the bundled schedule still covering 19 Dec 2026 (Codex on #320).
+and bus-to-subway walks). Each pattern keeps only the trips of services that run on DAYS (the journeys' days,
+plus the day before and after for late and early trips). The services themselves stay whole, so the slice covers the same dates as its source. With it, the
+journey tests no longer depend on the bundled schedule still covering 19 Dec 2026 (Codex on #320).
 
 Run from the repo root: python myapp/testdata/build_bus_bug112.py [source bus.json.gz]
 """
@@ -14,14 +18,16 @@ import math
 import sys
 from array import array
 from base64 import b64decode, b64encode
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).parent
 SOURCE = HERE.parent / "data" / "bus.json.gz"
 TARGET = HERE / "bus_bug112.json.gz"
-ENDS = ("404853", "552935")
-KEEP_METRES = 1500  # beyond planner.END_STOPS_METRES (900): every pattern the search can pick at either end
+ENDS = ("404853", "552935", "403513", "503406", "303417", "103985", "103936", "350074")
+KEEP_METRES = 1000  # beyond planner.END_STOPS_METRES (900): every pattern the search can pick at either end
 NEAR_PATTERN_METRES = 450  # beyond buses.TO_SUBWAY_METRES (400) and BUS_TO_BUS_METRES (200)
+DAYS = ("20261215", "20261216", "20261217", "20261218", "20261219", "20261220")  # the journeys' days and their neighbours
 
 
 def unpack(text):
@@ -65,12 +71,19 @@ def build(source=SOURCE, target=TARGET):
                     keep.add(sid)
     new_ids = [sid for sid in ids if sid in keep] + sorted(keep - set(ids))
     index = {sid: i for i, sid in enumerate(new_ids)}
+    def runs(s):
+        weekdays = {datetime.strptime(d, "%Y%m%d").weekday(): d for d in DAYS}
+        return any(d in s["add"] or (d not in s["remove"] and s["days"][w] == "1" and s["start"] <= d <= s["end"])
+                   for w, d in weekdays.items())
+    running = {sid for sid, s in table["services"].items() if runs(s)}
     patterns = []
     for p in kept:
         q = dict(p)
         q["stops"] = pack([index[ids[i]] for i in unpack(p["stops"])])
-        patterns.append(q)
-    routes = {r for p in kept for r in [p["route"]]}
+        q["trips"] = {sid: v for sid, v in p["trips"].items() if sid in running}
+        if q["trips"]:  # a pattern with no trip on these days is never picked (planner._bus_extras' running())
+            patterns.append(q)
+    routes = {p["route"] for p in patterns}
     out = dict(table, stop_ids=new_ids, stops={sid: stops[sid] for sid in new_ids}, patterns=patterns,
                routes={k: v for k, v in table["routes"].items() if k in routes},
                note="CL-95 test slice of %s for BUG-112's journey; see build_bus_bug112.py" % Path(source).name)

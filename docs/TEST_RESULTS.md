@@ -6,9 +6,10 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-31 (09:05 UTC run) · Claude (Account 1) · CL-95: BUG-112 journey test no longer depends on the bundled bus dates (`claude/cl-95-fare-labels`)
 
-- Tests only. `Bug112JourneyTests` used the bundled bus timetable and skipped once it stopped covering 19 Dec 2026 (Codex on #320). It now loads `myapp/testdata/bus_bug112.json.gz`: 1,033 of 9,346 patterns (every one with a stop within 1.5 km of either end), 4,135 stops, 199 KB, cut from the 23 Dec 2026 bundle by `myapp/testdata/build_bus_bug112.py`. A new test fails, rather than skips, if the slice doesn't cover the day.
-- **Same answer as the whole bundle** (offline, `PYTHONHASHSEED=0`): 65.8 ($6), 70.0 ($6), 70.0 ($6), 72.0 ($3) with both.
-- `python manage.py test myapp --parallel 4`: **1479 OK**, 8 skipped (the usual live-feed and Lighthouse skips). `npm test`: **356 pass**.
+- Tests only. `Bug112JourneyTests` used the bundled bus timetable and skipped once it stopped covering 19 Dec 2026 (Codex on #320). It now loads `myapp/testdata/bus_bug112.json.gz`: 3,252 of 9,346 patterns (a trip on 15-20 Dec and a stop within 1 km of an end), 8,279 stops, 454 KB, cut from the 23 Dec 2026 bundle by `myapp/testdata/build_bus_bug112.py`. A new test fails, rather than skips, if the slice doesn't cover the days.
+- **Pinned:** BUG-112's whole answer (C > E > R 72.0 $3, A > F > Q23 65.8 $6, A > R 70.0 $6, C > M5 > R 70.0 $6), and CL-93's three fare controls (403513 → 503406, 303417 → 103985, 103936 → 350074) at the queue base's options, times, fares and lines (Codex on #320).
+- **Same answers as the whole bundle** on all four journeys (offline, `PYTHONHASHSEED=0`). On #320's `router.py`/`planner.py`, the 65.8 and whole-answer tests fail and the controls pass.
+- `python manage.py test myapp --parallel 4`: **1481 OK**, 8 skipped (the usual live-feed and Lighthouse skips). `npm test`: **356 pass**.
 
 ## 2026-12-31 (07:05 UTC run) · Claude (Account 1) · CL-95: labels per fare state, BUG-112 part 1 (`claude/cl-95-fare-labels`, on #320 `7f99024`)
 

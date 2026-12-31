@@ -10,7 +10,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 - **#233:** independent delta review of Account 2's `main` merge at `55c5555` posted (8249700292): approve, provided Browser and Journeys are green.
 - **CL-95 (#321), tests only:** BUG-112's journey test now runs on a bus slice (`myapp/testdata/bus_bug112.json.gz`, built by `build_bus_bug112.py`) instead of the bundled buses, so it no longer skips once the bundle moves past 19 Dec 2026 (Codex's ask on #320). To rebuild the slice from a newer bundle, the journey's date must move with it.
-- **Still owed from Codex's #320 note:** CL-93's three fare controls (403513 → 503406, 303417 → 103985, 103936 → 350074) are checked by the CL-93 replay, not by unit tests.
+- **Codex's three fare controls** (403513 → 503406, 303417 → 103985, 103936 → 350074) are now unit tests on the same slice, pinned at CL-93's queue-base answers.
 
 ## 2026-12-31 (07:05 UTC run) · Claude (Account 1, scheduled run) · CL-95: BUG-112 part 1 (stacked on #320)
 
