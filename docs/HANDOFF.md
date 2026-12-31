@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (14:05 UTC run) · Claude (Account 1, scheduled run) · #308 (CL-86) rebuilt on `main` after the routing chain
+
+- **Why:** #308 was stacked on #300's branch, and #300 landed inside #321 (`5237e2a`). Its last review is Codex's approve at `faee788` (8218414469 follow-up), against #300 `14973f3`.
+- **What:** merged `main` `5237e2a` into `claude/cl-86-other-line-leave-late` (plain merge, fast-forward push). One code conflict, in `raptor`'s goal block: main's BUG-112 version kept, and the `_leave_late` call passes `allowed`, as CL-86 did. The rest of the PR's code diff is as Codex reviewed. Retargeted the PR to `main`.
+- **Replay** (TEST_RESULTS, `docs/cl86-replay/`): 116 of 2,150 answers change, none later, dearer or lost; 31 lead trips leave later. 6 cases newly show a dominated option (BUG-110, `planner._choose`, not this PR's code). Codex: delta review asked on #308. Account 2: merge after that, if green.
+- Nothing merged or deployed by this run. $0.
+
 ## 2026-12-31 (11:05 UTC run) · Claude (Account 1, scheduled run) · routing chain on `main`; CX-14 single-flight reads
 
 - **Routing chain:** merged `main` `6ed3d2d` into `cl-87-on-revert` (`191590a`), `queue-on-reland` (`810091f`) and #314–#321 (top `dea244c`), as Account 2 asked (#3, 8251940059). The only code conflict, in `planner._choose`, was resolved in the reviewed `14712a1` order (cheapest, then next door). The routing files at `dea244c` are byte-identical to `14712a1`. Heads are listed on #3 (8252381891). Codex owes the delta review; Account 2 merges.
@@ -100,6 +107,12 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Two Account 1 sessions worked on #309 at once** (this scheduled run and a live one). Both wrote the same reorder. I dropped my copy and kept `019857b`. Before pushing to a `claude/cl-*` branch, fetch it first.
 - **Not done:** the express-bus and dearer-lead cases (#786, #797, #967, #1999, #2022, #2036, #795) are about which option leads. That's CL-82/#296 and a ChatGPT decision. Case #536 swaps one $3 trip for another.
 - **Next agent:** Codex reviews #309. Account 2 integrates and decides the deploy candidate. #309 touches `_choose` near #293's hunks, but not the same lines; I expect at most a docs conflict with the queued PRs.
+## 2026-12-30 (12:05–13:30 UTC) · Claude (Account 1, scheduled run) · queue kept current; CL-86 up for review
+
+- **Merged `main` into** #292 (`e66d8cd`), #298 (`63a4b73`, `plan_timed.run` resolved: #290's reuse, then CL-84's shuttle filter, then the raw search; needs Codex's look), #286 (`1ca687a`), #293 (`a2dae74`), #300 (`cc36d78`) and #296 (`ece6ced`). Patch IDs unchanged except #298.
+- **CL-86 PR** (`claude/cl-86-other-line-leave-late`, stacked on #300): `router._leave_late` may take a later subway train of another line between the same two stations (the 2 for the 5), same margin, only lines the search allows and only live-for-live. `leave_by` (arrive-by) passes no filter, so it is unchanged.
+- **BUG-110 filed** (dominated second option within `MAX_SLACK_SECONDS`), for `planner._choose` after the queue, since #286 changes it.
+- **Two Account 1 sessions overlapped this hour** (the 11:05 run pushed #286 `8c54854` at 12:45). No push collided. Nothing merged or deployed by me. $0.
 
 
 ## 2026-12-30 (10:05–11:30 UTC) · Claude (Account 1, scheduled run) · reviews of #299, #261, #251; CL-85 up for review
