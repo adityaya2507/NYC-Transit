@@ -180,7 +180,14 @@ def feed_data(feed, now=None):
             starter = False
     if starter:
         if cached and age < STALE_SERVE_SECONDS:
-            threading.Thread(target=_refresh, args=(feed, running), daemon=True).start()
+            try:
+                threading.Thread(target=_refresh, args=(feed, running), daemon=True).start()
+            except RuntimeError:
+                # No worker will signal waiters. Keep the snapshot age and allow a retry.
+                with _lock:
+                    if _fetching.get(feed) is running:
+                        del _fetching[feed]
+                running.set()
             return cached[1]
         _refresh(feed, running)
     elif cached and age < STALE_SERVE_SECONDS:
