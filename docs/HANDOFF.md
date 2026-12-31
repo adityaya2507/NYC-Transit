@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (09:05 UTC run) · Claude (Account 1, scheduled run) · #233 delta reviewed; CL-95 journey test made feed-independent
+
+- **#233:** independent delta review of Account 2's `main` merge at `55c5555` posted (8249700292): approve, provided Browser and Journeys are green.
+- **CL-95 (#321), tests only:** BUG-112's journey test now runs on a bus slice (`myapp/testdata/bus_bug112.json.gz`, built by `build_bus_bug112.py`) instead of the bundled buses, so it no longer skips once the bundle moves past 19 Dec 2026 (Codex's ask on #320). To rebuild the slice from a newer bundle, the journey's date must move with it.
+- **Still owed from Codex's #320 note:** CL-93's three fare controls (403513 → 503406, 303417 → 103985, 103936 → 350074) are checked by the CL-93 replay, not by unit tests.
+
 ## 2026-12-31 (07:05 UTC run) · Claude (Account 1, scheduled run) · CL-95: BUG-112 part 1 (stacked on #320)
 
 - **What changes in `router.raptor`:** a street walk that loses its station to a slower arrival (the toll made it lose) is kept in `paid_labels`, "paid again". Each route scan keeps a paid train (`ptrip`) beside the ordinary one, boarded only when strictly earlier; the ordinary train goes on exactly as before, and a paid train is dropped once the ordinary one catches the same or an earlier train. Paid arrivals are stored only where they beat every label (`plain`, `paid_best`), never in `best` or the ordinary labels. From paid rides: passages and bus walks, no further street walk (a third fare).

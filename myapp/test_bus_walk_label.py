@@ -119,13 +119,17 @@ class WalkBackToTheSameTrainTests(SimpleTestCase):
 
 
 FIXTURE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
+# The bus patterns this journey can use, cut from the bundled schedule of 23 Dec 2026 (testdata/build_bus_bug112.py),
+# so the test keeps running after the bundled buses move past 19 Dec 2026 (Codex on #320).
+BUS_FIXTURE = Path(__file__).with_name("testdata") / "bus_bug112.json.gz"
 SHIFTED_START, SHIFTED_END = "20260101", "20271231"  # CL-93: the 2017 subway services moved to run beside the buses
 AMSTERDAM_W161, YELLOWSTONE_65 = "404853", "552935"  # bus stops: CL-93's BUG-112 journey
 SAT_1745 = datetime(2026, 12, 19, 17, 45, tzinfo=timetable.NEW_YORK)
 
 
 class Bug112JourneyTests(SimpleTestCase):
-    """The journey itself (CL-93's set-up: 2017 subway timetable moved to December 2026, the bundled buses, offline)."""
+    """The journey itself (CL-93's set-up: 2017 subway timetable moved to December 2026, the buses of 23 Dec 2026's
+    bundle, offline)."""
 
     @classmethod
     def setUpClass(cls):
@@ -134,15 +138,19 @@ class Bug112JourneyTests(SimpleTestCase):
         for s in raw["services"].values():
             s["start"], s["end"], s["add"], s["remove"] = SHIFTED_START, SHIFTED_END, [], []
         cls.table = timetable.Timetable(raw)
-        cls.schedule = buses.current(wait_seconds=60)
+        cls.schedule = buses.load(BUS_FIXTURE)
+
+    def test_the_bus_slice_covers_the_day(self):
+        # Never a skip: if this fails, rebuild the slice from a bundle that covers 19 Dec 2026
+        stamp = SAT_1745.strftime("%Y%m%d")
+        self.assertTrue(self.schedule.first <= stamp <= self.schedule.last)
+        self.assertEqual(self.schedule.reference_day(SAT_1745.date()), (SAT_1745.date(), True))
 
     def options(self):
-        stamp = SAT_1745.strftime("%Y%m%d")
-        if self.schedule is None or not (self.schedule.first or "") <= stamp <= (self.schedule.last or ""):
-            self.skipTest("the bundled bus timetable doesn't cover 19 Dec 2026")
         start, goal = self.schedule.stops[AMSTERDAM_W161][1:3], self.schedule.stops[YELLOWSTONE_65][1:3]
         with patch("myapp.timetable.current", return_value=self.table), \
-                patch.object(timetable, "downloads_allowed", return_value=False):
+                patch.object(timetable, "downloads_allowed", return_value=False), \
+                patch.object(buses, "current", return_value=self.schedule):
             answer = planner.plan_timed(location=start, goal_point=goal, depart=SAT_1745, live=False, table=self.table)
         minutes = lambda o: round((o["arrive_at"] - SAT_1745.timestamp()) / 60, 1)
         return [(minutes(o), o["fare"]["total"]) for o in answer["options"]]

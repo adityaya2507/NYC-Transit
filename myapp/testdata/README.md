@@ -8,3 +8,4 @@ shapes.txt) for `myapp/test_mnr.py`. Stop ids and names follow the real feed's s
 times are invented: it tests the build, not the schedule.
 
 - `nycferry_gtfs/`: a tiny NYC Ferry-style feed (2 routes, 4 landings) for `test_nycferry.py`. Its fare is a test value, not the real price.
+- `bus_bug112.json.gz`: a slice of the bundled bus timetable built 23 Dec 2026 (MTA bus GTFS, public data): the 1,033 patterns with a stop within 1.5 km of Amsterdam Av/W 161 St or Yellowstone Blvd/65 Av, and the stops near them. Made by `build_bus_bug112.py` for `test_bus_walk_label.py`'s BUG-112 journey, so that test still runs after the bundled buses stop covering 19 Dec 2026. On the journey it gives the same four options as the whole bundle.
