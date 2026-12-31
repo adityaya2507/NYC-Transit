@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, savedPlanSuits, savedStepFree, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, savedPlanSuits, savedStepFree, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes, sourceTag, optionCard } from './trip.js';
 import { setLang } from './i18n.js';
 import { nyDate } from './ny-time.js';
 
@@ -256,4 +256,51 @@ test('"not step-free" is never softened, and a live or ordinary answer is left a
   assert.equal(savedStepFree(live), live);
   const ordinary = { saved_at: 1, options: [{ legs: [], labels: ['fastest'] }] };
   assert.equal(savedStepFree(ordinary), ordinary);
+});
+
+test('outdated bus schedules label departure as estimated in sourceTag and avoid duplicate card badge (Jan 2 expiry)', async () => {
+  const { parseHTML } = await import('linkedom');
+  const prevDoc = globalThis.document;
+  const { document } = parseHTML('<!doctype html><html><body></body></html>');
+  globalThis.document = document;
+  try {
+    setLang('en');
+    const depart = 1800000000;
+    const outdatedBusOption = {
+      minutes: 18,
+      leave_at: depart,
+      arrive_at: depart + 1080,
+      bus_schedule_outdated: true,
+      legs: [{ kind: 'ride', mode: 'bus', route: 'M15', depart, arrive: depart + 1080, schedule_outdated: true, from: { id: '400001', name: '1 Av' }, to: { id: '400002', name: '14 St' } }],
+    };
+    const tag = sourceTag(outdatedBusOption);
+    assert.match(tag.textContent, /Bus around .* \(estimated\)/);
+    assert.doesNotMatch(tag.textContent, /\(scheduled\)/);
+
+    const normalBusOption = {
+      ...outdatedBusOption,
+      bus_schedule_outdated: false,
+      legs: [{ ...outdatedBusOption.legs[0], schedule_outdated: false }],
+    };
+    assert.match(sourceTag(normalBusOption).textContent, /Bus at .* \(scheduled\)/);
+
+    const nowCard = optionCard(outdatedBusOption, { statuses: {}, alerts: [], when: { mode: 'now' } });
+    assert.equal(nowCard.querySelectorAll('.freshness-badge[data-freshness="outdated"]').length, 1);
+    assert.equal(nowCard.querySelectorAll('.trip-flag.planned').length, 0, 'avoid duplicate Bus times estimated chip beside freshness badge');
+
+    const laterCard = optionCard(outdatedBusOption, { statuses: {}, alerts: [], when: { mode: 'depart', time: new Date(depart * 1000) } });
+    assert.equal(laterCard.querySelectorAll('.freshness-badge').length, 0);
+    assert.equal(laterCard.querySelectorAll('.trip-flag.planned').length, 1, 'depart-at mode keeps the Bus times estimated chip');
+
+    // Typical-times fallback while timetable loads: no leave_at, so comparisonCard strips .freshness-badge; flag stays.
+    const untimedBusOption = {
+      minutes: 18,
+      bus_schedule_outdated: true,
+      legs: [{ kind: 'ride', mode: 'bus', route: 'M15', schedule_outdated: true, from: { id: '400001', name: '1 Av' }, to: { id: '400002', name: '14 St' } }],
+    };
+    const untimedCard = optionCard(untimedBusOption, { statuses: {}, alerts: [], when: { mode: 'now' } });
+    assert.equal(untimedCard.querySelectorAll('.trip-flag.planned').length, 1, 'untimed outdated bus keeps Bus times estimated flag even in now mode');
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });
