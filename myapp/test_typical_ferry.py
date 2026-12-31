@@ -147,6 +147,7 @@ class TimedFerryWaitWordingTests(SimpleTestCase):
     @classmethod
     def tearDownClass(cls):
         cls.matrix.tearDownClass()
+        cls.matrix.doClassCleanups()  # its database guard is a class cleanup, which tearDownClass doesn't run
         super().tearDownClass()
 
     def test_wait_before_the_boat_is_at_the_landing(self):

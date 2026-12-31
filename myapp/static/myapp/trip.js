@@ -61,6 +61,22 @@ export function savePlan(from, to, result, now = Date.now(), store = globalThis.
   } catch (_) { /* storage full or blocked: nothing to keep */ }
 }
 
+/** Mark a cached itinerary as an offline saved copy and strip stale live/realtime flags. */
+export function markOfflineSavedPlan(result, savedAt) {
+  if (!result) return null;
+  const options = Array.isArray(result.options)
+    ? result.options.map((opt) => ({
+        ...opt,
+        live: false,
+        stale: true,
+        legs: Array.isArray(opt.legs)
+          ? opt.legs.map((leg) => ({ ...leg, live: false, realtime: false }))
+          : opt.legs,
+      }))
+    : result.options;
+  return { ...result, live: false, saved_at: savedAt, options };
+}
+
 /** Whether a saved plan may answer this search offline (A2-20): a step-free search takes only a plan that was
  * itself made step-free. A plan from an ordinary search, or an older save that doesn't say, may use stairs. */
 export function savedPlanSuits(plan, { stepFree } = {}) {
@@ -82,7 +98,7 @@ export function savedPlan(from, to, now = Date.now(), store = globalThis.localSt
     const list = savedPlans(now, store);
     const hit = list.find((p) => p.key === planKey(from, to));
     if (!hit) return null;
-    const plan = { ...hit.result, saved_at: hit.at };
+    const plan = savedStepFree(markOfflineSavedPlan(hit.result, hit.at));
     return filter && !savedPlanSuits(plan, filter) ? null : plan;
   } catch (_) { return null; }
 }
@@ -190,6 +206,27 @@ export const LABELS = ["fastest", "fewest_transfers", "least_walking", "avoids_d
 export const STEP_FREE_VERIFIED = "verified";
 const STATION_NOT_STEP_FREE = "station_not_step_free";
 const ENTRANCE_UNVERIFIED = "entrance_unverified";
+
+/** A saved step-free plan, as honest as it can be offline (QA3-18): its elevators were checked when it was made, not
+ * now, so nothing in it may still read "Step-free". Any other plan comes back as it is. */
+export function savedStepFree(result) {
+  if (!result?.saved_at || !("step_free_status" in result)) return result;
+  const unchecked = (grade) => (grade === STEP_FREE_VERIFIED ? "unverified" : grade);
+  return {
+    ...result,
+    step_free_status: unchecked(result.step_free_status),
+    elevator_outages_considered: false,
+    options: (result.options || []).map((option) => (option.accessibility ? {
+      ...option,
+      labels: (option.labels || []).map((label) => (label === "step_free" ? "step_free_unverified" : label)),
+      accessibility: {
+        ...option.accessibility,
+        status: unchecked(option.accessibility.status),
+        elevators: (option.accessibility.elevators || []).map((elevator) => ({ ...elevator, outages_unknown: true })),
+      },
+    } : option)),
+  };
+}
 
 /**
  * The step-free warnings to show above a chosen option, as [{ key, text }] (most serious first).
