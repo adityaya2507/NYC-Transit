@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CX-14 single-flight reads on `main` `6ed3d2d`
+
+Django `PYTHONHASHSEED=0 manage.py test myapp --parallel 4`: 1,371 OK (8 skipped: PostgreSQL-only and bundled-feed cases, as before). `npm test`: not affected (no JS changed). New `myapp/test_single_flight.py` (11): 6 fail on `main` (8 overlapping alert reads ran 8 SELECTs; diagram, service patterns and calendar each built 8 times; a failing read or build ran 8 times), all pass here; the save-boundary control (a reader after `forget_alerts` runs its own SELECT and the older read never fills the cache) passes on both. Existing `test_alert_cache` and `test_line_dashboard` unchanged and passing. Local timing, 8 threads asking for the A line's diagram right after start-up: 1,889 ms and 8 layout builds on `main`, 256 ms and 1 build here (one run, this container; the first build includes loading station data).
+
 ## 2026-12-30 · Claude (Account 1) · CL-79 lead rule (ChatGPT/Codex 8218886225) on `main` `15aada2`
 
 Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 OK; the 5 new tests (`OwnStationLeadTests` 299/300 s boundary, equal arrival, fare guard; `DeKalbToJacksonTests`) fail without the change. With #286 merged locally, #286's DeKalb pin passes; its case 1652 pin still changes (A > 2 from Canal St, $3, 69.5 min, beats both old twins at 77.5): to be updated here once #286 is on `main`.

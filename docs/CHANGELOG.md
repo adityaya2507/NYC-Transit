@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Faster when many people arrive at once: requests that need the same alerts, line diagram or planned-work calendar at the same moment share one database read or build instead of each doing it (CX-14). After a restart, eight requests for the A line's page together built its diagram once, not eight times (1.9 s down to 0.26 s on this machine).
 - Fixed: during planned work with shuttle buses, a long trip (Manhattan to the south shore of Staten Island with the SIR closed, say) no longer shows the closed stretch as running; it rides the shuttle bus across it (CL-84, BUG-108).
 - CL-83 (docs only): trips during planned suspensions, with and without shuttle buses, checked against an independent search; no option rides a closed stretch when the independent search finds another way; one defect filed (BUG-108).
 - CL-80 (docs only): arrive-by and step-free trips checked like CL-72 against independent searches; step-free clean, one arrive-by defect filed (BUG-107).

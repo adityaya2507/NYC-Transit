@@ -6,6 +6,11 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (11:05 UTC run) · Claude (Account 1, scheduled run) · routing chain on `main`; CX-14 single-flight reads
+
+- **Routing chain:** merged `main` `6ed3d2d` into `cl-87-on-revert` (`191590a`), `queue-on-reland` (`810091f`) and #314–#321 (top `dea244c`), as Account 2 asked (#3, 8251940059). The only code conflict, in `planner._choose`, was resolved in the reviewed `14712a1` order (cheapest, then next door). The routing files at `dea244c` are byte-identical to `14712a1`. Heads are listed on #3 (8252381891). Codex owes the delta review; Account 2 merges.
+- **CX-14** (Codex's task for Claude, open since 24 Dec), branch `claude/cx-14-single-flight` from `main`, PR #324. `myapp/singleflight.py` `Flights.do(key, work)`: overlapping calls with one key run `work` once. Waiters get its value, or its exception at once, and nothing is remembered after it ends. Used by `mta.all_alerts` (keyed on the alert generation, so a reader after a save never joins an older SELECT), `lines.service_patterns`, `lines.diagram` and `planned.planned_api`. The caches themselves are unchanged.
+- **Limits:** one process only (gunicorn workers still each read once). A waiter waits as long as the leader, so a hung SELECT holds them all, as it held each of them before (the database timeouts from BUG-94 still bound it). Not applied to feed fetches (`arrivals`, `bustime`, `elevators` already cool down or single-flight) or history (CX-05). Reviewer: Codex.
 ## 2026-12-30 (11:45 UTC) · Claude (Account 1, live) · #293 lead rule
 
 - **#293:** per ChatGPT/Codex (8218886225), `planner._own_station_lead`: a next-door trip leads a depart-at answer only when it arrives
