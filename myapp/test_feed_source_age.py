@@ -73,6 +73,38 @@ class NewerSnapshotTests(SimpleTestCase):
                 self.assertEqual(arrivals._cache[FEED][1]["timestamp"], made)
                 self.assertIn("F20N", arrivals._cache[FEED][1]["index"])
 
+    def test_a_far_future_download_does_not_evict_a_usable_copy(self):
+        usable = {"timestamp": self.now - 10, "index": {}}
+        for label, raw in (("stamped ahead", fake_feed([("F", [("F20N", 300)])], self.now + AHEAD)),
+                           ("undated", fake_feed([("F", [("F20N", 300)])], 0))):
+            with self.subTest(label):
+                arrivals._cache[FEED] = (self.now - 25, usable)
+                self.refresh(raw)
+                self.assertIs(arrivals._cache[FEED][1], usable)
+                self.assertEqual(arrivals.feed_age(FEED, self.now), 10)
+
+    def test_codex_sequence_a_future_download_between_usable_ones(self):
+        """Codex's sequence on #327: clock T, T+30, T+60, T+90; feeds stamped T-10, T+3630, T+55, T+85.
+        Before, the T+3630 copy was kept and blocked the next two (ages 10, None, None, None)."""
+        clock = self.enterContext(mock.patch.object(arrivals, "time")).time
+        ages = []
+        for offset, made in ((0, -10), (30, 3630), (60, 55), (90, 85)):
+            clock.return_value = self.now + offset
+            self.refresh(fake_feed([("F", [("F20N", 300)])], self.now + made))
+            ages.append(arrivals.feed_age(FEED, self.now + offset))
+        self.assertEqual(ages, [10, 40, 5, 5])  # T-10 kept through the future copy, then T+55 and T+85 replace it
+
+    def test_a_held_far_future_copy_yields_to_the_next_usable_download(self):
+        arrivals._cache[FEED] = (self.now - 25, {"timestamp": self.now + AHEAD, "index": {}})
+        self.refresh(fake_feed([("F", [("F20N", 300)])], self.now - 40))  # older by number, but usable
+        self.assertEqual(arrivals.feed_age(FEED, self.now), 40)
+
+    def test_a_cold_future_only_cache_recovers_on_the_next_usable_download(self):
+        self.refresh(fake_feed([("F", [("F20N", 300)])], self.now + AHEAD))  # nothing better to keep
+        self.assertIsNone(arrivals.feed_age(FEED, self.now))
+        self.refresh(fake_feed([("F", [("F20N", 300)])], self.now - 5))
+        self.assertEqual(arrivals.feed_age(FEED, self.now), 5)
+
     def test_an_undated_copy_is_replaced_by_any_valid_download(self):
         arrivals._cache[FEED] = (self.now - 25, {"timestamp": 0, "index": {}})
         self.refresh(fake_feed([("F", [("F20N", 300)])], self.now - 40))

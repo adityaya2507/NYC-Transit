@@ -234,7 +234,8 @@ def _refresh(feed, event):
     try:
         data = parse_feed_full(fetch_feed(feed), *RAIL_FEEDS.get(feed, ("", LIRR_STATION)))
         with _lock:
-            _cache[feed] = (time.time(), _newer(_cache.get(feed), data))
+            checked = time.time()
+            _cache[feed] = (checked, _newer(_cache.get(feed), data, checked))
     except (OSError, DecodeError, ValueError):
         _failed[feed] = time.time()
     finally:
@@ -243,14 +244,22 @@ def _refresh(feed, event):
         event.set()
 
 
-def _newer(cached, data):
+def _newer(cached, data, now):
     """The snapshot to keep after a download (CX-18). The MTA's servers don't all answer with the same copy, so a
     download can be older, by the feed's own timestamp, than the one we hold. Keep the newer one, or trains would
     jump back to where they were and a departed train would reappear. Either way the download counts as a fresh
-    check of the source (its fetch time is recorded), since nothing newer was there to be had."""
-    held = (cached or (None, {}))[1].get("timestamp")
-    stamp = data.get("timestamp")
-    return cached[1] if held and stamp and stamp < held else data
+    check of the source (its fetch time is recorded), since nothing newer was there to be had.
+
+    Only timestamps source_age accepts are compared (Codex on #327): a copy with no date, or stamped past the
+    clock-skew allowance, never outranks a usable one, so a far-future download can't evict a good copy and a
+    far-future copy held from earlier yields to the next usable download instead of blocking it until our clock
+    catches up. When neither is usable, the download is kept."""
+    held = (cached or (None, None))[1]
+    if held is None or source_age(held, now) is None:
+        return data
+    if source_age(data, now) is None:
+        return held
+    return held if data["timestamp"] < held["timestamp"] else data
 
 
 def source_age(data, now):
