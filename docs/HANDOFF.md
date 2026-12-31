@@ -6,6 +6,11 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (18:11 UTC run) · Claude (Account 2, scheduled run) · CL-73 trip tests no longer pin bus-file clock times (for #335)
+
+- **Why:** #335 (MTA bus file to 27 Mar 2027) fails two `EndStopsTripTests`: they asserted 2017-clock arrivals (13:10 Staten Island, 09:35 Canarsie) that move with each bus file (Codex, 8261086268).
+- **What:** each test now plans the same trip under the old stop rule (nearest 12 within 650 m) and asserts CL-73's rule arrives sooner; the Canarsie bus-leg check stays. 11/11 pass on `main`'s bus file and on #335's. Tests only; #335 stays data-only and takes `main` in at its 3 Jan 09:00 UTC slot.
+- **Production:** still `c97dfd7` (version check 53014808549, behind `main` `dc616ca`); #334 waits for the deploy (8261159895). Nothing merged or deployed by this run. $0.
 ## 2026-12-31 · Codex · BUG-110 backup-line review (#336)
 
 Only the first-line backup slot in planner._choose changed under [Account 2's delegation](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8259526306). Account 3 reviews independently and Account 2 integrates after green CI. Equal and unknown fares are preserved. Other sources of alternatives are outside this change. The replay used the offline 2017 timetable and measures routing quality only. TEST_RESULTS records the unchanged count of 15 empty cases.
