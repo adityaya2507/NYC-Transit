@@ -17,6 +17,7 @@ INF = float("inf")
 MAX_ROUNDS = 5  # four changes is plenty for anywhere in the city
 CHANGE_SECONDS = 120  # getting from one train to another in the same station, unless Options says otherwise
 STREET_WALK_TOLL_SECONDS = 1200  # walking out of the system mid-trip means paying again
+BUS_WALK = "bus"  # the `inside` of a walk to or from a bus stop (planner._bus_extras): no toll, bus transfers are free
 # "Leave later" (_leave_late) keeps this much more than the change time or walk on a connection it moves, so a
 # train a minute or two late still makes it (CL-37). Never a reason to take a train earlier than RAPTOR's.
 LEAVE_LATE_SPARE_SECONDS = 120
@@ -43,6 +44,11 @@ class Route:
     # No fare to board it (the Staten Island Ferry): walking out of the system to it isn't paying again, so a
     # street walk to one of its stops is not charged STREET_WALK_TOLL_SECONDS for boarding it (BUG-99, CL-75).
     free: bool = False
+    # Whether its trains' times never step back along the stops (every timetable pattern; a live feed may not). Then a
+    # train that reaches a stop no earlier than the trip already found to the goal reaches every later stop no
+    # earlier either, so the search leaves it there (CL-91). None: not worked out yet (`_steady`, the first time the
+    # search scans it, so routes built for a request and never scanned cost nothing).
+    steady: bool = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         if not self.index:
@@ -64,6 +70,9 @@ class Options:
     # stations and stops each carry the walk from them, so walking to one stop to walk on from it is one walk
     # from the station, and only its last part would be counted and shown (BUG-83, CL-59).
     goal_by_street_walk: bool = True
+    # (station, station) -> whether a street walk between them is no second fare (the MTA's free out-of-system
+    # transfers, planner's `_free_street_walk`). Only used to tell which trips pay twice (CL-95, `_pays_twice`).
+    free_street_walk: object = None
 
 
 def build_routes(timetable, day, live_trips=(), live_until=None, cancelled=None):
@@ -114,10 +123,14 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     options = options or Options()
     allowed = options.allowed or (lambda route: True)
     boardable = options.boardable or (lambda station: True)
+    # The scan below visits about a million stops per trip, so it asks the filter once per stop, and not at all when
+    # there's none (CL-88: about 7% of the median planning time went on these calls).
+    stop_filter = options.boardable
     change = options.change or (lambda station, same_direction: CHANGE_SECONDS)
     # The search asks for the same change times over and over (1.7 million calls for one arrive-by trip from
     # Pelham Bay Park to South Ferry, ~1,200 distinct answers), so remember them for this search (A2-16).
     change_memo = {}
+    allowed_memo = {}  # route name -> allowed: asked once per search, not once per route pattern per round
     closed_stops = options.closed_stops or {}
     labels = [{}]  # per round: station -> (time, parent)
     best = {}
@@ -137,6 +150,28 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
     free_stops = {sid for r in routes if r.free for sid in r.stops}
     free_labels = [{}]
     free_best = {}
+    # Labels per fare state (CL-95, BUG-112 part 1). `best` adds STREET_WALK_TOLL_SECONDS to a street walk between
+    # rides, so a slower arrival that pays no second fare keeps the station; but one label per station then drops the
+    # street walk for good, even when the trip it leads to is the quickest (A > F > Q23: the untolled M5 bus walk took
+    # 57 St from the A's street walk, though the walk gets there 9 minutes sooner). Such a walk is kept in `paid_labels`
+    # ("paid again"), when it gets there strictly sooner than every label the station has. Its trains ride on in that
+    # state: their arrivals are kept there too, never in `best` or the ordinary labels, so they take no station from a
+    # one-fare trip (what went wrong in CL-94's first try). A paid trip ends a round's answer only when it reaches the
+    # goal strictly sooner. `plain_best`: the earliest real arrival (no toll added) of the ordinary labels of earlier
+    # rounds; `plain` adds this round's, which a later walk can still replace (a street walk's label, replaced by a
+    # slower walk that pays no toll, is the case this is for: it moves to the paid labels).
+    paid_search = options.street_walks
+    paid_labels = [{}]
+    paid_best = {}
+    plain_best = {}
+    if paid_search:
+        for sid, label in labels[0].items():
+            plain_best[sid] = label[0]
+
+    def plain(sid, current):
+        label = current.get(sid)
+        held = plain_best.get(sid, INF)
+        return label[0] if label is not None and label[0] < held else held
 
     # Without street walks into a goal (options.goal_by_street_walk False), the arrivals that may end the trip are
     # kept apart from the labels transfers use: a quicker walk to a bus stop must not erase the ride to it (Codex
@@ -156,21 +191,33 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                 found = (label[0] + walk, sid)
         return found
 
-    def eligible(goal_labels, sid, arrive, label):
-        if sid in goals and arrive < goal_best.get(sid, INF):
-            goal_best[sid] = arrive
+    def eligible(goal_labels, sid, arrive, label, best_at=goal_best):
+        if sid in goals and arrive < best_at.get(sid, INF):
+            best_at[sid] = arrive
             goal_labels[sid] = label
+
+    paid_goal_best = {}  # the same for arrivals that paid again (CL-95), kept apart in paid_goal_labels
 
     for k in range(1, options.max_rounds + 1):
         previous, current = labels[k - 1], {}
+        previous_get, best_get = previous.get, best.get
         labels.append(current)
         free_previous, free_current = free_labels[k - 1], {}
         free_labels.append(free_current)
-        queue = {}
+        paid_previous, paid_current = paid_labels[k - 1], {}
+        paid_labels.append(paid_current)
+        paid_improved = set()
+        paid_goal_labels = {}
+        queue = {}  # route index -> [first, last] index of its stops marked last round
         for sid in marked:
             for ri, i in serving.get(sid, ()):
-                if i < queue.get(ri, INF):
-                    queue[ri] = i
+                span = queue.get(ri)
+                if span is None:
+                    queue[ri] = [i, i]
+                elif i < span[0]:
+                    span[0] = i
+                elif i > span[1]:
+                    span[1] = i
         improved = set()
         goal_labels = {}
         goal_rides = {}  # rides to a goal, or to a station with a passage to one, that `best` didn't take
@@ -179,36 +226,77 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         # of two equally quick ways to a station, the first one scanned wins. Without a fixed order, the same
         # request could get different options on different workers or after a restart.
         for ri in sorted(queue):
-            first = queue[ri]
+            first, last = queue[ri]
             r = routes[ri]
-            if not allowed(r.route):
+            ok = allowed_memo.get(r.route)
+            if ok is None:
+                ok = allowed_memo[r.route] = bool(allowed(r.route))
+            if not ok:
                 continue
             trip, board, via = None, None, None  # via: the untolled walk it boarded from, if not previous's label
+            # A train boarded from a label that has paid again (CL-95), strictly earlier than the ordinary one; via is
+            # that label. Kept beside the ordinary train, which goes on exactly as without it.
+            ptrip, pboard, pvia = None, None, None
             starts_, offsets = r.starts, r.offsets
             # Live trains really run where the feed says; shuttle buses (CL-38) run where the trains don't.
             shut = None if r.live or r.mode == "shuttle" else closed_stops.get(r.route)
-            for i in range(first, len(r.stops)):
-                sid = r.stops[i]
-                if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
-                    trip = None
+            stops, no_dropoff, no_pickup, trips = r.stops, r.no_dropoff, r.no_pickup, len(starts_)
+            free_walks = free_previous if r.free else None
+            steady = r.steady
+            if steady is None:
+                steady = r.steady = _steady(offsets)
+            for i in range(first, len(stops)):
+                sid = stops[i]
+                # Not on a train yet, and nothing here to board from: this stop can change nothing (CL-88). Most stops
+                # the scan visits are like this, so they skip the filter and the label lookups below.
+                if trip is None and ptrip is None and sid not in previous and \
+                        (free_walks is None or sid not in free_walks) and sid not in paid_previous:
+                    if i > last:
+                        break  # past the last stop marked last round, not on a train: nothing further can board
                     continue
-                if trip is not None and i not in r.no_dropoff:
+                if shut and sid in shut:  # the line isn't running here: the ride ends before it, none starts here
+                    trip = ptrip = None
+                    continue
+                usable = stop_filter is None or stop_filter(sid)
+                if trip is not None:
                     arrive = starts_[trip] + offsets[i]
-                    if arrive < best_goal and boardable(sid):
+                    if arrive >= best_goal:
+                        # No earlier than the trip already found: on a steady pattern, so is every stop further on,
+                        # and every later train. Leave it (CL-91); an earlier train boarded further on still counts.
+                        if steady:
+                            trip = None
+                    elif i not in no_dropoff and usable:
                         ride = (arrive, ("ride", ri, trip, board, i) + ((via,) if via else ()))
                         if by_ride_only:
                             eligible(goal_labels, sid, arrive, ride)
-                        if arrive < best.get(sid, INF):
+                        if arrive < best_get(sid, INF):
                             best[sid] = arrive
                             current[sid] = ride
                             improved.add(sid)
                         elif by_ride_only and (goal_labels.get(sid) is ride or sid in feeds_goal) and \
                                 arrive < goal_rides.get(sid, (INF,))[0]:
                             goal_rides[sid] = ride
-                if boardable(sid) and i not in r.no_pickup:
+                if ptrip is not None:
+                    if trip is not None and trip <= ptrip:
+                        ptrip = None  # the ordinary train has caught up with it: the same train, one fare less
+                    else:
+                        arrive = starts_[ptrip] + offsets[i]
+                        if arrive >= best_goal:
+                            if steady:
+                                ptrip = None
+                        elif i not in no_dropoff and usable:
+                            ride = (arrive, ("ride", ri, ptrip, pboard, i, pvia))
+                            if by_ride_only:
+                                eligible(paid_goal_labels, sid, arrive, ride, paid_goal_best)
+                            # Kept apart: only where it gets there strictly sooner than any label does.
+                            if arrive < plain(sid, current) and arrive < paid_best.get(sid, INF):
+                                paid_best[sid] = arrive
+                                paid_current[sid] = ride
+                                paid_improved.add(sid)
+                if usable and i not in no_pickup:
                     # The earliest train this stop's labels can catch: (trip index, untolled walk it boarded from or None).
                     catch = None
-                    label = previous.get(sid)
+                    label = previous_get(sid)
                     if label is not None:
                         came = label[1]
                         if came[0] == "ride":
@@ -221,7 +309,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                             ready = label[0]
                         if trip is None or ready <= starts_[trip] + offsets[i]:
                             catch = (bisect_left(starts_, ready - offsets[i]), None)
-                    walked_in = free_previous.get(sid) if r.free else None
+                    walked_in = free_walks.get(sid) if free_walks is not None else None
                     if walked_in is not None:
                         # The untolled walk (CL-75) boards only a strictly earlier sailing than the label above can, change
                         # time included (a train that gets in first can still be ready later). On the same sailing the
@@ -230,8 +318,24 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                         j = bisect_left(starts_, walked_in[0] - offsets[i])
                         if catch is None or j < catch[0]:
                             catch = (j, walked_in)
-                    if catch is not None and catch[0] < len(starts_) and (trip is None or catch[0] < trip):
+                    if catch is not None and catch[0] < trips and (trip is None or catch[0] < trip) and \
+                            not (steady and starts_[catch[0]] + offsets[i] >= best_goal):  # too late to help (CL-91)
                         trip, board, via = catch[0], i, catch[1]
+                    paid_in = paid_previous.get(sid)
+                    if paid_in is not None:
+                        # Paid again (CL-95): boards only a train strictly earlier than the ordinary one, change time
+                        # included, like the untolled walk above.
+                        ready = paid_in[0]
+                        if paid_in[1][0] == "ride":
+                            key = (sid, routes[paid_in[1][1]].direction == r.direction)
+                            seconds = change_memo.get(key)
+                            if seconds is None:
+                                seconds = change_memo[key] = change(*key)
+                            ready += seconds
+                        j = bisect_left(starts_, ready - offsets[i])
+                        if j < trips and (trip is None or j < trip) and (ptrip is None or j < ptrip) and \
+                                not (steady and starts_[j] + offsets[i] >= best_goal):
+                            ptrip, pboard, pvia = j, i, paid_in
         # Walk on from wherever a train got us. Walks start from the *train* arrival at each
         # station (a snapshot), never from another walk: walk labels store their time without
         # the street-walk toll while `best` includes it, so chaining walks within a round could
@@ -240,14 +344,39 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         walked = set()
         froms = [(sid, label, True) for sid, label in rides_here.items()]
         froms += [(sid, label, False) for sid, label in goal_rides.items()]  # these only end trips
+        # And from trains that paid again (CL-95): on through the station or to a bus stop, still in that state. Not
+        # out along the street: that would be a third fare.
+        froms += [(sid, paid_current[sid], "paid") for sid in sorted(paid_improved)]
         for sid, ride_label, onward in froms:
             t = ride_label[0]
+            bus_again = None  # whether a bus walk from this ride pays again (asked once, if it walks to a bus stop)
             for other, minutes, inside in walks.get(sid, ()):
                 if not inside and not options.street_walks and other not in free_stops:
                     continue
                 if not (boardable(sid) and boardable(other)) and options.boardable:
                     continue
-                arrive = t + minutes * 60 + options.passage_extra + (0 if inside else STREET_WALK_TOLL_SECONDS)
+                toll = 0 if inside else STREET_WALK_TOLL_SECONDS
+                if onward == "paid":
+                    if not inside:
+                        continue
+                    arrive = t + minutes * 60 + options.passage_extra
+                    if by_ride_only and inside is True and arrive < best_goal:
+                        eligible(paid_goal_labels, other, arrive, (arrive, ("walk", sid, inside, ride_label)), paid_goal_best)
+                    if arrive < min(plain(other, current), paid_best.get(other, INF), best_goal):
+                        paid_best[other] = arrive
+                        paid_current[other] = (arrive, ("walk", sid, inside, ride_label))
+                        walked.add(other)
+                    continue
+                if inside == BUS_WALK and not options.street_walks and other not in free_stops:
+                    if bus_again is None:
+                        bus_again = _bus_changes(ride_label, labels, k, routes) > 0
+                    if bus_again:
+                        # A second change to or from a bus (C > M5 > R) pays again: a one-fare search doesn't take it, or
+                        # its arrival would take the R's stations from C > E > R, which is one fare (BUG-112). The usual
+                        # search still may, untolled: such a trip can be the quickest (D > E > Q45 > Q17 for $6). A walk
+                        # to a free route (the Staten Island Ferry) is no change: S51 > SIF > M15 is one fare.
+                        continue
+                arrive = t + minutes * 60 + options.passage_extra + toll
                 if onward and not inside and other in free_stops:  # for boarding a free route only (CL-75)
                     untolled = arrive - STREET_WALK_TOLL_SECONDS
                     # Not compared with `best`: an earlier ordinary arrival there may be a ride that still needs its
@@ -264,20 +393,107 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                     continue  # transfers go on from the label `best` kept
                 if arrive < best.get(other, INF) and arrive < best_goal:
                     best[other] = arrive
-                    current[other] = (arrive - (0 if inside else STREET_WALK_TOLL_SECONDS),
-                                      ("walk", sid, inside, ride_label))
+                    held = current.get(other)
+                    current[other] = (arrive - toll, ("walk", sid, inside, ride_label))
                     walked.add(other)
-        marked = improved | walked
-        found = goal_time(goal_labels if by_ride_only else current)
+                    if paid_search and held is not None and held[1][0] == "walk" and held[0] < arrive - toll and \
+                            held[0] < min(plain_best.get(other, INF), paid_best.get(other, INF)):
+                        # A tolled street walk loses the station to a slower walk with no toll: kept as paid (CL-95).
+                        paid_best[other] = held[0]
+                        paid_current[other] = held
+                elif paid_search and toll and arrive - toll < min(plain(other, current), paid_best.get(other, INF),
+                                                                  best_goal):
+                    # The toll lost it the station, but it gets there sooner than any label does: kept as paid (CL-95).
+                    paid_best[other] = arrive - toll
+                    paid_current[other] = (arrive - toll, ("walk", sid, inside, ride_label))
+                    walked.add(other)
+        marked = improved | walked | paid_improved  # a paid train may be the only one there (Codex on #321)
+        if paid_search:
+            for sid, label in current.items():
+                if label[0] < plain_best.get(sid, INF):
+                    plain_best[sid] = label[0]
+        ends = goal_labels if by_ride_only else current
+        found = goal_time(ends)
+        journey = None
         if found and found[0] < best_goal:
+            journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]], ends[found[1]]),
+                                       boardable, change, walks, options.passage_extra)
+        paid_ends = paid_goal_labels if by_ride_only else paid_current
+        paid_found = goal_time(paid_ends) if paid_ends else None
+        if paid_found and paid_found[0] < (found[0] if journey else best_goal):
+            # Against this round's ordinary answer, or else the last journey found: the one it has to beat
+            if journey:
+                ref, ref_twice = found[0], _pays_twice(journey["parts"], options.free_street_walk)
+            else:
+                ref, ref_twice = best_goal, bool(journeys) and _pays_twice(journeys[-1]["parts"], options.free_street_walk)
+            if ref_twice or paid_found[0] + STREET_WALK_TOLL_SECONDS < ref:
+                found = paid_found
+                journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]],
+                                                        paid_ends[found[1]]), boardable, change, walks, options.passage_extra)
+        if journey:
             best_goal = found[0]
-            start = goal_labels[found[1]] if by_ride_only else None
-            journey = _no_backtracking(_reconstruct(labels, k, found[1], routes, goals[found[1]], start), boardable, change,
-                                        walks, options.passage_extra)
             journeys.append(_leave_late(journey, change, routes, serving, closed_stops, allowed))
         if not marked:
             break
     return journeys
+
+
+def _pays_twice(parts, free_street_walk=None):
+    """Whether a journey pays a second fare (CL-95): it walks along the street from one subway train to another
+    (not one of the MTA's free out-of-system transfers, `free_street_walk`), or changes to or from a bus twice
+    (A > M5 > R), which the usual search doesn't toll. A walk to or from a free route (the Staten
+    Island Ferry) is no change. Judged on the journey as rebuilt (`_no_backtracking` can turn a street walk back to
+    the same train into a change inside the station). A trip that paid again beats such a trip by getting there
+    sooner; a one-fare trip only by STREET_WALK_TOLL_SECONDS, the toll `best` charges a street walk at the station
+    it walks to."""
+    before, street, bus_walks, changes = None, False, False, 0  # before: the last paid ride
+    for p in parts:
+        if p[0] == "ride":
+            if p[1].free:
+                continue
+            if before is not None and street and before[1].mode == p[1].mode == "subway":
+                return True
+            if before is not None and bus_walks:
+                changes += 1
+                if changes > 1:
+                    return True
+            before, street, bus_walks = p, False, False
+        elif p[0] == "walk" and before is not None:
+            street = street or (not p[5] and not (free_street_walk and free_street_walk(p[1], p[2])))
+            bus_walks = bus_walks or p[5] == BUS_WALK
+    return False
+
+
+def _bus_changes(ride_label, labels, k, routes):
+    """The changes to or from a bus made by the end of this ride (in round k, BUG-112): walks via a bus stop between two
+    paid rides. One fare covers one; a second (subway > bus > subway, bus > subway > bus) pays again. A free ride (the
+    Staten Island Ferry) in between doesn't count as a ride: S51, the ferry and the M15 is one change, and one fare."""
+    count, paid_after, bus_walk_since = 0, False, False
+    label = ride_label
+    for _ in range(MAX_RECONSTRUCT_STEPS):
+        parent = label[1]
+        if parent[0] == "ride":
+            _, ri, _trip, board, _i, *via = parent
+            r = routes[ri]
+            if not r.free:
+                if bus_walk_since and paid_after:
+                    count += 1
+                paid_after, bus_walk_since = True, False
+            k -= 1
+            label = via[0] if via else labels[k].get(r.stops[board])
+            if label is None:
+                break
+        elif parent[0] == "walk":
+            bus_walk_since = bus_walk_since or parent[2] == BUS_WALK
+            label = parent[3]
+        else:
+            break
+    return count
+
+
+def _steady(offsets):
+    """Whether times never step back along a pattern's stops (CL-91)."""
+    return all(offsets[n] <= offsets[n + 1] for n in range(len(offsets) - 1))
 
 
 def _no_backtracking(journey, boardable, change, walks=None, passage_extra=0):
@@ -301,7 +517,9 @@ def _no_backtracking(journey, boardable, change, walks=None, passage_extra=0):
             continue
         _, r1, t1, i1, j1 = parts[n]
         _, r2, t2, i2, j2 = parts[n + gap]
-        for x in range(i1 + 1, j1):
+        # Across a walk, the station the first train is left at counts too (BUG-112): the D to 7 Av, a street walk to
+        # 50 St and the E back through 7 Av is one change at 7 Av, on the same E, and one fare.
+        for x in range(i1 + 1, j1 + (gap == 2)):
             sid = r1.stops[x]
             if not boardable(sid) or x in r1.no_dropoff:
                 continue

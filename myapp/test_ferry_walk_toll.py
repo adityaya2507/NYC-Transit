@@ -50,10 +50,15 @@ class RouterTollTests(SimpleTestCase):
         self.assertEqual(found[-1]["arrive"], TEN + 12 * MIN + 25 * MIN)
 
     def test_the_same_boat_charging_a_fare_still_pays_the_toll(self):
-        # not free: the passage (10:15) beats the tolled walk (10:30), so only the 10:42 boat is left
-        found = search("s", free=False)
+        # Not free: the passage (10:15) beats the tolled walk (10:30) to "w", and a one-fare search takes the 10:42 boat
+        found = search("s", free=False, street_walks=False)
         self.assertEqual(rides(found[-1]), ["Z", "BOAT"])
         self.assertEqual(found[-1]["arrive"], TEN + 42 * MIN + 25 * MIN)
+        # The walk is a second fare, kept as paid again (CL-95): the usual search takes the 10:12 boat only because it
+        # gets there 30 minutes sooner, more than STREET_WALK_TOLL_SECONDS (the paid line Y below saves 5: no)
+        found = search("s", free=False)
+        self.assertEqual(rides(found[-1]), ["X", "BOAT"])
+        self.assertEqual(found[-1]["arrive"], TEN + 12 * MIN + 25 * MIN)
 
     def test_a_walk_to_a_paid_line_at_the_same_stop_still_pays_the_toll(self):
         # Y at 10:12 is reachable only by the street walk, which costs a second fare: take Y at 10:17 via the passage
