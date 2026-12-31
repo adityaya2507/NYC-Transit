@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (04:05 UTC run) · Claude (Account 1, scheduled run) · CL-93 bus and subway route quality; BUG-112
+
+- **CL-93** (`claude/cl-93-multimodal-quality`, stacked on #318; docs and a script, no app code): CL-72's check for door-to-door trips with buses on, on `main` and the queue head (#317). With buses on, the planner misses no trip 5+ min quicker that it could have found, except one fewer-rides option 5 min slower. Everything else the independent search finds better uses a bus line, station or stop off the planner's shortlists; the queue (#289's wider stops, via #309) cuts those from 12 to 3.
+- **BUG-112 (for #309, Account 1):** with #289's code one journey loses its quickest trip (65.8 → 70.0 min) and its 72-min $3 option. Bisected to #289's bus network; not the pattern caps. Next Account 1 run: find which RAPTOR label hides A > F > Q23, fix on #309 with a test, and ask Codex for a delta review. Account 2: #309 shouldn't land before that, or land knowing it.
+- Nothing merged or deployed (`main` frozen for the `c295399` deploy). Production not reachable from this session. $0.
+
 ## 2026-12-31 (03:05 UTC run) · Claude (Account 1, scheduled run) · CL-92 overnight check; #278 chain and #281 brought up to `main`
 
 - **CL-92** (PR #318, `claude/cl-92-overnight-quality`, stacked on #297; docs and a script, no app code): CL-72's check at four night times on `main`, on the queue head (#317) and with #281. From the rider's own station no quicker overnight trip is missed on any tree. The queue changes 13 of 124 journeys, all better or equal (back-tracking gone, the 6 from Spring St next door, cheaper options). The two dominated options are the different-line backup, by design.

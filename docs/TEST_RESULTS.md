@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CL-93 bus and subway route quality (docs only; base `main` `c295399`)
+
+- `python docs/cl93-multimodal/check.py` (125 door-to-door journeys between bus-stop corners, seeds 20261233/20261234; Wed 16 Dec 2026 08:15/13:00/23:40, Sat 19 Dec 17:45; bundled buses, 2017 subway timetable moved to 2026-27; offline, `PYTHONHASHSEED=0`, ~160 s): on `main` 279 options, 0 / 1 missing using only what the planner considers, 12 / 4 missing off its shortlists, 14 extra change (all off the shortlists), 7 dominated, 0 back-tracking. On the queue head (#317 `c749326`): 300 options, 0 / 1 and 3 / 0 missing, 7 extra change, 7 dominated; 58 journeys change, 23 quicker, 6 get a $3 option, 1 slower (BUG-112), 2 lose a much slower cheaper option (CL-87's slack).
+- BUG-112 bisected by running the one journey on 7 queue heads (`596a6a5`, `6fdf75b`, `a2dae74`, `63a4b73`, `4b6b604`, `14973f3`, `0093779`).
+- `python manage.py test myapp` and `npm test`: not rerun (no app code changed; this branch's `myapp/` equals `main`'s).
+- Not run here: any phone, production (not reachable from this session).
+
 ## 2026-12-31 · Claude (Account 1) · CL-92 overnight route quality (docs only; base `main` `c295399`)
 
 - `python docs/cl92-overnight/check.py` (CL-72's check at Wed 01:30, Thu 03:30, Sat 02:15, Sun 04:40; seeds 20261231/20261232; 124 journeys; 2017 timetable, buses off): on `main` 2 back-tracking, 2 dominated, 0 missing from the rider's own station, 5 missing and 7 extra change next door. On the queue head (#317 `c749326`): back-tracking 0, next-door missing 2; 13 journeys change, none for the worse. Queue + #281's `fares.py`: 8 Staten Island journeys go from $6 to $3 on at least one option.
