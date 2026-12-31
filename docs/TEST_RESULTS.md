@@ -5,7 +5,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-31 · Claude (Account 1) · CL-92 overnight route quality (docs only; base `main` `c295399`)
 
-- `python docs/cl92-overnight/check.py` (CL-72's check at Wed 01:30, Thu 03:30, Sat 02:15, Sun 04:40; seeds 20261231/20261232; 124 journeys; 2017 timetable, buses off): on `main` 2 back-tracking, 2 dominated, 0 missing from the rider's own station, 5 missing and 7 extra change next door. On the queue head (#317 `c749326`): back-tracking 0, next-door missing 2; 13 journeys change, none for the worse. Queue + #281's `fares.py`: 8 Staten Island journeys go from $6 to $3 on at least one option.
+- `python docs/cl92-overnight/check.py` (CL-72's check at Wed 01:30, Thu 03:30, Sat 02:15, Sun 04:40; seeds 20261231/20261232; 124 journeys; 2017 timetable, buses off): on `main` 2 back-tracking, 2 dominated, 0 missing from the rider's own station, 5 missing and 7 extra change next door. On the queue head (#317 `c749326`): back-tracking 0, next-door missing 2; 15 journeys change (13 option sets, 2 order only); quickest arrival same on 123, quicker on 1; cheapest fare same on 119, $3 instead of $6 on 5. Queue + #281's `fares.py`: 8 Staten Island journeys go from $6 to $3 on at least one option.
 - `python manage.py test myapp` on #281 after merging `main` (`claude/cl-74-fare-audit`): **1330 OK**, 8 skipped. On the queue head with #281's `myapp/` diff applied: **1463 OK**, 8 skipped.
 - `npm test`: 363 pass (no JS change).
 - Not run here: any phone, production (not reachable from this session).

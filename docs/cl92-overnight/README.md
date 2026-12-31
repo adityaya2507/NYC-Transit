@@ -39,11 +39,20 @@ Three trees, same sample:
 | Extra change (all next door) | 6 / 1 | 6 / 1 | 6 / 1 |
 | Long walk, no trip (both) | 0 | 0 | 0 |
 
-**From the rider's own station the planner misses no quicker overnight trip, on any of the three trees.**
+**From the rider's own station the planner misses no quicker overnight trip, on any of the three trees**, by CL-72's
+test: a trip with at most four rides arriving at least 5 min sooner than anything shown with as few rides, within
+10 min of the quickest shown, walking at most 5 min more.
 
-### main → queue: 13 of 124 journeys change, none for the worse
+### main → queue: 15 of 124 journeys change (13 in the options shown, 2 in their order only)
 
-No option arrives later, no journey loses its quickest or its cheapest option, and no fare goes up.
+Measured per journey: the quickest arrival shown is the same on 123 and 26 min instead of 37 on 1 (Bowery → 96 St);
+the cheapest fare shown is the same on 119 and $3 instead of $6 on 5. Neither is worse on any journey.
+
+The two order-only changes (Codex on #318) put a trip with one more ride first, at the same arrival and fare, with
+less walking: 2 Av → Nostrand Av, Sat 02:15 (F > 4, 192 m, before the 4 from Bleecker St, 493 m; 50 min), and
+28 St → Bay Terrace, Wed 01:30 (four rides, 128 m, before three rides, 570 m; 119 min).
+
+The 13 set changes:
 
 - **Back-tracking gone (CL-85, #300):** Prospect Av → Beverley Rd, Thu 03:30, "R to DeKalb Av, Q back through
   Atlantic Av" is dropped (the N > Q at Atlantic Av, same arrival, stays). Great Kills → Sheepshead Bay, Wed 01:30: the
