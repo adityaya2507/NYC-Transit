@@ -161,6 +161,12 @@ class AlertReadTests(TransactionTestCase):
         self.assertIsNone(mta._alerts_cache["alerts"])
 
 
+def snapshot(serial):
+    rows = mta.AlertSnapshot()
+    rows.serial = serial
+    return rows
+
+
 class PlannedCalendarTests(SimpleTestCase):
     def setUp(self):
         planned._answers.clear()
@@ -170,7 +176,7 @@ class PlannedCalendarTests(SimpleTestCase):
         gate = Gate(result='{"days": []}')
         factory = RequestFactory()
         with patch.object(views, "refresh_if_stale", return_value=None), \
-                patch.object(planned, "all_alerts", return_value=[]), \
+                patch.object(planned, "all_alerts", return_value=snapshot(1)), \
                 patch.object(planned, "_planned_body", gate):
             results = run_together(lambda: planned.planned_api(factory.get("/api/planned/?borough=Queens")),
                                    gate, getattr(planned, "_flights", None))
