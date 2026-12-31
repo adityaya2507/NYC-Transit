@@ -486,3 +486,14 @@ test('BCP-47 script/extension region guard rejects zh-Hant-HK/MO (auto & saved) 
   v.say('下一站下车');
   assert.equal(spoken[1].voice.voiceURI, 'tingting-cn', 'saved zh-Hant-MO preference is rejected for zh-CN');
 });
+
+test('set.voiceSample across all six languages is a neutral status phrase without turn directions', async () => {
+  const { LANGUAGES } = await import('./i18n.js');
+  const { NAV_STRINGS } = await import('./i18n-nav.js');
+  const forbidden = /(?:turn right|turn left|200 feet|times sq|gira a la derecha|向右转|时报广场|ডানে ঘুরে|vire adwat|поверните направо)/i;
+  for (const code of Object.keys(LANGUAGES)) {
+    const sample = NAV_STRINGS[code]['set.voiceSample'];
+    assert.ok(sample && sample.length > 8, `${code} has non-empty neutral preview`);
+    assert.doesNotMatch(sample, forbidden, `${code} preview must not sound like a live turn command`);
+  }
+});
