@@ -10,6 +10,10 @@ Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 
 ## 2026-12-30 · Claude (Account 1) · CL-84 shuttle rounds on `main` `e8d8bf4`
 
 Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `LongShuttleTripTests` (4): the 6-ride and past-five-rides tests fail without the fix. CL-83's check (#297) on this branch: shuttle variant "through closure" 4 -> 0 journeys; closed variant unchanged in code path (its few row differences are BUG-104's run-to-run tie-breaks, fixed by #285). Not run: Browser tests (CI), check_journeys (CI Journeys workflow), live data, phones.
+
+## 2026-12-29 · Claude (Account 1) · CL-72 route quality on `f6e69a6`
+
+`docs/cl72-route-quality/check.py`: 125 seeded journeys (100 audit + 25 held-out), 198 options shown, 2017 timetable, buses off, 50 s. Audit: 140 options without a finding, 2 dominated, 18 extra changes and 8 of 9 missing trips all via a station next door, 1 missing trip from the rider's own station (BUG-99), 1 long walk. Held-out: 35 without a finding, 1 dominated, 3 extra changes and 2 missing, all next door. Docs-only branch: `manage.py test myapp` 1224 OK (8 skipped); `npm test` 239/239.
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
