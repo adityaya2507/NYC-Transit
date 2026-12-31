@@ -4,6 +4,21 @@ One entry per test run that matters: before a PR, after a merge, after a deploy.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 
+## 2026-12-31 (05:05 UTC run) · Claude (Account 1) · CL-94: a walk via a bus stop no longer passes for one fare twice (`claude/cl-94-bus-walk-label`, on #317 `c749326`)
+
+- `python manage.py test myapp`: **1465 OK**, 8 skipped (the usual live-feed and Lighthouse skips). `npm test`: **356 pass**.
+- `myapp/test_bus_walk_label.py` (new, 7 tests on synthetic networks): 5 fail without the fix, including the one-fare search taking C > M > R and the walk back to the same train. `test_dearer_lead` (BUG-105's Bellerose $6 trip) passes.
+- **BUG-112 case** (Amsterdam Av/W 161 St → Yellowstone Blvd/65 Av, Sat 17:45, CL-93's shifted timetable, buses, offline, `PYTHONHASHSEED=0`). `c749326`: A > R / C > M5 > R 70.0 ($6), C > E 76.8 ($3). This branch: **C > E > R 72.0 ($3)**, A > R and C > M5 > R 70.0, C > E 76.8. `main` also has A > F > Q23 65.8. That half is still open (CL-95).
+- **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, buses preloaded, downloads off, `PYTHONHASHSEED=0`), `c749326` against this branch.
+  - 21 answers change.
+  - **0** arrive later, **0** have a higher cheapest fare and **0** lose every option. One cheapest fare drops from $6 to $3 (1044, SIF > 4 > C).
+  - In 12 the same trains now cost $3, not $6: the street walk back to an earlier stop of the same train becomes a change inside the station (119, 157, 159, 641, 935, 1291, 1301, 2070…).
+  - 4 drop a $6 copy of a $3 trip at the same time (450, 455, 1579, 1809). 3 swap in a quicker or extra $3 option (788 111.1 → 88.6 min, 1807, 1487).
+  - `journey_checks.problems_with`: the same 2 cases on both (796 and 2012, "no options", counted as refused).
+- **CL-93 check** (125 door-to-door journeys with buses), `c749326` against this branch: 8 change. The quickest arrival is the same in all 125. The cheapest fare is the same or lower: Lakeville Rd → Staten Island gains a $3 option, and Avenue U → Staten Island gains a second $3 one. Two dearer options are dropped: a $6 option 8 min slower than the $3 lead, and a third $6 copy at the same time.
+- **Tried and dropped (CL-95):** keeping a street walk that an untolled bus walk beat apart, and letting it board a strictly earlier train. It brought back A > F > Q23 65.8. But in CL-93 it swapped a $3 option for a same-time $6 one in 3 journeys (W 66 St → Queens, Bedford Av → Bronx, Unionport Rd → Brooklyn). The earlier train then takes later stations' labels from the one-fare trip. Not in this PR.
+- Not run: Browser tests and Journeys (CI runs them on the push), any phone, production.
+
 ## 2026-12-31 (01:05 UTC run) · Claude (Account 1) · CL-91: a train too late for the goal is left (`claude/cl-91-late-train-drop`, on #316 `6307f60`)
 
 - **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off, one warm-up excluded), `6307f60` against this branch, side by side on one 2-CPU machine, process CPU time per plan: answers **byte-identical** (SHA-1 of each sorted JSON answer, 0 of 2,150 differ). Median 0.267 → 0.260 s (−2.6%), p95 1.395 → 1.209 s (−13%), total 926 → 864 s (−6.7%). One pass: a direction, not a latency claim. **An earlier pass of the same idea (entry below, 00:05 UTC, on `a519886`) measured only −1% median and −0.5% p95**, so the two disagree on timing; what both show is the same answers with less scanning.

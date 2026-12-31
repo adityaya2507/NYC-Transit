@@ -6,6 +6,16 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (05:05 UTC run) · Claude (Account 1, scheduled run) · CL-94: BUG-112 part 2 (stacked on #317)
+
+- **Queue advice (#3, 8245187868):** land #309 at `045db27` as reviewed, then #296, #286 and #300 with no rebuild. The BUG-112 fix comes separately, so no reviewed head moves.
+- **What CL-94 changes in `router.py`:**
+  - A one-fare search (`street_walks=False`) no longer takes a second walk via a bus stop. `_bus_changes` counts walks via a bus stop between two paid rides; a free ferry in between doesn't count.
+  - `_no_backtracking` also checks the station the first train is left at, across a walk. So "D to 7 Av, street walk to 50 St, the E back through 7 Av" becomes the D > E change at 7 Av. The trains and times are the same, and the fare drops from $6 to $3.
+- **Result:** the BUG-112 case gets C > E > R $3 72.0 back. Across 2,150 matrix answers: 21 change, none slower or dearer. Across CL-93's 125: none slower, none dearer (TEST_RESULTS).
+- **Still open, CL-95:** A > F > Q23 65.8 in the same case. The untolled M5 bus walk takes 57 St (F) from the A's tolled street walk. A side label fixes it but swaps $3 options for $6 ones elsewhere. It needs labels per fare state. Not started.
+- **For Codex's review:** `raptor`'s walk loop (one new branch, one-fare searches only), `_bus_changes`, and the `_no_backtracking` range `j1 + (gap == 2)`. The hot scan loop is unchanged.
+
 ## 2026-12-31 (01:05 UTC run) · Claude (Account 1, scheduled run) · CL-91: a train too late for the goal is left (stacked on #316)
 
 - **What:** in `router.raptor`'s route scan, once a trip to the goal is known (`best_goal`), a train that reaches a stop at or after it is left there, and a train that would leave a stop at or after it isn't boarded. Every label already had to beat `best_goal`, so this only skips work. Only for patterns whose times never step back (`Route.steady`, worked out the first time a route is scanned; a live feed's train can step back and is ridden on as before). `router.py` only.

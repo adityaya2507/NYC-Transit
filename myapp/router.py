@@ -17,6 +17,7 @@ INF = float("inf")
 MAX_ROUNDS = 5  # four changes is plenty for anywhere in the city
 CHANGE_SECONDS = 120  # getting from one train to another in the same station, unless Options says otherwise
 STREET_WALK_TOLL_SECONDS = 1200  # walking out of the system mid-trip means paying again
+BUS_WALK = "bus"  # the `inside` of a walk to or from a bus stop (planner._bus_extras): no toll, bus transfers are free
 # "Leave later" (_leave_late) keeps this much more than the change time or walk on a connection it moves, so a
 # train a minute or two late still makes it (CL-37). Never a reason to take a train earlier than RAPTOR's.
 LEAVE_LATE_SPARE_SECONDS = 120
@@ -274,12 +275,23 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         froms += [(sid, label, False) for sid, label in goal_rides.items()]  # these only end trips
         for sid, ride_label, onward in froms:
             t = ride_label[0]
+            bus_again = None  # whether a bus walk from this ride pays again (asked once, if it walks to a bus stop)
             for other, minutes, inside in walks.get(sid, ()):
                 if not inside and not options.street_walks and other not in free_stops:
                     continue
                 if not (boardable(sid) and boardable(other)) and options.boardable:
                     continue
-                arrive = t + minutes * 60 + options.passage_extra + (0 if inside else STREET_WALK_TOLL_SECONDS)
+                toll = 0 if inside else STREET_WALK_TOLL_SECONDS
+                if inside == BUS_WALK and not options.street_walks and other not in free_stops:
+                    if bus_again is None:
+                        bus_again = _bus_changes(ride_label, labels, k, routes) > 0
+                    if bus_again:
+                        # A second change to or from a bus (C > M5 > R) pays again: a one-fare search doesn't take it, or
+                        # its arrival would take the R's stations from C > E > R, which is one fare (BUG-112). The usual
+                        # search still may, untolled: such a trip can be the quickest (D > E > Q45 > Q17 for $6). A walk
+                        # to a free route (the Staten Island Ferry) is no change: S51 > SIF > M15 is one fare.
+                        continue
+                arrive = t + minutes * 60 + options.passage_extra + toll
                 if onward and not inside and other in free_stops:  # for boarding a free route only (CL-75)
                     untolled = arrive - STREET_WALK_TOLL_SECONDS
                     # Not compared with `best`: an earlier ordinary arrival there may be a ride that still needs its
@@ -296,8 +308,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                     continue  # transfers go on from the label `best` kept
                 if arrive < best.get(other, INF) and arrive < best_goal:
                     best[other] = arrive
-                    current[other] = (arrive - (0 if inside else STREET_WALK_TOLL_SECONDS),
-                                      ("walk", sid, inside, ride_label))
+                    current[other] = (arrive - toll, ("walk", sid, inside, ride_label))
                     walked.add(other)
         marked = improved | walked
         found = goal_time(goal_labels if by_ride_only else current)
@@ -310,6 +321,33 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         if not marked:
             break
     return journeys
+
+
+def _bus_changes(ride_label, labels, k, routes):
+    """The changes to or from a bus made by the end of this ride (in round k, BUG-112): walks via a bus stop between two
+    paid rides. One fare covers one; a second (subway > bus > subway, bus > subway > bus) pays again. A free ride (the
+    Staten Island Ferry) in between doesn't count as a ride: S51, the ferry and the M15 is one change, and one fare."""
+    count, paid_after, bus_walk_since = 0, False, False
+    label = ride_label
+    for _ in range(MAX_RECONSTRUCT_STEPS):
+        parent = label[1]
+        if parent[0] == "ride":
+            _, ri, _trip, board, _i, *via = parent
+            r = routes[ri]
+            if not r.free:
+                if bus_walk_since and paid_after:
+                    count += 1
+                paid_after, bus_walk_since = True, False
+            k -= 1
+            label = via[0] if via else labels[k].get(r.stops[board])
+            if label is None:
+                break
+        elif parent[0] == "walk":
+            bus_walk_since = bus_walk_since or parent[2] == BUS_WALK
+            label = parent[3]
+        else:
+            break
+    return count
 
 
 def _steady(offsets):
@@ -338,7 +376,9 @@ def _no_backtracking(journey, boardable, change, walks=None, passage_extra=0):
             continue
         _, r1, t1, i1, j1 = parts[n]
         _, r2, t2, i2, j2 = parts[n + gap]
-        for x in range(i1 + 1, j1):
+        # Across a walk, the station the first train is left at counts too (BUG-112): the D to 7 Av, a street walk to
+        # 50 St and the E back through 7 Av is one change at 7 Av, on the same E, and one fare.
+        for x in range(i1 + 1, j1 + (gap == 2)):
             sid = r1.stops[x]
             if not boardable(sid) or x in r1.no_dropoff:
                 continue

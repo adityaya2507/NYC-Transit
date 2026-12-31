@@ -1,0 +1,114 @@
+"""CL-94 / BUG-112: a walk via a bus stop no longer passes for one fare twice.
+
+With #289's route-aware stops, Amsterdam Av/W 161 St -> Yellowstone Blvd/65 Av (Sat 17:45) lost C > E > R for $3
+(72.0 min). `router.raptor` adds STREET_WALK_TOLL_SECONDS to a street walk between rides, but not to a walk to or from
+a bus stop: one fare covers a change to or from a bus. A one-fare search (no street walks) took C > M5 > R, which
+changes to and from a bus twice and pays $6, and its arrival took the R's stations from C > E > R. A one-fare search
+now leaves a second walk via a bus stop out. The other half of BUG-112 (A > F > Q23, 65.8 min, lost because the
+untolled M5 walk takes 57 St (F) from the A's tolled street walk) needs labels per fare and is left for CL-95.
+
+Without the one-fare search's version, BUG-105's $6 D > E > Q45 > Q17 came only as a $9 trip that walks along the
+street from 7 Av back to 50 St to board the same E it could have changed to at 7 Av. The journey rebuild now changes
+at the station the first train is left at (`_no_backtracking`), so it's the $6 trip again."""
+from django.test import SimpleTestCase
+
+from myapp import router
+
+TEN = 10 * 3600
+MIN = 60
+BUS = router.BUS_WALK
+
+
+def rides(journey):
+    return [p[1].route for p in journey["parts"] if p[0] == "ride"]
+
+
+def twice_network():
+    """From "a" the C reaches "x" at 10:05 and "z" at 10:10. A bus walk from "x" to the M (10:06, at "b2" 10:12), a bus
+    walk on to "y" (10:13) and the R (10:14, at "g" 10:24): C > M > R changes to and from a bus twice. Or the E from
+    "z" (10:12, at "g" 10:27): one fare."""
+    routes = [
+        router.Route("C", "S", ["a", "x", "z"], [0, 5 * MIN, 10 * MIN], [TEN]),
+        router.Route("M", "S", ["b1", "b2"], [0, 6 * MIN], [TEN + 6 * MIN], mode="bus"),
+        router.Route("R", "S", ["y", "g"], [0, 10 * MIN], [TEN + 14 * MIN]),
+        router.Route("E", "S", ["z", "g"], [0, 15 * MIN], [TEN + 12 * MIN]),
+    ]
+    walks = {"x": [("b1", 1, BUS)], "b2": [("y", 1, BUS)]}
+    return routes, router.index_routes(routes), walks
+
+
+def twice_search(goal="g", street_walks=True):
+    routes, serving, walks = twice_network()
+    return router.raptor(routes, serving, walks, [("a", 0)], {goal: 0}, TEN, router.Options(street_walks=street_walks))
+
+
+class SecondBusTransferTests(SimpleTestCase):
+    def test_a_one_fare_search_doesnt_change_to_and_from_a_bus(self):
+        found = twice_search(street_walks=False)
+        self.assertEqual(rides(found[-1]), ["C", "E"])
+        self.assertFalse(any(rides(j) == ["C", "M", "R"] for j in found))
+
+    def test_a_one_fare_search_still_changes_to_a_bus_once(self):
+        found = twice_search(goal="b2", street_walks=False)
+        self.assertEqual(rides(found[-1]), ["C", "M"])
+
+    def test_the_trip_that_pays_again_is_still_offered_when_quicker(self):
+        # Tolled like a street walk, not forbidden: nothing else reaches "y", so C > M > R is still the quickest
+        found = twice_search()
+        self.assertEqual(rides(found[-1]), ["C", "M", "R"])
+        self.assertEqual(found[-1]["arrive"], TEN + 24 * MIN)
+
+    def test_counting_changes_to_and_from_a_bus(self):
+        routes, _, _ = twice_network()
+        c = (TEN + 5 * MIN, ("ride", 0, 0, 0, 1))  # the C from "a" (a start) to "x"
+        to_bus = (TEN + 6 * MIN, ("walk", "x", BUS, c))
+        m = (TEN + 12 * MIN, ("ride", 1, 0, 0, 1))  # the M from "b1"
+        labels = [{"a": (TEN, ("start", 0))}, {"x": c, "b1": to_bus}, {"b2": m}]
+        self.assertEqual(router._bus_changes(c, labels, 1, routes), 0)
+        self.assertEqual(router._bus_changes(m, labels, 2, routes), 1)  # C, a bus walk, M: one change
+        labels[1]["b1"] = (TEN, ("start", 0))  # the M boarded at the start
+        self.assertEqual(router._bus_changes(m, labels, 2, routes), 0)
+
+    def test_a_free_boat_between_two_buses_is_one_change(self):
+        # S51 > SIF > M15 (matrix case 535): one fare, so a one-fare search may still walk on to the M15
+        routes = [
+            router.Route("S51", "N", ["s", "b1"], [0, 10 * MIN], [TEN], mode="bus"),
+            router.Route("SIF", "N", ["sg", "wh"], [0, 25 * MIN], [TEN + 15 * MIN], free=True),
+            router.Route("M15", "N", ["b2", "g"], [0, 20 * MIN], [TEN + 45 * MIN], mode="bus"),
+        ]
+        walks = {"b1": [("sg", 2, BUS)], "wh": [("b2", 3, BUS)]}
+        found = router.raptor(routes, router.index_routes(routes), walks, [("s", 0)], {"g": 0}, TEN,
+                              router.Options(street_walks=False))
+        self.assertEqual(rides(found[-1]), ["S51", "SIF", "M15"])
+
+
+class WalkBackToTheSameTrainTests(SimpleTestCase):
+    """4 Av-9 St -> Bellerose (BUG-105's example): the D to 7 Av, a street walk to 50 St and the E back through 7 Av
+    paid a second fare for the train it could have changed to at 7 Av. The one-fare search used to find the in-station
+    change only because it took D > E > Q45 > Q17's second bus change for one fare; now the rebuild finds it."""
+
+    def search(self):
+        routes = [
+            router.Route("D", "S", ["a", "s7"], [0, 5 * MIN], [TEN]),  # at 7 Av 10:05
+            router.Route("E", "S", ["s50", "s7", "g"], [0, 2 * MIN, 22 * MIN], [TEN + 8 * MIN]),  # 7 Av 10:10
+        ]
+        walks = {"s7": [("s50", 2, False)]}
+        return router.raptor(routes, router.index_routes(routes), walks, [("a", 0)], {"g": 0}, TEN)
+
+    def test_changes_at_the_station_instead_of_walking_back(self):
+        journey = self.search()[-1]
+        self.assertEqual([p[0] for p in journey["parts"]], ["start", "ride", "ride"])
+        e = journey["parts"][-1]
+        self.assertEqual(e[1].stops[e[3]], "s7")
+        self.assertEqual(journey["arrive"], TEN + 30 * MIN)
+
+    def test_keeps_the_walk_when_the_change_is_too_short(self):
+        slow = lambda station, same_direction: 6 * MIN  # ready at 10:11, after the E leaves 7 Av
+        routes = [
+            router.Route("D", "S", ["a", "s7"], [0, 5 * MIN], [TEN]),
+            router.Route("E", "S", ["s50", "s7", "g"], [0, 2 * MIN, 22 * MIN], [TEN + 8 * MIN]),
+        ]
+        walks = {"s7": [("s50", 2, False)]}
+        journey = router.raptor(routes, router.index_routes(routes), walks, [("a", 0)], {"g": 0}, TEN,
+                                router.Options(change=slow))[-1]
+        self.assertIn("walk", [p[0] for p in journey["parts"]])
