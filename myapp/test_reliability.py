@@ -37,3 +37,32 @@ class ReliabilityTests(TestCase):
         self.assertEqual(data["days"], 30)
         self.assertIn("A", data["lines"])
         self.assertIn("method", data)
+
+
+class RepeatedHourTests(TestCase):
+    """CX-42: on 1 Nov 2026 New York's 01:00 happens twice (EDT, then EST)."""
+
+    def rows(self):
+        from datetime import datetime, timezone as dt_timezone
+        rows = []
+        for hour, status in ((5, "Delays"), (6, "Good Service")):  # 01:00 EDT, then 01:00 EST
+            for minute in (0, 5, 10):
+                rows.append((datetime(2026, 11, 1, hour, minute, tzinfo=dt_timezone.utc), {"A": status}))
+        return rows
+
+    def test_each_physical_hour_keeps_its_samples(self):
+        points = reliability.series(self.rows(), "hour", "A")
+        self.assertEqual([(p["t"], p["n"], p["line"]) for p in points], [
+            ("2026-11-01T01:00:00-04:00", 3, 1.0),
+            ("2026-11-01T01:00:00-05:00", 3, 0.0),
+        ])
+
+    def test_the_day_is_still_one_local_day(self):
+        points = reliability.series(self.rows(), "day", "A")
+        self.assertEqual([(p["t"], p["n"], p["line"]) for p in points], [("2026-11-01T00:00:00-04:00", 6, 0.5)])
+
+    def test_spring_forward_hours_in_order(self):
+        from datetime import datetime, timezone as dt_timezone
+        rows = [(datetime(2026, 3, 8, h, m, tzinfo=dt_timezone.utc), {"A": "Good Service"}) for h in (6, 7) for m in (0, 5, 10)]
+        self.assertEqual([p["t"] for p in reliability.series(rows, "hour", "A")],
+                         ["2026-03-08T01:00:00-05:00", "2026-03-08T03:00:00-04:00"])
