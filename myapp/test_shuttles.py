@@ -188,7 +188,10 @@ class PlannerTests(SimpleTestCase):
         with patch.object(planner, "_passage_starts", return_value=[]):
             options = self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=gtfs("110"))["options"]
         self.assertEqual(options[0]["fare"]["total"], 3.0, [(o["routes"], o["fare"]["total"]) for o in options])
-        self.assertTrue(any(o["fare"]["total"] == 6.0 and tr.FASTEST in o["labels"] for o in options[1:]))
+        # The $6.00 trip is still offered, after it. (CL-79: the D from 42 St-Bryant Pk next door, then the A and the
+        # shuttle, is also $3.00 and 6 minutes sooner still, so it, not the $6.00 trip, is now the fastest.)
+        self.assertTrue(any(o["fare"]["total"] == 6.0 for o in options[1:]))
+        self.assertTrue(all(o["fare"]["total"] == 3.0 for o in options if tr.FASTEST in o["labels"]))
 
     def test_across_the_work_back_onto_the_train_for_one_fare(self):
         # Cathedral Pkwy (110 St) to 215 St, two stops past the closed stretch: quicker than the A and a walk.
