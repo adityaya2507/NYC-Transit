@@ -1,15 +1,15 @@
 {
  "files": {
   "bus.json.gz": {
-   "built": "2026-12-23T16:36:54",
-   "bytes": 1303536,
+   "built": "2026-12-31T17:23:22",
+   "bytes": 1301995,
    "covers": [
-    "20261008",
-    "20270102"
+    "20270102",
+    "20270327"
    ],
    "licence": "Data: MTA static GTFS (buses by borough + MTA Bus Co)",
    "rebuild": "python manage.py build_bus_data",
-   "sha256": "0e81aed2af40dca38478562379e3d9bd3f39262f17470321c1aa773d43d60bc1",
+   "sha256": "de40bf25da59caec7f6b67e45e5c83763909080e95b3f123db7fb53826f707fb",
    "source": [
     "b",
     "busco",
@@ -59,15 +59,15 @@
    "source": "NYC Department of City Planning, Borough Boundaries (clipped to shoreline), NYC Open Data 7t3b-ywvw"
   },
   "lirr.json.gz": {
-   "built": "2026-12-23T04:58:21-05:00",
-   "bytes": 25944,
+   "built": "2026-12-31T12:23:24-05:00",
+   "bytes": 26691,
    "covers": [
-    "20261222",
+    "20261229",
     "20270228"
    ],
    "licence": "Data: MTA static GTFS (LIRR)",
    "rebuild": "python manage.py build_lirr_data",
-   "sha256": "4383ebcf28595739a912439b3b837b3f0f6f0e5f2425fdbb7771c72b39be92b6",
+   "sha256": "61e95bf96b003be3109ea8f19c21303694bbb9c8e9a34ab9dd5dc98e3f309db7",
    "source": "https://rrgtfsfeeds.s3.amazonaws.com/gtfslirr.zip"
   },
   "mnr.json.gz": {
