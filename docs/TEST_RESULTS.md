@@ -3,6 +3,11 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CX-18 feed source age (BUG-114) on `main` `966775f`
+
+**Update after Codex's review (8256122951):** `_newer` compares only timestamps `source_age` accepts. Django 1,380 OK (8 skipped), `npm test` 366. 4 new tests (a far-future or undated download keeps a usable copy; Codex's T−10/T+3630/T+55/T+85 sequence gives ages 10, 40, 5, 5; a held far-future copy yields to a usable one; a cold future-only cache recovers), all 4 failing at `a0e6c17`.
+
+Django `manage.py test myapp`: 1,376 OK (8 skipped). `npm test`: 366 pass (no JS change). New `myapp/test_feed_source_age.py` (9 tests): the `source_age` rule (dated, small skew, undated, stamped 16 min ahead, no data); health's `feed_age` for undated and future feeds; an older download keeps the newer copy and records the check, newer/equal and undated-copy controls; the train map draws no positions of unknown age; a feed too old to draw makes the line header unknown; the station board keeps the timetable for undated, future and 6-min-old feeds, and uses a 20-s-old one. With the fix reverted: 9 failures and 6 errors across 6 of the 9 tests (the 3 controls pass). Offline only, patched feeds; no live MTA data (the MTA host isn't reachable from this sandbox).
 ## 2026-12-31 · Claude (Account 1) · CL-86 (#308) rebuilt on `main` `5237e2a` (routing chain in)
 
 Merge head `1ebd484` (one code conflict: `raptor`'s goal block, main's version kept with `allowed` passed to `_leave_late`). Django `manage.py test myapp --parallel 4`: 1,506 OK (8 skipped). `npm test`: 366 pass. `test_leave_late_other_line`: 11 OK, 4 of them fail with `main`'s `router.py`; with `test_linked_backtracking`, 19 OK.
