@@ -38,6 +38,9 @@ jobs:
           curl -s -m 60 $B/static/myapp/nav-core.js | grep -c "export function nextLive" | sed 's/^/nav-core nextLive exports: /'
           for f in ny-time.js departure-board.js walk.js nav-live.js css-balance.test.mjs; do curl -s -m 60 -o /dev/null -w "static $f %{http_code}\n" $B/static/myapp/$f; done
           echo "--- release-gate replays ---"
+          D10=$(TZ=America/New_York date -d 'tomorrow 10:00' +%s)
+          trip C14_gov_island_timesq_1000 "lat=40.6895&lon=-74.0168&to=317&depart=$D10"
+          trip gov_island_whitehall_1000 "lat=40.6895&lon=-74.0168&to_lat=40.7013&to_lon=-74.0130&depart=$D10"
           trip C12_jersey_city_wtc "lat=40.7178&lon=-74.0431&to_lat=40.7127&to_lon=-74.0119"
           trip C14_governors_island_timesq "lat=40.6895&lon=-74.0168&to=317"
           trip C09_t4_to_timesq "lat=40.6441&lon=-73.7822&to=317"
