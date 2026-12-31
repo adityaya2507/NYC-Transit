@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CX-18 feed source age (BUG-114) on `main` `966775f`
+
+Django `manage.py test myapp`: 1,376 OK (8 skipped). `npm test`: 366 pass (no JS change). New `myapp/test_feed_source_age.py` (9 tests): the `source_age` rule (dated, small skew, undated, stamped 16 min ahead, no data); health's `feed_age` for undated and future feeds; an older download keeps the newer copy and records the check, newer/equal and undated-copy controls; the train map draws no positions of unknown age; a feed too old to draw makes the line header unknown; the station board keeps the timetable for undated, future and 6-min-old feeds, and uses a 20-s-old one. With the fix reverted: 9 failures and 6 errors across 6 of the 9 tests (the 3 controls pass). Offline only, patched feeds; no live MTA data (the MTA host isn't reachable from this sandbox).
+
 ## 2026-12-31 · Claude (Account 1) · CL-97 repeated November hour (CX-42) on `main` `6ed3d2d`
 
 Django `manage.py test myapp`: 1,363 OK (8 skipped). `npm test`: 366 pass (no JS change). `RepeatedHourTests` (3): November's two 01:00 hours as separate points (fails without the fix), the day still one local day, March's 01:00 → 03:00 in order. `python docs/history-contract/replay.py --fold`: passes (exited 1 before); without `--fold`: passes. Not run: Browser and Journeys (CI), the chart on a device.

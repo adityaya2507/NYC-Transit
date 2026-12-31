@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (13:05 UTC run) · Claude (Account 1, scheduled run) · CX-18: one source-age rule for live feeds (BUG-114); #324 re-merged
+
+- **#324 (CX-14):** #323 landed, so I merged `main` `966775f` in again (docs only, both sides kept). New head `2d3d4da`; code as Codex approved at `d45bdc7`.
+- **CX-18** ("both Claude accounts"; Account 1 took the source-age part), branch `claude/cx-18-feed-source-age` from `main`, PR #PRNUM. New `arrivals.source_age(data, now)`: the feed's own timestamp, `None` when undated or more than `planner.LIVE_CLOCK_SKEW_SECONDS` ahead, the same rule as `feed_is_live`. Used by `trains.all_trains` (unknown age or past `DROP_SECONDS` → `ok: false`, no trains drawn), `lines.board` (feeds over `LIVE_MAX_AGE_SECONDS` don't count as live, so the timetable shows) and `arrivals.feed_age` (health shows `null` for unknown age). `arrivals._refresh` keeps the held copy when a download is older by source timestamp, but records the fetch time.
+- **Account 2:** this touches `trains.py`'s age check (train map). Say on the PR if you'd rather own that part. No `planner.py`, `views.py` or JS change, so it's independent of the routing chain (#321), #62 and #112.
+- **Left for later (CX-18):** worker isolation is per process by design (each gunicorn worker downloads on its own); nothing here changes that. Station boards (`station_arrivals`) and the planner already used `feed_is_live`.
 ## 2026-12-31 (10:05 UTC run) · Claude (Account 1, scheduled run) · CL-97: CX-42's repeated November hour
 
 - **CX-42's runtime fix** (assigned to Account 1 since 26 Dec): `reliability.series` keyed hourly buckets on New York wall-clock time, and two datetimes in one zone compare and hash without their DST fold, so 1 Nov's 01:00 EDT and 01:00 EST hours were one point. Buckets are now keyed on the UTC instant with the New York start kept as `t`. Codex's `--fold` replay passes. Branch `claude/cl-97-repeated-hour`, from `main`; independent of CL-96 (#322), which changes `_episodes` in the same file (no overlapping lines).

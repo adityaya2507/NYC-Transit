@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed: the live train map, line pages and the health check no longer treat a live feed of unknown age (no timestamp, or stamped ahead of our clock) as fresh; a line's station board falls back to the timetable when its feed is over 5 minutes old, a line whose feed is too old to draw says its trains are unknown rather than "0", and a copy of a feed from one MTA server that's older than the one we have no longer replaces it (CX-18, BUG-114).
 - Fixed: on the night the clocks go back, a line's hourly reliability chart shows both 1 AM hours, each with its own samples, instead of merging them into one (CL-97, CX-42).
 - Fixed: line reliability no longer joins two separate disruptions into one long one when that line went unrecorded between them; a line's own gap of over 30 minutes ends its disruption, whatever other lines were recorded (CL-96, CX-43).
 - Fixed: during planned work with shuttle buses, a long trip (Manhattan to the south shore of Staten Island with the SIR closed, say) no longer shows the closed stretch as running; it rides the shuttle bus across it (CL-84, BUG-108).

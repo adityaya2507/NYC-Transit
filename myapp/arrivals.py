@@ -234,7 +234,7 @@ def _refresh(feed, event):
     try:
         data = parse_feed_full(fetch_feed(feed), *RAIL_FEEDS.get(feed, ("", LIRR_STATION)))
         with _lock:
-            _cache[feed] = (time.time(), data)
+            _cache[feed] = (time.time(), _newer(_cache.get(feed), data))
     except (OSError, DecodeError, ValueError):
         _failed[feed] = time.time()
     finally:
@@ -243,18 +243,41 @@ def _refresh(feed, event):
         event.set()
 
 
+def _newer(cached, data):
+    """The snapshot to keep after a download (CX-18). The MTA's servers don't all answer with the same copy, so a
+    download can be older, by the feed's own timestamp, than the one we hold. Keep the newer one, or trains would
+    jump back to where they were and a departed train would reappear. Either way the download counts as a fresh
+    check of the source (its fetch time is recorded), since nothing newer was there to be had."""
+    held = (cached or (None, {}))[1].get("timestamp")
+    stamp = data.get("timestamp")
+    return cached[1] if held and stamp and stamp < held else data
+
+
+def source_age(data, now):
+    """Seconds since the MTA made this snapshot, by its own timestamp, or None when that can't be known: the feed
+    carries no timestamp, or one more than LIVE_CLOCK_SKEW_SECONDS ahead of our clock (CX-18). The download time
+    never stands in for it: a feed fetched a second ago can hold predictions of any age (BUG-55). The same rule as
+    the trip planner's feed_is_live, for the train map, line pages and /api/health/."""
+    from .planner import LIVE_CLOCK_SKEW_SECONDS
+
+    stamp = (data or {}).get("timestamp")
+    if not stamp or now - stamp < -LIVE_CLOCK_SKEW_SECONDS:
+        return None
+    return max(0, now - stamp)
+
+
 def feed_index(feed):
     """The station-board index of a feed (see feed_data)."""
     return feed_data(feed)["index"]
 
 
 def feed_age(feed, now=None):
-    """Seconds since the MTA produced the cached copy of this feed, or None."""
+    """Seconds since the MTA produced the cached copy of this feed, or None: no copy yet, or one whose age can't
+    be known (see source_age)."""
     cached = _cache.get(feed)
     if not cached:
         return None
-    stamp = cached[1].get("timestamp") or cached[0]
-    return (now or time.time()) - stamp
+    return source_age(cached[1], time.time() if now is None else now)
 
 
 def _names(station_id=""):

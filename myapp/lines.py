@@ -571,7 +571,8 @@ def board(route, station_id, now=None):
     """Next trains of the line (and its sister) at one station, each way: live predictions
     matched to the timetable, then scheduled-only trains beyond what the live feed covers."""
     from . import schedule
-    from .arrivals import FEED_FOR_ROUTE, feed_data
+    from .arrivals import FEED_FOR_ROUTE, feed_data, source_age
+    from .planner import LIVE_MAX_AGE_SECONDS
 
     now = now or time.time()
     group = group_of(route)
@@ -588,7 +589,13 @@ def board(route, station_id, now=None):
         except Exception:
             feeds[feed] = {"ok": False}
             continue
-        feeds[feed] = {"ok": True, "age": int(now - data["timestamp"]) if data.get("timestamp") else None}
+        age = source_age(data, now)
+        if age is None or age > LIVE_MAX_AGE_SECONDS:
+            # The station board's rule (feed_is_live, CX-18): predictions of unknown or old age don't stand in
+            # for the timetable, and don't hide its trains as "covered by the live feed".
+            feeds[feed] = {"ok": False, "age": None if age is None else int(age)}
+            continue
+        feeds[feed] = {"ok": True, "age": int(age)}
         for trip in [*data["trips"], *data.get("cancelled", ())]:
             if trip.get("origin") is not None:
                 tracked.add((timetable.ROUTE_NAMES.get(trip["route"], trip["route"]), trip.get("dir"), trip["origin"], trip.get("date")))
