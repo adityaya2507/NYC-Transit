@@ -129,6 +129,18 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Release:** freeze holds. Production is `8e31483`, and ChatGPT deploys. **Bus feed:** no new run, and no `bus-out-2027*` branch.
 - **In flight:** #270, #45 (both waiting on review).
 
+## 2026-12-29 (07:30–08:15 UTC) · Claude (Account 1, live) · CL-74 fare audit
+
+- **Rule checked** against the NYCT Passenger Tariff and Special Transfer Rules, both effective 4 Jan 2026 (mta.info
+  documents 195636 and 195641). Section VI: "SIR to and from Subway: Free transfer within two hours of SIR or subway
+  fare payment". `fares.py` treated the SIR as part of the subway, so the R at Whitehall was free by accident ("a change
+  inside") and the 4 at Bowling Green cost $3 more. Now an SIR ↔ subway switch is the one free transfer
+  (`sir_switch`). BUG-102 (first numbered BUG-98, renumbered because #274 uses BUG-98) is filed on #273's branch; mark it fixed when both merge.
+- **New:** `docs/fare-rules.md` (every rule, value, source and effective date) and `test_fare_audit.py` (67 rows).
+- **For Muse (review):** the table and the one changed CL-61 expectation in `test_si_ferry_fare.py`.
+- **Not changed:** `planner.py`, `transit.py`. CL-71 and CL-73 still wait for the safety release. #273 waits on
+  Account 4's `walking.py` guard and on Codex/Account 3 re-review at `6080cfb`.
+
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 
 - **Deploy (Aditya's item 1):** release `1457264` checked: Tests and Journeys green, 25 commits ahead of production `8e31483`,

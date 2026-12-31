@@ -70,6 +70,14 @@ Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `
 - `check_journeys --every 10`: see the CL-70 PR for the final numbers (the first draft gave 215 timed and 215 typical, 0 wrong).
 - Offline replay, 2017 test timetable, Wed 12 Jul 2017 10:00, T1/T4/T5/T7/T8 ↔ Penn (318) both ways: before, T4/T5 → Penn walked 13-19 min to "Eastern Rd/Building 77" for the Q6, and Penn → T4 ended with an 8-min walk from the Q3's Terminal 8 stop. After, every option starts or ends with the AirTrain step (15 min planned, not timed) or, at T8 only, the Q3 at its own stop. T4 → Penn: LIRR via Jamaica 37 min, E via Sutphin 55 min.
 - Not run: Browser tests (CI runs them), any phone, production.
+## 2026-12-29 · Claude (Account 1) · CL-74 fare audit (base `main` `f6e69a6`)
+
+- `python manage.py test myapp`: **1229 OK**, 8 skipped (local, no network).
+- New `test_fare_audit.py`: 67 table rows (57 OMNY, 10 own-ticket) plus 2 BUG-102 tests. Each row cites its official rule (`docs/fare-rules.md`). Without the `fares.py` change, 4 rows and both tests fail: the SIR at St George → ferry → the 4 at Bowling Green, the 1 at South Ferry, the 2 at Wall St, and from Tompkinsville.
+- `test_si_ferry_fare.test_a_fare_paid_on_the_sir_itself…`: the expectation changes from $6 to $3. It had pinned the old behaviour as "left as it was", not as a rule. Tariff Section VI gives $3.
+- `check_journeys --every 10`: timed 215, 0 wrong; typical 215, 0 wrong.
+- Replay, 2017 test timetable, Wed 10:00: New Dorp → Midtown East on SIR + ferry + 4 is now $3, was $6. The S76 option was already $3.
+- Not run: Browser tests (CI runs them).
 
 ## 2026-12-28 · CX-51 · 3d85fd9 against 51b14fd
 
