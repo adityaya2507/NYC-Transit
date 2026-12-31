@@ -61,6 +61,9 @@ RAIL_MODES = ("lirr", "mnr")  # railroads: own ticket and timetable, offered una
 OWN_TICKET_MODES = RAIL_MODES + ("nycferry",)  # never let these push out a trip on OMNY alone
 SHUTTLE_STOP = shuttle_buses.SHUTTLE_STOP  # a change from a train to a replacement shuttle bus (CL-38)
 FROM_SHUTTLE = shuttle_buses.FROM_SHUTTLE  # and from the shuttle bus back to a train
+# CL-84 (BUG-108): a shuttle bus adds two rides (the bus, then the train again), so while shuttles run the search
+# may take this many more rides, rather than finding nothing and falling back to the suspended line.
+SHUTTLE_EXTRA_ROUNDS = 2
 LIRR_MIN_SAVING_SECONDS = 10 * 60  # the LIRR needs its own ticket: offered unasked only if it saves this much
 # NYC Ferry (IN-06 stage 2): its own $-ticket and published (not live) timetable, so like the railroads it is
 # offered unasked only when clearly quicker, or when the rider asks for it (modes=...,nycferry).
@@ -634,8 +637,9 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
     extras = _combine(bus_extras, ferry_extras)
     routes_all, serving_all, walks_all = _merge_network(ctx, extras)
     # CL-38: free shuttle buses across a suspended stretch, when its alert says they run
-    routes_all, serving_all = _with_routes(routes_all, serving_all,
-                                           shuttle_buses.shuttle_routes(table, suspensions.get("shuttles")))
+    shuttle_routes = shuttle_buses.shuttle_routes(table, suspensions.get("shuttles"))
+    routes_all, serving_all = _with_routes(routes_all, serving_all, shuttle_routes)
+    rounds = router.MAX_ROUNDS + (SHUTTLE_EXTRA_ROUNDS if shuttle_routes else 0)
     if extras:
         starts = starts + tr.walk_limit(extras[1], max_walk_m, seconds=True)
         goals = {**goals, **{n: w for n, w in tr.walk_limit(list(extras[2].items()), max_walk_m, seconds=True) if n not in goals}}
@@ -661,7 +665,7 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         key = (at_seconds, id(options), id(starts_))
         if key in reuse:
             return list(reuse[key][2])
-        found = _run(at_seconds, options, starts_)
+        found = _shuttle_rides(at_seconds, options, starts_)
         if target is not None:  # only arrive-by searches repeat one; options and starts kept so ids stay unique
             reuse[key] = (options, starts_, found)
         return found
@@ -671,12 +675,14 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
         passage that keeps hours (CL-62): an earlier start can reach it closed and change what the search keeps."""
         return None if _through_passage(journey, passages) else _leave(journey)
 
-    def _run(at_seconds, options, starts_=starts):
+    def run_all(at_seconds, options, starts_=starts):
         if options.boardable is not None and options.boardable is not boardable:
             options.boardable = boardable
         if options.closed_stops is None:  # every search keeps off suspended stations unless told otherwise
             options.closed_stops = segments
         options.change = change
+        if options.max_rounds == router.MAX_ROUNDS:  # room for the shuttle's two extra rides (CL-84)
+            options.max_rounds = rounds
         options.passage_extra = tr.STEP_FREE_CHANGE_SECONDS if step_free else 0
         # To a place: a street walk from a station to a stop near it, then the walk on, is one walk from the
         # station, which is a goal itself (BUG-83). To a station: walking along the street to it still ends a trip.
@@ -691,6 +697,14 @@ def plan_timed(goal=None, start=None, location=None, prefer=None, step_free=Fals
             return found
         usable = [j for j in found if not _through_closed_passage(j, passages)]
         return usable + router.raptor(routes_all, serving_all, walks_all, starts_, goals, at_seconds, options)
+
+    def _shuttle_rides(at_seconds, options, starts_=starts):
+        found = run_all(at_seconds, options, starts_)
+        if rounds == router.MAX_ROUNDS:
+            return found
+        # The extra rides are for the shuttle's sake only: a trip past MAX_ROUNDS rides must take a shuttle bus.
+        return [j for j in found if j["rides"] <= router.MAX_ROUNDS or any(
+            p[0] == "ride" and p[1].mode == shuttle_buses.SHUTTLE_MODE for p in j["parts"])]
 
     base_options = router.Options(allowed=allowed(), boardable=boardable)
     target, earliest, missed = None, None, False

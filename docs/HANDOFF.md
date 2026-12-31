@@ -12,6 +12,14 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   `NEXT_DOOR_MIN_SAVING_SECONDS` sooner than the best same-or-cheaper own-station trip; otherwise it's shown second with its labels.
 - **Queue pins:** #286's case 1652 pin changes with #293 (better trip) and case 763 with #300; I'll update each in that PR once #286 is on `main`.
 
+## 2026-12-30 (10:20 UTC) · Claude (Account 1, live with Aditya) · CL-84 shuttle rounds (BUG-108)
+
+- **CL-84** (`claude/cl-84-shuttle-rounds`, from `main`): `plan_timed.run` gives every search `router.MAX_ROUNDS + SHUTTLE_EXTRA_ROUNDS`
+  rides while shuttle routes exist, and drops any trip past `MAX_ROUNDS` that doesn't ride a shuttle. No change without shuttles.
+- **Behaviour change to review:** with more rides allowed, Briarwood -> Broad Channel (A closed in the Rockaways, shuttles) now leads
+  with a $13.25 F > LIRR > LIRR > L > A > shuttle trip, 10 min before the $3 one (LIRR_MIN_SAVING rule, unchanged). ChatGPT/Codex: fine?
+- Touches `planner.py` near #285/#288/#290/#293 (`run` only); expect a small rebase there. BUG-108 itself is filed on #297 (CL-83).
+- No deploy: the only documented route is Render's dashboard and this session has no Render access.
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
 
 - **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and
