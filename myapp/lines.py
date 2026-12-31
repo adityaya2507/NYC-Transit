@@ -17,6 +17,7 @@ from . import planned, timetable
 from . import transit as tr
 from .mta import SUBWAY_ROUTES, all_alerts, route_statuses
 from .models import ServiceAlert
+from .singleflight import Flights
 
 NEW_YORK = ZoneInfo("America/New_York")
 PLANNED_AHEAD_DAYS = 14
@@ -60,6 +61,7 @@ def _next_day(kind, today):
 
 
 _pattern_cache = {}
+_flights = Flights()  # CX-14: overlapping misses for the same line build its patterns or diagram once
 
 
 def service_patterns(route, today=None):
@@ -69,11 +71,16 @@ def service_patterns(route, today=None):
         return None
     today = today or timezone.now().astimezone(NEW_YORK).date()
     key = (route, today, table.built, id(table))
-    if key not in _pattern_cache:
+    if key in _pattern_cache:
+        return _pattern_cache[key]
+
+    def build():
+        patterns = _service_patterns(route, today)
         if len(_pattern_cache) > 200:
             _pattern_cache.clear()
-        _pattern_cache[key] = _service_patterns(route, today)
-    return _pattern_cache[key]
+        _pattern_cache[key] = patterns
+        return patterns
+    return _flights.do(("patterns",) + key, build)
 
 
 def _service_patterns(route, today=None):
@@ -343,6 +350,10 @@ def diagram(route):
     key = (route, table.built if table else None, timezone.now().astimezone(NEW_YORK).date())
     if key in _diagram_cache:
         return _diagram_cache[key]
+    return _flights.do(("diagram",) + key, lambda: _build_diagram(route, table, key))
+
+
+def _build_diagram(route, table, key):
     layout = _layout(route)
     if layout is None:
         return None

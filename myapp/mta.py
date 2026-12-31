@@ -10,6 +10,7 @@ from django.utils import timezone as dj_timezone
 
 from .models import ServiceAlert
 from .httpfetch import read_capped
+from .singleflight import Flights
 
 BULK_BATCH = 200  # rows per INSERT / UPDATE when saving alerts
 
@@ -167,6 +168,7 @@ ALERTS_CACHE_SECONDS = 20  # alerts change at most once a minute (the refresh co
 _alerts_lock = threading.Lock()
 _alerts_generation = 0
 _alerts_cache = {"at": 0.0, "alerts": None}
+_alert_reads = Flights()
 
 
 def all_alerts():
@@ -187,12 +189,17 @@ def all_alerts():
             return _alerts_cache["alerts"]
         generation = _alerts_generation
 
-    rows = list(ServiceAlert.objects.all())
-    with _alerts_lock:
-        # A commit during the SELECT invalidates even a still-empty cache.
-        if generation == _alerts_generation and now >= _alerts_cache["at"]:
-            _alerts_cache.update(alerts=rows, at=now)
-    return rows
+    def read():
+        rows = list(ServiceAlert.objects.all())
+        with _alerts_lock:
+            # A commit during the SELECT invalidates even a still-empty cache.
+            if generation == _alerts_generation and now >= _alerts_cache["at"]:
+                _alerts_cache.update(alerts=rows, at=now)
+        return rows
+
+    # CX-14: readers that miss together share one SELECT. The key is the generation, so a reader that starts after
+    # a save (forget_alerts) never joins a SELECT that began before its commit.
+    return _alert_reads.do(generation, read)
 
 
 def forget_alerts():

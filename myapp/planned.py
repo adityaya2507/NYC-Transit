@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from .models import ServiceAlert
 from .mta import INFO_ONLY_TYPES, SUBWAY_ROUTES, all_alerts
+from .singleflight import Flights
 from .stations import catalog
 
 NEW_YORK = ZoneInfo("America/New_York")
@@ -246,10 +247,13 @@ def planned_api(request):
     key = (request.GET.urlencode(), id(all_alerts()), timezone.now().astimezone(NEW_YORK).date(), warning)
     body = _answers.get(key)
     if body is None:
-        body = _planned_body(request, warning)
-        if len(_answers) > ANSWERS_KEPT:
-            _answers.clear()
-        _answers[key] = body
+        def build():
+            fresh = _planned_body(request, warning)
+            if len(_answers) > ANSWERS_KEPT:
+                _answers.clear()
+            _answers[key] = fresh
+            return fresh
+        body = _flights.do(key, build)  # CX-14: the same question asked together is answered once
     response = HttpResponse(body, content_type="application/json")
     response["Cache-Control"] = "public, max-age=60"
     return response
@@ -257,6 +261,7 @@ def planned_api(request):
 
 ANSWERS_KEPT = 64
 _answers = {}
+_flights = Flights()
 
 
 def _planned_body(request, warning):
