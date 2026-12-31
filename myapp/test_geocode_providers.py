@@ -287,6 +287,44 @@ class GeocodeApiOutageTests(ProviderTestCase):
         self.assertEqual([p["name"] for p in body["results"]], ["Astoria Park"])
         self.assertIn("private", response["Cache-Control"])
 
+    def test_repeat_search_keeps_the_degraded_warning(self):
+        # Codex on #313: the second identical search hit the cache and came
+        # back healthy, public-cached, and auto-pickable on Enter.
+        mocks = self.mock_providers(geosearch=TimeoutError("slow"),
+                                    photon=payload(feature("Astoria Park")))
+        for _ in range(2):  # no cache clear between the calls
+            response, body = self.api("astoria park")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(body["degraded"], ["geosearch"])
+            self.assertEqual([p["name"] for p in body["results"]], ["Astoria Park"])
+            self.assertIn("private", response["Cache-Control"])
+        self.assertEqual(mocks["photon"].call_count, 1, "the repeat is a cache hit")
+
+    def test_repeat_empty_partial_stays_no_match_partial(self):
+        self.mock_providers(geosearch=EMPTY, photon=OSError("down"))
+        for _ in range(2):
+            response, body = self.api("astoria")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(body["status"], "no_match_partial")
+            self.assertEqual(body["degraded"], ["photon"])
+            self.assertIn("private", response["Cache-Control"])
+
+    def test_degraded_answer_is_retried_after_the_short_ttl(self):
+        self.mock_providers(geosearch=TimeoutError("slow"),
+                            photon=payload(feature("Astoria Park")))
+        _, body = self.api("astoria park")
+        self.assertEqual(body["degraded"], ["geosearch"])
+        # Age the cached partial answer past the short degraded TTL, then
+        # both providers answer: the next search is healthy again.
+        for key, (saved_at, results, states) in list(geocode._answers.items()):
+            geocode._answers[key] = (saved_at - geocode.EMPTY_CACHE_SECONDS - 1, results, states)
+        self.mock_providers(geosearch=payload(feature("Astoria Park")),
+                            photon=payload(feature("Astoria Park")))
+        response, body = self.api("astoria park")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("degraded", body)
+        self.assertIn("public", response["Cache-Control"])
+
     def test_malformed_payloads_never_make_the_api_500(self):
         self.mock_providers(geosearch=[], photon={"features": [None]}, full={"a": 1})
         response, body = self.api("astoria")

@@ -57,7 +57,20 @@ USER_AGENT = "NYC-Transit-Hub (student project; https://github.com/adityaya2507/
 # reason to discard a healthy provider's answers.
 PROVIDER_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError)
 
-_answers = OrderedDict()  # (engine, query) -> (saved at, results); a small LRU kept in memory
+_answers = OrderedDict()  # (engine, query, near) -> (saved at, results, provider states); a small LRU kept in memory
+_DEGRADED_STATES = ("timeout", "error", "paused")
+
+
+def _merge_report(report, states):
+    """Fold provider states into `report`; a degraded state is never overwritten by a
+    healthy one, so a partial answer stays visibly partial however it was reached."""
+    if report is None:
+        return
+    for name, state in states.items():
+        if state in _DEGRADED_STATES or report.get(name) not in _DEGRADED_STATES:
+            report[name] = state
+
+
 _nominatim_lock = threading.Lock()
 _nominatim_last = [0.0]
 
@@ -461,31 +474,39 @@ def _unique(places):
 
 def search(query, full=False, near=None, report=None):
     """Cached search. `near` is rounded to ~100 m (no exact positions kept; nearby riders share cache entries); an empty
-    answer is cached for only a few minutes (a provider may have been half-down)."""
+    or degraded answer is cached for only a few minutes (a provider may have been half-down), and the provider states
+    are kept with it, so a repeat search never upgrades a partial answer to a healthy one."""
     near = (round(near[0], 3), round(near[1], 3)) if near else None
     key = ("full" if full else "quick", " ".join(query.lower().split()), near)
     hit = _answers.get(key)
-    if hit and time.time() - hit[0] < (CACHE_SECONDS if hit[1] else EMPTY_CACHE_SECONDS):
-        _answers.move_to_end(key)
-        if report is not None:
-            report["cache"] = "hit"
-        return hit[1]
+    if hit:
+        saved_at, results, states = hit
+        degraded = any(state in _DEGRADED_STATES for state in states.values())
+        if time.time() - saved_at < (CACHE_SECONDS if results and not degraded else EMPTY_CACHE_SECONDS):
+            _answers.move_to_end(key)
+            _merge_report(report, states)
+            if report is not None:
+                report["cache"] = "hit"
+            return results
+    states = {}
     if full:
         if not _available("nominatim"):  # breaker paused (e.g. it just told us 429): don't ask again yet
-            if report is not None:
-                report["nominatim"] = "paused"
+            _merge_report(report, {"nominatim": "paused"})
             raise OSError("fuller search unavailable")
         status, results = _attempt("nominatim", lambda: simplify_full(fetch_full(query)), 1)
-        if report is not None:
-            report["nominatim"] = status
+        states["nominatim"] = status
+        _merge_report(report, states)
         if results is None:
             raise OSError("fuller search unavailable")
         if near:
             for place in results:
                 place["km"] = round(_distance_km(place, near), 2)
     else:
-        results = quick_search(query, near, report)
-    _answers[key] = (time.time(), results)
+        try:
+            results = quick_search(query, near, states)
+        finally:  # an all-providers-down raise must still report timeout vs outage
+            _merge_report(report, states)
+    _answers[key] = (time.time(), results, states)
     while len(_answers) > CACHE_SIZE:
         _answers.popitem(last=False)
     return results
@@ -838,7 +859,7 @@ def search_postal(code):
         area = address.get("suburb") or address.get("neighbourhood") or address.get("city_district") or address.get("city") or ""
         places.append({"name": f"ZIP {code}", "label": area, "address": ", ".join(p for p in (area, address.get("borough") or address.get("county"), code) if p),
                        "area": area, "category": "area", "lat": round(lat, 6), "lon": round(lon, 6), "kind": "postcode"})
-    _answers[key] = (time.time(), places)
+    _answers[key] = (time.time(), places, {})
     return places
 
 
