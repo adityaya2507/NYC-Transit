@@ -2,7 +2,7 @@ name: Production health probe
 
 # Temporary, read-only: production version, full health (timetable phase, buses, LIRR, database), main pages and a
 # few real journeys (subway, bus-only, multimodal, LIRR, one timed for tomorrow 08:30 ET). GET requests only, a
-# handful in total (not a load test). Pushes nothing. Recovery check after the 21:12–21:40 UTC 502 outage, 30 Dec, production e8d8bf4 (Account 2).
+# handful in total (not a load test). Pushes nothing. Post-deploy verification of c295399 (front-end bundle, routing #266-#295, #311), 31 Dec (Account 2).
 on:
   push:
     branches: ["bench-health-*"]
@@ -34,6 +34,9 @@ jobs:
           trip multimodal_fresh_meadows "lat=40.7347&lon=-73.7820&to_lat=40.7536&to_lon=-73.9810"
           trip lirr_penn_jamaica "lat=40.7506&lon=-73.9935&to_lat=40.6990&to_lon=-73.8084&modes=subway,lirr"
           curl -s -m 90 $B/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); print('after trips: version', d.get('version'), 'buses', d.get('buses'), 'lirr', d.get('lirr'), 'timetable', {k:d['timetable'].get(k) for k in ('ready','loading','phase','built')})"
+          curl -s -m 60 $B/static/myapp/sw.js | grep -m1 "const CACHE"
+          curl -s -m 60 $B/static/myapp/nav-core.js | grep -c "export function nextLive" | sed 's/^/nav-core nextLive exports: /'
+          for f in ny-time.js departure-board.js walk.js nav-live.js css-balance.test.mjs; do curl -s -m 60 -o /dev/null -w "static $f %{http_code}\n" $B/static/myapp/$f; done
           echo "--- release-gate replays ---"
           trip C12_jersey_city_wtc "lat=40.7178&lon=-74.0431&to_lat=40.7127&to_lon=-74.0119"
           trip C14_governors_island_timesq "lat=40.6895&lon=-74.0168&to=317"
