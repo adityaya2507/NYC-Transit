@@ -21,6 +21,10 @@ BUS_WALK = "bus"  # the `inside` of a walk to or from a bus stop (planner._bus_e
 # "Leave later" (_leave_late) keeps this much more than the change time or walk on a connection it moves, so a
 # train a minute or two late still makes it (CL-37). Never a reason to take a train earlier than RAPTOR's.
 LEAVE_LATE_SPARE_SECONDS = 120
+# CL-86: modes where a later train of another line between the same two stations is the same trip, later (the 2 for
+# the 5 from Intervale Av to 149 St). One fare and one platform-to-platform change on the subway; not buses, whose
+# routes can be express fares, nor the railroads' own tickets.
+OTHER_LINE_LEAVE_LATE_MODES = ("subway",)
 
 
 @dataclass
@@ -428,7 +432,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                                                         paid_ends[found[1]]), boardable, change, walks, options.passage_extra)
         if journey:
             best_goal = found[0]
-            journeys.append(_leave_late(journey, change, routes, serving, closed_stops))
+            journeys.append(_leave_late(journey, change, routes, serving, closed_stops, allowed))
         if not marked:
             break
     return journeys
@@ -548,12 +552,17 @@ def _passage_change(sid, off, r2, t2, i2, j2, boardable, walks, passage_extra):
     return None
 
 
-def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
+def _leave_late(journey, change, routes=(), serving=None, closed_stops=None, allowed=None):
     """Take the latest earlier trains that still make each connection, so no one is told to leave now and
     wait hours on a platform (CL-34: a step-free trip from 51 St waited 230 min at Fulton St for the one A
     that runs to Rockaway Park). Any pattern of the same line between the same two stations will do (a
     line's later trains are often another pattern). The last train, and so the arrival, never changes.
-    A moved train keeps LEAVE_LATE_SPARE_SECONDS on top of the change time or walk (CL-37)."""
+    A moved train keeps LEAVE_LATE_SPARE_SECONDS on top of the change time or walk (CL-37).
+
+    CL-86: given `allowed` (the search's route filter), a later subway train of another line between the same two
+    stations will do too (the 2 at 05:23:30 from Intervale Av to 149 St, for the 4 that the 5 at 05:20 makes), when
+    the rider may take that line and it is as live as the train it replaces (a timetable 2 doesn't stand in for a
+    live 5). Without `allowed`, only the same line, as before."""
     parts = journey["parts"]
     closed_stops = closed_stops or {}
     rides = [n for n, p in enumerate(parts) if p[0] == "ride"]
@@ -569,17 +578,23 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
         board_sid, off_sid = r.stops[i], r.stops[j]
         best = (r.starts[trip] + r.offsets[i], r, trip, i, j)
         candidates = [(r, i)] + [(routes[ri], x) for ri, x in (serving or {}).get(board_sid, ()) if routes[ri] is not r]
+        came_by = _arriving_ride(parts, rides, a)
         for cand, x in candidates:
             y = cand.index.get(off_sid)
-            if cand.route != r.route or cand.mode != r.mode or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
+            if cand.mode != r.mode or y is None or y <= x or x in cand.no_pickup or y in cand.no_dropoff:
+                continue
+            if cand.route != r.route and not _other_line_will_do(cand, r, allowed):
                 continue
             shut = None if cand.live or cand.mode == "shuttle" else closed_stops.get(cand.route)
             if shut and any(sid in shut for sid in cand.stops[x:y + 1]):
                 continue
             need = (walked if between else change(off_sid, cand.direction == r2.direction)) + LEAVE_LATE_SPARE_SECONDS
             latest = bisect_right(cand.starts, board_next - need - cand.offsets[y]) - 1
-            if latest >= 0 and cand.starts[latest] + cand.offsets[x] > best[0]:
-                best = (cand.starts[latest] + cand.offsets[x], cand, latest, x, y)
+            if latest < 0 or cand.starts[latest] + cand.offsets[x] <= best[0]:
+                continue
+            if came_by is not None and not _in_time_for(came_by, cand, latest, x, change):
+                continue  # Codex on #308: the train before this one must still make the change onto it
+            best = (cand.starts[latest] + cand.offsets[x], cand, latest, x, y)
         departs, r_new, trip_new, i_new, j_new = best
         if r_new is r and trip_new == trip:
             continue
@@ -598,6 +613,28 @@ def _leave_late(journey, change, routes=(), serving=None, closed_stops=None):
                 elif p[0] == "walk":
                     parts[k] = ("walk", p[1], p[2], p[3] + shift, p[4] + shift, p[5])
     return journey
+
+
+def _arriving_ride(parts, rides, a):
+    """The ride that the a-th ride is changed onto from directly (no walk between), or None: the first ride, or one
+    reached on foot, has no change time to keep."""
+    if a == 0 or rides[a] != rides[a - 1] + 1:
+        return None
+    return parts[rides[a - 1]]
+
+
+def _in_time_for(came_by, cand, trip, x, change):
+    """Can a rider off `came_by` change at its last stop onto `cand`'s `trip` boarding at position x? The change time
+    depends on the two trains' directions, so a train of another line (CL-86) may need longer than the one it
+    replaces: a cross-platform change going the same way, the full change going the other way."""
+    _, r0, t0, _, j0 = came_by
+    sid = r0.stops[j0]
+    return r0.starts[t0] + r0.offsets[j0] + change(sid, r0.direction == cand.direction) <= cand.starts[trip] + cand.offsets[x]
+
+
+def _other_line_will_do(cand, r, allowed):
+    """CL-86: may `_leave_late` swap the train on line `r` for one on line `cand` between the same two stations?"""
+    return allowed is not None and r.mode in OTHER_LINE_LEAVE_LATE_MODES and cand.live == r.live and allowed(cand.route)
 
 
 def leave_by(journey, target, change, routes=(), serving=None, closed_stops=None):
