@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from .models import ServiceAlert
 from .mta import INFO_ONLY_TYPES, SUBWAY_ROUTES, all_alerts
-from .bounded_cache import BoundedCache, approx_size
+from .bounded_cache import BoundedCache
 from .singleflight import Flights
 from .stations import catalog
 
@@ -246,28 +246,32 @@ def planned_api(request):
     # The same question asked again before the alerts change gets the same answer, without
     # recomputing every alert's time windows (the calendar asks this on every visit).
     alerts = all_alerts()
-    key = (request.GET.urlencode(), id(alerts), timezone.now().astimezone(NEW_YORK).date(), warning)
-    hit = _answers.get(key)
-    # BUG-113: `id(alerts)` alone isn't enough. Once the alert cache refreshes, the old list is freed and a later list
-    # can take its address, so an answer built from older alerts would match. The entry keeps its own list to compare.
-    body = hit[1] if hit is not None and hit[0] is alerts else None
+    # BUG-113: keyed on the alert read's serial, never on `id(alerts)`, which a later list can reuse once the alert
+    # cache refreshes. Holding the serial keeps no alert rows alive (CX-16). A plain list (inside a transaction) has
+    # no serial and isn't kept.
+    serial = getattr(alerts, "serial", None)
+    key = (request.GET.urlencode(), serial, timezone.now().astimezone(NEW_YORK).date(), warning)
+    body = _answers.get(key) if serial is not None else None
     if body is None:
         def build():
             fresh = _planned_body(request, warning)
-            _answers[key] = (alerts, fresh)
+            _answers[key] = fresh
             return fresh
-        body = _flights.do(key, build)  # CX-14: the same question asked together is answered once
+        if serial is None:
+            body = _planned_body(request, warning)  # each transaction may see its own rows: never shared
+        else:
+            body = _flights.do(key, build)  # CX-14: the same question asked together is answered once
     response = HttpResponse(body, content_type="application/json")
     response["Cache-Control"] = "public, max-age=60"
     return response
 
 
 # CX-16: answers kept by entries, bytes and age. The key holds the raw query string, so any number of distinct keys can
-# arrive; the byte budget counts each answer's body (the alert list it holds is shared with the alert cache).
+# arrive; the byte budget counts each answer's body.
 ANSWERS_KEPT = 64
 ANSWERS_BYTES = 4 * 1024 * 1024
 ANSWERS_SECONDS = 10 * 60
-_answers = BoundedCache(ANSWERS_KEPT, ANSWERS_BYTES, ANSWERS_SECONDS, size=lambda entry: approx_size(entry[1]))
+_answers = BoundedCache(ANSWERS_KEPT, ANSWERS_BYTES, ANSWERS_SECONDS)
 _flights = Flights()
 
 

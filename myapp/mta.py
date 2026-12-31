@@ -1,4 +1,5 @@
 """Talks to the MTA: downloads live service alerts and saves them in our database."""
+import itertools
 import json
 import threading
 import urllib.request
@@ -171,6 +172,16 @@ _alerts_cache = {"at": 0.0, "alerts": None}
 _alert_reads = Flights()
 
 
+class AlertSnapshot(list):
+    """The rows of one shared read of the alert table, numbered (`serial`) so that no other read in this process gets
+    the same number. Callers that keep answers per alert list key them on `serial`: unlike `id()`, it is never reused
+    after the list is freed (BUG-113), and holding it keeps no rows alive (CX-16)."""
+    __slots__ = ("serial",)
+
+
+_alert_serials = itertools.count(1)
+
+
 def all_alerts():
     """Every stored alert, shared between requests for a few seconds. The database may be far
     away (Neon): one round trip per page instead of several makes the Lines and Status pages
@@ -190,7 +201,8 @@ def all_alerts():
         generation = _alerts_generation
 
     def read():
-        rows = list(ServiceAlert.objects.all())
+        rows = AlertSnapshot(ServiceAlert.objects.all())
+        rows.serial = next(_alert_serials)
         with _alerts_lock:
             # A commit during the SELECT invalidates even a still-empty cache.
             if generation == _alerts_generation and now >= _alerts_cache["at"]:

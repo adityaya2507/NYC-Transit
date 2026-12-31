@@ -4,14 +4,15 @@ import os
 import subprocess
 import sys
 import threading
+import weakref
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, TransactionTestCase
 
-from myapp import bustime, lines, planned, schedule, timetable, views
+from myapp import bustime, lines, mta, planned, schedule, timetable, views
 from myapp.bounded_cache import BoundedCache, approx_size
 
 CHURN_KEYS = 5000
@@ -168,8 +169,21 @@ class LinePatternChurnTests(SimpleTestCase):
         self.assertEqual(self.builds, [("A", day), ("A", day)])
 
 
+def snapshot(serial, rows=()):
+    alerts = mta.AlertSnapshot(rows)
+    alerts.serial = serial
+    return alerts
+
+
+class Row:
+    """Stands in for a ServiceAlert: weak-referenceable, with a description of its own."""
+
+    def __init__(self, n):
+        self.description = "d" * 4096 + str(n)
+
+
 class PlannedAnswerTests(SimpleTestCase):
-    """BUG-113: a refreshed alert list can take the address of one freed two refreshes ago."""
+    """BUG-113: answers are kept per alert read (its serial), never per `id()` of the list, and keep no rows alive."""
 
     def setUp(self):
         planned._answers.clear()
@@ -179,21 +193,37 @@ class PlannedAnswerTests(SimpleTestCase):
         request = RequestFactory().get("/api/planned/?borough=Queens")
         with patch.object(views, "refresh_if_stale", return_value=None), \
                 patch.object(planned, "all_alerts", return_value=alerts), \
-                patch.object(planned, "_planned_body", return_value=body), \
-                patch("builtins.id", lambda obj: 42):  # every alert list "at the same address"
+                patch.object(planned, "_planned_body", return_value=body):
             return planned.planned_api(request).content
 
-    def test_an_answer_from_an_older_alert_list_at_the_same_address_is_not_served(self):
-        self.assertEqual(self.ask(["old alerts"], '{"days": ["old"]}'), b'{"days": ["old"]}')
-        self.assertEqual(self.ask(["new alerts"], '{"days": ["new"]}'), b'{"days": ["new"]}')
+    def test_an_answer_from_an_older_alert_read_is_not_served_even_at_the_same_address(self):
+        with patch("builtins.id", lambda obj: 42):  # every alert list "at the same address", as after a refresh
+            self.assertEqual(self.ask(snapshot(1), '{"days": ["old"]}'), b'{"days": ["old"]}')
+            self.assertEqual(self.ask(snapshot(2), '{"days": ["new"]}'), b'{"days": ["new"]}')
 
-    def test_the_same_alert_list_still_reuses_its_answer(self):
-        alerts = ["alerts"]
+    def test_the_same_alert_read_still_reuses_its_answer(self):
+        alerts = snapshot(1)
         self.ask(alerts, '{"days": ["first"]}')
         self.assertEqual(self.ask(alerts, '{"days": ["second"]}'), b'{"days": ["first"]}')
 
+    def test_a_list_read_inside_a_transaction_is_never_kept(self):
+        self.ask([], '{"days": ["first"]}')
+        self.assertEqual(self.ask([], '{"days": ["second"]}'), b'{"days": ["second"]}')
+        self.assertEqual(len(planned._answers), 0)
+
+    def test_old_alert_reads_are_not_kept_alive_across_refreshes(self):
+        # Codex's reproduction on #326: 25 refreshes of 64 rows each; only the latest read may stay alive.
+        firsts, latest = [], None
+        for n in range(25):
+            latest = snapshot(n + 1, [Row(n * 64 + i) for i in range(64)])
+            firsts.append(weakref.ref(latest[0]))
+            self.ask(latest, "{}")
+        gc.collect()
+        self.assertEqual(sum(ref() is not None for ref in firsts), 1)
+        self.assertLess(planned._answers.retained_bytes(), 64 * 1024)
+
     def test_many_distinct_query_strings_stay_within_budget(self):
-        alerts = []
+        alerts = snapshot(1)
         factory = RequestFactory()
         with patch.object(views, "refresh_if_stale", return_value=None), \
                 patch.object(planned, "all_alerts", return_value=alerts), \
@@ -202,6 +232,13 @@ class PlannedAnswerTests(SimpleTestCase):
                 planned.planned_api(factory.get(f"/api/planned/?borough=Queens&n={i}"))
         self.assertLessEqual(planned._answers.retained_bytes(), planned.ANSWERS_BYTES)
         self.assertLessEqual(len(planned._answers), planned.ANSWERS_KEPT)
+
+
+class AlertSnapshotTests(TransactionTestCase):
+    def test_each_shared_read_gets_a_new_serial(self):
+        first, second = mta.all_alerts(), mta.all_alerts()  # tests read afresh each call (no TTL)
+        self.assertIsInstance(first, mta.AlertSnapshot)
+        self.assertNotEqual(first.serial, second.serial)
 
 
 class ServicesCacheTests(SimpleTestCase):
@@ -223,7 +260,6 @@ class ServicesCacheTests(SimpleTestCase):
         class Table:
             services = "s"
         table = Table()
-        import weakref
         alive = weakref.ref(table)
         with patch.object(timetable, "_active_services", return_value={"s"}):
             schedule._services(table, date(2027, 1, 4))
