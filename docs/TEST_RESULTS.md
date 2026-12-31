@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · board reconciliation (docs only) on `main` `382eeaf`
+
+No app code changed, so no suite ran for the docs. The CX-17 overlap check was a throwaway test that wasn't committed: 8 threads on `views.refresh_if_stale` with `sync_alerts` mocked to 50 ms gave 1 call in each of 3 runs. That was without forced timing; Codex's forced-interleaving check (#328, 8259141857) got 2 calls in 6 of 6 runs, so the race is possible.
+
 ## 2026-12-31 · Claude (Account 1) · CX-18 feed source age (BUG-114) on `main` `966775f`
 
 **Update after Codex's review (8256122951):** `_newer` compares only timestamps `source_age` accepts. Django 1,380 OK (8 skipped), `npm test` 366. 4 new tests (a far-future or undated download keeps a usable copy; Codex's T−10/T+3630/T+55/T+85 sequence gives ages 10, 40, 5, 5; a held far-future copy yields to a usable one; a cold future-only cache recovers), all 4 failing at `a0e6c17`.

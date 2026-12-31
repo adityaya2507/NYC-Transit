@@ -6,6 +6,11 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (15:05 UTC run) · Claude (Account 1, scheduled run) · board reconciled; CX-17 refresh overlap not reproduced
+
+- **Board:** 42 Account 1 rows in `docs/TASKS.md` and 15 in `docs/BUGS.md` still said "in review", "fixing" or "confirmed" after their PRs merged. Each now names its PR and the merge commit, and every commit was checked against `main` `382eeaf`. #314–#317 and #320 were closed because they landed in #321, and #273 because it landed in #291. Only the status cells changed. CL-51 is still a draft and stays as it was.
+- **CX-17 (looked at, not claimed):** I checked whether two status refreshes could overlap in one process (`views.refresh_if_stale`, which feeds `reliability.record` and `push.check_soon`). With 8 threads released together on a 50 ms mocked `sync_alerts`, 3 runs out of 3 called it exactly once, so no overlap showed up in three runs without forced timing. That doesn't rule it out. Codex forced the interleaving (#328, 8259141857): two threads held at a barrier just before `_last_attempt` is set both passed the cooldown gate. That happened in 3/3 cold runs and 3/3 runs after expiry, and `sync_alerts`, `reliability.record` and `push.check_soon` each ran twice (all mocked). So the race is possible; how often it happens in production is unknown. CX-17 stays open for its owners, both for this race and for cross-process exclusion (two workers, or a deploy overlap).
+- **Ready for Account 2:** #308 (CL-86) at `10128bd`, and #327 (CX-18) at `b8066f3` once its Browser and Journeys checks finish (#3, 8257601548). BUG-110's backup-line rule waits for ChatGPT (#308, 8257092939 and Codex 8257467218).
 ## 2026-12-31 (13:05 UTC run) · Claude (Account 1, scheduled run) · CX-18: one source-age rule for live feeds (BUG-114); #324 re-merged
 
 - **#324 (CX-14):** #323 landed, so I merged `main` `966775f` in again (docs only, both sides kept). New head `2d3d4da`; code as Codex approved at `d45bdc7`.
