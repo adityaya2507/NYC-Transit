@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes } from './trip.js';
+import { advisories, departText, departuresFor, firstWait, tradeoffText, getArrivals, rideArrivals, routeWords, routingPrefs, serviceText, savePlan, savedPlan, savedPlanSuits, savedStepFree, SAVED_PLAN_MAX_AGE_MS, commuteDirection, stepFreeNotes, sourceTag, optionCard } from './trip.js';
 import { setLang } from './i18n.js';
+import { nyDate } from './ny-time.js';
 
 const ride = { kind: 'ride', route: '2', also: ['3'], direction: 'N', minutes: 20 };
 const option = (legs) => ({ minutes: legs.reduce((n, l) => n + l.minutes, 0), legs });
@@ -124,7 +125,7 @@ test('the last plans are kept on the device and marked when shown again', () => 
 
 test('the commute runs out in the morning and back from noon, and can be flipped', () => {
   const saved = { from: { id: 'home' }, to: { id: 'work' } };
-  const at = (h) => new Date(2026, 11, 10, h, 30);
+  const at = (h) => nyDate(2026, 12, 10, h, 30);
   assert.deepEqual(commuteDirection(saved, at(8)), { from: saved.from, to: saved.to, back: false });
   assert.deepEqual(commuteDirection(saved, at(17)), { from: saved.to, to: saved.from, back: true });
   assert.equal(commuteDirection(saved, at(11)).back, false);
@@ -211,4 +212,95 @@ test('the train after a shuttle bus says free re-entry is unconfirmed (D-014)', 
   const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('./i18n-nav.js', import.meta.url), 'utf8'));
   assert.equal((src.match(/"shuttle\.reentry":/g) || []).length, 6); // every language
   assert.match(src, /"shuttle\.reentry": "Included: re-entry after the shuttle bus is usually free/);
+});
+
+test('offline, a step-free search uses only a plan saved from a step-free search (A2-20)', () => {
+  const data = {};
+  const store = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+  const a = { id: '317' }, b = { id: '338' }, c = { id: '119' };
+  savePlan(a, b, { options: [{ minutes: 20 }], step_free_request: false }, 1000, store); // ordinary search
+  savePlan(a, c, { options: [{ minutes: 25 }], step_free_request: true }, 1000, store); // step-free search
+  const ordinary = savedPlan(a, b, 2000, store), stepFree = savedPlan(a, c, 2000, store);
+  assert.equal(savedPlanSuits(ordinary, { stepFree: true }), false);
+  assert.equal(savedPlanSuits(ordinary, { stepFree: false }), true);
+  assert.equal(savedPlanSuits(stepFree, { stepFree: true }), true);
+  assert.equal(savedPlanSuits(stepFree, { stepFree: false }), true); // a step-free plan suits anyone
+  assert.equal(savedPlanSuits({ options: [{}], saved_at: 1 }, { stepFree: true }), false); // an older save that doesn't say
+  assert.equal(savedPlanSuits(null, { stepFree: false }), false);
+});
+
+// QA3-18: offline, elevators can't be checked, so a saved plan graded "Step-free" when it was made no longer says so.
+const stepFreeAnswer = (status, label) => ({
+  step_free_request: true, step_free_status: status, elevator_outages_considered: true,
+  options: [{ legs: [], labels: ['fastest', label], accessibility: { status, reasons: [], stations: {}, elevators: [{ station: 'Penn', at: ['8 Av'] }] } }],
+});
+test('a saved step-free plan is shown as not verified, with its elevators unchecked (QA3-18)', () => {
+  const data = {};
+  const store = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+  const [a, b] = [{ id: '317' }, { id: '338' }];
+  savePlan(a, b, stepFreeAnswer('verified', 'step_free'), 1000, store);
+  const kept = savedPlan(a, b, 2000, store);
+  assert.equal(kept.step_free_status, 'unverified');
+  assert.equal(kept.elevator_outages_considered, false);
+  assert.deepEqual(kept.options[0].labels, ['fastest', 'step_free_unverified']);
+  assert.equal(kept.options[0].accessibility.status, 'unverified');
+  assert.equal(kept.options[0].accessibility.elevators[0].outages_unknown, true);
+  assert.ok(stepFreeNotes(kept, kept.options[0]).some((n) => n.key === 'a11y.elevatorAtUnchecked'));
+  assert.equal(savedPlanSuits(kept, { stepFree: true }), true); // still offered to a step-free search
+});
+test('"not step-free" is never softened, and a live or ordinary answer is left alone (QA3-18)', () => {
+  const bad = savedStepFree({ ...stepFreeAnswer('not_step_free', 'not_step_free'), saved_at: 1 });
+  assert.equal(bad.options[0].accessibility.status, 'not_step_free');
+  assert.deepEqual(bad.options[0].labels, ['fastest', 'not_step_free']);
+  const live = stepFreeAnswer('verified', 'step_free');
+  assert.equal(savedStepFree(live), live);
+  const ordinary = { saved_at: 1, options: [{ legs: [], labels: ['fastest'] }] };
+  assert.equal(savedStepFree(ordinary), ordinary);
+});
+
+test('outdated bus schedules label departure as estimated in sourceTag and avoid duplicate card badge (Jan 2 expiry)', async () => {
+  const { parseHTML } = await import('linkedom');
+  const prevDoc = globalThis.document;
+  const { document } = parseHTML('<!doctype html><html><body></body></html>');
+  globalThis.document = document;
+  try {
+    setLang('en');
+    const depart = 1800000000;
+    const outdatedBusOption = {
+      minutes: 18,
+      leave_at: depart,
+      arrive_at: depart + 1080,
+      bus_schedule_outdated: true,
+      legs: [{ kind: 'ride', mode: 'bus', route: 'M15', depart, arrive: depart + 1080, schedule_outdated: true, from: { id: '400001', name: '1 Av' }, to: { id: '400002', name: '14 St' } }],
+    };
+    const tag = sourceTag(outdatedBusOption);
+    assert.match(tag.textContent, /Bus around .* \(estimated\)/);
+    assert.doesNotMatch(tag.textContent, /\(scheduled\)/);
+
+    const normalBusOption = {
+      ...outdatedBusOption,
+      bus_schedule_outdated: false,
+      legs: [{ ...outdatedBusOption.legs[0], schedule_outdated: false }],
+    };
+    assert.match(sourceTag(normalBusOption).textContent, /Bus at .* \(scheduled\)/);
+
+    const nowCard = optionCard(outdatedBusOption, { statuses: {}, alerts: [], when: { mode: 'now' } });
+    assert.equal(nowCard.querySelectorAll('.freshness-badge[data-freshness="outdated"]').length, 1);
+    assert.equal(nowCard.querySelectorAll('.trip-flag.planned').length, 0, 'avoid duplicate Bus times estimated chip beside freshness badge');
+
+    const laterCard = optionCard(outdatedBusOption, { statuses: {}, alerts: [], when: { mode: 'depart', time: new Date(depart * 1000) } });
+    assert.equal(laterCard.querySelectorAll('.freshness-badge').length, 0);
+    assert.equal(laterCard.querySelectorAll('.trip-flag.planned').length, 1, 'depart-at mode keeps the Bus times estimated chip');
+
+    // Typical-times fallback while timetable loads: no leave_at, so comparisonCard strips .freshness-badge; flag stays.
+    const untimedBusOption = {
+      minutes: 18,
+      bus_schedule_outdated: true,
+      legs: [{ kind: 'ride', mode: 'bus', route: 'M15', schedule_outdated: true, from: { id: '400001', name: '1 Av' }, to: { id: '400002', name: '14 St' } }],
+    };
+    const untimedCard = optionCard(untimedBusOption, { statuses: {}, alerts: [], when: { mode: 'now' } });
+    assert.equal(untimedCard.querySelectorAll('.trip-flag.planned').length, 1, 'untimed outdated bus keeps Bus times estimated flag even in now mode');
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });
