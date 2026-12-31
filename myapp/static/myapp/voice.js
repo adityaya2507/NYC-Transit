@@ -27,7 +27,13 @@ export const VOICE_RATE = 0.92;
 export const VOICE_PITCH = 1;
 export const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "ht-HT", ru: "ru-RU" };
 
-/** Make NYC transit abbreviations, avenues/boulevards, SBS buses, and units natural for speech synthesis without changing display text. */
+const SPEECH_SUFFIX = {
+  Sq: "Square", Av: "Avenue", Ave: "Avenue", Blvd: "Boulevard", Pkwy: "Parkway",
+  Expy: "Expressway", Plz: "Plaza", Tpke: "Turnpike", Rd: "Road",
+  Pl: "Place", Hts: "Heights", Ctr: "Center", Pk: "Park", Hwy: "Highway", Ln: "Lane",
+};
+
+/** Make NYC transit abbreviations, station/street suffixes, SBS buses, and units natural for speech synthesis without changing display text. */
 export function normalizeSpeech(text, code = "en-US") {
   let out = String(text || "")
     .replace(/\s+/g, " ")
@@ -40,22 +46,17 @@ export function normalizeSpeech(text, code = "en-US") {
   if (!parsed || parsed.primary === "en") {
     out = out
       .replace(/\bNYC\b/g, "New York")
-      .replace(/\b([BMQS]x?\d{1,3})-SBS\b/gi, "$1 Select Bus Service")
+      .replace(/\b([BMQS]x?\d{1,3})-SBS(?:\s+bus)?\b/gi, "$1 Select Bus Service")
       .replace(/\bSBS\b/g, "Select Bus Service")
+      .replace(/\bSelect Bus Service\s+bus\b/gi, "Select Bus Service")
       .replace(/\s+&\s+/g, " and ")
       .replace(/\b(\d+(?:\.\d+)?)\s*ft\b/g, (_, n) => (n === "1" ? "1 foot" : `${n} feet`))
       .replace(/\b(\d+(?:\.\d+)?)\s*mi\b/g, (_, n) => (n === "1" ? "1 mile" : `${n} miles`))
       .replace(/\b(\d+(?:\.\d+)?)\s*km\b/g, (_, n) => (n === "1" ? "1 kilometer" : `${n} kilometers`))
       .replace(/\b(\d+(?:\.\d+)?)\s+m\b(?![A-Za-z])/g, (_, n) => (n === "1" ? "1 meter" : `${n} meters`))
       .replace(/\bSt\.?\s+(?=(?:George|Marks|Nicholas|Johns|John|Lawrence|Ann|Mary|Paul|Luke|James|Clair|Felix)\b)/g, "Saint ")
-      .replace(/(?<=\S\s)Sq\b/g, "Square")
-      .replace(/(?<=\S\s)Av(?:e)?\b/g, "Avenue")
-      .replace(/(?<=\S\s)Blvd\b/g, "Boulevard")
-      .replace(/(?<=\S\s)Pkwy\b/g, "Parkway")
-      .replace(/(?<=\S\s)Expy\b/g, "Expressway")
-      .replace(/(?<=\S\s)Plz\b/g, "Plaza")
-      .replace(/(?<=\S\s)Tpke\b/g, "Turnpike")
-      .replace(/(?<=\S\s)Rd\b/g, "Road");
+      .replace(/\bMt\.?\s+(?=[A-Z])/g, "Mount ")
+      .replace(/(\S\s)(Sq|Ave?|Blvd|Pkwy|Expy|Plz|Tpke|Rd|Pl|Hts|Ctr|Pk|Hwy|Ln)\b/g, (_, pre, abbr) => `${pre}${SPEECH_SUFFIX[abbr]}`);
   }
   return out;
 }
