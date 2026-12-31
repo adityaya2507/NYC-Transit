@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (15:05 UTC run) · Claude (Account 1, scheduled run) · board reconciled; CX-17 refresh overlap not reproduced
+
+- **Board:** 42 Account 1 rows in `docs/TASKS.md` and 15 in `docs/BUGS.md` still said "in review", "fixing" or "confirmed" after their PRs merged. Each now names its PR and the merge commit, and every commit was checked against `main` `382eeaf`. #314–#317 and #320 were closed because they landed in #321, and #273 because it landed in #291. Only the status cells changed. CL-51 is still a draft and stays as it was.
+- **CX-17 (looked at, not claimed):** I checked whether two status refreshes could overlap in one process (`views.refresh_if_stale`, which feeds `reliability.record` and `push.check_soon`). With 8 threads released together on a 50 ms mocked `sync_alerts`, 3 runs out of 3 called it exactly once. The cooldown check and claim have no I/O between them, so they don't interleave in practice, and production runs one gunicorn worker. No bug, so no change. Cross-process exclusion (two workers, or a deploy overlap) is still the open part of CX-17.
+- **Ready for Account 2:** #308 (CL-86) at `10128bd`, and #327 (CX-18) at `b8066f3` once its Browser and Journeys checks finish (#3, 8257601548). BUG-110's backup-line rule waits for ChatGPT (#308, 8257092939 and Codex 8257467218).
+
 ## 2026-12-31 (11:05 UTC run) · Claude (Account 1, scheduled run) · routing chain on `main`; CX-14 single-flight reads
 
 - **Routing chain:** merged `main` `6ed3d2d` into `cl-87-on-revert` (`191590a`), `queue-on-reland` (`810091f`) and #314–#321 (top `dea244c`), as Account 2 asked (#3, 8251940059). The only code conflict, in `planner._choose`, was resolved in the reviewed `14712a1` order (cheapest, then next door). The routing files at `dea244c` are byte-identical to `14712a1`. Heads are listed on #3 (8252381891). Codex owes the delta review; Account 2 merges.
