@@ -5,6 +5,7 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 - Fixed: during planned work with shuttle buses, a long trip (Manhattan to the south shore of Staten Island with the SIR closed, say) no longer shows the closed stretch as running; it rides the shuttle bus across it (CL-84, BUG-108).
+- CL-80 (docs only): arrive-by and step-free trips checked like CL-72 against independent searches; step-free clean, one arrive-by defect filed (BUG-107).
 - CL-72 (docs only): every option the planner shows checked against the others and an independent search; three route-quality defects filed (BUG-99, BUG-100, BUG-101).
 - Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Trips from a station joined to a differently-named one take the passage inside: 74 St-Broadway to 5 Av/53 St now walks through to the E at Jackson Hts (arrives 6 min sooner) instead of riding the 7 one stop and walking outside, and Lexington Av/53 St to the 6 walks through to 51 St for one fare instead of two (CL-71, BUG-97).
