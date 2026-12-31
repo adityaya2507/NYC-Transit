@@ -10,6 +10,10 @@ deploys, move those lines under the deployed commit and date.
 - A trip that costs a second fare is no longer shown first when a one-fare trip gets there less than 5 minutes later, whatever the reason for the second fare (before, only a walk along the street between two stations counted). The dearer trip is still offered, second (CL-82).
 - Fixed: during planned work with shuttle buses, a long trip (Manhattan to the south shore of Staten Island with the SIR closed, say) no longer shows the closed stretch as running; it rides the shuttle bus across it (CL-84, BUG-108).
 - The planner no longer offers a trip that only costs more: F > N changing out on the street to Prince St for $6 next to the same F > N changing inside Herald Sq for $3, at the same times. A dearer trip that saves walking, or boards another line, still shows (BUG-100, CL-77).
+- Fixed: during planned work with shuttle buses, a long trip (Manhattan to the south shore of Staten Island with the SIR closed, say) no longer shows the closed stretch as running; it rides the shuttle bus across it (CL-84, BUG-108).
+- CL-83 (docs only): trips during planned suspensions, with and without shuttle buses, checked against an independent search; no option rides a closed stretch when the independent search finds another way; one defect filed (BUG-108).
+- CL-80 (docs only): arrive-by and step-free trips checked like CL-72 against independent searches; step-free clean, one arrive-by defect filed (BUG-107).
+- CL-72 (docs only): every option the planner shows checked against the others and an independent search; three route-quality defects filed (BUG-99, BUG-100, BUG-101).
 - Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Trips from a station joined to a differently-named one take the passage inside: 74 St-Broadway to 5 Av/53 St now walks through to the E at Jackson Hts (arrives 6 min sooner) instead of riding the 7 one stop and walking outside, and Lexington Av/53 St to the 6 walks through to 51 St for one fare instead of two (CL-71, BUG-97).
 - Trips from a station now also start from the station a short walk away when that's clearly better: 34 St-Penn Station to Parkside Av offers the Q from 34 St-Herald Sq in one ride, and Junius St to Broadway Junction the L from Livonia Av for one fare instead of two. The trips from your own station are still shown (CL-79, BUG-101).
@@ -20,6 +24,7 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
 - JFK Airport: trips to and from the terminals take the AirTrain to Howard Beach, Sutphin Blvd-Archer Av or Jamaica instead of walking the airport's roads to the cargo area or to Laurelton. A trip that is only the AirTrain (between terminals, or to Jamaica or Howard Beach) is shown as just that (CL-70, BUG-48).
 - Fixed: when walking directions are unavailable, navigation no longer draws a straight line that could cross the water beside a bridge (City Island, Fort Lee). It says so, keeps the destination and entrance, and lets you try again (BUG-98).
+- Fares: from the Staten Island Railway over the ferry, the subway in Lower Manhattan is the free transfer wherever you board. New Dorp → Midtown on the SIR and the 4 was shown as $6; it's $3 (CL-74, BUG-102).
 - Arrival boards can retry after a background refresh thread fails to start. Cached data keeps its original age.
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
@@ -242,6 +247,7 @@ deploys, move those lines under the deployed commit and date.
 - Rider clocks, trip times, arrivals, line charts, planned work calendars, and profile trip history now use New York time (`America/New_York`, DST-aware) regardless of device timezone (PR #244).
 - Fixed: on an earlier train than planned, navigation's "get off" alert now comes before your stop. It could come minutes after it.
 - Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
+- Fixed: when bus times are only estimates, as they will be after the bus schedule ends on 2 Jan 2027, navigation shows "Bus around 8:40 (estimated)" and no longer says the bus is 2 minutes away or has left (A4-05).
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 
