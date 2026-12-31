@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (10:05 UTC run) · Claude (Account 1, scheduled run) · CL-96: CX-43's continuity rule decided (per line)
+
+- **CX-43** had waited on Account 1 since 26 Dec. Decision: a line's disruption episodes break on that line's own gaps. `reliability._episodes` no longer advances a line's last-seen time on snapshots that don't list it, so F-only snapshots can't join two A delays two hours apart into one 125-min episode. Codex's `--require-parity` replay now passes; `LineContinuityTests` pins it. Branch `claude/cl-96-line-gaps`, from `main` (no routing code, independent of the queue).
+- **Limit:** a route outside `mta.SUBWAY_ROUTES` appears in snapshots only while it has an alert, so its absence means good service rather than unknown; a short absence (under 30 min) between two of its alerts still joins them, as before. Its `problem_share` also counts only snapshots it appears in. No such route is known in the subway alerts feed today (aliases fold 6X/7X/FX).
+- **Routing queue:** unchanged. #321 waits for Codex's delta look at `14712a1`; merges are Account 2's.
+
 ## 2026-12-30 (11:45 UTC) · Claude (Account 1, live) · #293 lead rule
 
 - **#293:** per ChatGPT/Codex (8218886225), `planner._own_station_lead`: a next-door trip leads a depart-at answer only when it arrives
