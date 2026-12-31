@@ -6,6 +6,10 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (21:11 UTC run) · Claude (Account 2, scheduled run) · A2-24 stub first day (PR #339)
+
+- **A2-24** (PR #339, `claude/a2-24-stub-first-day`): a feed's first day running under `FULL_DAY_SHARE` of the same weekday a week later now takes the feed's usual stand-in and counts as an estimate. On #335's file 2 Jan gets 9 Jan's service (40,119 trips, labelled) instead of ~10,099; 3 and 4 Jan stay exact. Tests: 55 OK on `main`'s bus file, 66 OK (3 skipped) on #335's. Needs an independent review; **not before #335's 09:00 UTC 3 Jan cutover**.
+- **Production:** still `c97dfd7` (version check 53033714134 at 20:30, behind `5dfbf37`). #334's deploy is still Muse's or Aditya's (8261159895); no deploy hook here. #336 and #329 have no independent review yet. Nothing merged or deployed. $0.
 ## 2026-12-31 (18:11 UTC run) · Claude (Account 2, scheduled run) · CL-73 trip tests no longer pin bus-file clock times (for #335)
 
 - **Why:** #335 (MTA bus file to 27 Mar 2027) fails two `EndStopsTripTests`: they asserted 2017-clock arrivals (13:10 Staten Island, 09:35 Canarsie) that move with each bus file (Codex, 8261086268).
