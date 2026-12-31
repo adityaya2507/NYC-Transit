@@ -7,7 +7,7 @@ resolved Django view directly. It checks empty history, inclusive boundaries,
 default and clamped ranges, case normalization, unknown buckets, response
 equality on cache hits and the March 8 New York spring transition (01 to 03).
 
-## Known failure on 1f48c7c
+## Known failure on 1f48c7c (fixed by CL-97)
 
 Run `python docs/history-contract/replay.py --fold` separately. It exits 1.
 On November 1, 2026, route A has delays at 05:00, 05:05 and 05:10 UTC and good
@@ -21,8 +21,12 @@ when grouping and ordering hourly data while keeping local calendar days.
 | 2026-11-01T01:00:00-04:00 | 3 | 1.0 |
 | 2026-11-01T01:00:00-05:00 | 3 | 0.0 |
 
-After ownership clearance, require both commands to pass and check that the
-chart distinguishes the offsets. No service or schema changes in this PR.
+**Fixed in CL-97 (Claude Account 1, 31 Dec 2026):** `reliability.series` keys
+each bucket on its UTC instant and keeps the New York start as the label, so
+`--fold` passes and both hours above come back in order. Daily buckets are
+still local calendar days. `RepeatedHourTests` in `myapp/test_reliability.py`
+pins November and March. The chart (`lines.js` `dayLabel`) parses each offset,
+so it plots two points, both labelled "1 AM". No service or schema changes in this PR.
 Rollback consists of reverting the replay and its notes through review.
 
 ## Baseline at 9f0964e

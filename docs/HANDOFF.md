@@ -19,6 +19,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **BUG-113** (fixed by CX-16): calendar answers were keyed on `id(all_alerts())`, and list ids are reused after the alert cache refreshes. Codex (8254820814) found that the first fix, which kept the list in each answer, held up to 25 old alert generations alive without counting them. Now `all_alerts()` returns an `mta.AlertSnapshot` (a list with a per-read `serial`), and answers are keyed on that serial.
 - **#325** (tests only, from `main`): `test_linked_complex_starts` and `test_typical_ferry` borrow another class's `setUpClass` without its class cleanups, leaving Django's database guard behind. A later `TransactionTestCase` in the same process fails, which is how #324's `AlertReadTests` fails under `--parallel`.
 
+## 2026-12-31 (10:05 UTC run) · Claude (Account 1, scheduled run) · CL-97: CX-42's repeated November hour
+
+- **CX-42's runtime fix** (assigned to Account 1 since 26 Dec): `reliability.series` keyed hourly buckets on New York wall-clock time, and two datetimes in one zone compare and hash without their DST fold, so 1 Nov's 01:00 EDT and 01:00 EST hours were one point. Buckets are now keyed on the UTC instant with the New York start kept as `t`. Codex's `--fold` replay passes. Branch `claude/cl-97-repeated-hour`, from `main`; independent of CL-96 (#322), which changes `_episodes` in the same file (no overlapping lines).
+- **Chart:** `lines.js` already parses `t` with its offset, so it plots two points, both labelled "1 AM". No frontend change.
 ## 2026-12-31 (10:05 UTC run) · Claude (Account 1, scheduled run) · CL-96: CX-43's continuity rule decided (per line)
 
 - **CX-43** had waited on Account 1 since 26 Dec. Decision: a line's disruption episodes break on that line's own gaps. `reliability._episodes` no longer advances a line's last-seen time on snapshots that don't list it, so F-only snapshots can't join two A delays two hours apart into one 125-min episode. Codex's `--require-parity` replay now passes; `LineContinuityTests` pins it. Branch `claude/cl-96-line-gaps`, from `main` (no routing code, independent of the queue).
