@@ -12,6 +12,7 @@ import "./i18n-line.js";
 import { DARK_TEXT_LINES, LINE_COLORS, bullet, el, icon, longName, routeText } from "./components.js";
 import { isFavorite, loadFavorites, onFavoritesChange, toggleFavorite } from "./favorites.js";
 import { duration, getLang, locale, t, tn } from "./i18n.js";
+import { nyClockText, nyParts } from "./ny-time.js";
 import { enablePush, pushSupport } from "./push.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { category, kindLabel, range, relTime, severityClass, statusLabel, trunkOf } from "./lines-common.js";
@@ -41,16 +42,17 @@ let patternDay = currentDayType();
 let when = { dayType: currentDayType(), band: currentBand(), auto: true };
 
 const color = LINE_COLORS[ROUTE] || "#808183";
-const fmtTime = (d) => d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+const fmtTime = (d) => nyClockText(d, locale());
 const pct = (v) => new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 0 }).format(v);
 const num = (v) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(v);
 const nowSec = () => Date.now() / 1000 + clockSkew;
 
 function currentDayType(d = new Date()) {
-  return d.getDay() === 6 ? "saturday" : d.getDay() === 0 ? "sunday" : "weekday";
+  const wd = nyParts(d).weekday;
+  return wd === 6 ? "saturday" : wd === 0 ? "sunday" : "weekday";
 }
 function currentBand(d = new Date()) {
-  const h = d.getHours();
+  const h = nyParts(d).hour;
   return h < 6 ? "early" : h < 10 ? "am_rush" : h < 15 ? "midday" : h < 19 ? "pm_rush" : "evening";
 }
 
