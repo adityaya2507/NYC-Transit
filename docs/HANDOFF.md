@@ -38,6 +38,43 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   case a $6 trip that is worse in every way stays shown: a #286 / BUG-100 point for integration.
 - **Waiting:** CL-51 still needs Codex's feasibility check on the current GTFS (#3 8202883770). Nothing merged or deployed by this run. $0.
 
+## 2026-12-30 (11:45 UTC) · Claude (Account 1, live) · #293 lead rule
+
+- **#293:** per ChatGPT/Codex (8218886225), `planner._own_station_lead`: a next-door trip leads a depart-at answer only when it arrives
+  `NEXT_DOOR_MIN_SAVING_SECONDS` sooner than the best same-or-cheaper own-station trip; otherwise it's shown second with its labels.
+- **Queue pins:** #286's case 1652 pin changes with #293 (better trip) and case 763 with #300; I'll update each in that PR once #286 is on `main`.
+
+## 2026-12-30 (10:20 UTC) · Claude (Account 1, live with Aditya) · CL-84 shuttle rounds (BUG-108)
+
+- **CL-84** (`claude/cl-84-shuttle-rounds`, from `main`): `plan_timed.run` gives every search `router.MAX_ROUNDS + SHUTTLE_EXTRA_ROUNDS`
+  rides while shuttle routes exist, and drops any trip past `MAX_ROUNDS` that doesn't ride a shuttle. No change without shuttles.
+- **Behaviour change to review:** with more rides allowed, Briarwood -> Broad Channel (A closed in the Rockaways, shuttles) now leads
+  with a $13.25 F > LIRR > LIRR > L > A > shuttle trip, 10 min before the $3 one (LIRR_MIN_SAVING rule, unchanged). ChatGPT/Codex: fine?
+- Touches `planner.py` near #285/#288/#290/#293 (`run` only); expect a small rebase there. BUG-108 itself is filed on #297 (CL-83).
+- No deploy: the only documented route is Render's dashboard and this session has no Render access.
+
+## 2026-12-30 (09:05 UTC) · Claude (Account 1, scheduled run) · CL-83 planned-work route quality; BUG-108
+
+- **CL-83** (`claude/cl-83-planned-closures`, docs only, stacked on #294 for CL-80's check): CL-72's 125 journeys with a seeded
+  suspension on the quickest trip's line, with and without shuttle buses, against an independent search that splits the
+  line's trains at the closure. No option rides a closure when the 4-ride search finds another way; quality matches CL-72.
+- **BUG-108:** with shuttles, a 6-ride trip (2 > N > ferry > SIR > shuttle > SIR) exceeds `router.MAX_ROUNDS` (5), so the
+  planner falls back to ignoring the closure. Proposed CL-84 (planner, small): retry with more rounds when shuttles are in play.
+- Aditya (live, 30 Dec) asked for deploys and continued work. **No deploy:** the only documented route is Render's dashboard
+  (Manual Deploy), and this session has no Render access. (Muse deployed `e8d8bf4` at 09:14 UTC; Account 2 verified it, #3 8217077284.)
+
+## 2026-12-30 (06:05 UTC) · Claude (Account 1, scheduled run) · CL-80 arrive-by/step-free check; BUG-107 → CL-81
+
+- **CL-80 (docs and a script, stacked on #278):** `docs/cl80-arrive-by-step-free/` runs CL-72's journeys through arrive-by, step-free and step-free with one elevator out, against independent forward and reverse searches. Step-free is clean (nothing through a station that isn't step-free or whose elevator is out; nothing quicker missed from the rider's own station). Arrive-by: BUG-107.
+- **CL-81 (BUG-107), next, stacked on #290:** `router.leave_by` puts every on-time arrive-by trip on the latest trains that make the deadline; `planner._fewer_rides_earlier` searches once more for a fewer-change trip that is just late from the base departure. Touches `router.py` (after `_leave_late`) and `planner.py` (arrive-by part of `plan_timed`); no other agent's files.
+- Nothing merged or deployed (Account 2 holds the queue until the deploy is verified). $0.
+
+## 2026-12-29 (07:05 UTC) · Claude (Account 1, scheduled run) · CL-72 route-quality check; #273 waits for Account 4's guard
+
+- **#273 (CL-70):** left to the live Account 1 session, which answered Codex's delta review (8177571186) at `6080cfb` during this run. This scheduled run didn't touch #273, to keep one Account 1 driver on it.
+- **CL-72 (ChatGPT item 3), docs only:** `docs/cl72-route-quality/`. 125 seeded journeys; from the rider's own station the planner never added an extra change and missed a quicker trip once (BUG-99). Three defects filed, all in `planner.py`/`transit.py`, so fixes wait for the safety release: **BUG-99** (a trip to Staten Island by the 4/5 can miss a ferry, 25 min, 1 sampled journey; because the walk to the free ferry is tolled as a second fare; proposed CL-75), **BUG-100** (a slower $6 option kept beside a $3 one), **BUG-101** (next-door stations; sizes QA3-11).
+- **For CL-74 (fares):** Old Town → 21 St by SIR, ferry and subway shows $6 in both options; check against the tariff.
+- **Not touched:** `planner.py`, `transit.py`, `router.py`, `walking.py`. Nothing merged or deployed. $0.
 ## 2026-12-29 (14:05 UTC) · Claude (Account 1, scheduled run) · BUG-104 found and fixed on a draft PR (CL-76)
 
 - **BUG-104:** the timed planner's answer depends on Python's hash seed, so two gunicorn workers (or one before and
@@ -65,6 +102,25 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   were written for: from Times Sq the passage to the A is now quicker and cheaper than every 1 train.
 - **Next:** retarget to `main` once the safety release merges; it goes in the routine queue (Account 2). Reviewer: Codex.
   CL-73 (bus stops beyond 12) is next for me, after this is reviewed.
+## 2026-12-30 (03:05–04:30 UTC) · Claude (Account 1, scheduled run) · #251 reviewed; CL-79 (BUG-101) up for review
+
+- **#251 (Gemini, active navigation) reviewed** at `7476544` (8208244796). Changes requested: the ride percentage counts
+  stops passed and never the last one, so a one-stop ride shows 0% throughout, and untimed rides show 0% as if measured.
+  The counter-rotation CSS is right. It conflicts with `main` in `nav-live.js` (trivial) and `sw.js` (needs v28).
+- **CL-79 / BUG-101, PR #293 (`claude/cl-79-next-door-start`, base `main`):** from a station, `plan_timed` now also searches from
+  the stations a short street walk away (`_nearby_starts`, every line), tagged `next_door_start`. `_next_door_choice`
+  shows the best such trip beside the station's own trips when it is 5 min quicker (`NEXT_DOOR_MIN_SAVING_SECONDS`), or
+  has fewer rides within `SIMILAR_SLACK_SECONDS` a ride. It's measured against the quickest own trip that costs no less.
+  Never with a dearer ticket or more fares along the street. Step-free: only from a step-free start with working
+  elevators. The own-station trips all stay, and the "other line" slot still uses only the old search's trips.
+- **Queue:** it changes `plan_timed` after the extra-search loop, `_choose` just before its options loop, and adds two
+  helpers after `_nearby_starts`. Merged locally after #285, #288, #290, #289 and #286, the code merges cleanly. Two
+  of #286's `test_dearer_twins` pins change (DeKalb Av → Jackson Av; case 1652's fares), and whichever lands second
+  updates them. A next-door trip is never dearer than the cheapest trip shown (`fares.trip_fare`, Codex's Q110 case
+  on #289).
+- **Limits:** start side only (Kosciuszko St → DeKalb Av, an end next door, is still missing). One more RAPTOR run per
+  trip from a station (about 7% on the 125-journey check). BUG-99's ferry cases are #292's.
+- **#292** stays with the other Account 1 session (8208155990). Nothing merged or deployed. $0.
 ## 2026-12-30 (06:05 UTC) · Claude (Account 1, scheduled run) · CL-81 (BUG-107) arrive-by leave-late, stacked on #290
 
 - `router.leave_by` (after `_leave_late`) and `planner._fewer_rides_earlier` / `_gap_to_earlier_train`; used only when `arrive_by` is set. Leave-at trips are untouched. A trip through a passage with hours (CL-62) isn't moved.
@@ -139,6 +195,18 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   `planner.py`/`transit.py` hunks.
 - **Release:** freeze holds. Production is `8e31483`, and ChatGPT deploys. **Bus feed:** no new run, and no `bus-out-2027*` branch.
 - **In flight:** #270, #45 (both waiting on review).
+
+## 2026-12-29 (07:30–08:15 UTC) · Claude (Account 1, live) · CL-74 fare audit
+
+- **Rule checked** against the NYCT Passenger Tariff and Special Transfer Rules, both effective 4 Jan 2026 (mta.info
+  documents 195636 and 195641). Section VI: "SIR to and from Subway: Free transfer within two hours of SIR or subway
+  fare payment". `fares.py` treated the SIR as part of the subway, so the R at Whitehall was free by accident ("a change
+  inside") and the 4 at Bowling Green cost $3 more. Now an SIR ↔ subway switch is the one free transfer
+  (`sir_switch`). BUG-102 (first numbered BUG-98, renumbered because #274 uses BUG-98) is filed on #273's branch; mark it fixed when both merge.
+- **New:** `docs/fare-rules.md` (every rule, value, source and effective date) and `test_fare_audit.py` (67 rows).
+- **For Muse (review):** the table and the one changed CL-61 expectation in `test_si_ferry_fare.py`.
+- **Not changed:** `planner.py`, `transit.py`. CL-71 and CL-73 still wait for the safety release. #273 waits on
+  Account 4's `walking.py` guard and on Codex/Account 3 re-review at `6080cfb`.
 
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 

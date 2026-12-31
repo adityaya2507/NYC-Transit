@@ -6,8 +6,13 @@ deploys, move those lines under the deployed commit and date.
 ## Unreleased
 - Fixed: a trip no longer loses its cheapest fare when a quicker trip that pays twice turns up. Bushwick to Staten Island offers the $3 J, ferry and SIR again beside the $6 and $10.25 ones, and Washington Heights to Staten Island keeps the $6 trip by ferry instead of only $7.25 and $9 ones. When an express bus is quickest, the regular-fare way is searched more widely: Washington Heights to Parkchester gets the $3 B, 4, 2 and Q44 again, and Jamaica to Inwood the $6 Q80, F and 1 (BUG-111, CL-87).
 - Staten Island trips from the subway catch the earlier boat: the short walk from Bowling Green (4/5) to the ferry is no longer treated as paying a second fare, so the planner stops sending riders the long way round to Whitehall St for a later boat. Up to 30 minutes sooner, at the same $3 (CL-75, BUG-99, #292).
+- Fixed: during planned work with shuttle buses, a long trip (Manhattan to the south shore of Staten Island with the SIR closed, say) no longer shows the closed stretch as running; it rides the shuttle bus across it (CL-84, BUG-108).
+- CL-83 (docs only): trips during planned suspensions, with and without shuttle buses, checked against an independent search; no option rides a closed stretch when the independent search finds another way; one defect filed (BUG-108).
+- CL-80 (docs only): arrive-by and step-free trips checked like CL-72 against independent searches; step-free clean, one arrive-by defect filed (BUG-107).
+- CL-72 (docs only): every option the planner shows checked against the others and an independent search; three route-quality defects filed (BUG-99, BUG-100, BUG-101).
 - Fixed: the same trip search could show different options depending on which server process answered it; ties between equally quick trains are now broken the same way every time (BUG-104).
 - Trips from a station joined to a differently-named one take the passage inside: 74 St-Broadway to 5 Av/53 St now walks through to the E at Jackson Hts (arrives 6 min sooner) instead of riding the 7 one stop and walking outside, and Lexington Av/53 St to the 6 walks through to 51 St for one fare instead of two (CL-71, BUG-97).
+- Trips from a station now also start from the station a short walk away when that's clearly better: 34 St-Penn Station to Parkside Av offers the Q from 34 St-Herald Sq in one ride, and Junius St to Broadway Junction the L from Livonia Av for one fare instead of two. The trips from your own station are still shown (CL-79, BUG-101).
 - Fixed: arrive-by trips now leave as late as they can (the Q from Herald Sq at 17:11, not 17:05, to be at Parkside Av by 17:45), and a trip with one change fewer that leaves a few minutes earlier is offered too (Gun Hill Rd -> Queensboro Plaza: the 2 and the 7). BUG-107, CL-81.
 - Faster arrive-by trips: the search for the latest departure no longer repeats work it has already done, so those answers come about a quarter sooner; the trips offered are the same (CL-78).
 - Trips from or to a place served by buses look at more bus stops: the nearest stop of every route within 900 m, not just the nearest 12 within 650 m. In a check of 110 such trips, 14 got there sooner (median 7 min, up to 31 min on Staten Island) and none later (CL-73).
@@ -15,6 +20,7 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
 - JFK Airport: trips to and from the terminals take the AirTrain to Howard Beach, Sutphin Blvd-Archer Av or Jamaica instead of walking the airport's roads to the cargo area or to Laurelton. A trip that is only the AirTrain (between terminals, or to Jamaica or Howard Beach) is shown as just that (CL-70, BUG-48).
 - Fixed: when walking directions are unavailable, navigation no longer draws a straight line that could cross the water beside a bridge (City Island, Fort Lee). It says so, keeps the destination and entrance, and lets you try again (BUG-98).
+- Fares: from the Staten Island Railway over the ferry, the subway in Lower Manhattan is the free transfer wherever you board. New Dorp → Midtown on the SIR and the 4 was shown as $6; it's $3 (CL-74, BUG-102).
 - Arrival boards can retry after a background refresh thread fails to start. Cached data keeps its original age.
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
@@ -237,6 +243,7 @@ deploys, move those lines under the deployed commit and date.
 - Rider clocks, trip times, arrivals, line charts, planned work calendars, and profile trip history now use New York time (`America/New_York`, DST-aware) regardless of device timezone (PR #244).
 - Fixed: on an earlier train than planned, navigation's "get off" alert now comes before your stop. It could come minutes after it.
 - Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
+- Fixed: when bus times are only estimates, as they will be after the bus schedule ends on 2 Jan 2027, navigation shows "Bus around 8:40 (estimated)" and no longer says the bus is 2 minutes away or has left (A4-05).
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 

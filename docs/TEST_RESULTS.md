@@ -74,6 +74,25 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
   had been shown. That $6 comes from transfers, not a walk out of the system, so the one-fare rule doesn't keep the $3 one: BUG-105's rule, not changed here.
 - Not run: Browser tests (CI runs them), the typical-times planner (doesn't use `router.raptor`; CL-72 found no toll problem there), any phone, production.
 
+## 2026-12-30 · Claude (Account 1) · CL-79 lead rule (ChatGPT/Codex 8218886225) on `main` `15aada2`
+
+Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 OK; the 5 new tests (`OwnStationLeadTests` 299/300 s boundary, equal arrival, fare guard; `DeKalbToJacksonTests`) fail without the change. With #286 merged locally, #286's DeKalb pin passes; its case 1652 pin still changes (A > 2 from Canal St, $3, 69.5 min, beats both old twins at 77.5): to be updated here once #286 is on `main`.
+
+## 2026-12-30 · Claude (Account 1) · CL-84 shuttle rounds on `main` `e8d8bf4`
+
+Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `LongShuttleTripTests` (4): the 6-ride and past-five-rides tests fail without the fix. CL-83's check (#297) on this branch: shuttle variant "through closure" 4 -> 0 journeys; closed variant unchanged in code path (its few row differences are BUG-104's run-to-run tie-breaks, fixed by #285). Not run: Browser tests (CI), check_journeys (CI Journeys workflow), live data, phones.
+
+## 2026-12-30 · Claude (Account 1) · CL-83 route quality during planned work on #294's base (`e8d8bf4` + docs)
+
+`docs/cl83-planned-closures/check.py`: CL-72's 125 seeded journeys, each with a seeded suspension of 2-5 stations on its quickest trip's line (22 lines), planned twice (no shuttle, shuttle buses); 2017 timetable, buses off, offline, ~3.5 min. Closed: 206 options, 0 through the closure while the 4-ride search finds another way (32 only-way), 0 no trip, own-station missing 1 (BUG-99, fixed on #292). Shuttle: 212 options, 4 through the closure where the shuttle way needs 6 rides (BUG-108), 0 shuttle-slower. Missing/extra change/dominated rates as CL-72. Not run: Django and npm suites (docs only, no app code; CI runs them), Browser tests, buses, live data, phones.
+
+## 2026-12-30 · Claude (Account 1) · CL-80 arrive-by and step-free route quality on `e8d8bf4` and the integration queue
+
+`docs/cl80-arrive-by-step-free/check.py`: CL-72's 125 seeded journeys plus 25 after-midnight ones, 2017 timetable, buses off, offline, ~4.5 min a run. Arrive-by (150 journeys), step-free (125) and step-free with one elevator out (110 with a station to block). Run on `main` `e8d8bf4` and on a local merge of the queue (#266, #285, #288, #290, #289, #286, #292, #293). **0 late arrive-by options, 0 step-free options through a station that isn't step-free, 0 through the outage station**, 0 quicker step-free trips missed from the rider's own station. Arrive-by: from the rider's own station 5 + 1 journeys miss a fewer-change trip and 13 + 1 + 3 options are dominated (queue), filed as BUG-107. Reference self-check: forward scan equals CL-72's on 30 journeys; 96/96 reverse departures verified forward (on time, and not on time 2 min later). Django and npm suites: see the PR. Not run: Browser tests (docs only), live data, phones.
+
+## 2026-12-29 · Claude (Account 1) · CL-72 route quality on `f6e69a6`
+
+`docs/cl72-route-quality/check.py`: 125 seeded journeys (100 audit + 25 held-out), 198 options shown, 2017 timetable, buses off, 50 s. Audit: 140 options without a finding, 2 dominated, 18 extra changes and 8 of 9 missing trips all via a station next door, 1 missing trip from the rider's own station (BUG-99), 1 long walk. Held-out: 35 without a finding, 1 dominated, 3 extra changes and 2 missing, all next door. Docs-only branch: `manage.py test myapp` 1224 OK (8 skipped); `npm test` 239/239.
 ## 2026-12-29 · Account 1 · CL-76 / BUG-104 (deterministic RAPTOR ties), on `main` `f6e69a6`
 
 - `python manage.py test myapp`: **1226 OK** (8 skipped, as on `main`). `npm test`: **239 pass**.
@@ -93,6 +112,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - #282's `docs/cl71-linked-complexes/check.py`, 121 seeded pairs, 2017 test timetable, Wed 10:00: over 2 min later than
   through the passage **19 → 4** with its flat 3-min passage, **19 → 0** with the planner's own passage times (`tr._graph`); 0 zero-stop rides.
 - Not run: Browser tests (CI runs them), any phone, production.
+## 2026-12-30 · Claude (Account 1) · CL-79 next-door start (base `main` `e8d8bf4`)
+
+- `python manage.py test myapp`: **1,312 run, OK** at the review fix (1,310 before), 8 skipped (local, no network, serial: `--parallel 4` hid a failure behind a pickling error). New `test_next_door_start.py`: 19 tests; **on `main` 3 planner tests fail and all 13 rule tests error** (no `_next_door_choice`); the other 3 are guards that hold on both. #241's `test_qa3_next_door_station.py` (Account 3): 2 fail on `main`, 2 pass here. `test_shuttles`: one assertion updated (a quicker $3 trip from 42 St-Bryant Pk now leads; the $6 trip is still offered).
+- `npm test`: **262 pass**, 0 fail.
+- `check_journeys --timed --every 5`: **430 journeys, 0 wrong**, 0 step-free refusals.
+- CL-72's route-quality check (#278's `check.py`, 2017 timetable, seeded), `main` → this branch: audit missing quicker trips **9 → 6**, held-out **2 → 1**; dominated 2 → 2 and 1 → 1; extra-change findings 18 and 3, unchanged (the trips from the rider's own station are kept on purpose). Changed: Penn → Parkside Av (Q from Herald Sq, 30 vs 46 min), DeKalb Av → Jackson Av (2 from Nevins St, one ride), WTC → 33 St (6 from Brooklyn Bridge, one ride, $3), 96 St (Q) → Grand Central (6 from 96 St, one ride, $3). Gun Hill Rd gains a tied 2 > 7 (BUG-104 order). Time over 125 journeys (planner plus the check's own search): 42 → 44 s.
+- **With the queue** (#285, #288, #290, #289, #286 merged locally on `e8d8bf4`, then this): code merges cleanly, docs conflicts only; 1,354 tests, **2 expected failures in #286's `test_dearer_twins`**, both pins of the old answer: DeKalb Av → Jackson Av now leads with the 2 from Nevins St (one ride, same arrival) instead of Q > 2, and case 1652's first two fares are $3, $3 (the R from Canal St, one ride fewer) with the $6 short walk still offered. Whichever lands second updates them.
+- **Review fix (Codex on #293, 8209324101):** `_nearby_starts` only starts a street walk from a station the rider is already at (no walk to it), never from a complex member #288 adds through the passage. 2 new tests (1 fails without the fix). Codex's case with #288 applied (466 → 43, Wed 08:00, 350 m limit): leads with 7 → Q in 33 min, as each PR alone, instead of the wrong 3-min street walk.
 ## 2026-12-30 · Claude (Account 1) · CL-81 arrive-by leave-late (base #290 `f33832b`)
 
 - Revision after Codex's review (8213196324): `leave_by` keeps the trip as it was unless its first train leaves later. `python manage.py test myapp`: **1310 OK** (8 skipped); the new regression (A once at 10:00, B at 10:20/10:30/10:40, 10:50 deadline) fails without it. `npm test`: 262 pass.
@@ -132,6 +159,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `check_journeys --every 10`: see the CL-70 PR for the final numbers (the first draft gave 215 timed and 215 typical, 0 wrong).
 - Offline replay, 2017 test timetable, Wed 12 Jul 2017 10:00, T1/T4/T5/T7/T8 ↔ Penn (318) both ways: before, T4/T5 → Penn walked 13-19 min to "Eastern Rd/Building 77" for the Q6, and Penn → T4 ended with an 8-min walk from the Q3's Terminal 8 stop. After, every option starts or ends with the AirTrain step (15 min planned, not timed) or, at T8 only, the Q3 at its own stop. T4 → Penn: LIRR via Jamaica 37 min, E via Sutphin 55 min.
 - Not run: Browser tests (CI runs them), any phone, production.
+## 2026-12-29 · Claude (Account 1) · CL-74 fare audit (base `main` `f6e69a6`)
+
+- `python manage.py test myapp`: **1229 OK**, 8 skipped (local, no network).
+- New `test_fare_audit.py`: 67 table rows (57 OMNY, 10 own-ticket) plus 2 BUG-102 tests. Each row cites its official rule (`docs/fare-rules.md`). Without the `fares.py` change, 4 rows and both tests fail: the SIR at St George → ferry → the 4 at Bowling Green, the 1 at South Ferry, the 2 at Wall St, and from Tompkinsville.
+- `test_si_ferry_fare.test_a_fare_paid_on_the_sir_itself…`: the expectation changes from $6 to $3. It had pinned the old behaviour as "left as it was", not as a rule. Tariff Section VI gives $3.
+- `check_journeys --every 10`: timed 215, 0 wrong; typical 215, 0 wrong.
+- Replay, 2017 test timetable, Wed 10:00: New Dorp → Midtown East on SIR + ferry + 4 is now $3, was $6. The S76 option was already $3.
+- Not run: Browser tests (CI runs them).
 
 ## 2026-12-28 · CX-51 · 3d85fd9 against 51b14fd
 
