@@ -401,9 +401,14 @@ class Buses:
     def _feed_day(self, name, day):
         """(the day whose service feed `name` uses for `day`, whether that's `day` itself)."""
         services, first, last = self._feeds()[name]
-        if _active(services, day) or not first:
+        if not first:
             return day, True
         first, last = (datetime.strptime(x, "%Y%m%d").date() for x in (first, last))
+        if _active(services, day):
+            if day == first and self._stub_first_day(name, services, first, last):
+                # A2-24: a first day carrying a handful of trips (the old feed ran the rest) isn't covered
+                return self._usual_weekday(first + timedelta(weeks=1), timedelta(weeks=1), first, last, name), False
+            return day, True
         if day < first:
             nearest, step = first + timedelta(days=(day.weekday() - first.weekday()) % 7), timedelta(weeks=1)
         elif day > last:
@@ -411,6 +416,16 @@ class Buses:
         else:
             return day, False  # inside the dates but nothing runs (a gap in the feed): keep the day
         return self._usual_weekday(nearest, step, first, last, name), False
+
+    def _stub_first_day(self, name, services, first, last):
+        """Whether feed `name`'s first day runs under FULL_DAY_SHARE of the trips of the same weekday a
+        week later (A2-24: the MTA's feed to 27 Mar 2027 has 14 trips on its first day, 2 Jan)."""
+        key = (name, "stub", first)
+        if key not in self._stand_ins:
+            week_on = first + timedelta(weeks=1)
+            self._stand_ins[key] = week_on <= last and \
+                self._trips_on(services, first) < FULL_DAY_SHARE * self._trips_on(services, week_on)
+        return self._stand_ins[key]
 
     def reference_day(self, day):
         """The day whose service to use, and whether it is `day` itself for every feed. When a feed
