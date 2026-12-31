@@ -45,7 +45,7 @@ MIN_HEADWAY_SAMPLES = 12
 MIN_SERIES_SNAPSHOTS = 3  # a chart point needs at least this many snapshots behind it
 MIN_CELL_SNAPSHOTS = 3  # a heatmap cell needs this many
 MIN_SEGMENT_SNAPSHOTS = 12  # peak / off-peak / weekend comparisons need this many
-GAP_BREAKS_EPISODE = timedelta(minutes=30)  # no snapshots for this long: we don't know, so an episode ends
+GAP_BREAKS_EPISODE = timedelta(minutes=30)  # a line unobserved for this long: we don't know, so its episode ends
 GOOD = {"Good Service"}
 PLANNED_PREFIX = "Planned"
 META_PREFIX = "_"  # snapshot keys that aren't lines
@@ -267,12 +267,15 @@ def rows_for(days, now=None):
 
 
 def _episodes(rows, route):
-    """Runs of consecutive 'bad' snapshots for one line: [(start, end, status)]."""
+    """Runs of consecutive 'bad' snapshots for one line: [(start, end, status)].
+
+    Continuity is per line (CX-43): a snapshot that doesn't list the line says nothing about
+    it, so it doesn't count as seeing the line. If the line itself goes unobserved for more
+    than GAP_BREAKS_EPISODE, its episode ends, however many snapshots other lines had."""
     episodes, current = [], None
-    previous_time = None
+    previous_time = None  # when this line was last observed
     for taken, statuses in rows:
         if route not in statuses:
-            previous_time = taken
             continue
         bad = kind(statuses[route]) == "bad"
         gap = previous_time is not None and taken - previous_time > GAP_BREAKS_EPISODE
