@@ -74,7 +74,7 @@ leave out. The queue (CL-73's route-aware bus stops, re-landed by #309) halves t
 - **Cheaper:** 6 journeys get a $3 option where `main` had only $6 (Staten Island trips by S79-SBS or SIR + ferry).
 - **Slower (BUG-112):** Amsterdam Av/W 161 St → Yellowstone Blvd/65 Av, Sat 17:45. `main` leads A > F > Q23 for $6
   in 65.8 min and also offers C > E > R for $3 in 72.0; the queue's quickest is 70.0 min (C > M5 > R or A > R) and its
-  $3 option is the 76.8-min C > E. The cause is #289's bus network (bisected below), not the pattern caps.
+  $3 option is the 76.8-min C > E. The cause is how #289's bus network meets RAPTOR's street-walk toll (below).
 - **Dearer cheapest, by design:** Richmond Rd/Buel Av → Avenue K (Wed 23:40) loses a $3 trip 36 min slower than the
   new $6 one; Targee St → New Dorp Ln (Wed 23:40) loses a $0 SIR trip (2,042 m walk) 23 min slower than the new $3
   bus trip. Both are past the cheapest-fare slack (CL-87).
@@ -86,8 +86,9 @@ answer. `596a6a5` (#309), `6fdf75b` (#296), `4b6b604` (#286) and every later hea
 give the queue's. With #289 the bus routes passed to RAPTOR grow from 66 (6 lines) to 183 (20 lines, Q23 still among
 them), and the first search's 2-ride answer becomes A > E at 76.8 min instead of A > R at 70.0, its 3-ride answer
 A > M5 > R at 70.0 instead of A > F > Q23 at 65.8. Raising `MAX_BUS_PATTERNS` and `MAX_BUS_PATTERNS_PER_END` to
-2,000 doesn't change it. So with more bus routes the search's per-round answers get worse: the next step is to find
-which label hides A > F > Q23 (bus-stop walks overwriting a station's best time, or the goal labels).
+2,000 doesn't change it.
+
+**Cause (confirmed by experiment):** #289's route-aware stops add the M5 at Broadway/W 161 St, near the start. In RAPTOR's first search, the M5 alone, then a walk from Central Park South/6 Av, reaches 57 St-7 Av and 57 St (F). Bus walks carry no street-walk toll. Meanwhile the A to 59 St-Columbus Circle plus a street walk to those stations carries `STREET_WALK_TOLL_SECONDS` (1,200 s) in `best`. So the bus-walk label takes both stations, and the A > R and A > F > Q23 boardings from them are never scanned. Removing only the M5, or setting the toll to 0, brings back A > R 70.0 and A > F > Q23 65.8. The planner's answer, C > M5 > R, pays $6 too: a bus walk between two subway rides isn't one fare either. So the one-label-per-station bias drops a quicker trip in favour of one that costs the same.
 
 ## Limits
 
