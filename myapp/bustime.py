@@ -6,6 +6,7 @@ Needs a free MTA Bus Time developer key in the MTA_BUS_TIME_KEY environment vari
 one the endpoint answers {"live": false} and the app keeps showing scheduled bus times. The key
 stays on the server; visitors never see it. Answers are cached for 30 s per stop.
 """
+from .bounded_cache import BoundedCache
 from .httpfetch import MAX_FEED_BYTES, read_capped
 import json
 import os
@@ -24,8 +25,11 @@ CACHE_SECONDS = 30
 MAX_MINUTES = 90
 MAX_SHOWN = 4
 
-_cache = {}  # stop -> (saved at, visits)
-_lock = threading.Lock()
+# CX-16: stop -> visits, kept CACHE_SECONDS, by entries and bytes (it used to be emptied all at once past 2,000 stops,
+# and kept every stop's answer until then however old).
+CACHE_STOPS = 2000
+CACHE_BYTES = 4 * 1024 * 1024
+_cache = BoundedCache(CACHE_STOPS, CACHE_BYTES, CACHE_SECONDS)
 
 
 def key():
@@ -78,16 +82,11 @@ def visits(payload):
 
 
 def arrivals(stop_id):
-    now = time.time()
-    with _lock:
-        hit = _cache.get(stop_id)
-    if hit and now - hit[0] < CACHE_SECONDS:
-        return hit[1]
+    hit = _cache.get(stop_id)
+    if hit is not None:
+        return hit
     found = visits(fetch_stop(stop_id))
-    with _lock:
-        _cache[stop_id] = (now, found)
-        if len(_cache) > 2000:
-            _cache.clear()
+    _cache[stop_id] = found
     return found
 
 
@@ -238,7 +237,10 @@ def vehicle_details(vehicle_id):
     return None
 
 
-_details = {}
+DETAILS_KEPT = 1000
+DETAILS_BYTES = 2 * 1024 * 1024
+_details = BoundedCache(DETAILS_KEPT, DETAILS_BYTES, CACHE_SECONDS)  # CX-16: vehicle -> details, like `_cache`
+_MISSING = object()
 
 
 @require_GET
@@ -248,17 +250,13 @@ def bus_api(request, vehicle_id):
         return JsonResponse({"live": False}, status=200)
     if not vehicle_id.replace("_", "").replace("-", "").replace(" ", "").isalnum() or len(vehicle_id) > 40:
         return JsonResponse({"error": "Bad vehicle id."}, status=400)
-    hit = _details.get(vehicle_id)
-    if hit and time.time() - hit[0] < CACHE_SECONDS:
-        info = hit[1]
-    else:
+    info = _details.get(vehicle_id, _MISSING)
+    if info is _MISSING:
         try:
             info = vehicle_details(vehicle_id)
         except (OSError, ValueError):
             return JsonResponse({"live": False, "error": "Bus Time unavailable"}, status=503)
-        if len(_details) > 1000:
-            _details.clear()
-        _details[vehicle_id] = (time.time(), info)
+        _details[vehicle_id] = info  # None (not found) is kept too, for CACHE_SECONDS
     if info is None:
         return JsonResponse({"live": True, "found": False})
     return JsonResponse({"live": True, "found": True, **info})
