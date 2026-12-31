@@ -403,7 +403,7 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                     paid_best[other] = arrive - toll
                     paid_current[other] = (arrive - toll, ("walk", sid, inside, ride_label))
                     walked.add(other)
-        marked = improved | walked
+        marked = improved | walked | paid_improved  # a paid train may be the only one there (Codex on #321)
         if paid_search:
             for sid, label in current.items():
                 if label[0] < plain_best.get(sid, INF):

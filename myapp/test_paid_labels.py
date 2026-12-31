@@ -183,3 +183,27 @@ class PaysTwiceTests(SimpleTestCase):
         self.assertFalse(router._pays_twice(self.parts("A", BUS, "M")))
         self.assertTrue(router._pays_twice(self.parts("A", BUS, "M", BUS, "B")))
         self.assertFalse(router._pays_twice(self.parts("M", BUS, "SIF", BUS, "Q")))  # S51 > SIF > M15: one change
+
+
+class PaidOnlyArrivalTests(SimpleTestCase):
+    """Codex on #321: where only the paid train gets to a station, the next round still scans the lines from there."""
+
+    def search(self, extra_f=False):
+        routes, _, walks = network(last_mode="subway", f_late=35, q_late=55)
+        if not extra_f:
+            routes[2].starts.pop()  # only the 10:11 F, which only the paid street walk catches
+        routes[3].stops[0] = "q"  # the Q boards at "q" itself: a change in the station
+        routes[3].starts[0] = TEN + 26 * MIN
+        del walks["q"]
+        return router.raptor(routes, router.index_routes(routes), walks, [("s", 0)], {"g": 0}, TEN,
+                             router.Options(street_walks=True))
+
+    def test_a_change_after_a_paid_only_arrival(self):
+        quickest = self.search()[-1]
+        self.assertEqual(rides(quickest), ["C", "F", "Q"])
+        self.assertEqual(quickest["arrive"], TEN + 36 * MIN)
+
+    def test_the_same_with_a_later_one_fare_train_there_too(self):
+        quickest = self.search(extra_f=True)[-1]
+        self.assertEqual(rides(quickest), ["C", "F", "Q"])
+        self.assertEqual(quickest["arrive"], TEN + 36 * MIN)
