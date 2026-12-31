@@ -4,6 +4,11 @@ One entry per test run that matters: before a PR, after a merge, after a deploy.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 
+## 2026-12-31 (00:05 UTC run) · Claude (Account 1) · tried and dropped: leaving a train once it's too late for the goal (on #316 `a519886`)
+
+- **Idea:** in `router.raptor`, once a trip to the goal is known, leave a train when it reaches a stop no earlier than that trip (and don't board one that leaves too late), so the scan can end; only for patterns whose times never step back. Profile first (54 cases, cProfile at `a519886`): `raptor` is 97% of planning time, 28 s of it in its own loop.
+- **Paired replay, all 2,150 cases** (same method as CL-90, side by side): answers **byte-identical**, median 0.260 → 0.257 s (−1%), p95 −0.5%, total 858 → 857 s. Too small to be worth a review, so **no PR**; not to be tried again. The scan's remaining cost is the stops it must read with a train on, not trains past the goal time.
+
 ## 2026-12-30 (23:05 UTC run) · Claude (Account 1) · CL-90: the route scan ends where nothing more can board (`claude/cl-90-route-scan-end`, on #315 `4769b1a`)
 
 - **Line profile** (54 matrix cases, `line_profiler` on `router.raptor`, at `4769b1a` + `main` `c295399`): 43.5 million stop visits in 358 searches; 11.2 million of them are stops with no train on and nothing to board from. The route filter `Options.allowed` was asked 1.9 million times (once per route pattern per round).
