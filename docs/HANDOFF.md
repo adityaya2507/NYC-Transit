@@ -6,9 +6,9 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
-## 2026-12-31 · Codex · BUG-110 backup-line review
+## 2026-12-31 · Codex · BUG-110 backup-line review (#336)
 
-Only the first-line backup slot in planner._choose changed under [Account 2's delegation](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8259526306). Account 3 reviews independently and Account 2 integrates after green CI. Equal and unknown fares are preserved. Other sources of alternatives are outside this change. The replay used the offline 2017 timetable and measures routing quality only. See TEST_RESULTS for the 15 existing empty cases.
+Only the first-line backup slot in planner._choose changed under [Account 2's delegation](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8259526306). Account 3 reviews independently and Account 2 integrates after green CI. Equal and unknown fares are preserved. Other sources of alternatives are outside this change. The replay used the offline 2017 timetable and measures routing quality only. TEST_RESULTS records the unchanged count of 15 empty cases.
 
 ## 2026-12-31 (04:05 UTC run) · Claude (Account 1, scheduled run) · CL-93 bus and subway route quality; BUG-112
 
