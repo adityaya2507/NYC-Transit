@@ -11,25 +11,34 @@ No match (a train added on the day, a reroute, a timetable that has moved on) me
 never a guess. Matches that would mean a delay of more than MAX_PLAUSIBLE_DELAY are dropped as
 mismatches too.
 """
+import weakref
 from bisect import bisect_left
 from datetime import date, timedelta
 
 from . import timetable
+from .bounded_cache import BoundedCache, approx_size
 
 MAX_PLAUSIBLE_DELAY = 90 * 60  # seconds; beyond this a "match" is almost certainly the wrong trip
 LATE_SECONDS = 5 * 60  # the MTA's own on-time line: within 5 minutes of schedule
 EARLY_SECONDS = -60
 
-_services_cache = {}
+# CX-16: a day's active services, kept by entries, bytes and age. Each entry holds a weak reference to its table, so a
+# table built later at the same address (`id`) never gets an older table's services, and no old table is kept alive.
+SERVICES_CACHE_ENTRIES = 16
+SERVICES_CACHE_BYTES = 8 * 1024 * 1024
+SERVICES_CACHE_SECONDS = 26 * 3600
+_services_cache = BoundedCache(SERVICES_CACHE_ENTRIES, SERVICES_CACHE_BYTES, SERVICES_CACHE_SECONDS,
+                               size=lambda entry: approx_size(entry[1]))
 
 
 def _services(table, day):
     key = (id(table), day)
-    if key not in _services_cache:
-        if len(_services_cache) > 16:
-            _services_cache.clear()
-        _services_cache[key] = timetable._active_services(table.services, day)
-    return _services_cache[key]
+    hit = _services_cache.get(key)
+    if hit is not None and hit[0]() is table:
+        return hit[1]
+    services = timetable._active_services(table.services, day)
+    _services_cache[key] = (weakref.ref(table), services)
+    return services
 
 
 def _day(start_date):
