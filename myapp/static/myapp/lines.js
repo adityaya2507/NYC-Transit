@@ -11,6 +11,7 @@ import { duration, locale, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { barChart, lineChart, ring } from "./charts.js";
 import { TRUNKS, category, relTime, severityClass, statusLabel } from "./lines-common.js";
+import { nyClockText, nyDateText, nyDateTimeText } from "./ny-time.js";
 
 const REFRESH_MS = 60 * 1000;
 const FILTER_KEY = "nyc-transit-lines-filter";
@@ -89,7 +90,7 @@ function renderHero() {
   $("lx-health").replaceChildren(box, stats);
   for (const [k, v] of Object.entries(c)) { const n = $(`lx-n-${k}`); if (n) n.textContent = String(v); }
   $("lx-mine-chip").hidden = !signedIn;
-  if (updatedAt) $("lx-updated").textContent = `· ${t("lx.updated", { time: updatedAt.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }) })}`;
+  if (updatedAt) $("lx-updated").textContent = `· ${t("lx.updated", { time: nyClockText(updatedAt, locale()) })}`;
 }
 
 function lineAlerts(route) {
@@ -218,13 +219,13 @@ async function load() {
 
 function dayLabel(iso, hourly) {
   const d = new Date(iso);
-  return hourly ? d.toLocaleTimeString(locale(), { hour: "numeric" }) : d.toLocaleDateString(locale(), { month: "short", day: "numeric" });
+  return hourly ? nyClockText(d, locale(), { hour: "numeric" }) : nyDateText(d, locale(), { month: "short", day: "numeric" });
 }
 
 function collecting(data) {
   const box = el("div", "lx-collecting");
   box.append(icon("activity"));
-  const since = data.collecting_since ? new Date(data.collecting_since).toLocaleString(locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+  const since = data.collecting_since ? nyDateTimeText(data.collecting_since, locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   const text = el("div");
   text.append(el("strong", null, t("lx.an.collectingTitle")));
   text.append(el("p", "meta", since ? t("lx.an.collecting", { n: data.snapshots, since, need: 12 }) : t("lx.an.none")));
@@ -281,7 +282,7 @@ function renderAnalytics() {
       label.append(bullet(r, "small"));
       return { label, value: v ?? null, color: LINE_COLORS[r] };
     });
-  const since = data.collecting_since ? new Date(data.collecting_since).toLocaleDateString(locale(), { month: "short", day: "numeric" }) : "";
+  const since = data.collecting_since ? nyDateText(data.collecting_since, locale(), { month: "short", day: "numeric" }) : "";
   body.replaceChildren(tiles, chart, compareHead, barChart({ rows, format: fmt, caption: t("lx.an.compare") }),
     el("p", "meta lx-method", t("lx.an.method", { n: data.snapshots, since, hours: data.covered_hours })));
 }

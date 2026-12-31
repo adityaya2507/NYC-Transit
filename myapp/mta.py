@@ -1,4 +1,5 @@
 """Talks to the MTA: downloads live service alerts and saves them in our database."""
+import itertools
 import json
 import threading
 import urllib.request
@@ -10,6 +11,7 @@ from django.utils import timezone as dj_timezone
 
 from .models import ServiceAlert
 from .httpfetch import read_capped
+from .singleflight import Flights
 
 BULK_BATCH = 200  # rows per INSERT / UPDATE when saving alerts
 
@@ -167,6 +169,17 @@ ALERTS_CACHE_SECONDS = 20  # alerts change at most once a minute (the refresh co
 _alerts_lock = threading.Lock()
 _alerts_generation = 0
 _alerts_cache = {"at": 0.0, "alerts": None}
+_alert_reads = Flights()
+
+
+class AlertSnapshot(list):
+    """The rows of one shared read of the alert table, numbered (`serial`) so that no other read in this process gets
+    the same number. Callers that keep answers per alert list key them on `serial`: unlike `id()`, it is never reused
+    after the list is freed (BUG-113), and holding it keeps no rows alive (CX-16)."""
+    __slots__ = ("serial",)
+
+
+_alert_serials = itertools.count(1)
 
 
 def all_alerts():
@@ -187,12 +200,18 @@ def all_alerts():
             return _alerts_cache["alerts"]
         generation = _alerts_generation
 
-    rows = list(ServiceAlert.objects.all())
-    with _alerts_lock:
-        # A commit during the SELECT invalidates even a still-empty cache.
-        if generation == _alerts_generation and now >= _alerts_cache["at"]:
-            _alerts_cache.update(alerts=rows, at=now)
-    return rows
+    def read():
+        rows = AlertSnapshot(ServiceAlert.objects.all())
+        rows.serial = next(_alert_serials)
+        with _alerts_lock:
+            # A commit during the SELECT invalidates even a still-empty cache.
+            if generation == _alerts_generation and now >= _alerts_cache["at"]:
+                _alerts_cache.update(alerts=rows, at=now)
+        return rows
+
+    # CX-14: readers that miss together share one SELECT. The key is the generation, so a reader that starts after
+    # a save (forget_alerts) never joins a SELECT that began before its commit.
+    return _alert_reads.do(generation, read)
 
 
 def forget_alerts():

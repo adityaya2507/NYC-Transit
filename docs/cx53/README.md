@@ -2,6 +2,8 @@
 
 On f6e69a6, all 20 deliberately slow reads finished on a healthy, established local connection. The existing connect and TCP settings do not set a statement deadline. A transaction-local 250 ms limit cancelled all 20 matching reads with SQLSTATE 57014. After every transaction the same PostgreSQL session answered SELECT 1 and its original timeout was restored.
 
+[BUG-94](../BUGS.md) covers stalls during connection setup separately. The query measurements here begin after PostgreSQL accepts the session.
+
 | 20 cycles per condition | Read p50 / p95 ms | Next SELECT p50 / p95 ms | Client CPU p50 ms per cycle |
 | --- | ---: | ---: | ---: |
 | Default, 11 s sleep | 11011.587 / 11013.773 | 0.224 / 0.357 | 8.003 |

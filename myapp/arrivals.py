@@ -180,7 +180,14 @@ def feed_data(feed, now=None):
             starter = False
     if starter:
         if cached and age < STALE_SERVE_SECONDS:
-            threading.Thread(target=_refresh, args=(feed, running), daemon=True).start()
+            try:
+                threading.Thread(target=_refresh, args=(feed, running), daemon=True).start()
+            except RuntimeError:
+                # No worker will signal waiters. Keep the snapshot age and allow a retry.
+                with _lock:
+                    if _fetching.get(feed) is running:
+                        del _fetching[feed]
+                running.set()
             return cached[1]
         _refresh(feed, running)
     elif cached and age < STALE_SERVE_SECONDS:
@@ -227,7 +234,8 @@ def _refresh(feed, event):
     try:
         data = parse_feed_full(fetch_feed(feed), *RAIL_FEEDS.get(feed, ("", LIRR_STATION)))
         with _lock:
-            _cache[feed] = (time.time(), data)
+            checked = time.time()
+            _cache[feed] = (checked, _newer(_cache.get(feed), data, checked))
     except (OSError, DecodeError, ValueError):
         _failed[feed] = time.time()
     finally:
@@ -236,18 +244,49 @@ def _refresh(feed, event):
         event.set()
 
 
+def _newer(cached, data, now):
+    """The snapshot to keep after a download (CX-18). The MTA's servers don't all answer with the same copy, so a
+    download can be older, by the feed's own timestamp, than the one we hold. Keep the newer one, or trains would
+    jump back to where they were and a departed train would reappear. Either way the download counts as a fresh
+    check of the source (its fetch time is recorded), since nothing newer was there to be had.
+
+    Only timestamps source_age accepts are compared (Codex on #327): a copy with no date, or stamped past the
+    clock-skew allowance, never outranks a usable one, so a far-future download can't evict a good copy and a
+    far-future copy held from earlier yields to the next usable download instead of blocking it until our clock
+    catches up. When neither is usable, the download is kept."""
+    held = (cached or (None, None))[1]
+    if held is None or source_age(held, now) is None:
+        return data
+    if source_age(data, now) is None:
+        return held
+    return held if data["timestamp"] < held["timestamp"] else data
+
+
+def source_age(data, now):
+    """Seconds since the MTA made this snapshot, by its own timestamp, or None when that can't be known: the feed
+    carries no timestamp, or one more than LIVE_CLOCK_SKEW_SECONDS ahead of our clock (CX-18). The download time
+    never stands in for it: a feed fetched a second ago can hold predictions of any age (BUG-55). The same rule as
+    the trip planner's feed_is_live, for the train map, line pages and /api/health/."""
+    from .planner import LIVE_CLOCK_SKEW_SECONDS
+
+    stamp = (data or {}).get("timestamp")
+    if not stamp or now - stamp < -LIVE_CLOCK_SKEW_SECONDS:
+        return None
+    return max(0, now - stamp)
+
+
 def feed_index(feed):
     """The station-board index of a feed (see feed_data)."""
     return feed_data(feed)["index"]
 
 
 def feed_age(feed, now=None):
-    """Seconds since the MTA produced the cached copy of this feed, or None."""
+    """Seconds since the MTA produced the cached copy of this feed, or None: no copy yet, or one whose age can't
+    be known (see source_age)."""
     cached = _cache.get(feed)
     if not cached:
         return None
-    stamp = cached[1].get("timestamp") or cached[0]
-    return (now or time.time()) - stamp
+    return source_age(cached[1], time.time() if now is None else now)
 
 
 def _names(station_id=""):

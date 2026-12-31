@@ -10,24 +10,26 @@ import { getLang, t, tn } from "./i18n.js";
 import { track } from "./feedback.js";
 import { getJSON } from "./shell.js";
 import { clockText, departuresFor, rideArrivals, serviceText } from "./trip.js";
-import { rideProgress } from "./journey.js";
-import { distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
+import { rideProgress, rideProgressPercent } from "./journey.js";
+import { ROUTING_RULES_VERSION, distanceText, doorText, fetchWalk, stepText, walkEnds } from "./walk.js";
 import {
-  airtrainStep, bearing, blendHeading, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages,
+  airtrainStep, bearing, blendHeading, boardedShift, boarding, busLike, cameraZoom, captureTime, changeHow, cumulative, distanceM, filterFix, guidance, isShuttle, matchRoute, navStages, nextLive,
   offRouteCheck, oncePerJourney, pointAlong, reachedEnd, rideCheck, rideSeconds, routeBearing, sideOf, smooth, snapToRoute, STILL_MS, straightRoute,
   tripAhead, turnCue, turnList, unsureCueKey, upcomingStops,
 } from "./nav-core.js";
 import { navSettings, openNavSettings, paced } from "./nav-settings.js";
-import { createVoice } from "./voice.js";
+import { createVoice, VOICE_KEY, VOICE_LANGS } from "./voice.js";
+export { VOICE_LANGS };
 import "./i18n-nav.js";
 
 const STORE_KEY = "nyc-transit-nav";
 const MUTE_KEY = "nyc-transit-nav-muted";
 const MAX_AGE_MS = 4 * 60 * 60 * 1000;
+const NO_WALK_STATUS = 404; // /api/walk/: there's no walking path here at all (JFK's terminals), so no saved copy counts
 const FOLLOW_ZOOM = 18;
 const ROUTE_BLUE = "#1a73e8";
 const ROUTE_CASING = "#0b4bb3";
-const ARROW_EVERY_M = 70; // direction arrows along the walking route
+const ARROW_EVERY_M = 40; // direction arrows along the walking route
 const LOOK_AHEAD_M = 25; // the camera looks a little ahead of you on the route
 const NEAR_STATION_M = 150; // above ground this close to your stop: "Off the train?"
 const HEADING_MIN_MOVE_M = 4; // compute a heading from two fixes at least this far apart
@@ -38,7 +40,6 @@ const WEAK_ACCURACY_M = 50; // worse than this: say the GPS is weak (and don't r
 const STALE_FIX_MS = 20000; // no fix for this long: grey dot, "last known position"
 const PROGRESS_STEP_M = 3; // redraw the walked/remaining split after moving this far
 const ROUTE_DONE = "#9aa3ad";
-const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "fr-HT", ru: "ru-RU" };
 const ARROWS = {
   left: "corner-up-left", right: "corner-up-right", "slight left": "arrow-up-left", "slight right": "arrow-up-right",
   "sharp left": "corner-up-left", "sharp right": "corner-up-right", uturn: "undo-2", straight: "arrow-up",
@@ -47,11 +48,12 @@ const ARROWS = {
 export function savedNav() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    return saved && Date.now() - saved.at < MAX_AGE_MS ? saved : null;
+    // a trip saved under older walking rules (its routes may cross water or leave a JFK terminal on foot) isn't resumed (A2-22)
+    return saved && Date.now() - saved.at < MAX_AGE_MS && saved.rules === ROUTING_RULES_VERSION ? saved : null;
   } catch (_) { return null; }
 }
 
-function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now() })); } catch (_) {} }
+function save(state) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, at: Date.now(), rules: ROUTING_RULES_VERSION })); } catch (_) {} }
 export function clearNav() { try { localStorage.removeItem(STORE_KEY); } catch (_) {} }
 
 /** The spoken cue for boarding a train: the line and direction, then whether it runs express or local
@@ -76,7 +78,7 @@ export function startNavigation(opts) {
   const { map, L, option } = opts;
   const stages = navStages(option);
   let index = Math.min(opts.stage || 0, stages.length - 1);
-  let shift = Number.isFinite(opts.shift) ? opts.shift : 0; // s late vs the plan, after "I'm on the train"
+  let shift = Number.isFinite(opts.shift) ? opts.shift : 0; // s late vs the plan (negative: early), after "I'm on the train"
   let route = null; // current walking route
   let routeFor = -1;
   let stepsOpen = false; // "All steps" opened by the rider
@@ -89,11 +91,13 @@ export function startNavigation(opts) {
   let headingUp = false;
   let watchId = null;
   let wakeLock = null;
+  const preferredVoice = () => { try { return localStorage.getItem(VOICE_KEY) || null; } catch (_) { return null; } };
   const voice = createVoice({
     synth: window.speechSynthesis,
     Utterance: window.SpeechSynthesisUtterance,
     lang: () => VOICE_LANGS[getLang()] || "en-US",
     muted,
+    preferredVoice,
   });
   let departures = null; // minutes until each live one, as of departuresAt
   let departuresAt = 0;
@@ -105,6 +109,8 @@ export function startNavigation(opts) {
     try { navigator.vibrate?.([120, 80, 120]); } catch (_) {}
   }
   let rerouting = false;
+  let rerouteFailed = false; // no new route the last time: "rerouting" and the turns already said aren't said again (N7)
+  let ended = false; // answers still on their way after End change nothing (N8)
   const countOnce = oncePerJourney(track); // usage events sent at most once for this journey
   let routeProblem = ""; // "" | "offline" | "down": couldn't get a new walking route, kept the last good one
   // Checked walking routes per stage, kept with the saved trip so a refresh or a dropped
@@ -157,30 +163,40 @@ export function startNavigation(opts) {
   recenterBtn.hidden = true;
   const compassBtn = control("compass", t("nav.compass"), () => setHeadingUp(!headingUp));
   const overviewBtn = control("maximize", t("nav.overview"), () => { follow = false; recenterBtn.hidden = false; setHeadingUp(false); overview(); });
+  const syncMuteButton = (isMuted) => {
+    muteBtn.replaceChildren(icon(isMuted ? "volume-x" : "volume-2"));
+    const label = t(isMuted ? "nav.unmute" : "nav.mute");
+    muteBtn.setAttribute("aria-label", label);
+    muteBtn.title = label;
+    muteBtn.setAttribute("aria-pressed", String(isMuted));
+  };
   const muteBtn = control(muted() ? "volume-x" : "volume-2", t(muted() ? "nav.unmute" : "nav.mute"), () => {
     const now = !muted();
     try { localStorage.setItem(MUTE_KEY, now ? "1" : "0"); } catch (_) {}
     if (now) voice.cancel();
-    muteBtn.replaceChildren(icon(now ? "volume-x" : "volume-2"));
-    muteBtn.setAttribute("aria-label", t(now ? "nav.unmute" : "nav.mute"));
-    muteBtn.setAttribute("aria-pressed", String(now));
+    else voice.resume();
+    syncMuteButton(now);
+    render();
   });
   muteBtn.setAttribute("aria-pressed", String(muted()));
-  control("settings", t("nav.settings"), () => openNavSettings());
+  control("settings", t("nav.settings"), () => openNavSettings({
+    preview: (sample) => voice.say(sample, { priority: "info", repeat: true }),
+  }));
   const onSettings = () => {
     settings = navSettings();
-    muteBtn.replaceChildren(icon(muted() ? "volume-x" : "volume-2"));
-    muteBtn.setAttribute("aria-pressed", String(muted()));
+    syncMuteButton(muted());
     map.getContainer().classList.toggle("nav-dark", settings.look === "dark");
     if ((settings.orientation === "heading") !== headingUp) setHeadingUp(settings.orientation === "heading");
     render();
   };
+  const onVoicesChanged = () => render();
   window.addEventListener("nyc:nav-settings", onSettings);
+  window.speechSynthesis?.addEventListener?.("voiceschanged", onVoicesChanged);
   // Connection lost: keep guiding on the route we have. Back: replace a straight-line guide.
   const onOffline = () => { if (stage().kind === "walk" && route) { routeProblem = "offline"; render(); } };
   const onOnline = () => {
     if (stage().kind !== "walk") return;
-    if (route?.estimated) loadRoute(fix && Date.now() - fix.at < FRESH_FIX_MS ? { lat: fix.lat, lon: fix.lon } : null);
+    if (!route || route.estimated) retryWalk();
     else if (routeProblem) { routeProblem = ""; render(); }
   };
   window.addEventListener("offline", onOffline);
@@ -219,7 +235,7 @@ export function startNavigation(opts) {
   function drawRoute() {
     routeLayer?.remove();
     progressAt = -Infinity;
-    if (!route) return;
+    if (!route) { routeCum = null; nextMarker?.remove(); return; }
     routeCum = cumulative(route.geometry);
     doneLine = L.polyline([], { color: ROUTE_DONE, weight: 7, opacity: 0.75, interactive: false, lineCap: "round", lineJoin: "round" });
     restLines = [
@@ -227,12 +243,14 @@ export function startNavigation(opts) {
       L.polyline(route.geometry, { color: ROUTE_BLUE, weight: 7, opacity: 1, interactive: false, lineCap: "round", lineJoin: "round", ...(route.estimated ? { dashArray: "2 12" } : {}) }),
     ];
     routeLayer = L.layerGroup([doneLine, ...restLines]).addTo(layer);
-    // Little arrows along the way, so the direction is clear at a glance.
+    // Clear directional chevrons along the remaining blue walking route.
     arrowMarks = [];
-    for (let d = ARROW_EVERY_M / 2; d < routeCum[routeCum.length - 1] - 10; d += ARROW_EVERY_M) {
+    const totalM = routeCum[routeCum.length - 1];
+    const stepStart = Math.min(ARROW_EVERY_M / 2, Math.max(12, totalM * 0.25));
+    for (let d = stepStart; d < totalM - 8; d += ARROW_EVERY_M) {
       const at = pointAlong(route.geometry, d, routeCum);
       const deg = routeBearing(route.geometry, d, routeCum);
-      const marker = L.marker(at, { icon: L.divIcon({ className: "", html: `<span class="nav-route-arrow" style="transform:rotate(${deg}deg)"></span>`, iconSize: [14, 14] }),
+      const marker = L.marker(at, { icon: L.divIcon({ className: "", html: `<span class="nav-route-arrow" style="transform:rotate(${deg}deg)"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
         interactive: false, keyboard: false }).addTo(routeLayer);
       arrowMarks.push({ d, marker });
     }
@@ -250,7 +268,7 @@ export function startNavigation(opts) {
     done.push(split);
     doneLine.setLatLngs(done.length > 1 ? done : []);
     restLines.forEach((l) => l.setLatLngs(rest.length > 1 ? rest : []));
-    arrowMarks.forEach(({ d, marker }) => marker.setOpacity(d < along + 8 ? 0 : 1));
+    arrowMarks.forEach(({ d, marker }) => marker.setOpacity(d < along + 6 ? 0 : d <= along + 120 ? 1 : 0.72));
   }
 
   function overview() {
@@ -288,6 +306,7 @@ export function startNavigation(opts) {
       recenterBtn.hidden = true;
     } else {
       Object.assign(box.style, { width: "", height: "", left: "", top: "", transform: "" });
+      box.style.removeProperty("--nav-map-rot");
       map.dragging.enable();
     }
     map.invalidateSize({ pan: false });
@@ -296,7 +315,13 @@ export function startNavigation(opts) {
   }
   function rotate() {
     const deg = headingUp && Number.isFinite(heading) ? heading : 0;
-    if (headingUp) map.getContainer().style.transform = `rotate(${-deg}deg)`;
+    const box = map.getContainer();
+    if (headingUp) {
+      box.style.transform = `rotate(${-deg}deg)`;
+      box.style.setProperty("--nav-map-rot", `${deg}deg`);
+    } else {
+      box.style.removeProperty("--nav-map-rot");
+    }
     compassBtn.querySelector(".icon").style.transform = `rotate(${-deg - 45}deg)`; // the needle in this icon points NE; turn it to north
     const cone = dot.getElement()?.querySelector(".nav-dot-cone");
     if (cone) { cone.hidden = !Number.isFinite(heading); cone.style.transform = `rotate(${(heading || 0) - deg}deg)`; }
@@ -324,19 +349,40 @@ export function startNavigation(opts) {
   };
 
   function persist() {
+    if (ended) return;
     save({ option, from: opts.from, to: opts.to, stage: index, shift, routes: goodRoutes });
   }
 
   /** Keep a checked route for this stage (only street routes, never a straight-line guess). */
-  function remember(walk) {
+  function remember(walk, at = index) {
     if (walk?.estimated || !(walk?.geometry?.length > 1)) return;
     const { geometry, steps, distance_m: distance, duration_s: duration } = walk;
-    goodRoutes[index] = { geometry, steps, distance_m: distance, duration_s: duration };
+    goodRoutes[at] = { geometry, steps, distance_m: distance, duration_s: duration };
+    persist();
+  }
+
+  /** Save the streets for the walks still ahead too, one at a time, so the walk from the station exit has them even if
+   * the page is reloaded underground (N6). A walk that can't be fetched now is asked for again when you get to it. */
+  async function saveWalksAhead() {
+    for (let i = index + 1; i < stages.length && !ended; i += 1) {
+      const { kind, leg } = stages[i];
+      const ends = kind === "walk" && !goodRoutes[i] && !leg.route?.geometry ? walkEnds(leg) : null;
+      if (!ends) continue;
+      try { remember(await fetchWalk(ends.from, ends.to), i); } catch (_) { /* later, then */ }
+    }
+  }
+
+  /** Drop this stage's saved route: the server says there's no walking path there at all. */
+  function forget(stage) {
+    delete goodRoutes[stage];
     persist();
   }
 
   /** A routing answer we can't use: say why, from the device's point of view. */
   const problemOf = () => (typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "down");
+
+  /** Ask again for this walk's route, from where you are if the GPS knows. */
+  const retryWalk = () => loadRoute(fix && Date.now() - fix.at < FRESH_FIX_MS ? { lat: fix.lat, lon: fix.lon } : null);
 
   async function loadRoute(fromPoint) {
     const s = stage();
@@ -345,20 +391,24 @@ export function startNavigation(opts) {
     if (!ends) return;
     const start = fromPoint || ends.from;
     const forIndex = index;
+    let landChecked = false; // the server's own estimate: it gives one only where the straight line stays on land (A2-19)
     try {
       // The way you picked (an "other way"), unless you've since left it.
       const walk = !fromPoint && s.leg.route?.geometry ? s.leg.route : await fetchWalk(start, ends.to);
-      if (forIndex !== index) return;
+      if (ended || forIndex !== index) return;
+      landChecked = walk.estimated === true;
       if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
       route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
       routeProblem = "";
       remember(walk);
-    } catch (_) {
-      if (forIndex !== index) return;
-      // The last checked route for this walk if we have one (saved before a refresh or a lost
-      // connection); only otherwise a straight-line guide, which is always labelled as such.
+    } catch (err) {
+      if (ended || forIndex !== index) return;
+      if (err?.status === NO_WALK_STATUS) forget(forIndex);
+      // The last checked route for this walk if we have one (saved before a refresh or a lost connection). Otherwise
+      // a straight-line guide, always labelled as such, but only on the server's word that it stays on land. With no
+      // answer, or a refusal, there's no line at all: it could cross the river beside the bridge (N9).
       const kept = goodRoutes[forIndex];
-      route = kept ? { ...kept, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false } : straightRoute(start, ends.to);
+      route = kept ? { ...kept, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false } : landChecked ? straightRoute(start, ends.to) : null;
       routeProblem = problemOf();
     }
     routeFor = forIndex;
@@ -372,11 +422,21 @@ export function startNavigation(opts) {
   function go(i, { speak = true } = {}) {
     index = Math.max(0, Math.min(stages.length - 1, i));
     // A new stage (out of the subway, off a bus): don't let old fixes drag the dot back.
+    if (stage().kind === "walk" && stages[index - 1]?.kind === "ride") {
+      // The last position is from before the ride: with it, the walk from the exit opened on "Arrive" (N3).
+      fix = null;
+      lastFix = null;
+      shown = null;
+    }
+    rerouteFailed = false;
     smoothed = null;
     walkFix = null;
     fixFilter.last = null;
     fixFilter.held = null;
     route = null;
+    routeCum = null;
+    progressAt = -Infinity;
+    routeProblem = "";
     routeLayer?.remove();
     departures = null;
     persist();
@@ -515,31 +575,38 @@ export function startNavigation(opts) {
       return;
     }
     const off = offRouteCheck(offState, p.offset, fix.accuracy, Date.now());
+    if (!off.off) rerouteFailed = false; // back on the route
     if (off.reroute && !rerouting && settings.reroute) {
       rerouting = true;
       track("nav_reroute"); // an attempt: sent when you leave the route, before the new walk is fetched (may fail or be offline)
-      say(t("nav.rerouting"), "info"); // never cuts off a turn
+      if (!rerouteFailed) say(t("nav.rerouting"), "info"); // never cuts off a turn
       render(g, true);
       const ends = walkEnds(stage().leg);
       const from = { lat: fix.lat, lon: fix.lon };
       const forIndex = index;
+      let landChecked = false;
       (navigator.onLine === false ? Promise.reject(new Error("offline")) : fetchWalk(from, ends.to)).then((walk) => {
-        if (forIndex !== index) return;
+        if (ended || forIndex !== index) return;
+        landChecked = walk.estimated === true;
         if (walk.estimated || !(walk.geometry?.length > 1)) throw new Error("no street route");
         route = { ...walk, _cum: null, _at: null, _match: null, _near: 0, _wasAway: false };
         routeProblem = "";
         remember(walk);
+        rerouteFailed = false;
+        spoken.clear(); // a new route: its cues are all new
       }).catch(() => {
-        if (forIndex !== index) return;
-        // Never trade a checked street route for a straight line: keep it and say so. A
-        // straight-line guide is only refreshed from where you are now.
-        if (route?.estimated) route = straightRoute(from, ends.to);
+        if (ended || forIndex !== index) return;
+        // Never trade a checked street route for a straight line: keep it and say so. A straight-line guide is
+        // refreshed from where you are now only if the server says that line stays on land too (N9).
+        if (route?.estimated) route = landChecked ? straightRoute(from, ends.to) : null;
         routeProblem = problemOf();
+        rerouteFailed = true;
       }).finally(() => {
         rerouting = false;
-        spoken.clear();
+        if (ended) return;
         drawRoute();
-        walkUpdate();
+        if (route && routeFor === index) walkUpdate();
+        else render();
       });
       return;
     }
@@ -603,8 +670,19 @@ export function startNavigation(opts) {
     }
     const ahead = forecast(g);
     if (s.kind === "walk") {
-      if (!route) {
+      if (!route && !routeProblem) {
         head.append(el("p", "nav-dist", ""), el("p", "nav-text", t("walk.loading")));
+      } else if (!route) {
+        // No route we can stand behind (N9): say so, and keep where the walk goes and which entrance to use.
+        const pin = el("span", "nav-arrow");
+        pin.append(icon("map-pin"));
+        const words = el("div");
+        words.append(el("p", "nav-dist", ""), el("p", "nav-text", t("trip.walkTo", { place: placeName(s.leg.to) })));
+        head.append(pin, words);
+        sub.append(el("span", "nav-warn nav-no-route", t("walk.failed")));
+        if (s.leg.entrance) sub.append(el("span", null, doorText(s.leg.entrance, true)));
+        actions.append(button(t("home.retry"), () => { routeProblem = ""; render(); retryWalk(); }, "primary"),
+          button(t("journey.next"), () => go(index + 1)));
       } else {
         const step = g.step;
         if (step?.at && step.type !== "arrive") {
@@ -636,10 +714,16 @@ export function startNavigation(opts) {
       const line = el("p", "nav-text");
       line.append(document.createTextNode(`${t("nav.board")} `), bullet(s.leg.route), document.createTextNode(` ${t("trip.toward", { place: s.leg.toward?.join(" / ") || "" })}`));
       // Long past the planned time with nothing live: don't claim it's "arriving now".
-      const { at, overdue } = ahead.wait;
-      const mins = at === null ? null : Math.max(0, Math.round((at - Date.now() / 1000) / 60));
-      head.append(el("p", "nav-dist", mins === null ? "" : mins === 0 ? t(`nav.${vehicle(s.leg)}Now`) : t(`nav.${vehicle(s.leg)}In`, { min: mins })), line);
+      const { at, overdue: late } = ahead.wait;
       const isBus = busLike(s.leg);
+      // Past the end of the bus schedule its times are borrowed from an earlier week: too rough to count down to, or to
+      // say that the bus is near or has left.
+      const borrowed = isBus && !!s.leg.schedule_outdated && nextLive(departures, departuresAt, Date.now() / 1000) === null && Number.isFinite(s.leg.depart);
+      const overdue = late && !borrowed;
+      const mins = at === null || borrowed ? null : Math.max(0, Math.round((at - Date.now() / 1000) / 60));
+      const due = borrowed ? t("bus.atEstimated", { time: clockText(new Date(s.leg.depart * 1000)) })
+        : mins === null ? "" : mins === 0 ? t(`nav.${vehicle(s.leg)}Now`) : t(`nav.${vehicle(s.leg)}In`, { min: mins });
+      head.append(el("p", "nav-dist", due), line);
       if (mins !== null && mins <= 2) alertOnce(`near:${index}`, t(isBus ? "alert.busNear" : "alert.trainNear", { line: s.leg.route, min: mins }));
       // The planned departure went by a while ago and nothing live says it's still coming: offer a new plan.
       if (overdue) {
@@ -657,7 +741,7 @@ export function startNavigation(opts) {
         sub.append(el("span", "meta", t("nav.undergroundNote")));
       }
       actions.append(button(t(busLike(s.leg) ? "bus.onBus" : s.leg.mode === "ferry" ? "ferry.onBoat" : "journey.onTrain"), () => {
-        shift = Number.isFinite(s.leg.depart) ? Math.max(0, Date.now() / 1000 - s.leg.depart) : 0;
+        shift = boardedShift(s.leg, Date.now() / 1000);
         go(index + 1);
       }, "primary"), button(t("journey.missed"), replanHere));
     } else if (s.kind === "ride") {
@@ -734,6 +818,9 @@ export function startNavigation(opts) {
       if (state === "stale") sub.append(el("span", "nav-warn", t("nav.gpsStale")));
       else if (state === "weak") sub.append(el("span", "nav-warn", t("nav.gpsWeak", { m: Math.round((lastRaw || fix).accuracy) })));
     }
+    if (!muted() && voice.availability() === "unavailable") {
+      sub.append(el("span", "nav-warn nav-voice-warn", t("set.voiceNoLang")));
+    }
     const stageKey = s.kind === "board"
       ? (busLike(s.leg) ? "bus" : s.leg?.mode === "ferry" ? "ferry" : "board")
       : s.kind;
@@ -747,16 +834,44 @@ export function startNavigation(opts) {
     banner.classList.toggle("off-route", !!off);
     banner.replaceChildren(stageEyebrow, head, sub);
 
-    // bottom sheet: progress bar, time left, distance, arrival
+    // bottom sheet: progress bar (measured stages only; no fake % while waiting or without route geometry), time left, distance, arrival
+    const progressLabel = t("nav.progressLabel", { n: index + 1, total: stages.length });
+    let measuredPct = null;
+    if (s.kind === "arrived") {
+      measuredPct = 100;
+    } else if (s.kind === "walk") {
+      if (route?.geometry?.length > 1) {
+        const totalWalk = routeCum?.[routeCum.length - 1] || route.distance_m || 0;
+        if (totalWalk > 0) {
+          const walkedM = Number.isFinite(progressAt) && progressAt > 0 ? progressAt : (!fix ? manualAlong() : 0);
+          measuredPct = Math.min(100, Math.max(0, Math.round((walkedM / totalWalk) * 100)));
+        }
+      }
+    } else if (s.kind === "ride") {
+      measuredPct = rideProgressPercent(s.leg, Date.now() / 1000 - shift);
+    }
     const progress = el("div", "nav-progress");
     progress.setAttribute("role", "progressbar");
-    progress.setAttribute("aria-label", t("nav.progressLabel", { n: index + 1, total: stages.length }));
+    progress.setAttribute("aria-label", progressLabel);
     progress.setAttribute("aria-valuemin", "1");
     progress.setAttribute("aria-valuemax", String(stages.length));
     progress.setAttribute("aria-valuenow", String(index + 1));
+    progress.setAttribute("aria-valuetext", measuredPct === null ? progressLabel : `${progressLabel} (${measuredPct}%)`);
     stages.forEach((_, i) => {
-      const cls = i < index ? "done" : i === index ? "current" : "";
-      progress.append(el("span", `nav-progress-seg ${cls}`.trim()));
+      if (i < index) progress.append(el("span", "nav-progress-seg done"));
+      else if (i === index) {
+        if (measuredPct !== null) {
+          const seg = el("span", "nav-progress-seg current has-pct");
+          const fill = el("span", "nav-progress-fill");
+          fill.style.width = `${Math.max(8, measuredPct)}%`;
+          seg.append(fill);
+          progress.append(seg);
+        } else {
+          progress.append(el("span", "nav-progress-seg current"));
+        }
+      } else {
+        progress.append(el("span", "nav-progress-seg"));
+      }
     });
 
     const eta = ahead.arrive;
@@ -877,12 +992,14 @@ export function startNavigation(opts) {
   }
 
   function stop() {
+    ended = true;
     stopWatching();
     timers.forEach(clearInterval);
     voice.cancel();
     try { wakeLock?.release(); } catch (_) {}
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("nyc:nav-settings", onSettings);
+    window.speechSynthesis?.removeEventListener?.("voiceschanged", onVoicesChanged);
     window.removeEventListener("offline", onOffline);
     window.removeEventListener("online", onOnline);
     map.getContainer().classList.remove("nav-dark");
@@ -909,6 +1026,7 @@ export function startNavigation(opts) {
   }, 5000));
   timers.push(setInterval(loadDepartures, ARRIVALS_POLL_MS));
   go(index, { speak: false });
+  saveWalksAhead();
   if (settings.orientation === "heading") setHeadingUp(true);
   say(stages[index].kind === "walk" ? t("nav.starting", { place: placeName(lastTo()) }) : stageSpeech());
   return { stop, stage: () => stage(), state: () => ({ index, fix, route, follow, headingUp, walked: progressAt, routeProblem, verified: !!route && !route.estimated, doneLength: doneLine?.getLatLngs().length || 0 }) };

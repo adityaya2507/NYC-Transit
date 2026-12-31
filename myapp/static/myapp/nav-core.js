@@ -156,6 +156,12 @@ export const BUS_MISSED_AFTER_S = 360;
 export const LATE_GRACE_S = 90; // live times are whole minutes, so ignore smaller differences than this
 const UNKNOWN_CHANGE_MIN = 2; // changing trains, when the trip doesn't say how long it takes
 
+/** When the next live train or bus leaves (epoch s), or null when none of the times read at `readAt` is still ahead. */
+export function nextLive(departures, readAt, now) {
+  const ahead = (departures || []).filter((m) => m >= 0).map((m) => readAt + m * 60).filter((at) => at >= now - 30);
+  return ahead.length ? Math.min(...ahead) : null;
+}
+
 /**
  * The train or bus you can still catch for this ride, standing where it leaves from.
  * departures = minutes until each live one, as read at `readAt` (epoch s). Returns {at, late, overdue}:
@@ -165,14 +171,25 @@ const UNKNOWN_CHANGE_MIN = 2; // changing trains, when the trip doesn't say how 
 export function boarding(leg, departures, readAt, now) {
   const planned = Number.isFinite(leg?.depart) ? leg.depart : null;
   const lateBy = (at) => (planned !== null && at - planned > LATE_GRACE_S ? at - planned : 0);
-  const live = (departures || []).filter((m) => m >= 0).map((m) => readAt + m * 60).filter((at) => at >= now - 30);
-  if (live.length) {
-    const at = Math.max(now, Math.min(...live));
+  const live = nextLive(departures, readAt, now);
+  if (live !== null) {
+    const at = Math.max(now, live);
     return { at, late: lateBy(at), overdue: false };
   }
   if (planned === null) return { at: null, late: 0, overdue: false };
   if (now - planned > (busLike(leg) ? BUS_MISSED_AFTER_S : MISSED_AFTER_S)) return { at: null, late: now - planned, overdue: true };
   return { at: Math.max(now, planned), late: 0, overdue: false };
+}
+
+/** Tapping "I'm on the train" up to this early is still the planned train, waiting at the platform. */
+export const EARLY_TAP_S = 60;
+
+/** Seconds the train you just boarded runs behind the planned one; negative when it's an earlier train, or its stops
+ * would be counted late and "get off" said after yours (N1). */
+export function boardedShift(leg, now) {
+  if (!Number.isFinite(leg?.depart)) return 0;
+  const late = now - leg.depart;
+  return late < 0 && late >= -EARLY_TAP_S ? 0 : late;
 }
 
 /** Seconds a ride takes. */

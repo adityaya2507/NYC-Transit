@@ -160,7 +160,10 @@ class PlannerTests(SimpleTestCase):
         goal = gtfs("110")
         without = self.plan({"segments": {"1": self.closed}}, goal=goal)
         self.assertEqual(self.shuttle_options(without), [])
-        found = self.shuttle_options(self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=goal))
+        # From Times Sq the passage to 42 St-Port Authority and the A now beats every 1 train (CL-71, checked in
+        # test_linked_complex_starts), so without it, as before, to check the train-then-shuttle trip itself.
+        with patch.object(planner, "_passage_starts", return_value=[]):
+            found = self.shuttle_options(self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=goal))
         self.assertTrue(found)
         # The 1 to 116 St, then the shuttle. (CL-49: 1 -> A -> 168 St -> shuttle, also one fare and 10 minutes
         # sooner, is now offered too, so pick the trip by its rides rather than its place in the list.)
@@ -180,10 +183,15 @@ class PlannerTests(SimpleTestCase):
 
     def test_a_one_fare_shuttle_trip_leads_a_two_fare_one_barely_quicker(self):
         # CL-49 (BUG-71): N -> walk 57 St-7 Av to 59 St-Columbus Circle -> A -> walk to 191 St costs $6.00 and gets
-        # there 2 minutes before 1 -> A -> 168 St -> shuttle ($3.00), which it used to push out.
-        options = self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=gtfs("110"))["options"]
+        # there 2 minutes before 1 -> A -> 168 St -> shuttle ($3.00), which it used to push out. Without the passage
+        # start from Times Sq (CL-71), whose A trip is quicker than both, so that the two-fare one is still there.
+        with patch.object(planner, "_passage_starts", return_value=[]):
+            options = self.plan({"segments": {"1": self.closed}, "shuttles": {"1": self.closed}}, goal=gtfs("110"))["options"]
         self.assertEqual(options[0]["fare"]["total"], 3.0, [(o["routes"], o["fare"]["total"]) for o in options])
-        self.assertTrue(any(o["fare"]["total"] == 6.0 and tr.FASTEST in o["labels"] for o in options[1:]))
+        # The $6.00 trip is still offered, after it. (CL-79: the D from 42 St-Bryant Pk next door, then the A and the
+        # shuttle, is also $3.00 and 6 minutes sooner still, so it, not the $6.00 trip, is now the fastest.)
+        self.assertTrue(any(o["fare"]["total"] == 6.0 for o in options[1:]))
+        self.assertTrue(all(o["fare"]["total"] == 3.0 for o in options if tr.FASTEST in o["labels"]))
 
     def test_across_the_work_back_onto_the_train_for_one_fare(self):
         # Cathedral Pkwy (110 St) to 215 St, two stops past the closed stretch: quicker than the A and a walk.
@@ -293,3 +301,59 @@ class TypicalTimesTests(SimpleTestCase):
         options = self.plan({"segments": {"1": self.closed}}, "118", "107")["options"]
         self.assertTrue(options)
         self.assertFalse(any(leg.get("mode") == shuttles.SHUTTLE_MODE for o in options for leg in o["legs"]))
+
+
+class LongShuttleTripTests(SimpleTestCase):
+    """CL-84 (BUG-108): a shuttle adds two rides (the bus, then the train again). 116 St (2) to Arthur Kill with the SIR
+    closed from Stapleton to Old Town is 2 > N > ferry > SIR > shuttle > SIR, six rides, one more than
+    router.MAX_ROUNDS: the planner must still find it instead of showing the SIR running through the closure."""
+
+    WEDNESDAY_2340 = datetime(2017, 7, 12, 23, 40, tzinfo=timetable.NEW_YORK)
+    START, GOAL = "440", "523"  # 116 St (2, 3), Arthur Kill (SIR)
+    CLOSED = frozenset({"503", "504", "505", "506"})  # Stapleton, Clifton, Grasmere, Old Town
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.table = timetable.Timetable(timetable._read(FIXTURE))
+
+    def plan(self, suspensions):
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False), \
+                patch.object(planner, "_blocked_stations", return_value=(set(), True)):
+            return planner.plan_timed(start=self.START, goal=self.GOAL, depart=self.WEDNESDAY_2340, live=False,
+                                      table=self.table, avoid=("bus",), suspensions=suspensions)
+
+    def test_the_six_ride_trip_takes_the_shuttle(self):
+        options = self.plan({"segments": {"SI": self.CLOSED}, "shuttles": {"SI": self.CLOSED}})["options"]
+        self.assertTrue(options)
+        for option in options:
+            for leg in rides(option):
+                if leg.get("mode") != shuttles.SHUTTLE_MODE and leg["route"] == "SI":
+                    self.assertFalse({s["id"] for s in leg["stops"]} & self.CLOSED,
+                                     [(l["route"], l.get("mode")) for l in rides(option)])
+        self.assertTrue(any(leg.get("mode") == shuttles.SHUTTLE_MODE for leg in rides(options[0])))
+        self.assertGreater(len(rides(options[0])), router.MAX_ROUNDS)
+
+    def test_a_trip_past_five_rides_always_rides_the_shuttle(self):
+        # The two extra rides are for the shuttle only: no option without one rides more than router.MAX_ROUNDS times.
+        suspensions = {"segments": {"SI": self.CLOSED}, "shuttles": {"SI": self.CLOSED}}
+        with patch.object(router, "raptor", wraps=router.raptor) as raptor:
+            options = self.plan(suspensions)["options"]
+        self.assertTrue(all(call.args[-1].max_rounds == router.MAX_ROUNDS + planner.SHUTTLE_EXTRA_ROUNDS
+                            for call in raptor.call_args_list))
+        for option in options:
+            if not any(leg.get("mode") == shuttles.SHUTTLE_MODE for leg in rides(option)):
+                self.assertLessEqual(len(rides(option)), router.MAX_ROUNDS)
+
+    def test_no_extra_rides_without_shuttles(self):
+        with patch.object(router, "raptor", wraps=router.raptor) as raptor:
+            self.plan({"segments": {"SI": self.CLOSED}})
+        self.assertTrue(all(call.args[-1].max_rounds == router.MAX_ROUNDS for call in raptor.call_args_list))
+
+    def test_without_shuttles_the_suspended_line_is_still_the_only_way(self):
+        # Unchanged (CL-28): no shuttle and no other way, so the trip shows the suspended SIR, as before.
+        options = self.plan({"segments": {"SI": self.CLOSED}})["options"]
+        self.assertTrue(options)
+        self.assertTrue(any(leg["route"] == "SI" and {s["id"] for s in leg["stops"]} & self.CLOSED
+                            for leg in rides(options[0])))
