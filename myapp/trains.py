@@ -143,7 +143,7 @@ def in_box(train, box):
 
 
 def all_trains(now=None, routes=None, box=None, tolerance=0.0, upcoming=UPCOMING_SHOWN):
-    from .arrivals import FEEDS, RAIL_FEEDS, feed_age, feed_data
+    from .arrivals import FEEDS, RAIL_FEEDS, feed_data, source_age
 
     now = now or time.time()
     by_gtfs = {g: s["id"] for s in tr.catalog()["stations"] for g in s["gtfs_stop_ids"]}
@@ -157,11 +157,15 @@ def all_trains(now=None, routes=None, box=None, tolerance=0.0, upcoming=UPCOMING
         except Exception:
             feeds[feed] = {"ok": False}
             continue
-        age = now - data["timestamp"] if data.get("timestamp") else feed_age(feed, now)
+        # By the feed's own timestamp only (CX-18): an undated feed, or one stamped ahead of our clock, has
+        # positions of unknown age, and one past DROP_SECONDS isn't shown. Neither counts as a working feed, so
+        # a line page says its trains are unknown rather than "0 running".
+        age = source_age(data, now)
         stale = age is None or age > STALE_SECONDS
-        feeds[feed] = {"ok": True, "age": None if age is None else int(age), "stale": stale}
-        if age is not None and age > DROP_SECONDS:
+        if age is None or age > DROP_SECONDS:
+            feeds[feed] = {"ok": False, "age": None if age is None else int(age), "stale": True}
             continue
+        feeds[feed] = {"ok": True, "age": int(age), "stale": stale}
         for trip in data["trips"]:
             route = ROUTE_NAMES.get(trip["route"], trip["route"])
             if routes and route not in routes:

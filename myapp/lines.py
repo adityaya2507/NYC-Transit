@@ -17,6 +17,8 @@ from . import planned, timetable
 from . import transit as tr
 from .mta import SUBWAY_ROUTES, all_alerts, route_statuses
 from .models import ServiceAlert
+from .bounded_cache import BoundedCache
+from .singleflight import Flights
 
 NEW_YORK = ZoneInfo("America/New_York")
 PLANNED_AHEAD_DAYS = 14
@@ -59,7 +61,14 @@ def _next_day(kind, today):
     return today
 
 
-_pattern_cache = {}
+# CX-16: kept by entries, bytes and age, instead of emptied all at once past 200 keys and never expired. A key is one
+# line on one day under one timetable, so a day's keys are useless after it; 26 h covers a day plus the overnight.
+PATTERN_CACHE_ENTRIES = 200
+PATTERN_CACHE_BYTES = 16 * 1024 * 1024  # a line's patterns are up to ~60 KB (2017 fixture)
+PATTERN_CACHE_SECONDS = 26 * 3600
+_pattern_cache = BoundedCache(PATTERN_CACHE_ENTRIES, PATTERN_CACHE_BYTES, PATTERN_CACHE_SECONDS)
+_MISSING = object()
+_flights = Flights()  # CX-14: overlapping misses for the same line build its patterns or diagram once
 
 
 def service_patterns(route, today=None):
@@ -69,11 +78,15 @@ def service_patterns(route, today=None):
         return None
     today = today or timezone.now().astimezone(NEW_YORK).date()
     key = (route, today, table.built, id(table))
-    if key not in _pattern_cache:
-        if len(_pattern_cache) > 200:
-            _pattern_cache.clear()
-        _pattern_cache[key] = _service_patterns(route, today)
-    return _pattern_cache[key]
+    hit = _pattern_cache.get(key, _MISSING)
+    if hit is not _MISSING:
+        return hit
+
+    def build():
+        patterns = _service_patterns(route, today)
+        _pattern_cache[key] = patterns
+        return patterns
+    return _flights.do(("patterns",) + key, build)
 
 
 def _service_patterns(route, today=None):
@@ -181,7 +194,10 @@ def _skipped(stops, others):
 SISTERS = {"J": ["Z"], "Z": ["J"]}
 MAX_COLUMNS = 6
 TRAIN_STOPS_SHOWN = 40
-_diagram_cache = {}
+DIAGRAM_CACHE_ENTRIES = 100
+DIAGRAM_CACHE_BYTES = 16 * 1024 * 1024  # a diagram is up to ~60 KB (2017 fixture)
+DIAGRAM_CACHE_SECONDS = 26 * 3600  # keyed by day too
+_diagram_cache = BoundedCache(DIAGRAM_CACHE_ENTRIES, DIAGRAM_CACHE_BYTES, DIAGRAM_CACHE_SECONDS)
 
 
 def group_of(route):
@@ -341,8 +357,13 @@ def diagram(route):
     """Everything the route diagram draws, cached per timetable build."""
     table = timetable.current()
     key = (route, table.built if table else None, timezone.now().astimezone(NEW_YORK).date())
-    if key in _diagram_cache:
-        return _diagram_cache[key]
+    hit = _diagram_cache.get(key)
+    if hit is not None:
+        return hit
+    return _flights.do(("diagram",) + key, lambda: _build_diagram(route, table, key))
+
+
+def _build_diagram(route, table, key):
     layout = _layout(route)
     if layout is None:
         return None
@@ -367,8 +388,6 @@ def diagram(route):
     out = {"rows": rows, "trunk": layout["trunk"], "branches": layout["branches"], "lane_count": layout["lane_count"],
            "columns": columns, "more_columns": more, "group": group_of(route),
            "bands": [b for b, _, _ in BANDS], "day_types": DAY_TYPES, "timetable": bool(table)}
-    if len(_diagram_cache) > 100:
-        _diagram_cache.clear()
     if table is not None:
         _diagram_cache[key] = out
     return out
@@ -571,7 +590,8 @@ def board(route, station_id, now=None):
     """Next trains of the line (and its sister) at one station, each way: live predictions
     matched to the timetable, then scheduled-only trains beyond what the live feed covers."""
     from . import schedule
-    from .arrivals import FEED_FOR_ROUTE, feed_data
+    from .arrivals import FEED_FOR_ROUTE, feed_data, source_age
+    from .planner import LIVE_MAX_AGE_SECONDS
 
     now = now or time.time()
     group = group_of(route)
@@ -588,7 +608,13 @@ def board(route, station_id, now=None):
         except Exception:
             feeds[feed] = {"ok": False}
             continue
-        feeds[feed] = {"ok": True, "age": int(now - data["timestamp"]) if data.get("timestamp") else None}
+        age = source_age(data, now)
+        if age is None or age > LIVE_MAX_AGE_SECONDS:
+            # The station board's rule (feed_is_live, CX-18): predictions of unknown or old age don't stand in
+            # for the timetable, and don't hide its trains as "covered by the live feed".
+            feeds[feed] = {"ok": False, "age": None if age is None else int(age)}
+            continue
+        feeds[feed] = {"ok": True, "age": int(age)}
         for trip in [*data["trips"], *data.get("cancelled", ())]:
             if trip.get("origin") is not None:
                 tracked.add((timetable.ROUTE_NAMES.get(trip["route"], trip["route"]), trip.get("dir"), trip["origin"], trip.get("date")))

@@ -128,6 +128,11 @@ class LinkedComplexTripTests(SimpleTestCase):
             options = case.plan({"segments": {"1": closed}, "shuttles": {"1": closed}}, goal=shuttle_tests.gtfs("110"))["options"]
         finally:
             shuttle_tests.PlannerTests.tearDownClass()
+            # setUpClass registered its database guard as a class cleanup, which only the test runner calls. Left
+            # in place, it outlived this class and blocked every later TransactionTestCase in the same process.
+            shuttle_tests.PlannerTests.doClassCleanups()
+        from django.db import connections
+        self.assertFalse(hasattr(connections["default"].cursor.wrapped, "wrapped"))  # only this class's own guard
         best = min(options, key=lambda o: o["arrive_at"])
         self.assertEqual(best["legs"][0]["how"], tr.WALK_INSIDE)
         self.assertEqual(best["legs"][1]["route"], "A")
