@@ -520,7 +520,7 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     line.append(icon("triangle-alert"), document.createTextNode(t("trip.disruptedStops")));
     flags.append(line);
   }
-  if (busScheduleOutdated(option) && freshness !== "outdated") {
+  if (busScheduleOutdated(option) && (freshness !== "outdated" || !isTimed(option))) {
     const line = el("span", "trip-flag planned");
     line.append(icon("clock"), document.createTextNode(t("bus.outdated")));
     line.title = t("bus.outdatedNote");

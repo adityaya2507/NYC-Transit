@@ -291,6 +291,15 @@ test('outdated bus schedules label departure as estimated in sourceTag and avoid
     const laterCard = optionCard(outdatedBusOption, { statuses: {}, alerts: [], when: { mode: 'depart', time: new Date(depart * 1000) } });
     assert.equal(laterCard.querySelectorAll('.freshness-badge').length, 0);
     assert.equal(laterCard.querySelectorAll('.trip-flag.planned').length, 1, 'depart-at mode keeps the Bus times estimated chip');
+
+    // Typical-times fallback while timetable loads: no leave_at, so comparisonCard strips .freshness-badge; flag stays.
+    const untimedBusOption = {
+      minutes: 18,
+      bus_schedule_outdated: true,
+      legs: [{ kind: 'ride', mode: 'bus', route: 'M15', schedule_outdated: true, from: { id: '400001', name: '1 Av' }, to: { id: '400002', name: '14 St' } }],
+    };
+    const untimedCard = optionCard(untimedBusOption, { statuses: {}, alerts: [], when: { mode: 'now' } });
+    assert.equal(untimedCard.querySelectorAll('.trip-flag.planned').length, 1, 'untimed outdated bus keeps Bus times estimated flag even in now mode');
   } finally {
     globalThis.document = prevDoc;
   }
