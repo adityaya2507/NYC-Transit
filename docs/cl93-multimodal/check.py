@@ -191,7 +191,7 @@ class Reference(cl72.Reference):
                     else:
                         continue
                 boarded, steps, left = on[trip]
-                here = steps + (("ride", route, boarded, b, left, arr),)
+                here = steps + (("ride", route, boarded, b, left, arr, direction),)
                 if arr < cur[b].get(direction, (INF,))[0]:
                     cur[b][direction] = (arr, here)
                     if b in goal_walk and arr + goal_walk[b] < best[0]:
@@ -203,29 +203,25 @@ class Reference(cl72.Reference):
         return out
 
 
-def shortlist(schedule, point):
-    """The stations and bus stops the planner itself starts from or ends at for this point (its own rules)."""
-    near = {sid for sid, _ in tr.access_points(None, point, skip=tr.rail_stations())}
-    on_land = lambda metres, limit: landmass.nearest_shore(point, schedule.near(point, metres),
-                                                           lambda f: schedule.stops[f[1]][1:3])[:limit]
-    stops = on_land(bus.NEAR_END_METRES, bus.NEAR_END_STOPS) or on_land(planner.BUS_FALLBACK_METRES,
-                                                                       planner.BUS_FALLBACK_STOPS)
-    routes = {schedule.patterns[pi].route for _, sid in stops for pi in schedule.at_stop.get(sid, ())}
-    return near | {bus.node(sid) for _, sid in stops}, routes
+def shortlist(point, eligible):
+    """What the planner itself considers at one end, from the tree being checked: the stations it starts from or ends
+    at (transit.access_points) and the bus stops its own _bus_extras returned for this trip (`eligible`: the nodes,
+    with each tree's own stop selection: 12 within 650 m on main, CL-73's up to 36 within 900 m on the queue)."""
+    return {sid for sid, _ in tr.access_points(None, point, skip=tr.rail_stations())} | set(eligible)
 
 
-def outside(steps, start_list, goal_list):
+def outside(steps, start_list, goal_list, lines):
     """What the search's trip uses that the planner doesn't consider: "start" / "end" (a station or bus stop off its
-    shortlist at that end), "bus" (a bus line stopping at none of its shortlisted stops), joined by "+"; "" if none."""
+    shortlist at that end), "bus" (a bus line and direction with no pattern among those the planner actually passed
+    to its search for this trip, after its service windows and caps), joined by "+"; "" if none."""
     first = next((s[2] for s in steps if s[0] == "walk" and s[1] == "start"), None)
     last = next((s[1] for s in steps if s[0] == "walk" and s[2] == "goal"), None)
-    lines = start_list[1] | goal_list[1]
     where = []
-    if first is not None and first not in start_list[0]:
+    if first is not None and first not in start_list:
         where.append("start")
-    if last is not None and last not in goal_list[0]:
+    if last is not None and last not in goal_list:
         where.append("end")
-    if any(s[0] == "ride" and bus.is_node(s[2]) and s[1] not in lines for s in steps):
+    if any(s[0] == "ride" and bus.is_node(s[2]) and (s[1], s[6]) not in lines for s in steps):
         where.append("bus")
     return "+".join(where)
 
@@ -308,17 +304,28 @@ def main(out):
     if schedule is None:
         sys.exit("no bus timetable")
     ref = Reference(table, schedule)
+    real_bus_extras = planner._bus_extras
     rows = []
     began = time.monotonic()
     for n, (cohort, a, b, label, moment, x, y) in enumerate(sample(schedule), 1):
         px, py = schedule.stops[x][1:3], schedule.stops[y][1:3]
+        seen = []  # what the planner's own _bus_extras gave its search for this trip
+
+        def recording(*args, **kwargs):
+            extras = real_bus_extras(*args, **kwargs)
+            if extras is not None:
+                seen.append(extras)
+            return extras
         with patch("myapp.timetable.current", return_value=table), \
-                patch.object(timetable, "downloads_allowed", return_value=False):
+                patch.object(timetable, "downloads_allowed", return_value=False), \
+                patch.object(planner, "_bus_extras", recording):
             answer = planner.plan_timed(location=px, goal_point=py, depart=moment, live=False, table=table) \
                 or {"options": []}
         options = answer["options"]
         found = ref.by_rides(px, py, moment, express=False)
-        lists = shortlist(schedule, px), shortlist(schedule, py)
+        extras = seen[0] if seen else ([], [], {}, {})
+        lines = {(r.route, r.direction) for r in extras[0]}
+        lists = (shortlist(px, [n for n, _ in extras[1]]), shortlist(py, list(extras[2])), lines)
         with_express = ref.by_rides(px, py, moment)
         midnight = timetable.midnight_epoch(timetable.service_day(moment)[0])
         mins = lambda epoch: round((epoch - moment.timestamp()) / 60, 1)

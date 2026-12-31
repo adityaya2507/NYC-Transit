@@ -23,10 +23,17 @@ cd /path/to/other/tree && python /path/to/this/docs/cl93-multimodal/check.py out
   written for this check) for the earliest arrival with 1 to 5 rides, giving "missing" and "extra change"; long walks
   (over 2,000 m door to door, both ends walked) and back-tracking on the train rides.
 - **The search is wider than the planner on purpose.** It starts from every station within 2 km of an end (the
-  planner: the nearest 8) and every bus stop within 1 km (the planner: the nearest 12 within 650 m), and takes every
-  bus pattern stopping at any of them. Each "missing" and "extra change" says whether the search's trip uses a
-  station or stop off the planner's shortlist at the **start** or **end**, or a **bus** line stopping at none of the
-  planner's stops. A finding with none of these is one the planner could have found.
+  planner: the nearest 8) and every bus stop within 1 km, and takes every bus pattern stopping at any of them. The
+  planner's own bus stops differ by tree (`main`: the nearest 12 within 650 m; the queue: CL-73's `_end_stops`, every
+  route's nearest stop then the nearest others, up to 36 within 900 m, then the fallback and the JFK terminal filter).
+  So the shortlist isn't recomputed here: each journey records what the tree's own `planner._bus_extras` handed to its
+  search (the start and goal stops, and the bus patterns after its service windows and caps). Each "missing" and
+  "extra change" says whether the search's trip uses a station or stop off that shortlist at the **start** or
+  **end**, or a **bus** line and direction with no pattern among those passed. That is pattern eligibility, not line
+  presence: a line can stop at a shortlisted stop and still be flagged, when only its other direction, or none of its
+  patterns running then, was passed (Hillside Av/Little Neck Pkwy → Centre St/Broome St, Wed 23:40, on the queue:
+  the Q46 stops at Union Tpke/252 St, but only direction 0 is passed and the search rides direction 1). A finding
+  with none of these flags is one the planner could have found.
 - **Express buses** cost a premium, so "missing" and "extra change" are judged against local buses only. A separate
   "express bus missing" is listed when an express bus gets there 5 min or more before every local-bus trip and
   nothing shown with as few rides comes within 5 min.
@@ -56,7 +63,7 @@ Two trees, same sample:
 
 **With buses on, the planner misses no trip 5 min or more quicker that it could have found, except one fewer-rides trip.** (BUG-112 is 4.2 min, under that threshold: it was found by comparing the two trees.) Everything
 else the search finds better boards a bus line, or starts or ends at a station or stop, that the planner's shortlists
-leave out. The queue (CL-73's route-aware bus stops, re-landed by #309) halves those: 12 → 3 missing.
+leave out. The queue (CL-73's route-aware bus stops, re-landed by #309) cuts those by 75%: 12 → 3 missing.
 
 - **The one "missing" inside the shortlist** (both trees): Richmond Av/Eltingville Blvd → Jamaica Av/183 St, Wed
   13:00. S79-SBS > R > F in 3 rides arrives in 160.7 min; the planner shows only trips with 4 or 5 rides, the quickest

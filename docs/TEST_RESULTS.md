@@ -6,6 +6,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 ## 2026-12-31 · Claude (Account 1) · CL-93 bus and subway route quality (docs only; base `main` `c295399`)
 
 - `python docs/cl93-multimodal/check.py` (125 door-to-door journeys between bus-stop corners, seeds 20261233/20261234; Wed 16 Dec 2026 08:15/13:00/23:40, Sat 19 Dec 17:45; bundled buses, 2017 subway timetable moved to 2026-27; offline, `PYTHONHASHSEED=0`, ~160 s): on `main` 279 options, 0 / 1 missing using only what the planner considers, 12 / 4 missing off its shortlists, 14 extra change (all off the shortlists), 7 dominated, 0 back-tracking. On the queue head (#317 `c749326`): 300 options, 0 / 1 and 3 / 0 missing, 7 extra change, 7 dominated; 58 journeys change, 23 quicker, 6 get a $3 option, 1 slower (BUG-112), 2 lose a much slower cheaper option (CL-87's slack).
+- Rerun at #319 `c5a5a53` + Codex's review (8244888417): shortlists now taken from each tree's own `planner._bus_extras` (stops and eligible patterns), not recomputed with main's 12-within-650-m rule. Every count above is unchanged; two queue rows change flags (502091 → 400080 extra change: start+end+bus; 202066 → 402753 express bus: end+bus), both still off the shortlist.
 - BUG-112 bisected by running the one journey on 7 queue heads (`596a6a5`, `6fdf75b`, `a2dae74`, `63a4b73`, `4b6b604`, `14973f3`, `0093779`).
 - `python manage.py test myapp` and `npm test`: not rerun (no app code changed; this branch's `myapp/` equals `main`'s).
 - Not run here: any phone, production (not reachable from this session).
