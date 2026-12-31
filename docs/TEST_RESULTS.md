@@ -3,6 +3,9 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CL-97 repeated November hour (CX-42) on `main` `6ed3d2d`
+
+Django `manage.py test myapp`: 1,363 OK (8 skipped). `npm test`: 366 pass (no JS change). `RepeatedHourTests` (3): November's two 01:00 hours as separate points (fails without the fix), the day still one local day, March's 01:00 → 03:00 in order. `python docs/history-contract/replay.py --fold`: passes (exited 1 before); without `--fold`: passes. Not run: Browser and Journeys (CI), the chart on a device.
 ## 2026-12-31 · Claude (Account 1) · CL-96 per-line continuity (CX-43) on `main` `6ed3d2d`
 
 Django `manage.py test myapp`: 1,364 OK (8 skipped). `npm test`: 366 pass. `test_reliability`: 7 OK; the 4 new `LineContinuityTests` cover 35- and 120-min gaps bridged by F-only snapshots (2 fail without the fix), 25/30-min gaps that still join, good service in between, and `summary()`. `python docs/sparse-history/replay.py --require-parity`: passes (exited 1 on the 35 and 120 min cases before). Not run: Browser and Journeys (CI), production history.
