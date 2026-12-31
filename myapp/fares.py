@@ -192,7 +192,8 @@ SIR_FARE_STATIONS = {"501", "502"}  # St George, Tompkinsville (ids from data/st
 # and Stapleton) to St George, and then
 # a free transfer at one of these Lower Manhattan subway stations or to these Manhattan buses (BUG-85, CL-61).
 # The appendix states no time limit; the tariff's general two-hour rule is kept (TRANSFER_WINDOW_SECONDS).
-# A fare paid on the SIR itself (at St George) isn't covered there, so that case is left as it was.
+# A fare paid on the SIR itself (at St George) isn't covered there; the tariff's Section VI makes the subway after
+# it the one free transfer anyway (sir_switch below, CL-74).
 SIR_TERMINAL = "501"  # St George
 # Station ids (data/stations.json): Bowling Green (4, 5), Wall St (4, 5; 2, 3), Fulton St (the transfer complex:
 # J, Z; A, C; 2, 3; 4, 5, not the G's Fulton St in Brooklyn), South Ferry (1), Rector St (1; R, W), Broad St (J, Z),
@@ -228,6 +229,10 @@ def _si_ferry_onward(leg):
     if _kind(leg) == "bus":
         return str(leg.get("route", "")) in SI_FERRY_BUSES
     return _kind(leg) == "subway" and (leg.get("from") or {}).get("id") in SI_FERRY_SUBWAY
+
+
+def _is_sir(leg):
+    return _kind(leg) == "subway" and str(leg.get("route", "")) == SIR_ROUTE
 
 
 def sir_free(leg):
@@ -374,6 +379,7 @@ def trip_fare(legs):
     notes = []
     prev = None  # previous ride: (kind, arrive)
     last_omny = None  # kind of the last ride paid with OMNY (a railroad ride in between doesn't change it)
+    last_sir = False  # ... and whether it was the Staten Island Railway (CL-74: SIR <-> subway is a transfer)
     left_subway = False  # walked out of the subway since the last subway ride
     express = lirr = False
     lirr_unpriced = False
@@ -415,13 +421,13 @@ def trip_fare(legs):
             notes.append(SI_FERRY_TRANSFER_NOTE)
             si_back = "bus" if (leg.get("to") or {}).get("id") not in SIR_NO_BUS_TRANSFER else None
             si_corridor, left_subway = None, False
-            prev, last_omny = (kind, leg.get("arrive")), kind
+            prev, last_omny, last_sir = (kind, leg.get("arrive")), kind, _is_sir(leg)
             continue
         if si_back == "bus" and str(leg.get("route", "")) in SI_FERRY_HOME_BUSES and _kind(leg) == "bus" and in_time:
             leg["fare_paid"] = 0.0  # ... and then a Staten Island local bus
             leg["si_ferry_transfer"] = True
             si_back, transfer_left = None, False
-            prev, last_omny = (kind, leg.get("arrive")), kind
+            prev, last_omny, last_sir = (kind, leg.get("arrive")), kind, _is_sir(leg)
             continue
         si_back = None
         if si_corridor == "ferry" and _si_ferry_onward(leg) and in_time:
@@ -429,7 +435,7 @@ def trip_fare(legs):
             leg["si_ferry_transfer"] = True
             notes.append(SI_FERRY_TRANSFER_NOTE)
             si_corridor, left_subway, transfer_left = None, False, False
-            prev, last_omny = (kind, leg.get("arrive")), kind
+            prev, last_omny, last_sir = (kind, leg.get("arrive")), kind, _is_sir(leg)
             continue
         si_corridor = None
         if kind == "nycferry":
@@ -511,14 +517,17 @@ def trip_fare(legs):
             prev = ("lirr", leg.get("arrive"))
             continue
         in_window = paid_at is None or depart is None or depart - paid_at <= TRANSFER_WINDOW_SECONDS
+        # The SIR and the subway are separate services with a free transfer between them (tariff VI, CL-74): from
+        # the SIR at St George, over the ferry, onto any subway line is the one free transfer, wherever you board.
+        sir_switch = kind == "subway" and last_omny == "subway" and _is_sir(leg) != last_sir
         if prev is None or prev[0] in ("lirr", "mnr", "nycferry") and paid_at is None:
             total += EXPRESS if kind == "express" else BASE
             rides_paid += 1
             paid_at, transfer_left = depart, kind != "lirr"
             express = express or kind == "express"
-        elif kind == "subway" and prev[0] == "subway" and not left_subway:
+        elif kind == "subway" and prev[0] == "subway" and not left_subway and not sir_switch:
             pass  # changing trains inside the subway
-        elif transfer_left and in_window and not (kind == "subway" and last_omny == "subway"):
+        elif transfer_left and in_window and (sir_switch or not (kind == "subway" and last_omny == "subway")):
             # (OMNY's free transfer is subway<->bus and bus<->bus; walking out of the subway and
             # back in is a new fare, and so is riding the LIRR or Metro-North in between: BUG-63)
             if kind == "express" and last_omny != "express":
@@ -542,7 +551,7 @@ def trip_fare(legs):
             si_corridor = "sir"
         left_subway = False
         prev = (kind, leg.get("arrive"))
-        last_omny = kind
+        last_omny, last_sir = kind, _is_sir(leg)
     return {"total": round(total, 2), "rides_paid": rides_paid, "express": express, "lirr": lirr,
             "cap": WEEKLY_CAP_EXPRESS if express else WEEKLY_CAP, "notes": notes,
             "lirr_unpriced": lirr_unpriced, "mnr": mnr, "mnr_unpriced": mnr_unpriced,
