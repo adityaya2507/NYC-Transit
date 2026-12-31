@@ -78,6 +78,20 @@ function parseLangTag(code) {
   return { primary, script, region };
 }
 
+// Apple lists its robotic "Eloquence" voices and its novelty voices as ordinary local ones. Chrome gives only the name;
+// Safari also gives an address, which works when the name is translated.
+const ROBOTIC_NAMES = new Set(["eddy", "flo", "grandma", "grandpa", "reed", "rocko", "sandy", "shelley",
+  "albert", "bad news", "bahh", "bells", "boing", "bubbles", "cellos", "deranged", "fred", "good news", "hysterical", "jester",
+  "junior", "kathy", "organ", "pipe organ", "princess", "ralph", "superstar", "trinoids", "whisper", "wobble", "zarvox"]);
+const ROBOTIC_ADDRESS = /com\.apple\.eloquence|espeak/;
+
+/** A voice that is hard to follow in a noisy street: used only when the language has nothing better. */
+export function isRobotic(voice) {
+  const name = String(voice?.name || "").toLowerCase();
+  const address = String(voice?.voiceURI || "").toLowerCase();
+  return ROBOTIC_NAMES.has(name.replace(/\s*\(.*$/, "").trim()) || name.includes("espeak") || ROBOTIC_ADDRESS.test(address);
+}
+
 /** Score a speech synthesis voice for a BCP-47 tag; returns 0 when the language does not match. */
 export function voiceScore(voice, code) {
   const want = parseLangTag(code || "en-US");
@@ -87,12 +101,15 @@ export function voiceScore(voice, code) {
   // even when written with script or extension subtags such as zh-Hant-HK or zh-Hant-MO.
   if (want.primary === "zh" && want.region === "cn" && (have.region === "hk" || have.region === "mo")) return 0;
   const exactRegion = Boolean(want.region && have.region && have.region === want.region);
+  // Below every natural voice, whatever its region (100 or more): a British or Indian voice is easier to follow.
+  if (isRobotic(voice)) return exactRegion ? 20 : 10;
   // Exact region tier (1000) beats cross-region tier (100); localService (+200) always beats online name bonuses (<= +50).
   let score = exactRegion ? 1000 : 100;
   if (voice?.localService) score += 200;
   const name = String(voice?.name || "").toLowerCase();
-  if (/natural|enhanced|premium|neural|wavenet|siri/.test(name)) score += 40;
-  if (/compact|novelty|boing|bad news|good news|whisper/.test(name)) score -= 30;
+  const address = String(voice?.voiceURI || "").toLowerCase(); // Safari says "premium" or "enhanced" only here
+  if (/natural|enhanced|premium|neural|wavenet|siri/.test(`${name} ${address}`)) score += 40;
+  if (/compact|novelty/.test(name) || address.includes("super-compact")) score -= 30;
   if (voice?.default) score += 10;
   return Math.max(1, score);
 }
