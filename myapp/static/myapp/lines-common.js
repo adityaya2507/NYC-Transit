@@ -3,6 +3,7 @@
 
 import "./i18n-lines.js";
 import { t, tStatus } from "./i18n.js";
+import { nyClockText, nyDateText, nyDayKey } from "./ny-time.js";
 
 export const GOOD_SERVICE = "Good Service";
 export const INFO_ONLY_TYPES = ["Station Notice"];
@@ -54,11 +55,11 @@ export function relTime(iso, locale) {
 export function range(startIso, endIso, locale) {
   const s = new Date(startIso);
   const e = new Date(endIso);
-  const sameDay = s.toDateString() === e.toDateString();
+  const sameDay = nyDayKey(s) === nyDayKey(e);
   const day = { weekday: "short", month: "short", day: "numeric" };
   const hour = { hour: "numeric", minute: "2-digit" };
-  if (sameDay) return `${s.toLocaleDateString(locale, day)}, ${s.toLocaleTimeString(locale, hour)} – ${e.toLocaleTimeString(locale, hour)}`;
-  return `${s.toLocaleDateString(locale, day)} ${s.toLocaleTimeString(locale, hour)} – ${e.toLocaleDateString(locale, day)} ${e.toLocaleTimeString(locale, hour)}`;
+  if (sameDay) return `${nyDateText(s, locale, day)}, ${nyClockText(s, locale, hour)} – ${nyClockText(e, locale, hour)}`;
+  return `${nyDateText(s, locale, day)} ${nyClockText(s, locale, hour)} – ${nyDateText(e, locale, day)} ${nyClockText(e, locale, hour)}`;
 }
 
 export const kindLabel = (kind) => t(`kind.${kind}`);
