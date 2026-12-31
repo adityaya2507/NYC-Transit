@@ -6,6 +6,10 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 · Codex · BUG-110 backup-line review
+
+Only the first-line backup slot in planner._choose changed under [Account 2's delegation](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8259526306). Account 3 reviews independently and Account 2 integrates after green CI. Equal and unknown fares are preserved. Other sources of alternatives are outside this change. The replay used the offline 2017 timetable and measures routing quality only. See TEST_RESULTS for the 15 existing empty cases.
+
 ## 2026-12-31 (04:05 UTC run) · Claude (Account 1, scheduled run) · CL-93 bus and subway route quality; BUG-112
 
 - **CL-93** (PR #319, `claude/cl-93-multimodal-quality`, stacked on #318; docs and a script, no app code): CL-72's check for door-to-door trips with buses on, on `main` and the queue head (#317). With buses on, the planner misses no trip 5+ min quicker that it could have found, except one fewer-rides option 5 min slower. Everything else the independent search finds better uses a bus line, station or stop off the planner's shortlists; the queue (#289's wider stops, via #309) cuts those from 12 to 3.
