@@ -38,6 +38,25 @@ function dismissInstall() {
   document.getElementById("install-banner")?.remove();
 }
 
+function syncUpdateBanner(banner) {
+  if (!banner) return;
+  const copy = banner.querySelector(".pwa-copy");
+  if (copy) copy.replaceChildren(el("strong", null, t("net.updated")), el("span", null, t("net.updatedHint")));
+  const reload = banner.querySelector(".btn");
+  if (reload) reload.textContent = t("net.reload");
+  banner.querySelector(".pwa-dismiss")?.setAttribute("aria-label", t("net.later"));
+}
+
+function syncInstallBanner(banner) {
+  if (!banner) return;
+  banner.setAttribute("aria-label", t("net.installTitle"));
+  const copy = banner.querySelector(".pwa-copy");
+  if (copy) copy.replaceChildren(el("strong", null, t("net.installTitle")), el("span", null, t("net.installHint")));
+  const installBtn = banner.querySelector(".btn");
+  if (installBtn) installBtn.textContent = t("net.installAction");
+  banner.querySelector(".pwa-dismiss")?.setAttribute("aria-label", t("net.installDismiss"));
+}
+
 /** "A new version is ready" floating card with Reload button; dismissible. */
 export function showUpdate() {
   if (document.getElementById("update-banner")) return;
@@ -45,24 +64,20 @@ export function showUpdate() {
   const banner = el("div", "update-banner");
   banner.id = "update-banner";
   banner.setAttribute("role", "status");
+  banner.setAttribute("aria-live", "polite");
 
   const copy = el("div", "pwa-copy");
-  copy.append(
-    el("strong", null, t("net.updated")),
-    el("span", null, t("net.updatedHint")),
-  );
-
-  const reload = el("button", "btn small primary", t("net.reload"));
+  const reload = el("button", "btn small primary");
   reload.type = "button";
   reload.addEventListener("click", () => window.location.reload());
 
   const later = el("button", "text-btn pwa-dismiss");
   later.type = "button";
-  later.setAttribute("aria-label", t("net.later"));
   later.append(icon("x"));
   later.addEventListener("click", () => banner.remove());
 
   banner.append(icon("refresh-cw"), copy, reload, later);
+  syncUpdateBanner(banner);
   document.body.append(banner);
 }
 
@@ -81,15 +96,9 @@ function showInstallBanner() {
   const banner = el("div", "install-banner");
   banner.id = "install-banner";
   banner.setAttribute("role", "region");
-  banner.setAttribute("aria-label", t("net.installTitle"));
 
   const copy = el("div", "pwa-copy");
-  copy.append(
-    el("strong", null, t("net.installTitle")),
-    el("span", null, t("net.installHint")),
-  );
-
-  const installBtn = el("button", "btn small primary", t("net.installAction"));
+  const installBtn = el("button", "btn small primary");
   installBtn.type = "button";
   installBtn.addEventListener("click", async () => {
     const prompt = deferredInstallPrompt;
@@ -104,15 +113,15 @@ function showInstallBanner() {
 
   const closeBtn = el("button", "pwa-dismiss");
   closeBtn.type = "button";
-  closeBtn.setAttribute("aria-label", t("net.installDismiss"));
   closeBtn.append(icon("x"));
   closeBtn.addEventListener("click", dismissInstall);
 
   banner.append(icon("download"), copy, installBtn, closeBtn);
+  syncInstallBanner(banner);
   document.body.append(banner);
 }
 
-function renderBanner() {
+export function renderBanner() {
   let banner = document.getElementById("offline-banner");
   if (navigator.onLine) { banner?.remove(); return; }
   if (!banner) {
@@ -123,6 +132,12 @@ function renderBanner() {
     document.body.append(banner);
   }
   banner.replaceChildren(icon("cloud-off"), el("span", null, t("net.offline")));
+}
+
+export function refreshBanners() {
+  renderBanner();
+  syncUpdateBanner(document.getElementById("update-banner"));
+  syncInstallBanner(document.getElementById("install-banner"));
 }
 
 window.addEventListener("beforeinstallprompt", (event) => {
@@ -136,5 +151,5 @@ window.addEventListener("appinstalled", () => {
 });
 window.addEventListener("online", renderBanner);
 window.addEventListener("offline", renderBanner);
-document.getElementById("lang")?.addEventListener("change", renderBanner);
+document.getElementById("lang")?.addEventListener("change", () => queueMicrotask(refreshBanners));
 renderBanner();

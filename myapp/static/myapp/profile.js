@@ -7,12 +7,13 @@ import { severity } from "./geo.js";
 import { getLang, t, tn } from "./i18n.js";
 import { getJSON, initShell, markReady, toast } from "./shell.js";
 import { searchStations } from "./stations.js";
-import { clearCommute, loadCommute } from "./trip.js";
+import { clearCommute, commuteDirection, loadCommute, missingCommuteStations } from "./trip.js";
 import { favoriteRoutes, isPending, loadFavorites, onFavoritesChange, savedStations, stationPending, toggleFavorite, toggleStation } from "./favorites.js";
 import { currentUserId, deleteFirebaseUser, getIdToken, signIn, signOut } from "./auth.js";
 import { disablePush, enablePush, pushSupport, unsubscribeLocalPush } from "./push.js";
 import { clearLocalData, deleteConfirmedAccount } from "./account-delete.js";
 import "./i18n-nav.js"; // College and other newer wording
+import { nyDateTimeText } from "./ny-time.js";
 import { openFeedback } from "./feedback.js";
 import { resetSettings } from "./a11y.js";
 import { navSettings, resetNavSettings, saveNavSettings } from "./nav-settings.js";
@@ -31,6 +32,7 @@ let stations = [];
 let statuses = {};
 let editing = null; // "home" | "work" | "other"
 let geoTimer = null;
+let commuteFlipped = false;
 
 const notifyOn = () => { try { return localStorage.getItem(NOTIFY_KEY) === "1"; } catch (_) { return false; } };
 const setNotify = (on) => { try { localStorage.setItem(NOTIFY_KEY, on ? "1" : "0"); } catch (_) {} };
@@ -157,22 +159,42 @@ function renderPlaceSearch() {
 
 function renderCommute() {
   const saved = loadCommute();
+  const way = saved ? commuteDirection(saved, new Date(), commuteFlipped) : null;
   const body = $("commute-card-body");
-  if (!saved) {
+  if (!way) {
+    commuteFlipped = false;
     const link = el("a", "btn small", t("home.setCommute"));
     link.href = "/plan/";
     body.replaceChildren(el("p", "meta", t("home.commuteHint")), link);
     return;
   }
   const route = el("p", "commute-line");
-  route.append(el("strong", null, saved.from.name), icon("arrow-right"), el("strong", null, saved.to.name));
-  const open = el("a", "btn small primary", t("profile.go"));
-  open.href = planUrl(saved.from, saved.to);
+  route.append(
+    el("span", "meta", `${t(way.back ? "commute.back" : "commute.out")}: `),
+    el("strong", null, way.from.name), icon("arrow-right"), el("strong", null, way.to.name),
+  );
   const remove = el("button", "text-btn", t("remove"));
   remove.type = "button";
-  remove.addEventListener("click", () => { clearCommute(); renderCommute(); });
+  remove.addEventListener("click", () => { clearCommute(); commuteFlipped = false; renderCommute(); });
+  const missing = missingCommuteStations(saved, stations);
   const actions = el("div", "place-actions");
-  actions.append(open, remove);
+  if (missing.length) {
+    const setLink = el("a", "btn small", t("home.setCommute"));
+    setLink.href = "/plan/";
+    actions.append(setLink, remove);
+    body.replaceChildren(
+      route,
+      el("p", "meta", t("commute.missingStation", { stations: missing.map((m) => m.name).join(", ") })),
+      actions,
+    );
+    return;
+  }
+  const open = el("a", "btn small primary", t("profile.go"));
+  open.href = planUrl(way.from, way.to);
+  const flip = el("button", "btn small", t("commute.otherWay"));
+  flip.type = "button";
+  flip.addEventListener("click", () => { commuteFlipped = !commuteFlipped; renderCommute(); });
+  actions.append(open, flip, remove);
   body.replaceChildren(route, el("p", "meta", t("profile.commuteHint")), actions);
 }
 
@@ -258,12 +280,13 @@ function renderHistory() {
   $("history-clear").hidden = !trips.length;
   const body = $("history-card-body");
   if (!trips.length) { body.replaceChildren(el("p", "meta", t("profile.noHistory"))); return; }
-  const fmt = new Intl.DateTimeFormat(document.documentElement.lang || "en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const lang = document.documentElement.lang || "en";
+  const fmtOpts = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
   body.replaceChildren(...trips.map((trip) => {
     const a = el("a", "hub-recent-trip");
     a.href = planUrl(trip.from, trip.to);
     const text = el("span");
-    const when = fmt.format(new Date(trip.at));
+    const when = nyDateTimeText(trip.at, lang, fmtOpts);
     text.append(el("strong", null, trip.to.name),
       el("span", "meta", `${t("places.fromPlace", { place: trip.from ? trip.from.name : t("trip.myLocation") })} · ${when}${trip.count > 1 ? ` · ${tn("profile.times", trip.count)}` : ""}`));
     a.append(icon("history"), text, icon("chevron-right"));
@@ -433,5 +456,5 @@ if (window.location.hash === "#places") setTimeout(() => $("places").scrollIntoV
 Promise.allSettled([
   getJSON("/api/stations/", { timeout: 20000 }).then((d) => { stations = d.stations || []; }),
   getJSON("/api/status/").then((d) => { statuses = d.routes || {}; }),
-]).then(() => { renderLines(); renderStations(); markReady(); });
+]).then(() => { renderCommute(); renderLines(); renderStations(); markReady(); });
 setTimeout(markReady, 15000);
