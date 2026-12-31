@@ -5,7 +5,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 ## 2026-12-31 · Claude (Account 1) · board reconciliation (docs only) on `main` `382eeaf`
 
-No app code changed, so no suite ran for the docs. The CX-17 overlap check was a throwaway test that wasn't committed: 8 threads on `views.refresh_if_stale` with `sync_alerts` mocked to 50 ms gave 1 call in each of 3 runs.
+No app code changed, so no suite ran for the docs. The CX-17 overlap check was a throwaway test that wasn't committed: 8 threads on `views.refresh_if_stale` with `sync_alerts` mocked to 50 ms gave 1 call in each of 3 runs. That was without forced timing; Codex's forced-interleaving check (#328, 8259141857) got 2 calls in 6 of 6 runs, so the race is possible.
 
 ## 2026-12-31 · Claude (Account 1) · CX-18 feed source age (BUG-114) on `main` `966775f`
 
