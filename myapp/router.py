@@ -39,6 +39,11 @@ class Route:
     # No fare to board it (the Staten Island Ferry): walking out of the system to it isn't paying again, so a
     # street walk to one of its stops is not charged STREET_WALK_TOLL_SECONDS for boarding it (BUG-99, CL-75).
     free: bool = False
+    # Whether its trains' times never step back along the stops (every timetable pattern; a live feed may not). Then a
+    # train that reaches a stop no earlier than the trip already found to the goal reaches every later stop no
+    # earlier either, so the search leaves it there (CL-91). None: not worked out yet (`_steady`, the first time the
+    # search scans it, so routes built for a request and never scanned cost nothing).
+    steady: bool = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         if not self.index:
@@ -198,6 +203,9 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
             shut = None if r.live or r.mode == "shuttle" else closed_stops.get(r.route)
             stops, no_dropoff, no_pickup, trips = r.stops, r.no_dropoff, r.no_pickup, len(starts_)
             free_walks = free_previous if r.free else None
+            steady = r.steady
+            if steady is None:
+                steady = r.steady = _steady(offsets)
             for i in range(first, len(stops)):
                 sid = stops[i]
                 # Not on a train yet, and nothing here to board from: this stop can change nothing (CL-88). Most stops
@@ -210,9 +218,14 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                     trip = None
                     continue
                 usable = stop_filter is None or stop_filter(sid)
-                if trip is not None and i not in no_dropoff:
+                if trip is not None:
                     arrive = starts_[trip] + offsets[i]
-                    if arrive < best_goal and usable:
+                    if arrive >= best_goal:
+                        # No earlier than the trip already found: on a steady pattern, so is every stop further on,
+                        # and every later train. Leave it (CL-91); an earlier train boarded further on still counts.
+                        if steady:
+                            trip = None
+                    elif i not in no_dropoff and usable:
                         ride = (arrive, ("ride", ri, trip, board, i) + ((via,) if via else ()))
                         if by_ride_only:
                             eligible(goal_labels, sid, arrive, ride)
@@ -248,7 +261,8 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
                         j = bisect_left(starts_, walked_in[0] - offsets[i])
                         if catch is None or j < catch[0]:
                             catch = (j, walked_in)
-                    if catch is not None and catch[0] < trips and (trip is None or catch[0] < trip):
+                    if catch is not None and catch[0] < trips and (trip is None or catch[0] < trip) and \
+                            not (steady and starts_[catch[0]] + offsets[i] >= best_goal):  # too late to help (CL-91)
                         trip, board, via = catch[0], i, catch[1]
         # Walk on from wherever a train got us. Walks start from the *train* arrival at each
         # station (a snapshot), never from another walk: walk labels store their time without
@@ -296,6 +310,11 @@ def raptor(routes, serving, walks, starts, goals, depart, options=None):
         if not marked:
             break
     return journeys
+
+
+def _steady(offsets):
+    """Whether times never step back along a pattern's stops (CL-91)."""
+    return all(offsets[n] <= offsets[n + 1] for n in range(len(offsets) - 1))
 
 
 def _no_backtracking(journey, boardable, change, walks=None, passage_extra=0):

@@ -4,6 +4,12 @@ One entry per test run that matters: before a PR, after a merge, after a deploy.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 
+## 2026-12-31 (01:05 UTC run) · Claude (Account 1) · CL-91: a train too late for the goal is left (`claude/cl-91-late-train-drop`, on #316 `6307f60`)
+
+- **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, `PYTHONHASHSEED=0`, buses preloaded, downloads off, one warm-up excluded), `6307f60` against this branch, side by side on one 2-CPU machine, process CPU time per plan: answers **byte-identical** (SHA-1 of each sorted JSON answer, 0 of 2,150 differ). Median 0.267 → 0.260 s (−2.6%), p95 1.395 → 1.209 s (−13%), total 926 → 864 s (−6.7%). One pass: a direction, not a latency claim.
+- **New tests** `test_late_train_drop` (5): a train already later than the trip found isn't ridden to the end of its line; one that leaves too late isn't boarded; an earlier train boarded further along still counts; a live train whose times step back is ridden on (and would lose the quicker trip if wrongly treated as steady); 1,000 random networks (repeated stops, closures, live trains with shuffled times, free routes, no-pickup/no-dropoff stops, walks, step-free filter, ride-only goals) answer identically with the shortcut on and off. The first three fail on `6307f60`. `test_raptor_hot_loop`: one filter count down (G 4 → 3: round 3's train leaves too late to board).
+- `python manage.py test myapp`: **1458 OK** (8 skipped). `npm test`: **356 pass**, 0 fail. Not run: Browser tests (CI runs them on the push), any phone, production (not reachable from this session).
+
 ## 2026-12-30 (23:05 UTC run) · Claude (Account 1) · CL-90: the route scan ends where nothing more can board (`claude/cl-90-route-scan-end`, on #315 `4769b1a`)
 
 - **Line profile** (54 matrix cases, `line_profiler` on `router.raptor`, at `4769b1a` + `main` `c295399`): 43.5 million stop visits in 358 searches; 11.2 million of them are stops with no train on and nothing to board from. The route filter `Options.allowed` was asked 1.9 million times (once per route pattern per round).

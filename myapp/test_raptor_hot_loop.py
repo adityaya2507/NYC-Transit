@@ -39,7 +39,9 @@ class StopFilterCalls(SimpleTestCase):
         # Round 1 scans A from S; round 2 scans A again from P and B from P (P, X, G); round 3 scans B from X. So S is
         # scanned once, Q and R twice (A, A), P three times (A, A, B), X twice (B, B) and G four times. Before CL-88
         # a stop reached on a train was asked twice in that scan (to get off, then to board): G 5, P 4, Q 3, R 3, X 3.
-        self.assertEqual(dict(asked), {"S": 1, "P": 3, "Q": 2, "R": 2, "X": 2, "G": 4})
+        # Since CL-91, round 3's train on B from X leaves X after the trip already found reaches G, so it isn't
+        # boarded and the scan doesn't go on to G (G 3, not 4).
+        self.assertEqual(dict(asked), {"S": 1, "P": 3, "Q": 2, "R": 2, "X": 2, "G": 3})
 
     def test_no_filter_and_an_always_true_filter_give_the_same_trips(self):
         self.assertEqual(repr(self.search()), repr(self.search(lambda sid: True)))

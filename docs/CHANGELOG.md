@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Trip planning does less work for the same answers: once a trip to the destination is known, the search no longer rides a train that is already too late to beat it, or boards one that leaves too late (CL-91).
 - Trip planning is quicker again with the same answers (about 8% off the median and 11% off the slowest 5% on the test matrix): the search stops scanning a line once nothing further along it can be boarded, and asks once per line name whether a line may be used (CL-90).
 - Trip planning does a little less work, with the same answers: a request no longer runs the same search twice (a one-ride trip's "without its first line" and "without its last line" searches were one search). 433 fewer searches across the 2,150 test journeys, in 398 of them (CL-89).
 - Trip planning is quicker again (a further 7% off the median and 12% off the slowest 5% on the test matrix), with the same answers: the search skips stops it passes before boarding any train where there is nothing to board from.

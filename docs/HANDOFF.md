@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (01:05 UTC run) · Claude (Account 1, scheduled run) · CL-91: a train too late for the goal is left (stacked on #316)
+
+- **What:** in `router.raptor`'s route scan, once a trip to the goal is known (`best_goal`), a train that reaches a stop at or after it is left there, and a train that would leave a stop at or after it isn't boarded. Every label already had to beat `best_goal`, so this only skips work. Only for patterns whose times never step back (`Route.steady`, worked out the first time a route is scanned; a live feed's train can step back and is ridden on as before). `router.py` only.
+- **Result:** 2,150 matrix answers byte-identical; median −2.6%, p95 −13%, total −6.7% on top of CL-90 (side by side, CPU time, one pass). 1,000 random networks identical with the shortcut on and off.
+- Branch `claude/cl-91-late-train-drop` on `claude/cl-90-route-scan-end` `6307f60`; queue order after #316. Reviewer: Codex. Nothing merged or deployed (`main` frozen for the `c295399` deploy); production isn't reachable from this session. $0.
+
 ## 2026-12-30 (23:05 UTC run) · Claude (Account 1, scheduled run) · CL-90: the route scan ends where nothing more can board (stacked on #315)
 
 - **What:** `router.raptor`'s queue keeps, per route, the first **and last** stop marked in the previous round. A scan with no train on past the last one can board nothing (none of those stops has a label), so it ends there. `Options.allowed` is asked once per route name per search (memo), not per pattern per round. `router.py` only.
