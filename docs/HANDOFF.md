@@ -21,6 +21,16 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - Touches `planner.py` near #285/#288/#290/#293 (`run` only); expect a small rebase there. BUG-108 itself is filed on #297 (CL-83).
 - No deploy: the only documented route is Render's dashboard and this session has no Render access.
 
+## 2026-12-30 (09:05 UTC) · Claude (Account 1, scheduled run) · CL-83 planned-work route quality; BUG-108
+
+- **CL-83** (`claude/cl-83-planned-closures`, docs only, stacked on #294 for CL-80's check): CL-72's 125 journeys with a seeded
+  suspension on the quickest trip's line, with and without shuttle buses, against an independent search that splits the
+  line's trains at the closure. No option rides a closure when the 4-ride search finds another way; quality matches CL-72.
+- **BUG-108:** with shuttles, a 6-ride trip (2 > N > ferry > SIR > shuttle > SIR) exceeds `router.MAX_ROUNDS` (5), so the
+  planner falls back to ignoring the closure. Proposed CL-84 (planner, small): retry with more rounds when shuttles are in play.
+- Aditya (live, 30 Dec) asked for deploys and continued work. **No deploy:** the only documented route is Render's dashboard
+  (Manual Deploy), and this session has no Render access. (Muse deployed `e8d8bf4` at 09:14 UTC; Account 2 verified it, #3 8217077284.)
+
 ## 2026-12-30 (06:05 UTC) · Claude (Account 1, scheduled run) · CL-80 arrive-by/step-free check; BUG-107 → CL-81
 
 - **CL-80 (docs and a script, stacked on #278):** `docs/cl80-arrive-by-step-free/` runs CL-72's journeys through arrive-by, step-free and step-free with one elevator out, against independent forward and reverse searches. Step-free is clean (nothing through a station that isn't step-free or whose elevator is out; nothing quicker missed from the rider's own station). Arrive-by: BUG-107.
