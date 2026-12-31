@@ -78,21 +78,33 @@ class EndStopsTripTests(SimpleTestCase):
                 patch.object(timetable, "downloads_allowed", return_value=False):
             return planner.plan_timed(live=False, table=self.table, **kw)["options"]
 
+    def soonest(self, old_rule=False, **kw):
+        """The soonest option's arrival, with CL-73's stops or the old rule (the nearest 12 within 650 m). The
+        tests compare the two instead of pinning clock times, which move with each MTA bus file (#335)."""
+        if not old_rule:
+            options = self.plan(**kw)
+        else:
+            with patch.object(planner, "END_STOPS_METRES", 650), \
+                    patch.object(planner, "_end_stops", lambda schedule, found: found[:12]):
+                options = self.plan(**kw)
+        self.assertTrue(options)
+        return min(options, key=lambda o: o["arrive_at"]), options
+
     def test_staten_island_place_gets_the_express_bus_a_few_blocks_on(self):
         # Before: F -> R -> S93 or F -> SIM3C, the soonest at 13:28. The SIM33C stop is past the nearest 12: 13:06.
-        options = self.plan(start=ST_57_F, goal_point=(40.61321742064759, -74.12791525655697),
-                            depart=datetime(2017, 7, 12, 12, 0, tzinfo=NY))
-        best = min(options, key=lambda o: o["arrive_at"])
-        self.assertLessEqual(best["arrive_at"], int(datetime(2017, 7, 12, 13, 10, tzinfo=NY).timestamp()),
-                             [o["routes"] for o in options])
+        trip = dict(start=ST_57_F, goal_point=(40.61321742064759, -74.12791525655697),
+                    depart=datetime(2017, 7, 12, 12, 0, tzinfo=NY))
+        best, options = self.soonest(**trip)
+        before, _ = self.soonest(old_rule=True, **trip)
+        self.assertLess(best["arrive_at"], before["arrive_at"], [o["routes"] for o in options])
 
     def test_canarsie_place_gets_a_bus_instead_of_a_long_walk(self):
         # Before: a 22.6 min walk to the L (09:40) or the BM2 (10:00). Now a B103 or B42 to the L as well, from 09:34.
-        options = self.plan(location=(40.63279677711932, -73.89923359488783), goal=ST_190,
-                            depart=datetime(2017, 7, 12, 8, 0, tzinfo=NY))
-        best = min(options, key=lambda o: o["arrive_at"])
-        self.assertLessEqual(best["arrive_at"], int(datetime(2017, 7, 12, 9, 35, tzinfo=NY).timestamp()),
-                             [o["routes"] for o in options])
+        trip = dict(location=(40.63279677711932, -73.89923359488783), goal=ST_190,
+                    depart=datetime(2017, 7, 12, 8, 0, tzinfo=NY))
+        best, options = self.soonest(**trip)
+        before, _ = self.soonest(old_rule=True, **trip)
+        self.assertLess(best["arrive_at"], before["arrive_at"], [o["routes"] for o in options])
         self.assertTrue(any(leg.get("mode") == "bus" for leg in best["legs"]), best["routes"])
 
 
