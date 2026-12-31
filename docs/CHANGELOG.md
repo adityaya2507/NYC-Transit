@@ -4,12 +4,8 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
-<<<<<<< HEAD
 - CL-93 (docs only): door-to-door trips with buses on checked like CL-72 on `main` and the routing queue; the planner misses no trip 5+ min quicker that it could have found, except one fewer-rides trip; the queue is quicker on 23 of 125 journeys and slower on one (BUG-112, filed).
-- CL-92 (docs only): overnight trips (01:30–04:40) checked like CL-72 on `main`, on the routing queue and with #281's fare fix; no quicker trip is missed from the rider's own station, and the queue only improves night answers.
-=======
 - CL-92 (docs only): overnight trips (01:30–04:40) checked like CL-72 on `main`, on the routing queue and with #281's fare fix; by CL-72's thresholds no quicker trip is missed from the rider's own station; on the queue the quickest arrival and the cheapest fare are never worse at night (one quicker, five cheaper).
->>>>>>> origin/claude/cl-92-overnight-quality
 - CL-83 (docs only): trips during planned suspensions, with and without shuttle buses, checked against an independent search; no option rides a closed stretch when the independent search finds another way; one defect filed (BUG-108).
 - CL-80 (docs only): arrive-by and step-free trips checked like CL-72 against independent searches; step-free clean, one arrive-by defect filed (BUG-107).
 - CL-72 (docs only): every option the planner shows checked against the others and an independent search; three route-quality defects filed (BUG-99, BUG-100, BUG-101).
