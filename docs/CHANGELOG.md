@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- CL-93 (docs only): door-to-door trips with buses on checked like CL-72 on `main` and the routing queue; the planner misses no trip 5+ min quicker that it could have found, except one fewer-rides trip; the queue is quicker on 23 of 125 journeys and slower on one (BUG-112, filed).
 - CL-92 (docs only): overnight trips (01:30–04:40) checked like CL-72 on `main`, on the routing queue and with #281's fare fix; by CL-72's thresholds no quicker trip is missed from the rider's own station; on the queue the quickest arrival and the cheapest fare are never worse at night (one quicker, five cheaper).
 - Fixed: the live train map, line pages and the health check no longer treat a live feed of unknown age (no timestamp, or stamped ahead of our clock) as fresh; a line's station board falls back to the timetable when its feed is over 5 minutes old, a line whose feed is too old to draw says its trains are unknown rather than "0", and a copy of a feed from one MTA server that's older than the one we have no longer replaces it (CX-18, BUG-114).
 - Fixed: the planned-work calendar no longer shows an answer built from older alerts after they change (BUG-113). Memory: the server's line, calendar, timetable-day and Bus Time caches keep the most-used answers and drop old ones by age and size, instead of emptying all at once at a fixed count (CX-16).
@@ -262,6 +263,7 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: on an earlier train than planned, navigation's "get off" alert now comes before your stop. It could come minutes after it.
 - Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
 - Fixed: when bus times are only estimates, as they will be after the bus schedule ends on 2 Jan 2027, navigation shows "Bus around 8:40 (estimated)" and no longer says the bus is 2 minutes away or has left (A4-05).
+- Fixed: navigation no longer picks one of Apple's robotic or novelty voices ("Albert", "Eddy") when the phone has a natural one, for example on a phone set to English (India) (A4-06).
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 

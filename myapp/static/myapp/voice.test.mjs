@@ -486,3 +486,29 @@ test('BCP-47 script/extension region guard rejects zh-Hant-HK/MO (auto & saved) 
   v.say('下一站下车');
   assert.equal(spoken[1].voice.voiceURI, 'tingting-cn', 'saved zh-Hant-MO preference is rejected for zh-CN');
 });
+
+test('set.voiceSample across all six languages is a neutral status phrase without turn directions', async () => {
+  const { LANGUAGES } = await import('./i18n.js');
+  const { NAV_STRINGS } = await import('./i18n-nav.js');
+  const forbidden = /(?:turn right|turn left|200 feet|times sq|gira a la derecha|向右转|时报广场|ডানে ঘুরে|vire adwat|поверните направо)/i;
+  for (const code of Object.keys(LANGUAGES)) {
+    const sample = NAV_STRINGS[code]['set.voiceSample'];
+    assert.ok(sample && sample.length > 8, `${code} has non-empty neutral preview`);
+    assert.doesNotMatch(sample, forbidden, `${code} preview must not sound like a live turn command`);
+  }
+});
+
+test('normalizeSpeech expands NYC avenue/station abbreviations, SBS routes, and units for English without lookbehinds, breaking N7 tokens, or bleeding across languages', async () => {
+  const { readFileSync } = await import('node:fs');
+  const voiceSrc = readFileSync(new URL('./voice.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(voiceSrc, /\(\?<=|\(\?<!/, 'voice.js must stay compatible with iOS Safari < 16.4 (no regex lookbehind)');
+  assert.equal(normalizeSpeech('In 150 ft, turn left onto Lexington Av.'), 'In 150 feet, turn left onto Lexington Avenue.');
+  assert.equal(normalizeSpeech('Walk 0.3 mi via 1 Av & W 35 St toward Times Sq-42 St'), 'Walk 0.3 miles via 1 Avenue and W 35 St toward Times Square-42 St');
+  assert.equal(normalizeSpeech('Continue 120 m on Queens Blvd toward St George'), 'Continue 120 meters on Queens Boulevard toward Saint George');
+  assert.equal(normalizeSpeech('Take the M15-SBS bus toward South Ferry'), 'Take the M15 Select Bus Service toward South Ferry');
+  assert.equal(normalizeSpeech('Board Atlantic Av-Barclays Ctr, Jackson Hts-Roosevelt Av, Astor Pl, Kings Hwy, Mt Eden Av'), 'Board Atlantic Avenue-Barclays Center, Jackson Heights-Roosevelt Avenue, Astor Place, Kings Highway, Mount Eden Avenue');
+  assert.equal(normalizeSpeech('Take the E train or W train toward Canal Ave'), 'Take the E train or W train toward Canal Avenue');
+  // Non-English voices keep universal transit initials while avoiding English street/unit words
+  assert.equal(normalizeSpeech('En 150 pies, toma el LIRR desde JFK hacia Lexington Av', 'es-US'), 'En 150 pies, toma el L I R R desde J F K hacia Lexington Av');
+  assert.equal(normalizeSpeech('Nan 50 m, pran MNR nan NYC', 'ht-HT'), 'Nan 50 m, pran M N R nan NYC');
+});
