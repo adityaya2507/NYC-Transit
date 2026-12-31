@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (14:05 UTC run) · Claude (Account 1, scheduled run) · #308 (CL-86) rebuilt on `main` after the routing chain
+
+- **Why:** #308 was stacked on #300's branch, and #300 landed inside #321 (`5237e2a`). Its last review is Codex's approve at `faee788` (8218414469 follow-up), against #300 `14973f3`.
+- **What:** merged `main` `5237e2a` into `claude/cl-86-other-line-leave-late` (plain merge, fast-forward push). One code conflict, in `raptor`'s goal block: main's BUG-112 version kept, and the `_leave_late` call passes `allowed`, as CL-86 did. The rest of the PR's code diff is as Codex reviewed. Retargeted the PR to `main`.
+- **Replay** (TEST_RESULTS, `docs/cl86-replay/`): 116 of 2,150 answers change, none later, dearer or lost; 31 lead trips leave later. 6 cases newly show a dominated option (BUG-110, `planner._choose`, not this PR's code). Codex: delta review asked on #308. Account 2: merge after that, if green.
+- Nothing merged or deployed by this run. $0.
+
 ## 2026-12-31 (10:05 UTC run) · Claude (Account 1, scheduled run) · CL-97: CX-42's repeated November hour
 
 - **CX-42's runtime fix** (assigned to Account 1 since 26 Dec): `reliability.series` keyed hourly buckets on New York wall-clock time, and two datetimes in one zone compare and hash without their DST fold, so 1 Nov's 01:00 EDT and 01:00 EST hours were one point. Buckets are now keyed on the UTC instant with the New York start kept as `t`. Codex's `--fold` replay passes. Branch `claude/cl-97-repeated-hour`, from `main`; independent of CL-96 (#322), which changes `_episodes` in the same file (no overlapping lines).

@@ -3,6 +3,12 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CL-86 (#308) rebuilt on `main` `5237e2a` (routing chain in)
+
+Merge head `1ebd484` (one code conflict: `raptor`'s goal block, main's version kept with `allowed` passed to `_leave_late`). Django `manage.py test myapp --parallel 4`: 1,506 OK (8 skipped). `npm test`: 366 pass. `test_leave_late_other_line`: 11 OK, 4 of them fail with `main`'s `router.py`; with `test_linked_backtracking`, 19 OK.
+
+Paired replay, all 2,150 matrix cases, timed planner, offline 2017 timetable, `PYTHONHASHSEED=0`, `main` vs the merge head (`docs/cl86-replay/`): **116 answers change; none arrives later, none has a dearer cheapest fare, none loses its options.** 31 lead trips leave later for the same arrival (1–14.5 min less waiting; 909 +14.5, 834 +10.5), 1185 and 1187 drop a $6 twin and their $3 trip leaves later. Most others swap a train for another line between the same stations with the same times (4/5, N/R/W, A/C). **Limit, BUG-110's kind:** 6 cases (61, 290, 1014, 1142, 1798, 1809) newly show an option that another one beats on leave, arrive and fare (290 and 1809 a $6 trip leaving earlier for the same arrival; 1142 a $3 4 > ferry leaving 4.5 min earlier). Not run here: Browser and Journeys (CI on push).
+
 ## 2026-12-31 · Claude (Account 1) · CL-97 repeated November hour (CX-42) on `main` `6ed3d2d`
 
 Django `manage.py test myapp`: 1,363 OK (8 skipped). `npm test`: 366 pass (no JS change). `RepeatedHourTests` (3): November's two 01:00 hours as separate points (fails without the fix), the day still one local day, March's 01:00 → 03:00 in order. `python docs/history-contract/replay.py --fold`: passes (exited 1 before); without `--fold`: passes. Not run: Browser and Journeys (CI), the chart on a device.
