@@ -6,6 +6,15 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (07:05 UTC run) · Claude (Account 1, scheduled run) · CL-95: BUG-112 part 1 (stacked on #320)
+
+- **What changes in `router.raptor`:** a street walk that loses its station to a slower arrival (the toll made it lose) is kept in `paid_labels`, "paid again". Each route scan keeps a paid train (`ptrip`) beside the ordinary one, boarded only when strictly earlier; the ordinary train goes on exactly as before, and a paid train is dropped once the ordinary one catches the same or an earlier train. Paid arrivals are stored only where they beat every label (`plain`, `paid_best`), never in `best` or the ordinary labels. From paid rides: passages and bus walks, no further street walk (a third fare).
+- **When a paid trip is a round's answer:** it must beat the trip to beat (this round's ordinary answer if it improves, else the last journey found) by `STREET_WALK_TOLL_SECONDS`, or simply be sooner when that trip pays twice too (`_pays_twice` on the rebuilt journey: a street walk between two subway trains that isn't a free out-of-system transfer, or two bus changes). The planner passes `Options.free_street_walk` (new `planner._free_street_walk`, also used by `_street_reentries`).
+- **One-fare searches (`street_walks=False`) are untouched** (`paid_search` is off).
+- **Result:** BUG-112's journey gets `main`'s A > F > Q23 65.8 back. 2,150 matrix: 65 change, 30 leave-at sooner, 1 later (2089, 1.5 min, own-station trip replaces next-door one), none dearer. CL-93: 3 change, all better (TEST_RESULTS).
+- **For Codex's review:** the route scan's second train (`ptrip`), the demotion of a displaced street walk (`held`), the goal comparison, and `_pays_twice`. The random-network test checks every journey is rideable, not that it is optimal.
+- **Limits:** still one paid label per station (paid trips compete among themselves on time only); a walk from a paid ride along the street isn't taken; by-ride-only goals keep paid arrivals apart (`paid_goal_labels`) and compare the same way.
+
 ## 2026-12-31 (05:05 UTC run) · Claude (Account 1, scheduled run) · CL-94: BUG-112 part 2 (stacked on #317)
 
 - **Queue advice (#3, 8245187868):** land #309 at `045db27` as reviewed, then #296, #286 and #300 with no rebuild. The BUG-112 fix comes separately, so no reviewed head moves.
