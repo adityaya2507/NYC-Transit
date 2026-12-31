@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Tests: added an offline replay for duplicate status refreshes and history snapshots (CX-17).
 - Fixed: the live train map, line pages and the health check no longer treat a live feed of unknown age (no timestamp, or stamped ahead of our clock) as fresh; a line's station board falls back to the timetable when its feed is over 5 minutes old, a line whose feed is too old to draw says its trains are unknown rather than "0", and a copy of a feed from one MTA server that's older than the one we have no longer replaces it (CX-18, BUG-114).
 - Fixed: the planned-work calendar no longer shows an answer built from older alerts after they change (BUG-113). Memory: the server's line, calendar, timetable-day and Bus Time caches keep the most-used answers and drop old ones by age and size, instead of emptying all at once at a fixed count (CX-16).
 - Faster when many people arrive at once: requests that need the same alerts, line diagram or planned-work calendar at the same moment share one database read or build instead of each doing it (CX-14). After a restart, eight requests for the A line's page together built its diagram once, not eight times (1.9 s down to 0.26 s on this machine).

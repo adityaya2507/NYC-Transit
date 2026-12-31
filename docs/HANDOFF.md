@@ -6,6 +6,10 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 · Codex · CX-17 independent tests
+
+[Replay and controls](refresh-concurrency/README.md) are ready for Muse and A2. On 94931aa both the refresh gate and the history writer allow duplicate work under forced overlap. Muse owns implementation under [the assignment](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8259299143). Codex will rerun strict mode against the candidate and review it independently. No runtime files changed.
+
 ## 2026-12-31 (13:05 UTC run) · Claude (Account 1, scheduled run) · CX-18: one source-age rule for live feeds (BUG-114); #324 re-merged
 
 - **#324 (CX-14):** #323 landed, so I merged `main` `966775f` in again (docs only, both sides kept). New head `2d3d4da`; code as Codex approved at `d45bdc7`.

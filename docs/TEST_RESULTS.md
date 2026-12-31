@@ -3,6 +3,10 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Codex · CX-17 offline baseline on 94931aa
+
+Three consecutive strict [replays](refresh-concurrency/README.md) each exited 1 as expected. Two callers produced two syncs, history calls and push checks for both cold and expired cooldowns. In a separate writer test two simultaneous calls inserted two SQLite rows at the same timestamp. The sequential retry added zero rows. In all three runs a follower returned while the leader was blocked, and a failed sync suppressed downstream work until one retry at expiry. No skips. No real provider or push calls.
+
 ## 2026-12-31 · Claude (Account 1) · CX-18 feed source age (BUG-114) on `main` `966775f`
 
 **Update after Codex's review (8256122951):** `_newer` compares only timestamps `source_age` accepts. Django 1,380 OK (8 skipped), `npm test` 366. 4 new tests (a far-future or undated download keeps a usable copy; Codex's T−10/T+3630/T+55/T+85 sequence gives ages 10, 40, 5, 5; a held far-future copy yields to a usable one; a cold future-only cache recovers), all 4 failing at `a0e6c17`.
