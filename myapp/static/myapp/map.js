@@ -17,7 +17,7 @@ import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
   notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlans, savedPlanSuits,
-  stepFreeNotes, savedStepFree,
+  stepFreeNotes, markOfflineSavedPlan, savedStepFree,
 } from "./trip.js";
 import { nextNyAt, nyDateTimeText, nyDayKey, nyInputValue } from "./ny-time.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
@@ -1245,7 +1245,7 @@ async function maybePlan() {
             $("trip-from").value = savedPlaceLabel(fromPlace);
             $("trip-to").value = savedPlaceLabel(toPlace);
             updateTripUrl();
-            tripResult = savedStepFree({ ...p.result, saved_at: p.at });
+            tripResult = savedStepFree(markOfflineSavedPlan(p.result, p.at));
             renderQuickPicks();
             renderTripOptions();
           });
@@ -1408,7 +1408,14 @@ function renderTripOptions() {
     notice.append(el("span", null, t("trip.stepFreeLinkOff")), restore);
     warnings.unshift(notice);
   }
-  if (tripResult.saved_at) warnings.push(el("p", "trip-advisory saved-plan", t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })));
+  if (tripResult.saved_at) {
+    const savedBox = el("div", "trip-advisory saved-plan");
+    const retry = el("button", "btn small", t("home.retry"));
+    retry.type = "button";
+    retry.addEventListener("click", () => { lastPlan = { key: "", at: 0 }; maybePlan(); });
+    savedBox.append(el("span", null, t("offline.savedPlan", { time: clockText(new Date(tripResult.saved_at)) })), retry);
+    warnings.push(savedBox);
+  }
   // a saved step-free plan was checked against the elevators as they were then, not now (A2-20 / #261)
   if (tripResult.saved_at && tripResult.step_free_request) warnings.push(el("p", "trip-advisory saved-plan", t("warn.elevatorsUnavailable")));
   if (tripResult.arrive_by_missed) warnings.push(el("p", "trip-advisory", t("trip.arriveByMissed")));
