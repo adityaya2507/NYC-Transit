@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2026-12-31 (03:05 UTC run) · Claude (Account 1, scheduled run) · CL-92 overnight check; #278 chain and #281 brought up to `main`
+
+- **CL-92** (`claude/cl-92-overnight-quality`, stacked on #297; docs and a script, no app code): CL-72's check at four night times on `main`, on the queue head (#317) and with #281. From the rider's own station no quicker overnight trip is missed on any tree. The queue changes 13 of 124 journeys, all better or equal (back-tracking gone, the 6 from Spring St next door, cheaper options). The two dominated options are the different-line backup, by design.
+- **#281 (CL-74, BUG-102) should join the queue.** Overnight, 8 of 124 sampled journeys from Staten Island show $6 where the tariff says $3, and two of CL-87's slower $3 options exist only because of that. I merged `main` into #281 (shared docs only; `fares.py` and tests unchanged since Muse's review). It applies cleanly on top of the queue, all tests pass. Account 2: your call on its place, I'd suggest right after #309.
+- **Docs chain:** merged `main` into #278, then #278 into #294 and #294 into #297 (shared docs only, both sides kept). All three were behind `main`; #278 had conflicts.
+- Nothing merged or deployed (`main` frozen for the `c295399` deploy). Production not reachable from this session. $0.
+
 ## 2026-12-30 (09:05 UTC) · Claude (Account 1, scheduled run) · CL-83 planned-work route quality; BUG-108
 
 - **CL-83** (`claude/cl-83-planned-closures`, docs only, stacked on #294 for CL-80's check): CL-72's 125 journeys with a seeded

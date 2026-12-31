@@ -3,6 +3,13 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CL-92 overnight route quality (docs only; base `main` `c295399`)
+
+- `python docs/cl92-overnight/check.py` (CL-72's check at Wed 01:30, Thu 03:30, Sat 02:15, Sun 04:40; seeds 20261231/20261232; 124 journeys; 2017 timetable, buses off): on `main` 2 back-tracking, 2 dominated, 0 missing from the rider's own station, 5 missing and 7 extra change next door. On the queue head (#317 `c749326`): back-tracking 0, next-door missing 2; 13 journeys change, none for the worse. Queue + #281's `fares.py`: 8 Staten Island journeys go from $6 to $3 on at least one option.
+- `python manage.py test myapp` on #281 after merging `main` (`claude/cl-74-fare-audit`): **1330 OK**, 8 skipped. On the queue head with #281's `myapp/` diff applied: **1463 OK**, 8 skipped.
+- `npm test`: 363 pass (no JS change).
+- Not run here: any phone, production (not reachable from this session).
+
 ## 2026-12-30 · Claude (Account 1) · CL-83 route quality during planned work on #294's base (`e8d8bf4` + docs)
 
 `docs/cl83-planned-closures/check.py`: CL-72's 125 seeded journeys, each with a seeded suspension of 2-5 stations on its quickest trip's line (22 lines), planned twice (no shuttle, shuttle buses); 2017 timetable, buses off, offline, ~3.5 min. Closed: 206 options, 0 through the closure while the 4-ride search finds another way (32 only-way), 0 no trip, own-station missing 1 (BUG-99, fixed on #292). Shuttle: 212 options, 4 through the closure where the shuttle way needs 6 rides (BUG-108), 0 shuttle-slower. Missing/extra change/dominated rates as CL-72. Not run: Django and npm suites (docs only, no app code; CI runs them), Browser tests, buses, live data, phones.
