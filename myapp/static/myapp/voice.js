@@ -27,16 +27,37 @@ export const VOICE_RATE = 0.92;
 export const VOICE_PITCH = 1;
 export const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "ht-HT", ru: "ru-RU" };
 
-/** Make NYC transit abbreviations and names natural for speech synthesis without changing display text. */
-export function normalizeSpeech(text) {
-  return String(text || "")
+/** Make NYC transit abbreviations, avenues/boulevards, SBS buses, and units natural for speech synthesis without changing display text. */
+export function normalizeSpeech(text, code = "en-US") {
+  let out = String(text || "")
     .replace(/\s+/g, " ")
     .replace(/\bJFK\b/g, "J F K")
-    .replace(/\bNYC\b/g, "New York")
     .replace(/\bAirTrain\b/g, "Air Train")
     .replace(/\bLIRR\b/g, "L I R R")
     .replace(/\bMNR\b/g, "M N R")
     .trim();
+  const parsed = parseLangTag(code);
+  if (!parsed || parsed.primary === "en") {
+    out = out
+      .replace(/\bNYC\b/g, "New York")
+      .replace(/\b([BMQS]x?\d{1,3})-SBS\b/gi, "$1 Select Bus Service")
+      .replace(/\bSBS\b/g, "Select Bus Service")
+      .replace(/\s+&\s+/g, " and ")
+      .replace(/\b(\d+(?:\.\d+)?)\s*ft\b/g, (_, n) => (n === "1" ? "1 foot" : `${n} feet`))
+      .replace(/\b(\d+(?:\.\d+)?)\s*mi\b/g, (_, n) => (n === "1" ? "1 mile" : `${n} miles`))
+      .replace(/\b(\d+(?:\.\d+)?)\s*km\b/g, (_, n) => (n === "1" ? "1 kilometer" : `${n} kilometers`))
+      .replace(/\b(\d+(?:\.\d+)?)\s+m\b(?![A-Za-z])/g, (_, n) => (n === "1" ? "1 meter" : `${n} meters`))
+      .replace(/\bSt\.?\s+(?=(?:George|Marks|Nicholas|Johns|John|Lawrence|Ann|Mary|Paul|Luke|James|Clair|Felix)\b)/g, "Saint ")
+      .replace(/(?<=\S\s)Sq\b/g, "Square")
+      .replace(/(?<=\S\s)Av(?:e)?\b/g, "Avenue")
+      .replace(/(?<=\S\s)Blvd\b/g, "Boulevard")
+      .replace(/(?<=\S\s)Pkwy\b/g, "Parkway")
+      .replace(/(?<=\S\s)Expy\b/g, "Expressway")
+      .replace(/(?<=\S\s)Plz\b/g, "Plaza")
+      .replace(/(?<=\S\s)Tpke\b/g, "Turnpike")
+      .replace(/(?<=\S\s)Rd\b/g, "Road");
+  }
+  return out;
 }
 
 /** Parse primary language, optional 4-letter script, and 2-letter / 3-digit region from a BCP-47 tag safely. */
@@ -150,7 +171,7 @@ export function createVoice(opts = {}) {
     // When the browser has reported its installed voices and none match this language,
     // skip speaking rather than letting the OS default read in the wrong language.
     if (voices.length > 0 && !voice) return next();
-    const spoken = normalizeSpeech(item.text);
+    const spoken = normalizeSpeech(item.text, code);
     let u;
     try {
       u = new Utterance(spoken);

@@ -486,3 +486,14 @@ test('BCP-47 script/extension region guard rejects zh-Hant-HK/MO (auto & saved) 
   v.say('下一站下车');
   assert.equal(spoken[1].voice.voiceURI, 'tingting-cn', 'saved zh-Hant-MO preference is rejected for zh-CN');
 });
+
+test('normalizeSpeech expands NYC avenue/boulevard abbreviations, SBS routes, and units for English without breaking route-cue tokens or other languages', () => {
+  assert.equal(normalizeSpeech('In 150 ft, turn left onto Lexington Av.'), 'In 150 feet, turn left onto Lexington Avenue.');
+  assert.equal(normalizeSpeech('Walk 0.3 mi via 1 Av & W 35 St toward Times Sq-42 St'), 'Walk 0.3 miles via 1 Avenue and W 35 St toward Times Square-42 St');
+  assert.equal(normalizeSpeech('Continue 120 m on Queens Blvd toward St George'), 'Continue 120 meters on Queens Boulevard toward Saint George');
+  assert.equal(normalizeSpeech('Take the M15-SBS toward South Ferry'), 'Take the M15 Select Bus Service toward South Ferry');
+  assert.equal(normalizeSpeech('Take the E train or W train toward Canal Ave'), 'Take the E train or W train toward Canal Avenue');
+  // Non-English voices keep universal transit initials while avoiding English street/unit words
+  assert.equal(normalizeSpeech('En 150 pies, toma el LIRR desde JFK hacia Lexington Av', 'es-US'), 'En 150 pies, toma el L I R R desde J F K hacia Lexington Av');
+  assert.equal(normalizeSpeech('Nan 50 m, pran MNR nan NYC', 'ht-HT'), 'Nan 50 m, pran M N R nan NYC');
+});
