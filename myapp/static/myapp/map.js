@@ -17,7 +17,7 @@ import {
   arrivalsBoard, clearCommute, planBetween, firstRide, getArrivals, departuresFor, loadCommute, loadDepartures,
   optionCard, optionSteps, saveCommute, exitList, isTimed, lineBadge, clockText, firstWait,
   notOnlyTrains, routeSummary, tripTimes, bestAtLabels, routingPrefs, savePlan, savedPlan, savedPlans, savedPlanSuits,
-  stepFreeNotes,
+  stepFreeNotes, savedStepFree,
 } from "./trip.js";
 import { nextNyAt, nyDateTimeText, nyDayKey, nyInputValue } from "./ny-time.js";
 import { createTrainLayer, trainCountText } from "./live-trains.js";
@@ -1245,7 +1245,7 @@ async function maybePlan() {
             $("trip-from").value = savedPlaceLabel(fromPlace);
             $("trip-to").value = savedPlaceLabel(toPlace);
             updateTripUrl();
-            tripResult = { ...p.result, saved_at: p.at };
+            tripResult = savedStepFree({ ...p.result, saved_at: p.at });
             renderQuickPicks();
             renderTripOptions();
           });
