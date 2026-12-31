@@ -2,7 +2,7 @@ name: Production health probe
 
 # Temporary, read-only: production version, full health (timetable phase, buses, LIRR, database), main pages and a
 # few real journeys (subway, bus-only, multimodal, LIRR, one timed for tomorrow 08:30 ET). GET requests only, a
-# handful in total (not a load test). Pushes nothing. Post-deploy verification of c295399 (front-end bundle, routing #266-#295, #311), 31 Dec (Account 2).
+# handful in total (not a load test). Pushes nothing. Post-deploy verification of 5237e2a (routing chain #321, fare labels), 31 Dec 14:15 UTC (Account 2).
 on:
   push:
     branches: ["bench-health-*"]
@@ -25,7 +25,7 @@ jobs:
           for p in / /plan/ /map/ /lines/ /stations/ /status/; do curl -s -m 60 -o /dev/null -w "page $p %{http_code} %{time_total}s\n" $B$p; done
           trip() { curl -s -m 90 "$B/api/trip/?$2" | python3 -c "import json,sys
           d=json.load(sys.stdin); o=d.get('options') or []
-          print('trip $1:', 'basis', d.get('basis'), '|', len(o), 'options', [x.get('routes') for x in o][:3], 'minutes', [x.get('minutes') for x in o][:3], '| keys', sorted(o[0].keys())[:25] if o else d)"; }
+          print('trip $1:', 'basis', d.get('basis'), '|', len(o), 'options', [x.get('routes') for x in o][:3], 'minutes', [x.get('minutes') for x in o][:3], 'fare', [x.get('fare') for x in o][:3], [x.get('fare_label') or x.get('fare_note') for x in o][:3], '| keys', sorted(o[0].keys())[:25] if o else d)"; }
           DEP=$(TZ=America/New_York date -d 'tomorrow 08:30' +%s); echo "timed depart epoch $DEP"
           trip subway_timesq_grandcentral "from=317&to=402"
           trip timed_subway_timesq_grandcentral_0830 "from=317&to=402&depart=$DEP"
