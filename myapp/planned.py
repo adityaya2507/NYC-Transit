@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from .models import ServiceAlert
 from .mta import INFO_ONLY_TYPES, SUBWAY_ROUTES, all_alerts
+from .bounded_cache import BoundedCache, approx_size
 from .singleflight import Flights
 from .stations import catalog
 
@@ -244,14 +245,16 @@ def planned_api(request):
     warning = refresh_if_stale()
     # The same question asked again before the alerts change gets the same answer, without
     # recomputing every alert's time windows (the calendar asks this on every visit).
-    key = (request.GET.urlencode(), id(all_alerts()), timezone.now().astimezone(NEW_YORK).date(), warning)
-    body = _answers.get(key)
+    alerts = all_alerts()
+    key = (request.GET.urlencode(), id(alerts), timezone.now().astimezone(NEW_YORK).date(), warning)
+    hit = _answers.get(key)
+    # BUG-113: `id(alerts)` alone isn't enough. Once the alert cache refreshes, the old list is freed and a later list
+    # can take its address, so an answer built from older alerts would match. The entry keeps its own list to compare.
+    body = hit[1] if hit is not None and hit[0] is alerts else None
     if body is None:
         def build():
             fresh = _planned_body(request, warning)
-            if len(_answers) > ANSWERS_KEPT:
-                _answers.clear()
-            _answers[key] = fresh
+            _answers[key] = (alerts, fresh)
             return fresh
         body = _flights.do(key, build)  # CX-14: the same question asked together is answered once
     response = HttpResponse(body, content_type="application/json")
@@ -259,8 +262,12 @@ def planned_api(request):
     return response
 
 
+# CX-16: answers kept by entries, bytes and age. The key holds the raw query string, so any number of distinct keys can
+# arrive; the byte budget counts each answer's body (the alert list it holds is shared with the alert cache).
 ANSWERS_KEPT = 64
-_answers = {}
+ANSWERS_BYTES = 4 * 1024 * 1024
+ANSWERS_SECONDS = 10 * 60
+_answers = BoundedCache(ANSWERS_KEPT, ANSWERS_BYTES, ANSWERS_SECONDS, size=lambda entry: approx_size(entry[1]))
 _flights = Flights()
 
 

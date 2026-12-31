@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- Fixed: the planned-work calendar no longer shows an answer built from older alerts after they change (BUG-113). Memory: the server's line, calendar, timetable-day and Bus Time caches keep the most-used answers and drop old ones by age and size, instead of emptying all at once at a fixed count (CX-16).
 - Faster when many people arrive at once: requests that need the same alerts, line diagram or planned-work calendar at the same moment share one database read or build instead of each doing it (CX-14). After a restart, eight requests for the A line's page together built its diagram once, not eight times (1.9 s down to 0.26 s on this machine).
 - Fixed: line reliability no longer joins two separate disruptions into one long one when that line went unrecorded between them; a line's own gap of over 30 minutes ends its disruption, whatever other lines were recorded (CL-96, CX-43).
 - Fixed: during planned work with shuttle buses, a long trip (Manhattan to the south shore of Staten Island with the SIR closed, say) no longer shows the closed stretch as running; it rides the shuttle bus across it (CL-84, BUG-108).
