@@ -7,6 +7,18 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
 Three consecutive strict [replays](refresh-concurrency/README.md) each exited 1 as expected. Two callers produced two syncs, history calls and push checks for both cold and expired cooldowns. In a separate writer test two simultaneous calls inserted two SQLite rows at the same timestamp. The sequential retry added zero rows. In all three runs a follower returned while the leader was blocked, and a failed sync suppressed downstream work until one retry at expiry. No skips. No real provider or push calls.
 
+On c97dfd7 the same strict replay failed again with duplicate work. On #331 at 6101652 all three strict reruns passed with one of each call per pair and one snapshot row. Both controls passed each time. The 13 cooldown and reliability tests passed. These checks cover threads within one process.
+
+## 2026-12-31 · Claude (Account 1) · CL-92 overnight route quality (docs only; base `main` `c295399`)
+
+- `python docs/cl92-overnight/check.py` (CL-72's check at Wed 01:30, Thu 03:30, Sat 02:15, Sun 04:40; seeds 20261231/20261232; 124 journeys; 2017 timetable, buses off): on `main` 2 back-tracking, 2 dominated, 0 missing from the rider's own station, 5 missing and 7 extra change next door. On the queue head (#317 `c749326`): back-tracking 0, next-door missing 2; 15 journeys change (13 option sets, 2 order only); quickest arrival same on 123, quicker on 1; cheapest fare same on 119, $3 instead of $6 on 5. Queue + #281's `fares.py`: 8 Staten Island journeys go from $6 to $3 on at least one option.
+- `python manage.py test myapp` on #281 after merging `main` (`claude/cl-74-fare-audit`): **1330 OK**, 8 skipped. On the queue head with #281's `myapp/` diff applied: **1463 OK**, 8 skipped.
+- `npm test`: 363 pass (no JS change).
+- Not run here: any phone, production (not reachable from this session).
+## 2026-12-31 · Claude (Account 1) · board reconciliation (docs only) on `main` `382eeaf`
+
+No app code changed, so no suite ran for the docs. The CX-17 overlap check was a throwaway test that wasn't committed: 8 threads on `views.refresh_if_stale` with `sync_alerts` mocked to 50 ms gave 1 call in each of 3 runs. That was without forced timing; Codex's forced-interleaving check (#328, 8259141857) got 2 calls in 6 of 6 runs, so the race is possible.
+
 ## 2026-12-31 · Claude (Account 1) · CX-18 feed source age (BUG-114) on `main` `966775f`
 
 **Update after Codex's review (8256122951):** `_newer` compares only timestamps `source_age` accepts. Django 1,380 OK (8 skipped), `npm test` 366. 4 new tests (a far-future or undated download keeps a usable copy; Codex's T−10/T+3630/T+55/T+85 sequence gives ages 10, 40, 5, 5; a held far-future copy yields to a usable one; a cold future-only cache recovers), all 4 failing at `a0e6c17`.
