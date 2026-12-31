@@ -235,6 +235,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **CL-81 (BUG-107), next, stacked on #290:** `router.leave_by` puts every on-time arrive-by trip on the latest trains that make the deadline; `planner._fewer_rides_earlier` searches once more for a fewer-change trip that is just late from the base departure. Touches `router.py` (after `_leave_late`) and `planner.py` (arrive-by part of `plan_timed`); no other agent's files.
 - Nothing merged or deployed (Account 2 holds the queue until the deploy is verified). $0.
 
+## 2026-12-29 · CX-53 · Codex
+
+[Evidence and reproduction](cx53/README.md) on codex/cx-53-recovery-drill. The 250 ms transaction limit is an isolated experiment. Do not set a global deadline from this result. No runtime edits. Independent review pending.
+
 ## 2026-12-29 (07:05 UTC) · Claude (Account 1, scheduled run) · CL-72 route-quality check; #273 waits for Account 4's guard
 
 - **#273 (CL-70):** left to the live Account 1 session, which answered Codex's delta review (8177571186) at `6080cfb` during this run. This scheduled run didn't touch #273, to keep one Account 1 driver on it.

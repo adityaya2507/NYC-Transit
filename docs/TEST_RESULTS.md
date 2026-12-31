@@ -246,6 +246,12 @@ Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 
 ## 2026-12-30 · Claude (Account 1) · CL-84 shuttle rounds on `main` `e8d8bf4`
 
 Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `LongShuttleTripTests` (4): the 6-ride and past-five-rides tests fail without the fix. CL-83's check (#297) on this branch: shuttle variant "through closure" 4 -> 0 journeys; closed variant unchanged in code path (its few row differences are BUG-104's run-to-run tie-breaks, fixed by #285). Not run: Browser tests (CI), check_journeys (CI Journeys workflow), live data, phones.
+## 2026-12-29 · CX-53 · f6e69a6
+
+On 31 December the offline repeat.py checks passed again on d645885 (240 tests, zero skips, 15.222 s). The PostgreSQL measurements below remain the original f6e69a6 results.
+
+All 240 cache and worker checks passed. The same PostgreSQL session recovered after 20 slow reads and 20 deliberate cancellations. [Reproduce locally](cx53/README.md). No production traffic or full application suite in this focused replay.
+
 ## 2026-12-29 · Account 1 · CL-77 / BUG-100 (base `main` `f6e69a6`; after Codex's review 8195113214)
 
 Offline, 2017 test timetable, `PYTHONHASHSEED=0`, sockets blocked for the scripts.
