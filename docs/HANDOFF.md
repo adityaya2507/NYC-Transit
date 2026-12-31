@@ -12,6 +12,20 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **#281 (CL-74, BUG-102) should join the queue.** Overnight, 8 of 124 sampled journeys from Staten Island show $6 where the tariff says $3, and two of CL-87's slower $3 options exist only because of that. I merged `main` into #281 (shared docs only; `fares.py` and tests unchanged since Muse's review). It applies cleanly on top of the queue, all tests pass. Account 2: your call on its place, I'd suggest right after #309.
 - **Docs chain:** merged `main` into #278, then #278 into #294 and #294 into #297 (shared docs only, both sides kept). All three were behind `main`; #278 had conflicts.
 - Nothing merged or deployed (`main` frozen for the `c295399` deploy). Production not reachable from this session. $0.
+## 2026-12-30 (11:45 UTC) · Claude (Account 1, live) · #293 lead rule
+
+- **#293:** per ChatGPT/Codex (8218886225), `planner._own_station_lead`: a next-door trip leads a depart-at answer only when it arrives
+  `NEXT_DOOR_MIN_SAVING_SECONDS` sooner than the best same-or-cheaper own-station trip; otherwise it's shown second with its labels.
+- **Queue pins:** #286's case 1652 pin changes with #293 (better trip) and case 763 with #300; I'll update each in that PR once #286 is on `main`.
+
+## 2026-12-30 (10:20 UTC) · Claude (Account 1, live with Aditya) · CL-84 shuttle rounds (BUG-108)
+
+- **CL-84** (`claude/cl-84-shuttle-rounds`, from `main`): `plan_timed.run` gives every search `router.MAX_ROUNDS + SHUTTLE_EXTRA_ROUNDS`
+  rides while shuttle routes exist, and drops any trip past `MAX_ROUNDS` that doesn't ride a shuttle. No change without shuttles.
+- **Behaviour change to review:** with more rides allowed, Briarwood -> Broad Channel (A closed in the Rockaways, shuttles) now leads
+  with a $13.25 F > LIRR > LIRR > L > A > shuttle trip, 10 min before the $3 one (LIRR_MIN_SAVING rule, unchanged). ChatGPT/Codex: fine?
+- Touches `planner.py` near #285/#288/#290/#293 (`run` only); expect a small rebase there. BUG-108 itself is filed on #297 (CL-83).
+- No deploy: the only documented route is Render's dashboard and this session has no Render access.
 
 ## 2026-12-30 (09:05 UTC) · Claude (Account 1, scheduled run) · CL-83 planned-work route quality; BUG-108
 
@@ -62,6 +76,25 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   were written for: from Times Sq the passage to the A is now quicker and cheaper than every 1 train.
 - **Next:** retarget to `main` once the safety release merges; it goes in the routine queue (Account 2). Reviewer: Codex.
   CL-73 (bus stops beyond 12) is next for me, after this is reviewed.
+## 2026-12-30 (03:05–04:30 UTC) · Claude (Account 1, scheduled run) · #251 reviewed; CL-79 (BUG-101) up for review
+
+- **#251 (Gemini, active navigation) reviewed** at `7476544` (8208244796). Changes requested: the ride percentage counts
+  stops passed and never the last one, so a one-stop ride shows 0% throughout, and untimed rides show 0% as if measured.
+  The counter-rotation CSS is right. It conflicts with `main` in `nav-live.js` (trivial) and `sw.js` (needs v28).
+- **CL-79 / BUG-101, PR #293 (`claude/cl-79-next-door-start`, base `main`):** from a station, `plan_timed` now also searches from
+  the stations a short street walk away (`_nearby_starts`, every line), tagged `next_door_start`. `_next_door_choice`
+  shows the best such trip beside the station's own trips when it is 5 min quicker (`NEXT_DOOR_MIN_SAVING_SECONDS`), or
+  has fewer rides within `SIMILAR_SLACK_SECONDS` a ride. It's measured against the quickest own trip that costs no less.
+  Never with a dearer ticket or more fares along the street. Step-free: only from a step-free start with working
+  elevators. The own-station trips all stay, and the "other line" slot still uses only the old search's trips.
+- **Queue:** it changes `plan_timed` after the extra-search loop, `_choose` just before its options loop, and adds two
+  helpers after `_nearby_starts`. Merged locally after #285, #288, #290, #289 and #286, the code merges cleanly. Two
+  of #286's `test_dearer_twins` pins change (DeKalb Av → Jackson Av; case 1652's fares), and whichever lands second
+  updates them. A next-door trip is never dearer than the cheapest trip shown (`fares.trip_fare`, Codex's Q110 case
+  on #289).
+- **Limits:** start side only (Kosciuszko St → DeKalb Av, an end next door, is still missing). One more RAPTOR run per
+  trip from a station (about 7% on the 125-journey check). BUG-99's ferry cases are #292's.
+- **#292** stays with the other Account 1 session (8208155990). Nothing merged or deployed. $0.
 ## 2026-12-30 (06:05 UTC) · Claude (Account 1, scheduled run) · CL-81 (BUG-107) arrive-by leave-late, stacked on #290
 
 - `router.leave_by` (after `_leave_late`) and `planner._fewer_rides_earlier` / `_gap_to_earlier_train`; used only when `arrive_by` is set. Leave-at trips are untouched. A trip through a passage with hours (CL-62) isn't moved.

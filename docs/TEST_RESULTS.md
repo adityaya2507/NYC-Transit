@@ -9,6 +9,13 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - `python manage.py test myapp` on #281 after merging `main` (`claude/cl-74-fare-audit`): **1330 OK**, 8 skipped. On the queue head with #281's `myapp/` diff applied: **1463 OK**, 8 skipped.
 - `npm test`: 363 pass (no JS change).
 - Not run here: any phone, production (not reachable from this session).
+## 2026-12-30 · Claude (Account 1) · CL-79 lead rule (ChatGPT/Codex 8218886225) on `main` `15aada2`
+
+Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 OK; the 5 new tests (`OwnStationLeadTests` 299/300 s boundary, equal arrival, fare guard; `DeKalbToJacksonTests`) fail without the change. With #286 merged locally, #286's DeKalb pin passes; its case 1652 pin still changes (A > 2 from Canal St, $3, 69.5 min, beats both old twins at 77.5): to be updated here once #286 is on `main`.
+
+## 2026-12-30 · Claude (Account 1) · CL-84 shuttle rounds on `main` `e8d8bf4`
+
+Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `LongShuttleTripTests` (4): the 6-ride and past-five-rides tests fail without the fix. CL-83's check (#297) on this branch: shuttle variant "through closure" 4 -> 0 journeys; closed variant unchanged in code path (its few row differences are BUG-104's run-to-run tie-breaks, fixed by #285). Not run: Browser tests (CI), check_journeys (CI Journeys workflow), live data, phones.
 
 ## 2026-12-30 · Claude (Account 1) · CL-83 route quality during planned work on #294's base (`e8d8bf4` + docs)
 
@@ -40,6 +47,14 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 - #282's `docs/cl71-linked-complexes/check.py`, 121 seeded pairs, 2017 test timetable, Wed 10:00: over 2 min later than
   through the passage **19 → 4** with its flat 3-min passage, **19 → 0** with the planner's own passage times (`tr._graph`); 0 zero-stop rides.
 - Not run: Browser tests (CI runs them), any phone, production.
+## 2026-12-30 · Claude (Account 1) · CL-79 next-door start (base `main` `e8d8bf4`)
+
+- `python manage.py test myapp`: **1,312 run, OK** at the review fix (1,310 before), 8 skipped (local, no network, serial: `--parallel 4` hid a failure behind a pickling error). New `test_next_door_start.py`: 19 tests; **on `main` 3 planner tests fail and all 13 rule tests error** (no `_next_door_choice`); the other 3 are guards that hold on both. #241's `test_qa3_next_door_station.py` (Account 3): 2 fail on `main`, 2 pass here. `test_shuttles`: one assertion updated (a quicker $3 trip from 42 St-Bryant Pk now leads; the $6 trip is still offered).
+- `npm test`: **262 pass**, 0 fail.
+- `check_journeys --timed --every 5`: **430 journeys, 0 wrong**, 0 step-free refusals.
+- CL-72's route-quality check (#278's `check.py`, 2017 timetable, seeded), `main` → this branch: audit missing quicker trips **9 → 6**, held-out **2 → 1**; dominated 2 → 2 and 1 → 1; extra-change findings 18 and 3, unchanged (the trips from the rider's own station are kept on purpose). Changed: Penn → Parkside Av (Q from Herald Sq, 30 vs 46 min), DeKalb Av → Jackson Av (2 from Nevins St, one ride), WTC → 33 St (6 from Brooklyn Bridge, one ride, $3), 96 St (Q) → Grand Central (6 from 96 St, one ride, $3). Gun Hill Rd gains a tied 2 > 7 (BUG-104 order). Time over 125 journeys (planner plus the check's own search): 42 → 44 s.
+- **With the queue** (#285, #288, #290, #289, #286 merged locally on `e8d8bf4`, then this): code merges cleanly, docs conflicts only; 1,354 tests, **2 expected failures in #286's `test_dearer_twins`**, both pins of the old answer: DeKalb Av → Jackson Av now leads with the 2 from Nevins St (one ride, same arrival) instead of Q > 2, and case 1652's first two fares are $3, $3 (the R from Canal St, one ride fewer) with the $6 short walk still offered. Whichever lands second updates them.
+- **Review fix (Codex on #293, 8209324101):** `_nearby_starts` only starts a street walk from a station the rider is already at (no walk to it), never from a complex member #288 adds through the passage. 2 new tests (1 fails without the fix). Codex's case with #288 applied (466 → 43, Wed 08:00, 350 m limit): leads with 7 → Q in 33 min, as each PR alone, instead of the wrong 3-min street walk.
 ## 2026-12-30 · Claude (Account 1) · CL-81 arrive-by leave-late (base #290 `f33832b`)
 
 - Revision after Codex's review (8213196324): `leave_by` keeps the trip as it was unless its first train leaves later. `python manage.py test myapp`: **1310 OK** (8 skipped); the new regression (A once at 10:00, B at 10:20/10:30/10:40, 10:50 deadline) fails without it. `npm test`: 262 pass.
