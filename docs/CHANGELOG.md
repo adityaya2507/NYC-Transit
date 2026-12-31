@@ -5,6 +5,8 @@ deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
 - CL-92 (docs only): overnight trips (01:30–04:40) checked like CL-72 on `main`, on the routing queue and with #281's fare fix; by CL-72's thresholds no quicker trip is missed from the rider's own station; on the queue the quickest arrival and the cheapest fare are never worse at night (one quicker, five cheaper).
+- Fixed: on the night the clocks go back, a line's hourly reliability chart shows both 1 AM hours, each with its own samples, instead of merging them into one (CL-97, CX-42).
+- Fixed: line reliability no longer joins two separate disruptions into one long one when that line went unrecorded between them; a line's own gap of over 30 minutes ends its disruption, whatever other lines were recorded (CL-96, CX-43).
 - Fixed: during planned work with shuttle buses, a long trip (Manhattan to the south shore of Staten Island with the SIR closed, say) no longer shows the closed stretch as running; it rides the shuttle bus across it (CL-84, BUG-108).
 - CL-83 (docs only): trips during planned suspensions, with and without shuttle buses, checked against an independent search; no option rides a closed stretch when the independent search finds another way; one defect filed (BUG-108).
 - CL-80 (docs only): arrive-by and step-free trips checked like CL-72 against independent searches; step-free clean, one arrive-by defect filed (BUG-107).
@@ -18,6 +20,7 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: the app no longer offers a walk between JFK terminals or from a terminal out to the street, even when the walking router suggests one or is down (C09).
 - JFK Airport: trips to and from the terminals take the AirTrain to Howard Beach, Sutphin Blvd-Archer Av or Jamaica instead of walking the airport's roads to the cargo area or to Laurelton. A trip that is only the AirTrain (between terminals, or to Jamaica or Howard Beach) is shown as just that (CL-70, BUG-48).
 - Fixed: when walking directions are unavailable, navigation no longer draws a straight line that could cross the water beside a bridge (City Island, Fort Lee). It says so, keeps the destination and entrance, and lets you try again (BUG-98).
+- Fares: from the Staten Island Railway over the ferry, the subway in Lower Manhattan is the free transfer wherever you board. New Dorp → Midtown on the SIR and the 4 was shown as $6; it's $3 (CL-74, BUG-102).
 - Arrival boards can retry after a background refresh thread fails to start. Cached data keeps its original age.
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.

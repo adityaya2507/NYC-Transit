@@ -61,6 +61,22 @@ export function savePlan(from, to, result, now = Date.now(), store = globalThis.
   } catch (_) { /* storage full or blocked: nothing to keep */ }
 }
 
+/** Mark a cached itinerary as an offline saved copy and strip stale live/realtime flags. */
+export function markOfflineSavedPlan(result, savedAt) {
+  if (!result) return null;
+  const options = Array.isArray(result.options)
+    ? result.options.map((opt) => ({
+        ...opt,
+        live: false,
+        stale: true,
+        legs: Array.isArray(opt.legs)
+          ? opt.legs.map((leg) => ({ ...leg, live: false, realtime: false }))
+          : opt.legs,
+      }))
+    : result.options;
+  return { ...result, live: false, saved_at: savedAt, options };
+}
+
 /** Whether a saved plan may answer this search offline (A2-20): a step-free search takes only a plan that was
  * itself made step-free. A plan from an ordinary search, or an older save that doesn't say, may use stairs. */
 export function savedPlanSuits(plan, { stepFree } = {}) {
@@ -82,7 +98,7 @@ export function savedPlan(from, to, now = Date.now(), store = globalThis.localSt
     const list = savedPlans(now, store);
     const hit = list.find((p) => p.key === planKey(from, to));
     if (!hit) return null;
-    const plan = savedStepFree({ ...hit.result, saved_at: hit.at });
+    const plan = savedStepFree(markOfflineSavedPlan(hit.result, hit.at));
     return filter && !savedPlanSuits(plan, filter) ? null : plan;
   } catch (_) { return null; }
 }

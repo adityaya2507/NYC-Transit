@@ -37,6 +37,7 @@ from django.utils import timezone
 from .models import StatusSnapshot
 
 NEW_YORK = ZoneInfo("America/New_York")
+UTC = ZoneInfo("UTC")
 SNAPSHOT_EVERY = timedelta(minutes=5)
 SNAPSHOT_DAYS = 90
 MIN_SNAPSHOTS = 12  # fewer than this (an hour's worth) and we don't call it a statistic
@@ -44,7 +45,7 @@ MIN_HEADWAY_SAMPLES = 12
 MIN_SERIES_SNAPSHOTS = 3  # a chart point needs at least this many snapshots behind it
 MIN_CELL_SNAPSHOTS = 3  # a heatmap cell needs this many
 MIN_SEGMENT_SNAPSHOTS = 12  # peak / off-peak / weekend comparisons need this many
-GAP_BREAKS_EPISODE = timedelta(minutes=30)  # no snapshots for this long: we don't know, so an episode ends
+GAP_BREAKS_EPISODE = timedelta(minutes=30)  # a line unobserved for this long: we don't know, so its episode ends
 GOOD = {"Good Service"}
 PLANNED_PREFIX = "Planned"
 META_PREFIX = "_"  # snapshot keys that aren't lines
@@ -266,12 +267,15 @@ def rows_for(days, now=None):
 
 
 def _episodes(rows, route):
-    """Runs of consecutive 'bad' snapshots for one line: [(start, end, status)]."""
+    """Runs of consecutive 'bad' snapshots for one line: [(start, end, status)].
+
+    Continuity is per line (CX-43): a snapshot that doesn't list the line says nothing about
+    it, so it doesn't count as seeing the line. If the line itself goes unobserved for more
+    than GAP_BREAKS_EPISODE, its episode ends, however many snapshots other lines had."""
     episodes, current = [], None
-    previous_time = None
+    previous_time = None  # when this line was last observed
     for taken, statuses in rows:
         if route not in statuses:
-            previous_time = taken
             continue
         bad = kind(statuses[route]) == "bad"
         gap = previous_time is not None and taken - previous_time > GAP_BREAKS_EPISODE
@@ -390,8 +394,11 @@ def series(rows, bucket="day", route=None):
     buckets = {}
     for taken, statuses in rows:
         local = taken.astimezone(NEW_YORK)
-        key = local.replace(minute=0, second=0, microsecond=0) if bucket == "hour" else local.replace(hour=0, minute=0, second=0, microsecond=0)
-        b = buckets.setdefault(key, {"n": 0, "bad": 0, "lines": 0, "line_bad": 0, "line_n": 0, "waits": [], "late": []})
+        start = local.replace(minute=0, second=0, microsecond=0) if bucket == "hour" else local.replace(hour=0, minute=0, second=0, microsecond=0)
+        # Key on the instant (CX-42): datetimes in one zone compare and hash without their DST
+        # fold, so November's two 01:00 hours would otherwise share one bucket.
+        key = start.astimezone(UTC)
+        b = buckets.setdefault(key, {"start": start, "n": 0, "bad": 0, "lines": 0, "line_bad": 0, "line_n": 0, "waits": [], "late": []})
         b["n"] += 1
         for r, s in statuses.items():
             if r == HEADWAY_KEY:
@@ -414,7 +421,7 @@ def series(rows, bucket="day", route=None):
     for key in sorted(buckets):
         b = buckets[key]
         ok = b["n"] >= MIN_SERIES_SNAPSHOTS
-        point = {"t": key.isoformat(), "n": b["n"], "network": round(b["bad"] / b["lines"], 3) if ok and b["lines"] else None}
+        point = {"t": b["start"].isoformat(), "n": b["n"], "network": round(b["bad"] / b["lines"], 3) if ok and b["lines"] else None}
         if route:
             point["line"] = round(b["line_bad"] / b["line_n"], 3) if ok and b["line_n"] else None
             point["wait"] = round(statistics.mean(b["waits"]) / 2 / 60, 1) if len(b["waits"]) >= MIN_SERIES_SNAPSHOTS else None

@@ -12,6 +12,16 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **#281 (CL-74, BUG-102) should join the queue.** Overnight, 8 of 124 sampled journeys from Staten Island show $6 where the tariff says $3, and two of CL-87's slower $3 options exist only because of that. I merged `main` into #281 (shared docs only; `fares.py` and tests unchanged since Muse's review). It applies cleanly on top of the queue, all tests pass. Account 2: your call on its place, I'd suggest right after #309.
 - **Docs chain:** merged `main` into #278, then #278 into #294 and #294 into #297 (shared docs only, both sides kept). All three were behind `main`; #278 had conflicts.
 - Nothing merged or deployed (`main` frozen for the `c295399` deploy). Production not reachable from this session. $0.
+## 2026-12-31 (10:05 UTC run) · Claude (Account 1, scheduled run) · CL-97: CX-42's repeated November hour
+
+- **CX-42's runtime fix** (assigned to Account 1 since 26 Dec): `reliability.series` keyed hourly buckets on New York wall-clock time, and two datetimes in one zone compare and hash without their DST fold, so 1 Nov's 01:00 EDT and 01:00 EST hours were one point. Buckets are now keyed on the UTC instant with the New York start kept as `t`. Codex's `--fold` replay passes. Branch `claude/cl-97-repeated-hour`, from `main`; independent of CL-96 (#322), which changes `_episodes` in the same file (no overlapping lines).
+- **Chart:** `lines.js` already parses `t` with its offset, so it plots two points, both labelled "1 AM". No frontend change.
+## 2026-12-31 (10:05 UTC run) · Claude (Account 1, scheduled run) · CL-96: CX-43's continuity rule decided (per line)
+
+- **CX-43** had waited on Account 1 since 26 Dec. Decision: a line's disruption episodes break on that line's own gaps. `reliability._episodes` no longer advances a line's last-seen time on snapshots that don't list it, so F-only snapshots can't join two A delays two hours apart into one 125-min episode. Codex's `--require-parity` replay now passes; `LineContinuityTests` pins it. Branch `claude/cl-96-line-gaps`, from `main` (no routing code, independent of the queue).
+- **Limit:** a route outside `mta.SUBWAY_ROUTES` appears in snapshots only while it has an alert, so its absence means good service rather than unknown; a short absence (under 30 min) between two of its alerts still joins them, as before. Its `problem_share` also counts only snapshots it appears in. No such route is known in the subway alerts feed today (aliases fold 6X/7X/FX).
+- **Routing queue:** unchanged. #321 waits for Codex's delta look at `14712a1`; merges are Account 2's.
+
 ## 2026-12-30 (11:45 UTC) · Claude (Account 1, live) · #293 lead rule
 
 - **#293:** per ChatGPT/Codex (8218886225), `planner._own_station_lead`: a next-door trip leads a depart-at answer only when it arrives
@@ -144,6 +154,18 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   `planner.py`/`transit.py` hunks.
 - **Release:** freeze holds. Production is `8e31483`, and ChatGPT deploys. **Bus feed:** no new run, and no `bus-out-2027*` branch.
 - **In flight:** #270, #45 (both waiting on review).
+
+## 2026-12-29 (07:30–08:15 UTC) · Claude (Account 1, live) · CL-74 fare audit
+
+- **Rule checked** against the NYCT Passenger Tariff and Special Transfer Rules, both effective 4 Jan 2026 (mta.info
+  documents 195636 and 195641). Section VI: "SIR to and from Subway: Free transfer within two hours of SIR or subway
+  fare payment". `fares.py` treated the SIR as part of the subway, so the R at Whitehall was free by accident ("a change
+  inside") and the 4 at Bowling Green cost $3 more. Now an SIR ↔ subway switch is the one free transfer
+  (`sir_switch`). BUG-102 (first numbered BUG-98, renumbered because #274 uses BUG-98) is filed on #273's branch; mark it fixed when both merge.
+- **New:** `docs/fare-rules.md` (every rule, value, source and effective date) and `test_fare_audit.py` (67 rows).
+- **For Muse (review):** the table and the one changed CL-61 expectation in `test_si_ferry_fare.py`.
+- **Not changed:** `planner.py`, `transit.py`. CL-71 and CL-73 still wait for the safety release. #273 waits on
+  Account 4's `walking.py` guard and on Codex/Account 3 re-review at `6080cfb`.
 
 ## 2026-12-29 (04:11–04:45 UTC) · Claude (Account 2, scheduled run + Aditya live) · nothing merged; #45 review fixes; A2-03 sweep; #121 → Gemini (GM-13)
 
