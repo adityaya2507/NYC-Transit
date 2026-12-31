@@ -10,9 +10,14 @@ untolled M5 walk takes 57 St (F) from the A's tolled street walk) needs labels p
 Without the one-fare search's version, BUG-105's $6 D > E > Q45 > Q17 came only as a $9 trip that walks along the
 street from 7 Av back to 50 St to board the same E it could have changed to at 7 Av. The journey rebuild now changes
 at the station the first train is left at (`_no_backtracking`), so it's the $6 trip again."""
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
 from django.test import SimpleTestCase
 
-from myapp import router
+from myapp import buses, planner, router, timetable
 
 TEN = 10 * 3600
 MIN = 60
@@ -112,3 +117,41 @@ class WalkBackToTheSameTrainTests(SimpleTestCase):
         journey = router.raptor(routes, router.index_routes(routes), walks, [("a", 0)], {"g": 0}, TEN,
                                 router.Options(change=slow))[-1]
         self.assertIn("walk", [p[0] for p in journey["parts"]])
+
+
+FIXTURE = Path(__file__).with_name("testdata") / "timetable_2017.json.gz"
+SHIFTED_START, SHIFTED_END = "20260101", "20271231"  # CL-93: the 2017 subway services moved to run beside the buses
+AMSTERDAM_W161, YELLOWSTONE_65 = "404853", "552935"  # bus stops: CL-93's BUG-112 journey
+SAT_1745 = datetime(2026, 12, 19, 17, 45, tzinfo=timetable.NEW_YORK)
+
+
+class Bug112JourneyTests(SimpleTestCase):
+    """The journey itself (CL-93's set-up: 2017 subway timetable moved to December 2026, the bundled buses, offline)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        raw = timetable._read(FIXTURE)
+        for s in raw["services"].values():
+            s["start"], s["end"], s["add"], s["remove"] = SHIFTED_START, SHIFTED_END, [], []
+        cls.table = timetable.Timetable(raw)
+        cls.schedule = buses.current(wait_seconds=60)
+
+    def options(self):
+        stamp = SAT_1745.strftime("%Y%m%d")
+        if self.schedule is None or not (self.schedule.first or "") <= stamp <= (self.schedule.last or ""):
+            self.skipTest("the bundled bus timetable doesn't cover 19 Dec 2026")
+        start, goal = self.schedule.stops[AMSTERDAM_W161][1:3], self.schedule.stops[YELLOWSTONE_65][1:3]
+        with patch("myapp.timetable.current", return_value=self.table), \
+                patch.object(timetable, "downloads_allowed", return_value=False):
+            answer = planner.plan_timed(location=start, goal_point=goal, depart=SAT_1745, live=False, table=self.table)
+        minutes = lambda o: round((o["arrive_at"] - SAT_1745.timestamp()) / 60, 1)
+        return [(minutes(o), o["fare"]["total"]) for o in answer["options"]]
+
+    def test_the_quickest_one_fare_trip_is_back(self):
+        # C > E > R, $3 in 72.0 min (with #289 and without CL-94: only C > E, $3 in 76.8)
+        self.assertEqual(min(m for m, fare in self.options() if fare == 3.0), 72.0)
+
+    @unittest.expectedFailure  # BUG-112 part 1, CL-95: A > F > Q23 (65.8 min) is still hidden by the M5's bus walk
+    def test_the_quickest_trip_is_back(self):
+        self.assertEqual(min(m for m, _ in self.options()), 65.8)

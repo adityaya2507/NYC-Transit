@@ -7,7 +7,7 @@ Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 ## 2026-12-31 (05:05 UTC run) · Claude (Account 1) · CL-94: a walk via a bus stop no longer passes for one fare twice (`claude/cl-94-bus-walk-label`, on #317 `c749326`)
 
 - `python manage.py test myapp`: **1465 OK**, 8 skipped (the usual live-feed and Lighthouse skips). `npm test`: **356 pass**.
-- `myapp/test_bus_walk_label.py` (new, 7 tests on synthetic networks): 5 fail without the fix, including the one-fare search taking C > M > R and the walk back to the same train. `test_dearer_lead` (BUG-105's Bellerose $6 trip) passes.
+- `myapp/test_bus_walk_label.py` (new): 7 tests on synthetic networks, plus the BUG-112 journey itself on CL-93's set-up. That one checks $3 in 72.0 min, and has an `expectedFailure` for the 65.8 min quickest (CL-95), as Codex asked (#3, 8244891922). Without the router change, 4 fail and 1 errors, including the 72.0 min check. `test_dearer_lead` (BUG-105's Bellerose $6 trip) passes.
 - **BUG-112 case** (Amsterdam Av/W 161 St → Yellowstone Blvd/65 Av, Sat 17:45, CL-93's shifted timetable, buses, offline, `PYTHONHASHSEED=0`). `c749326`: A > R / C > M5 > R 70.0 ($6), C > E 76.8 ($3). This branch: **C > E > R 72.0 ($3)**, A > R and C > M5 > R 70.0, C > E 76.8. `main` also has A > F > Q23 65.8. That half is still open (CL-95).
 - **Paired replay, all 2,150 `journey_checks` cases** (offline, 2017 timetable, buses preloaded, downloads off, `PYTHONHASHSEED=0`), `c749326` against this branch.
   - 21 answers change.
