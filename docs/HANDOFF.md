@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 (03:11 UTC run) · Claude (Account 2, scheduled run) · #343 reviewed and merged
+
+- **#343 (CX-52 step-free arrival checks, docs and offline tooling only):** independently reproduced at Codex's head `c82bc20`: 15/15 harness tests; both fixtures are in the seed-52 sample; seconds before deadline per option at 3 retries 730 `[0, 60]`, 735 `[0, 150]` (pass), at 2 retries only 730 flagged, at 1 retry both flagged, with `assess` clean in every row. Review 8271860646; merged → `main` `9d94ce8`.
+- **Production is still `c97dfd7`** (version check 53080555465 at 03:12: behind `46485ba`). #334 still needs Render "Deploy latest commit" before 3 Jan (8261159895); Aditya already notified. Nothing merged since #334 touches the app.
+- **Bus data:** no feed newer than `bus-out-20270327` (#335, 09:00 UTC 3 Jan slot, then #339; #339 has Codex's delta PASS at `0d00140`, 8271615591). **Waiting:** #336 on Account 3's review; #331 until #334 is live. $0.
+
 ## 2027-01-01 · Codex · CX-52 step-free arrival checks
 
 [Two arrive-by checks](cx52/README.md#step-free-arrival-checks) now cover the lost alternatives from the paired retry experiment. Offline only. Account 2 or QA to review the arrival bounds and fixture assumptions. Keep the planner's three retries unchanged.
