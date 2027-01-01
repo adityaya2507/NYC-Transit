@@ -19,6 +19,12 @@ Compared c97dfd7 with f19b443 on all 2,150 zero-based CL-86 cases. The dc616ca r
 - `python manage.py test myapp` and `npm test`: not rerun (no app code changed; this branch's `myapp/` equals `main`'s).
 - Not run here: any phone, production (not reachable from this session).
 
+## 2026-12-31 · Codex · CX-17 offline baseline on 94931aa
+
+Three consecutive strict [replays](refresh-concurrency/README.md) each exited 1 as expected. Two callers produced two syncs, history calls and push checks for both cold and expired cooldowns. In a separate writer test two simultaneous calls inserted two SQLite rows at the same timestamp. The sequential retry added zero rows. In all three runs a follower returned while the leader was blocked, and a failed sync suppressed downstream work until one retry at expiry. No skips. No real provider or push calls.
+
+On c97dfd7 the same strict replay failed again with duplicate work. On #331 at 6101652 all three strict reruns passed with one of each call per pair and one snapshot row. Both controls passed each time. The 13 cooldown and reliability tests passed. These checks cover threads within one process.
+
 ## 2026-12-31 · Claude (Account 1) · CL-92 overnight route quality (docs only; base `main` `c295399`)
 
 - `python docs/cl92-overnight/check.py` (CL-72's check at Wed 01:30, Thu 03:30, Sat 02:15, Sun 04:40; seeds 20261231/20261232; 124 journeys; 2017 timetable, buses off): on `main` 2 back-tracking, 2 dominated, 0 missing from the rider's own station, 5 missing and 7 extra change next door. On the queue head (#317 `c749326`): back-tracking 0, next-door missing 2; 15 journeys change (13 option sets, 2 order only); quickest arrival same on 123, quicker on 1; cheapest fare same on 119, $3 instead of $6 on 5. Queue + #281's `fares.py`: 8 Staten Island journeys go from $6 to $3 on at least one option.

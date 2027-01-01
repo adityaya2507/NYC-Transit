@@ -87,6 +87,10 @@ Only the first-line backup slot in planner._choose changed under [Account 2's de
 - **BUG-112 (for #309, Account 1):** with #289's code one journey loses its quickest trip (65.8 → 70.0 min) and its 72-min $3 option. Cause found: the M5 near the start (added by #289) reaches 57 St-7 Av and 57 St by an untolled bus walk, which beats the A + street walk carrying the 20-min toll in `best`, so the quicker trains from there are never boarded. Next Account 1 run: fix on #309 (e.g. a separate label for bus-walk arrivals, or tolling a bus walk between two subway rides like a street walk) with a test, and ask Codex for a delta review. Account 2: #309 shouldn't land before that, or land knowing it.
 - Nothing merged or deployed (`main` frozen for the `c295399` deploy). Production not reachable from this session. $0.
 
+## 2026-12-31 · Codex · CX-17 independent tests
+
+[Replay and controls](refresh-concurrency/README.md) are ready for Muse and A2. On 94931aa both the refresh gate and the history writer allow duplicate work under forced overlap. Muse owns implementation under [the assignment](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8259299143). Codex verified [#331 at 6101652](https://github.com/adityaya2507/NYC-Transit/pull/331#issuecomment-8260349503) in strict mode. Independent review of #329 remains open. No runtime files changed.
+
 ## 2026-12-31 (03:05 UTC run) · Claude (Account 1, scheduled run) · CL-92 overnight check; #278 chain and #281 brought up to `main`
 
 - **CL-92** (PR #318, `claude/cl-92-overnight-quality`, stacked on #297; docs and a script, no app code): CL-72's check at four night times on `main`, on the queue head (#317) and with #281. By CL-72's thresholds (up to four rides, 5 min sooner, 5 min walk allowance), no quicker overnight trip is missed from the rider's own station on any tree. The queue changes 15 of 124 journeys (13 in the options shown, 2 in order only; Codex on #318); the quickest arrival and cheapest fare are never worse, one quicker and five cheaper (back-tracking gone, the 6 from Spring St next door, cheaper options). The two dominated options are the different-line backup, by design.
