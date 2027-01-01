@@ -95,6 +95,14 @@ export function isRobotic(voice) {
   return ROBOTIC_NAMES.has(name.replace(/\s*\(.*$/, "").trim()) || name.includes("espeak") || ROBOTIC_ADDRESS.test(address);
 }
 
+/**
+ * Chrome on a Mac, given no voice, speaks with "Albert" (timed on a real Mac, 1 Jan 2027). It lists Apple's voices by name
+ * alone; Safari and every iPhone browser give an Apple address as well, and use the voice from the device's settings.
+ */
+function browserPicksRobotic(voices, code) {
+  return voices.some((v) => isRobotic(v) && v.voiceURI === v.name && voiceScore(v, code) > 0);
+}
+
 /** Score a speech synthesis voice for a BCP-47 tag; returns 0 when the language does not match. */
 export function voiceScore(voice, code) {
   const want = parseLangTag(code || "en-US");
@@ -186,6 +194,7 @@ export function createVoice(opts = {}) {
     const wanted = preferredVoice();
     if (!best || localOnly || wanted === CLEAR_VOICE) return best;
     if (wanted && (best.voiceURI === wanted || best.name === wanted)) return best;
+    if (browserPicksRobotic(voices, code)) return best;
     // Without a voice for exactly this language and region, the device may fall back to one in another language.
     const exact = voices.some((v) => String(v?.lang || "").replace("_", "-").toLowerCase() === code.toLowerCase());
     return exact ? null : best;

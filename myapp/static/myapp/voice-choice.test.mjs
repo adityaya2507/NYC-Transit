@@ -64,6 +64,18 @@ test("automatic: the device's own voice at normal speed, exactly as at the start
   const [u] = speak(phone);
   assert.deepEqual({ lang: u.lang, voice: u.voice, rate: u.rate, pitch: u.pitch }, { lang: "en-US", voice: undefined, rate: undefined, pitch: undefined });
 });
+test("automatic in Chrome on a Mac: a natural voice at normal speed, because Chrome itself would use Albert", () => {
+  const mac = byName(phone).map((v) => ({ ...v, voiceURI: v.name }));
+  const [u] = speak(mac);
+  assert.deepEqual([u.voice.name, u.rate, u.pitch], ["Samantha", undefined, undefined]);
+  assert.equal(speak(mac, { preferred: "Albert" })[0].voice.name, "Albert", "still there for a rider who picks it");
+});
+test("automatic in Chrome elsewhere, with no robotic voice listed: left to the device", () => {
+  const windows = [{ name: "Microsoft David", lang: "en-US", voiceURI: "Microsoft David", localService: true, default: true }];
+  const android = [{ name: "English United States", lang: "en_US", voiceURI: "English United States", localService: true }];
+  assert.equal(speak(windows)[0].voice, undefined);
+  assert.equal(speak(android)[0].voice, undefined);
+});
 test("automatic, before the browser has listed its voices: the same", () => {
   const [u] = speak([]);
   assert.deepEqual([u.lang, u.voice, u.rate], ["en-US", undefined, undefined]);
