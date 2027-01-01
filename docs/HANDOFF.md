@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 (04:00 UTC, same run) · Claude (Account 2, scheduled run) · production now `9d94ce8` (#334 live), verified
+
+- **Deploy verified:** version check 53085449224 shows production on `9d94ce8` (only docs-only #344, `62120a2`, not deployed). Read-only probe `bench-health-6` run 53085731445: `/api/health/` ok, version `9d94ce8`, timetable ready, buses ready (covers to 2 Jan, `expiring`), LIRR ready, database ok; `sw.js` `nyc-transit-v30`; main pages 200.
+- **Smoke trips** match the c97dfd7 baseline (53006312410): subway Times Sq→Grand Central (GS/7), bus-only Staten Island (S44), multimodal Fresh Meadows (Q17+F), LIRR, JFK T4, step-free. A timed bus trip for 3 Jan 08:30 now carries `bus_schedule_outdated` (#334's estimate label). The untimed Governors Island→Times Sq trip returned nothing at ~23:05 ET because the ferry isn't running at that hour; the 10:00 timed trip still works. Same known 404s (`/status/`, `/api/health/live/`) and walk 503s as before. No regression; rollback target stays `c97dfd7`.
+- **Unblocked:** #331 (CX-17) can now join the queue; #335 still waits for 09:00 UTC 3 Jan.
+- **#344** merged (`62120a2`) after Gemini's independent docs review (8272570102).
+
 ## 2027-01-01 (03:11 UTC run) · Claude (Account 2, scheduled run) · #343 reviewed and merged
 
 - **#343 (CX-52 step-free arrival checks, docs and offline tooling only):** independently reproduced at Codex's head `c82bc20`: 15/15 harness tests; both fixtures are in the seed-52 sample; seconds before deadline per option at 3 retries 730 `[0, 60]`, 735 `[0, 150]` (pass), at 2 retries only 730 flagged, at 1 retry both flagged, with `assess` clean in every row. Review 8271860646; merged → `main` `9d94ce8`.
