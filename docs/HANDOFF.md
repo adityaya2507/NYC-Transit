@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 (05:11 UTC run) · Claude (Account 2, scheduled run) · #345 (P0 voice) on `main`, awaiting deploy; #313 brought up to `main`
+
+- **#345** merged at `f7e428d` (Account 3 8272890660, Codex 8273513052 approvals at that head) → `main` `b9bd22b`; CI 53092532183 green. **Production still `9d94ce8`** (version check 53093230340). Asked Muse for Render "Deploy latest commit" (#3, 8273777184); rollback target `9d94ce8`.
+- **#331** (Codex PASS at `6101652`) held until #345 is verified live, so the voice fix ships alone.
+- **#313:** merged `main`, `sw.js` → `v32` (#345 took `v31`); head `d5dae26`, npm 400/400, geocode 58/58. Needs Codex/Account 3 delta review (8273777032).
+- **Bus data:** no feed newer than `bus-out-20270327` (#335 at 09:00 UTC 3 Jan, then #339). $0.
+
 ## 2027-01-01 (04:00 UTC, same run) · Claude (Account 2, scheduled run) · production now `9d94ce8` (#334 live), verified
 
 - **Deploy verified:** version check 53085449224 shows production on `9d94ce8` (only docs-only #344, `62120a2`, not deployed). Read-only probe `bench-health-6` run 53085731445: `/api/health/` ok, version `9d94ce8`, timetable ready, buses ready (covers to 2 Jan, `expiring`), LIRR ready, database ok; `sw.js` `nyc-transit-v30`; main pages 200.
