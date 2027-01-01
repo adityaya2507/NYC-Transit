@@ -2,6 +2,8 @@
 
 The first pass's five slowest searches all had arrival deadlines. All 25 standard arrive-by and 25 step-free arrive-by inputs are weighted equally with each other, and the two groups account for one sixth of this sample. These workloads are diagnostic, not a model of rider demand.
 
+See the [1 January baseline](JANUARY.md) for the current planner and corrected phase attribution. The original measurements below remain pinned to f6e69a6.
+
 ## Measurement boundary
 
 Base f6e69a630230070d956f6f7381ed53f039fc33df, Python 3.12.14, Django 6.1.2, Linux with a two-CPU quota. The exercise uses the bundled July 2017 test timetable and stand-in bus service, with SHA-256 checks on both files. It disables live data and blocks outbound DNS and socket connections. This is a planner benchmark, excluding HTTP, authentication, serialization, real-time data and the database-backed endpoint. No production endpoints were called.

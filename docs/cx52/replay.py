@@ -29,6 +29,16 @@ def select(cases):
     return rows
 
 
+def assess(checks, case, table, answer):
+    """Match journey_checks.run, keeping expected refusals visible in the report."""
+    if answer is None:
+        expected = case.kind.startswith("step_free") or checks._no_trip_expected(case, table)
+        return True, [] if expected else ["unexpected refusal"]
+    if not answer["options"] and checks.no_station_on_foot(case):
+        return True, []
+    return False, checks.problems_with(case, answer) or checks._planned_work_avoidable(case, answer)
+
+
 def replay():
     import django
     django.setup()
@@ -69,17 +79,13 @@ def replay():
                     cpu = time.process_time() - cpu
                 # The planned-work oracle can issue another plan after the timed call.
                 search_calls, search_seconds = calls, routing
-                if answer is None:
-                    expected = case.kind.startswith("step_free") or checks._no_trip_expected(case, table)
-                    errors = [] if expected else ["unexpected refusal"]
-                else:
-                    errors = checks.problems_with(case, answer) or checks._planned_work_avoidable(case, answer)
+                refused, errors = assess(checks, case, table, answer)
                 options = (answer or {}).get("options", [])
                 signature = json.dumps(options, sort_keys=True, default=str).encode()
                 print(json.dumps(dict(index=index, kind=case.kind, repeat=repeat, position=position,
                                       ms=round(elapsed * 1000, 3), cpu_ms=round(cpu * 1000, 3),
                                       raptor_ms=round(search_seconds * 1000, 3), calls=search_calls, queries=len(queries),
-                                      peak_kib=peak(), refused=answer is None, errors=errors,
+                                      peak_kib=peak(), refused=refused, errors=errors,
                                       options=len(options), digest=hashlib.sha256(signature).hexdigest())), flush=True)
 
 

@@ -9,6 +9,20 @@ from unittest.mock import patch
 from replay import offline
 
 
+def search_phase(frame):
+    """Attribute a router call to the caller of plan_timed's run, across helper layers."""
+    while frame and frame.f_code.co_qualname != "plan_timed.<locals>.run":
+        if frame.f_code.co_name == "plan_timed":
+            break
+        frame = frame.f_back
+    if not frame or frame.f_code.co_qualname != "plan_timed.<locals>.run" or not frame.f_back:
+        raise RuntimeError("RAPTOR call outside plan_timed.run: check the probe against the planner")
+    caller = frame.f_back
+    if caller.f_code.co_name == "<lambda>" and caller.f_back:
+        caller = caller.f_back
+    return caller.f_code.co_name
+
+
 def profile():
     import django
     django.setup()
@@ -21,7 +35,7 @@ def profile():
     original = router.raptor
 
     def track(routes, serving, walks, starts, goals, depart, options):
-        phase = sys._getframe(2).f_code.co_name
+        phase = search_phase(sys._getframe(1))
         calls[phase] += 1
         # Hold strong references so object IDs cannot be recycled during this request.
         for obj in (routes, serving, walks, starts, goals, options):
