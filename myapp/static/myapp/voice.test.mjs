@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   chooseVoice, createVoice, expectedMs, normalizeSpeech, voiceAvailability, voicesForLang,
   MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS,
-  VOICE_KEY, VOICE_LANGS, VOICE_PITCH, VOICE_RATE,
+  VOICE_KEY, VOICE_LANGS,
 } from './voice.js';
 
 // A fake speechSynthesis that behaves like the real one: cancel() stops the current utterance and
@@ -215,7 +215,7 @@ test('voiceAvailability distinguishes missing engine, empty lazy load, unavailab
   assert.equal(voice.availability(), 'ready');
 });
 
-test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, language safety, and preview queuing', () => {
+test('createVoice applies a dynamic preferredVoice at normal speed, language safety, and preview queuing', () => {
   const voices = [
     { lang: 'es-US', name: 'Monica', voiceURI: 'monica' },
     { lang: 'es-MX', name: 'Paulina Enhanced', voiceURI: 'paulina' },
@@ -234,8 +234,7 @@ test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, langua
   const voice = createVoice({ synth, Utterance, lang: () => lang, preferredVoice: () => chosen });
   voice.say('Take LIRR');
   assert.equal(spoken[0].text, 'Take L I R R');
-  assert.equal(spoken[0].rate, VOICE_RATE);
-  assert.equal(spoken[0].pitch, VOICE_PITCH);
+  assert.equal(spoken[0].rate, undefined, 'a picked voice speaks at normal speed');
   assert.equal(spoken[0].voice.voiceURI, 'monica');
   chosen = 'paulina';
   voice.say('Next stop');
@@ -274,7 +273,7 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
   const { LANGUAGES } = await import('./i18n.js');
   const { NAV_STRINGS } = await import('./i18n-nav.js');
   for (const code of Object.keys(LANGUAGES)) {
-    for (const key of ['set.voice', 'set.voiceHint', 'set.voicePick', 'set.voiceAuto', 'set.voicePreview', 'set.voiceSample', 'set.voiceNoLang']) {
+    for (const key of ['set.voice', 'set.voiceHint', 'set.voicePick', 'set.voiceAuto', 'set.voiceClear', 'set.voicePreview', 'set.voiceSample', 'set.voiceNoLang']) {
       assert.ok(NAV_STRINGS[code][key], `${code} has ${key}`);
     }
   }
@@ -334,7 +333,9 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
     assert.equal(dialog.querySelector('.set-voice-group legend'), null, 'no duplicate legend announced alongside select label');
     assert.equal(select.options[0].value, '');
     assert.equal(select.options[0].textContent, NAV_STRINGS.en['set.voiceAuto']);
-    assert.equal(select.options.length, 1, 'starts with Automatic when getVoices() is []');
+    assert.equal(select.options.length, 2, 'starts with Automatic and Clear and slower when getVoices() is []');
+    assert.equal(select.options[1].value, 'clear');
+    assert.equal(select.options[1].textContent, NAV_STRINGS.en['set.voiceClear']);
     assert.equal(statusNote.hidden, true, 'no missing-language error while voices still empty');
 
     // Non-empty voice list with zero matching English voices -> honest unavailable notice
@@ -355,13 +356,12 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
     assert.equal(select.disabled, false);
     assert.equal(previewBtn.disabled, false);
     assert.equal(statusNote.hidden, true);
-    assert.equal(select.options.length, 3, 'filtered to English voices + Automatic');
+    assert.equal(select.options.length, 4, 'filtered to English voices + Automatic + Clear and slower');
     assert.equal(select.value, 'v2', 'restored saved voiceURI');
 
     previewBtn.click();
     assert.equal(previewSpoken.length, 1);
-    assert.equal(previewSpoken[0].rate, VOICE_RATE);
-    assert.equal(previewSpoken[0].pitch, VOICE_PITCH);
+    assert.equal(previewSpoken[0].rate, undefined, 'a picked voice speaks at normal speed');
     assert.equal(previewSpoken[0].voice.voiceURI, 'v2');
 
     resetNavSettings();
@@ -426,7 +426,8 @@ test('localService outranks online natural voices and onerror retries failed onl
   });
   v2.say('Desann nan pwochen estasyon an', { priority: 'urgent' });
   assert.equal(spokenHt.length, 1);
-  assert.equal(spokenHt[0].voice.voiceURI, 'ht-online');
+  assert.equal(spokenHt[0].voice, undefined, "left to the device, which lists a Creole voice");
+  assert.equal(spokenHt[0].lang, 'ht-HT');
   spokenHt[0].onerror();
   assert.equal(spokenHt.length, 1, 'no local ht-HT voice -> exactly one speak call, never fallback to default en-US');
 

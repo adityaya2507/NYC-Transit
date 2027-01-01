@@ -57,6 +57,7 @@ HEADWAY_WINDOW_SECONDS = 60 * 60
 MIN_TRAINS_FOR_HEADWAY = 3
 RUSH_HOURS = set(range(6, 10)) | set(range(16, 20))  # the MTA's peak: 6-10 AM and 4-8 PM on weekdays
 CACHE_SECONDS = 60
+_record_lock = threading.Lock()  # makes checking + writing a snapshot atomic (CX-17)
 
 log = logging.getLogger(__name__)
 
@@ -161,15 +162,16 @@ def _measure_into(snapshot_id):
 def record(statuses, now=None, headways=None, background=True):
     """Save a snapshot if the last one is old enough. Returns True if one was written."""
     now = now or timezone.now()
-    last = StatusSnapshot.objects.only("taken_at").first()
-    if last and now - last.taken_at < SNAPSHOT_EVERY:
-        return False
-    data = {r: s.get("status", "") for r, s in statuses.items()}
-    if headways is not None:  # given (tests): no feed reading
-        if headways:
-            data[HEADWAY_KEY] = headways
-    snap = StatusSnapshot.objects.create(taken_at=now, statuses=data)
-    transaction.on_commit(_invalidate_history)
+    with _record_lock:  # reserve: two callers together must not both write (CX-17)
+        last = StatusSnapshot.objects.only("taken_at").first()
+        if last and now - last.taken_at < SNAPSHOT_EVERY:
+            return False
+        data = {r: s.get("status", "") for r, s in statuses.items()}
+        if headways is not None:  # given (tests): no feed reading
+            if headways:
+                data[HEADWAY_KEY] = headways
+        snap = StatusSnapshot.objects.create(taken_at=now, statuses=data)
+        transaction.on_commit(_invalidate_history)
     if headways is None:
         from .timetable import downloads_allowed  # same switch: no network in tests
 
