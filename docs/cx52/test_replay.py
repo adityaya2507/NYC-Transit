@@ -1,10 +1,32 @@
 """Fast checks of sampling and pairing. No Django setup or timetable needed."""
 import unittest
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from probe import search_phase
-from replay import KINDS, assess, select
+from replay import KINDS, arrival_errors, assess, select
 from report import check
+
+
+class ArrivalTests(unittest.TestCase):
+    case = SimpleNamespace(kind="step_free_arrive_by", ask={"arrive_by": datetime.fromtimestamp(1000, timezone.utc)})
+
+    def test_earliest_can_be_a_later_card_or_an_improved_route(self):
+        for index, bound in ((730, 940), (735, 850)):
+            for at in (bound, bound - 1):
+                self.assertEqual(arrival_errors(index, self.case, [{"arrive_at": 1000}, {"arrive_at": at}]), [])
+
+    def test_just_meeting_deadline_or_refusing_is_a_regression(self):
+        for index in (730, 735):
+            for options in ([], [{"arrive_at": 1000}]):
+                self.assertTrue(arrival_errors(index, self.case, options))
+
+    def test_other_station_closures_can_still_refuse(self):
+        self.assertEqual(arrival_errors(336, self.case, []), [])
+
+    def test_changed_fixture_kind_is_rejected(self):
+        with self.assertRaises(ValueError):
+            arrival_errors(730, SimpleNamespace(kind="depart"), [])
 
 
 class RefusalTests(unittest.TestCase):

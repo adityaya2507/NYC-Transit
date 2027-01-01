@@ -6,6 +6,10 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 · Codex · CX-52 step-free arrival checks
+
+[Two arrive-by checks](cx52/README.md#step-free-arrival-checks) now cover the lost alternatives from the paired retry experiment. Offline only. Account 2 or QA to review the arrival bounds and fixture assumptions. Keep the planner's three retries unchanged.
+
 ## 2027-01-01 · Codex · CX-52 follow-up
 
 [Planner baseline](cx52/JANUARY.md) on 6105030. The five historical cases no longer repeat identical calls. Option searches merit profiling by the planner owner. No app change. The original slow live fixtures are still unavailable. Account 2 or QA to review the harness independently.

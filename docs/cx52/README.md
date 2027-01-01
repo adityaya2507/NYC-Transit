@@ -43,6 +43,12 @@ A separate replay of fixture indices 292, 276, 727, 215 and 284 counted 84 RAPTO
 
 Account 1 and Account 2 should evaluate retaining only the final feasible result within one request, as in the [CX-49 experiment](../cx49/README.md). At the planner's search boundary, preserve the complete result after optional passage checks. Require identical constraints, time, origins, timetable and service state. Reject reuse across requests or on changed search options. Compare full responses, including alternatives under the normal time budget, arrival, fares, elevator restrictions and fallback flags. The five repeats are an opportunity, not measured savings. No shared routing code, cache policy or #72 work is included here.
 
+## Step-free arrival checks
+
+On the pinned Wednesday schedule, case 730 must still offer arrival by 18:56 for an 18:57 deadline. Case 735 must offer arrival by 09:45:30 for 09:48. The replay checks every option after timing the request. A replacement route may equal or beat that arrival. The check does not require a specific line, card order or retry count.
+
+[Paired retry experiment](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8270863188) found that both trips could still meet the deadline while losing the earliest option. These checks only cover those two fixtures. Other accessibility refusals retain the usual matrix rules. Revisit the bounds if the fixtures change.
+
 ## Reproduction
 
 Run from the repo root on Linux using the project's virtual environment. No production settings or credentials are required.

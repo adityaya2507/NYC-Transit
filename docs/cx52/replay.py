@@ -39,6 +39,22 @@ def assess(checks, case, table, answer):
     return False, checks.problems_with(case, answer) or checks._planned_work_avoidable(case, answer)
 
 
+# July 2017 matrix. Both trips can still meet the deadline after losing their earliest option.
+# Keep this check outside the timed call. A different itinerary may match or improve the arrival.
+ARRIVAL_MARGIN = {730: 60, 735: 150}  # minimum seconds before the requested arrival
+
+
+def arrival_errors(index, case, options):
+    if index not in ARRIVAL_MARGIN:
+        return []
+    if case.kind != "step_free_arrive_by":
+        raise ValueError(f"Step-free fixture changed at index {index}")
+    latest = case.ask["arrive_by"].timestamp() - ARRIVAL_MARGIN[index]
+    if not any(o["arrive_at"] <= latest for o in options):
+        return [f"lost step-free arrival at least {ARRIVAL_MARGIN[index]}s before deadline"]
+    return []
+
+
 def replay():
     import django
     django.setup()
@@ -56,6 +72,8 @@ def replay():
     print(json.dumps(dict(load_ms=round(1000 * (time.perf_counter() - started), 2),
                           peak_kib=peak())), flush=True)
     sample = select(checks.cases(table))
+    if not ARRIVAL_MARGIN.keys() <= {i for i, _ in sample}:
+        raise ValueError("Missing step-free arrival fixtures")
     original = router.raptor
 
     def counted(*args, **kwargs):
@@ -81,6 +99,7 @@ def replay():
                 search_calls, search_seconds = calls, routing
                 refused, errors = assess(checks, case, table, answer)
                 options = (answer or {}).get("options", [])
+                errors = errors + arrival_errors(index, case, options)
                 signature = json.dumps(options, sort_keys=True, default=str).encode()
                 print(json.dumps(dict(index=index, kind=case.kind, repeat=repeat, position=position,
                                       ms=round(elapsed * 1000, 3), cpu_ms=round(cpu * 1000, 3),
