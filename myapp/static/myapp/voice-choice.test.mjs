@@ -1,5 +1,5 @@
-// Which voice speaks. Unless the rider picks one, it's the device's own, as at the start (e440a49): #272 forced a voice
-// and slowed it, and riders found it worse. The choice by score is for "Clear and slower" and for fallbacks. The lists are modelled on Apple's (names and addresses), not read
+// Which voice speaks. Unless the rider picks one, it's the device's own, as at the start (e440a49): #85 set the first
+// one listed, #272 our own pick and slower, and riders found them worse. The choice by score is for "Clear and slower" and for fallbacks. The lists are modelled on Apple's (names and addresses), not read
 // from a phone. Before this, a phone set to English (India) got "Albert", a novelty voice.
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -333,7 +333,9 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
     assert.equal(dialog.querySelector('.set-voice-group legend'), null, 'no duplicate legend announced alongside select label');
     assert.equal(select.options[0].value, '');
     assert.equal(select.options[0].textContent, NAV_STRINGS.en['set.voiceAuto']);
-    assert.equal(select.options.length, 1, 'starts with Automatic when getVoices() is []');
+    assert.equal(select.options.length, 2, 'starts with Automatic and Clear and slower when getVoices() is []');
+    assert.equal(select.options[1].value, 'clear');
+    assert.equal(select.options[1].textContent, NAV_STRINGS.en['set.voiceClear']);
     assert.equal(statusNote.hidden, true, 'no missing-language error while voices still empty');
 
     // Non-empty voice list with zero matching English voices -> honest unavailable notice
