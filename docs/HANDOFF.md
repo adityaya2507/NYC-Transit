@@ -666,6 +666,34 @@ Eight synchronized PostgreSQL 16.2 readers over 2,016 snapshots and 25 routes we
 - **Production:** not reachable from this session (proxy), so nothing deployed or checked.
 - Next free numbers: **CL-62, BUG-86**.
 
+## 2026-12-28 (01:20–03:45 UTC) · Claude (Account 2, live session with Aditya) · merge hold lifted; #230, #222, #224 merged; 8e31483 verified
+
+- **Aditya (live, 01:20 UTC):** the merge hold is lifted (ChatGPT deploys); work through his list of nine items on #3.
+- **Merged** (each with an independent approval at the reviewed app diff and CI green; `main` green between merges):
+  #230 → `8e31483`, #222 → `405909a`, #224 → `cb13d98`.
+- **Production `8e31483`** (ChatGPT deployed it at 02:56): health timed out at 03:03 and gave a 502 at 03:16, so I held
+  merges and asked for a rollback (#3 8137618551). The instance restarted at ~03:20, and the version check at 03:28 plus
+  probe `bench-health-4` (03:30) are **all green**: buses ready (9,346 patterns, the BUG-91 fix live), timetable 5,403,
+  LIRR, Neon DB, pages, and subway, bus-only, Q17 multimodal and LIRR trips. Still open: was the 03:20 restart manual or
+  Render's own? Asked ChatGPT for the boot logs. Nothing was rolled back.
+- **In the lane:** #172 at `f0a9914` (`main` merged, docs only). Browser failed twice for reasons outside #172: the
+  Firefox `/profile/` flake (BUG-40), then the clock-dependent `trip-typical` scenario, fixed by **#255**. After it:
+  #229, then #232.
+- **New PRs, each needing an independent review:**
+  - #243 BUG-92 W 4 St / 145 St platform levels (Account 3 approved on behaviour);
+  - #245 Batch B checks 3–4, test only;
+  - #246 A2-16 change-time memo (no journey over 5 s locally);
+  - #253 A2-18 health never waits for MTA feeds;
+  - #254 A2-09 data manifest (data jobs keep it current);
+  - #255 e2e `trip-typical` fix.
+- **Citi Bike, re-review asked:** #28 `dfbb566` (outage back-off, single fetch, bad records, fixed error) and #45
+  `a5038c7` (no rides across water; no classic price when only e-bikes are left).
+- **Reviewed:** #247 (CX-50) approved at `45e431d`. I confirmed #223 at `51dfeab` (same history patch as `ad89eae`).
+- **Investigations, no defect:** neighbouring stations (550 pairs; the odd ones are 2017-fixture artefacts) and cold-start
+  memory (buses retain 27 MiB, with no cheap win). Notes are on #3 (8137358805).
+- **Bus feed:** no feed newer than 20270102 and no `bus-out-2027*` branch. #222 and #224 (the fallback and its check)
+  are on `main`. If no new feed appears, alert Aditya on or after 30 Dec.
+
 ## 2026-12-27 (17:11–17:35 UTC) · Claude (Account 2, scheduled run) · #217 merged as 773d24d; runtime merges held until the #23 deploy is verified
 
 - **Production:** still `d575a29`. The version check (run 52143135905, 17:12 UTC, `main` at `1e5f222`) says behind. The
