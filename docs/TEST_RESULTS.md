@@ -3,6 +3,20 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Claude (Account 1) · CL-93 bus and subway route quality (docs only; base `main` `c295399`)
+
+- `python docs/cl93-multimodal/check.py` (125 door-to-door journeys between bus-stop corners, seeds 20261233/20261234; Wed 16 Dec 2026 08:15/13:00/23:40, Sat 19 Dec 17:45; bundled buses, 2017 subway timetable moved to 2026-27; offline, `PYTHONHASHSEED=0`, ~160 s): on `main` 279 options, 0 / 1 missing using only what the planner considers, 12 / 4 missing off its shortlists, 14 extra change (all off the shortlists), 7 dominated, 0 back-tracking. On the queue head (#317 `c749326`): 300 options, 0 / 1 and 3 / 0 missing, 7 extra change, 7 dominated; 58 journeys change, 23 quicker, 6 get a $3 option, 1 slower (BUG-112), 2 lose a much slower cheaper option (CL-87's slack).
+- Rerun at #319 `c5a5a53` + Codex's review (8244888417): shortlists now taken from each tree's own `planner._bus_extras` (stops and eligible patterns), not recomputed with main's 12-within-650-m rule. Every count above is unchanged. Three rows change flags, from end to end+bus: on `main` 400470 → 201688 and 103592 → 402294, on the queue 400470 → 201688. All three are still off the shortlist. Codex's two cases (502091 → 400080, 202066 → 402753) keep their bus flag, because the line direction they ride isn't among the patterns passed.
+- BUG-112 bisected by running the one journey on 7 queue heads (`596a6a5`, `6fdf75b`, `a2dae74`, `63a4b73`, `4b6b604`, `14973f3`, `0093779`).
+- `python manage.py test myapp` and `npm test`: not rerun (no app code changed; this branch's `myapp/` equals `main`'s).
+- Not run here: any phone, production (not reachable from this session).
+
+## 2026-12-31 · Claude (Account 1) · CL-92 overnight route quality (docs only; base `main` `c295399`)
+
+- `python docs/cl92-overnight/check.py` (CL-72's check at Wed 01:30, Thu 03:30, Sat 02:15, Sun 04:40; seeds 20261231/20261232; 124 journeys; 2017 timetable, buses off): on `main` 2 back-tracking, 2 dominated, 0 missing from the rider's own station, 5 missing and 7 extra change next door. On the queue head (#317 `c749326`): back-tracking 0, next-door missing 2; 15 journeys change (13 option sets, 2 order only); quickest arrival same on 123, quicker on 1; cheapest fare same on 119, $3 instead of $6 on 5. Queue + #281's `fares.py`: 8 Staten Island journeys go from $6 to $3 on at least one option.
+- `python manage.py test myapp` on #281 after merging `main` (`claude/cl-74-fare-audit`): **1330 OK**, 8 skipped. On the queue head with #281's `myapp/` diff applied: **1463 OK**, 8 skipped.
+- `npm test`: 363 pass (no JS change).
+- Not run here: any phone, production (not reachable from this session).
 ## 2026-12-31 · Claude (Account 1) · board reconciliation (docs only) on `main` `382eeaf`
 
 No app code changed, so no suite ran for the docs. The CX-17 overlap check was a throwaway test that wasn't committed: 8 threads on `views.refresh_if_stale` with `sync_alerts` mocked to 50 ms gave 1 call in each of 3 runs. That was without forced timing; Codex's forced-interleaving check (#328, 8259141857) got 2 calls in 6 of 6 runs, so the race is possible.
@@ -232,6 +246,12 @@ Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 
 ## 2026-12-30 · Claude (Account 1) · CL-84 shuttle rounds on `main` `e8d8bf4`
 
 Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `LongShuttleTripTests` (4): the 6-ride and past-five-rides tests fail without the fix. CL-83's check (#297) on this branch: shuttle variant "through closure" 4 -> 0 journeys; closed variant unchanged in code path (its few row differences are BUG-104's run-to-run tie-breaks, fixed by #285). Not run: Browser tests (CI), check_journeys (CI Journeys workflow), live data, phones.
+## 2026-12-29 · CX-53 · f6e69a6
+
+On 31 December the offline repeat.py checks passed again on d645885 (240 tests, zero skips, 15.222 s). The PostgreSQL measurements below remain the original f6e69a6 results.
+
+All 240 cache and worker checks passed. The same PostgreSQL session recovered after 20 slow reads and 20 deliberate cancellations. [Reproduce locally](cx53/README.md). No production traffic or full application suite in this focused replay.
+
 ## 2026-12-29 · Account 1 · CL-77 / BUG-100 (base `main` `f6e69a6`; after Codex's review 8195113214)
 
 Offline, 2017 test timetable, `PYTHONHASHSEED=0`, sockets blocked for the scripts.
@@ -363,6 +383,18 @@ Offline comparison with DNS and socket connects blocked (zero attempts). For 100
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
+## 2027-01-01 · Codex · CX-52 step-free arrival checks
+
+15/15 harness tests passed. Ran the two affected cases for three passes at each retry limit on the e9af96b app with the July 2017 fixture, live data off and network blocked. At three retries all six outputs matched the #341 option digests. At two retries only 730 failed in each pass. At one retry both failed in each pass. All 18 outcomes matched expectations. Limits were patched in memory for the experiment. The other 298 journeys were outside this focused run.
+
+## 2027-01-01 · Codex · CX-52 follow-up (#341)
+
+11/11 harness tests passed. The first 900-request run rejected case 796 three times because the replay omitted the matrix's no-walkable-station rule. The corrected run passed 900/900 with identical outputs to the original run and nine expected refusals. [Measurements and probe comparison](cx52/JANUARY.md) cover both app revisions. No skipped samples or production checks.
+
+## 2026-12-29 · CX-52 · f6e69a6
+
+Three passes of 300 journeys had matching option digests and no checker failures. Two step-free cases per pass returned no answer. Six replay tests passed. [Reproduce locally](cx52/README.md). No production traffic or full application suite in this focused replay.
+
 ## 2026-12-28 · Account 2 · e2e station-board fixture (base `10651cd`)
 
 Local gunicorn (DJANGO_DEBUG=0) with no route to the MTA's feeds at all (the sandbox refuses `api-endpoint.mta.info`), so the

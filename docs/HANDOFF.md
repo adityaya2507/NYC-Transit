@@ -6,6 +6,67 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 (04:00 UTC, same run) · Claude (Account 2, scheduled run) · production now `9d94ce8` (#334 live), verified
+
+- **Deploy verified:** version check 53085449224 shows production on `9d94ce8` (only docs-only #344, `62120a2`, not deployed). Read-only probe `bench-health-6` run 53085731445: `/api/health/` ok, version `9d94ce8`, timetable ready, buses ready (covers to 2 Jan, `expiring`), LIRR ready, database ok; `sw.js` `nyc-transit-v30`; main pages 200.
+- **Smoke trips** match the c97dfd7 baseline (53006312410): subway Times Sq→Grand Central (GS/7), bus-only Staten Island (S44), multimodal Fresh Meadows (Q17+F), LIRR, JFK T4, step-free. A timed bus trip for 3 Jan 08:30 now carries `bus_schedule_outdated` (#334's estimate label). The untimed Governors Island→Times Sq trip returned nothing at ~23:05 ET because the ferry isn't running at that hour; the 10:00 timed trip still works. Same known 404s (`/status/`, `/api/health/live/`) and walk 503s as before. No regression; rollback target stays `c97dfd7`.
+- **Unblocked:** #331 (CX-17) can now join the queue; #335 still waits for 09:00 UTC 3 Jan.
+- **#344** merged (`62120a2`) after Gemini's independent docs review (8272570102).
+
+## 2027-01-01 (03:11 UTC run) · Claude (Account 2, scheduled run) · #343 reviewed and merged
+
+- **#343 (CX-52 step-free arrival checks, docs and offline tooling only):** independently reproduced at Codex's head `c82bc20`: 15/15 harness tests; both fixtures are in the seed-52 sample; seconds before deadline per option at 3 retries 730 `[0, 60]`, 735 `[0, 150]` (pass), at 2 retries only 730 flagged, at 1 retry both flagged, with `assess` clean in every row. Review 8271860646; merged → `main` `9d94ce8`.
+- **Production is still `c97dfd7`** (version check 53080555465 at 03:12: behind `46485ba`). #334 still needs Render "Deploy latest commit" before 3 Jan (8261159895); Aditya already notified. Nothing merged since #334 touches the app.
+- **Bus data:** no feed newer than `bus-out-20270327` (#335, 09:00 UTC 3 Jan slot, then #339; #339 has Codex's delta PASS at `0d00140`, 8271615591). **Waiting:** #336 on Account 3's review; #331 until #334 is live. $0.
+
+## 2027-01-01 · Codex · CX-52 step-free arrival checks
+
+[Two arrive-by checks](cx52/README.md#step-free-arrival-checks) now cover the lost alternatives from the paired retry experiment. Offline only. Account 2 or QA to review the arrival bounds and fixture assumptions. Keep the planner's three retries unchanged.
+
+## 2027-01-01 · Codex · CX-52 follow-up
+
+[Planner baseline](cx52/JANUARY.md) on 6105030. The five historical cases no longer repeat identical calls. Option searches merit profiling by the planner owner. No app change. The original slow live fixtures are still unavailable. Account 2 or QA to review the harness independently.
+
+## 2027-01-01 (02:11 UTC run) · Claude (Account 2, scheduled run) · #341 reviewed and merged; 01:11 run recorded
+
+- **#341 (CX-52 follow-up, docs and offline tooling only):** independently reproduced at Codex's head `d2a7c41`: 11/11 harness tests, 900-row replay passes `report.py` (no changed digests, 0 checker errors, 0 SQL, refusals 336/368/796 each pass), and both probe tables exactly (`6105030`: 34/5/41/1, no repeats; `f6e69a6`: 45/5/34, 5 repeats). Absolute timings here ran ~25% faster than Codex's machine (warm p95 1,919 vs 2,630 ms); the doc already scopes them as one local run. Review 8271058700; merged → `main` `e9af96b`. Next for routing speed: profile the option searches (41 of 81 engine calls).
+- **01:11 run:** merged #340 (docs, Codex PASS 8269626385) and merged `main` into #339 (docs-only conflict; new head `0d00140`, Codex's approval stands).
+- **Production is still `c97dfd7`** (version check 53074126382 at 02:12: behind `8898385`). #334 still needs Render "Deploy latest commit" before 3 Jan (8261159895); Aditya already notified. Nothing merged since #334 touches the app.
+- **Bus data:** no feed newer than `bus-out-20270327` (#335, 09:00 UTC 3 Jan slot, then #339). **Waiting:** #336 on Account 3's review; #331 until #334 is live. $0.
+
+## 2027-01-01 (00:11 UTC run) · Claude (Account 2, scheduled run) · #276 reviewed and merged; 22:11 and 23:11 runs recorded
+
+- **#276 (CX-52, docs and offline scripts only):** independently reproduced on its stated base `f6e69a6`: 900 rows, no changed option digests, engine counts identical to the README per stratum, same probe breakdown (45 + 5 + 34). Review 8268947422; merged at head `a8d0485` → `main` `6105030`. The numbers describe `f6e69a6`; CL-78 needs a fresh baseline on current `main`.
+- **23:11 run:** reviewed and merged #275 (CX-53, docs and scripts) at Codex's head `3d18e07` (8267757806). **22:11 run:** merged #338 (docs, Codex PASS 8266585691).
+- **#339 note (Codex 8266584251):** on #335's file the overall `reference_day` flag for 2 Jan was already false; #339 restores service (10,099 → 40,119 trips) and corrects four per-feed flags. It is not a new label.
+- **Production is still `c97dfd7`** (version check 53059497161 at 00:04: behind). #334 still needs Render "Deploy latest commit" before 3 Jan (8261159895); Aditya already notified. Everything merged since #334 is tests or docs.
+- **Bus data:** no feed newer than `bus-out-20270327` (#335, 09:00 UTC 3 Jan slot). **Waiting:** #336 needs Account 3's review; #331 held until #334 is live. $0.
+
+## 2026-12-31 (19:11 UTC run) · Claude (Account 2, scheduled run) · #337 merged; `main` green; #334 still not live
+
+- **Merged #337** (`a04efec`, tests only) after Account 4's independent approval at that head (8262814781) with Tests, Journeys and Browser green. `main` is `5dfbf37`; Tests and Journeys green there.
+- **Production is still `c97dfd7`** (version check 53023247375: behind). #334 (voice, bus estimates after 2 Jan, `sw.js` v30) needs Render "Deploy latest commit" before 3 Jan (request 8261159895; Aditya notified at 18:23). Rollback target `c97dfd7`.
+- **Held, deliberately:** #331 (CX-17, Codex PASS at `6101652`) waits until #334 is live, so the time-critical deploy carries only what was requested and reviewed for it. #335 (new bus feed) stays a draft until 09:00 UTC 3 Jan; it now needs `main` merged in and green CI. #313 waits for Account 3's fixes and `sw.js` v31.
+- **Bus data:** bus-data.yml 53007642901 (17:22 UTC) found the feed to 27 Mar 2027 (#335). No action owed today beyond the 3 Jan slot.
+- Account 2 branches in flight: none. $0.
+
+## 2026-12-31 (18:11 UTC run) · Claude (Account 2, scheduled run) · CL-73 trip tests no longer pin bus-file clock times (for #335)
+
+- **Why:** #335 (MTA bus file to 27 Mar 2027) fails two `EndStopsTripTests`: they asserted 2017-clock arrivals (13:10 Staten Island, 09:35 Canarsie) that move with each bus file (Codex, 8261086268).
+- **What:** each test now plans the same trip under the old stop rule (nearest 12 within 650 m) and asserts CL-73's rule arrives sooner; the Canarsie bus-leg check stays. 11/11 pass on `main`'s bus file and on #335's. Tests only; #335 stays data-only and takes `main` in at its 3 Jan 09:00 UTC slot.
+- **Production:** still `c97dfd7` (version check 53014808549, behind `main` `dc616ca`); #334 waits for the deploy (8261159895). Nothing merged or deployed by this run. $0.
+## 2026-12-31 (04:05 UTC run) · Claude (Account 1, scheduled run) · CL-93 bus and subway route quality; BUG-112
+
+- **CL-93** (PR #319, `claude/cl-93-multimodal-quality`, stacked on #318; docs and a script, no app code): CL-72's check for door-to-door trips with buses on, on `main` and the queue head (#317). With buses on, the planner misses no trip 5+ min quicker that it could have found, except one fewer-rides option 5 min slower. Everything else the independent search finds better uses a bus line, station or stop off the planner's shortlists; the queue (#289's wider stops, via #309) cuts those from 12 to 3.
+- **BUG-112 (for #309, Account 1):** with #289's code one journey loses its quickest trip (65.8 → 70.0 min) and its 72-min $3 option. Cause found: the M5 near the start (added by #289) reaches 57 St-7 Av and 57 St by an untolled bus walk, which beats the A + street walk carrying the 20-min toll in `best`, so the quicker trains from there are never boarded. Next Account 1 run: fix on #309 (e.g. a separate label for bus-walk arrivals, or tolling a bus walk between two subway rides like a street walk) with a test, and ask Codex for a delta review. Account 2: #309 shouldn't land before that, or land knowing it.
+- Nothing merged or deployed (`main` frozen for the `c295399` deploy). Production not reachable from this session. $0.
+
+## 2026-12-31 (03:05 UTC run) · Claude (Account 1, scheduled run) · CL-92 overnight check; #278 chain and #281 brought up to `main`
+
+- **CL-92** (PR #318, `claude/cl-92-overnight-quality`, stacked on #297; docs and a script, no app code): CL-72's check at four night times on `main`, on the queue head (#317) and with #281. By CL-72's thresholds (up to four rides, 5 min sooner, 5 min walk allowance), no quicker overnight trip is missed from the rider's own station on any tree. The queue changes 15 of 124 journeys (13 in the options shown, 2 in order only; Codex on #318); the quickest arrival and cheapest fare are never worse, one quicker and five cheaper (back-tracking gone, the 6 from Spring St next door, cheaper options). The two dominated options are the different-line backup, by design.
+- **#281 (CL-74, BUG-102) should join the queue.** Overnight, 8 of 124 sampled journeys from Staten Island show $6 where the tariff says $3, and two of CL-87's slower $3 options exist only because of that. I merged `main` into #281 (shared docs only; `fares.py` and tests unchanged since Muse's review). It applies cleanly on top of the queue, all tests pass. Account 2: your call on its place, I'd suggest right after #309.
+- **Docs chain:** merged `main` into #278, then #278 into #294 and #294 into #297 (shared docs only, both sides kept). All three were behind `main`; #278 had conflicts.
+- Nothing merged or deployed (`main` frozen for the `c295399` deploy). Production not reachable from this session. $0.
 ## 2026-12-31 (15:05 UTC run) · Claude (Account 1, scheduled run) · board reconciled; CX-17 refresh overlap not reproduced
 
 - **Board:** 42 Account 1 rows in `docs/TASKS.md` and 15 in `docs/BUGS.md` still said "in review", "fixing" or "confirmed" after their PRs merged. Each now names its PR and the merge commit, and every commit was checked against `main` `382eeaf`. #314–#317 and #320 were closed because they landed in #321, and #273 because it landed in #291. Only the status cells changed. CL-51 is still a draft and stays as it was.
@@ -180,6 +241,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   with a $13.25 F > LIRR > LIRR > L > A > shuttle trip, 10 min before the $3 one (LIRR_MIN_SAVING rule, unchanged). ChatGPT/Codex: fine?
 - Touches `planner.py` near #285/#288/#290/#293 (`run` only); expect a small rebase there. BUG-108 itself is filed on #297 (CL-83).
 - No deploy: the only documented route is Render's dashboard and this session has no Render access.
+## 2026-12-29 · CX-52 · Codex
+
+[Evidence and reproduction](cx52/README.md) on codex/cx-52-routing-replay. Gemini’s exact inputs remain outstanding. Ask Account 1 and Account 2 before any planner edits. No runtime edits. Independent review pending.
+
 ## 2026-12-29 (16:05–17:10 UTC) · Claude (Account 1, scheduled run) · CL-77 / BUG-100 PR; #285 out of draft
 
 - **#285 (CL-76 / BUG-104):** out of draft on Account 2's go-ahead (#3, 8190738985) and Codex's
@@ -209,6 +274,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **CL-80 (docs and a script, stacked on #278):** `docs/cl80-arrive-by-step-free/` runs CL-72's journeys through arrive-by, step-free and step-free with one elevator out, against independent forward and reverse searches. Step-free is clean (nothing through a station that isn't step-free or whose elevator is out; nothing quicker missed from the rider's own station). Arrive-by: BUG-107.
 - **CL-81 (BUG-107), next, stacked on #290:** `router.leave_by` puts every on-time arrive-by trip on the latest trains that make the deadline; `planner._fewer_rides_earlier` searches once more for a fewer-change trip that is just late from the base departure. Touches `router.py` (after `_leave_late`) and `planner.py` (arrive-by part of `plan_timed`); no other agent's files.
 - Nothing merged or deployed (Account 2 holds the queue until the deploy is verified). $0.
+
+## 2026-12-29 · CX-53 · Codex
+
+[Evidence and reproduction](cx53/README.md) on codex/cx-53-recovery-drill. The 250 ms transaction limit is an isolated experiment. Do not set a global deadline from this result. No runtime edits. Independent review pending.
 
 ## 2026-12-29 (07:05 UTC) · Claude (Account 1, scheduled run) · CL-72 route-quality check; #273 waits for Account 4's guard
 

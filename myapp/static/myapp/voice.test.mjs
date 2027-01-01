@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   chooseVoice, createVoice, expectedMs, normalizeSpeech, voiceAvailability, voicesForLang,
   MAX_QUEUED, REPEAT_WINDOW_MS, RESTART_DELAY_MS, STALE_AFTER_MS,
-  VOICE_KEY, VOICE_LANGS, VOICE_PITCH, VOICE_RATE,
+  VOICE_KEY, VOICE_LANGS,
 } from './voice.js';
 
 // A fake speechSynthesis that behaves like the real one: cancel() stops the current utterance and
@@ -215,7 +215,7 @@ test('voiceAvailability distinguishes missing engine, empty lazy load, unavailab
   assert.equal(voice.availability(), 'ready');
 });
 
-test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, language safety, and preview queuing', () => {
+test('createVoice applies a dynamic preferredVoice at normal speed, language safety, and preview queuing', () => {
   const voices = [
     { lang: 'es-US', name: 'Monica', voiceURI: 'monica' },
     { lang: 'es-MX', name: 'Paulina Enhanced', voiceURI: 'paulina' },
@@ -234,8 +234,7 @@ test('createVoice applies VOICE_RATE/VOICE_PITCH, dynamic preferredVoice, langua
   const voice = createVoice({ synth, Utterance, lang: () => lang, preferredVoice: () => chosen });
   voice.say('Take LIRR');
   assert.equal(spoken[0].text, 'Take L I R R');
-  assert.equal(spoken[0].rate, VOICE_RATE);
-  assert.equal(spoken[0].pitch, VOICE_PITCH);
+  assert.equal(spoken[0].rate, undefined, 'a picked voice speaks at normal speed');
   assert.equal(spoken[0].voice.voiceURI, 'monica');
   chosen = 'paulina';
   voice.say('Next stop');
@@ -274,7 +273,7 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
   const { LANGUAGES } = await import('./i18n.js');
   const { NAV_STRINGS } = await import('./i18n-nav.js');
   for (const code of Object.keys(LANGUAGES)) {
-    for (const key of ['set.voice', 'set.voiceHint', 'set.voicePick', 'set.voiceAuto', 'set.voicePreview', 'set.voiceSample', 'set.voiceNoLang']) {
+    for (const key of ['set.voice', 'set.voiceHint', 'set.voicePick', 'set.voiceAuto', 'set.voiceClear', 'set.voicePreview', 'set.voiceSample', 'set.voiceNoLang']) {
       assert.ok(NAV_STRINGS[code][key], `${code} has ${key}`);
     }
   }
@@ -334,7 +333,9 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
     assert.equal(dialog.querySelector('.set-voice-group legend'), null, 'no duplicate legend announced alongside select label');
     assert.equal(select.options[0].value, '');
     assert.equal(select.options[0].textContent, NAV_STRINGS.en['set.voiceAuto']);
-    assert.equal(select.options.length, 1, 'starts with Automatic when getVoices() is []');
+    assert.equal(select.options.length, 2, 'starts with Automatic and Clear and slower when getVoices() is []');
+    assert.equal(select.options[1].value, 'clear');
+    assert.equal(select.options[1].textContent, NAV_STRINGS.en['set.voiceClear']);
     assert.equal(statusNote.hidden, true, 'no missing-language error while voices still empty');
 
     // Non-empty voice list with zero matching English voices -> honest unavailable notice
@@ -355,13 +356,12 @@ test('GM-13 voice i18n keys exist in all six languages and settings UI handles t
     assert.equal(select.disabled, false);
     assert.equal(previewBtn.disabled, false);
     assert.equal(statusNote.hidden, true);
-    assert.equal(select.options.length, 3, 'filtered to English voices + Automatic');
+    assert.equal(select.options.length, 4, 'filtered to English voices + Automatic + Clear and slower');
     assert.equal(select.value, 'v2', 'restored saved voiceURI');
 
     previewBtn.click();
     assert.equal(previewSpoken.length, 1);
-    assert.equal(previewSpoken[0].rate, VOICE_RATE);
-    assert.equal(previewSpoken[0].pitch, VOICE_PITCH);
+    assert.equal(previewSpoken[0].rate, undefined, 'a picked voice speaks at normal speed');
     assert.equal(previewSpoken[0].voice.voiceURI, 'v2');
 
     resetNavSettings();
@@ -426,7 +426,8 @@ test('localService outranks online natural voices and onerror retries failed onl
   });
   v2.say('Desann nan pwochen estasyon an', { priority: 'urgent' });
   assert.equal(spokenHt.length, 1);
-  assert.equal(spokenHt[0].voice.voiceURI, 'ht-online');
+  assert.equal(spokenHt[0].voice, undefined, "left to the device, which lists a Creole voice");
+  assert.equal(spokenHt[0].lang, 'ht-HT');
   spokenHt[0].onerror();
   assert.equal(spokenHt.length, 1, 'no local ht-HT voice -> exactly one speak call, never fallback to default en-US');
 
@@ -485,4 +486,30 @@ test('BCP-47 script/extension region guard rejects zh-Hant-HK/MO (auto & saved) 
   saved = 'macao-mo';
   v.say('下一站下车');
   assert.equal(spoken[1].voice.voiceURI, 'tingting-cn', 'saved zh-Hant-MO preference is rejected for zh-CN');
+});
+
+test('set.voiceSample across all six languages is a neutral status phrase without turn directions', async () => {
+  const { LANGUAGES } = await import('./i18n.js');
+  const { NAV_STRINGS } = await import('./i18n-nav.js');
+  const forbidden = /(?:turn right|turn left|200 feet|times sq|gira a la derecha|向右转|时报广场|ডানে ঘুরে|vire adwat|поверните направо)/i;
+  for (const code of Object.keys(LANGUAGES)) {
+    const sample = NAV_STRINGS[code]['set.voiceSample'];
+    assert.ok(sample && sample.length > 8, `${code} has non-empty neutral preview`);
+    assert.doesNotMatch(sample, forbidden, `${code} preview must not sound like a live turn command`);
+  }
+});
+
+test('normalizeSpeech expands NYC avenue/station abbreviations, SBS routes, and units for English without lookbehinds, breaking N7 tokens, or bleeding across languages', async () => {
+  const { readFileSync } = await import('node:fs');
+  const voiceSrc = readFileSync(new URL('./voice.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(voiceSrc, /\(\?<=|\(\?<!/, 'voice.js must stay compatible with iOS Safari < 16.4 (no regex lookbehind)');
+  assert.equal(normalizeSpeech('In 150 ft, turn left onto Lexington Av.'), 'In 150 feet, turn left onto Lexington Avenue.');
+  assert.equal(normalizeSpeech('Walk 0.3 mi via 1 Av & W 35 St toward Times Sq-42 St'), 'Walk 0.3 miles via 1 Avenue and W 35 St toward Times Square-42 St');
+  assert.equal(normalizeSpeech('Continue 120 m on Queens Blvd toward St George'), 'Continue 120 meters on Queens Boulevard toward Saint George');
+  assert.equal(normalizeSpeech('Take the M15-SBS bus toward South Ferry'), 'Take the M15 Select Bus Service toward South Ferry');
+  assert.equal(normalizeSpeech('Board Atlantic Av-Barclays Ctr, Jackson Hts-Roosevelt Av, Astor Pl, Kings Hwy, Mt Eden Av'), 'Board Atlantic Avenue-Barclays Center, Jackson Heights-Roosevelt Avenue, Astor Place, Kings Highway, Mount Eden Avenue');
+  assert.equal(normalizeSpeech('Take the E train or W train toward Canal Ave'), 'Take the E train or W train toward Canal Avenue');
+  // Non-English voices keep universal transit initials while avoiding English street/unit words
+  assert.equal(normalizeSpeech('En 150 pies, toma el LIRR desde JFK hacia Lexington Av', 'es-US'), 'En 150 pies, toma el L I R R desde J F K hacia Lexington Av');
+  assert.equal(normalizeSpeech('Nan 50 m, pran MNR nan NYC', 'ht-HT'), 'Nan 50 m, pran M N R nan NYC');
 });

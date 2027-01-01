@@ -388,12 +388,14 @@ export const notOnlyTrains = (option) => option.legs.some((l) => l.kind === "rid
 export function sourceTag(option) {
   const ride = firstRide(option);
   const live = Boolean(ride?.live);
+  const outdatedBus = !live && ride?.mode === "bus" && Boolean(ride.schedule_outdated);
   const tag = el("p", `source-tag ${live ? "live" : "scheduled"}`);
   tag.append(el("span", "source-dot"), document.createTextNode(live
     ? t("trip.liveTrain", { time: clockText(fromEpoch(ride.depart)) })
+    : outdatedBus ? t("bus.atEstimated", { time: clockText(fromEpoch(ride.depart)) })
     : ride?.mode === "bus" || ride?.mode === "ferry" || ride?.mode === "nycferry" || ride?.mode === "shuttle" ? t(`${ride.mode}.at`, { time: clockText(fromEpoch(ride.depart)) })
       : t("trip.scheduledTrain", { time: clockText(fromEpoch(ride?.depart ?? option.leave_at)) })));
-  tag.title = t(live ? "trip.liveHelp" : "trip.scheduledHelp");
+  tag.title = t(outdatedBus ? "bus.outdatedNote" : live ? "trip.liveHelp" : "trip.scheduledHelp");
   return tag;
 }
 
@@ -518,7 +520,7 @@ export function optionCard(option, { statuses, alerts, departures, fare, onOpen,
     line.append(icon("triangle-alert"), document.createTextNode(t("trip.disruptedStops")));
     flags.append(line);
   }
-  if (busScheduleOutdated(option)) {
+  if (busScheduleOutdated(option) && (freshness !== "outdated" || !isTimed(option))) {
     const line = el("span", "trip-flag planned");
     line.append(icon("clock"), document.createTextNode(t("bus.outdated")));
     line.title = t("bus.outdatedNote");

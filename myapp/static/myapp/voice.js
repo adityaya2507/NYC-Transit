@@ -23,20 +23,45 @@ export const CHARS_PER_SECOND = 10; // slow speech, so a long sentence isn't cut
 export const STUCK_MARGIN_MS = 4000;
 export const RESTART_DELAY_MS = 60; // after cancel(), Chrome can drop an immediate speak()
 export const VOICE_KEY = "nyc-transit-nav-voice";
+const DEVICE_VOICE_FAILED = new Set(["network", "synthesis-failed", "synthesis-unavailable", "voice-unavailable", "language-unavailable"]);
+/** The saved choice for "Clear and slower": our own pick of voice, at VOICE_RATE. Anything else speaks at normal speed. */
+export const CLEAR_VOICE = "clear";
 export const VOICE_RATE = 0.92;
 export const VOICE_PITCH = 1;
 export const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "ht-HT", ru: "ru-RU" };
 
-/** Make NYC transit abbreviations and names natural for speech synthesis without changing display text. */
-export function normalizeSpeech(text) {
-  return String(text || "")
+const SPEECH_SUFFIX = {
+  Sq: "Square", Av: "Avenue", Ave: "Avenue", Blvd: "Boulevard", Pkwy: "Parkway",
+  Expy: "Expressway", Plz: "Plaza", Tpke: "Turnpike", Rd: "Road",
+  Pl: "Place", Hts: "Heights", Ctr: "Center", Pk: "Park", Hwy: "Highway", Ln: "Lane",
+};
+
+/** Make NYC transit abbreviations, station/street suffixes, SBS buses, and units natural for speech synthesis without changing display text. */
+export function normalizeSpeech(text, code = "en-US") {
+  let out = String(text || "")
     .replace(/\s+/g, " ")
     .replace(/\bJFK\b/g, "J F K")
-    .replace(/\bNYC\b/g, "New York")
     .replace(/\bAirTrain\b/g, "Air Train")
     .replace(/\bLIRR\b/g, "L I R R")
     .replace(/\bMNR\b/g, "M N R")
     .trim();
+  const parsed = parseLangTag(code);
+  if (!parsed || parsed.primary === "en") {
+    out = out
+      .replace(/\bNYC\b/g, "New York")
+      .replace(/\b([BMQS]x?\d{1,3})-SBS(?:\s+bus)?\b/gi, "$1 Select Bus Service")
+      .replace(/\bSBS\b/g, "Select Bus Service")
+      .replace(/\bSelect Bus Service\s+bus\b/gi, "Select Bus Service")
+      .replace(/\s+&\s+/g, " and ")
+      .replace(/\b(\d+(?:\.\d+)?)\s*ft\b/g, (_, n) => (n === "1" ? "1 foot" : `${n} feet`))
+      .replace(/\b(\d+(?:\.\d+)?)\s*mi\b/g, (_, n) => (n === "1" ? "1 mile" : `${n} miles`))
+      .replace(/\b(\d+(?:\.\d+)?)\s*km\b/g, (_, n) => (n === "1" ? "1 kilometer" : `${n} kilometers`))
+      .replace(/\b(\d+(?:\.\d+)?)\s+m\b(?![A-Za-z])/g, (_, n) => (n === "1" ? "1 meter" : `${n} meters`))
+      .replace(/\bSt\.?\s+(?=(?:George|Marks|Nicholas|Johns|John|Lawrence|Ann|Mary|Paul|Luke|James|Clair|Felix)\b)/g, "Saint ")
+      .replace(/\bMt\.?\s+(?=[A-Z])/g, "Mount ")
+      .replace(/(\S\s)(Sq|Ave?|Blvd|Pkwy|Expy|Plz|Tpke|Rd|Pl|Hts|Ctr|Pk|Hwy|Ln)\b/g, (_, pre, abbr) => `${pre}${SPEECH_SUFFIX[abbr]}`);
+  }
+  return out;
 }
 
 /** Parse primary language, optional 4-letter script, and 2-letter / 3-digit region from a BCP-47 tag safely. */
@@ -56,6 +81,28 @@ function parseLangTag(code) {
   return { primary, script, region };
 }
 
+// Apple lists its robotic "Eloquence" voices and its novelty voices as ordinary local ones. Chrome gives only the name;
+// Safari also gives an address, which works when the name is translated.
+const ROBOTIC_NAMES = new Set(["eddy", "flo", "grandma", "grandpa", "reed", "rocko", "sandy", "shelley",
+  "albert", "bad news", "bahh", "bells", "boing", "bubbles", "cellos", "deranged", "fred", "good news", "hysterical", "jester",
+  "junior", "kathy", "organ", "pipe organ", "princess", "ralph", "superstar", "trinoids", "whisper", "wobble", "zarvox"]);
+const ROBOTIC_ADDRESS = /com\.apple\.eloquence|espeak/;
+
+/** A voice that is hard to follow in a noisy street: used only when the language has nothing better. */
+export function isRobotic(voice) {
+  const name = String(voice?.name || "").toLowerCase();
+  const address = String(voice?.voiceURI || "").toLowerCase();
+  return ROBOTIC_NAMES.has(name.replace(/\s*\(.*$/, "").trim()) || name.includes("espeak") || ROBOTIC_ADDRESS.test(address);
+}
+
+/**
+ * Chrome on a Mac, given no voice, speaks with "Albert" (timed on a real Mac, 1 Jan 2027). It lists Apple's voices by name
+ * alone; Safari and every iPhone browser give an Apple address as well, and use the voice from the device's settings.
+ */
+function browserPicksRobotic(voices, code) {
+  return voices.some((v) => isRobotic(v) && v.voiceURI === v.name && voiceScore(v, code) > 0);
+}
+
 /** Score a speech synthesis voice for a BCP-47 tag; returns 0 when the language does not match. */
 export function voiceScore(voice, code) {
   const want = parseLangTag(code || "en-US");
@@ -65,12 +112,15 @@ export function voiceScore(voice, code) {
   // even when written with script or extension subtags such as zh-Hant-HK or zh-Hant-MO.
   if (want.primary === "zh" && want.region === "cn" && (have.region === "hk" || have.region === "mo")) return 0;
   const exactRegion = Boolean(want.region && have.region && have.region === want.region);
+  // Below every natural voice, whatever its region (100 or more): a British or Indian voice is easier to follow.
+  if (isRobotic(voice)) return exactRegion ? 20 : 10;
   // Exact region tier (1000) beats cross-region tier (100); localService (+200) always beats online name bonuses (<= +50).
   let score = exactRegion ? 1000 : 100;
   if (voice?.localService) score += 200;
   const name = String(voice?.name || "").toLowerCase();
-  if (/natural|enhanced|premium|neural|wavenet|siri/.test(name)) score += 40;
-  if (/compact|novelty|boing|bad news|good news|whisper/.test(name)) score -= 30;
+  const address = String(voice?.voiceURI || "").toLowerCase(); // Safari says "premium" or "enhanced" only here
+  if (/natural|enhanced|premium|neural|wavenet|siri/.test(`${name} ${address}`)) score += 40;
+  if (/compact|novelty/.test(name) || address.includes("super-compact")) score -= 30;
   if (voice?.default) score += 10;
   return Math.max(1, score);
 }
@@ -136,6 +186,20 @@ export function createVoice(opts = {}) {
     return chooseVoice(pool, code);
   }
 
+  /**
+   * The voice to set, or null to leave it to the device, as navigation did at the start: that's the voice riders know,
+   * and the one they may have chosen in the phone's own settings. `best` is our pick for the language.
+   */
+  function voiceToSet(voices, code, best, localOnly) {
+    const wanted = preferredVoice();
+    if (!best || localOnly || wanted === CLEAR_VOICE) return best;
+    if (wanted && (best.voiceURI === wanted || best.name === wanted)) return best;
+    if (browserPicksRobotic(voices, code)) return best;
+    // Without a voice for exactly this language and region, the device may fall back to one in another language.
+    const exact = voices.some((v) => String(v?.lang || "").replace("_", "-").toLowerCase() === code.toLowerCase());
+    return exact ? null : best;
+  }
+
   function finish(entry) {
     if (current !== entry) return; // an old utterance ending after it was replaced
     clearTimer(entry.watchdog);
@@ -146,17 +210,20 @@ export function createVoice(opts = {}) {
   function start(item) {
     const code = lang();
     const voices = readVoices();
-    const voice = voiceFor(voices, code, { localOnly: Boolean(item.localOnly) });
+    const best = voiceFor(voices, code, { localOnly: Boolean(item.localOnly) });
     // When the browser has reported its installed voices and none match this language,
     // skip speaking rather than letting the OS default read in the wrong language.
-    if (voices.length > 0 && !voice) return next();
-    const spoken = normalizeSpeech(item.text);
+    if (voices.length > 0 && !best) return next();
+    const voice = voiceToSet(voices, code, best, Boolean(item.localOnly));
+    const spoken = normalizeSpeech(item.text, code);
     let u;
     try {
       u = new Utterance(spoken);
       u.lang = code;
-      u.rate = VOICE_RATE;
-      u.pitch = VOICE_PITCH;
+      if (preferredVoice() === CLEAR_VOICE) {
+        u.rate = VOICE_RATE;
+        u.pitch = VOICE_PITCH;
+      }
       if (voice) u.voice = voice;
     } catch (_) {
       return next();
@@ -165,9 +232,11 @@ export function createVoice(opts = {}) {
     current = entry;
     said.set(item.text, now());
     u.onend = () => finish(entry);
-    u.onerror = () => {
+    u.onerror = (event) => {
       if (current !== entry) return;
-      if (entry.voice && entry.voice.localService === false && !entry.retried) {
+      // An online voice that failed, or the device's own when it says it couldn't speak: once more with an installed one.
+      const failed = entry.voice ? entry.voice.localService === false : DEVICE_VOICE_FAILED.has(event?.error);
+      if (failed && !entry.retried) {
         const localFallback = voiceFor(readVoices(), lang(), { localOnly: true });
         if (localFallback) {
           clearTimer(entry.watchdog);
