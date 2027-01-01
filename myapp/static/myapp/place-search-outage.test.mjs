@@ -130,6 +130,7 @@ function setup(server, photonFeatures = [], opts = {}) {
   globalThis.fetch = async (url) => {
     calls.push(String(url));
     if (String(url).startsWith("/api/geocode/")) return server(String(url));
+    if (photonFeatures === null) return jsonResponse(500, {});
     return jsonResponse(200, { features: photonFeatures });
   };
   document.body.innerHTML = '<div><input id="q"><div id="r"></div></div>';
@@ -154,7 +155,8 @@ function setup(server, photonFeatures = [], opts = {}) {
 
 test("partial results: warning visible, nothing auto-highlighted, Enter does not pick", async () => {
   const { type, key, options, note, input, picked } = setup(
-    () => jsonResponse(200, { results: [], status: "no_match_partial", degraded: ["photon"] }),
+    () => jsonResponse(200, { results: [{ name: "Weak Match", label: "Queens", lat: 40.7644, lon: -73.9235 }],
+                              status: "ok", degraded: ["geosearch", "photon"] }),
     [feature("Weak Match")],
   );
   try {
@@ -162,6 +164,7 @@ test("partial results: warning visible, nothing auto-highlighted, Enter does not
     await sleep(350); // debounce + server + browser Photon fallback
     assert.deepEqual(options().map((o) => o.textContent.includes("Weak Match")), [true]);
     assert.ok(note()?.classList.contains("is-partial"), "partial warning must show even with places");
+    assert.ok(!note().textContent.includes("No match"), "results are shown, so the note must not say No match");
     assert.equal(input.getAttribute("aria-activedescendant"), null, "no auto-highlight when degraded");
     key("Enter");
     await sleep(50);
@@ -227,5 +230,45 @@ test("healthy results still auto-highlight and Enter picks the top hit", async (
     key("Enter");
     await sleep(50);
     assert.deepEqual(picked.map((p) => p.name), ["Astoria Park"]);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("server Photon down, browser Photon up, one exact match: no warning, Enter picks (Account 3 QA)", async () => {
+  const museum = { name: "Brooklyn Museum", label: "Brooklyn", lat: 40.6712, lon: -73.9636 };
+  const { type, key, options, note, input, picked } = setup(
+    () => jsonResponse(200, { results: [museum], status: "ok", degraded: ["photon"] }),
+    [feature("Brooklyn Museum", 40.6712, -73.9636)],
+  );
+  try {
+    type("brooklyn museum");
+    await sleep(350);
+    assert.equal(options().length, 1);
+    assert.equal(note(), null, "browser Photon answered, so the search is not partial");
+    assert.ok(input.getAttribute("aria-activedescendant"), "exact match is auto-highlighted");
+    key("Enter");
+    await sleep(50);
+    assert.deepEqual(picked.map((p) => p.name), ["Brooklyn Museum"]);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("Photon down on server and browser, result shown: incomplete warning, never No match, Enter does not pick", async () => {
+  const museum = { name: "Brooklyn Museum", label: "Brooklyn", lat: 40.6712, lon: -73.9636 };
+  const { type, key, options, note, picked } = setup(
+    () => jsonResponse(200, { results: [museum], status: "ok", degraded: ["photon"] }),
+    null, // browser Photon fails too
+  );
+  try {
+    type("brooklyn museum");
+    await sleep(350);
+    assert.equal(options().length, 1);
+    assert.ok(note()?.classList.contains("is-partial"));
+    assert.ok(!note().textContent.includes("No match"), "a result is shown; the note must not claim no match");
+    key("Enter");
+    await sleep(50);
+    assert.deepEqual(picked, [], "still degraded: Enter alone must not auto-pick");
+    key("ArrowDown");
+    key("Enter");
+    await sleep(50);
+    assert.deepEqual(picked.map((p) => p.name), ["Brooklyn Museum"]);
   } finally { globalThis.fetch = realFetch; }
 });

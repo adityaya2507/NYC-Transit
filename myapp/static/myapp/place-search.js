@@ -110,7 +110,13 @@ export async function searchPlaces(query, { area = null, full = false } = {}) {
       .map((p) => ({ ...p, near: data.split.place }));
     data = { ...data, results: [...near, ...(data.results || [])] };
   } else if (needsBrowserPhoton(data, full)) {
-    places = await photonSearch(text, area).catch(() => []);
+    const browser = await photonSearchResult(text, area).catch(() => ({ places: [], ok: false }));
+    places = browser.places;
+    if (browser.ok && Array.isArray(data.degraded)) {
+      // Photon has answered after all, from the browser: the remaining
+      // degraded providers (if any) are the only partial coverage left.
+      data = { ...data, degraded: data.degraded.filter((d) => d !== "photon") };
+    }
   }
   const serverKnows = !!data.corrected || (data.results || []).some((p) => p.near || p.matched);
   const merged = mergePlaces(data.results, places || [], text, serverKnows);
@@ -129,15 +135,26 @@ function rankFor(place, query) {
 
 /** Photon (OpenStreetMap) suggestions, straight from the browser; [] on any trouble. */
 export async function photonSearch(query, near = null) {
+  return (await photonSearchResult(query, near)).places;
+}
+
+/**
+ * As photonSearch, but says whether Photon actually answered. An answered
+ * request (even with no matches) means the provider the server reported
+ * degraded has now been heard from, so the search is no longer partial
+ * (Account 3 QA, 31 Dec: a correct server result plus a working browser
+ * Photon must not block Enter or claim "No match").
+ */
+export async function photonSearchResult(query, near = null) {
   const params = new URLSearchParams({ q: query, limit: "8", bbox: `${NYC.west},${NYC.south},${NYC.east},${NYC.north}`,
     lat: String(near?.lat ?? 40.73), lon: String(near?.lon ?? -73.95), ...(near ? { location_bias_scale: "0.3" } : {}) });
   const ctrl = typeof AbortController === "function" ? new AbortController() : null;
   const timer = setTimeout(() => ctrl?.abort(), PHOTON_TIMEOUT_MS);
   try {
     const res = await fetch(`${PHOTON_URL}?${params}`, { signal: ctrl?.signal, credentials: "omit", referrerPolicy: "no-referrer" });
-    if (!res.ok) return [];
-    return simplifyPhoton(await res.json());
-  } catch (_) { return []; } finally { clearTimeout(timer); }
+    if (!res.ok) return { places: [], ok: false };
+    return { places: simplifyPhoton(await res.json()), ok: true };
+  } catch (_) { return { places: [], ok: false }; } finally { clearTimeout(timer); }
 }
 
 export function simplifyPhoton(payload) {
@@ -433,7 +450,9 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
     if (loading) nodes.push(el("p", "meta place-loading", t("search.searching")));
     if (!stationFirst) nodes.push(...stationNodes);
     if (!loading && lastProblem) {
-      const note = el("p", `meta place-problem is-${lastProblem}`, t(`search.problem.${lastProblem}`));
+      const key = lastProblem === "partial" && placeNodes.length
+        ? "search.problem.partialResults" : `search.problem.${lastProblem}`;
+      const note = el("p", `meta place-problem is-${lastProblem}`, t(key));
       note.setAttribute("role", "status");
       nodes.push(note);
     } else if (!loading && !nodes.length) nodes.push(el("p", "meta", t("trip.noPlaces")));
@@ -469,8 +488,8 @@ export function attachPlaceSearch({ input, results, stations = () => [], allowHe
       if (!full) lastCorrected = data.corrected || "";
       // Report the problem even when fallback places exist: the list may be
       // incomplete, so the note shows and Enter must not auto-pick the top hit.
-      lastProblem = data.problem || (data.status === "no_match_partial"
-        || (Array.isArray(data.degraded) && data.degraded.length) ? "partial" : "");
+      lastProblem = data.problem || ((Array.isArray(data.degraded) && data.degraded.length)
+        || (data.status === "no_match_partial" && !places.length) ? "partial" : "");
       return places;
     });
     if (!full) pending = { query, promise };
