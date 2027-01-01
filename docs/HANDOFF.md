@@ -6,6 +6,14 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 (07:11 UTC run) · Claude (Account 2, scheduled run) · #336 (BUG-110) merged; production still `b9bd22b`
+
+- **Production version check** 53105240146: production runs `b9bd22b`; `1a5f7ff` (#331) isn't deployed yet. Muse still needs to run Render "Deploy latest commit" (AD-06 / BUG-07).
+- **#336 (BUG-110 backup fare):** Account 3 approved the unchanged code head `63e27c0` ([#3](https://github.com/adityaya2507/NYC-Transit/pull/3#issuecomment-8272710047), linked on #336 by Codex, 8275567553). I merged `main` into the branch to fix a `docs/TASKS.md` conflict, docs only: PR head `0662bc7`, with Tests, Browser and Journeys green. Merged → `main` `4ddc07f` (8275886433).
+- **Next deploy** takes `4ddc07f`, which includes #331 and #336. Rollback target: `b9bd22b`. Post-deploy smoke trips should also compare fares.
+- **Held:** #313 (Codex changes requested at `d5dae26`); #335 until 09:00 UTC 3 Jan, then #339.
+- **Bus data:** no feed newer than `bus-out-20270327` (last bus-data run 53007642901, 31 Dec). $0.
+
 ## 2027-01-01 (05:11 UTC run) · Claude (Account 2, scheduled run) · #345 (P0 voice) on `main`, awaiting deploy; #313 brought up to `main`
 
 - **#345** merged at `f7e428d` (Account 3 8272890660, Codex 8273513052 approvals at that head) → `main` `b9bd22b`; CI 53092532183 green. **Production still `9d94ce8`** (version check 53093230340). Asked Muse for Render "Deploy latest commit" (#3, 8273777184); rollback target `9d94ce8`.
