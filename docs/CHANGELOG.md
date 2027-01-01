@@ -4,6 +4,7 @@ What changed for users, newest first. Add a line under "Unreleased" with your PR
 deploys, move those lines under the deployed commit and date.
 
 ## Unreleased
+- CX-52 offline benchmark now attributes wrapped route searches to their caller and counts expected no-walk refusals.
 - CL-93 (docs only): door-to-door trips with buses on checked like CL-72 on `main` and the routing queue; the planner misses no trip 5+ min quicker that it could have found, except one fewer-rides trip; the queue is quicker on 23 of 125 journeys and slower on one (BUG-112, filed).
 - CL-92 (docs only): overnight trips (01:30–04:40) checked like CL-72 on `main`, on the routing queue and with #281's fare fix; by CL-72's thresholds no quicker trip is missed from the rider's own station; on the queue the quickest arrival and the cheapest fare are never worse at night (one quicker, five cheaper).
 - Fixed: the live train map, line pages and the health check no longer treat a live feed of unknown age (no timestamp, or stamped ahead of our clock) as fresh; a line's station board falls back to the timetable when its feed is over 5 minutes old, a line whose feed is too old to draw says its trains are unknown rather than "0", and a copy of a feed from one MTA server that's older than the one we have no longer replaces it (CX-18, BUG-114).
