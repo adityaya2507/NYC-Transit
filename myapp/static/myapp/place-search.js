@@ -153,8 +153,27 @@ export async function photonSearchResult(query, near = null) {
   try {
     const res = await fetch(`${PHOTON_URL}?${params}`, { signal: ctrl?.signal, credentials: "omit", referrerPolicy: "no-referrer" });
     if (!res.ok) return { places: [], ok: false };
-    return { places: simplifyPhoton(await res.json()), ok: true };
+    const payload = await res.json();
+    // A 200 whose body is not a Photon answer (features missing/not an array, or
+    // every feature malformed) has not heard from Photon: it must not clear the
+    // degraded warning. A valid empty array, and valid features that geography
+    // then filters out, are real answers and do clear it (Codex delta review,
+    // 1 Jan, on the Account 3 browser-Photon fix).
+    if (!isPhotonAnswer(payload)) return { places: [], ok: false };
+    return { places: simplifyPhoton(payload), ok: true };
   } catch (_) { return { places: [], ok: false }; } finally { clearTimeout(timer); }
+}
+
+function isPhotonAnswer(payload) {
+  if (!payload || typeof payload !== "object" || !Array.isArray(payload.features)) return false;
+  return payload.features.length === 0 || payload.features.some(isPhotonFeature);
+}
+
+function isPhotonFeature(f) {
+  if (!f || typeof f !== "object") return false;
+  const coords = f.geometry?.coordinates;
+  return Array.isArray(coords) && Number.isFinite(coords[0]) && Number.isFinite(coords[1])
+    && !!f.properties && typeof f.properties === "object";
 }
 
 export function simplifyPhoton(payload) {

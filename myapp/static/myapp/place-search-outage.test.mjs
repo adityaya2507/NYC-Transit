@@ -272,3 +272,39 @@ test("Photon down on server and browser, result shown: incomplete warning, never
     assert.deepEqual(picked.map((p) => p.name), ["Brooklyn Museum"]);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("malformed browser-Photon 200 does not clear the partial warning (Codex delta review)", async () => {
+  const museum = { name: "Brooklyn Museum", label: "Brooklyn", lat: 40.6712, lon: -73.9636 };
+  for (const [name, photonFeatures] of [["features not an array", "nope"], ["features [null]", [null]]]) {
+    const { type, key, options, note, input, picked } = setup(
+      () => jsonResponse(200, { results: [museum], status: "ok", degraded: ["photon"] }),
+      photonFeatures,
+    );
+    try {
+      type("brooklyn museum");
+      await sleep(350);
+      assert.equal(options().length, 1, name);
+      assert.ok(note()?.classList.contains("is-partial"), `${name}: warning must stay`);
+      assert.equal(input.getAttribute("aria-activedescendant"), null, `${name}: no auto-highlight`);
+      key("Enter");
+      await sleep(50);
+      assert.deepEqual(picked, [], `${name}: Enter must not pick`);
+    } finally { globalThis.fetch = realFetch; }
+  }
+});
+
+test("valid empty browser-Photon answer still clears the partial warning", async () => {
+  const museum = { name: "Brooklyn Museum", label: "Brooklyn", lat: 40.6712, lon: -73.9636 };
+  const { type, key, note, picked } = setup(
+    () => jsonResponse(200, { results: [museum], status: "ok", degraded: ["photon"] }),
+    [],
+  );
+  try {
+    type("brooklyn museum");
+    await sleep(350);
+    assert.equal(note(), null, "a valid empty Photon answer means Photon has answered");
+    key("Enter");
+    await sleep(50);
+    assert.deepEqual(picked.map((p) => p.name), ["Brooklyn Museum"]);
+  } finally { globalThis.fetch = realFetch; }
+});
