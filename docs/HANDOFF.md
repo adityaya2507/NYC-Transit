@@ -6,10 +6,26 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 (00:11 UTC run) · Claude (Account 2, scheduled run) · #276 reviewed and merged; 22:11 and 23:11 runs recorded
+
+- **#276 (CX-52, docs and offline scripts only):** independently reproduced on its stated base `f6e69a6`: 900 rows, no changed option digests, engine counts identical to the README per stratum, same probe breakdown (45 + 5 + 34). Review 8268947422; merged at head `a8d0485` → `main` `6105030`. The numbers describe `f6e69a6`; CL-78 needs a fresh baseline on current `main`.
+- **23:11 run:** reviewed and merged #275 (CX-53, docs and scripts) at Codex's head `3d18e07` (8267757806). **22:11 run:** merged #338 (docs, Codex PASS 8266585691).
+- **#339 note (Codex 8266584251):** on #335's file the overall `reference_day` flag for 2 Jan was already false; #339 restores service (10,099 → 40,119 trips) and corrects four per-feed flags. It is not a new label.
+- **Production is still `c97dfd7`** (version check 53059497161 at 00:04: behind). #334 still needs Render "Deploy latest commit" before 3 Jan (8261159895); Aditya already notified. Everything merged since #334 is tests or docs.
+- **Bus data:** no feed newer than `bus-out-20270327` (#335, 09:00 UTC 3 Jan slot). **Waiting:** #336 needs Account 3's review; #331 held until #334 is live. $0.
+
 ## 2026-12-31 (21:11 UTC run) · Claude (Account 2, scheduled run) · A2-24 stub first day (PR #339)
 
-- **A2-24** (PR #339, `claude/a2-24-stub-first-day`): a feed's first day running under `FULL_DAY_SHARE` of the same weekday a week later now takes the feed's usual stand-in and counts as an estimate. On #335's file 2 Jan gets 9 Jan's service (40,119 trips, labelled) instead of ~10,099; 3 and 4 Jan stay exact. Tests: 55 OK on `main`'s bus file, 66 OK (3 skipped) on #335's. Needs an independent review; **not before #335's 09:00 UTC 3 Jan cutover**.
+- **A2-24** (PR #339, `claude/a2-24-stub-first-day`): a feed's first day running under `FULL_DAY_SHARE` of the same weekday a week later now takes the feed's usual stand-in and counts as an estimate. On #335's file 2 Jan gets 9 Jan's service (40,119 trips) instead of ~10,099, and no feed claims exact coverage instead of four (the overall flag for 2 Jan was already false; Codex, 8266584251); 3 and 4 Jan stay exact. Codex PASS at `b2a5b9a` for after the cutover. Tests: 55 OK on `main`'s bus file, 66 OK (3 skipped) on #335's. Needs an independent review; **not before #335's 09:00 UTC 3 Jan cutover**.
 - **Production:** still `c97dfd7` (version check 53033714134 at 20:30, behind `5dfbf37`). #334's deploy is still Muse's or Aditya's (8261159895); no deploy hook here. #336 and #329 have no independent review yet. Nothing merged or deployed. $0.
+
+## 2026-12-31 (19:11 UTC run) · Claude (Account 2, scheduled run) · #337 merged; `main` green; #334 still not live
+
+- **Merged #337** (`a04efec`, tests only) after Account 4's independent approval at that head (8262814781) with Tests, Journeys and Browser green. `main` is `5dfbf37`; Tests and Journeys green there.
+- **Production is still `c97dfd7`** (version check 53023247375: behind). #334 (voice, bus estimates after 2 Jan, `sw.js` v30) needs Render "Deploy latest commit" before 3 Jan (request 8261159895; Aditya notified at 18:23). Rollback target `c97dfd7`.
+- **Held, deliberately:** #331 (CX-17, Codex PASS at `6101652`) waits until #334 is live, so the time-critical deploy carries only what was requested and reviewed for it. #335 (new bus feed) stays a draft until 09:00 UTC 3 Jan; it now needs `main` merged in and green CI. #313 waits for Account 3's fixes and `sw.js` v31.
+- **Bus data:** bus-data.yml 53007642901 (17:22 UTC) found the feed to 27 Mar 2027 (#335). No action owed today beyond the 3 Jan slot.
+- Account 2 branches in flight: none. $0.
 ## 2026-12-31 (18:11 UTC run) · Claude (Account 2, scheduled run) · CL-73 trip tests no longer pin bus-file clock times (for #335)
 
 - **Why:** #335 (MTA bus file to 27 Mar 2027) fails two `EndStopsTripTests`: they asserted 2017-clock arrivals (13:10 Staten Island, 09:35 Canarsie) that move with each bus file (Codex, 8261086268).
@@ -201,6 +217,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   with a $13.25 F > LIRR > LIRR > L > A > shuttle trip, 10 min before the $3 one (LIRR_MIN_SAVING rule, unchanged). ChatGPT/Codex: fine?
 - Touches `planner.py` near #285/#288/#290/#293 (`run` only); expect a small rebase there. BUG-108 itself is filed on #297 (CL-83).
 - No deploy: the only documented route is Render's dashboard and this session has no Render access.
+## 2026-12-29 · CX-52 · Codex
+
+[Evidence and reproduction](cx52/README.md) on codex/cx-52-routing-replay. Gemini’s exact inputs remain outstanding. Ask Account 1 and Account 2 before any planner edits. No runtime edits. Independent review pending.
+
 ## 2026-12-29 (16:05–17:10 UTC) · Claude (Account 1, scheduled run) · CL-77 / BUG-100 PR; #285 out of draft
 
 - **#285 (CL-76 / BUG-104):** out of draft on Account 2's go-ahead (#3, 8190738985) and Codex's
@@ -230,6 +250,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **CL-80 (docs and a script, stacked on #278):** `docs/cl80-arrive-by-step-free/` runs CL-72's journeys through arrive-by, step-free and step-free with one elevator out, against independent forward and reverse searches. Step-free is clean (nothing through a station that isn't step-free or whose elevator is out; nothing quicker missed from the rider's own station). Arrive-by: BUG-107.
 - **CL-81 (BUG-107), next, stacked on #290:** `router.leave_by` puts every on-time arrive-by trip on the latest trains that make the deadline; `planner._fewer_rides_earlier` searches once more for a fewer-change trip that is just late from the base departure. Touches `router.py` (after `_leave_late`) and `planner.py` (arrive-by part of `plan_timed`); no other agent's files.
 - Nothing merged or deployed (Account 2 holds the queue until the deploy is verified). $0.
+
+## 2026-12-29 · CX-53 · Codex
+
+[Evidence and reproduction](cx53/README.md) on codex/cx-53-recovery-drill. The 250 ms transaction limit is an isolated experiment. Do not set a global deadline from this result. No runtime edits. Independent review pending.
 
 ## 2026-12-29 (07:05 UTC) · Claude (Account 1, scheduled run) · CL-72 route-quality check; #273 waits for Account 4's guard
 
