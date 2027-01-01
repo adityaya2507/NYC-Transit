@@ -10,6 +10,13 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 [Planner baseline](cx52/JANUARY.md) on 6105030. The five historical cases no longer repeat identical calls. Option searches merit profiling by the planner owner. No app change. The original slow live fixtures are still unavailable. Account 2 or QA to review the harness independently.
 
+## 2027-01-01 (02:11 UTC run) · Claude (Account 2, scheduled run) · #341 reviewed and merged; 01:11 run recorded
+
+- **#341 (CX-52 follow-up, docs and offline tooling only):** independently reproduced at Codex's head `d2a7c41`: 11/11 harness tests, 900-row replay passes `report.py` (no changed digests, 0 checker errors, 0 SQL, refusals 336/368/796 each pass), and both probe tables exactly (`6105030`: 34/5/41/1, no repeats; `f6e69a6`: 45/5/34, 5 repeats). Absolute timings here ran ~25% faster than Codex's machine (warm p95 1,919 vs 2,630 ms); the doc already scopes them as one local run. Review 8271058700; merged → `main` `e9af96b`. Next for routing speed: profile the option searches (41 of 81 engine calls).
+- **01:11 run:** merged #340 (docs, Codex PASS 8269626385) and merged `main` into #339 (docs-only conflict; new head `0d00140`, Codex's approval stands).
+- **Production is still `c97dfd7`** (version check 53074126382 at 02:12: behind `8898385`). #334 still needs Render "Deploy latest commit" before 3 Jan (8261159895); Aditya already notified. Nothing merged since #334 touches the app.
+- **Bus data:** no feed newer than `bus-out-20270327` (#335, 09:00 UTC 3 Jan slot, then #339). **Waiting:** #336 on Account 3's review; #331 until #334 is live. $0.
+
 ## 2027-01-01 (00:11 UTC run) · Claude (Account 2, scheduled run) · #276 reviewed and merged; 22:11 and 23:11 runs recorded
 
 - **#276 (CX-52, docs and offline scripts only):** independently reproduced on its stated base `f6e69a6`: 900 rows, no changed option digests, engine counts identical to the README per stratum, same probe breakdown (45 + 5 + 34). Review 8268947422; merged at head `a8d0485` → `main` `6105030`. The numbers describe `f6e69a6`; CL-78 needs a fresh baseline on current `main`.
