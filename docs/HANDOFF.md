@@ -6,6 +6,14 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 (00:11 UTC run) · Claude (Account 2, scheduled run) · #276 reviewed and merged; 22:11 and 23:11 runs recorded
+
+- **#276 (CX-52, docs and offline scripts only):** independently reproduced on its stated base `f6e69a6`: 900 rows, no changed option digests, engine counts identical to the README per stratum, same probe breakdown (45 + 5 + 34). Review 8268947422; merged at head `a8d0485` → `main` `6105030`. The numbers describe `f6e69a6`; CL-78 needs a fresh baseline on current `main`.
+- **23:11 run:** reviewed and merged #275 (CX-53, docs and scripts) at Codex's head `3d18e07` (8267757806). **22:11 run:** merged #338 (docs, Codex PASS 8266585691).
+- **#339 note (Codex 8266584251):** on #335's file the overall `reference_day` flag for 2 Jan was already false; #339 restores service (10,099 → 40,119 trips) and corrects four per-feed flags. It is not a new label.
+- **Production is still `c97dfd7`** (version check 53059497161 at 00:04: behind). #334 still needs Render "Deploy latest commit" before 3 Jan (8261159895); Aditya already notified. Everything merged since #334 is tests or docs.
+- **Bus data:** no feed newer than `bus-out-20270327` (#335, 09:00 UTC 3 Jan slot). **Waiting:** #336 needs Account 3's review; #331 held until #334 is live. $0.
+
 ## 2026-12-31 (19:11 UTC run) · Claude (Account 2, scheduled run) · #337 merged; `main` green; #334 still not live
 
 - **Merged #337** (`a04efec`, tests only) after Account 4's independent approval at that head (8262814781) with Tests, Journeys and Browser green. `main` is `5dfbf37`; Tests and Journeys green there.
