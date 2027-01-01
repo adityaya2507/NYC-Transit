@@ -361,6 +361,10 @@ Offline comparison with DNS and socket connects blocked (zero attempts). For 100
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
+## 2027-01-01 · Codex · CX-52 step-free arrival checks
+
+15/15 harness tests passed. Ran the two affected cases for three passes at each retry limit on the e9af96b app with the July 2017 fixture, live data off and network blocked. At three retries all six outputs matched the #341 option digests. At two retries only 730 failed in each pass. At one retry both failed in each pass. All 18 outcomes matched expectations. Limits were patched in memory for the experiment. The other 298 journeys were outside this focused run.
+
 ## 2027-01-01 · Codex · CX-52 follow-up (#341)
 
 11/11 harness tests passed. The first 900-request run rejected case 796 three times because the replay omitted the matrix's no-walkable-station rule. The corrected run passed 900/900 with identical outputs to the original run and nine expected refusals. [Measurements and probe comparison](cx52/JANUARY.md) cover both app revisions. No skipped samples or production checks.
