@@ -2,7 +2,7 @@ name: Production health probe
 
 # Temporary, read-only: production version, full health (timetable phase, buses, LIRR, database), main pages and a
 # few real journeys (subway, bus-only, multimodal, LIRR, one timed for tomorrow 08:30 ET). GET requests only, a
-# handful in total (not a load test). Pushes nothing. Post-deploy verification of c97dfd7 (CX-14/16/18, CL-86; LIRR readiness recheck), 31 Dec 17:15 UTC (Account 2).
+# handful in total (not a load test). Pushes nothing. Post-deploy verification of 9d94ce8 (#334: bus estimates after 2 Jan, sw.js v30), 1 Jan 04:05 UTC (Account 2).
 on:
   push:
     branches: ["bench-health-*"]
@@ -31,6 +31,9 @@ jobs:
           trip timed_subway_timesq_grandcentral_0830 "from=317&to=402&depart=$DEP"
           trip bus_only_si "lat=40.6080&lon=-74.1500&to_lat=40.6260&to_lon=-74.1180"
           trip timed_bus_only_si_0830 "lat=40.6080&lon=-74.1500&to_lat=40.6260&to_lon=-74.1180&depart=$DEP"
+          D3=$(TZ=America/New_York date -d '2027-01-03 08:30' +%s); echo "3 Jan 08:30 epoch $D3"
+          trip timed_bus_only_si_3jan_0830 "lat=40.6080&lon=-74.1500&to_lat=40.6260&to_lon=-74.1180&depart=$D3"
+          trip timed_multimodal_fresh_meadows_3jan_0830 "lat=40.7347&lon=-73.7820&to_lat=40.7536&to_lon=-73.9810&depart=$D3"
           trip multimodal_fresh_meadows "lat=40.7347&lon=-73.7820&to_lat=40.7536&to_lon=-73.9810"
           trip lirr_penn_jamaica "lat=40.7506&lon=-73.9935&to_lat=40.6990&to_lon=-73.8084&modes=subway,lirr"
           curl -s -m 90 $B/api/health/ | python3 -c "import json,sys; d=json.load(sys.stdin); print('after trips: version', d.get('version'), 'buses', d.get('buses'), 'lirr', d.get('lirr'), 'timetable', {k:d['timetable'].get(k) for k in ('ready','loading','phase','built')})"
