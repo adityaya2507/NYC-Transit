@@ -1,4 +1,5 @@
 import os
+import threading
 import time
 
 from django.conf import settings
@@ -16,6 +17,7 @@ from .stations import station_by_id
 CACHE_SECONDS = 60  # contact the MTA at most once a minute (even when it is failing)
 _last_attempt = None  # when we last TRIED to refresh (success or failure)
 _last_warning = None  # the problem from that attempt, if any
+_cooldown_lock = threading.Lock()  # makes checking + reserving the cooldown atomic (CX-17)
 
 
 def refresh_if_stale(background_push=True):
@@ -23,9 +25,11 @@ def refresh_if_stale(background_push=True):
 
     After a successful refresh, saved-line push alerts are checked in the background."""
     global _last_attempt, _last_warning
-    if _last_attempt is not None and time.monotonic() - _last_attempt < CACHE_SECONDS:
-        return _last_warning  # still inside the cooldown: no slow retry
-    _last_attempt = time.monotonic()  # set BEFORE the call so failures also cool down
+    with _cooldown_lock:  # reserve atomically; the slow refresh itself runs outside the lock
+        now = time.monotonic()
+        if _last_attempt is not None and now - _last_attempt < CACHE_SECONDS:
+            return _last_warning  # still inside the cooldown: no slow retry
+        _last_attempt = now  # set BEFORE the call so failures also cool down
     try:
         sync_alerts()
         _last_warning = None
