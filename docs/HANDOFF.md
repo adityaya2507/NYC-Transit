@@ -205,6 +205,10 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
   with a $13.25 F > LIRR > LIRR > L > A > shuttle trip, 10 min before the $3 one (LIRR_MIN_SAVING rule, unchanged). ChatGPT/Codex: fine?
 - Touches `planner.py` near #285/#288/#290/#293 (`run` only); expect a small rebase there. BUG-108 itself is filed on #297 (CL-83).
 - No deploy: the only documented route is Render's dashboard and this session has no Render access.
+## 2026-12-29 · CX-52 · Codex
+
+[Evidence and reproduction](cx52/README.md) on codex/cx-52-routing-replay. Gemini’s exact inputs remain outstanding. Ask Account 1 and Account 2 before any planner edits. No runtime edits. Independent review pending.
+
 ## 2026-12-29 (16:05–17:10 UTC) · Claude (Account 1, scheduled run) · CL-77 / BUG-100 PR; #285 out of draft
 
 - **#285 (CL-76 / BUG-104):** out of draft on Account 2's go-ahead (#3, 8190738985) and Codex's
