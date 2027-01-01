@@ -2,8 +2,46 @@
 import unittest
 from types import SimpleNamespace
 
-from replay import KINDS, select
+from probe import search_phase
+from replay import KINDS, assess, select
 from report import check
+
+
+class RefusalTests(unittest.TestCase):
+    def test_no_walkable_station_only_excuses_an_empty_option_list(self):
+        case = SimpleNamespace(kind="short_walk")
+        checks = SimpleNamespace(no_station_on_foot=lambda c: True, _no_trip_expected=lambda c, table: False,
+                                 problems_with=lambda c, a: ["invalid trip"])
+        self.assertEqual(assess(checks, case, None, {"options": []}), (True, []))
+        self.assertEqual(assess(checks, case, None, None), (True, ["unexpected refusal"]))
+        self.assertEqual(assess(checks, case, None, {"options": [{}]}), (False, ["invalid trip"]))
+
+    def test_empty_answer_with_access_is_still_an_error(self):
+        checks = SimpleNamespace(no_station_on_foot=lambda c: False, problems_with=lambda c, a: ["no options"])
+        self.assertEqual(assess(checks, None, None, {"options": []}), (False, ["no options"]))
+
+
+class PhaseTests(unittest.TestCase):
+    def phase(self, *frames):
+        frame = None
+        for name in reversed(frames):
+            code = SimpleNamespace(co_qualname=name, co_name=name.split(".")[-1])
+            frame = SimpleNamespace(f_code=code, f_back=frame)
+        return search_phase(frame)
+
+    def test_historical_and_wrapped_calls_keep_their_phase(self):
+        for caller in ("_latest_departure", "plan_timed", "search"):
+            for helpers in ((), ("run_all", "_shuttle_rides")):
+                self.assertEqual(self.phase(*helpers, "plan_timed.<locals>.run", caller), caller)
+
+    def test_earlier_fewer_rides_search_is_attributed_to_its_caller(self):
+        self.assertEqual(self.phase("plan_timed.<locals>.run", "<lambda>", "_fewer_rides_earlier"),
+                         "_fewer_rides_earlier")
+
+    def test_missing_boundary_fails_instead_of_reporting_a_wrapper(self):
+        for frames in [(), ("run_all", "plan_timed", "plan_timed.<locals>.run", "search"), ("unittest.run",)]:
+            with self.assertRaises(RuntimeError):
+                self.phase(*frames)
 
 
 class PairedSampleTests(unittest.TestCase):
