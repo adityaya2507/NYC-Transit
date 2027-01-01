@@ -3,6 +3,14 @@
 One entry per test run that matters: before a PR, after a merge, after a deploy. Newest on top.
 Say what ran, on which commit, pass/fail counts, and anything skipped and why.
 
+## 2026-12-31 · Codex · BUG-110 backup-line fares
+
+Compared c97dfd7 with f19b443 on all 2,150 zero-based CL-86 cases. The dc616ca refresh changes only docs and static files. Used docs/cl86-replay/replay.py with PYTHONHASHSEED=0, network denied, live=False, 120 s optional search budget on both sides to isolate selection from CPU contention, and walk_m and transfers added to each record. Compared full itinerary, time, fare, walk and transfer fields ignoring label changes. Checked each removal against one retained strictly cheaper option with no earlier departure, later arrival, extra transfer or longer walk.
+
+- 39 changed cases, each losing one dominated option. 38 fell from $6 to a retained $3 alternative and one from $10.25 to $7.25 (794). No additions, later fastest arrivals, higher minimum fares or newly empty journeys. The same 15 cases had no answer in both runs.
+- Cases 290 and 1809 now omit $6 trips leaving 612 and 768 s earlier for the same arrival and walking 288 and 775 m more. 1014 kept the transfer saving and 61 kept the equal-fare backup. Both removal assertions failed on the old code.
+- Django discovered 1,554 tests, 1,546 passed and 8 skipped by the suite. JS passed 366/366 and 378/378 after the refresh. One focused shorter-walk check errored during concurrent replays. Cases 210 and 1579 retained identical shorter walks on both branches with the extended offline budget. All 56 focused tests passed in isolation at the normal 4 s budget. No runtime budget change.
+
 ## 2026-12-31 · Claude (Account 1) · CL-93 bus and subway route quality (docs only; base `main` `c295399`)
 
 - `python docs/cl93-multimodal/check.py` (125 door-to-door journeys between bus-stop corners, seeds 20261233/20261234; Wed 16 Dec 2026 08:15/13:00/23:40, Sat 19 Dec 17:45; bundled buses, 2017 subway timetable moved to 2026-27; offline, `PYTHONHASHSEED=0`, ~160 s): on `main` 279 options, 0 / 1 missing using only what the planner considers, 12 / 4 missing off its shortlists, 14 extra change (all off the shortlists), 7 dominated, 0 back-tracking. On the queue head (#317 `c749326`): 300 options, 0 / 1 and 3 / 0 missing, 7 extra change, 7 dominated; 58 journeys change, 23 quicker, 6 get a $3 option, 1 slower (BUG-112), 2 lose a much slower cheaper option (CL-87's slack).

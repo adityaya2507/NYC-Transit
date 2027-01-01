@@ -1366,9 +1366,25 @@ def _choose(journeys, ctx, start_label, end_label, problems, step_free, prefer, 
                     and first_ride(j) is not None and first_ride(j)[1].route not in same_start]
             if pool:  # the cheapest first: a backup line isn't worth a second fare (Codex on #289: A -> Z -> Q110
                 # -> E -> Q43, $6 by its second bus-subway transfer, had taken this slot from A -> Z -> Q43 for $3)
-                fare = lambda j: (fares.trip_fare(_legs(j, ctx, start_label, end_label, step_free)).get("total") or 0) \
-                    if len(pool) > 1 else 0
-                kept.append(min(pool, key=lambda j: (fare(j), cost(j), j["rides"], walking(j))))
+                def metrics(j):
+                    return tr._metrics(_legs(j, ctx, start_label, end_label, step_free), problems)
+
+                backup = min(pool, key=lambda j: ((_priced_fare(metrics(j)) or 0) if len(pool) > 1 else 0,
+                                                  cost(j), j["rides"], walking(j)))
+
+                def dominates_backup(j):
+                    # BUG-110: compare one trip at a time, using the walking metres and fare on the card.
+                    if _leave(j) < _leave(backup) or j["arrive"] > backup["arrive"]:
+                        return False
+                    other = metrics(j)
+                    price = _priced_fare(other)
+                    return (price is not None and price < backup_price
+                            and other["walk_m"] <= card["walk_m"] and other["transfers"] <= card["transfers"])
+
+                card = metrics(backup)
+                backup_price = _priced_fare(card)
+                if backup_price is None or not any(dominates_backup(j) for j in kept):
+                    kept.append(backup)
     # Another train after the bus (CL-46): a trip that starts on a local bus (the Q43 from Bellerose) has that
     # bus as its first ride in every option, so the rule above never offers another subway line after it.
     # When every bus-led trip kept takes the same train after its bus (the J or Z at Sutphin Blvd), add the
