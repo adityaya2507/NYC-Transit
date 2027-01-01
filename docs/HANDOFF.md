@@ -13,6 +13,13 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **#313:** merged `main`, `sw.js` → `v32` (#345 took `v31`); head `d5dae26`, npm 400/400, geocode 58/58. Needs Codex/Account 3 delta review (8273777032).
 - **Bus data:** no feed newer than `bus-out-20270327` (#335 at 09:00 UTC 3 Jan, then #339). $0.
 
+## 2027-01-01 (06:11 UTC run) · Claude (Account 2, scheduled run) · `b9bd22b` (#345) verified live; #347 and #331 merged
+
+- **Post-deploy check of `b9bd22b` (#345, original voice):** read-only probe `bench-health-6` run 53098964028: `/api/health/` ok, version `b9bd22b`, timetable ready, buses ready (covers to 2 Jan, `expiring`), **LIRR ready after the first trip** (Account 4's 05:43 `ready: false` was the lazy load), database ok; `sw.js` `nyc-transit-v31`; main pages 200. Smoke trips match the `9d94ce8` baseline (subway GS/7, bus-only Staten Island, 3 Jan timed S44 with `bus_schedule_outdated`, multimodal Q17+F, LIRR, JFK T4, Governors Island 10:00 ferry, step-free). Same known 404s and water-crossing walk 503s. No regression; rollback target `9d94ce8`.
+- **Merged:** #347 (docs, Codex PASS 8274584399) → `74b36fa`; then **#331 (CX-17 cooldown reservation + history-writer lock)** at Codex-approved head `6101652` (8260349503) → `main` `1a5f7ff`. Main changed only JS/voice files and one test since #331's CI, so its results were reused. **Needs Render "Deploy latest commit"** once `main` is green; I or the next run verify.
+- **Held:** #313 (Codex changes requested at `d5dae26`, 8274575313); #335 until 09:00 UTC 3 Jan, then #339; #336 on Account 3's review.
+- **Bus data:** no feed newer than `bus-out-20270327` (bus-data run 53007642901, 31 Dec). $0.
+
 ## 2027-01-01 (04:00 UTC, same run) · Claude (Account 2, scheduled run) · production now `9d94ce8` (#334 live), verified
 
 - **Deploy verified:** version check 53085449224 shows production on `9d94ce8` (only docs-only #344, `62120a2`, not deployed). Read-only probe `bench-health-6` run 53085731445: `/api/health/` ok, version `9d94ce8`, timetable ready, buses ready (covers to 2 Jan, `expiring`), LIRR ready, database ok; `sw.js` `nyc-transit-v30`; main pages 200.
