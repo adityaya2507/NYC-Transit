@@ -23,6 +23,9 @@ export const CHARS_PER_SECOND = 10; // slow speech, so a long sentence isn't cut
 export const STUCK_MARGIN_MS = 4000;
 export const RESTART_DELAY_MS = 60; // after cancel(), Chrome can drop an immediate speak()
 export const VOICE_KEY = "nyc-transit-nav-voice";
+const DEVICE_VOICE_FAILED = new Set(["network", "synthesis-failed", "synthesis-unavailable", "voice-unavailable", "language-unavailable"]);
+/** The saved choice for "Clear and slower": our own pick of voice, at VOICE_RATE. Anything else speaks at normal speed. */
+export const CLEAR_VOICE = "clear";
 export const VOICE_RATE = 0.92;
 export const VOICE_PITCH = 1;
 export const VOICE_LANGS = { en: "en-US", es: "es-US", zh: "zh-CN", bn: "bn-IN", ht: "ht-HT", ru: "ru-RU" };
@@ -175,6 +178,19 @@ export function createVoice(opts = {}) {
     return chooseVoice(pool, code);
   }
 
+  /**
+   * The voice to set, or null to leave it to the device, as navigation did at the start: that's the voice riders know,
+   * and the one they may have chosen in the phone's own settings. `best` is our pick for the language.
+   */
+  function voiceToSet(voices, code, best, localOnly) {
+    const wanted = preferredVoice();
+    if (!best || localOnly || wanted === CLEAR_VOICE) return best;
+    if (wanted && (best.voiceURI === wanted || best.name === wanted)) return best;
+    // Without a voice for exactly this language and region, the device may fall back to one in another language.
+    const exact = voices.some((v) => String(v?.lang || "").replace("_", "-").toLowerCase() === code.toLowerCase());
+    return exact ? null : best;
+  }
+
   function finish(entry) {
     if (current !== entry) return; // an old utterance ending after it was replaced
     clearTimer(entry.watchdog);
@@ -185,17 +201,20 @@ export function createVoice(opts = {}) {
   function start(item) {
     const code = lang();
     const voices = readVoices();
-    const voice = voiceFor(voices, code, { localOnly: Boolean(item.localOnly) });
+    const best = voiceFor(voices, code, { localOnly: Boolean(item.localOnly) });
     // When the browser has reported its installed voices and none match this language,
     // skip speaking rather than letting the OS default read in the wrong language.
-    if (voices.length > 0 && !voice) return next();
+    if (voices.length > 0 && !best) return next();
+    const voice = voiceToSet(voices, code, best, Boolean(item.localOnly));
     const spoken = normalizeSpeech(item.text, code);
     let u;
     try {
       u = new Utterance(spoken);
       u.lang = code;
-      u.rate = VOICE_RATE;
-      u.pitch = VOICE_PITCH;
+      if (preferredVoice() === CLEAR_VOICE) {
+        u.rate = VOICE_RATE;
+        u.pitch = VOICE_PITCH;
+      }
       if (voice) u.voice = voice;
     } catch (_) {
       return next();
@@ -204,9 +223,11 @@ export function createVoice(opts = {}) {
     current = entry;
     said.set(item.text, now());
     u.onend = () => finish(entry);
-    u.onerror = () => {
+    u.onerror = (event) => {
       if (current !== entry) return;
-      if (entry.voice && entry.voice.localService === false && !entry.retried) {
+      // An online voice that failed, or the device's own when it says it couldn't speak: once more with an installed one.
+      const failed = entry.voice ? entry.voice.localService === false : DEVICE_VOICE_FAILED.has(event?.error);
+      if (failed && !entry.retried) {
         const localFallback = voiceFor(readVoices(), lang(), { localOnly: true });
         if (localFallback) {
           clearTimer(entry.watchdog);

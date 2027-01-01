@@ -4,7 +4,7 @@
 
 import { el, icon } from "./components.js";
 import { getLang, t } from "./i18n.js";
-import { createVoice, VOICE_KEY, VOICE_LANGS, voicesForLang } from "./voice.js";
+import { CLEAR_VOICE, createVoice, VOICE_KEY, VOICE_LANGS, voicesForLang } from "./voice.js";
 import "./i18n-nav.js";
 
 const KEY = "nyc-transit-nav-settings";
@@ -164,11 +164,14 @@ export function openNavSettings(opts = {}) {
       try { savedVoice = localStorage.getItem(VOICE_KEY) || ""; } catch (_) {}
       const allVoices = window.speechSynthesis.getVoices?.() || [];
       voices = voicesForLang(allVoices, langCode);
-      const active = savedVoice && voices.some((v) => (v.voiceURI || v.name) === savedVoice) ? savedVoice : "";
+      const active = savedVoice && (savedVoice === CLEAR_VOICE || voices.some((v) => (v.voiceURI || v.name) === savedVoice)) ? savedVoice : "";
       const auto = el("option", null, t("set.voiceAuto"));
       auto.value = "";
       auto.selected = !active;
-      const options = [auto];
+      const clear = el("option", null, t("set.voiceClear"));
+      clear.value = CLEAR_VOICE;
+      clear.selected = active === CLEAR_VOICE;
+      const options = [auto, clear];
       for (const voice of voices) {
         const option = el("option", null, voice.name);
         option.value = voice.voiceURI || voice.name;
