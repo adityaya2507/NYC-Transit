@@ -10,6 +10,8 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: the live train map, line pages and the health check no longer treat a live feed of unknown age (no timestamp, or stamped ahead of our clock) as fresh; a line's station board falls back to the timetable when its feed is over 5 minutes old, a line whose feed is too old to draw says its trains are unknown rather than "0", and a copy of a feed from one MTA server that's older than the one we have no longer replaces it (CX-18, BUG-114).
 - Fixed: the planned-work calendar no longer shows an answer built from older alerts after they change (BUG-113). Memory: the server's line, calendar, timetable-day and Bus Time caches keep the most-used answers and drop old ones by age and size, instead of emptying all at once at a fixed count (CX-16).
 - Faster when many people arrive at once: requests that need the same alerts, line diagram or planned-work calendar at the same moment share one database read or build instead of each doing it (CX-14). After a restart, eight requests for the A line's page together built its diagram once, not eight times (1.9 s down to 0.26 s on this machine).
+- [CX-53 offline checks](cx53/README.md) — All 240 cache and worker checks passed. The same PostgreSQL session recovered after 20 slow reads and 20 deliberate cancellations.
+
 - Fixed: on the night the clocks go back, a line's hourly reliability chart shows both 1 AM hours, each with its own samples, instead of merging them into one (CL-97, CX-42).
 - Fixed: line reliability no longer joins two separate disruptions into one long one when that line went unrecorded between them; a line's own gap of over 30 minutes ends its disruption, whatever other lines were recorded (CL-96, CX-43).
 - Fixed: a trip near a bus gets its quickest option back. Amsterdam Av/W 161 St to Yellowstone Blvd/65 Av (Sat 17:45) offers A > F > Q23 in 65.8 min again: a quicker trip that walks along the street between two stations (a second fare) is no longer lost because a slower way to that station via a bus stop got there first. It is offered when it saves the usual 20 minutes over a one-fare trip, or is simply sooner than another trip that pays twice. On the 2,150 test journeys, 30 leave-at trips arrive sooner (median 4 min, up to 24) and 3 arrive-by trips can leave later; one arrives 1.5 min later because a trip from the rider's own station now replaces one from the next station; no cheapest fare goes up (CL-95, BUG-112)
@@ -43,6 +45,10 @@ deploys, move those lines under the deployed commit and date.
 - Fares: from the Staten Island Railway over the ferry, the subway in Lower Manhattan is the free transfer wherever you board. New Dorp → Midtown on the SIR and the 4 was shown as $6; it's $3 (CL-74, BUG-102).
 - Arrival boards can retry after a background refresh thread fails to start. Cached data keeps its original age.
 - Compare trip options before opening step-by-step navigation. Retry long walks when bus times are unavailable.
+- CX-52 checks now detect lost early arrivals on two step-free trips. (#343)
+- CX-52 offline benchmark (#341) now attributes wrapped route searches to their caller and counts expected no-walk refusals.
+- [CX-52 offline checks](cx52/README.md) — Three passes of 300 journeys had matching option digests and no checker failures. Two step-free cases per pass returned no answer. Six replay tests passed.
+
 - CX-06 prevents rolled-back and superseded alert rows from repopulating the local cache.
 
 - Fixed: changes between levels at W 4 St-Wash Sq and 145 St (for example F to E, or C to D) no longer say "Same platform" (BUG-92).
@@ -265,6 +271,7 @@ deploys, move those lines under the deployed commit and date.
 - Fixed: navigation picks up properly after a subway ride, a reload underground or a lost connection, and a trip you ended stays ended.
 - Fixed: when bus times are only estimates, as they will be after the bus schedule ends on 2 Jan 2027, navigation shows "Bus around 8:40 (estimated)" and no longer says the bus is 2 minutes away or has left (A4-05).
 - Fixed: navigation no longer picks one of Apple's robotic or novelty voices ("Albert", "Eddy") when the phone has a natural one, for example on a phone set to English (India) (A4-06).
+- Fixed: navigation speaks with the device's own voice at normal speed again, as it did at first. The voice the app picks itself, a little slower, is now a choice in navigation settings, "Clear and slower" (A4-07).
 
 ## 7f51d9b · deployed (live on 2026-12-20)
 

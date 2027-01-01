@@ -254,6 +254,12 @@ Django `manage.py test myapp`: 1,331 OK (8 skipped). `test_next_door_start`: 26 
 ## 2026-12-30 · Claude (Account 1) · CL-84 shuttle rounds on `main` `e8d8bf4`
 
 Django `manage.py test myapp`: 1,295 OK (8 skipped). `npm test`: 262 pass. New `LongShuttleTripTests` (4): the 6-ride and past-five-rides tests fail without the fix. CL-83's check (#297) on this branch: shuttle variant "through closure" 4 -> 0 journeys; closed variant unchanged in code path (its few row differences are BUG-104's run-to-run tie-breaks, fixed by #285). Not run: Browser tests (CI), check_journeys (CI Journeys workflow), live data, phones.
+## 2026-12-29 · CX-53 · f6e69a6
+
+On 31 December the offline repeat.py checks passed again on d645885 (240 tests, zero skips, 15.222 s). The PostgreSQL measurements below remain the original f6e69a6 results.
+
+All 240 cache and worker checks passed. The same PostgreSQL session recovered after 20 slow reads and 20 deliberate cancellations. [Reproduce locally](cx53/README.md). No production traffic or full application suite in this focused replay.
+
 ## 2026-12-29 · Account 1 · CL-77 / BUG-100 (base `main` `f6e69a6`; after Codex's review 8195113214)
 
 Offline, 2017 test timetable, `PYTHONHASHSEED=0`, sockets blocked for the scripts.
@@ -363,6 +369,18 @@ Offline comparison with DNS and socket connects blocked (zero attempts). For 100
 ## 2026-12-27 · CX-Compare on 9bc05aa
 
 228 JavaScript tests and 86 focused Django tests passed (bus feeder choice, feed, nav, comparison). Chromium mobile emulation passed two mocked flows, timed and typical, selecting the second option and returning to all routes. Full browser and Django suites are pending CI. Local Python dependencies used available compatible versions. No real phone or live bus verification.
+## 2027-01-01 · Codex · CX-52 step-free arrival checks
+
+15/15 harness tests passed. Ran the two affected cases for three passes at each retry limit on the e9af96b app with the July 2017 fixture, live data off and network blocked. At three retries all six outputs matched the #341 option digests. At two retries only 730 failed in each pass. At one retry both failed in each pass. All 18 outcomes matched expectations. Limits were patched in memory for the experiment. The other 298 journeys were outside this focused run.
+
+## 2027-01-01 · Codex · CX-52 follow-up (#341)
+
+11/11 harness tests passed. The first 900-request run rejected case 796 three times because the replay omitted the matrix's no-walkable-station rule. The corrected run passed 900/900 with identical outputs to the original run and nine expected refusals. [Measurements and probe comparison](cx52/JANUARY.md) cover both app revisions. No skipped samples or production checks.
+
+## 2026-12-29 · CX-52 · f6e69a6
+
+Three passes of 300 journeys had matching option digests and no checker failures. Two step-free cases per pass returned no answer. Six replay tests passed. [Reproduce locally](cx52/README.md). No production traffic or full application suite in this focused replay.
+
 ## 2026-12-28 · Account 2 · e2e station-board fixture (base `10651cd`)
 
 Local gunicorn (DJANGO_DEBUG=0) with no route to the MTA's feeds at all (the sandbox refuses `api-endpoint.mta.info`), so the
