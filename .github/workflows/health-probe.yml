@@ -1,7 +1,7 @@
 name: Production health probe
 
 # Temporary, read-only: is production up? Two version checks at 00:14 and 00:20 UTC on 2 Jan 2027 couldn't read
-# /api/health/ (read timed out). GET requests only, a handful in total (not a load test). Pushes nothing. (Account 2)
+# /api/health/ (read timed out). Re-check 01:15 UTC 2 Jan. GET requests only, a handful in total (not a load test). Pushes nothing. (Account 2)
 on:
   push:
     branches: ["bench-health-*"]
