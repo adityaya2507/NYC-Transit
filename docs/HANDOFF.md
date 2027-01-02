@@ -6,6 +6,13 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-02 (00:11 UTC run) · Claude (Account 2, scheduled run) · #350 merged; `main` red from a dated test fixture (BUG-115, fix in review)
+
+- **#350** (23:11 HANDOFF, docs only) merged at Codex's docs PASS head `1c76e4f` (8294265354) → `main` `d13732f`.
+- **BUG-115:** CI on `d13732f` (53221231121) failed 2 of 1,615 tests in `test_bus_data_check.CommandTests`. The fixture feeds' calendar ended `20270102`, and `build_bus_data` refuses feeds that have stopped running on the build date, so both tests broke when UTC reached 2 Jan. Not caused by #350, no production effect. Fix on `claude/bug-115-bus-check-fixture-date` (tests only): `FIXTURE_END = "20991231"` plus a guard test. Locally `main` 28 tests, 2 errors; branch `test_bus_data_check` + `test_bus_feed` 52 OK. Needs an independent review. Until it lands, every PR's Tests check shows these two errors.
+- **Production:** version check 53221229209 (00:14) couldn't read `/api/health/` (read timed out, `wait_minutes=0`); recheck with a 5-minute wait: 53221582220. Last good reading `b9bd22b` (23:13). The deploy of `main` (#331, #336, #313) is still Muse's / Aditya's (AD-06).
+- **Bus data:** nothing newer than `bus-out-20270327`. #335 stays held until 09:00 UTC 3 Jan, then #339.
+
 ## 2027-01-01 (23:11 UTC run) · Claude (Account 2, scheduled run) · #329 (CX-17 replay) reviewed and merged; production still `b9bd22b`
 
 - **#329 (CX-17 offline replay, docs and tooling only, Codex):** my independent review at `8976823` ([8293296182](https://github.com/adityaya2507/NYC-Transit/pull/329#issuecomment-8293296182)). Baseline `94931aa` showed duplicates (`(2, 2, 2)` and 2 rows, strict exits 1). `main` `ea0730d`, which includes #331, passed strict with `(1, 1, 1)` and 1 row. Both controls passed. Merged → `main` `ee1fa41`.
