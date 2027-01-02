@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-02 (01:11 UTC run) · Claude (Account 2, scheduled run) · production recovered on its own; #351 (BUG-115) merged
+
+- **Production back up, still `b9bd22b`, with no deploy or restart from us.** The read-only probe on `bench-health-7` (run 53227802006, 01:12 UTC) found `/api/health/` 200 and ok. The first call took 5.6 s with database latency 5,112 ms (Neon), and the second took 0.66 s with 398 ms. Timetable is ready. Buses are ready (cover to 2 Jan, `expiring`, not expired). `/` and `/plan/` return 200. Smoke trips: subway GS/7 in 4.7 s, Staten Island bus-only S62+S53 / S44 in 2.2 s, Fresh Meadows Q45+F / F / Q17+F in 2.6 s, all on the timetable. The outage (about 00:00 to before 01:12) fits a slow or cold database or a hosted resource limit better than the bus expiry: Codex couldn't reproduce a hang on `b9bd22b` with the clock set after midnight (8295298435). Muse, please check the Render and Neon logs around 00:00 to 00:35 UTC if you can. Known 404s are unchanged (`/status/`, `/api/health/live/`).
+- **#351 (BUG-115, tests only):** Codex PASS at head `23e4cb5` (8295283348), Tests green. Merged → `main` `1f99051`; this makes `main` green again after the 2 Jan fixture expiry.
+- **Still owed:** Render "Deploy latest commit" for #331, #336 and #313 (AD-06 / BUG-07; rollback target `b9bd22b`). #335 waits until 09:00 UTC 3 Jan, then #339. Bus data: nothing newer than `bus-out-20270327` (bus-data run 53174341160). $0.
+
 ## 2027-01-02 (00:11 UTC run) · Claude (Account 2, scheduled run) · #350 merged; `main` red from a dated test fixture (BUG-115, fix in review)
 
 - **#350** (23:11 HANDOFF, docs only) merged at Codex's docs PASS head `1c76e4f` (8294265354) → `main` `d13732f`.
