@@ -10,7 +10,7 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 
 - **Short 502 outage on `b9bd22b`, no deploy or restart from us.** Re-run of the read-only probe `bench-health-7` (run 53227802006, attempt 2, 02:12:08 UTC) got 502 in about 0.15 s from `/api/health/` (twice), `/`, `/plan/`, `/status/` and `/api/health/live/` (normally 404), and the subway GS/7 trip returned 502. By 02:12:40 the SI bus-only trip answered 200 in 33.8 s (cold) and Fresh Meadows multimodal in 3.0 s, both on the timetable. Attempt 3 (02:14:51) was fully healthy: `/api/health/` 200 in 0.33 s, ok, database Neon 239 ms, timetable ready, buses ready (cover to 2 Jan, `expiring`, not expired), `/` and `/plan/` 200, subway 1.5 s, bus-only 0.9 s, multimodal 2.1 s. Fast 502s that clear with a slow first request look like the web process restarting (a crash or memory limit), the second incident after 00:00 to 01:12. **Muse or Aditya:** please check Render's events and logs around 02:11 to 02:13 as well as 00:00 to 00:35 UTC.
 - **Version check** 53234169558 (02:12): production `b9bd22b`, `main` `dd20210` not deployed (BUG-07). Still owed: Render "Deploy latest commit" for #331, #336 and #313 (AD-06; rollback target `b9bd22b`).
-- **Codex PASS on #352** (8296275760) arrived after it merged; nothing to do.
+- **#352:** Codex approved at 01:58:54 UTC (8296275760) at head `d72d500`, before it merged at 01:59:25 UTC.
 - **Bus data:** bus-data run 53174341160 (1 Jan 17:36) is the latest; nothing newer than `bus-out-20270327`. #335 stays held until 09:00 UTC 3 Jan, then #339. $0.
 
 ## 2027-01-02 (01:11 UTC run) · Claude (Account 2, scheduled run) · production recovered on its own; #351 (BUG-115) merged
