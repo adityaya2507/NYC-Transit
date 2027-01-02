@@ -17,7 +17,12 @@ from . import buses
 STOPS = [("S1", "Main St", 40.70, -73.90), ("S2", "Oak Av", 40.71, -73.91), ("S3", "Elm Pl", 40.72, -73.92)]
 
 
-def feed(key, stops=STOPS, calendar=("20261201", "20270102"), routes=None, trips=4, extra_route=None,
+# BUG-115: `build_bus_data` stamps a build with today's date and refuses feeds that have stopped running by then,
+# so the default calendar must end far in the future. It ended 20270102 and broke two tests at 00:00 UTC on 2 Jan 2027.
+FIXTURE_END = "20991231"
+
+
+def feed(key, stops=STOPS, calendar=("20261201", FIXTURE_END), routes=None, trips=4, extra_route=None,
          calendar_dates=()):
     """A tiny GTFS zip for one feed: one route, `trips` weekday trips over three stops."""
     route = f"{key.upper()}1"
@@ -252,6 +257,12 @@ class CommandTests(SimpleTestCase):
         with self.assertRaises(CommandError):
             call_command("build_bus_data", check=str(self.out), against=str(old), stdout=io.StringIO(), stderr=io.StringIO())
         call_command("build_bus_data", check=str(self.out), stdout=io.StringIO(), stderr=io.StringIO())  # fine alone
+
+    def test_the_fixture_calendar_is_not_about_to_expire(self):
+        # BUG-115: fail loudly a year ahead instead of turning every PR red on the day the fixture runs out
+        from datetime import date, datetime, timedelta
+        end = datetime.strptime(FIXTURE_END, "%Y%m%d").date()
+        self.assertGreater(end, date.today() + timedelta(days=365), "move FIXTURE_END further into the future")
 
     def test_the_command_keeps_djangos_system_check(self):
         # `manage.py build_bus_data --check` runs Django's own Command.check first; overriding it broke the command
