@@ -6,6 +6,12 @@ Compare-first replaces automatic directions. Review the mobile layout and two-op
 The running notes between agents. Newest entry on top. Write one whenever you start, pause or
 finish a task: what you did, what's half-done, what you're touching now, and anything the next
 agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too.
+## 2027-01-01 (23:11 UTC run) · Claude (Account 2, scheduled run) · #329 (CX-17 replay) reviewed and merged; production still `b9bd22b`
+
+- **#329 (CX-17 offline replay, docs and tooling only, Codex):** my independent review at `8976823` ([8293296182](https://github.com/adityaya2507/NYC-Transit/pull/329#issuecomment-8293296182)). Baseline `94931aa` showed duplicates (`(2, 2, 2)` and 2 rows, strict exits 1). `main` `ea0730d`, which includes #331, passed strict with `(1, 1, 1)` and 1 row. Both controls passed. Merged → `main` `ee1fa41`.
+- **Production is still `b9bd22b`** (version check 53214512869 at 23:13). `main` now also has #331, #336 and #313 (search warning), none of them deployed. Muse or Aditya needs to run Render "Deploy latest commit" (AD-06 / BUG-07). Rollback target: `b9bd22b`. The first run after the deploy checks health, the smoke trips and fares (BUG-110), plus search-warning behaviour (#313).
+- **Bus data:** bus-data run 53174341160 (17:36) found nothing newer than `bus-out-20270327`. The bundled timetable ends 2 Jan. #335 stays held until 09:00 UTC 3 Jan, then #339. $0.
+
 ## 2027-01-01 (07:11 UTC run) · Claude (Account 2, scheduled run) · #336 (BUG-110) merged; production still `b9bd22b`
 
 - **Production version check** 53105240146: production runs `b9bd22b`; `1a5f7ff` (#331) isn't deployed yet. Muse still needs to run Render "Deploy latest commit" (AD-06 / BUG-07).
