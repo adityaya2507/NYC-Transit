@@ -153,6 +153,28 @@ class StandInDayTests(SimpleTestCase):
         self.assertEqual((ref, exact), (date(2026, 10, 15), False))
         self.assertEqual(b.services_on(date(2017, 7, 13)), {"q:WKD", "q:FEW"})
 
+    def stub_first_day_schedule(self, stub_trips):
+        # A2-24: like the MTA's feed to 27 Mar 2027, whose first day (Sat 2 Jan) runs 14 trips.
+        b = buses.Buses.__new__(buses.Buses)
+        b.services = {"m:STUB": {"days": "0000010", "start": "20270102", "end": "20270102", "add": [], "remove": []},
+                      "m:SAT": {"days": "0000010", "start": "20270109", "end": "20270327", "add": [], "remove": []},
+                      "m:WKD": {"days": "1111100", "start": "20270104", "end": "20270327", "add": [], "remove": []}}
+        b.first, b.last, b._stand_ins = "20270102", "20270327", {}
+        b.patterns = [mock.Mock(trips={"m:STUB": [1] * stub_trips, "m:SAT": [1] * 50, "m:WKD": [1] * 80})]
+        return b
+
+    def test_a_stub_first_day_is_not_a_covered_day(self):
+        b = self.stub_first_day_schedule(1)
+        self.assertEqual(b.services_on(date(2027, 1, 2)), {"m:SAT"})  # the next Saturday's service stands in
+        self.assertEqual(b.reference_day(date(2027, 1, 2)), (date(2027, 1, 2), False))  # so it's an estimate
+        self.assertEqual(b.reference_day(date(2027, 1, 9)), (date(2027, 1, 9), True))
+        self.assertEqual(b.reference_day(date(2027, 1, 4)), (date(2027, 1, 4), True))
+
+    def test_a_full_first_day_is_still_covered(self):
+        b = self.stub_first_day_schedule(40)  # at least FULL_DAY_SHARE of the next Saturday's 50
+        self.assertEqual(b.services_on(date(2027, 1, 2)), {"m:STUB"})
+        self.assertEqual(b.reference_day(date(2027, 1, 2)), (date(2027, 1, 2), True))
+
     def test_the_bundled_schedule_has_buses_in_every_borough_on_every_stand_in_day(self):
         schedule = buses.current(wait_seconds=60)
         self.assertIsNotNone(schedule)

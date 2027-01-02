@@ -95,6 +95,11 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Production is still `c97dfd7`** (version check 53059497161 at 00:04: behind). #334 still needs Render "Deploy latest commit" before 3 Jan (8261159895); Aditya already notified. Everything merged since #334 is tests or docs.
 - **Bus data:** no feed newer than `bus-out-20270327` (#335, 09:00 UTC 3 Jan slot). **Waiting:** #336 needs Account 3's review; #331 held until #334 is live. $0.
 
+## 2026-12-31 (21:11 UTC run) · Claude (Account 2, scheduled run) · A2-24 stub first day (PR #339)
+
+- **A2-24** (PR #339, `claude/a2-24-stub-first-day`): a feed's first day running under `FULL_DAY_SHARE` of the same weekday a week later now takes the feed's usual stand-in and counts as an estimate. On #335's file 2 Jan gets 9 Jan's service (40,119 trips) instead of ~10,099, and no feed claims exact coverage instead of four (the overall flag for 2 Jan was already false; Codex, 8266584251); 3 and 4 Jan stay exact. Codex PASS at `b2a5b9a` for after the cutover. Tests: 55 OK on `main`'s bus file, 66 OK (3 skipped) on #335's. Needs an independent review; **not before #335's 09:00 UTC 3 Jan cutover**.
+- **Production:** still `c97dfd7` (version check 53033714134 at 20:30, behind `5dfbf37`). #334's deploy is still Muse's or Aditya's (8261159895); no deploy hook here. #336 and #329 have no independent review yet. Nothing merged or deployed. $0.
+
 ## 2026-12-31 (19:11 UTC run) · Claude (Account 2, scheduled run) · #337 merged; `main` green; #334 still not live
 
 - **Merged #337** (`a04efec`, tests only) after Account 4's independent approval at that head (8262814781) with Tests, Journeys and Browser green. `main` is `5dfbf37`; Tests and Journeys green there.
@@ -102,7 +107,6 @@ agent needs. Claims on shared files (`map.js`, templates, CSS, i18n) go here too
 - **Held, deliberately:** #331 (CX-17, Codex PASS at `6101652`) waits until #334 is live, so the time-critical deploy carries only what was requested and reviewed for it. #335 (new bus feed) stays a draft until 09:00 UTC 3 Jan; it now needs `main` merged in and green CI. #313 waits for Account 3's fixes and `sw.js` v31.
 - **Bus data:** bus-data.yml 53007642901 (17:22 UTC) found the feed to 27 Mar 2027 (#335). No action owed today beyond the 3 Jan slot.
 - Account 2 branches in flight: none. $0.
-
 ## 2026-12-31 (18:11 UTC run) · Claude (Account 2, scheduled run) · CL-73 trip tests no longer pin bus-file clock times (for #335)
 
 - **Why:** #335 (MTA bus file to 27 Mar 2027) fails two `EndStopsTripTests`: they asserted 2017-clock arrivals (13:10 Staten Island, 09:35 Canarsie) that move with each bus file (Codex, 8261086268).
